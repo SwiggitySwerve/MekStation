@@ -54,6 +54,7 @@ import { readReplayIndex } from '@/replay-library/index-reader';
 import { repairQuickManifestMetadata } from '@/replay-library/index-writer';
 import { ReplaySource } from '@/types/gameplay';
 import { isGameEvent } from '@/types/gameplay/GameSessionInterfaces';
+import { isPublishedBattleHistory } from '@/utils/gameplay/battleOpening';
 import { logger } from '@/utils/logger';
 
 // =============================================================================
@@ -251,6 +252,13 @@ export default async function handler(
     return;
   }
   const { input } = parsed;
+  if (!isPublishedBattleHistory(input.gameId, input.events)) {
+    res.status(409).json({
+      error: 'The published replay library cannot store this battle',
+      code: 'INVALID_QUICK_SESSION',
+    });
+    return;
+  }
 
   // Dedup guard (Momus blocking gap). Read the current manifest and
   // short-circuit if `gameId` is already present — `appendManifestEntry`

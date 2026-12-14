@@ -19,13 +19,18 @@
  * Not wired to production replay: per the change law, packs stay unwired
  * until the task-11 exhaustive-composition proof.
  *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
+ * @spec openspec/specs/event-store/spec.md
  */
 
 import { z } from 'zod';
 
+import { ammoCapacityByBin } from '@/types/gameplay/AmmoTypes';
+import { campaignConditionSchema } from '@/types/gameplay/CampaignCondition';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
-import { validateReplayFidelityVersion } from '@/types/gameplay/ReplayFidelityVersion';
+import {
+  RECORDED_BATTLE_RELEASE,
+  validateReplayFidelityVersion,
+} from '@/types/gameplay/ReplayFidelityVersion';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
@@ -33,6 +38,7 @@ import {
   c3NetworkStateSchema,
   encounterMetaSchema,
   gameConfigSchema,
+  recordedGameConfigSchema,
   gamePhaseSchema,
   gameSideSchema,
   gameUnitSchema,
@@ -64,7 +70,8 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
       replayFidelityVersion: z
         .custom((value) => {
           try {
-            validateReplayFidelityVersion(value);
+            // This immutable registration predates recorded choices.
+            validateReplayFidelityVersion(value, 2);
             return true;
           } catch {
             return false;
@@ -137,6 +144,77 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
     })
     .strict(),
 } satisfies Record<CombatLifecycleEventType, z.ZodType>;
+
+/** Development reader. The published schema, ID and checkpoint registry stay intact. */
+const recordedGameUnitSchema = gameUnitSchema
+  .safeExtend({
+    campaignCondition: campaignConditionSchema.optional(),
+  })
+  .superRefine((unit, ctx) => {
+    const ammo = ammoCapacityByBin(unit.ammoConstruction);
+    if (!ammo) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ammoConstruction'],
+        message: 'Invalid or duplicate ammunition bin',
+      });
+      return;
+    }
+    const condition = unit.campaignCondition;
+    if (!condition) return;
+    if (unit.vehicleInit && unit.aerospaceInit) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['campaignCondition'],
+        message: 'Conflicting vehicle and aerospace construction',
+      });
+      return;
+    }
+    const limits = {
+      armor: unit.armorByLocation ?? {},
+      structure: unit.structureByLocation ?? {},
+      ammo,
+    };
+    // The campaign and the family damage model must describe the same
+    // construction before applying a single set of remaining points.
+    const family =
+      unit.vehicleInit ??
+      (unit.aerospaceInit && {
+        armor: unit.aerospaceInit.armorByArc,
+        structure: { si: unit.aerospaceInit.maxSI },
+      });
+    for (const field of ['armor', 'structure', 'ammo'] as const) {
+      const current = condition[field];
+      const maximum = limits[field];
+      const native = field === 'ammo' ? undefined : family?.[field];
+      if (
+        (native &&
+          (Object.keys(native).length !== Object.keys(maximum).length ||
+            Object.entries(native).some(
+              ([key, value]) => maximum[key] !== value,
+            ))) ||
+        Object.keys(maximum).length !== Object.keys(current).length ||
+        Object.entries(current).some(
+          ([key, value]) =>
+            !Object.hasOwn(maximum, key) || value > maximum[key],
+        )
+      )
+        ctx.addIssue({
+          code: 'custom',
+          path: ['campaignCondition', field],
+          message:
+            'Condition must match the recorded construction and its limits',
+        });
+    }
+  });
+
+export const recordedGameCreatedSchema = COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS[
+  GameEventType.GameCreated
+].extend({
+  replayFidelityVersion: z.literal(RECORDED_BATTLE_RELEASE.writer),
+  config: recordedGameConfigSchema,
+  units: z.array(recordedGameUnitSchema),
+});
 
 /** The eight runtime discriminant values this pack registers. */
 export const COMBAT_LIFECYCLE_EVENT_TYPES: readonly GameEventType[] =

@@ -29,6 +29,8 @@ import {
 /** Aerospace-specific unit config fields. */
 export interface IAerospaceUnitConfig extends IBaseRecordSheetUnitConfig {
   isConventional?: boolean;
+  /** Construction owner classification, never inferred from tonnage or BAR here. */
+  isFixedWingSupport?: boolean;
   smallCraftMotionType?: AerospaceMotionType;
   /** Structural Integrity points. */
   structuralIntegrity?: number;
@@ -83,6 +85,9 @@ export function extractAerospaceData(
   return {
     unitType: 'aerospace',
     isConventional: unit.isConventional ?? false,
+    isFixedWingSupport:
+      unit.smallCraftMotionType === undefined &&
+      (unit.isFixedWingSupport ?? false),
     smallCraftMotionType: unit.smallCraftMotionType,
     header: extractHeader(unit),
     structuralIntegrity: unit.structuralIntegrity ?? 0,

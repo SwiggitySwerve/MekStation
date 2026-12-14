@@ -1,5 +1,6 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
+import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { calculateStats } from '@/services/forces/ForceRepository.helpers';
 import { resolveNodeCanonicalUnitStats } from '@/services/forces/ForceRepository.helpers.server';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
@@ -75,6 +76,38 @@ describe('canonical force BV for every non-Mek family', () => {
     expect(stats.complete).toBe(true);
     expect(stats.totalBV).toBe(9247);
     expect(stats.missingUnits).toEqual([]);
+  });
+
+  it('includes read-only designs without inventing damage, heat or tonnage', async () => {
+    const ids = cases.slice(0, 4).map(([id]) => id);
+    const preloadedUnits = new Map(
+      ids.map((id) => [id, getNodeCanonicalUnitService().getByIdSync(id)!]),
+    );
+    const args = {
+      side: GameSide.Player,
+      force: force(ids),
+      pilots: [],
+      preloadedUnits,
+    };
+    const summary = await buildForceSummary(args);
+    expect(summary).toMatchObject({
+      totalBV: 9247,
+      totalTonnage: 4511,
+      unitCount: 4,
+      heatDissipation: 124,
+      weaponDamagePerTurnPotential: 0,
+    });
+    expect(summary.warnings.filter((w) => w.includes('damage'))).toHaveLength(
+      1,
+    );
+    expect((await buildForceSummaryInput(args)).units[3].designation).toBe(
+      'AA Jump Infantry 292nd League Regulars',
+    );
+    for (const unit of preloadedUnits.values()) {
+      expect(() => adaptUnitFromData(unit)).toThrow(
+        'Unsupported combat unit family',
+      );
+    }
   });
 
   it.each(cases)(

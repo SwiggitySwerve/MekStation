@@ -12,6 +12,7 @@
  *   (`recoverServerInteractiveSession`).
  *
  * Tracking asserts live here too: they are hard failures.
+ * @spec openspec/specs/game-engine-orchestration/spec.md
  */
 
 import { createHash } from 'node:crypto';
@@ -23,6 +24,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { IAdaptedUnit } from '../../src/engine/types';
 import type { IReplaySurfaceBlockedEvent } from '../../src/lib/events/replay/ReplaySurfaceGate';
 import type { IHexGrid } from '../../src/types/gameplay/HexGridInterfaces';
+import type { D6Roller } from '../../src/utils/gameplay/diceTypes';
 
 import { adaptUnitFromData } from '../../src/engine/adapters/CompendiumAdapter';
 import { GameEngine, InteractiveSession } from '../../src/engine/GameEngine';
@@ -395,7 +397,11 @@ export async function recoverAt(
   try {
     const session = await gateAndFold(matchId, prefix);
     return {
-      live: await recoverServerInteractiveSession(session),
+      live: await recoverServerInteractiveSession(
+        session,
+        undefined,
+        localDice(session),
+      ),
       fork: await sessionFork(session),
       gateRefusal: null,
     };
@@ -405,7 +411,11 @@ export async function recoverAt(
     const session = hydrateGameSessionFromEvents(matchId, prefix);
     const check = 'cold recovery refused the played log';
     return {
-      live: await recoverServerInteractiveSession(session),
+      live: await recoverServerInteractiveSession(
+        session,
+        undefined,
+        localDice(session),
+      ),
       fork: await sessionFork(session),
       gateRefusal:
         blocked && blocked.length > 0
@@ -422,6 +432,17 @@ export async function recoverAt(
 
 /** A fresh InteractiveSession over a given session state. */
 export type SessionFork = (session: IGameSession) => InteractiveSession;
+
+/**
+ * A local run's dice: its recorded seed, as `sessionFork` rolls. Server
+ * recovery without a roller refuses a current opening, whose seed is public.
+ */
+function localDice(session: IGameSession): D6Roller | undefined {
+  const seed = session.config.seed;
+  return typeof seed === 'number' && Number.isFinite(seed)
+    ? new SeededD6Roller(seed).asD6Roller()
+    : undefined;
+}
 
 /**
  * The fork the repeated command rows run on: the same wiring as

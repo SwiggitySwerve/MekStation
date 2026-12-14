@@ -1,7 +1,7 @@
 /**
  * Quick Sim Result Page - deep-linkable result surface for an encounter.
  *
- * @spec openspec/changes/add-quick-sim-result-display/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import Head from 'next/head';
@@ -14,7 +14,10 @@ import { useToast } from '@/components/shared/Toast';
 import { PageLayout } from '@/components/ui';
 import { useQuickResolve } from '@/hooks/useQuickResolve';
 import { findForceById } from '@/pages-modules/gameplay/encounters/encounterDetailPage.helpers';
-import { encounterRouteIdentityFromRouter } from '@/pages-modules/gameplay/encounters/encounterRouteIdentity';
+import {
+  buildEncounterDetailHref,
+  encounterRouteIdentityFromRouter,
+} from '@/pages-modules/gameplay/encounters/encounterRouteIdentity';
 import {
   buildQuickSimBreadcrumbs,
   DEFAULT_RUN_COUNT,
@@ -33,8 +36,8 @@ import { usePilotSelector } from '@/stores/usePilotStore';
 
 export default function QuickSimResultPage(): React.ReactElement {
   const router = useRouter();
-  const encounterId =
-    encounterRouteIdentityFromRouter(router).encounterId ?? '';
+  const routeIdentity = encounterRouteIdentityFromRouter(router);
+  const encounterId = routeIdentity.encounterId ?? '';
   const { showToast } = useToast();
 
   const getEncounter = useEncounterSelector((state) => state.getEncounter);
@@ -59,11 +62,13 @@ export default function QuickSimResultPage(): React.ReactElement {
   }, [encounter, forces]);
 
   const { battle, isPreparing } = usePreparedQuickSimBattle({
-    battle: null,
+    encounter,
     isInitialized,
     opponentForce,
     pilots,
     playerForce,
+    routeCampaignId: routeIdentity.campaignId,
+    routeMissionId: routeIdentity.missionId,
     showToast,
   });
   const stubBattle = useMemo<IQuickResolveBattleConfig>(
@@ -90,6 +95,14 @@ export default function QuickSimResultPage(): React.ReactElement {
     void initialize();
   }, [loadEncounters, loadForces, loadPilots]);
 
+  // A result belongs to the forecast it was run for. When that forecast is
+  // replaced or goes stale, its result and progress go with it.
+  useEffect(() => {
+    reset();
+    setHasDispatched(false);
+    setWasCancelled(false);
+  }, [battle, reset]);
+
   useQuickSimCancellationTracking({
     error,
     hasDispatched,
@@ -114,9 +127,14 @@ export default function QuickSimResultPage(): React.ReactElement {
     await mutate({ runs: runCount });
   }, [battle, mutate, reset, runCount]);
 
+  const { campaignId, missionId } = routeIdentity;
   const breadcrumbs = useMemo(
-    () => buildQuickSimBreadcrumbs(encounter, encounterId),
-    [encounter, encounterId],
+    () =>
+      buildQuickSimBreadcrumbs(encounter, encounterId, {
+        campaignId,
+        missionId,
+      }),
+    [campaignId, encounter, encounterId, missionId],
   );
   const displayResult = result ?? (wasCancelled ? partialResult : null);
   const showPartialBanner = wasCancelled && !!displayResult;
@@ -137,7 +155,7 @@ export default function QuickSimResultPage(): React.ReactElement {
         title={`Quick Sim: ${loadedEncounter.name}`}
         subtitle="Estimate outcome probabilities before committing to the fight"
         breadcrumbs={breadcrumbs}
-        backLink={`/gameplay/encounters/${encounterId}`}
+        backLink={buildEncounterDetailHref(encounterId, routeIdentity)}
         backLabel="Back to Encounter"
         data-testid="quick-sim-page"
       >

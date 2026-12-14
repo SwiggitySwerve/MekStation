@@ -1,105 +1,112 @@
-import type { IGameSession } from '@/types/gameplay';
-
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 /** Family-specific session seam: native aerospace resolvers in, replay events out.
  * No hit-location, damage, critical, control-roll or SI arithmetic lives here.
  */
-import type { IResolveWeaponHitInput } from './gameSessionAttackResolution.hit';
+import type { IGroundedDropshipHitResult } from './aerospace/groundedDropshipHit';
+import type {
+  INativeAttackHit,
+  INativeHitEventWriter,
+} from './nativeAttackHitEvents';
 
 import {
-  dispatchHitLocation,
-  dispatchResolveDamage,
-} from './aerospace/dispatch';
-import { AerospaceAttackDirection, getArcArmor } from './aerospace/state';
+  aerospaceResolveDamage,
+  type IAerospaceResolveDamageParams,
+} from './aerospace/damage';
+import { dispatchHitLocation, targetIsSmallCraft } from './aerospace/dispatch';
+import {
+  AerospaceAttackDirection,
+  getArcArmor,
+  type IAerospaceCombatState,
+} from './aerospace/state';
 import {
   createAttackResolvedEvent,
   createDamageAppliedEvent,
 } from './gameEvents';
-import { appendUnitDestroyedEvent } from './gameSessionAttackResolutionHelpers';
-import { appendEvent } from './gameSessionCore';
 
-export function tryResolveAerospaceAttackHit(
-  input: IResolveWeaponHitInput,
-): IGameSession | null {
-  const combat = input.targetState.combatState;
-  if (combat?.kind !== 'aero') return null;
+export function emitAerospaceAttackHit(
+  input: INativeAttackHit,
+  state: IAerospaceCombatState,
+  output: INativeHitEventWriter,
+  groundedHit?: IGroundedDropshipHitResult,
+): 'damage' | undefined {
   const target = {
     unitType:
-      input.targetState.unitType === UnitType.SMALL_CRAFT
+      targetIsSmallCraft(input.targetState) ||
+      input.targetState.unitType === UnitType.DROPSHIP
         ? UnitType.SMALL_CRAFT
         : UnitType.AEROSPACE,
   };
-  const diceRoller =
-    input.criticalD6Roller ?? (() => input.diceRoller().dice[0]);
+  const diceRoller = input.d6Roller;
   const direction = {
     front: AerospaceAttackDirection.FRONT,
     rear: AerospaceAttackDirection.REAR,
     left: AerospaceAttackDirection.SIDE_LEFT,
     right: AerospaceAttackDirection.SIDE_RIGHT,
-  }[input.arcString];
-  const hit = dispatchHitLocation({
-    target,
-    direction,
-    options: { diceRoller },
-  });
+  }[input.attackDirection];
+  const hit =
+    groundedHit ??
+    dispatchHitLocation({
+      target,
+      direction,
+      options: { diceRoller },
+    });
   if (!hit) throw new TypeError('Aerospace dispatch returned no hit location');
-  const resolved = dispatchResolveDamage(
-    target,
-    {
-      unitId: input.targetId,
-      state: combat.state,
-      arc: hit.arc,
-      damage: input.weaponData.damage,
-      isTAC: hit.isTAC,
-      pilotSkill: input.targetState.piloting,
-      diceRoller,
-    },
-    () => {
-      throw new TypeError('Aerospace damage fell through to ground');
-    },
-  );
-  let session = appendEvent(
-    input.session,
+  output.emit(
     createAttackResolvedEvent({
-      gameId: input.session.id,
-      sequence: input.session.events.length,
-      turn: input.turn,
+      gameId: output.gameId,
+      sequence: output.nextSequence,
+      turn: output.turn,
       attackerId: input.attackerId,
       targetId: input.targetId,
       weaponId: input.weaponId,
       roll: input.attackRollTotal,
-      toHitNumber: input.weaponToHitNumber,
+      toHitNumber: input.toHitNumber,
       hit: true,
       location: hit.arc,
       damage: input.weaponData.damage,
       heat: input.weaponData.heat,
-      attackerArc: input.arcString,
-      ammoBinId: input.ammoBinIdForResolved,
+      attackerArc: input.attackDirection,
+      ammoBinId: input.ammoBinId ?? null,
     }),
   );
-  session = appendEvent(
-    session,
-    createDamageAppliedEvent({
-      gameId: session.id,
-      sequence: session.events.length,
-      turn: input.turn,
+  return emitAerospaceDamage(
+    {
       unitId: input.targetId,
-      location: hit.arc,
+      sourceUnitId: input.attackerId,
+      state,
+      arc: hit.arc,
       damage: input.weaponData.damage,
-      armorRemaining: getArcArmor(resolved.state, hit.arc),
+      isTAC: hit.isTAC,
+      groundedDropShip: groundedHit !== undefined,
+      pilotSkill: input.targetState.piloting,
+      diceRoller,
+    },
+    output,
+  );
+}
+
+/** Damage alone can be applied without declaring a second attack. */
+export function emitAerospaceDamage(
+  params: IAerospaceResolveDamageParams & { readonly sourceUnitId: string },
+  output: INativeHitEventWriter,
+): 'damage' | undefined {
+  const resolved = aerospaceResolveDamage(params);
+  output.emit(
+    createDamageAppliedEvent({
+      gameId: output.gameId,
+      sequence: output.nextSequence,
+      turn: output.turn,
+      unitId: params.unitId,
+      sourceUnitId: params.sourceUnitId,
+      location: params.arc,
+      damage: params.damage,
+      armorRemaining: getArcArmor(resolved.state, params.arc),
       structureRemaining: resolved.state.currentSI,
       locationDestroyed: resolved.destroyedThisHit,
       aerospaceState: resolved.state,
       aerospaceEvents: resolved.events,
     }),
   );
-  return resolved.destroyedThisHit
-    ? appendUnitDestroyedEvent(session, {
-        turn: input.turn,
-        phase: session.currentState.phase,
-        unitId: input.targetId,
-        cause: 'damage',
-      })
-    : session;
+  return resolved.destroyedThisHit ? 'damage' : undefined;
 }

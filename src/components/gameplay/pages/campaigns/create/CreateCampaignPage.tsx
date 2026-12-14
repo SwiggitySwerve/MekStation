@@ -1,3 +1,4 @@
+/** @spec openspec/specs/campaign-system/spec.md */
 import { useRouter } from 'next/router';
 import { useCallback, useMemo, useState } from 'react';
 
@@ -27,6 +28,16 @@ import {
   RosterStep,
   StepIndicator,
 } from './CreateCampaignPage.sections';
+import {
+  useSoloCampaignDraft,
+  useSoloCampaignSubmit,
+} from './CreateCampaignPage.solo';
+import { deriveSoloEnrollment } from './CreateCampaignPage.soloEnrollment';
+import {
+  SoloBattleRulesPanel,
+  SoloBattlesChoice,
+  SoloReviewPanel,
+} from './CreateCampaignPage.soloSections';
 import { submitCampaignCreation } from './CreateCampaignPage.submit';
 
 const WIZARD_STEPS = ['Basic Info', 'Type', 'Preset', 'Roster', 'Review'];
@@ -41,6 +52,7 @@ interface StepContentInput {
   selectedPreset: CampaignPreset;
   selectedPresetDef?: (typeof ALL_PRESETS)[number];
   selectedUnits: SelectedUnit[];
+  enrollmentRefusal: string | null;
   onAddPilot: () => void;
   onAddTemplateUnit: (
     templateName: string,
@@ -77,6 +89,7 @@ function renderStepContent({
   selectedPreset,
   selectedPresetDef,
   selectedUnits,
+  enrollmentRefusal,
   onAddPilot,
   onAddTemplateUnit,
   onAssignPilot,
@@ -118,6 +131,7 @@ function renderStepContent({
           selectedPilots={selectedPilots}
           pilotAssignments={pilotAssignments}
           onAddTemplateUnit={onAddTemplateUnit}
+          enrollmentRefusal={enrollmentRefusal}
           onRemoveUnit={onRemoveUnit}
           onAddPilot={onAddPilot}
           onRemovePilot={onRemovePilot}
@@ -207,6 +221,7 @@ export default function CreateCampaignPage(): React.ReactElement {
     selectedUnits,
     selectedPilots,
     pilotAssignments,
+    enrollmentRefusal,
     handleAddTemplateUnit,
     handleRemoveUnit,
     handleAddPilot,
@@ -224,7 +239,36 @@ export default function CreateCampaignPage(): React.ReactElement {
     return ALL_PRESETS.find((preset) => preset.id === selectedPreset);
   }, [selectedPreset]);
 
-  const handleSubmit = useCallback(
+  const solo = useSoloCampaignDraft();
+  const soloSubmit = useSoloCampaignSubmit({ router, showToast });
+  const soloDerivation = useMemo(
+    () =>
+      solo.enabled
+        ? deriveSoloEnrollment({
+            name,
+            description,
+            campaignType,
+            selectedPreset,
+            selectedUnits,
+            selectedPilots,
+            pilotAssignments,
+            battleRules: solo.battleRules,
+          })
+        : null,
+    [
+      solo.enabled,
+      solo.battleRules,
+      name,
+      description,
+      campaignType,
+      selectedPreset,
+      selectedUnits,
+      selectedPilots,
+      pilotAssignments,
+    ],
+  );
+
+  const handleOrdinarySubmit = useCallback(
     () =>
       submitCampaignCreation({
         campaignType,
@@ -254,6 +298,32 @@ export default function CreateCampaignPage(): React.ReactElement {
       store,
     ],
   );
+  const { submit: submitSolo } = soloSubmit;
+  const handleSubmit = useCallback(
+    () =>
+      soloDerivation ? submitSolo(soloDerivation) : handleOrdinarySubmit(),
+    [handleOrdinarySubmit, soloDerivation, submitSolo],
+  );
+
+  const soloPanels: Partial<Record<number, React.ReactNode>> = {};
+  soloPanels[0] = (
+    <SoloBattlesChoice enabled={solo.enabled} onChange={solo.setEnabled} />
+  );
+  if (soloDerivation) {
+    soloPanels[2] = (
+      <SoloBattleRulesPanel
+        value={solo.battleRules}
+        onChange={solo.setBattleRules}
+      />
+    );
+    soloPanels[WIZARD_STEPS.length - 1] = (
+      <SoloReviewPanel
+        battleRules={solo.battleRules}
+        derivation={soloDerivation}
+        submitError={soloSubmit.submitError}
+      />
+    );
+  }
 
   const handleCancel = useCallback(() => {
     router.push('/gameplay/campaigns');
@@ -269,6 +339,7 @@ export default function CreateCampaignPage(): React.ReactElement {
     selectedPreset,
     selectedPresetDef,
     selectedUnits,
+    enrollmentRefusal,
     onAddPilot: handleAddPilot,
     onAddTemplateUnit: handleAddTemplateUnit,
     onAssignPilot: handleAssignPilot,
@@ -290,7 +361,10 @@ export default function CreateCampaignPage(): React.ReactElement {
     >
       <StepIndicator steps={WIZARD_STEPS} currentStep={currentStep} />
 
-      <div className="mb-8">{stepContent}</div>
+      <div className="mb-8">
+        {stepContent}
+        {soloPanels[currentStep]}
+      </div>
 
       {localError && (
         <div
@@ -303,7 +377,7 @@ export default function CreateCampaignPage(): React.ReactElement {
 
       <CampaignWizardActions
         currentStep={currentStep}
-        isSubmitting={isSubmitting}
+        isSubmitting={soloDerivation ? soloSubmit.isSubmitting : isSubmitting}
         onBack={handleBack}
         onCancel={handleCancel}
         onNext={handleNext}

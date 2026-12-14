@@ -1,9 +1,32 @@
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+
+import { formatTonnage } from '@/utils/physical/tonnage';
+import { constructionWeightErrors } from '@/utils/validation/nativeConstructionMass';
+import {
+  isOverWeightCap,
+  isUnitOverweight,
+} from '@/utils/validation/unitWeight';
+
 import type { Source } from './sourceWeight';
 
-import { equipmentIntroductionErrors } from '../equipmentIntroduction';
-import { aerospaceBays } from './sourceBays';
 import {
-  aerospaceSourceWeight,
+  constructionCharge,
+  hasNativeBlkHeader,
+  measureBlkSourceMass,
+} from '../blkSourceMass';
+import { advancedAerospaceTechnologyErrors } from './advancedTechnology';
+import { validateFixedWingSupportSourceFuel } from './fixedWingSupportFuel';
+import { validateFixedWingSupportSourceArmor } from './fixedWingSupportValidation';
+import { resolveAerospaceSourceArmor } from './sourceArmor';
+import { aerospaceBays } from './sourceBays';
+import { aerospaceSourceCriticalErrors } from './sourceCritical';
+import { isFixedWingSupportSource } from './sourceFamily';
+import {
+  validateAerospaceSourceEquipmentIntroYears,
+  validateAerospaceSourceIntroYears,
+} from './sourceIntroduction';
+import {
+  resolveAerospaceSourceWeight,
   sourceArmor,
   advanced,
   large,
@@ -11,49 +34,105 @@ import {
   sourcePoints,
 } from './sourceWeight';
 
-/** MegaMek 48fcb2f6 TestEntity.hasIncorrectIntroYear:1471-1512, called by TestAero:828 and
- * TestSupportVehicle:1221 only (not TestSmallCraft or TestAdvancedAerospace). Margin 5:
- * TestXMLOption.introYearMargin:85-86. Equipment loop only: ammunition is skipped (:1490), a
- * unit year or its original build year (:1612-1618) may satisfy a component, and a component
- * with no date for the unit's tech side is never flagged. Armor, engine and cockpit dates
- * (:1513-1607) are not ported; no pinned aerospace source depends on them.
+/**
+ * MegaMek 48fcb2f64 TestEntity.hasIncorrectIntroYear:1487-1512 (equipment loop),
+ * called by TestAero:828 and TestSupportVehicle:1221 only (not TestSmallCraft
+ * or TestAdvancedAerospace). Full Omni/Equipment/Armor/Cockpit/Engine checks
+ * live in `./sourceIntroduction`.
  */
-const INTRO_YEAR_FAMILIES =
-  /^(?:aerospacefighter|convfighter|fixedwingsupport)$/;
-export function validateEquipmentIntroYears(s: Source): string[] {
-  if (
-    !INTRO_YEAR_FAMILIES.test(s.unitType.toLowerCase().replace(/[^a-z]/g, ''))
-  )
-    return [];
-  const years = [s.year, s.originalBuildYear].filter(
-    (y): y is number => typeof y === 'number',
-  );
-  return equipmentIntroductionErrors({
-    equipment: Object.entries(s.rawTags)
-      .filter(([key]) => /equipment$/i.test(key))
-      .flatMap(([, value]) =>
-        Array.isArray(value) ? value : value.split(/\r?\n/).filter(Boolean),
-      ),
-    years,
-    clan: sourceClan(s),
-    mixed: /mixed/i.test(s.type),
-  });
+export function validateEquipmentIntroYears(
+  s: Source,
+  validationYear?: number,
+): string[] {
+  return validateAerospaceSourceEquipmentIntroYears(s, validationYear);
 }
 
-/** MegaMek 48fcb2f6 TestAdvancedAerospace:870-959; TestSmallCraft:776-814.
- * Source facts are immutable; legacy/editor snapshots without them keep their contract.
- */
-export function validateAerospaceSource(s: Source): string[] {
-  const errors: string[] = [],
-    capital = advanced(s),
-    small = large(s);
-  errors.push(...validateEquipmentIntroYears(s));
-  const bays = aerospaceBays(s.transporters ?? [], sourceClan(s)),
-    mass = aerospaceSourceWeight(s);
-  if (mass !== undefined && mass > s.tonnage)
+function isNativeDocument(source: Source): source is IBlkDocument {
+  return source.mappedUnitType !== undefined && hasNativeBlkHeader(source);
+}
+
+/** MegaMek 48fcb2f64 TestAero.java:604-626, TestSmallCraft.java:514-528,
+ * TestAdvancedAerospace.java:617-631. The fighter cap is in points. Larger
+ * craft compare the armor tonnage with the chassis limit. */
+function sourceArmorErrors(source: IBlkDocument): string[] {
+  if (isFixedWingSupportSource(source.unitType)) {
+    return validateFixedWingSupportSourceArmor(source);
+  }
+  const armor = resolveAerospaceSourceArmor(source);
+  // Unsupported inputs are already identified by the mass calculation.
+  if (!armor.supported) return [];
+  const { maximumTonnage, maximumPoints, availablePoints } = armor.limits;
+  const errors: string[] = [];
+  if (maximumTonnage === null) {
+    if (armor.allocatedPoints > maximumPoints)
+      errors.push(
+        `Total armor,${armor.allocatedPoints}, is greater than the maximum: ${maximumPoints}`,
+      );
+  } else if (isOverWeightCap(armor.weight, maximumTonnage)) {
+    const space = armor.verifier === 'TestAdvancedAerospace' ? ' ' : '';
     errors.push(
-      `Weight: ${mass.toFixed(1)} is greater than ${s.tonnage.toFixed(1)}`,
+      `Total armor,${space}${formatTonnage(armor.weight, 1)} tons, is greater than the maximum: ${formatTonnage(maximumTonnage, 1)}`,
     );
+  }
+  if (availablePoints !== null && armor.allocatedPoints > availablePoints) {
+    errors.push(
+      'More armor allocated than is available according to armor tonnage.',
+    );
+  }
+  return errors;
+}
+
+/** MegaMek 48fcb2f64 TestAero.java:828; TestSupportVehicle.java:1221;
+ * TestAdvancedAerospace.java:870-959; TestSmallCraft.java:776-814. */
+export function assessAerospaceSource(
+  s: Source,
+  validationYear?: number,
+): {
+  errors: string[];
+  measuredWeight?: number;
+} {
+  const errors = validateAerospaceSourceIntroYears(s, validationYear);
+  const capital = advanced(s);
+  const small = large(s);
+  const bays = aerospaceBays(s.transporters ?? [], sourceClan(s));
+  let measuredWeight: number | undefined;
+  if (isNativeDocument(s)) {
+    // TestSmallCraft.java:579 and TestAdvancedAerospace.java:680 use
+    // TestEntity.java:1251's technology gate, with no intro-year grace period.
+    // A date alone never rejects a craft. Only proven violations do.
+    if (isFixedWingSupportSource(s.unitType)) {
+      errors.push(...validateFixedWingSupportSourceFuel(s));
+    } else {
+      errors.push(...advancedAerospaceTechnologyErrors(s, { validationYear }));
+    }
+    const mass = measureBlkSourceMass(s);
+    if (mass) {
+      measuredWeight = constructionCharge(mass);
+      errors.push(...constructionWeightErrors(mass, s.unitType));
+    } else {
+      errors.push(`Unsupported aerospace construction family: ${s.unitType}`);
+    }
+    errors.push(...sourceArmorErrors(s));
+    errors.push(...aerospaceSourceCriticalErrors(s));
+  } else {
+    // The read-only capital catalog view predates full BLK retention and has
+    // only selected source tags. Keep its narrower diagnostics isolated here.
+    // Compare raw allocation at the local 0.01 t boundary (design.md:31-35)
+    // rather than the native final half-ton ceiling so +0.25 t allowance works.
+    const resolved = resolveAerospaceSourceWeight(s);
+    if (resolved.kind === 'invalid') {
+      errors.push(`Construction weight unavailable: ${resolved.reason}`);
+    } else if (
+      resolved.kind === 'available' &&
+      isUnitOverweight(resolved.weight.exact, s.tonnage, {
+        unitType: s.unitType,
+      })
+    ) {
+      errors.push(
+        `Weight: ${formatTonnage(resolved.weight.charged, 1)} is greater than ${formatTonnage(s.tonnage, 1)}`,
+      );
+    }
+  }
   if (capital || (small && s.tonnage > 25)) {
     const crew = (s.crew ?? 0) - bays.personnel;
     const officers = Math.ceil(crew / 6);
@@ -66,11 +145,11 @@ export function validateAerospaceSource(s: Source): string[] {
         `Requires quarters for ${occupants} crew but only has ${bays.berths}`,
       );
   }
-  if (small) {
+  if (small && !isNativeDocument(s)) {
     const armor = sourceArmor(s);
-    if (armor && armor.mass > armor.maximum)
+    if (armor && isOverWeightCap(armor.mass, armor.maximum))
       errors.push(
-        `Total armor,${armor.mass.toFixed(1)} tons, is greater than the maximum: ${armor.maximum.toFixed(1)}`,
+        `Total armor,${formatTonnage(armor.mass, 1)} tons, is greater than the maximum: ${formatTonnage(armor.maximum, 1)}`,
       );
     if (armor && sourcePoints(s) > armor.available)
       errors.push(
@@ -78,5 +157,12 @@ export function validateAerospaceSource(s: Source): string[] {
       );
   }
   if (capital) errors.push(...bays.errors);
-  return errors;
+  return { errors, measuredWeight };
+}
+
+export function validateAerospaceSource(
+  s: Source,
+  validationYear?: number,
+): string[] {
+  return assessAerospaceSource(s, validationYear).errors;
 }

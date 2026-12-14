@@ -21,15 +21,13 @@ import {
   AbstractUnitTypeHandler,
   createFailureResult,
 } from './AbstractUnitTypeHandler';
+import { calculateLargeAerospaceHandlerBV } from './capitalShipBVAdapter';
 import {
   parseCapitalArmorByArc,
   parseCapitalEquipment,
   parseCapitalVesselBasics,
 } from './capitalShipHandlerShared';
-import {
-  calculateSpaceStationBV,
-  validateSpaceStation,
-} from './SpaceStationUnitHandler.calculations';
+import { validateSpaceStation } from './SpaceStationUnitHandler.calculations';
 import {
   parseStationType,
   parseCrewConfiguration,
@@ -205,7 +203,7 @@ export class SpaceStationUnitHandler extends AbstractUnitTypeHandler<ISpaceStati
   }
 
   protected calculateTypeSpecificBV(unit: ISpaceStation): number {
-    return calculateSpaceStationBV(unit);
+    return calculateLargeAerospaceHandlerBV(unit);
   }
 }
 

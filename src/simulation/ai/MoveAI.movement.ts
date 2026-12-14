@@ -6,22 +6,29 @@ import type {
 } from '@/types/gameplay';
 
 import { Facing, MovementType } from '@/types/gameplay';
-import { isInBounds, isOccupied } from '@/utils/gameplay/hexGrid';
+import { isInBounds } from '@/utils/gameplay/hexGrid';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
 import {
   prepareGroundPathMpCost,
   calculateMovementHeat,
-  getFacingChangeCost,
-  getMaxMP,
+  getEnvironmentalMaxMP,
+  resolveGroundTurnRules,
+  type IGroundTurnOptions,
   type IMovementCostContext,
-  type UnitMovementType,
   movementModeForPath,
 } from '@/utils/gameplay/movement';
+import { resolveMovementCostContextForCapability } from '@/utils/gameplay/movement/costContext';
+import { groundTurnMpCost } from '@/utils/gameplay/movement/eventPath';
+import {
+  canEndMovementAt,
+  canLeaveMovementHex,
+} from '@/utils/gameplay/movement/movementAccess';
 import {
   createPathSearchSpace,
   findPathInSearchSpace,
   floodSearchSpace,
 } from '@/utils/gameplay/movement/pathfinding';
+import { TurnAwareGroundSearch } from '@/utils/gameplay/movement/turnAwareGroundSearch';
 
 import type { IScoreMoveContext } from './MoveAI.scoring';
 import type { IBotBehavior, IMove } from './types';
@@ -34,41 +41,125 @@ import {
   resolveTierParameters,
 } from './AITierRegistry';
 
+export interface IAIMoveTurnOptions extends IGroundTurnOptions {
+  /**
+   * MP reserved for standing up from prone or exiting Mek-style hull-down
+   * before ground locomotion (MegaMek `48fcb2f64` `GetUpStep.java:62`,
+   * `CarefulStandStep.java:61-67`). Added to each ground candidate's `mpCost`
+   * and subtracted from the remaining path/turn budget `maxMP - standingCost`.
+   */
+  readonly standingCost?: number;
+}
+
 export function getValidMoveCandidates(
   grid: IHexGrid,
   position: IUnitPosition,
   movementType: MovementType,
   capability: IMovementCapability,
   movementContext?: IMovementCostContext,
+  turnOptions?: IAIMoveTurnOptions,
 ): readonly IMove[] {
-  const maxMP = getMaxMP(capability, movementType);
+  const maxMP = getEnvironmentalMaxMP(
+    capability,
+    movementType,
+    0,
+    movementContext?.environmentalConditions,
+  );
+  const isGroundMove =
+    movementType !== MovementType.Jump &&
+    movementType !== MovementType.Stationary;
+  const standingCost =
+    isGroundMove && turnOptions?.standingCost && turnOptions.standingCost > 0
+      ? turnOptions.standingCost
+      : 0;
+  const remainingMP = maxMP - standingCost;
+  if (remainingMP < 0) {
+    return [];
+  }
   const destinations = enumerateMovementCandidateDestinations(
     position.coord,
-    maxMP,
+    remainingMP,
   );
   const moves: IMove[] = [];
-  // One search space and one flood bounded at maxMP per call. Every finite
+  const turnRules = resolveGroundTurnRules(capability, turnOptions?.turnRules);
+  const startsAfterStanding =
+    isGroundMove && turnOptions?.startsAfterStanding === true;
+  const effectiveTurnOptions: IGroundTurnOptions | undefined =
+    turnRules !== undefined || startsAfterStanding
+      ? {
+          ...(turnRules !== undefined ? { turnRules } : {}),
+          ...(startsAfterStanding ? { startsAfterStanding: true } : {}),
+        }
+      : undefined;
+  // One search space and one flood bounded at remainingMP per call. Every finite
   // step costs at least 1 MP (`getHexMovementCost`), and a ground move costs
-  // its path's step costs plus non-negative turning MP, so a destination the
-  // flood does not reach yields no move and its search is skipped. Every path
-  // still comes from the same unbounded A* that `findPath` runs.
-  const groundSearch =
+  // standingCost plus its path's step costs and non-negative turning MP, so a
+  // destination the flood does not reach yields no move and its search is
+  // skipped. Ground search uses `movementModeForPath(movementType, capability)`
+  // and `movementCostContextForCapability` so non-Mech motive modes and
+  // capability cost context match authoritative `planMovement` (MegaMek
+  // 48fcb2f64: `Hex.java:677-683`, `Terrain.java:404-465`, `Tank.java:780`,
+  // `MoveStep.java:1745,3410`). Default standing bipeds stay unchanged.
+  const groundMovementType =
     movementType !== MovementType.Jump
+      ? movementModeForPath(movementType, capability)
+      : null;
+  const effectiveMovementContext =
+    movementType !== MovementType.Jump
+      ? resolveMovementCostContextForCapability(
+          movementType,
+          capability,
+          movementContext,
+        )
+      : movementContext;
+  const groundSearch =
+    groundMovementType !== null
       ? createPathSearchSpace(
           grid,
           position.coord,
-          toGroundUnitMovementType(movementType),
-          movementContext ?? {},
+          groundMovementType,
+          effectiveMovementContext ?? {},
         )
       : null;
   const withinMaxMP = groundSearch
-    ? floodSearchSpace(groundSearch, maxMP)
+    ? floodSearchSpace(groundSearch, remainingMP)
     : null;
+  const usesNonMechMotiveMode =
+    capability.movementMode !== undefined && capability.movementMode !== 'walk';
+  const turnAwareSearch =
+    groundSearch &&
+    (startsAfterStanding ||
+      turnRules?.onlyFirstOfConsecutiveTurnsCosts === true ||
+      usesNonMechMotiveMode)
+      ? new TurnAwareGroundSearch({
+          space: groundSearch,
+          fromFacing: position.facing,
+          maxCost: remainingMP,
+          ...(turnRules !== undefined ? { turnRules } : {}),
+          ...(startsAfterStanding ? { startsAfterStanding: true } : {}),
+        })
+      : null;
 
+  const canLeave = canLeaveMovementHex(
+    grid,
+    position.coord,
+    movementType,
+    grid.movementOccupancy ? position.unitId : undefined,
+  );
   for (const destination of destinations) {
     if (!isInBounds(grid, destination)) continue;
     const distance = hexDistance(position.coord, destination);
-    if (distance > 0 && isOccupied(grid, destination)) continue;
+    if (
+      distance > 0 &&
+      (!canLeave ||
+        !canEndMovementAt(
+          grid,
+          destination,
+          movementType,
+          grid.movementOccupancy ? position.unitId : undefined,
+        ))
+    )
+      continue;
     if (
       withinMaxMP &&
       distance > 0 &&
@@ -85,27 +176,39 @@ export function getValidMoveCandidates(
       continue;
     }
 
-    const groundPathPrice = path
-      ? prepareGroundPathMpCost(
-          grid,
-          path,
-          toGroundUnitMovementType(movementType),
-          position.facing,
-          movementContext,
-        )
-      : undefined;
+    const groundPathPrice =
+      path && groundMovementType !== null
+        ? prepareGroundPathMpCost(
+            grid,
+            path,
+            groundMovementType,
+            position.facing,
+            effectiveMovementContext,
+            effectiveTurnOptions,
+          )
+        : undefined;
 
     for (let facing = 0; facing < 6; facing++) {
       const typedFacing = facing as Facing;
-      const mpCost =
+      let moveMpCost =
         distance === 0
-          ? getFacingChangeCost(position.facing, typedFacing)
+          ? startsAfterStanding
+            ? 0
+            : groundTurnMpCost(position.facing, typedFacing, turnRules)
           : movementType === MovementType.Jump
             ? distance
             : groundPathPrice
               ? groundPathPrice(typedFacing)
               : Infinity;
 
+      if (distance > 0 && turnAwareSearch) {
+        const turnAware = turnAwareSearch.routeTo(destination, typedFacing);
+        if (turnAware && turnAware.mpCost < moveMpCost) {
+          moveMpCost = turnAware.mpCost;
+        }
+      }
+
+      const mpCost = standingCost + moveMpCost;
       if (mpCost > maxMP) continue;
 
       moves.push({
@@ -179,12 +282,6 @@ function deriveCapability(
     runMP: movementModeForPath(movementType) === 'run' ? maxMp : 0,
     jumpMP: movementType === MovementType.Jump ? maxMp : 0,
   };
-}
-
-function toGroundUnitMovementType(
-  movementType: MovementType,
-): UnitMovementType {
-  return movementModeForPath(movementType) === 'run' ? 'run' : 'walk';
 }
 
 export function enumerateMovementCandidateDestinations(

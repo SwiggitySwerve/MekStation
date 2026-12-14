@@ -1,3 +1,4 @@
+/** @spec openspec/specs/tactical-map-interface/spec.md */
 import React, { useCallback, useEffect, useState } from 'react';
 
 import type {
@@ -14,7 +15,6 @@ import type {
 
 import { DEFAULT_MAP_LAYER_STATE } from '@/types/gameplay';
 import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
-import { mergeLiveAmmoIntoWeaponStatuses } from '@/utils/gameplay/weaponAmmoDisplay';
 
 import type { IFoggedContact } from './fogVisibility';
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
@@ -23,7 +23,13 @@ import { ConcedeButton } from './ConcedeButton';
 import { FoggedContactPanel } from './FoggedContactPanel';
 import { HotkeyHelpOverlay, HotkeyHintBadge } from './help/HotkeyHelpOverlay';
 import { Minimap } from './minimap/Minimap';
+import { pilotDisplayName } from './pilotDisplayName';
 import { RecordSheetDisplay } from './RecordSheetDisplay';
+import {
+  projectRecordSheetWeapons,
+  recordSheetHeatDissipation,
+  recordSheetHeatSinkCount,
+} from './recordSheetLiveFacts';
 import { WithdrawControl } from './WithdrawControl';
 
 export const noopInteraction: MapInteractionState = {
@@ -215,18 +221,21 @@ export function RecordSheetBody({
       state={selectedUnit}
       maxArmor={maxArmor[unitId] || {}}
       maxStructure={maxStructure[unitId] || {}}
-      // Live ammo counters: the unitWeapons map is an adoption-time snapshot
-      // (deriveSupplementalDisplayData deliberately omits ammo), so merge the
-      // selected unit's LIVE ammo state here — the row re-renders with the
-      // session, keeping N/M rds in step with consumption.
-      weapons={mergeLiveAmmoIntoWeaponStatuses(
+      // The unitWeapons map is an adoption-time snapshot, so fold in the
+      // selected unit's LIVE ammo and destroyed or jammed mounts here.
+      weapons={projectRecordSheetWeapons(
         unitWeapons[unitId] || [],
         selectedUnit,
       )}
-      pilotName={pilotNames[unitId] || 'Unknown Pilot'}
+      pilotName={pilotDisplayName(pilotNames, unitId)}
       gunnery={selectedUnitFromSession.gunnery}
       piloting={selectedUnitFromSession.piloting}
-      heatSinks={heatSinks[unitId] || 10}
+      heatSinks={recordSheetHeatSinkCount(heatSinks[unitId])}
+      heatDissipation={recordSheetHeatDissipation(
+        heatSinks[unitId],
+        selectedUnitFromSession,
+        selectedUnit,
+      )}
       side={selectedUnitInfo.side as never}
       chassis={selectedUnitInfo.name}
       spas={selectedUnitId ? (unitSpas[selectedUnitId] ?? []) : []}
@@ -312,7 +321,7 @@ export function HitChancePanel({
  * holding the per-unit withdraw control plus the always-visible
  * concede button.
  *
- * @spec openspec/changes/add-combat-morale-and-withdrawal/tasks.md § 4.1
+ * @see openspec/changes/archive/2026-05-19-add-combat-morale-and-withdrawal/tasks.md § 4.1
  */
 export interface WithdrawalTrailingActionsProps {
   /** Live engine session — provides `declareWithdrawal` + `concede`. */

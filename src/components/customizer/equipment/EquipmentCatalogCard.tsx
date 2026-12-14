@@ -6,6 +6,7 @@ import { IEquipmentItem } from '@/types/equipment';
 import { getEquipmentAccentClasses } from '@/utils/colors/equipmentColors';
 import { getWeaponById } from '@/utils/equipment/weapons/utilities';
 import { formatTons } from '@/utils/formatting';
+import { formatTonnage } from '@/utils/physical/tonnage';
 
 import workbenchStyles from '../CustomizerWorkbench.module.css';
 import { BUILD_STATUS_KIND_TEXT_CLASS } from '../shared/BuildStatusLabel';
@@ -203,7 +204,7 @@ export function EquipmentCatalogCard({
           {variable ? (
             <VariableValue kind="weight" />
           ) : (
-            equipment.weight.toFixed(1)
+            formatTonnage(equipment.weight, 1)
           )}
           {weightNote && <span className="sr-only">, {weightNote}</span>}
         </span>

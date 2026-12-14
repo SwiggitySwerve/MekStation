@@ -1,3 +1,4 @@
+/** @spec openspec/specs/simulation-system/spec.md */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,6 +10,7 @@ import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { GameEngine } from '@/engine/GameEngine';
 import { requireRecordedCustomCombatSnapshot } from '@/engine/InteractiveSession.recovery';
 import { COMBAT_LIFECYCLE_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatLifecycleBaselineSchemaPack';
+import { replayRegistryForOpening } from '@/lib/events/replay/ReplayEventAcceptance';
 import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 import { ForceRepository } from '@/services/forces/ForceRepository';
 import {
@@ -390,7 +392,7 @@ it.each(['vehicles:scorpion-light-tank', 'aerospace:riever-f-100b'])(
   },
 );
 
-it('keeps the recorded BattleMech construction bytes and 21-key shape unchanged', async () => {
+it('keeps the recorded BattleMech construction bytes unchanged and 22-key shape pinned', async () => {
   const saved = { ...load('atlas-as7-d'), id: 'custom-byte-atlas' };
   const expected = customCombatSnapshotSchema.strip().parse(saved);
   const adapted = await adaptUnit(saved.id, {}, () => saved);
@@ -415,7 +417,10 @@ it('keeps the recorded BattleMech construction bytes and 21-key shape unchanged'
   const recorded = (session.events[0].payload as IGameCreatedPayload).units[0]
     .customUnitDefinition;
   expect(JSON.stringify(recorded)).toBe(JSON.stringify(expected));
-  expect(Object.keys(customCombatSnapshotSchema.shape)).toHaveLength(21);
+  // Widened 21 -> 22 per C4 inclusion ruling for optional true-only
+  // riscHeatSinkOverrideKit (MegaMek 48fcb2f64 HeatResolver.java:718-720,753+);
+  // legacy Atlas bytes and SHA-256 below remain unchanged.
+  expect(Object.keys(customCombatSnapshotSchema.shape)).toHaveLength(22);
   const sha = crypto
     .createHash('sha256')
     .update(JSON.stringify(recorded))
@@ -541,7 +546,7 @@ it.each(['catalog', 'saved'] as const)(
     );
     const created = result.events[0].payload as IGameCreatedPayload;
     expect(
-      replaySchemas.upcast(
+      replayRegistryForOpening(created).upcast(
         GameEventType.GameCreated,
         1,
         JSON.parse(JSON.stringify(created)),

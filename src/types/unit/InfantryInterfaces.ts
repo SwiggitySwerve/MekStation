@@ -7,6 +7,27 @@
  * @spec openspec/changes/add-infantry-construction/specs/infantry-unit-system/spec.md
  */
 
+// BLKInfantryFile.java:183-227,277-339 at MegaMek 48fcb2f64.
+export const INFANTRY_ARMOR_FLAG_TAGS = [
+  'encumberingarmor',
+  'spacesuit',
+  'dest',
+  'sneakcamo',
+  'sneakir',
+  'sneakecm',
+] as const;
+
+export const PROSTHETIC_DAMAGE_SLOTS = [
+  'prostheticEnhancement1',
+  'prostheticEnhancement2',
+] as const;
+
+export const ALL_PROSTHETIC_SLOTS = [
+  ...PROSTHETIC_DAMAGE_SLOTS,
+  'extraneousPair1',
+  'extraneousPair2',
+] as const;
+
 // ============================================================================
 // Motive Type (infantry-specific, more granular than SquadMotionType)
 // ============================================================================

@@ -8,7 +8,7 @@
  * Neither are pilot stats: they derive from the vault's battle records
  * (`derivePilotStats` over `IPilot.battleRecords`).
  *
- * @spec openspec/changes/add-awards-system/specs/awards/spec.md
+ * @spec openspec/specs/awards/spec.md
  */
 
 import { v4 as uuidv4 } from 'uuid';
@@ -45,7 +45,8 @@ type AwardStore = AwardStoreState & AwardStoreActions;
  * in production ever wrote either, so an older blob loses no real data.
  * Notifications are not persisted.
  */
-const AWARD_STORE_PERSIST_VERSION = 2;
+export const AWARD_STORE_PERSIST_NAME = 'mekstation-awards';
+export const AWARD_STORE_PERSIST_VERSION = 2;
 
 function migrateAwardStore(): Record<string, never> {
   return {};
@@ -97,7 +98,7 @@ export const useAwardStore = create<AwardStore>()(
       },
     }),
     {
-      name: 'mekstation-awards',
+      name: AWARD_STORE_PERSIST_NAME,
       version: AWARD_STORE_PERSIST_VERSION,
       migrate: migrateAwardStore,
       storage: createJSONStorage(() => localStorage),

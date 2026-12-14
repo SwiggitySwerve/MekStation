@@ -1,0 +1,265 @@
+/**
+ * Pure auto-award planning: no store reads, no writes, server-safe.
+ *
+ * The one owner of auto-award evaluation (which awards each eligible roster
+ * pilot earns for a trigger) and of grant stacking (how earned awards fold
+ * into a vault pilot's `awards`). `processAutoAwards` and `grantAutoAwards`
+ * read the stores and call these; a server settlement passes its own roster
+ * and vault to `planAutoAwards` and writes the result itself.
+ * @spec openspec/specs/awards/spec.md
+ */
+import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
+import { getAutoGrantableAwards } from '@/types/award/AwardCatalog';
+import { IAward, IPilotAward } from '@/types/award/AwardInterfaces';
+import {
+  AUTO_AWARD_TRIGGER_CATEGORIES,
+  AutoAwardTrigger,
+  IAutoAwardConfig,
+  IAwardGrantEvent,
+} from '@/types/campaign/awards/autoAwardTypes';
+import { ICampaign } from '@/types/campaign/Campaign';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import { isCivilianRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { IPilot } from '@/types/pilot/PilotInterfaces';
+
+import { checkAwardsForCategory, ICheckerContext } from './categoryCheckers';
+
+/** What one auto-award evaluation reads. */
+export interface IAutoAwardInput {
+  readonly campaign: ICampaign;
+  readonly trigger: AutoAwardTrigger;
+  /** Campaign roster entries (the store's `pilots`). */
+  readonly roster: readonly ICampaignRosterEntry[];
+  /** Vault pilots; their `awards` are what a grant stacks onto. */
+  readonly pilots: readonly IPilot[];
+  /**
+   * Limits the run to these roster pilots: a battle's awards go to the
+   * pilots who fought it (MekHQ's PostScenarioController takes the
+   * scenario's personnel); a pilot who sat it out is picked up by the next
+   * monthly run. Absent = the whole roster.
+   */
+  readonly participantPilotIds?: readonly string[];
+}
+
+// Dead statuses for posthumous check — mirrors CampaignPilotStatus dead variants
+const DEAD_STATUSES = new Set<CampaignPilotStatus>([CampaignPilotStatus.KIA]);
+
+function isDead(status: CampaignPilotStatus): boolean {
+  return DEAD_STATUSES.has(status);
+}
+
+/**
+ * Check whether a pilot already has the given award.
+ *
+ * NPC behavior: SKIP — pilot===null means NPC with no vault identity;
+ * treated as never having earned any award (vault-only per Council #2).
+ *
+ * @param pilot - vault pilot (PC) or null (NPC)
+ * @param awardId - award definition ID to check
+ */
+function pilotHasAward(pilot: IPilot | null, awardId: string): boolean {
+  if (pilot === null) return false; // NPCs never have vault awards
+  // IPilot.awards is IPilotAward[] with awardId property (not a string[])
+  return pilot.awards?.some((a) => a.awardId === awardId) ?? false;
+}
+
+function getBestAward(awards: IAward[]): IAward | undefined {
+  if (awards.length === 0) return undefined;
+  return awards.reduce((best, current) => {
+    const bestThreshold = best.autoGrantCriteria?.threshold ?? 0;
+    const currentThreshold = current.autoGrantCriteria?.threshold ?? 0;
+    return currentThreshold > bestThreshold ? current : best;
+  });
+}
+
+/**
+ * Return roster entries eligible for auto-award evaluation.
+ *
+ * pilotsByPilotId is pre-joined once by the caller; NPCs whose pilotId has
+ * no vault counterpart resolve to null (SKIP per Council #2 NPC matrix).
+ *
+ * Eligibility: active non-civilians + posthumous (KIA) if config enables it.
+ *
+ * @param entries - Campaign roster entries
+ * @param pilotsByPilotId - Pre-joined vault lookup from buildPilotLookup
+ * @param config - Auto-award configuration from campaign options
+ */
+export function getEligiblePersonnel(
+  entries: ReadonlyArray<ICampaignRosterEntry>,
+  pilotsByPilotId: ReadonlyMap<string, IPilot>,
+  config: IAutoAwardConfig,
+): ReadonlyArray<{ entry: ICampaignRosterEntry; pilot: IPilot | null }> {
+  const pairs: Array<{ entry: ICampaignRosterEntry; pilot: IPilot | null }> =
+    [];
+
+  for (const entry of entries) {
+    // Eligibility: active non-civilians + posthumous if enabled
+    if (isDead(entry.status)) {
+      if (!config.enablePosthumous) continue;
+    } else {
+      if (
+        entry.status !== CampaignPilotStatus.Active ||
+        isCivilianRole(entry.primaryRole)
+      )
+        continue;
+    }
+
+    const pilot = pilotsByPilotId.get(entry.pilotId) ?? null;
+    pairs.push({ entry, pilot });
+  }
+
+  return pairs;
+}
+
+/**
+ * The grant events `trigger` earns: for each eligible roster pilot, the
+ * qualifying awards of every enabled category the trigger covers
+ * (AUTO_AWARD_TRIGGER_CATEGORIES), less non-stackable awards the vault
+ * pilot already holds, cut to the best per category when `bestAwardOnly`.
+ *
+ * NPC behavior: SKIP — each category checker short-circuits when pilot===null.
+ */
+export function evaluateAutoAwards(input: IAutoAwardInput): IAwardGrantEvent[] {
+  const { campaign, trigger, roster, participantPilotIds } = input;
+  const config = campaign.options.autoAwardConfig;
+  if (!config?.enableAutoAwards) return [];
+
+  // Pre-join vault once per run (O(N) map build, O(1) lookups).
+  const participants = participantPilotIds
+    ? new Set(participantPilotIds)
+    : null;
+  const rosterEntries = participants
+    ? roster.filter((entry) => participants.has(entry.pilotId))
+    : roster;
+  const pilotsByPilotId = buildPilotLookup(input.pilots);
+
+  const allAwards = getAutoGrantableAwards();
+  const events: IAwardGrantEvent[] = [];
+  const checkerContext: ICheckerContext = {
+    currentDate:
+      campaign.currentDate instanceof Date
+        ? campaign.currentDate.toISOString()
+        : String(campaign.currentDate),
+  };
+
+  for (const { entry, pilot } of getEligiblePersonnel(
+    rosterEntries,
+    pilotsByPilotId,
+    config,
+  )) {
+    for (const category of AUTO_AWARD_TRIGGER_CATEGORIES[trigger]) {
+      if (!config.enabledCategories[category]) continue;
+
+      const categoryAwards = allAwards.filter(
+        (a) => a.autoGrantCriteria?.category === category,
+      );
+
+      const qualifying = checkAwardsForCategory(
+        category,
+        entry,
+        pilot,
+        categoryAwards,
+        checkerContext,
+      );
+
+      // Filter out already-earned non-stackable awards via vault pilot
+      const newAwards = qualifying.filter(
+        (award) =>
+          award.autoGrantCriteria?.stackable || !pilotHasAward(pilot, award.id),
+      );
+
+      if (newAwards.length === 0) continue;
+
+      // Best award only: keep highest threshold per category
+      const toGrant = config.bestAwardOnly
+        ? ([getBestAward(newAwards)].filter(Boolean) as IAward[])
+        : newAwards;
+
+      for (const award of toGrant) {
+        events.push({
+          personId: entry.pilotId,
+          awardId: award.id,
+          awardName: award.name,
+          category,
+          trigger,
+          timestamp: checkerContext.currentDate,
+        });
+      }
+    }
+  }
+
+  return events;
+}
+
+/**
+ * Fold grant events into the vault pilots' awards. Returns each changed
+ * vault pilot's complete new `awards`, keyed by pilot id in `pilots` order;
+ * pilots without a grant, and events for ids not in `pilots` (roster-only
+ * NPCs), are absent. Inputs are not mutated.
+ *
+ * One entry per awardId: a repeat grant of a stackable award increments
+ * `timesEarned` on the existing entry and keeps its first `earnedAt` and
+ * context. The award UI keys awards by awardId.
+ */
+export function stackAwardGrants(
+  pilots: readonly IPilot[],
+  campaignId: string,
+  grantEvents: readonly IAwardGrantEvent[],
+): ReadonlyMap<string, readonly IPilotAward[]> {
+  const updated = new Map<string, readonly IPilotAward[]>();
+  if (grantEvents.length === 0) return updated;
+
+  // Group new awards by personId so a pilot earning several awards in one
+  // run gets a single update.
+  const grantsByPilotId = new Map<string, IPilotAward[]>();
+  for (const event of grantEvents) {
+    const award: IPilotAward = {
+      awardId: event.awardId,
+      earnedAt: event.timestamp,
+      context: { campaignId },
+      timesEarned: 1,
+    };
+    const existing = grantsByPilotId.get(event.personId);
+    if (existing) {
+      existing.push(award);
+    } else {
+      grantsByPilotId.set(event.personId, [award]);
+    }
+  }
+
+  for (const pilot of pilots) {
+    const newAwards = grantsByPilotId.get(pilot.id);
+    if (!newAwards) continue;
+    const awards = [...(pilot.awards ?? [])];
+    for (const grant of newAwards) {
+      const index = awards.findIndex((a) => a.awardId === grant.awardId);
+      if (index === -1) {
+        awards.push(grant);
+      } else {
+        awards[index] = {
+          ...awards[index],
+          timesEarned: awards[index].timesEarned + 1,
+        };
+      }
+    }
+    updated.set(pilot.id, awards);
+  }
+
+  return updated;
+}
+
+/**
+ * Plan the awards `trigger` grants, store-free: the complete updated
+ * `awards` of each vault pilot that gains one (see stackAwardGrants). The
+ * caller owns the write, including the pilot's `updatedAt`.
+ */
+export function planAutoAwards(
+  input: IAutoAwardInput,
+): ReadonlyMap<string, readonly IPilotAward[]> {
+  return stackAwardGrants(
+    input.pilots,
+    input.campaign.id,
+    evaluateAutoAwards(input),
+  );
+}

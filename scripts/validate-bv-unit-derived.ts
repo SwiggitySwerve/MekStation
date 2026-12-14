@@ -7,7 +7,7 @@ import { STRUCTURE_POINTS_TABLE } from '../src/types/construction/InternalStruct
 import { isArmLocation } from '../src/types/construction/mechConfigHelpers';
 import { MechConfiguration } from '../src/types/construction/MechConfigTypes';
 import { calculateFrankenStructurePoints } from '../src/utils/construction/structureCalculations';
-import { normalizeEquipId } from './validate-bv-normalizers';
+import { normalizeCritName, normalizeEquipId } from './validate-bv-normalizers';
 
 export function mapEngineType(s: string, tb: string): EngineType {
   const u = s.toUpperCase().replace(/[_\s-]+/g, '');
@@ -169,15 +169,8 @@ export function isClanEquipAtLocation(
     if (!Array.isArray(slots)) continue;
     for (const slot of slots) {
       if (!slot || typeof slot !== 'string') continue;
-      const clean = slot
-        .replace(/\s*\(omnipod\)/gi, '')
-        .replace(/\s*\(R\)/g, '')
-        .trim();
-      if (!/^CL/i.test(clean) && !/^Clan\s/i.test(clean)) continue;
-      const slotNorm = clean
-        .toLowerCase()
-        .replace(/^(cl|clan)\s*/i, '')
-        .replace(/[^a-z0-9]/g, '');
+      if (!/^CL/i.test(slot.trim())) continue;
+      const slotNorm = normalizeCritName(slot);
       if (
         slotNorm === eqNorm ||
         slotNorm.includes(eqNorm) ||
@@ -204,11 +197,10 @@ export function countISEquipTokensAtLocation(
     criticalSlots?.[location];
   const eqNorm = normalizeEquipId(equipId);
   return (slots ?? []).filter((slot) => {
-    const clean = slot?.replace(/\s*\((omnipod|R)\)/gi, '').trim();
     return (
-      !!clean &&
-      /^IS[A-Z]/.test(clean) &&
-      normalizeEquipId(clean.slice(2)) === eqNorm
+      !!slot &&
+      /^IS[A-Z]/.test(slot.trim()) &&
+      normalizeCritName(slot) === eqNorm
     );
   }).length;
 }

@@ -15,12 +15,13 @@
  * each other. A divergence is read as a determinism bug to trace (design
  * R3), never as license to widen the comparator's exclusion list.
  *
- * @spec openspec/changes/add-campaign-fast-forward-api/specs/campaign-fast-forward-api/spec.md
+ * @spec openspec/specs/campaign-fast-forward-api/spec.md
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
+import { establishFastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardBattleRules';
 import { fastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardCampaign';
 import { buildFastForwardFixture } from '@/lib/campaign/fastForward/fastForwardFixture';
 import { initializeInProcessApiDatabase } from '@/lib/campaign/fastForward/inProcessApiRouter';
@@ -65,6 +66,7 @@ function primeWorld(): void {
  */
 async function runOnceAndSnapshot(): Promise<ComparableRunState> {
   const fixture = buildFastForwardFixture({ useRoleBasedSalaries: false });
+  establishFastForwardCampaign(fixture.campaign);
   const store = useCampaignStore();
   const startingBalanceCents = fixture.campaign.finances.balance.centsValue;
   const captured: CapturedBattleOutcome[] = [];

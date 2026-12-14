@@ -233,7 +233,7 @@ describe('applyInteractiveSessionVolley — composed-volley commit (design D2)',
 
     const newEvents = result.events.slice(session.events.length);
     const types = newEvents.map((event) => event.type);
-    expect(types).toContain(GameEventType.AttackDeclared);
+    expect(types).not.toContain(GameEventType.AttackDeclared);
     expect(types).toContain(GameEventType.AttackInvalid);
     expect(types).not.toContain(GameEventType.AttackLocked);
   });

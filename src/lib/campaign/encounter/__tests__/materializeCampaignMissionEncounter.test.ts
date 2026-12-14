@@ -387,21 +387,25 @@ describe('materializeCampaignMissionEncounter', () => {
       {
         unitId: 'locust-lct-1v',
         pilotId: 'pilot-1',
+        campaignId: 'campaign-1',
         rosterUnitId: 'wizard-unit-1',
       },
       {
         unitId: 'hunchback-hbk-4g',
         pilotId: 'pilot-2',
+        campaignId: 'campaign-1',
         rosterUnitId: 'wizard-unit-2',
       },
       {
         unitId: 'marauder-mad-3r',
         pilotId: 'pilot-3',
+        campaignId: 'campaign-1',
         rosterUnitId: 'wizard-unit-3',
       },
       {
         unitId: 'atlas-as7-d',
         pilotId: 'pilot-4',
+        campaignId: 'campaign-1',
         rosterUnitId: 'wizard-unit-4',
       },
     ]);
@@ -736,16 +740,19 @@ describe('materializeCampaignMissionEncounter', () => {
         {
           unitId: 'locust-lct-1v',
           pilotId: 'pilot-1-1',
+          campaignId: 'campaign-1',
           rosterUnitId: 'force-alpha-unit-1',
         },
         {
           unitId: 'hunchback-hbk-4g',
           pilotId: 'pilot-1-2',
+          campaignId: 'campaign-1',
           rosterUnitId: 'force-alpha-unit-2',
         },
         {
           unitId: 'marauder-mad-3r',
           pilotId: 'pilot-2-1',
+          campaignId: 'campaign-1',
           rosterUnitId: 'force-bravo-unit-1',
         },
       ]);

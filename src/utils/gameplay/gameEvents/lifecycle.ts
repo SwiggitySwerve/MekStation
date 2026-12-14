@@ -1,3 +1,4 @@
+/** @spec openspec/specs/game-session-management/spec.md */
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { IC3NetworkState } from '@/utils/gameplay/c3Network';
 
@@ -18,6 +19,7 @@ import {
 } from '@/types/gameplay';
 import { CURRENT_REPLAY_FIDELITY_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 
+import { readBattleOpening, battleConfigForRecording } from '../battleOpening';
 import { createEventBase } from './base';
 
 type GameCreatedEventArgs = [
@@ -76,7 +78,7 @@ export function createGameCreatedEvent(
   const input = normalizeGameCreatedEventInput(args);
   const payload: IGameCreatedPayload = {
     replayFidelityVersion: CURRENT_REPLAY_FIDELITY_VERSION,
-    config: input.config,
+    config: battleConfigForRecording(input.config, input.gameId),
     units: input.units,
     ...(input.encounterMeta !== undefined
       ? { encounterMeta: input.encounterMeta }
@@ -108,7 +110,7 @@ export function createGameCreatedEvent(
       0,
       GamePhase.Initiative,
     ),
-    payload,
+    payload: readBattleOpening(payload),
   };
 }
 

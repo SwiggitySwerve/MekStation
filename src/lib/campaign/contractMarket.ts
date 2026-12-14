@@ -208,6 +208,7 @@ export function generateAtBContracts(
   negotiatorSkill: number = 0,
   factionStandingMod: number = 0,
   random: RandomFn = defaultRandom,
+  idForOffer: (index: number) => string = generateContractId,
 ): IContract[] {
   const contracts: IContract[] = [];
 
@@ -235,7 +236,7 @@ export function generateAtBContracts(
     const paymentTerms = buildOutcomePaymentTerms(basePayment, salvagePercent);
 
     const contract = buildContractRecord({
-      id: generateContractId(),
+      id: idForOffer(i),
       name: generateContractName(typeDef.name, employer),
       system,
       employer,

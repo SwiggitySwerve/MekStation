@@ -29,9 +29,29 @@ export interface IWeaponWithVehicleMountLocation {
 }
 
 export interface IRepresentedVehicleAttackerInput {
-  readonly unitType?: UnitType | null;
+  readonly unitType?: UnitType | string | null;
   readonly tokenUnitType?: TokenUnitType | null;
   readonly combatStateKind?: string | null;
+}
+
+const REPRESENTED_VEHICLE_UNIT_TYPE_KEYS: ReadonlySet<string> = new Set([
+  'vehicle',
+  'combatvehicle',
+  'tank',
+  'vtol',
+  'supportvtol',
+  'supportvehicle',
+  'supporttank',
+  'largesupporttank',
+  'largesupportvehicle',
+]);
+
+function normalizeVehicleUnitTypeKey(
+  unitType: UnitType | string | null | undefined,
+): string | undefined {
+  if (!unitType) return undefined;
+  const key = unitType.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return key.length > 0 ? key : undefined;
 }
 
 export function isRepresentedVehicleAttacker({
@@ -39,12 +59,19 @@ export function isRepresentedVehicleAttacker({
   tokenUnitType,
   combatStateKind,
 }: IRepresentedVehicleAttackerInput): boolean {
-  return (
+  if (
     combatStateKind === 'vehicle' ||
     tokenUnitType === TokenUnitType.Vehicle ||
     unitType === UnitType.VEHICLE ||
     unitType === UnitType.VTOL ||
     unitType === UnitType.SUPPORT_VEHICLE
+  ) {
+    return true;
+  }
+  const normalizedUnitType = normalizeVehicleUnitTypeKey(unitType);
+  return (
+    normalizedUnitType !== undefined &&
+    REPRESENTED_VEHICLE_UNIT_TYPE_KEYS.has(normalizedUnitType)
   );
 }
 
@@ -87,6 +114,10 @@ export function normalizeWeaponMountLocation(
     rleg: 'right_leg',
     r_leg: 'right_leg',
     right_leg: 'right_leg',
+    cl: 'center_leg',
+    cleg: 'center_leg',
+    c_leg: 'center_leg',
+    center_leg: 'center_leg',
     fll: 'front_left_leg',
     front_left_leg: 'front_left_leg',
     fl_leg: 'front_left_leg',

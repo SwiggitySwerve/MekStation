@@ -4,6 +4,7 @@ import {
   extractWeaponTypeFromAmmoId,
   getCatalogAmmoBVGroup,
 } from '../battleValueAmmo';
+import { hasNativeBlkHeader } from '../blkSourceMass';
 import { isAmmunitionEquipmentId } from '../equipmentBV/catalogLoader';
 import {
   getEquipmentEntry,
@@ -16,6 +17,11 @@ import {
   isSmallSupportVehicle,
 } from '../vehicle/engine';
 import { supportFireControlFactor } from '../vehicle/vehicleBVOffensive';
+import { validateFixedWingSupportSourceFuel } from './fixedWingSupportFuel';
+import {
+  getFixedWingSupportMaxArmorPoints,
+  validateFixedWingSupportSourceArmor,
+} from './fixedWingSupportValidation';
 
 /** MegaMek 48fcb2f6 FixedWingSupport:325-349; TestSupportVehicle.SVType:90.
  * Small <5 t, medium <=100 t, large <=200 t. Positive source mass is required.
@@ -24,12 +30,13 @@ import { supportFireControlFactor } from '../vehicle/vehicleBVOffensive';
 export const FWS_MAX_TONNAGE = 200;
 const FWS_MIN_TONNAGE = 0;
 
-/** TestSupportVehicle:1570-1655. Shared by source validation and editor. */
+/** TestSupportVehicle:585-620,1570-1655. Shared by source validation and editor. */
 export function getFixedWingSupportLimits(tonnage: number): {
   minTonnageExclusive: number;
   maxTonnage: number;
   largeThreshold: number;
   itemSlots: number;
+  maxArmorPoints: number;
   barRatings: number[];
 } {
   return {
@@ -37,6 +44,7 @@ export function getFixedWingSupportLimits(tonnage: number): {
     maxTonnage: FWS_MAX_TONNAGE,
     largeThreshold: FIXED_WING_SUPPORT_MEDIUM_MAX_TONS,
     itemSlots: 5 + Math.floor(tonnage / 10),
+    maxArmorPoints: getFixedWingSupportMaxArmorPoints(tonnage),
     barRatings: getSupportVehicleBarRatings(),
   };
 }
@@ -116,5 +124,41 @@ export function validateFixedWingSupport(d: IBlkDocument): string[] {
     errors.push(
       `Not enough item slots available! Using ${used - available} slot(s) too many.\nAvailable slots: ${available}`,
     );
+  if (hasNativeBlkHeader(d)) {
+    errors.push(...validateFixedWingSupportSourceArmor(d));
+  }
+  errors.push(...validateFixedWingSupportSourceFuel(d));
   return errors;
 }
+
+export {
+  computeFixedWingSupportKgPerFuelPoint,
+  fixedWingSupportRequiresFuel,
+  FWS_FUEL_REQUIRED_ERROR,
+  FWS_KG_PER_FUEL_POINT,
+  resolveFwsBlkFuelPoints,
+  validateFixedWingSupportEditorFuel,
+  validateFixedWingSupportFuel,
+  validateFixedWingSupportSourceFuel,
+  type FixedWingSupportEditorFuelInput,
+  type FixedWingSupportFuelRuleInput,
+  type FixedWingSupportKgPerFuelPointInput,
+  type FixedWingSupportRequiresFuelInput,
+  type FwsBlkFuelResolution,
+  type FwsEquipmentItem,
+} from './fixedWingSupportFuel';
+
+export {
+  getFixedWingSupportMaxArmorPoints,
+  validateFixedWingSupportSourceArmor,
+} from './fixedWingSupportValidation';
+
+export {
+  computeFixedWingSupportFuelTonnage,
+  computeFixedWingSupportWeight,
+  type FixedWingSupportFuelInput,
+  type FixedWingSupportWeightAvailable,
+  type FixedWingSupportWeightResult,
+  type FixedWingSupportWeightTerms,
+  type FixedWingSupportWeightUnavailable,
+} from './fixedWingSupportWeight';

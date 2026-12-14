@@ -2,6 +2,10 @@ import { createStore } from 'zustand/vanilla';
 
 import type { TabInfo } from '@/stores/useTabManagerStore';
 
+import {
+  registerCapitalShipView,
+  releaseCapitalShipView,
+} from '@/services/units/unitLoaderService/capitalShipViewRegistry';
 import { getAerospaceStore } from '@/stores/aerospaceStoreRegistry';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
 import { createNewUnitStore } from '@/stores/useUnitStore';
@@ -65,17 +69,51 @@ describe('MultiUnitTabsUnitState family dispatch', () => {
   });
 
   it.each([
+    UnitType.AEROSPACE,
+    UnitType.CONVENTIONAL_FIGHTER,
     UnitType.SMALL_CRAFT,
-    UnitType.DROPSHIP,
-    UnitType.JUMPSHIP,
-    UnitType.WARSHIP,
-    UnitType.SPACE_STATION,
   ])('reads %s from the aerospace store registry', (unitType) => {
     (getAerospaceStore as jest.Mock).mockReturnValue(runtimeStore);
 
     expect(getTabDisplayState(tab(unitType)).isModified).toBe(true);
     expect(getAerospaceStore).toHaveBeenCalledWith(UNIT_ID);
     expect(getUnitStore).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    UnitType.DROPSHIP,
+    UnitType.JUMPSHIP,
+    UnitType.WARSHIP,
+    UnitType.SPACE_STATION,
+  ] as const)('reads %s from its read-only capital view', (unitType) => {
+    (getAerospaceStore as jest.Mock).mockReturnValue(runtimeStore);
+    registerCapitalShipView({
+      id: UNIT_ID,
+      sourceId: 'catalog-ship',
+      name: 'Opened ship',
+      unitType,
+      techBase: TechBase.CLAN,
+      tonnage: 2500,
+      armorType: 'Standard',
+      armorByArc: [],
+      crew: [],
+      transport: [],
+      equipmentByArc: [],
+      bv: { scope: 'unavailable', reason: 'pending' },
+    });
+    try {
+      expect(getTabDisplayState(tab(unitType))).toEqual({
+        id: UNIT_ID,
+        name: 'Opened ship',
+        isModified: false,
+        techBaseMode: TechBaseMode.CLAN,
+      });
+      expect(isTabModified(UNIT_ID, unitType)).toBe(false);
+      expect(getAerospaceStore).not.toHaveBeenCalled();
+      expect(getUnitStore).not.toHaveBeenCalled();
+    } finally {
+      releaseCapitalShipView(UNIT_ID);
+    }
   });
 });
 

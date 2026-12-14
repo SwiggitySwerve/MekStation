@@ -1,3 +1,4 @@
+/** @spec openspec/specs/encounter-system/spec.md */
 import type { NextRouter } from 'next/router';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -5,6 +6,7 @@ import type { IForce } from '@/types/campaign/Force';
 import type { IMission } from '@/types/campaign/Mission';
 import type { IEncounter } from '@/types/encounter';
 
+import { buildEncounterDetailHref } from '@/pages-modules/gameplay/encounters/encounterRouteIdentity';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { EncounterStatus, TerrainPreset } from '@/types/encounter';
 
@@ -79,10 +81,7 @@ export function campaignEncounterHref({
   readonly campaignId: string;
   readonly missionId: string;
 }): string {
-  const params = new URLSearchParams({ campaignId, missionId });
-  return `/gameplay/encounters/${encodeURIComponent(
-    encounterId,
-  )}?${params.toString()}`;
+  return buildEncounterDetailHref(encounterId, { campaignId, missionId });
 }
 
 function fallbackRootForce(campaign: ICampaign): IForce {

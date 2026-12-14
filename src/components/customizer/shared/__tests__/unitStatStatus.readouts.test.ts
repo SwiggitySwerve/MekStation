@@ -1,9 +1,11 @@
 import {
   describeHeat,
   getBattleValueReadout,
+  getBudgetFill,
   getEquipmentDataUnavailableDetail,
   getEquipmentDataUnavailableReason,
   getHeatReadout,
+  getWeightStatus,
 } from '../unitStatStatus';
 
 // Literal strings on purpose: the UI tests compare against these helpers, so
@@ -104,5 +106,45 @@ describe('getHeatReadout', () => {
       unavailableReason: 'Equipment data unavailable',
       detail: 'Equipment data unavailable',
     });
+  });
+});
+
+// Local contract: past two decimal places in tons must not surface as problems.
+describe('getWeightStatus', () => {
+  it.each<[number, number, 'normal' | 'error']>([
+    [0, 50, 'normal'],
+    [-0, 50, 'normal'],
+    [50, 50, 'normal'],
+    [50.004, 50, 'normal'],
+    [49.996, 50, 'normal'],
+    [49.99, 50, 'normal'],
+    [0.1 + 0.2, 0.3, 'normal'],
+    [50.005, 50, 'error'],
+    [100.005, 100, 'error'],
+    [50.01, 50, 'error'],
+    [50.25, 50, 'error'],
+    [-5, 50, 'error'],
+    [-0.001, 50, 'error'],
+    [-10, -5, 'error'],
+    [0, 0, 'error'],
+    [0, -5, 'error'],
+    [10, 0, 'error'],
+    [Number.NaN, 50, 'error'],
+    [50, Number.NaN, 'error'],
+    [Number.POSITIVE_INFINITY, 50, 'error'],
+    [Number.NEGATIVE_INFINITY, 50, 'error'],
+    [50, Number.POSITIVE_INFINITY, 'error'],
+    [50, Number.NEGATIVE_INFINITY, 'error'],
+  ])('classifies %s / %s t as %s', (used, max, expected) => {
+    expect(getWeightStatus(used, max)).toBe(expected);
+  });
+});
+
+describe('getBudgetFill', () => {
+  it('returns 0 instead of NaN for non-finite inputs', () => {
+    expect(getBudgetFill(Number.NaN, 50)).toBe(0);
+    expect(getBudgetFill(25, Number.NaN)).toBe(0);
+    expect(getBudgetFill(Number.POSITIVE_INFINITY, 50)).toBe(0);
+    expect(getBudgetFill(25, 50)).toBe(0.5);
   });
 });

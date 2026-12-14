@@ -99,6 +99,23 @@ function selectedRight(input: {
   return input.selectedLeg === 'right' || input.selectedLeg === 'both';
 }
 
+// MegaMek 48fcb2f64a1b, KickAttackAction.java:231-236 and
+// JumpJetAttackAction.java:213-222 both test only the selected leg(s).
+export function selectedLegFired(
+  input: Pick<
+    IJumpJetAttackEligibilityInput,
+    'leftLegWeaponFiredThisTurn' | 'rightLegWeaponFiredThisTurn'
+  >,
+  selectedLeg: JumpJetAttackSelectedLeg | undefined,
+): boolean {
+  return (
+    (selectedLeft({ selectedLeg }) &&
+      input.leftLegWeaponFiredThisTurn === true) ||
+    (selectedRight({ selectedLeg }) &&
+      input.rightLegWeaponFiredThisTurn === true)
+  );
+}
+
 function commonJumpJetAttackRestriction(
   input: IJumpJetAttackEligibilityInput,
 ): IJumpJetAttackEligibilityResult | undefined {
@@ -178,10 +195,7 @@ function selectedLegReadinessRestriction(
     );
   }
 
-  if (
-    (selectedLeft(input) && input.leftLegWeaponFiredThisTurn) ||
-    (selectedRight(input) && input.rightLegWeaponFiredThisTurn)
-  ) {
+  if (selectedLegFired(input, input.selectedLeg)) {
     return blocked(
       'Selected leg-mounted weapons cannot have fired this turn',
       'LegWeaponFiredThisTurn',

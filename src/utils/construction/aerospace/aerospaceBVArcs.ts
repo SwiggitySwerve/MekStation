@@ -1,5 +1,7 @@
 import type { IAerospaceBVWeaponMount } from '@/types/unit/BVBreakdownTypes';
 
+import { isAerospaceArc } from '@/types/unit/AerospaceArcTypes';
+
 import type { BVWeaponLinkType } from '../equipmentBV/resolution';
 import type {
   IAerospaceArcContribution,
@@ -45,10 +47,6 @@ import {
 import { getAerospaceDefensiveEquipmentKind } from './aerospaceBVEquipment';
 import { isRearMountedAerospaceEquipment } from './aerospaceMountFlags';
 
-const DIRECT_AEROSPACE_ARCS: ReadonlySet<AerospaceArc> = new Set(
-  Object.values(AerospaceArc),
-);
-
 const LEGACY_ARC_LOCATION_MAP: Readonly<Partial<Record<string, AerospaceArc>>> =
   {
     'Left Wing': AerospaceArc.LEFT_WING,
@@ -58,12 +56,6 @@ const LEGACY_ARC_LOCATION_MAP: Readonly<Partial<Record<string, AerospaceArc>>> =
     Hull: AerospaceArc.FUSELAGE,
     Wings: AerospaceArc.FUSELAGE,
   };
-
-function isAerospaceArc(
-  location: AerospaceArc | string,
-): location is AerospaceArc {
-  return DIRECT_AEROSPACE_ARCS.has(location as AerospaceArc);
-}
 
 // ============================================================================
 // Arc-Pool Fire Weighting

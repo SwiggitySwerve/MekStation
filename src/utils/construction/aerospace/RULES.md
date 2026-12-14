@@ -5,24 +5,40 @@
 returning installed tons. Fighter ratings use tonnage times (safe thrust minus two),
 the primitive-cockpit factor and upward rounding to five. Conventional fighters
 use their own rating and installation-shielding branch. Small craft and DropShips
-reuse the existing source-year drive bands. Fixed-wing support remains unsupported
-by this engine contract until the support owners are composed. Fusion table lookup
+reuse the existing source-year drive bands. Fixed-wing support uses the support-vehicle engine and size rules. Fusion table lookup
 and engine-type adjustments stay in `engineCalculations.ts`; no aerospace table
 duplicates them. Pin 48fcb2f64: BLKAeroSpaceFighterFile.java:133-145;
 BLKConvFighterFile.java:118-122; TestAero.java:369-387,510-519;
 TestSmallCraft.java:198-208,236-253,373-378; Engine.java:67-81,409-438.
 
-The scalar source-weight bound and the aerospace handler call this engine owner.
-The handler still approximates structure, armor, sinks, fuel and cockpit and omits
-equipment; it is not the complete component breakdown. Its `calculateWeight` has
-no production invocation. The obsolete aggregate and incorrect alternate table
-are removed. Cockpit and extra-sink helpers retain their existing behavior in
-`sourceWeight.ts`. Fission masses below five tons are explicitly unsupported here:
-the generic owner lacks Engine.java:428-430's minimum and needs a separate fix.
-Enforcement: `sourceWeight.test.ts`, `AerospaceUnitHandler.test.ts`,
-`AerospaceSourceValidity.test.ts` and the 620-row extraction-preservation dump.
+## BLK construction mass
 
-Native source BV resolves numeric armor codes through `getNativeArmorName`, the
+The parsed unit type selects the applicable verifier through `sourceFamily.ts`.
+`computeAerospaceConstructionMass` measures installed equipment independently of the design tonnage.
+It keeps the mass before rounding, the verifier total and the contributing
+terms. Invalid or missing inputs leave their dependent totals unavailable.
+For example, a bad mount leaves the calculated drive mass visible.
+
+The following rules use MegaMek 48fcb2f64.
+
+- Fighter, small-craft and capital mass follow TestAero.java:1099-1119,
+  TestSmallCraft.java:837-855 and TestAdvancedAerospace.java:982-1006.
+  Structure, engine, control and fuel inputs belong to `sourceChassis.ts`.
+  `sourceArmor.ts` resolves the tech side and armor limits. `sourceBays.ts` keeps
+  quarters, carrying space and collars separate. `aerospacePayload.ts` accounts for
+  mounted equipment, including the extra fire control for overloaded arcs.
+- Component ceilings remove floating point noise at gram precision where
+  RoundWeight.java:55-68,118-121 requires it. The final standard mass rounds
+  to kilograms before the half-ton ceiling (TestEntity.java:993-1003).
+- Fixed-wing support uses a separate support-vehicle calculation, even when
+  represented as a conventional fighter. `fixedWingSupportWeight.ts` uses the support vehicle engine,
+  structure, armor, equipment, carrying space and rounding owners. Its fuel
+  rate depends on the size and engine technology (FixedWingSupport.java:157-200).
+- The cockpit and extra heat sink helpers remain compatible with editor
+  callers. Aerospace engines that would need the fission minimum in
+  Engine.java:428-430 currently report an unavailable result.
+
+Native source BV resolvesNative source BV resolves numeric armor codes through `getNativeArmorName`, the
 same owner used by vehicle/mech armor valuation; string inputs retain their
 existing spelling and unknown numeric codes retain the standard fallback.
 Code 22 (`T_ARMOR_STEALTH_VEHICLE`, EquipmentType.java:107) names `stealth`, the
@@ -631,3 +647,40 @@ MegaMek 48fcb2f64, BVCalculator.java:1189-1242.
 Enforcement: `scripts/__tests__/unit-bv-aerospace-terms.test.ts`, including an
 availability-clipped-to-cap mutant, 620-source byte-preservation captures and
 the guarded all-family comparison. Existing A1 weapon terms remain unchanged.
+
+## Strict `<armorWeight>` paid-mass parsing
+
+`sourceArmorWeight.ts` is the single pure construction owner for strict paid
+armor tonnage parsing and validation (`validateStrictArmorWeightNumber`,
+`parseStrictArmorWeightToken`, `parseStrictArmorWeightLines`), with zero
+service-layer imports. Both the pure source armor boundary (`sourceArmor.ts`)
+and the Small Craft service conversion boundary (`smallCraftArmorWeight.ts`)
+extract case-insensitive BLK block lines with `findBlkField` and delegate
+strict scalar parsing to `sourceArmorWeight.ts`. Absent tags remain `undefined`;
+empty, multi-line, non-decimal (`0x10`, `0b10`, `0o10`, `1_000`), Unicode
+whitespace, negative, and non-finite (`NaN`, `±Infinity`, `1e999`) values fail
+closed; `-0` and `0.0` normalize to `+0`.
+
+Family applicability against pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
+
+- `SmallCraft`, `Dropship` (`TestSmallCraft`), `Jumpship`, `Warship`, and
+  `SpaceStation` (`TestAdvancedAerospace`) read `<armorWeight>` on native load
+  (`BLKSmallCraftFile.java:200-204`, `BLKDropshipFile.java:220-224`,
+  `BLKJumpshipFile.java:260-264`, `BLKWarshipFile.java:294-298`,
+  `BLKSpaceStationFile.java:251-255`), emit it only when paid diverges from
+  installed (`BLKFile.java:1371-1373`), and retain independent `allocatedWeight`
+  (`SmallCraft.java:783-796`, `Jumpship.java:1062-1079`).
+- Uniform `AeroSpaceFighter` and `ConvFighter` (`TestAero`) charge paid
+  `getLabArmorTonnage()` at the verifier (`TestAero.java:1108`,
+  `TestEntity.java:584-586`) when live editor projection supplies `armorWeight`
+  (`editorMassDocument.ts`), while cold BLK loaders/exporters omit `<armorWeight>`
+  (`BLKAeroSpaceFighterFile.java:212`, `BLKConvFighterFile.java:174`,
+  `BLKFile.java:1371-1373`).
+- Patchwork `AeroSpaceFighter` ignores `<armorWeight>` and stays on
+  `getWeightAllocatedArmor` (`TestAero.java:1105-1107`).
+- `FixedWingSupport` stays routed to `TestSupportVehicle` installed armor weight
+  (`BLKFixedWingSupportFile.java:168`, `TestSupportVehicle.java:773-774,1563-1565`).
+- The legacy read-only catalog projection (`sourceWeight.ts`) remains
+  independent of `<armorWeight>`.
+
+Enforcement: `sourceArmorWeight.test.ts` and `sourceArmor.test.ts`.

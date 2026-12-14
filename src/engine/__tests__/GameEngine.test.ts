@@ -1,9 +1,11 @@
 import type { IWeapon } from '@/simulation/ai/types';
+import type { IGameCreatedPayload } from '@/types/gameplay/GameSessionInterfaces';
 import type {
   IGameState,
   IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
 
+import { expectNoMekStacking } from '@/__tests__/helpers/mekMovementAssertions';
 import { replaceInteractiveState } from '@/__tests__/helpers/sessionState';
 import { Faction } from '@/constants/scenario/rats';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
@@ -29,12 +31,22 @@ import {
   LockState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
+import {
+  STANDALONE_HOUSE_RULES,
+  DEFAULT_HOUSE_RULES_DRAFT,
+} from '@/types/gameplay/HouseRules';
 import { PSRTrigger } from '@/types/gameplay/PSRTriggerCodes';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { BiomeType, ScenarioObjectiveType } from '@/types/scenario';
 import { Era } from '@/types/temporal/Era';
+/** @spec openspec/specs/game-session-management/spec.md */
+import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
+import { readBattleDeployment } from '@/utils/gameplay/deployPlacement';
+import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
+import { createGameCreatedEvent } from '@/utils/gameplay/gameEvents/lifecycle';
 import { endGame } from '@/utils/gameplay/gameSession';
+import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
 import type { IAdaptedUnit } from '../types';
 
@@ -43,7 +55,32 @@ import {
   createGridFromHexTerrain,
   createGridFromTerrainPreset,
 } from '../GameEngine.helpers';
-import { runAttackPhase, runPhysicalAttackPhase } from '../GameEngine.phases';
+import {
+  runAttackPhase,
+  runMovementPhase,
+  runPhysicalAttackPhase,
+} from '../GameEngine.phases';
+
+jest.mock('@/utils/gameplay/gameEvents/lifecycle', () => {
+  const actual = jest.requireActual<
+    typeof import('@/utils/gameplay/gameEvents/lifecycle')
+  >('@/utils/gameplay/gameEvents/lifecycle');
+  return {
+    ...actual,
+    createGameCreatedEvent: jest.fn(actual.createGameCreatedEvent),
+  };
+});
+
+jest.mock('../GameEngine.phases', () => {
+  const actual = jest.requireActual<typeof import('../GameEngine.phases')>(
+    '../GameEngine.phases',
+  );
+  return {
+    ...actual,
+    runMovementPhase: jest.fn(actual.runMovementPhase),
+    runPhysicalAttackPhase: jest.fn(actual.runPhysicalAttackPhase),
+  };
+});
 
 jest.mock('@/services/game-resolution/GameOutcomeCalculator', () => {
   const actual = jest.requireActual<
@@ -129,6 +166,87 @@ function createGameUnit(id: string, side: GameSide): IGameUnit {
   };
 }
 
+function runShortRangeGame(
+  seed: number,
+  mapRadius: number,
+  location: 'center_torso' | undefined,
+) {
+  const weapons = [
+    {
+      ...createTestWeapon('baseline-laser'),
+      location,
+      shortRange: 1,
+      mediumRange: 1,
+      longRange: 1,
+      damage: 1,
+      heat: 0,
+    },
+  ];
+  const player = {
+    ...createTestUnit('player-1', GameSide.Player),
+    weapons,
+  };
+  const opponent = {
+    ...createTestUnit('opponent-1', GameSide.Opponent),
+    weapons,
+  };
+  const session = new GameEngine({
+    seed,
+    turnLimit: 20,
+    mapRadius,
+  }).runToCompletion(
+    [player],
+    [opponent],
+    [
+      createGameUnit(player.id, player.side),
+      createGameUnit(opponent.id, opponent.side),
+    ],
+  );
+  return { session, player };
+}
+
+/** Play the original C4 case from its pre-release opening. Only the first
+ * event factory changes. All commands, placement and rolls use the engine. */
+function runOriginalShortRangeGame(seed: number, mapRadius: number) {
+  jest.mocked(createGameCreatedEvent).mockImplementationOnce((...args) => {
+    const [input] = args;
+    if (typeof input === 'string')
+      throw new Error('Expected a structured engine opening');
+    expect(input.config).not.toHaveProperty('houseRules');
+    expect(input.config.seed).toBe(seed);
+    return historicalBattleOpening(input.gameId, input.config, input.units);
+  });
+  return runShortRangeGame(seed, mapRadius, 'center_torso');
+}
+
+function stationaryTestCombatants() {
+  const attacker = {
+    ...createTestUnit('player-1', GameSide.Player),
+    walkMP: 0,
+    runMP: 0,
+    jumpMP: 0,
+    weapons: [
+      {
+        ...createTestWeapon('heavy-laser'),
+        name: 'Large Laser',
+        damage: 20,
+        heat: 0,
+        shortRange: 20,
+        mediumRange: 30,
+        longRange: 40,
+      },
+    ],
+  };
+  const target = {
+    ...createTestUnit('opponent-1', GameSide.Opponent),
+    walkMP: 0,
+    runMP: 0,
+    jumpMP: 0,
+    weapons: [],
+  };
+  return { attacker, target };
+}
+
 function getGameEndedPayload(session: {
   events: readonly { type: GameEventType; payload: unknown }[];
 }): IGameEndedPayload {
@@ -157,6 +275,106 @@ describe('GameEngine', () => {
   });
 
   describe('runToCompletion', () => {
+    it.each(['interactive', 'automated'])(
+      'carries a bound campaign selection into %s play',
+      (mode) => {
+        const rules = reviewHouseRules({
+          ...DEFAULT_HOUSE_RULES_DRAFT,
+          revision: 7,
+          overrides: { hullDownCover: 'stack', rangedPenaltyPerWound: 0 },
+        }).recorded;
+        const engine = new GameEngine({
+          seed: 13,
+          turnLimit: 1,
+          houseRules: rules,
+          optionalRules: ['terrain:clear'],
+        });
+        const args = [
+          [createTestUnit('a', GameSide.Player)],
+          [createTestUnit('b', GameSide.Opponent)],
+          [
+            createGameUnit('a', GameSide.Player),
+            createGameUnit('b', GameSide.Opponent),
+          ],
+          { campaignId: 'campaign-a', encounterId: 'encounter-a' },
+        ] as const;
+        const session =
+          mode === 'interactive'
+            ? engine.createInteractiveSession(...args).getSession()
+            : engine.runToCompletion(...args);
+        expect(session.events[0].payload).toMatchObject({
+          replayFidelityVersion: 3,
+          config: {
+            seed: 13,
+            houseRules: rules,
+            optionalRules: ['terrain:clear'],
+            campaignId: 'campaign-a',
+            encounterId: 'encounter-a',
+          },
+        });
+        expect(session.currentState.rangedRules).toEqual(rules.values);
+        expect(Object.isFrozen(session.config.houseRules?.values)).toBe(true);
+      },
+    );
+
+    it('passes the same seeded dice to movement checks and physical resolution', () => {
+      const movement = jest.mocked(runMovementPhase);
+      const physical = jest.mocked(runPhysicalAttackPhase);
+      movement.mockClear();
+      physical.mockClear();
+      new GameEngine({ seed: 42, turnLimit: 1 }).runToCompletion(
+        [createTestUnit('player-1', GameSide.Player)],
+        [createTestUnit('opponent-1', GameSide.Opponent)],
+        [
+          createGameUnit('player-1', GameSide.Player),
+          createGameUnit('opponent-1', GameSide.Opponent),
+        ],
+      );
+      expect(movement).toHaveBeenCalledTimes(1);
+      expect(physical).toHaveBeenCalledTimes(1);
+      const die = physical.mock.calls[0][0].d6Roller;
+      expect(die).toEqual(expect.any(Function));
+      expect(movement.mock.calls[0][6]).toBe(die);
+    });
+
+    it('captures the same detached environmental conditions for live and completed battles', () => {
+      const conditions = {
+        ...createEnvironmentalConditions({ light: 'night', gravity: 2 }),
+      };
+      const engine = new GameEngine({
+        seed: 42,
+        turnLimit: 1,
+        environmentalConditions: conditions,
+      });
+      const units = [
+        createGameUnit('player-1', GameSide.Player),
+        createGameUnit('opponent-1', GameSide.Opponent),
+      ];
+      const players = [createTestUnit('player-1', GameSide.Player)];
+      const opponents = [createTestUnit('opponent-1', GameSide.Opponent)];
+      conditions.gravity = 1;
+      const completed = engine.runToCompletion(players, opponents, units);
+      const live = engine
+        .createInteractiveSession(players, opponents, units)
+        .getSession();
+      for (const session of [completed, live]) {
+        expect(session.config.environmentalConditions).toEqual(
+          createEnvironmentalConditions({ light: 'night', gravity: 2 }),
+        );
+        expect(session.events[0]).toMatchObject({
+          type: GameEventType.GameCreated,
+          payload: {
+            config: {
+              environmentalConditions: session.config.environmentalConditions,
+            },
+          },
+        });
+      }
+      expect(completed.config.environmentalConditions).not.toBe(
+        live.config.environmentalConditions,
+      );
+    });
+
     it.each<[IGameOutcome['reason'], IGameEndedPayload['reason']]>([
       ['concede', 'concede'],
       ['turn_limit', 'turn_limit'],
@@ -187,38 +405,103 @@ describe('GameEngine', () => {
       expect(getGameEndedPayload(session).reason).toBe(mapped);
     });
 
+    it('retains ranged and physical attacks with resolved kick checks at close range', () => {
+      const { session } = runOriginalShortRangeGame(42, 6);
+      expect(
+        readBattleDeployment(session.events[0].payload as IGameCreatedPayload)
+          .placements[1].position,
+      ).toEqual({ q: -2, r: -5 });
+      expectNoMekStacking(session.events);
+      for (const type of [
+        GameEventType.AttackDeclared,
+        GameEventType.PhysicalAttackDeclared,
+        GameEventType.PSRTriggered,
+        GameEventType.PSRResolved,
+      ]) {
+        const events = session.events.filter((event) => event.type === type);
+        expect(events.map((event) => event.turn)).toEqual([16, 16]);
+        if (
+          type === GameEventType.PSRTriggered ||
+          type === GameEventType.PSRResolved
+        ) {
+          expect(
+            events.map(
+              (event) => (event.payload as IPSRTriggeredPayload).reasonCode,
+            ),
+          ).toEqual([PSRTrigger.Kicked, PSRTrigger.Kicked]);
+        }
+      }
+    });
+
+    it('fits an off-board starting hex before resolving a producer-3 close-range game', () => {
+      const { session } = runShortRangeGame(42, 6, 'center_torso');
+      expectNoMekStacking(session.events);
+      const { placements } = readBattleDeployment(
+        session.events[0].payload as IGameCreatedPayload,
+      );
+      expect(placements.map((p) => p.position)).toEqual([
+        { q: -2, r: 5 },
+        { q: -2, r: -4 },
+      ]);
+      const trace = [
+        GameEventType.AttackDeclared,
+        GameEventType.PhysicalAttackDeclared,
+        GameEventType.PSRTriggered,
+        GameEventType.PSRResolved,
+      ].map((type) =>
+        session.events.filter((e) => e.type === type).map((e) => e.turn),
+      );
+      for (const turns of trace) expect(turns).toEqual([9, 9, 14, 14]);
+      for (const event of session.events.filter(
+        (e) =>
+          e.type === GameEventType.PSRTriggered ||
+          e.type === GameEventType.PSRResolved,
+      )) {
+        expect((event.payload as IPSRTriggeredPayload).reasonCode).toBe(
+          PSRTrigger.Kicked,
+        );
+      }
+    });
+
+    it('reserves both legs after an unlocated mount fires in a legacy game', () => {
+      const { session } = runShortRangeGame(12345, 7, undefined);
+      const declarations = session.events.filter(
+        (event) => event.type === GameEventType.AttackDeclared,
+      );
+      expect(declarations.map((event) => event.turn)).toEqual([18, 18, 19, 19]);
+      expect(
+        session.events.filter(
+          (event) => event.type === GameEventType.PhysicalAttackDeclared,
+        ),
+      ).toHaveLength(0);
+    });
+
     it.each([42, 12345])(
       'preserves the C4 auto-resolve baseline for seed %i',
       (seed) => {
-        const weapons = [
-          {
-            ...createTestWeapon('baseline-laser'),
-            shortRange: 1,
-            mediumRange: 1,
-            longRange: 1,
-            damage: 1,
-            heat: 0,
-          },
-        ];
-        const player = {
-          ...createTestUnit('player-1', GameSide.Player),
-          weapons,
-        };
-        const opponent = {
-          ...createTestUnit('opponent-1', GameSide.Opponent),
-          weapons,
-        };
-        const session = new GameEngine({
-          seed,
-          turnLimit: 20,
-          mapRadius: 7,
-        }).runToCompletion(
-          [player],
-          [opponent],
-          [
-            createGameUnit(player.id, player.side),
-            createGameUnit(opponent.id, opponent.side),
-          ],
+        const { session, player } = runOriginalShortRangeGame(seed, 7);
+        const current = runShortRangeGame(seed, 7, 'center_torso').session;
+        const historical = session.events[0].payload as IGameCreatedPayload;
+        expect(current.events[0].payload).toEqual({
+          ...historical,
+          replayFidelityVersion: 3,
+          config: { ...historical.config, houseRules: STANDALONE_HOUSE_RULES },
+        });
+        const facts = (log: typeof session.events) =>
+          log
+            .slice(1)
+            .map(({ sequence, type, turn, phase, actorId, payload }) => ({
+              sequence,
+              type,
+              turn,
+              phase,
+              actorId,
+              payload,
+            }));
+        expect(facts(current.events)).toEqual(facts(session.events));
+        expect(current.currentState.units).toEqual(session.currentState.units);
+        expect(getGameEndedPayload(current)).toEqual(
+          getGameEndedPayload(session),
         );
         const events = session.events.map(
           ({ type, turn, phase, actorId, payload }) => ({
@@ -229,21 +512,42 @@ describe('GameEngine', () => {
             payload,
           }),
         );
+        expectNoMekStacking(session.events);
         const declarations = events.filter(
           ({ type }) =>
             type === GameEventType.AttackDeclared ||
             type === GameEventType.PhysicalAttackDeclared,
         );
-        expect(
-          declarations.some(
-            ({ type }) => type === GameEventType.AttackDeclared,
-          ),
-        ).toBe(true);
-        expect(
-          declarations.some(
-            ({ type }) => type === GameEventType.PhysicalAttackDeclared,
-          ),
-        ).toBe(true);
+        if (seed === 42) {
+          expect(declarations).toHaveLength(0);
+          expect(
+            events.some((event) => event.type === GameEventType.PSRTriggered),
+          ).toBe(false);
+        } else {
+          expect(
+            declarations.filter(
+              (event) => event.type === GameEventType.AttackDeclared,
+            ),
+          ).toHaveLength(4);
+          expect(
+            declarations.filter(
+              (event) => event.type === GameEventType.PhysicalAttackDeclared,
+            ),
+          ).toHaveLength(4);
+          expect(
+            events.filter((event) => event.type === GameEventType.PSRResolved),
+          ).toHaveLength(5);
+          expect(events[401]).toMatchObject({
+            type: GameEventType.UnitStood,
+            turn: 20,
+            payload: { unitId: player.id, roll: 10, targetNumber: 6 },
+          });
+          expect(events[402]).toMatchObject({
+            type: GameEventType.MovementDeclared,
+            turn: 20,
+            payload: { unitId: player.id, mpUsed: 5, standUpSucceeded: true },
+          });
+        }
         const strippedEvents = JSON.parse(
           JSON.stringify(events),
         ) as typeof events;
@@ -255,8 +559,8 @@ describe('GameEngine', () => {
         );
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
-            ? 'b336e8cbd8c1c4e386e603b43a1bf376c75c689577acdcc02603b8c7e22a354d'
-            : '0a987978cd2712d8fd38b1a772247fb7aef37b1c660674e91b27267aa99ce17f',
+            ? '65cf746eb9e5058d68572227c7c0d2d03f04836c43ec57f3d9c5183759817d1c'
+            : '231b849a98083ebabf86f2b7fe1b6b0a40a697bf69ffa81224b3b039ae3df9b2',
         );
         const actual = {
           seed,
@@ -269,47 +573,36 @@ describe('GameEngine', () => {
             JSON.parse(JSON.stringify(session.currentState.units)) as unknown,
           ),
         };
-        // Captured twice on origin/main bfbf2b239 before the declaration guards;
-        // rebaselined for the runToCompletion End-phase PSR drain (terrain PR5).
-        // Seed 12345 rebaselined for the turn-limit draw rule (gap #6): only its
-        // GameEnded winner changed; restoring it reproduces the prior digest.
-        // To rebaseline after an approved rule change, on a clean tree run
-        //   npx jest src/engine/__tests__/GameEngine.test.ts -t "C4 auto-resolve baseline" --no-color
-        // and copy the Received values from the toEqual diff. Capture twice; both
-        // runs must print identical values. Never compute or edit a digest by hand.
-        // Phase 2: both captures now record hexes entered, including the
-        // distance used for target movement modifiers. The stripped checks
-        // above still remove only the creation stamp. See the movement
-        // decision in docs/audits/2026-12-12-mekstation-direction.md.
+        // Twice captured with live occupancy. The first changes are the
+        // turn-6 and turn-18 move selections. See the Phase 2 audit for the
+        // previous results, first changed actions and independent controls.
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
-              declarations: 4,
+              declarations: 0,
               events:
-                '6d1d5c9f22611efbd1a560040ba1a7e6006a9c842302a5fb42c5d04a8fda4166',
-              outcome: {
-                winner: 'player',
-                reason: 'destruction',
-                turns: 8,
-              },
-              units:
-                '43e569f6919bf0e059760df151feecdc8175ca6244f0b044caf14c2d1e314d64',
-            },
-            '12345': {
-              seed: 12345,
-              declarations: 12,
-              // Mek.java:2990-3012 at 48fcb2f64. The turn-20 right-side
-              // kick hits the right leg. Rolls and turn-limit draw are unchanged.
-              events:
-                '3aa5fd3a5736a4e13f33732ad18def8cd1510c7930897167b78e0e823d6b87d2',
+                '0dbc31abc1277dba1fc22af353b0dc4b06c0a2a6c01b45d70a5160ef9cddeeb1',
               outcome: {
                 winner: 'draw',
                 reason: 'turn_limit',
                 turns: 20,
               },
               units:
-                '77eed2ce2db6f8c8eaf967e83f996495f79e453f79822eea6576c7d8000d874c',
+                '9137cd419ed3a8495e5303753c22c119849079a87333889d66713fad9db5d721',
+            },
+            '12345': {
+              seed: 12345,
+              declarations: 8,
+              events:
+                '31a62876ae4037f65967b6bde85663ea2e519ed7543e6cf7f03543da2f91675b',
+              outcome: {
+                winner: 'draw',
+                reason: 'turn_limit',
+                turns: 20,
+              },
+              units:
+                'c1722dbd950485232d34dd2baa51d42dc8ea88e3dda4c97256cc58e96a9cc894',
             },
           }[seed],
         );
@@ -317,30 +610,7 @@ describe('GameEngine', () => {
     );
 
     it('retains exactly one inline damage-threshold trigger when auto-resolve crosses 20 damage', () => {
-      const attacker = {
-        ...createTestUnit('player-1', GameSide.Player),
-        walkMP: 0,
-        runMP: 0,
-        jumpMP: 0,
-        weapons: [
-          {
-            ...createTestWeapon('heavy-laser'),
-            name: 'Large Laser',
-            damage: 20,
-            heat: 0,
-            shortRange: 20,
-            mediumRange: 30,
-            longRange: 40,
-          },
-        ],
-      };
-      const target = {
-        ...createTestUnit('opponent-1', GameSide.Opponent),
-        walkMP: 0,
-        runMP: 0,
-        jumpMP: 0,
-        weapons: [],
-      };
+      const { attacker, target } = stationaryTestCombatants();
       const session = new GameEngine({
         seed: 42,
         turnLimit: 1,
@@ -639,17 +909,29 @@ describe('GameEngine', () => {
         turnLimit: 9,
         mapRadius: 5,
       });
-      const p1 = createTestUnit('player-1', GameSide.Player, { q: 0, r: -3 });
-      const o1: IAdaptedUnit = {
-        ...createTestUnit('opponent-1', GameSide.Opponent, { q: 0, r: 3 }),
-        destroyed: true,
-      };
-      const gameUnits = [
-        createGameUnit('player-1', GameSide.Player),
-        createGameUnit('opponent-1', GameSide.Opponent),
-      ];
-
-      const session = engine.runToCompletion([p1], [o1], gameUnits);
+      // A transient destroyed flag on an adapted design is not a GameCreated
+      // combat seed. Start with two live units and cause a recorded elimination.
+      const { attacker, target } = stationaryTestCombatants();
+      // Even a limb hit transfers through this depleted target. Its last
+      // point of internal structure is real, so it must start the turn alive.
+      const remaining = Object.fromEntries(
+        Object.keys(target.armor).map((location) => [location, 1]),
+      );
+      const damaged = { ...target, armor: remaining, structure: remaining };
+      const session = engine.runToCompletion(
+        [attacker],
+        [damaged],
+        [
+          { ...createGameUnit(attacker.id, attacker.side), gunnery: 0 },
+          createGameUnit(target.id, target.side),
+        ],
+      );
+      expect(
+        session.events.some(
+          (event) => event.type === GameEventType.AttackResolved,
+        ),
+      ).toBe(true);
+      expect(session.currentState.units[target.id].destroyed).toBe(true);
       const ended = getGameEndedPayload(session);
       const playerSurviving = Object.values(session.currentState.units).filter(
         (unit) =>
@@ -803,6 +1085,42 @@ describe('GameEngine', () => {
         winner: 'draw',
         reason: 'concede',
       });
+    });
+
+    it('records configured terrain at game creation in both game modes', () => {
+      const grid = createGridFromHexTerrain(5, [
+        {
+          coordinate: { q: 0, r: 0 },
+          elevation: 2,
+          features: [{ type: TerrainType.HeavyWoods, level: 1 }],
+        },
+      ]);
+      const engine = new GameEngine({ seed: 42, turnLimit: 1, grid });
+      const { attacker, target } = stationaryTestCombatants();
+      const units = [
+        createGameUnit(attacker.id, attacker.side),
+        createGameUnit(target.id, target.side),
+      ];
+      const interactive = engine
+        .createInteractiveSession([attacker], [target], units)
+        .getSession();
+      const completed = engine.runToCompletion([attacker], [target], units);
+      for (const session of [interactive, completed]) {
+        expect(session.events[0]).toMatchObject({
+          type: GameEventType.GameCreated,
+          payload: {
+            hexTerrain: [
+              expect.objectContaining({
+                coordinate: { q: 0, r: 0 },
+                elevation: 2,
+                features: [
+                  expect.objectContaining({ type: TerrainType.HeavyWoods }),
+                ],
+              }),
+            ],
+          },
+        });
+      }
     });
 
     it('threads a configured terrain grid into interactive sessions', () => {

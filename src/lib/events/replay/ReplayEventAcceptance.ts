@@ -1,10 +1,23 @@
+/** @spec openspec/specs/replay-library/spec.md */
 import type { IGameEvent } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { isGameEvent } from '@/types/gameplay/GameSessionInterfaces';
-import { readReplayFidelityVersion } from '@/types/gameplay/ReplayFidelityVersion';
+import {
+  RECORDED_BATTLE_RELEASE,
+  isReplayFidelityRuleEnabled,
+  readReplayFidelityVersion,
+} from '@/types/gameplay/ReplayFidelityVersion';
 
-import { createReplayBaselineDomainRegistry } from './ReplayBaselineDomainRegistry';
+import {
+  LOCAL_RANDOM_STAMP_KEYS,
+  readLocalRandomStamp,
+} from './LocalRandomStamp';
+import { readBattleOpening } from './RecordedBattleOpening';
+import {
+  createReplayBaselineDomainRegistry,
+  REPLAY_BASELINE_DOMAIN_SCHEMA_PACK,
+} from './ReplayBaselineDomainRegistry';
 import { assertReplayInputProvenance } from './ReplayInputProvenanceManifest';
 import {
   LEGACY_SOURCE_FORMATS,
@@ -14,12 +27,47 @@ import {
   type IAttributedLegacyEvent,
 } from './ReplayLegacySourceAdapters';
 import {
+  ReplaySchemaRegistry,
   UnsupportedReplayHistoryError,
   type ICurrentReplayPayload,
 } from './ReplaySchemaRegistry';
 
 /** One registry and one acceptance rule for readers and stored-image writers. */
 export const REPLAY_SURFACE_REGISTRY = createReplayBaselineDomainRegistry();
+
+// Source schema version 1 describes the envelope. The payload parser is
+// selected by the producer's named rule. Earlier reports keep their exact
+// parser identity and input bytes.
+const recordedRegistry = new ReplaySchemaRegistry({
+  events: REPLAY_BASELINE_DOMAIN_SCHEMA_PACK.map((registration) =>
+    registration.eventType !== GameEventType.GameCreated
+      ? registration
+      : {
+          ...registration,
+          schemas: [
+            {
+              schemaVersion: 1,
+              schemaId: 'combat.game_created.v1.recorded-battle-3',
+              parse: (payload: unknown) =>
+                readBattleOpening(
+                  payload as Parameters<typeof readBattleOpening>[0],
+                ),
+            },
+          ],
+        },
+  ),
+});
+
+export function replayRegistryForOpening(
+  payload: unknown,
+): ReplaySchemaRegistry {
+  return isReplayFidelityRuleEnabled(
+    readReplayFidelityVersion(payload),
+    RECORDED_BATTLE_RELEASE.rules.recordedHouseRules,
+  )
+    ? recordedRegistry
+    : REPLAY_SURFACE_REGISTRY;
+}
 
 export class ReplayUnverifiableEventError extends UnsupportedReplayHistoryError {
   constructor(eventType: string, schemaVersion: number) {
@@ -58,6 +106,36 @@ export function splitHostStamps(
   return { canonical, stamped: true };
 }
 
+/**
+ * A local battle's random stamp (`aiDraws`, with its batch `rolls`) stays in
+ * the stored image, outside the canonical payload. It never crosses the
+ * host wire. A malformed stamp is refused here; its values are verified
+ * against the recorded seed by recoverLocalBattleRandom.
+ */
+function splitLocalRandomStamp(
+  formatId: string,
+  payload: unknown,
+  eventType: string,
+  schemaVersion: number,
+): unknown {
+  if (HOST_STAMPED_FORMATS.has(formatId)) return payload;
+  try {
+    if (!readLocalRandomStamp(payload)) return payload;
+  } catch (error) {
+    throw new UnsupportedReplayHistoryError(
+      'invalid-payload',
+      eventType,
+      schemaVersion,
+      error instanceof Error ? error.message : String(error),
+    );
+  }
+  const canonical: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(payload as object))
+    if (!(LOCAL_RANDOM_STAMP_KEYS as readonly string[]).includes(key))
+      canonical[key] = value;
+  return canonical;
+}
+
 export interface IAcceptedReplayEvent {
   readonly event: IGameEvent;
   readonly current: ICurrentReplayPayload;
@@ -82,10 +160,17 @@ export function acceptAttributedReplayEvent(
       event.type,
       attributed.schemaVersion,
     );
-  const { canonical } = splitHostStamps(formatId, event.payload);
-  if (event.type === GameEventType.GameCreated)
-    readReplayFidelityVersion(canonical);
-  const current = REPLAY_SURFACE_REGISTRY.upcast(
+  const canonical = splitLocalRandomStamp(
+    formatId,
+    splitHostStamps(formatId, event.payload).canonical,
+    attributed.eventType,
+    attributed.schemaVersion,
+  );
+  const registry =
+    event.type === GameEventType.GameCreated
+      ? replayRegistryForOpening(canonical)
+      : REPLAY_SURFACE_REGISTRY;
+  const current = registry.upcast(
     event.type,
     attributed.schemaVersion,
     canonical,

@@ -41,6 +41,7 @@
  * whole acceptance exists to catch, per design D7's anti-tautology framing.
  *
  * @module __tests__/integration/fastForwardLiveEquivalent
+ * @spec openspec/specs/campaign-fast-forward-api/spec.md
  */
 
 import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
@@ -53,11 +54,13 @@ import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort'
 import { buildPreparedBattleData } from '@/components/gameplay/pages/preBattleSessionBuilder';
 import { publishCombatOutcome } from '@/engine/combatOutcomeBus';
 import { GameEngine } from '@/engine/GameEngine';
+import { readOrdinaryCampaignRules } from '@/lib/campaign/authority/ordinaryCampaignRules';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import { assertSessionInflictedDamage } from '@/lib/campaign/fastForward/assertSessionInflictedDamage';
 import { deriveBattleSeed } from '@/lib/campaign/fastForward/deriveBattleSeed';
 import { resolveCampaignSeed } from '@/lib/campaign/utils/campaignRng';
 import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { recordCampaignBattleUnitManifest } from '@/stores/campaign/campaignBattleUnitManifests';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -182,6 +185,14 @@ export async function fightBridgedScenarioLiveEquivalent(
     return; // Draft-status — nothing to fight (mirrors the runner's own judgment call).
   }
 
+  // A linked battle fights under the campaign's committed rules, read
+  // from the production rule owner before any pilot, force or
+  // encounter write.
+  const db = getSQLiteService().getDatabase();
+  const houseRules = db
+    .transaction(() => readOrdinaryCampaignRules(db, campaign.id).recorded)
+    .deferred();
+
   const rosterUnits = ensureRealPilotIdsLiveEquivalent(
     resolveTeamRosterLiveEquivalent(campaign, bridged),
   );
@@ -256,7 +267,9 @@ export async function fightBridgedScenarioLiveEquivalent(
     resolveCampaignSeed(campaign),
     handoff.scenarioId,
   );
-  const engine = new GameEngine({ seed });
+  // Flags come from the read-back encounter; map and victory stay default.
+  const { optionalRules } = encounterPayload.encounter;
+  const engine = new GameEngine({ seed, houseRules, optionalRules });
 
   const linkage: IBattleLaunchLinkage = {
     campaignId: bridged.campaignMeta?.campaignId ?? campaign.id,

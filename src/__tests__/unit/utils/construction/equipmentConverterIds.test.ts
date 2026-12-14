@@ -7,6 +7,46 @@ import {
 } from '@/utils/construction/equipmentBV';
 
 describe('converted vehicle and aerospace equipment identities', () => {
+  // MegaMek 48fcb2f64, ISSRM4OS.java:75, LongTomCannon.java:60-73,
+  // PrototypeRL20.java:55-67, CLChemicalLaserMedium.java:56-74,
+  // ISRISCHyperLaser.java:70-83, InfantrySupportWireGuidedMissileWeapon.java:57-64.
+  // Mech weaponInputs applies the single-use BV reduction to the base SRM.
+  it.each([
+    ['long-tom-cannon', 'long-tom', 329, 20],
+    [
+      'prototype-rocket-launcher-20',
+      'rocketlauncher20prototype-registry',
+      19,
+      1.25,
+    ],
+    ['medium-chemical-laser', 'clan-medium-chemical-laser', 37, 2],
+    ['risc-hyper-laser', 'isrischyperlaser-registry', 596, 24],
+    [
+      'wire-guided-missile-launcher:size:1.0',
+      'wire-guided-missile-launcher-registry',
+      0,
+      0,
+    ],
+  ] as const)(
+    'recognizes the exact catalog identity for %s',
+    (input, id, battleValue, heat) => {
+      expect(getEquipmentEntry(input)?.id).toBe(id);
+      expect(resolveEquipmentBV(input)).toEqual({
+        battleValue,
+        heat,
+        resolved: true,
+      });
+    },
+  );
+  it('uses the base SRM only for BV pricing, without identifying a one-shot as a standard mount', () => {
+    expect(resolveEquipmentBV('issrm4-os')).toEqual({
+      battleValue: 39,
+      heat: 0.75,
+      resolved: true,
+    });
+    expect(getEquipmentEntry('issrm4-os')?.id).not.toBe('srm-4');
+  });
+
   // AmmoType.createISMGAmmo / createCLMGAmmo and their Half factories.
   it.each([
     ['IS Ammo MG - Full', 'ammo-mg-full', 200],

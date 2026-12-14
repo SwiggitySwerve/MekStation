@@ -1,4 +1,5 @@
-import type { IHex } from '@/types/gameplay';
+/** @spec openspec/specs/to-hit-resolution/spec.md */
+import type { IHex, IUnitGameState } from '@/types/gameplay';
 
 import { IToHitModifierDetail } from '@/types/gameplay';
 import {
@@ -6,9 +7,26 @@ import {
   ITerrainFeature,
   TERRAIN_PROPERTIES,
 } from '@/types/gameplay/TerrainTypes';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import {
+  isAirborneGameUnit,
+  type AirborneGameUnitInput,
+} from '@/utils/gameplay/groundToGround';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 import { HEAT_THRESHOLDS } from './constants';
+
+const STANDARD_WOODS_FOLIAGE_ELEVATION = 2;
+const STANDARD_SMOKE_HEIGHT = 2;
+const SUPERHEAVY_VTOL_MAX_STANDARD_TONS = 30;
+
+export type TargetTerrainUnitContext = AirborneGameUnitInput &
+  Partial<
+    Pick<
+      IUnitGameState,
+      'tonnage' | 'unitHeight' | 'prone' | 'lamAirMekAltitude'
+    >
+  >;
 
 interface IInterveningTerrainModifierInput {
   readonly terrain: string;
@@ -50,9 +68,10 @@ export function calculatePartialCoverModifier(
 export function calculateHullDownModifier(
   hullDown: boolean,
   partialCover: boolean,
+  behavior?: import('@/types/gameplay/HouseRules').RangedRules['hullDownCover'],
 ): IToHitModifierDetail | null {
   // MegaMek 48fcb2f64, ComputeTerrainMods.java:287-291.
-  if (!hullDown || !partialCover) {
+  if (!hullDown || (!partialCover && behavior !== 'legacy-open')) {
     return null;
   }
 
@@ -89,17 +108,136 @@ function formatTargetTerrainDescription(
   return 'Target in heavy smoke: +2';
 }
 
+function targetRelativeElevation(target: TargetTerrainUnitContext): number {
+  const combat = target.combatState;
+  if (combat?.kind === 'vehicle') {
+    const { motionType, altitude } = combat.state;
+    if (
+      (motionType === GroundMotionType.VTOL ||
+        motionType === GroundMotionType.WIGE) &&
+      altitude !== undefined &&
+      Number.isFinite(altitude) &&
+      altitude > 0
+    ) {
+      return Math.floor(altitude);
+    }
+    return 0;
+  }
+
+  if (combat?.kind === 'proto') {
+    const altitude = combat.state.altitude;
+    if (altitude !== undefined && Number.isFinite(altitude) && altitude > 0) {
+      return Math.floor(altitude);
+    }
+    return 0;
+  }
+
+  if (
+    target.lamAirMekAltitude !== undefined &&
+    Number.isFinite(target.lamAirMekAltitude) &&
+    target.lamAirMekAltitude > 0
+  ) {
+    return Math.floor(target.lamAirMekAltitude);
+  }
+
+  return 0;
+}
+
+function targetEntityHeight(target: TargetTerrainUnitContext): number {
+  if (target.unitHeight !== undefined && Number.isFinite(target.unitHeight)) {
+    return Math.max(0, Math.floor(target.unitHeight));
+  }
+
+  const combat = target.combatState;
+  if (combat?.kind === 'vehicle') {
+    // MegaMek 48fcb2f64 VTOL.java:724-731 (>30t superheavy VTOL height 1, else 0).
+    if (
+      combat.state.motionType === GroundMotionType.VTOL &&
+      target.tonnage !== undefined &&
+      Number.isFinite(target.tonnage) &&
+      target.tonnage > SUPERHEAVY_VTOL_MAX_STANDARD_TONS
+    ) {
+      return 1;
+    }
+    return 0;
+  }
+
+  if (
+    combat?.kind === 'aero' ||
+    combat?.kind === 'proto' ||
+    combat?.kind === 'platoon' ||
+    combat?.kind === 'squad'
+  ) {
+    return 0;
+  }
+
+  if (
+    target.lamAirMekAltitude !== undefined &&
+    Number.isFinite(target.lamAirMekAltitude) &&
+    target.lamAirMekAltitude > 0
+  ) {
+    return 0;
+  }
+
+  // Standard BattleMech height: MegaMek 48fcb2f64 Mek.java:2162-2164.
+  return target.prone === true ? 0 : 1;
+}
+
+/**
+ * MegaMek `Compute.getTargetTerrainModifier` (`48fcb2f64:Compute.java:3218-3224`):
+ * - `isAboveWoods`: `relHeight() + 1 > FOLIAGE_ELEV` (standard 2 per `Board.java:594`)
+ *   or `entityTarget.isAirborne()` (`Aero.java:2504`).
+ * - `isAboveSmoke`: `relHeight() + 1 > 2` (airborne aero uses effective elevation
+ *   well above 2 per `Aero.java:2504`).
+ */
+export function isTargetAboveWoods(
+  target: TargetTerrainUnitContext | undefined,
+): boolean {
+  if (!target) return false;
+  if (isAirborneGameUnit(target)) return true;
+  const relHeight =
+    targetRelativeElevation(target) + targetEntityHeight(target);
+  return relHeight + 1 > STANDARD_WOODS_FOLIAGE_ELEVATION;
+}
+
+export function isTargetAboveSmoke(
+  target: TargetTerrainUnitContext | undefined,
+): boolean {
+  if (!target) return false;
+  if (isAirborneGameUnit(target)) return true;
+  const relHeight =
+    targetRelativeElevation(target) + targetEntityHeight(target);
+  return relHeight + 1 > STANDARD_SMOKE_HEIGHT;
+}
+
+export function filterTargetTerrainModifierForTarget(
+  modifier: IToHitModifierDetail | null | undefined,
+  target: TargetTerrainUnitContext | undefined,
+): IToHitModifierDetail | null {
+  if (!modifier) return null;
+  if (isTargetAboveWoods(target) && isTargetAboveSmoke(target)) {
+    return null;
+  }
+  return modifier;
+}
+
 /**
  * MegaMek separates target-hex woods/smoke terrain modifiers from true
  * partial cover. Source pins: `Compute.getTargetTerrainModifier` applies
- * target woods/smoke to-hit modifiers, while `LosEffects.targetCover` drives
+ * target woods/smoke to-hit modifiers when the target is not above woods/smoke
+ * (`48fcb2f64:Compute.java:3218-3295`), while `LosEffects.targetCover` drives
  * partial-cover to-hit and hit-location behavior.
  */
 export function calculateTargetTerrainModifier(
   targetTerrain: readonly ITerrainFeature[],
+  target?: TargetTerrainUnitContext,
 ): IToHitModifierDetail | null {
-  const woodsModifier = Math.max(0, ...targetTerrain.map(targetWoodsModifier));
-  const smokeModifier = Math.max(0, ...targetTerrain.map(targetSmokeModifier));
+  const woodsModifier = isTargetAboveWoods(target)
+    ? 0
+    : Math.max(0, ...targetTerrain.map(targetWoodsModifier));
+  const smokeModifier = isTargetAboveSmoke(target)
+    ? 0
+    : Math.max(0, ...targetTerrain.map(targetSmokeModifier));
   const value = woodsModifier + smokeModifier;
   if (value <= 0) return null;
 
@@ -117,9 +255,11 @@ export function calculateTargetTerrainModifier(
 
 export function calculateTargetTerrainModifierFromHex(
   hex: Pick<IHex, 'terrain'> | undefined,
+  target?: TargetTerrainUnitContext,
 ): IToHitModifierDetail | null {
   return calculateTargetTerrainModifier(
     terrainFeaturesFromString(hex?.terrain ?? ''),
+    target,
   );
 }
 

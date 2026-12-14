@@ -10,10 +10,6 @@ Defines Construction Services requirements for Create Empty Mech, Create Mech fr
 
 The system SHALL create a new empty mech shell with specified tonnage and tech base.
 
-**Rationale**: Starting point for building a new custom mech from scratch.
-
-**Priority**: Critical
-
 #### Scenario: Create 75-ton IS mech
 
 - **WHEN** MechBuilderService.createEmpty(75, TechBase.INNER_SPHERE) is called
@@ -27,15 +23,9 @@ The system SHALL create a new empty mech shell with specified tonnage and tech b
 - **THEN** return IEditableMech with Clan defaults
 - **AND** appropriate Clan equipment options
 
----
-
 ### Requirement: Create Mech from Template
 
 The system SHALL create an editable mech from an existing unit definition.
-
-**Rationale**: Users customize existing units rather than building from scratch.
-
-**Priority**: Critical
 
 #### Scenario: Load existing unit for editing
 
@@ -44,15 +34,9 @@ The system SHALL create an editable mech from an existing unit definition.
 - **THEN** return IEditableMech with all unit properties
 - **AND** mech is ready for modification
 
----
-
 ### Requirement: Apply Changes
 
 The system SHALL apply a set of changes to a mech immutably.
-
-**Rationale**: Enables undo/redo and state management.
-
-**Priority**: High
 
 #### Scenario: Apply multiple changes
 
@@ -61,15 +45,9 @@ The system SHALL apply a set of changes to a mech immutably.
 - **THEN** return new IEditableMech with changes applied
 - **AND** original mech is unchanged
 
----
-
 ### Requirement: Set Engine
 
-The system SHALL update the mech's engine type, with rating calculated from walk MP and tonnage.
-
-**Rationale**: Engine rating is derived (Walk MP × Tonnage). Users set desired movement, not raw rating. The calculated rating is then validated per `engine-system` spec constraints (10-500, multiple of 5).
-
-**Priority**: Critical
+The system SHALL update the mech's engine type, with rating = Walk MP × tonnage validated against `engine-system` constraints (10-500, multiple of 5).
 
 #### Scenario: Set XL engine with walk MP
 
@@ -93,15 +71,9 @@ The system SHALL update the mech's engine type, with rating calculated from walk
 - **WHEN** setEngine(mech, "Standard", 6) is called (rating would be 600, exceeds max 400)
 - **THEN** throw validation error "Engine rating 600 exceeds maximum 400"
 
----
-
 ### Requirement: Set Armor Allocation
 
 The system SHALL update armor points per location.
-
-**Rationale**: Armor distribution is a key construction decision.
-
-**Priority**: Critical
 
 #### Scenario: Allocate armor
 
@@ -115,15 +87,9 @@ The system SHALL update armor points per location.
 - **WHEN** setArmor with values exceeding location maximums
 - **THEN** throw validation error
 
----
-
 ### Requirement: Add Equipment
 
 The system SHALL add equipment to a specified location.
-
-**Rationale**: Core operation for mech customization.
-
-**Priority**: Critical
 
 #### Scenario: Add weapon to arm
 
@@ -137,15 +103,9 @@ The system SHALL add equipment to a specified location.
 - **WHEN** addEquipment to full location is called
 - **THEN** throw error indicating insufficient slots
 
----
-
 ### Requirement: Remove Equipment
 
 The system SHALL remove equipment from a mech.
-
-**Rationale**: Users need to adjust equipment loadouts.
-
-**Priority**: High
 
 #### Scenario: Remove equipment
 
@@ -153,15 +113,9 @@ The system SHALL remove equipment from a mech.
 - **WHEN** removeEquipment(mech, 5) is called
 - **THEN** return mech with that equipment removed
 
----
-
 ### Requirement: Validate Mech Build
 
 The system SHALL validate an entire mech build against construction rules.
-
-**Rationale**: Users need feedback on whether their build is legal.
-
-**Priority**: Critical
 
 #### Scenario: Valid build
 
@@ -181,15 +135,9 @@ The system SHALL validate an entire mech build against construction rules.
 - **WHEN** validate(mech) is called
 - **THEN** return all applicable errors and warnings
 
----
-
 ### Requirement: Validate Weight Budget
 
 The system SHALL validate that equipment weight doesn't exceed available tonnage.
-
-**Rationale**: Core construction constraint.
-
-**Priority**: Critical
 
 #### Scenario: Within budget
 
@@ -203,15 +151,9 @@ The system SHALL validate that equipment weight doesn't exceed available tonnage
 - **WHEN** validateWeight(mech) is called
 - **THEN** return error with exact overage amount
 
----
-
 ### Requirement: Validate Armor Limits
 
 The system SHALL validate armor doesn't exceed location maximums.
-
-**Rationale**: Each location has maximum armor based on structure.
-
-**Priority**: Critical
 
 #### Scenario: Valid armor
 
@@ -225,15 +167,9 @@ The system SHALL validate armor doesn't exceed location maximums.
 - **WHEN** validateArmor(mech) is called
 - **THEN** return error: "Head armor exceeds maximum of 9"
 
----
-
 ### Requirement: Validate Critical Slots
 
 The system SHALL validate equipment fits in available critical slots.
-
-**Rationale**: Each location has limited slot capacity.
-
-**Priority**: Critical
 
 #### Scenario: Slots available
 
@@ -247,15 +183,9 @@ The system SHALL validate equipment fits in available critical slots.
 - **WHEN** validateCriticalSlots(mech) is called
 - **THEN** return error indicating the overflow
 
----
-
 ### Requirement: Check Equipment Addable
 
 The system SHALL check if specific equipment can be added to a location.
-
-**Rationale**: Pre-validation before showing equipment options.
-
-**Priority**: High
 
 #### Scenario: Equipment fits
 
@@ -269,30 +199,18 @@ The system SHALL check if specific equipment can be added to a location.
 - **WHEN** canAddEquipment(mech, equipmentId, location) is called
 - **THEN** return false
 
----
-
 ### Requirement: Calculate Totals
 
 The system SHALL calculate all derived values for a mech.
-
-**Rationale**: Summary data for display.
-
-**Priority**: High
 
 #### Scenario: Calculate mech totals
 
 - **WHEN** CalculationService.calculateTotals(mech) is called
 - **THEN** return IMechTotals with totalWeight, remainingWeight, armorPoints, criticalSlots
 
----
-
 ### Requirement: Calculate Battle Value
 
 The system SHALL calculate the Battle Value of a mech using BV2 formula.
-
-**Rationale**: BV is the primary balancing metric for gameplay.
-
-**Priority**: High
 
 #### Scenario: Calculate BV with all components
 
@@ -329,15 +247,9 @@ The system SHALL calculate the Battle Value of a mech using BV2 formula.
 - **AND** ammunition BV SHALL be included
 - **AND** total offensive BV SHALL be sum of all equipment BV values
 
----
-
 ### Requirement: Unit C-Bill Cost Deferred Until MegaMek Port
 
-Unit C-Bill cost SHALL NOT be computed by construction services or unit handlers until the MegaMek cost calculators are ported.
-
-**Rationale**: The retired unported BattleMech cost formula diverged from MegaMek by roughly 4x (dropping equipment cost and using simplified engine, gyro, and multiplier terms), and non-BattleMech handler formulas were unported placeholders. Omitting unit cost prevents inaccurate figures from appearing in record-sheet exports or unit UI until the parity port lands.
-
-**Priority**: Medium
+Unit C-Bill cost SHALL NOT be computed by construction services or unit handlers until the MegaMek cost calculators are ported. The retired BattleMech formula diverged from MegaMek by roughly 4x (no equipment cost, simplified engine, gyro and multiplier terms) and non-BattleMech handler formulas were placeholders.
 
 #### Scenario: CalculationService does not expose unported unit cost
 
@@ -346,15 +258,9 @@ Unit C-Bill cost SHALL NOT be computed by construction services or unit handlers
 - **THEN** `CalculationService` SHALL NOT expose `calculateCost`
 - **AND** the record-sheet preview projection and extracted sheet header SHALL omit `cost` (absent = not calculated, never `0`)
 
----
-
 ### Requirement: Calculate Heat Profile
 
 The system SHALL analyze heat generation vs dissipation using registry lookup.
-
-**Rationale**: Heat management is critical for mech effectiveness.
-
-**Priority**: High
 
 #### Scenario: Calculate heat profile with registry
 
@@ -374,15 +280,9 @@ The system SHALL analyze heat generation vs dissipation using registry lookup.
 - **AND** registry initialization SHALL be triggered asynchronously only when no load error is recorded
 - **AND** after a recorded load error it SHALL NOT re-trigger initialization
 
----
-
 ### Requirement: Calculate Movement Profile
 
 The system SHALL calculate movement points.
-
-**Rationale**: Movement determines tactical options.
-
-**Priority**: High
 
 #### Scenario: Calculate movement
 
@@ -390,15 +290,9 @@ The system SHALL calculate movement points.
 - **WHEN** calculateMovement(mech) is called
 - **THEN** return IMovementProfile with walkMP, runMP, jumpMP
 
----
-
 ### Requirement: Service Initialization
 
 Browser services SHALL be initialized on application mount.
-
-**Rationale**: Equipment registry must be ready before calculations can succeed.
-
-**Priority**: Critical
 
 #### Scenario: Browser service initialization
 
@@ -406,5 +300,3 @@ Browser services SHALL be initialized on application mount.
 - **THEN** IndexedDBService SHALL be initialized
 - **AND** EquipmentRegistry SHALL be initialized
 - **AND** components SHALL be notified when initialization completes
-
----

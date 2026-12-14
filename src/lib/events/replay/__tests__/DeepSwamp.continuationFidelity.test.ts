@@ -1,3 +1,4 @@
+/** @spec openspec/specs/replay-library/spec.md */
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { createHash } from 'node:crypto';
@@ -8,8 +9,10 @@ import { deserialize, serialize } from 'node:v8';
 import { v4 } from 'uuid';
 
 import type {
+  IGameCreatedPayload,
   IGameSession,
   IGameState,
+  IGameUnit,
   IMovementDeclaredPayload,
   IPSRTriggeredPayload,
   IPSRResolvedPayload,
@@ -39,6 +42,15 @@ import { gateReplaySurfaceHistory } from '../ReplaySurfaceGate';
 import { replayFidelityState } from './replayFidelityTestState';
 
 jest.mock('uuid', () => ({ ...jest.requireActual('uuid'), v4: jest.fn() }));
+
+// Producer 3 adds a complete standalone selection to the new opening and
+// exposes exactly those values in folded state. Keep the old log untouched.
+const expectedRules = {
+  baseId: 'mekstation',
+  baseVersion: 1,
+  sourceRevision: 0,
+  values: { rangedPenaltyPerWound: 1, hullDownCover: 'replace' },
+} as const;
 
 const fixture = (suffix: string): Buffer =>
   readFileSync(
@@ -76,7 +88,7 @@ const oldStates = deserialize(fixture('command-states.v8')) as {
   state: IGameState;
 }[];
 
-// The sole old/new STATE mapping. The independent journal ledger below checks
+// The old/new PSR mapping. The independent journal ledger below checks
 // its count; it neither edits turnEvents nor rewrites any other infinite field.
 function mapPendingDeepSwamp(state: IGameState): {
   state: IGameState;
@@ -101,7 +113,7 @@ function mapPendingDeepSwamp(state: IGameState): {
 // fold reads it ahead of `mpUsed`. The opening swamp walk enters 1 hex for
 // 2 MP, so its event gains `"hexesMoved":1` and the walker's
 // `hexesMovedThisTurn` reads 1, not 2, until the turn ends. That is the only
-// other authorized old/new difference.
+// movement difference.
 const swampWalks = old.session.events.filter(
   (event) =>
     event.type === GameEventType.MovementDeclared &&
@@ -134,6 +146,27 @@ function mapInteractiveHexesMoved(
   expect(walker.hexesMovedThisTurn).toBe(swampWalkPayload.mpUsed);
   Reflect.set(walker, 'hexesMovedThisTurn', swampWalkHexes);
   return mapped;
+}
+
+// New launches bind each of the Atlas's two rear lasers to its own mount
+// (MegaMek 48fcb2f64, CriticalSlot.java:216-218, MtfFile.java:1132-1148).
+// Only change a clone of the old writer's expected data. The old-log replay
+// above the live continuation test must still reproduce both original IDs.
+function mapAtlasSecondLaser(
+  atlas: Pick<IGameUnit, 'id' | 'criticalSlotManifest'>,
+): void {
+  expect(atlas.id).toBe('player-0');
+  const slots = atlas.criticalSlotManifest?.center_torso;
+  if (!slots) throw new Error('Missing Atlas center torso slots');
+  for (const slotIndex of [10, 11]) {
+    expect(slots[slotIndex]).toMatchObject({
+      slotIndex,
+      componentName: 'Medium Laser',
+      componentType: 'weapon',
+      weaponId: 'atlas-as7-d-medium-laser-3',
+    });
+  }
+  Reflect.set(slots[11], 'weaponId', 'atlas-as7-d-medium-laser-4');
 }
 
 function journalPendingCount(eventCount: number): number {
@@ -371,6 +404,13 @@ it('preserves all four interactive swamp draws, 38 later draws, and every later 
     );
     expect(session.getSession().events).toHaveLength(expected.eventsAfter);
     const mapped = mapPendingDeepSwamp(oldStates[command].state);
+    mapAtlasSecondLaser(mapped.state.units['player-0']);
+    expect(mapped.state).not.toHaveProperty('rangedRules');
+    Reflect.set(
+      mapped.state,
+      'rangedRules',
+      deserialize(serialize(expectedRules.values)),
+    );
     expect(mapped.count).toBe(journalPendingCount(expected.eventsAfter));
     expect(
       isDeepStrictEqual(
@@ -420,8 +460,8 @@ it('preserves all four interactive swamp draws, 38 later draws, and every later 
     roll: 9,
   });
   expect(events[19].payload).not.toHaveProperty('targetNumber');
-  // Full stored bytes: ONLY the two authorized target fields and the swamp
-  // walk's `hexesMoved` (row 2.5.27 F1, above) may change.
+  // Compare all bytes after mapping just the two PSR targets, the walk's
+  // hex count, and the second laser in the new launch manifest.
   expect(swampWalks).toHaveLength(1);
   expect(swampWalk.sequence).toBe(5);
   expect(swampWalkPayload.mpUsed).toBe(2);
@@ -431,6 +471,12 @@ it('preserves all four interactive swamp draws, 38 later draws, and every later 
   const expectedBytes = `[${old.session.events
     .map((event) => {
       const line = JSON.stringify(event);
+      if (event.type === GameEventType.GameCreated) {
+        changedEvents++;
+        const expected = deserialize(serialize(event)) as typeof event;
+        mapAtlasSecondLaser((expected.payload as IGameCreatedPayload).units[0]);
+        return JSON.stringify(expected);
+      }
       if (event === swampWalk) {
         changedEvents++;
         expect(line.endsWith('"heatGenerated":1}}')).toBe(true);
@@ -456,12 +502,14 @@ it('preserves all four interactive swamp draws, 38 later draws, and every later 
       return line;
     })
     .join(',')}]`;
-  expect(changedEvents).toBe(3);
-  // R11a stamps the new session's creation payload. Removing only that stamp
-  // must give back the expected bytes exactly; nothing else may differ.
-  expect(events[0].payload).toHaveProperty('replayFidelityVersion', 2);
+  expect(changedEvents).toBe(4);
+  // Only the producer stamp and its verified rule selection are new.
   const stripped = JSON.parse(JSON.stringify(events)) as typeof events;
-  Reflect.deleteProperty(stripped[0].payload, 'replayFidelityVersion');
+  const opening = stripped[0].payload as IGameCreatedPayload;
+  expect(opening.replayFidelityVersion).toBe(3);
+  expect(opening.config.houseRules).toStrictEqual(expectedRules);
+  Reflect.deleteProperty(opening, 'replayFidelityVersion');
+  Reflect.deleteProperty(opening.config, 'houseRules');
   expect(JSON.stringify(stripped)).toBe(expectedBytes);
   expect(session.getState().status).toBe(GameStatus.Completed);
 });

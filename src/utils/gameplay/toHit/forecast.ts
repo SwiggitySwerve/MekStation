@@ -17,11 +17,17 @@ import type {
   ITargetState,
   IToHitModifierDetail,
 } from '@/types/gameplay';
+import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 
 import { RangeBracket } from '@/types/gameplay';
 
+import type { IC3TargetingResult } from '../c3Network';
+import type { IWeaponRangeProfile } from '../range';
 import type { ISemiGuidedTagToHitContext } from './semiGuidedTagModifiers';
 
+import { protoSensorRangeBlocked } from '../protomech/sensorRestrictions';
+import { getWeaponRangeBracket, weaponRangeProfile } from '../range';
+import { calculateToHitWithC3Result } from './c3';
 import { calculateToHit } from './calculate';
 
 /**
@@ -69,9 +75,26 @@ export interface IForecastInput {
   readonly shortRange: number;
   readonly mediumRange: number;
   readonly longRange: number;
+  readonly extremeRange?: number;
+}
+
+export function weaponToForecastInput(weapon: IWeapon): IForecastInput {
+  return {
+    weaponId: weapon.id,
+    weaponName: weapon.name,
+    minRange: weapon.minRange,
+    shortRange: weapon.shortRange,
+    mediumRange: weapon.mediumRange,
+    longRange: weapon.longRange,
+    ...(weapon.extremeRange === undefined
+      ? {}
+      : { extremeRange: weapon.extremeRange }),
+  };
 }
 
 export interface IToHitForecastOptions {
+  readonly rules?: import('@/types/gameplay/HouseRules').RangedRules;
+  readonly c3Targeting?: (profile: IWeaponRangeProfile) => IC3TargetingResult;
   readonly attackerForWeapon?: (weapon: IForecastInput) => IAttackerState;
   readonly semiGuidedTagContext?:
     | ISemiGuidedTagToHitContext
@@ -99,19 +122,31 @@ export function getTwoD6HitProbability(targetNumber: number): number {
   return TWO_D6_HIT_PROBABILITY[targetNumber] ?? 0;
 }
 
-/**
- * Pick the range bracket for a given range vs the weapon's bracket
- * thresholds. Returns null when the range is greater than the long
- * bracket (out of range).
- */
-function pickRangeBracket(
-  range: number,
-  weapon: IForecastInput,
-): RangeBracket | null {
-  if (range <= weapon.shortRange) return RangeBracket.Short;
-  if (range <= weapon.mediumRange) return RangeBracket.Medium;
-  if (range <= weapon.longRange) return RangeBracket.Long;
-  return null;
+/** Keep the picker and the forecast on the same direct bracket and C3 decision. */
+export function forecastWeaponRange(
+  attacker: IAttackerState | null | undefined,
+  profile: IWeaponRangeProfile,
+  distance: number,
+  options?: IToHitForecastOptions,
+  indirect = false,
+): {
+  readonly bracket: RangeBracket;
+  readonly direct: RangeBracket;
+  readonly c3Result?: IC3TargetingResult;
+} {
+  const direct = getWeaponRangeBracket(distance, profile);
+  const benefit =
+    direct === RangeBracket.OutOfRange ||
+    indirect ||
+    attacker?.indirectFire?.isIndirect
+      ? undefined
+      : options?.c3Targeting?.(profile);
+  const c3Result = benefit?.benefitApplied ? benefit : undefined;
+  const bracket =
+    attacker && protoSensorRangeBlocked(attacker, direct, !!c3Result)
+      ? RangeBracket.OutOfRange
+      : (c3Result?.bestBracket ?? direct);
+  return { bracket, direct, c3Result };
 }
 
 /**
@@ -128,8 +163,16 @@ export function buildToHitForecast(
   options: IToHitForecastOptions = {},
 ): readonly IWeaponForecastRow[] {
   return weapons.map((weapon) => {
-    const bracket = pickRangeBracket(range, weapon);
-    if (bracket === null) {
+    const shooter = options.attackerForWeapon?.(weapon) ?? attacker;
+    const tag = semiGuidedTagContextForWeapon(options, weapon);
+    const { bracket, direct, c3Result } = forecastWeaponRange(
+      shooter,
+      weaponRangeProfile(weapon),
+      range,
+      options,
+      tag?.isIndirectFire,
+    );
+    if (bracket === RangeBracket.OutOfRange) {
       return {
         weaponId: weapon.weaponId,
         weaponName: weapon.weaponName,
@@ -139,15 +182,19 @@ export function buildToHitForecast(
         outOfRange: true,
       };
     }
-    const calc = calculateToHit(
-      options.attackerForWeapon?.(weapon) ?? attacker,
+    const input = {
+      rules: options.rules,
+      attacker: shooter,
       target,
-      bracket,
+      rangeBracket: direct,
       range,
-      weapon.minRange,
-      weapon.weaponId,
-      semiGuidedTagContextForWeapon(options, weapon),
-    );
+      minRange: weapon.minRange,
+      weaponId: weapon.weaponId,
+      semiGuidedTagContext: tag,
+    };
+    const calc = c3Result
+      ? calculateToHitWithC3Result(input, c3Result)
+      : calculateToHit(input);
     return {
       weaponId: weapon.weaponId,
       weaponName: weapon.weaponName,

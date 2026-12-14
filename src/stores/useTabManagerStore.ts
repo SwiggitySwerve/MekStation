@@ -14,6 +14,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
+import { releaseCapitalShipView } from '@/services/units/unitLoaderService/capitalShipViewRegistry';
 import { getStoreForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
 import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { parseTechBase, TechBase } from '@/types/enums/TechBase';
@@ -369,8 +370,8 @@ export const useTabManagerStore = create<TabManagerState>()(
           const tabIndex = state.tabs.findIndex((t) => t.id === tabId);
           if (tabIndex === -1) return state;
 
-          // Remove from registry (but keep localStorage for now)
-          // deleteUnit(tabId); // Uncomment to also delete localStorage
+          // Read-only capital views have no browser draft to retain.
+          releaseCapitalShipView(tabId);
 
           const newTabs = state.tabs.filter((t) => t.id !== tabId);
 

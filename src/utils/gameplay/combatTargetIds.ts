@@ -1,4 +1,5 @@
 import type {
+  IEnvironmentalConditions,
   IGameSession,
   IHexGrid,
   IUnitToken,
@@ -8,6 +9,7 @@ import type {
 import { GamePhase } from '@/types/gameplay';
 
 import { deriveSharedCombatRangeHexes } from './combatProjection.shared';
+import { combatProjectionStateInputs } from './combatProjection.state';
 import { selectCombatProjectionWeapons } from './combatProjection.weaponSelection';
 import { hexesInRange } from './hexMath';
 
@@ -19,6 +21,8 @@ export interface IDeriveValidWeaponTargetIdsParams {
   readonly grid: IHexGrid | null;
   readonly unitWeapons: Record<string, readonly IWeaponStatus[]>;
   readonly selectedWeaponIds?: readonly string[];
+  readonly optionalRules?: readonly string[];
+  readonly environmentalConditions?: IEnvironmentalConditions;
 }
 
 export function deriveValidWeaponTargetIds({
@@ -29,6 +33,8 @@ export function deriveValidWeaponTargetIds({
   grid,
   unitWeapons,
   selectedWeaponIds,
+  optionalRules,
+  environmentalConditions,
 }: IDeriveValidWeaponTargetIdsParams): readonly string[] {
   if (
     currentState.phase !== GamePhase.WeaponAttack ||
@@ -52,7 +58,9 @@ export function deriveValidWeaponTargetIds({
     grid,
     tokens,
     weapons: projectedWeapons,
-    combatState: currentState,
+    ...combatProjectionStateInputs(currentState),
+    optionalRules,
+    environmentalConditions,
   })) {
     for (const targetId of projection.validTargetUnitIds) {
       targetIds.add(targetId);

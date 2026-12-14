@@ -1,0 +1,273 @@
+/**
+ * Custom-unit list card view BV and movement projection tests.
+ *
+ * Verifies UnitCardListView computes BV via the single verified BV path
+ * (bvAdapter.calculateUnitBV) on complete custom designs and reports
+ * unavailable honestly on incomplete or unloaded data instead of fabricating
+ * placeholder zeros (BV 0 / 0/0/0 movement).
+ */
+
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import * as fs from 'fs';
+import { useRouter } from 'next/router';
+import * as path from 'path';
+
+import type { UnitEntry } from '@/pages-modules/units/list.types';
+
+import { projectCustomUnitListCard } from '@/pages-modules/units/list.projection';
+import { UnitCardListView } from '@/pages-modules/units/list.views';
+import { customUnitApiService } from '@/services/units/CustomUnitApiService';
+import { RulesLevel } from '@/types/enums/RulesLevel';
+import { TechBase } from '@/types/enums/TechBase';
+import { WeightClass } from '@/types/enums/WeightClass';
+import { calculateUnitBV } from '@/utils/construction/bvAdapter';
+
+jest.mock('next/router', () => ({
+  useRouter: jest.fn(),
+}));
+
+const UNITS_DATA_ROOT = path.join(__dirname, '../../../../public/data/units');
+
+function loadFixture(relativePath: string): Record<string, unknown> {
+  return JSON.parse(
+    fs.readFileSync(path.join(UNITS_DATA_ROOT, relativePath), 'utf-8'),
+  ) as Record<string, unknown>;
+}
+
+function makeEntry(overrides: Partial<UnitEntry> = {}): UnitEntry {
+  return {
+    id: 'custom-atlas-1',
+    chassis: 'Atlas',
+    variant: 'AS7-D-Custom',
+    tonnage: 100,
+    techBase: TechBase.INNER_SPHERE,
+    era: 'Star League',
+    rulesLevel: RulesLevel.STANDARD,
+    unitType: 'BattleMech',
+    weightClass: WeightClass.ASSAULT,
+    currentVersion: 1,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+    ...overrides,
+  };
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+describe('UnitCardListView BV and movement projection', () => {
+  const push = jest.fn();
+
+  beforeEach(() => {
+    push.mockReset();
+    (useRouter as jest.Mock).mockReturnValue({ push });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('computes verified BV and real movement for a complete custom BattleMech design', async () => {
+    const atlas = loadFixture(
+      'battlemechs/2-star-league/standard/Atlas AS7-D.json',
+    );
+    const expectedBV = calculateUnitBV(atlas);
+    const getByIdSpy = jest
+      .spyOn(customUnitApiService, 'getById')
+      .mockResolvedValue({ ...atlas, id: 'custom-atlas-1' } as never);
+
+    render(<UnitCardListView units={[makeEntry()]} />);
+
+    await waitFor(() => {
+      expect(screen.getByText(expectedBV.toLocaleString())).toBeInTheDocument();
+    });
+    expect(getByIdSpy).toHaveBeenCalledWith('custom-atlas-1');
+    expect(screen.getByText('3/5/0')).toBeInTheDocument();
+    expect(screen.queryByText('0/0/0')).not.toBeInTheDocument();
+  });
+
+  it('computes verified BV through the single verified path for complete non-mech custom designs', async () => {
+    const carrier = loadFixture('vehicles/AC-2 Carrier (LB-X).json');
+    const expectedBV = calculateUnitBV(carrier);
+    jest
+      .spyOn(customUnitApiService, 'getById')
+      .mockResolvedValue({ ...carrier, id: 'custom-carrier-1' } as never);
+
+    render(
+      <UnitCardListView
+        units={[
+          makeEntry({
+            id: 'custom-carrier-1',
+            chassis: 'AC/2 Carrier',
+            variant: 'LB-X-Custom',
+            tonnage: 60,
+            unitType: 'Vehicle',
+            weightClass: WeightClass.HEAVY,
+          }),
+        ]}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(expectedBV.toLocaleString())).toBeInTheDocument();
+    });
+    expect(screen.getByText('3/5')).toBeInTheDocument();
+    expect(screen.queryByText('0/0/0')).not.toBeInTheDocument();
+  });
+
+  it('reports BV unavailable honestly (never 0) when a custom design is incomplete', async () => {
+    const atlas = loadFixture(
+      'battlemechs/2-star-league/standard/Atlas AS7-D.json',
+    );
+    const incomplete = {
+      ...atlas,
+      id: 'custom-incomplete-1',
+      equipment: [
+        { id: 'totally-nonexistent-cannon-9000', location: 'LEFT_TORSO' },
+      ],
+    };
+    jest
+      .spyOn(customUnitApiService, 'getById')
+      .mockResolvedValue(incomplete as never);
+
+    render(
+      <UnitCardListView
+        units={[
+          makeEntry({
+            id: 'custom-incomplete-1',
+            chassis: 'Broken',
+            variant: 'Draft-1',
+          }),
+        ]}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Unavailable')).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/^0$/)).not.toBeInTheDocument();
+    expect(screen.queryByText('0/0/0')).not.toBeInTheDocument();
+  });
+
+  it('reports BV unavailable honestly (never 0) when the saved design cannot be loaded', async () => {
+    jest
+      .spyOn(customUnitApiService, 'getById')
+      .mockRejectedValue(new Error('network unavailable'));
+
+    render(
+      <UnitCardListView
+        units={[
+          makeEntry({
+            id: 'custom-missing-1',
+            chassis: 'Missing',
+            variant: 'M-1',
+          }),
+        ]}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Unavailable')).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/^0$/)).not.toBeInTheDocument();
+    expect(screen.queryByText('0/0/0')).not.toBeInTheDocument();
+  });
+
+  it('does not flash fabricated 0 BV or 0/0/0 movement while loading', async () => {
+    const atlas = loadFixture(
+      'battlemechs/2-star-league/standard/Atlas AS7-D.json',
+    );
+    const expectedBV = calculateUnitBV(atlas);
+    const pending = deferred<unknown>();
+    jest
+      .spyOn(customUnitApiService, 'getById')
+      .mockReturnValue(pending.promise as never);
+
+    render(<UnitCardListView units={[makeEntry()]} />);
+
+    expect(screen.queryByText(/^0$/)).not.toBeInTheDocument();
+    expect(screen.queryByText('0/0/0')).not.toBeInTheDocument();
+
+    await act(async () => {
+      pending.resolve({ ...atlas, id: 'custom-atlas-1' });
+      await pending.promise;
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText(expectedBV.toLocaleString())).toBeInTheDocument();
+    });
+  });
+
+  it('navigates to the unit detail route when a list card is clicked', async () => {
+    jest.spyOn(customUnitApiService, 'getById').mockResolvedValue(null);
+
+    render(
+      <UnitCardListView
+        units={[
+          makeEntry({
+            id: 'custom-nav/1',
+            chassis: 'Hunchback',
+            variant: 'HBK-4G',
+          }),
+        ]}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Unavailable')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText('Hunchback HBK-4G'));
+    expect(push).toHaveBeenCalledWith('/units/custom-nav%2F1');
+  });
+});
+
+describe('projectCustomUnitListCard', () => {
+  it('computes verified BV and thrust movement for a complete aerospace custom design', () => {
+    const aero = loadFixture('aerospace/Aeshna Heavy Drone Fighter.json');
+    const expectedBV = calculateUnitBV(aero);
+
+    const projection = projectCustomUnitListCard(aero, false);
+
+    expect(projection.battleValue).toEqual({
+      status: 'available',
+      value: expectedBV,
+    });
+    expect(projection.movementLabel).toMatch(/^Thrust \d+\/\d+$/);
+  });
+
+  it('reports unavailable on an incomplete non-mech custom design missing armor', () => {
+    const carrier = loadFixture('vehicles/AC-2 Carrier (LB-X).json');
+    const { armor: _omitted, ...incompleteVehicle } = carrier;
+
+    const projection = projectCustomUnitListCard(incompleteVehicle, false);
+
+    expect(projection.battleValue).toEqual({ status: 'unavailable' });
+  });
+
+  it('computes verified BV for a legacy BattleMech design omitting optional gyro/cockpit/structure fields', () => {
+    const atlas = loadFixture(
+      'battlemechs/2-star-league/standard/Atlas AS7-D.json',
+    );
+    const { gyro: _g, cockpit: _c, structure: _s, ...legacyMech } = atlas;
+    const expectedBV = calculateUnitBV(legacyMech);
+
+    const projection = projectCustomUnitListCard(legacyMech, false);
+
+    expect(projection.battleValue).toEqual({
+      status: 'available',
+      value: expectedBV,
+    });
+  });
+});

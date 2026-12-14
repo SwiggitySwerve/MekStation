@@ -1,0 +1,193 @@
+/**
+ * The future battle rules of a campaign, shared by the solo desk and the co-op
+ * lobby. An older campaign waiting for a choice shows the proposed MekStation
+ * v1 rules with the historical explanation; only a holder of an edit head can
+ * confirm them unchanged or edit them, and a moved head requires a new review.
+ * It stays mounted across the save, so the confirmation survives the refresh.
+ * A refresh that re-reads the same head keeps a held command, so a retry after
+ * a lost reply sends the same command id.
+ *
+ * @spec openspec/specs/campaign-authority/spec.md
+ * @spec openspec/specs/campaign-presets/spec.md
+ */
+import { useState, type ReactElement, type ReactNode } from 'react';
+
+import type { SetHouseRules, SoloHead } from '@/types/campaign/SoloCampaign';
+import type { IHouseRuleReview } from '@/utils/gameplay/houseRules';
+
+import { Button } from '@/components/ui';
+import { sameCampaignHead } from '@/lib/campaign/authority/campaignHeadEquality';
+
+import { BattleRulesDraftFlow } from './BattleRulesDraftFlow';
+import { BattleRulesSummary } from './BattleRulesSummary';
+import { ConfirmStrip } from './ConfirmStrip';
+import { draftOf } from './ruleDisplay';
+import {
+  isPendingMigration,
+  PendingRulesExplanation,
+  PinnedRulesNotice,
+  type RuleMigration,
+} from './RulesMigrationNotice';
+
+export const STALE_RULES_NOTICE =
+  'The rules changed while you were reviewing. Review the changes again.';
+const CONFIRMED = 'Battle rules confirmed for future battles.';
+
+interface IHeldHead {
+  readonly head: SoloHead | null;
+  readonly migration?: RuleMigration;
+}
+
+/**
+ * Held reviews compare heads by identity. A re-read of the same head keeps
+ * the identity they hold; a moved head, a changed migration or a lapse of
+ * edit authority gets one no review has seen.
+ */
+function useHeldHead(
+  head: SoloHead | null,
+  migration: RuleMigration | undefined,
+): SoloHead | null {
+  const [held, setHeld] = useState<IHeldHead>({ head, migration });
+  const kept =
+    held.migration === migration &&
+    (held.head && head
+      ? sameCampaignHead(held.head, head)
+      : held.head === head);
+  if (kept) return held.head;
+  const next = { head: head && { ...head }, migration };
+  setHeld(next);
+  return next.head;
+}
+
+export interface ICampaignRulesChoiceProps {
+  /** The saved rules, or the proposed rules while a choice is pending. */
+  readonly rules: Pick<IHouseRuleReview, 'selection' | 'recorded'>;
+  readonly migration?: RuleMigration;
+  /** Null for anyone who may only read the rules. */
+  readonly head: SoloHead | null;
+  readonly busy: boolean;
+  readonly onSave: (command: SetHouseRules) => Promise<boolean>;
+  /** Says which battles a change reaches. */
+  readonly scopeNote: ReactNode;
+  /** Shown to a reader while a choice is pending. */
+  readonly waitingNotice?: string;
+  /** Shown once the rules are saved. */
+  readonly reviewStatus?: ReactNode;
+  /** Saved rules only; a pending choice always reports a moved head. */
+  readonly staleNotice?: string;
+}
+
+export function CampaignRulesChoice({
+  rules,
+  migration,
+  head: currentHead,
+  busy,
+  onSave,
+  scopeNote,
+  waitingNotice,
+  reviewStatus,
+  staleNotice,
+}: ICampaignRulesChoiceProps): ReactElement {
+  const head = useHeldHead(currentHead, migration);
+  const [confirming, setConfirming] = useState<SetHouseRules>();
+  const [notice, setNotice] = useState('');
+  const pending = isPendingMigration(migration);
+  const confirm =
+    head && confirming?.expected === head ? confirming : undefined;
+
+  async function confirmProposed(command: SetHouseRules) {
+    setNotice('');
+    if (await onSave(command)) {
+      setConfirming(undefined);
+      setNotice(CONFIRMED);
+    }
+  }
+
+  return (
+    <>
+      {isPendingMigration(migration) ? (
+        <PendingRulesExplanation status={migration} />
+      ) : (
+        migration === 'equivalent' && <PinnedRulesNotice />
+      )}
+      <BattleRulesSummary
+        rules={rules.recorded}
+        title={
+          pending
+            ? 'Proposed rules for future battles'
+            : 'Saved rules for future battles'
+        }
+      />
+      {scopeNote}
+      {pending
+        ? !head &&
+          waitingNotice && (
+            <p className="text-text-theme-secondary text-sm">{waitingNotice}</p>
+          )
+        : reviewStatus}
+      {head && confirm ? (
+        <ConfirmStrip
+          title="Use these rules for future battles?"
+          confirmLabel="Confirm battle rules"
+          cancelLabel="Keep reviewing"
+          disabled={busy}
+          onConfirm={() => void confirmProposed(confirm)}
+          onCancel={() => setConfirming(undefined)}
+        >
+          Future battles in this campaign will use the proposed rules shown
+          above. Battles already played keep their original rules.
+        </ConfirmStrip>
+      ) : (
+        head && (
+          <BattleRulesDraftFlow
+            saved={rules}
+            head={head}
+            busy={busy}
+            onSave={onSave}
+            allowUnchanged={pending}
+            editLabel={pending ? 'Edit proposed rules' : 'Edit battle rules'}
+            changesTitle={
+              pending
+                ? 'Changes from the proposed rules'
+                : 'Changes from the saved rules'
+            }
+            saveLabel={pending ? 'Confirm battle rules' : 'Save battle rules'}
+            savedMessage={
+              pending ? CONFIRMED : 'Battle rules saved for future battles.'
+            }
+            staleNotice={pending ? STALE_RULES_NOTICE : staleNotice}
+            idleActions={
+              pending && (
+                <Button
+                  variant="primary"
+                  disabled={busy}
+                  onClick={() => {
+                    setNotice('');
+                    setConfirming({
+                      kind: 'SetHouseRules',
+                      expected: head,
+                      commandId: crypto.randomUUID(),
+                      selection: draftOf(rules.selection),
+                    });
+                  }}
+                >
+                  Confirm proposed rules
+                </Button>
+              )
+            }
+          />
+        )
+      )}
+      {pending && confirming && !confirm && (
+        <p role="status" className="text-text-theme-secondary text-sm">
+          {STALE_RULES_NOTICE}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="text-text-theme-secondary text-sm">
+          {notice}
+        </p>
+      )}
+    </>
+  );
+}

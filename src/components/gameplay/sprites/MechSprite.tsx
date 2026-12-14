@@ -19,7 +19,7 @@
  * meant to be composed inside the parent hex-cell `<g transform="translate"/>`
  * just like the original `MechToken`.
  *
- * @spec openspec/changes/add-mech-silhouette-sprite-set/specs/unit-sprite-system/spec.md
+ * @spec openspec/specs/unit-sprite-system/spec.md
  *        §Homemade Silhouette Sprite Catalog
  *        §Built-in Facing Indicator
  *        §Sprite Scaling
@@ -37,10 +37,11 @@ import {
   ARCHETYPE_GLYPHS,
   SPRITE_ANCHOR_X,
   SPRITE_ANCHOR_Y,
-  SPRITE_VIEWBOX_SIZE,
   getSpriteSvg,
 } from '@/utils/sprites/spriteCatalog';
 import { selectSprite } from '@/utils/sprites/spriteSelector';
+
+import { MECH_SPRITE_VIEWBOX_SCALE } from './spriteGeometry';
 
 // =============================================================================
 // Constants
@@ -119,7 +120,7 @@ interface SideShapeProps {
  * sprite — triangle for Player, square for Opponent, circle for Neutral.
  * Combined with the facing notch this gives two independent shape cues.
  *
- * @spec openspec/changes/add-mech-silhouette-sprite-set/specs/unit-sprite-system/spec.md
+ * @spec openspec/specs/unit-sprite-system/spec.md
  *        §Side Tint and Selection Ring → Scenario: Colorblind-safe distinction
  */
 function SideShape({ side, tint }: SideShapeProps): React.ReactElement | null {
@@ -282,7 +283,7 @@ export const MechSprite = React.memo(function MechSprite({
       data-weight={bundle.weight}
       // Silhouettes live in a 200×200 viewBox with center at (100,100).
       // Translate so center is at (0,0), then scale to target diameter.
-      transform={`translate(${-SPRITE_DIAMETER / 2}, ${-SPRITE_DIAMETER / 2}) scale(${SPRITE_DIAMETER / SPRITE_VIEWBOX_SIZE})`}
+      transform={`translate(${-SPRITE_DIAMETER / 2}, ${-SPRITE_DIAMETER / 2}) scale(${MECH_SPRITE_VIEWBOX_SCALE})`}
       style={{ color: tint }}
       dangerouslySetInnerHTML={{ __html: stripOuterSvg(fullSvg) }}
     />

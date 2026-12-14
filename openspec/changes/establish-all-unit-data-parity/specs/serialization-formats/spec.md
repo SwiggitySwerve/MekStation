@@ -95,7 +95,7 @@ SHALL retain precedence over chassis defaults. This requirement adds no Mixed
 mode field or exporter behavior.
 
 MegaMek `48fcb2f64` owns these header facts in `BLKFile.java:654-742`;
-`Entity.java:1971-1983` derives chassis family from the tech level, and
+`Entity.java:1971-1983` uses the `techLevel` field to identify Clan chassis, and
 `BLKFile.java:908-917` writes an explicit engine flag when engine and chassis
 families differ. Existing pure-source family parsing, including the historical
 Level 5 fallback, SHALL remain unchanged.

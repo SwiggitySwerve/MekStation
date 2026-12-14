@@ -43,6 +43,35 @@ function getLamHeadSlots(
   return slots;
 }
 
+/** Fixed editor labels shared by limb construction and portable grid imports. */
+export function getFixedLimbSlotNames(
+  location: MechLocation,
+  armActuators?: ArmActuatorConfig,
+): ReadonlyMap<number, string> {
+  const slots = new Map<number, string>();
+  switch (location) {
+    case MechLocation.LEFT_ARM:
+    case MechLocation.RIGHT_ARM:
+      slots.set(0, 'Shoulder');
+      slots.set(1, 'Upper Arm');
+      if (armActuators?.[location]?.lowerArm ?? true) slots.set(2, 'Lower Arm');
+      if (armActuators?.[location]?.hand ?? true) slots.set(3, 'Hand');
+      break;
+    case MechLocation.LEFT_LEG:
+    case MechLocation.RIGHT_LEG:
+    case MechLocation.CENTER_LEG:
+    case MechLocation.FRONT_LEFT_LEG:
+    case MechLocation.FRONT_RIGHT_LEG:
+    case MechLocation.REAR_LEFT_LEG:
+    case MechLocation.REAR_RIGHT_LEG:
+      ['Hip', 'Upper Leg', 'Lower Leg', 'Foot'].forEach((name, index) =>
+        slots.set(index, name),
+      );
+      break;
+  }
+  return slots;
+}
+
 /** Fixed occupancy shared by the critical grid, placement and validation. */
 export function getFixedSlotNames(
   location: MechLocation,
@@ -98,24 +127,8 @@ export function getFixedSlotNames(
       )
         put(cockpit.sideTorso.length + i, 'Engine');
       break;
-    case MechLocation.LEFT_ARM:
-    case MechLocation.RIGHT_ARM:
-      put(0, 'Shoulder');
-      put(1, 'Upper Arm');
-      if (armActuators?.[location]?.lowerArm ?? true) put(2, 'Lower Arm');
-      if (armActuators?.[location]?.hand ?? true) put(3, 'Hand');
-      break;
-    case MechLocation.LEFT_LEG:
-    case MechLocation.RIGHT_LEG:
-    case MechLocation.CENTER_LEG:
-    case MechLocation.FRONT_LEFT_LEG:
-    case MechLocation.FRONT_RIGHT_LEG:
-    case MechLocation.REAR_LEFT_LEG:
-    case MechLocation.REAR_RIGHT_LEG:
-      ['Hip', 'Upper Leg', 'Lower Leg', 'Foot'].forEach((name, index) =>
-        put(index, name),
-      );
-      break;
+    default:
+      return getFixedLimbSlotNames(location, armActuators);
   }
   return slots;
 }

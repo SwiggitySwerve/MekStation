@@ -2,6 +2,7 @@ import type { AerospaceState } from '@/stores/aerospaceState';
 import type { UnitState } from '@/stores/unitState';
 import type { VehicleState } from '@/stores/vehicleState';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import type { IUnitPublicationSource } from '@/types/unit/UnitPublication';
 import type {
   ISerializedArmor,
   ISerializedEquipment,
@@ -20,28 +21,32 @@ import {
   blkEngineName,
   encodeBlkEngine,
 } from '@/services/conversion/blkEngineIdentity';
+import { editorArmorComponentFields } from '@/services/conversion/editorArmorIdentity';
 import { getMTFCriticalSlotSystemToken } from '@/services/conversion/MTFVocabulary';
 import { serializeVehicleTurretContext } from '@/services/conversion/vehicleTurretContext';
 import { aerospaceContractArc } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
-import { sidedArmorTechBase } from '@/services/units/unitLoaderService/componentMappers';
+import { calculateAllocatedArmorTonnage } from '@/services/units/unitLoaderService/armorCalculations';
 import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotEquipment';
 import { getMountedAmmoSourceToken } from '@/services/units/unitLoaderService/equipmentResolution';
 import {
   createLinkedAmmoWriter,
   createSourceMountLinkWriter,
 } from '@/services/units/unitLoaderService/mountInstanceId';
+import {
+  getSerializablePaidArmorTonnage,
+  isPatchworkMechArmorType,
+} from '@/services/units/unitLoaderService/paidArmorTonnage';
 import { getCockpitSourceTag } from '@/types/construction/CockpitType';
 import {
   LOCATION_SLOT_COUNTS,
   MechLocation,
 } from '@/types/construction/CriticalSlotAllocation';
-import { EngineType } from '@/types/construction/EngineType';
 import { GyroType, NO_GYRO_SOURCE_TAG } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { getLocationsForConfig } from '@/types/construction/MechConfigurationSystem';
+import { distinctBarMaterial } from '@/types/construction/SupportArmorCodes';
 import {
-  TechBaseComponent,
   TechBaseMode,
   applyUnitTechBaseIdentity,
   serializeComponentTechBases,
@@ -60,16 +65,33 @@ import { EquipmentCategory } from '@/types/equipment';
 import { Era } from '@/types/temporal/Era';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { aerospaceEditorSchema } from '@/types/unit/AerospaceSerialization';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { vehicleEditorSchema } from '@/types/unit/VehicleSerialization';
+import {
+  INVALID_FWS_FUEL_POINTS,
+  isFwsFuelPointCount,
+} from '@/utils/construction/aerospace/fixedWingSupportInputs';
 import { calculateWalkMP } from '@/utils/construction/engineCalculations';
 import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalogLoader';
+import { mountedCriticalName } from '@/utils/construction/equipmentBVCatalogData';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { getFixedSlotNames } from '@/utils/construction/slotOperations/topology';
+import {
+  isVehicleClanEngine,
+  projectVehicleEditorSourceIdentity,
+  projectVehicleEquipmentId,
+  projectVehicleEquipmentIsAmmo,
+  projectVehicleEquipmentName,
+  projectVehicleInternalType,
+} from '@/utils/construction/vehicle/vehicleContractProjection';
 import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 import { getEraForYear } from '@/utils/temporal/eraUtils';
 
-import { aerospaceSupportSaveFields } from './CustomUnitSerializer.aerospace';
+import {
+  aerospaceContractExtraFields,
+  aerospaceSupportSaveFields,
+} from './CustomUnitSerializer.aerospace';
 import { crewSeatSaveFields } from './CustomUnitSerializer.crew';
 import {
   getFixedSlotIdentity,
@@ -119,7 +141,7 @@ export type CustomUnitSaveIdentity = {
   readonly id: string;
   readonly chassis: string;
   readonly variant: string;
-  readonly era: Era;
+  readonly era: string;
 };
 
 /**
@@ -127,15 +149,37 @@ export type CustomUnitSaveIdentity = {
  * loaded (GetPut, row 2.2.35), else the era of the year. Editing the year is
  * the only thing that recomputes it.
  */
-export function getSaveEra(
+export function getSaveEra<T extends string = Era>(
   year: number,
-  loaded: IMechBVContext['types'] | undefined,
-): Era {
-  return keepSourceValue(
+  loaded: { readonly year?: number; readonly era?: T } | undefined,
+): Era | T {
+  return keepSourceValue<T | Era>(
     year,
     loaded?.year,
     loaded?.era,
     getEraForYear(year) ?? Era.LATE_SUCCESSION_WARS,
+  );
+}
+
+/** Library writes and their fingerprints must use the same loaded year. */
+export function getEditorSaveEra(
+  state: IUnitPublicationSource & {
+    readonly year: number;
+    readonly bvContext?: Pick<IMechBVContext, 'types'>;
+  },
+): string {
+  return getSaveEra(
+    state.year,
+    state.bvContext?.types ?? state.sourcePublication,
+  );
+}
+
+function savedRulesTag(state: VehicleState | AerospaceState): string {
+  return keepSourceValue(
+    state.rulesLevel,
+    state.sourcePublication?.rulesLevel,
+    state.sourcePublication?.rulesTag,
+    RULES_LEVEL[state.rulesLevel],
   );
 }
 
@@ -160,13 +204,31 @@ function serializeArmor(state: UnitState): ISerializedArmor {
     allocation[location] = rear === undefined ? front : { front, rear };
   }
 
+  const identity = projectMechArmorIdentity(
+    state.armorType,
+    state.bvContext,
+    ARMOR_TYPE[state.armorType],
+  );
+  // BLKFile.java:1371-1372 / TestEntity.java:1017-1021: write explicit uniform
+  // paidTonnage only on meaningful divergence from allocated armor weight.
+  const paidTonnage = isPatchworkMechArmorType(state.armorType, identity.type)
+    ? undefined
+    : getSerializablePaidArmorTonnage(
+        state.armorTonnage,
+        calculateAllocatedArmorTonnage(
+          state.armorAllocation,
+          state.armorType,
+          state.configuration,
+          identity,
+        ),
+        state.armorType,
+        identity.type,
+      );
+
   return {
-    ...projectMechArmorIdentity(
-      state.armorType,
-      state.bvContext,
-      ARMOR_TYPE[state.armorType],
-    ),
+    ...identity,
     allocation,
+    ...(paidTonnage !== undefined ? { paidTonnage } : {}),
   };
 }
 
@@ -269,7 +331,11 @@ function serializeCriticalSlots(
               state.techBase,
               state.techBaseMode,
             ) ??
-            item.name +
+            mountedCriticalName(
+              item.name,
+              item.equipmentId,
+              state.techBaseMode === TechBaseMode.MIXED,
+            ) +
               getMountedRearSuffix(
                 state,
                 item,
@@ -326,6 +392,9 @@ export function serializeCustomUnitState(
     ),
     era: identity.era,
     year: state.year,
+    ...(state.originalBuildYear !== undefined && {
+      originalBuildYear: state.originalBuildYear,
+    }),
     tonnage: state.tonnage,
     mulId,
     sourceDefinition: state.sourceDefinition,
@@ -385,9 +454,14 @@ export function serializeCustomVehicleState(
     if (!key) throw new TypeError(`Unknown vehicle location: ${location}`);
     return key;
   };
-  const { crewSize, ...editorState } = state;
+  const { crewSize, hasNoControlSystems, ...editorState } = state;
+  const statedHasNoControlSystems =
+    state.unitType !== UnitType.VTOL && hasNoControlSystems !== undefined
+      ? { hasNoControlSystems }
+      : {};
   const vehicleEditor = vehicleEditorSchema.parse({
     ...editorState,
+    ...statedHasNoControlSystems,
     // Unknown crew (null) is omitted, never saved as a count.
     ...(crewSize === null ? {} : { crewSize }),
     // Derived from the owner for older builds that require it (3.2.7); never read back.
@@ -397,12 +471,12 @@ export function serializeCustomVehicleState(
       state.motionType,
     ),
     name: [identity.chassis, identity.variant].filter(Boolean).join(' '),
-    mounts: state.equipment,
+    mounts: state.equipment.map((item) => {
+      const sourceIdentity = projectVehicleEditorSourceIdentity(item);
+      const { sourceIdentity: _stale, ...rest } = item;
+      return sourceIdentity === undefined ? rest : { ...rest, sourceIdentity };
+    }),
   });
-  const armorSide =
-    state.techBaseMode === TechBaseMode.MIXED && !state.usesBarArmor
-      ? sidedArmorTechBase(state.armorType)
-      : undefined;
   // A sourced design writes the locations its source states (explicit zeros
   // included), its installed turrets and any armored location; the editor's
   // zero-filled remainder stays absent. A design without a source writes all.
@@ -424,13 +498,14 @@ export function serializeCustomVehicleState(
     tonnage: state.tonnage,
     mulId: state.mulId,
     techBase: state.techBase === TechBase.CLAN ? 'CLAN' : 'INNER_SPHERE',
-    rulesLevel: RULES_LEVEL[state.rulesLevel],
+    rulesLevel: savedRulesTag(state),
     motionType: state.motionType,
     engine: {
       type: blkEngineName(Number(encodeBlkEngine(state.engineType))),
       rating: state.engineRating,
     },
-    clanEngine: state.engineType === EngineType.XL_CLAN,
+    clanEngine: isVehicleClanEngine(state),
+    ...projectVehicleInternalType(state.structureType),
     engineTechRating: state.engineTechRating,
     structuralTechRating: state.structuralTechRating,
     ...(state.armorTechRating === undefined
@@ -444,7 +519,13 @@ export function serializeCustomVehicleState(
     },
     armor: {
       type: state.usesBarArmor ? 'BAR' : ARMOR_TYPE[state.armorType],
-      ...(state.usesBarArmor ? { barRating: state.barRating } : {}),
+      ...(state.usesBarArmor
+        ? distinctBarMaterial(state.barMaterialRating, state.barRating)
+        : {}),
+      ...(state.unitType === UnitType.SUPPORT_VEHICLE &&
+      state.barRating !== null
+        ? { barRating: state.barRating }
+        : {}),
       byLocation: Object.fromEntries(
         Object.entries(state.armorAllocation)
           .filter(
@@ -454,30 +535,38 @@ export function serializeCustomVehicleState(
           .map(([location, points]) => [locationTag(location), points]),
       ),
     },
-    ...serializeVehicleTurretContext(state),
+    ...serializeVehicleTurretContext(
+      state,
+      state.unitType === UnitType.SUPPORT_VEHICLE,
+    ),
     isTrailer: state.isTrailer,
-    transporters: state.transporters,
-    equipment: state.equipment.map((item) => ({
-      id: item.equipmentId,
-      name: item.name,
-      location: locationTag(item.location),
-      isRearMounted: item.isRearMounted,
-      isOmniPodMounted: item.isOmniPodMounted,
-      linkedAmmo: state.equipment.some(
-        (mount) => mount.id === item.linkedAmmoId,
-      )
-        ? `mount-${state.equipment.findIndex((mount) => mount.id === item.linkedAmmoId)}`
-        : item.linkedAmmoId,
-    })),
-    // A Mixed save states the armor side it was weighed on (row 2.1.5), so a
-    // reopen never has to infer it; side-neutral armor states none.
-    ...(armorSide === undefined
+    ...statedHasNoControlSystems,
+    // BLKFile.java:1290-1292 (MegaMek 48fcb2f64a1b): only support vehicles
+    // serialize fuel tonnage; explicit zero stays 0, omitted stays absent.
+    ...(state.unitType === UnitType.SUPPORT_VEHICLE &&
+    state.fuelTonnage !== undefined
+      ? { fuel: state.fuelTonnage }
+      : {}),
+    ...(state.transporters === undefined
       ? {}
-      : {
-          componentTechBases: serializeComponentTechBases({
-            [TechBaseComponent.ARMOR]: armorSide,
-          }),
-        }),
+      : { transporters: [...state.transporters] }),
+    equipment: state.equipment.map((item) => {
+      const id = projectVehicleEquipmentId(item);
+      return {
+        id,
+        ...projectVehicleEquipmentIsAmmo(item, id),
+        name: projectVehicleEquipmentName(item),
+        location: locationTag(item.location),
+        isRearMounted: item.isRearMounted,
+        isOmniPodMounted: item.isOmniPodMounted,
+        linkedAmmo: state.equipment.some(
+          (mount) => mount.id === item.linkedAmmoId,
+        )
+          ? `mount-${state.equipment.findIndex((mount) => mount.id === item.linkedAmmoId)}`
+          : item.linkedAmmoId,
+      };
+    }),
+    ...editorArmorComponentFields(state),
     vehicleEditor,
   });
   return {
@@ -495,6 +584,9 @@ export function serializeCustomAerospaceState(
   family: 'aerospace';
   aerospaceEditor: ReturnType<typeof aerospaceEditorSchema.parse>;
 } {
+  if (state.isFixedWingSupport && !isFwsFuelPointCount(state.fuelPoints)) {
+    throw new Error(INVALID_FWS_FUEL_POINTS);
+  }
   const support = aerospaceSupportSaveFields(
     state,
     ARMOR_TYPE[state.armorType],
@@ -536,7 +628,7 @@ export function serializeCustomAerospaceState(
     tonnage: state.tonnage,
     mulId: state.mulId,
     techBase: state.techBase === TechBase.CLAN ? 'CLAN' : 'INNER_SPHERE',
-    rulesLevel: RULES_LEVEL[state.rulesLevel],
+    rulesLevel: savedRulesTag(state),
     motionType: state.motionType.toUpperCase(),
     isOmni: state.isOmni,
     // Legacy small-craft ratings exceed the contract's fighter rating range.
@@ -544,6 +636,7 @@ export function serializeCustomAerospaceState(
     engine: { type: ENGINE_TYPE[state.engineType] },
     movement: { safeThrust: state.safeThrust, maxThrust: state.maxThrust },
     ...support.metadata,
+    ...aerospaceContractExtraFields(state),
     fuel: state.fuelPoints,
     structuralIntegrity: state.structuralIntegrity,
     cockpit: state.cockpitType.toUpperCase().replaceAll(' ', '_'),

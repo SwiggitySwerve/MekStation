@@ -6,24 +6,17 @@
  * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 2.2.8
  */
 
-import { VTOLLocation } from '@/types/construction/UnitLocation';
 import { TechBase, WeightClass, RulesLevel } from '@/types/enums';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { TurretType, IVTOL } from '@/types/unit/VehicleInterfaces';
+import { IVTOL } from '@/types/unit/VehicleInterfaces';
 
 import { VTOLUnitHandler, createVTOLHandler } from '../VTOLUnitHandler';
 // ============================================================================
 import {
   createMockBlkDocument,
-  createChinTurretVTOLDocument,
   createScoutVTOLDocument,
   createHeavyVTOLDocument,
   createClanVTOLDocument,
   createOverweightVTOLDocument,
-  createNoMovementVTOLDocument,
-  createCustomRotorVTOLDocument,
   createExcessiveRotorArmorDocument,
 } from './VTOLUnitHandler.test-helpers';
 
@@ -173,24 +166,19 @@ describe('VTOLUnitHandler', () => {
       expect(validateResult.errors).toHaveLength(0);
     });
 
-    it('should fail validation for tonnage below 1', () => {
-      // Create a mock unit directly since parsing would fail
-      const doc = createMockBlkDocument();
-      const parseResult = handler.parse(doc);
-      expect(parseResult.success).toBe(true);
-
-      // Manually create an invalid unit for validation testing
-      const invalidUnit = {
-        ...parseResult.data!.unit,
-        tonnage: 0,
-      } as IVTOL;
-
-      const validateResult = handler.validate(invalidUnit);
-      expect(validateResult.isValid).toBe(false);
-      expect(
-        validateResult.errors.some((e) => e.includes('at least 1 ton')),
-      ).toBe(true);
-    });
+    it.each([
+      [0, /^Tonnage must be greater than 0$/],
+      [0.5, /^VTOL tonnage must be at least 1 ton/],
+    ] as const)(
+      'rejects %s tons at the applicable tonnage boundary',
+      (tonnage, reason) => {
+        const result = handler.parse(createMockBlkDocument());
+        if (!result.success) throw new Error(JSON.stringify(result.error));
+        const validated = handler.validate({ ...result.data.unit, tonnage });
+        expect(validated.isValid).toBe(false);
+        expect(validated.errors).toContainEqual(expect.stringMatching(reason));
+      },
+    );
 
     it('should fail validation for tonnage over 60', () => {
       const doc = createMockBlkDocument();

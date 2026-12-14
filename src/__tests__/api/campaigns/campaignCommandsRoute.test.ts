@@ -353,6 +353,47 @@ describe('campaign commands route', () => {
     expect(result.status).toBe(400);
   });
 
+  /**
+   * Phase 3 keeps SetHouseRules out of shared commands; no co-op seat may
+   * edit rules through this route.
+   * @spec openspec/specs/campaign-authority/spec.md
+   */
+  it.each(['gm', 'player'] as const)(
+    'refuses SetHouseRules from a %s seat without committing',
+    async (role) => {
+      const holder = role === 'player' ? caller : await mintHolder();
+      if (role === 'gm') seat(holder.playerId, 'gm');
+
+      const result = await post(
+        {
+          intent: {
+            campaignId: CAMPAIGN_ID,
+            intentId: `intent-rules-${role}`,
+            kind: 'SetHouseRules',
+            payload: {
+              baseId: 'mekstation',
+              baseVersion: 1,
+              revision: 1,
+              overrides: { rangedPenaltyPerWound: 0 },
+            },
+          },
+          commandId: `cmd-rules-${role}`,
+        },
+        holder.wire,
+      );
+
+      expect(result.status).toBe(400);
+      expect(result.json).toMatchObject({ reason: 'malformed-intent' });
+      const probe = await post(
+        { intent: spend(1), commandId: `cmd-after-rules-${role}` },
+        caller.wire,
+      );
+      expect(probe.status).toBe(200);
+      expect(probe.json.state).not.toHaveProperty('houseRules');
+      expect((probe.json.state as { balance: number }).balance).toBe(999_999);
+    },
+  );
+
   it('allows only POST', async () => {
     const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
       method: 'GET' as RequestMethod,

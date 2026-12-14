@@ -9,8 +9,16 @@
 
 import React, { useState, useMemo } from 'react';
 
+import type { UnitFamily } from '@/types/unit/UnitIndex';
+
 import { ModalOverlay } from '@/components/customizer/dialogs/ModalOverlay';
 import { Card, Badge, Button, Input } from '@/components/ui';
+import {
+  buildNormalizedUnitReferenceSet,
+  isUnitReferenceAssigned,
+  normalizeUnitReferenceSafe,
+  toKnownNonNegativeStat,
+} from '@/types/unit/UnitReference';
 
 // =============================================================================
 // Types
@@ -18,11 +26,13 @@ import { Card, Badge, Button, Input } from '@/components/ui';
 
 export interface UnitInfo {
   id: string;
+  family?: UnitFamily;
+  unitType?: string;
   name: string;
   chassis: string;
   model: string;
   tonnage: number;
-  bv: number;
+  bv?: number;
   techBase: 'IS' | 'Clan' | 'Mixed';
   weightClass: 'Light' | 'Medium' | 'Heavy' | 'Assault';
 }
@@ -95,18 +105,24 @@ export function UnitSelector({
   const [techBaseFilter, setTechBaseFilter] = useState<string>('all');
   const [showAssigned, setShowAssigned] = useState(false);
 
+  const assignedSet = useMemo(
+    () => buildNormalizedUnitReferenceSet(assignedUnitIds),
+    [assignedUnitIds],
+  );
+
   // Filter and sort units
   const filteredUnits = useMemo(() => {
-    const assignedSet = new Set(assignedUnitIds);
-
     return units
       .filter((unit) => {
         // Search filter
+        const query = searchQuery.toLowerCase();
         const matchesSearch =
           !searchQuery ||
-          unit.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          unit.chassis.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          unit.model.toLowerCase().includes(searchQuery.toLowerCase());
+          unit.name.toLowerCase().includes(query) ||
+          unit.chassis.toLowerCase().includes(query) ||
+          unit.model.toLowerCase().includes(query) ||
+          (unit.unitType?.toLowerCase().includes(query) ?? false) ||
+          (unit.family?.toLowerCase().includes(query) ?? false);
 
         // Weight class filter
         const matchesWeightClass =
@@ -119,7 +135,11 @@ export function UnitSelector({
           unit.techBase.toLowerCase() === techBaseFilter.toLowerCase();
 
         // Assigned filter
-        const isAssigned = assignedSet.has(unit.id);
+        const isAssigned = isUnitReferenceAssigned(
+          assignedSet,
+          unit.id,
+          unit.family,
+        );
         const matchesAssignedFilter = showAssigned || !isAssigned;
 
         return (
@@ -130,15 +150,26 @@ export function UnitSelector({
         );
       })
       .sort((a, b) => {
-        // Sort by: unassigned first, then by BV descending
-        const aAssigned = assignedSet.has(a.id);
-        const bAssigned = assignedSet.has(b.id);
+        // Sort by: unassigned first, then by known BV descending (absent/invalid BV last)
+        const aAssigned = isUnitReferenceAssigned(assignedSet, a.id, a.family);
+        const bAssigned = isUnitReferenceAssigned(assignedSet, b.id, b.family);
 
         if (aAssigned !== bAssigned) {
           return aAssigned ? 1 : -1;
         }
 
-        return b.bv - a.bv;
+        const aBV = toKnownNonNegativeStat(a.bv);
+        const bBV = toKnownNonNegativeStat(b.bv);
+        if (aBV === null && bBV === null) {
+          return a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+        }
+        if (aBV === null) {
+          return 1;
+        }
+        if (bBV === null) {
+          return -1;
+        }
+        return bBV - aBV || a.name.localeCompare(b.name);
       });
   }, [
     units,
@@ -146,7 +177,7 @@ export function UnitSelector({
     weightClassFilter,
     techBaseFilter,
     showAssigned,
-    assignedUnitIds,
+    assignedSet,
   ]);
 
   const handleSelect = (unitId: string) => {
@@ -227,11 +258,19 @@ export function UnitSelector({
             </div>
           ) : (
             filteredUnits.map((unit) => {
-              const isAssigned = assignedUnitIds.includes(unit.id);
+              const isAssigned = isUnitReferenceAssigned(
+                assignedSet,
+                unit.id,
+                unit.family,
+              );
+              const knownBV = toKnownNonNegativeStat(unit.bv);
+              const knownTonnage = toKnownNonNegativeStat(unit.tonnage);
+              const unitKey =
+                normalizeUnitReferenceSafe(unit.id, unit.family) ?? unit.id;
 
               return (
                 <Card
-                  key={unit.id}
+                  key={unitKey}
                   variant={isAssigned ? 'dark' : 'interactive'}
                   onClick={isAssigned ? undefined : () => handleSelect(unit.id)}
                   className={isAssigned ? 'opacity-50' : ''}
@@ -242,6 +281,11 @@ export function UnitSelector({
                         <span className="text-text-theme-primary font-medium">
                           {unit.name}
                         </span>
+                        {unit.family && unit.family !== 'battlemechs' && (
+                          <Badge variant="slate" size="sm">
+                            {unit.unitType ?? unit.family}
+                          </Badge>
+                        )}
                         <Badge
                           variant={getWeightClassVariant(unit.weightClass)}
                           size="sm"
@@ -267,10 +311,23 @@ export function UnitSelector({
 
                     <div className="ml-4 text-right">
                       <div className="text-accent font-mono text-lg font-bold">
-                        {unit.bv.toLocaleString()}
+                        {knownBV !== null ? (
+                          knownBV.toLocaleString()
+                        ) : (
+                          <span
+                            className="text-text-theme-muted"
+                            aria-label="Battle Value unavailable"
+                          >
+                            —
+                          </span>
+                        )}
                       </div>
                       <div className="text-text-theme-muted font-mono text-sm">
-                        {unit.tonnage}t
+                        {knownTonnage !== null ? (
+                          `${knownTonnage}t`
+                        ) : (
+                          <span aria-label="Tonnage unavailable">—</span>
+                        )}
                       </div>
                     </div>
                   </div>

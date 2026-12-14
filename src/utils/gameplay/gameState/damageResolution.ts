@@ -9,6 +9,8 @@ import {
   IUnitDestroyedPayload,
   IUnitGameState,
 } from '@/types/gameplay';
+import { torsoStructureMirror } from '@/types/gameplay/CombatLocationHelpers';
+import { isAerospaceHitArc } from '@/types/unit/AerospaceArcTypes';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { applyDestroyedLocationPhysicalEquipmentState } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 
@@ -32,20 +34,6 @@ function getArmForSideTorso(location: string): string | null {
   if (location === 'right_torso' || location === 'right_torso_rear') {
     return 'right_arm';
   }
-  return null;
-}
-
-function getRearTorsoLocation(location: string): string | null {
-  if (location === 'center_torso') return 'center_torso_rear';
-  if (location === 'left_torso') return 'left_torso_rear';
-  if (location === 'right_torso') return 'right_torso_rear';
-  return null;
-}
-
-function getFrontTorsoLocation(location: string): string | null {
-  if (location === 'center_torso_rear') return 'center_torso';
-  if (location === 'left_torso_rear') return 'left_torso';
-  if (location === 'right_torso_rear') return 'right_torso';
   return null;
 }
 
@@ -84,6 +72,21 @@ export function applyDamageApplied(
   // The family resolver has already performed every roll and calculation.
   const aerospace =
     unit.combatState?.kind === 'aero' ? payload.aerospaceState : undefined;
+  const damageThisPhase = (unit.damageThisPhase ?? 0) + payload.damage;
+  // A fogged shooter receives the shot without the target's native snapshot.
+  // Keep the last visible hull. An arc label cannot index the armor or SI
+  // maps. Legacy and physical hits keep their original location semantics.
+  if (
+    unit.combatState?.kind === 'aero' &&
+    !aerospace &&
+    payload.sourceUnitId !== undefined &&
+    isAerospaceHitArc(payload.location)
+  ) {
+    return {
+      ...state,
+      units: { ...state.units, [payload.unitId]: { ...unit, damageThisPhase } },
+    };
+  }
   const newDestroyedLocations = [...unit.destroyedLocations];
   const newArmor = { ...unit.armor };
   const newStructure = { ...unit.structure };
@@ -108,14 +111,8 @@ export function applyDamageApplied(
 
   newArmor[payload.location] = payload.armorRemaining;
   newStructure[payload.location] = payload.structureRemaining;
-  const rearTorsoLocation = getRearTorsoLocation(payload.location);
-  if (rearTorsoLocation) {
-    newStructure[rearTorsoLocation] = payload.structureRemaining;
-  }
-  const frontTorsoLocation = getFrontTorsoLocation(payload.location);
-  if (frontTorsoLocation) {
-    newStructure[frontTorsoLocation] = payload.structureRemaining;
-  }
+  const mirror = torsoStructureMirror(payload.location);
+  if (mirror) newStructure[mirror] = payload.structureRemaining;
 
   if (
     payload.locationDestroyed &&
@@ -131,8 +128,6 @@ export function applyDamageApplied(
     }
   }
 
-  const currentDamageThisPhase = unit.damageThisPhase ?? 0;
-
   const unitAfterDamage: IUnitGameState = {
     ...unit,
     armor: aerospace ? { ...aerospace.armorByArc } : newArmor,
@@ -143,7 +138,7 @@ export function applyDamageApplied(
     destroyedEquipment: payload.criticals
       ? [...unit.destroyedEquipment, ...payload.criticals]
       : unit.destroyedEquipment,
-    damageThisPhase: currentDamageThisPhase + payload.damage,
+    damageThisPhase,
     combatState: aerospace
       ? { kind: 'aero', state: aerospace }
       : applyVehicleDamageToCombatState(unit, payload, newDestroyedLocations),

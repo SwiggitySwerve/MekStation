@@ -24,7 +24,7 @@ Data values SHALL be internally consistent.
 #### Scenario: Weight consistency
 
 - **WHEN** validating unit data
-- **THEN** sum of component weights MUST equal tonnage
+- **THEN** component weights MUST meet the unit family's budget. Apply the [BattleMech weight budget](../construction-rules-core/spec.md#requirement-weight-budget) for BattleMechs.
 - **AND** slot allocations MUST not exceed limits
 - **AND** armor values MUST not exceed maximums
 

@@ -1,6 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import type { serializeCustomVehicleState } from '@/utils/serialization/CustomUnitSerializer';
+
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { TechBase } from '@/types/enums/TechBase';
@@ -12,6 +14,7 @@ import {
   type AerospaceState,
 } from '../aerospaceState';
 import { hydrateOrCreateAerospace } from '../aerospaceStoreRegistry';
+import { stringifyUnitSaveFingerprint } from '../unitSaveFingerprints';
 import {
   getEditorDraftFingerprint,
   getEditorLibraryFingerprint,
@@ -157,26 +160,56 @@ function restoreVehicleDraft(sample: DraftCase, rawDraft = sample.rawDraft) {
 const saveState = (state: VehicleState) =>
   getEditorSaveState({ store: 'vehicle', state });
 
-/**
- * Library state each clean legacy draft keeps once crew is derived. Measured on main
- * 5d7fc9b81 (3.2-vd 4a/control-receipt-drift.txt): besides crew (excluded by F1) the ONLY
- * receipt drift was vehicleEditor.weightClass (two band sets in three copies). ROADMAP
- * 3.2.9/3.2.7 gave the class one owner and made it derived: the receipt's saved class is
- * never read back, so neither fingerprint compares it (lead's A5 call). A2 alone keeps
- * other drift: its receipt predates the saved Mixed armor side (row 2.1.5,
- * componentTechBases.armor), so it stays an honest 'saved-older-writer'.
- */
-const CLEAN_LIBRARY_STATE: Readonly<Record<string, string>> = {
-  'A1-enyo-xr': 'matched', // receipt weightClass Medium; derived Medium
-  'A2-cardinal-raf': 'saved-older-writer', // componentTechBases.armor
-  'B1-ac2-primitive': 'matched', // receipt Medium; derived Medium Support
-  'C1-scorpion': 'matched', // receipt Light; derived Light
-  'C2-aithon': 'matched', // no drift besides crew
-  'C3-aeron': 'matched', // receipt Light; derived Light
-  'C4-air-car': 'matched', // receipt Medium; derived Medium Support
-  'C5-boreas-prime': 'matched', // no drift besides crew
-  'tank80-clean-crew0': 'matched', // only crew differs
-};
+/** Compare the literal old receipt first, then account for every new writer field
+ * using only that receipt. Leave its stale crew and weight class in place. */
+function expectCleanVehicleReceipt(state: VehicleState, label: string) {
+  const receipt = state.librarySave;
+  if (!receipt?.draftFingerprint) throw new Error('Missing legacy receipt');
+  expect(saveState(state)).toMatchObject({
+    modification: 'clean',
+    library: { state: 'saved-older-writer' },
+  });
+  const draft = JSON.parse(receipt.draftFingerprint);
+  expect(getEditorDraftFingerprint({ store: 'vehicle', state })).toBe(
+    stringifyUnitSaveFingerprint({ ...draft, crewSize: undefined }),
+  );
+
+  // The old editor already recorded each source ID. Writer 7 also puts
+  // that ID in the portable list. Enyo has a Clan XXL engine and Cardinal
+  // has IS armor on a mixed chassis. MegaMek 48fcb2f64, Engine.java:1016–1101,
+  // BLKTankFile.java:143–151,268–274 and BLKVTOLFile.java:140–200.
+  const saved = JSON.parse(receipt.fingerprint) as ReturnType<
+    typeof serializeCustomVehicleState
+  >;
+  const editor = saved.vehicleEditor;
+  const updated = {
+    ...saved,
+    equipment: [...(saved.equipment ?? [])].map((item, index) => {
+      const identity = editor.mounts[index].sourceIdentity;
+      if (!identity) return item;
+      expect(identity.resolvedId).toBe(item.id);
+      return { ...item, id: identity.sourceId };
+    }),
+    ...(label === 'A1-enyo-xr' && { clanEngine: true }),
+    ...(label === 'A2-cardinal-raf' && {
+      componentTechBases: {
+        ...saved.componentTechBases,
+        armor: 'INNER_SPHERE',
+      },
+    }),
+    ...(saved.unitType === 'VTOL'
+      ? { vehicleEditor: { ...editor, hasNoControlSystems: undefined } }
+      : { hasNoControlSystems: editor.hasNoControlSystems }),
+  };
+  // With only the identified differences applied, the old receipt must
+  // match exactly, even when its crew and weight class are stale.
+  expect(
+    saveState({
+      ...state,
+      librarySave: { ...receipt, fingerprint: JSON.stringify(updated) },
+    }).library.state,
+  ).toBe('matched');
+}
 
 // 3.2-vd 4a-1 review: a hard refresh restores the draft before the catalog is ready.
 // The legacy count (12 here) is never kept or shown as required: crew reads unknown
@@ -209,10 +242,7 @@ describe('crew is unknown until the catalog is ready (4a-1 review)', () => {
     rederiveVehicleCrew(store);
     expect(store.getState().crewSize).toBe(7);
     expect(store.getState().isModified).toBe(false);
-    expect(saveState(store.getState())).toMatchObject({
-      modification: 'clean',
-      library: { state: 'matched' },
-    });
+    expectCleanVehicleReceipt(store.getState(), sample.label);
   });
 });
 
@@ -243,10 +273,8 @@ describe('derived crew never dirties an old vehicle draft (4a-1)', () => {
     expect(stored.crewSize).toBe(0);
     expect(state.crewSize).toBe(crew);
     expect(state.isModified).toBe(false);
-    expect(saveState(state)).toMatchObject({
-      modification: 'clean',
-      library: { state: CLEAN_LIBRARY_STATE[label] },
-    });
+    expect(state.librarySave).toEqual(stored.librarySave);
+    expectCleanVehicleReceipt(state, label);
   });
 
   // M02: a stored 3 or 99 is not an input; it derives 6 and stays clean.
@@ -286,10 +314,7 @@ describe('derived crew never dirties an old vehicle draft (4a-1)', () => {
         }),
       );
       expect(state.crewSize).toBe(6);
-      expect(saveState(state)).toMatchObject({
-        modification: 'clean',
-        library: { state: 'matched' },
-      });
+      expectCleanVehicleReceipt(state, sample.label);
     },
   );
 

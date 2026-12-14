@@ -15,6 +15,7 @@ import {
 import { UnitType } from '../../../types/unit/BattleMechInterfaces';
 import { getArmorBVMultiplier } from '../../../types/validation/BattleValue';
 import {
+  applyHeatTrackingMinimumDefensiveBV,
   getModularArmorBVPoints,
   getNativeArmorBVMultiplier,
   MODULAR_ARMOR_BV_ID,
@@ -114,19 +115,17 @@ export function calculateAerospaceDefensiveBV(
   // JumpShipBVCalculator overrides SI without adding KF or sail integrity.
   const siBV = input.structuralIntegrity * (capital ? 20 : 2);
 
+  const isLargeAerospace = capital || input.subType === UnitType.DROPSHIP;
   const defensiveEquipmentBV =
     (input.defensiveEquipmentBV ?? 0) +
-    calculateMountedAerospaceDefensiveBV(
-      input.equipment,
-      capital || input.subType === UnitType.DROPSHIP,
-    );
+    calculateMountedAerospaceDefensiveBV(input.equipment, isLargeAerospace);
   const defensivePool = armorBV + siBV + defensiveEquipmentBV;
-  // LargeAeroBVCalculator.processExplosiveEquipment is empty (no minimum).
-  const explosivePenalties =
-    capital || input.subType === UnitType.DROPSHIP
-      ? 0
-      : (input.explosivePenalties ??
-        calculateMountedAerospaceExplosivePenalty(input, defensivePool));
+  // LargeAeroBVCalculator.java:145-146 overrides processExplosiveEquipment empty
+  // (no explosive penalty and no HeatTrackingBVCalculator minimum-1 floor).
+  const explosivePenalties = isLargeAerospace
+    ? 0
+    : (input.explosivePenalties ??
+      calculateMountedAerospaceExplosivePenalty(input));
 
   // AeroBVCalculator.java:118-134; support classification precedes ConvFighter.
   let typeModifier = 1.2;
@@ -155,9 +154,16 @@ export function calculateAerospaceDefensiveBV(
           : 0.75;
   }
 
+  // AeroBVCalculator.java:114 -> HeatTrackingBVCalculator.java:65-70 (48fcb2f64).
+  const baseDefensive = isLargeAerospace
+    ? defensivePool - explosivePenalties
+    : applyHeatTrackingMinimumDefensiveBV(
+        defensivePool,
+        explosivePenalties,
+        input.structuralIntegrity > 0,
+      );
   const defensiveFactor = 1;
-  const defensive =
-    (defensivePool - explosivePenalties) * typeModifier * defensiveFactor;
+  const defensive = baseDefensive * typeModifier * defensiveFactor;
 
   return {
     armorBV,
@@ -240,7 +246,12 @@ export function calculateAerospaceOffensiveBV(input: IAerospaceBVInput): {
   const weaponFirePoolBV = arcs.weaponFirePoolBV * fireControl;
   const fuselageWeaponBV = arcs.fuselageWeaponBV * fireControl;
   const ammoPools = input.ammo
-    ? calculateAerospaceAmmoBVPools(firingInput.equipment, input.ammo, true)
+    ? calculateAerospaceAmmoBVPools(
+        firingInput.equipment,
+        input.ammo,
+        true,
+        input.equipment,
+      )
     : undefined;
   const ammoBV = (ammoPools?.total ?? 0) * fireControl;
   const offensiveEquipmentBV =

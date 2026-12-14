@@ -2,9 +2,9 @@
  * Game Replay Page
  * Replay completed games with VCR-style controls.
  *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
- * @spec openspec/changes/add-replay-viewer-from-ndjson/specs/quick-session/spec.md
- * @spec openspec/changes/add-replay-viewer-from-ndjson/specs/combat-analytics/spec.md
+ * @spec openspec/specs/audit-timeline/spec.md
+ * @spec openspec/specs/quick-session/spec.md
+ * @spec openspec/specs/combat-analytics/spec.md
  */
 
 import Head from 'next/head';
@@ -32,6 +32,7 @@ import {
   ReplayKeyboardHelpModal,
   ReplayLoading,
 } from '@/components/audit/replay/GameReplayPage.states';
+import { useReplayBattleRules } from '@/components/audit/replay/replayBattleRules';
 import {
   PLAYBACK_SPEEDS,
   useGameTimeline,
@@ -43,10 +44,8 @@ import {
   useSharedReplayPlayer,
 } from '@/hooks/replay';
 import { EventCategory } from '@/types/events';
-import {
-  readLogReplayFidelityVersion,
-  REPLAY_FIDELITY_READER_MAX_QUERY,
-} from '@/types/gameplay/ReplayFidelityVersion';
+import { REPLAY_FIDELITY_READER_MAX_QUERY } from '@/types/gameplay/ReplayFidelityVersion';
+import { assertReadableBattleHistory } from '@/utils/gameplay/battleOpening';
 
 const EMPTY_REDUCERS: ReducerMap<Record<string, unknown>> = {};
 
@@ -246,7 +245,7 @@ export default function GameReplayPage(): React.ReactElement {
           if (cancelled) return;
           // D-8: a log above this build's reader max throws into the
           // existing load-failure branch before any replay state exists.
-          readLogReplayFidelityVersion(report.log);
+          assertReadableBattleHistory(report.log);
           setPersistedEvents(report.log);
           setMatchLogLoadState('loaded');
           return;
@@ -290,6 +289,7 @@ export default function GameReplayPage(): React.ReactElement {
     mapId: 'replay',
   });
   const uploadSummary = useUploadSummary(directEvents);
+  const battleRules = useReplayBattleRules(directEvents);
   useReplayKeyboardBindings({ replay, showKeyboardHelp });
 
   const handleEventClick = useCallback(
@@ -368,6 +368,7 @@ export default function GameReplayPage(): React.ReactElement {
           replay={replay}
           showKeyboardHelp={showKeyboardHelp}
           onToggleKeyboardHelp={() => setShowKeyboardHelp(!showKeyboardHelp)}
+          battleRules={battleRules}
         />
         {!isDirectReplayActive && (isRetrying || loadErrorMessage !== null) && (
           <ReplayError

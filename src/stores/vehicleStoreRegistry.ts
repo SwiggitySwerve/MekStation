@@ -101,24 +101,56 @@ export function duplicateVehicle(
     baseChassisTurretWeight: sourceState.baseChassisTurretWeight,
     baseChassisSecondaryTurretWeight:
       sourceState.baseChassisSecondaryTurretWeight,
+    baseChassisSponsonPintleWeight: sourceState.baseChassisSponsonPintleWeight,
+    baseChassisFireConWeight: sourceState.baseChassisFireConWeight,
   });
 
   const mergedState: VehicleState = {
     ...newState,
     ...pickUnitTechBaseIdentity(sourceState),
+    year: sourceState.year,
+    sourcePublication: sourceState.sourcePublication,
+    rulesLevel: sourceState.rulesLevel,
     engineType: sourceState.engineType,
     engineRating: sourceState.engineRating,
     engineTechRating: sourceState.engineTechRating,
     structuralTechRating: sourceState.structuralTechRating,
     cruiseMP: sourceState.cruiseMP,
+    ...(sourceState.jumpMP === undefined ? {} : { jumpMP: sourceState.jumpMP }),
     armorType: sourceState.armorType,
+    usesBarArmor: sourceState.usesBarArmor,
+    barMaterialRating: sourceState.barMaterialRating,
+    barRating: sourceState.barRating,
+    armorTechRating: sourceState.armorTechRating,
     armorTonnage: sourceState.armorTonnage,
     armorAllocation: { ...sourceState.armorAllocation },
+    ...(sourceState.sourceArmorLocations === undefined
+      ? {}
+      : { sourceArmorLocations: [...sourceState.sourceArmorLocations] }),
     turret: sourceState.turret ? { ...sourceState.turret } : null,
     secondaryTurret: sourceState.secondaryTurret
       ? { ...sourceState.secondaryTurret }
       : null,
-    equipment: sourceState.equipment.map((mount) => ({ ...mount })),
+    isSuperheavy: sourceState.isSuperheavy,
+    structureType: sourceState.structureType,
+    crewSize: sourceState.crewSize,
+    passengerSlots: sourceState.passengerSlots,
+    ...(sourceState.transporters === undefined
+      ? {}
+      : { transporters: [...sourceState.transporters] }),
+    ...(sourceState.fuelTonnage === undefined
+      ? {}
+      : { fuelTonnage: sourceState.fuelTonnage }),
+    powerAmpWeight: sourceState.powerAmpWeight,
+    equipment: sourceState.equipment.map((mount) => ({
+      ...mount,
+      ...(mount.sourceIdentity
+        ? { sourceIdentity: { ...mount.sourceIdentity } }
+        : {}),
+      ...(mount.resolutionWarning
+        ? { resolutionWarning: { ...mount.resolutionWarning } }
+        : {}),
+    })),
     hasEnvironmentalSealing: sourceState.hasEnvironmentalSealing,
     hasFlotationHull: sourceState.hasFlotationHull,
     isAmphibious: sourceState.isAmphibious,

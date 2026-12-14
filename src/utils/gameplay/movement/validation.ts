@@ -21,7 +21,7 @@ import {
 
 import type { UnitMovementType } from './types';
 
-import { getOccupant, isInBounds, isOccupied } from '../hexGrid';
+import { isInBounds } from '../hexGrid';
 import { hexDistance, hexEquals } from '../hexMath';
 import {
   getHexMovementCost,
@@ -29,6 +29,7 @@ import {
   getJumpElevationBlockedReason,
   getMaxMP,
   getMovementStepCostBreakdown,
+  movementCostContextForStep,
   type IMovementCostContext,
 } from './calculations';
 import {
@@ -36,12 +37,17 @@ import {
   groundTurnMpCost,
 } from './eventPath';
 import {
-  calculateManeuveringAceBipedLateralShiftCost,
-  calculateManeuveringAceQuadLateralStepCost,
-  canUseManeuveringAceBipedLateralShift,
+  resolveGroundTurnRules,
+  type IGroundTurnOptions,
+  type IGroundTurnRules,
+} from './groundTurnRules';
+import {
+  calculateSingleForwardLateralShiftCost,
+  resolveSingleForwardLateralShiftSurcharge,
 } from './lateralShift';
 import { movementModeForPath } from './mode';
 import { calculateMovementHeat } from './modifiers';
+import { canEndMovementAt, canLeaveMovementHex } from './movementAccess';
 import { createPathSearchSpace, findPath } from './pathfinding';
 import { isStuckMovementBlocked } from './stuckState';
 import {
@@ -59,6 +65,17 @@ export interface IValidateMovementInput {
   readonly currentHeat?: number;
   readonly environmentalConditions?: IEnvironmentalConditions;
   readonly movementContext?: IMovementCostContext;
+  readonly turnRules?: IGroundTurnRules;
+  readonly startsAfterStanding?: boolean;
+  /**
+   * Explicit non-negative MP reserve charged once before movement/turning
+   * costs (e.g., prone stand-up, hull-down exit, pending conversion, or
+   * pending altitude control). Distinct from `startsAfterStanding`, which only
+   * controls MegaMek's `hasJustStood` free initial turns and is never
+   * interpreted as a price. Omit for legacy callers that price reserves
+   * externally or pass already-reduced budgets.
+   */
+  readonly reservedCost?: number;
 }
 
 type ValidateMovementArgs =
@@ -115,6 +132,7 @@ export function planMovement(...args: ValidateMovementArgs): IPlannedMovement {
     heatMovementPenalty(input.currentHeat),
     input.environmentalConditions,
   );
+  const reservedCost = normalizeReservedCost(input.reservedCost);
   const costResolution = resolveMovementMpCost({
     ...input,
     distance,
@@ -122,21 +140,26 @@ export function planMovement(...args: ValidateMovementArgs): IPlannedMovement {
   });
   if (!costResolution.accepted) return costResolution.validation;
 
-  if (costResolution.mpCost > maxMP) {
+  const totalMpCost = reservedCost + costResolution.mpCost;
+  if (totalMpCost > maxMP) {
     return {
       valid: false,
-      error: `Destination costs ${costResolution.mpCost} MP, but max range for ${input.movementType} is ${maxMP}`,
-      mpCost: costResolution.mpCost,
+      error: `Destination costs ${totalMpCost} MP, but max range for ${input.movementType} is ${maxMP}`,
+      mpCost: totalMpCost,
       heatGenerated: 0,
     };
   }
 
-  const jumpBlockedReason = jumpMovementBlockedReason(input, distance, maxMP);
+  const jumpBlockedReason = jumpMovementBlockedReason(
+    input,
+    distance,
+    Math.max(0, maxMP - reservedCost),
+  );
   if (jumpBlockedReason) {
     return {
       valid: false,
       error: jumpBlockedReason,
-      mpCost: costResolution.mpCost,
+      mpCost: totalMpCost,
       heatGenerated: 0,
     };
   }
@@ -149,7 +172,7 @@ export function planMovement(...args: ValidateMovementArgs): IPlannedMovement {
 
   return {
     valid: true,
-    mpCost: costResolution.mpCost,
+    mpCost: totalMpCost,
     heatGenerated,
     ...(costResolution.path ? { path: costResolution.path } : {}),
   };
@@ -194,13 +217,23 @@ function movementPreconditionFailure(
   }
   if (
     !hexEquals(input.position.coord, input.destination) &&
-    isOccupied(input.grid, input.destination)
+    !canEndMovementAt(
+      input.grid,
+      input.destination,
+      input.movementType,
+      input.position.unitId,
+    )
   ) {
     return invalidMovement('Destination hex is occupied');
   }
   if (
     hexDistance(input.position.coord, input.destination) > 0 &&
-    startHexIsOccupiedByAnotherUnit(input.grid, input.position)
+    !canLeaveMovementHex(
+      input.grid,
+      input.position.coord,
+      input.movementType,
+      input.position.unitId,
+    )
   ) {
     return invalidMovement(
       'Unit cannot make follow-up movement from a start hex occupied by another unit',
@@ -230,15 +263,26 @@ function heatMovementPenalty(currentHeat: number | undefined): number {
     : 0;
 }
 
+function normalizeReservedCost(reservedCost: number | undefined): number {
+  if (reservedCost === undefined || !Number.isFinite(reservedCost)) {
+    return 0;
+  }
+  return Math.max(0, reservedCost);
+}
+
 function resolveMovementCostContext(
   input: IValidateMovementInput,
-): IMovementCostContext | undefined {
-  return input.environmentalConditions === undefined
-    ? input.movementContext
-    : {
-        ...input.movementContext,
-        environmentalConditions: input.environmentalConditions,
-      };
+): IMovementCostContext {
+  const baseContext = input.movementContext;
+  return {
+    ...baseContext,
+    ...(baseContext?.declaredMovementType === undefined
+      ? { declaredMovementType: input.movementType }
+      : {}),
+    ...(input.environmentalConditions !== undefined
+      ? { environmentalConditions: input.environmentalConditions }
+      : {}),
+  };
 }
 
 type MovementMpCostResolution =
@@ -257,10 +301,18 @@ interface IMovementMpCostInput extends IValidateMovementInput {
 function resolveMovementMpCost(
   input: IMovementMpCostInput,
 ): MovementMpCostResolution {
-  const facingChangeCost = getFacingChangeCost(
-    input.position.facing,
-    input.newFacing,
-  );
+  const turnRules = resolveGroundTurnRules(input.capability, input.turnRules);
+  const startsAfterStanding = input.startsAfterStanding === true;
+  const turnOptions: IGroundTurnOptions | undefined =
+    turnRules !== undefined || startsAfterStanding
+      ? {
+          ...(turnRules !== undefined ? { turnRules } : {}),
+          ...(startsAfterStanding ? { startsAfterStanding: true } : {}),
+        }
+      : undefined;
+  const facingChangeCost = startsAfterStanding
+    ? 0
+    : groundTurnMpCost(input.position.facing, input.newFacing, turnRules);
   let mpCost = input.distance === 0 ? facingChangeCost : input.distance;
   if (input.movementType === MovementType.Jump || input.distance === 0) {
     return { accepted: true, mpCost };
@@ -280,7 +332,12 @@ function resolveMovementMpCost(
   });
   if (!path) return groundPathFailure(input, unitMovementType);
 
-  const pricedPath = cheapestValidatedGroundPath(input, unitMovementType, path);
+  const pricedPath = cheapestValidatedGroundPath(
+    input,
+    unitMovementType,
+    path,
+    turnOptions,
+  );
   mpCost = calculateGroundPathMpCost(
     input.grid,
     pricedPath,
@@ -288,6 +345,7 @@ function resolveMovementMpCost(
     input.position.facing,
     input.newFacing,
     input.movementCostContext,
+    turnOptions,
   );
   const lateralStepCost = maneuveringAceLateralStepCost(
     input,
@@ -307,7 +365,10 @@ function cheapestValidatedGroundPath(
   input: IMovementMpCostInput,
   unitMovementType: UnitMovementType,
   path: readonly IHexCoordinate[],
+  turnOptions?: IGroundTurnOptions,
 ): readonly IHexCoordinate[] {
+  const turnRules = turnOptions?.turnRules;
+  const startsAfterStanding = turnOptions?.startsAfterStanding === true;
   const price = (candidate: readonly IHexCoordinate[]): number =>
     calculateGroundPathMpCost(
       input.grid,
@@ -316,17 +377,25 @@ function cheapestValidatedGroundPath(
       input.position.facing,
       input.newFacing,
       input.movementCostContext,
+      turnOptions,
     );
   const currentCost = price(path);
   if (!Number.isFinite(currentCost)) return path;
-  // No route turns less than the net facing change, and A* already found the
-  // cheapest entries, so a path turning only that much is cheapest.
+  // Without free post-stand-up turns, no route turns less than the net facing
+  // change and A* already found the cheapest entries, so a path turning only
+  // that much is cheapest. After standing up, turns before the first step are
+  // free, so a route leaving in the destination's direction can pay 0 turns.
   const turning = calculateGroundPathTurningMpCost({
     path,
     fromFacing: input.position.facing,
     toFacing: input.newFacing,
+    startsAfterStanding,
+    turnRules,
   });
-  if (turning <= groundTurnMpCost(input.position.facing, input.newFacing)) {
+  const minPossibleTurning = startsAfterStanding
+    ? 0
+    : groundTurnMpCost(input.position.facing, input.newFacing, turnRules);
+  if (turning <= minPossibleTurning) {
     return path;
   }
   const search = new TurnAwareGroundSearch({
@@ -338,6 +407,8 @@ function cheapestValidatedGroundPath(
     ),
     fromFacing: input.position.facing,
     maxCost: currentCost,
+    ...(turnRules !== undefined ? { turnRules } : {}),
+    ...(startsAfterStanding ? { startsAfterStanding: true } : {}),
   });
   return (
     findCheaperTurnAwareGroundPath({
@@ -359,7 +430,10 @@ function groundPathFailure(
     input.destination,
     unitMovementType,
     input.position.coord,
-    input.movementCostContext,
+    movementCostContextForStep(
+      input.movementCostContext ?? {},
+      input.distance === 1,
+    ),
   );
   if (!Number.isFinite(directStep.mpCost)) {
     return {
@@ -381,26 +455,32 @@ function maneuveringAceLateralStepCost(
   input: IMovementMpCostInput,
   unitMovementType: UnitMovementType,
 ): number | undefined {
-  const canUseLateralStep = canUseManeuveringAceBipedLateralShift({
+  const surcharge = resolveSingleForwardLateralShiftSurcharge({
     from: input.position.coord,
     to: input.destination,
     fromFacing: input.position.facing,
     toFacing: input.newFacing,
     movementType: input.movementType,
+    movementCapability: input.capability,
+    turnRules: input.turnRules,
+    startsAfterStanding: input.startsAfterStanding,
     movementContext: input.movementCostContext,
   });
-  if (!canUseLateralStep) return undefined;
+  if (surcharge === null) return undefined;
 
-  const params = {
-    grid: input.grid,
-    from: input.position.coord,
-    to: input.destination,
-    movementType: unitMovementType,
-    movementContext: input.movementCostContext,
-  };
-  return input.capability.mekLegProfile === 'quad'
-    ? calculateManeuveringAceQuadLateralStepCost(params)
-    : calculateManeuveringAceBipedLateralShiftCost(params);
+  return calculateSingleForwardLateralShiftCost(
+    {
+      grid: input.grid,
+      from: input.position.coord,
+      to: input.destination,
+      movementType: unitMovementType,
+      movementContext: movementCostContextForStep(
+        input.movementCostContext ?? {},
+        true,
+      ),
+    },
+    surcharge,
+  );
 }
 
 function jumpMovementBlockedReason(
@@ -429,20 +509,12 @@ function jumpMovementBlockedReason(
   );
 }
 
-function startHexIsOccupiedByAnotherUnit(
-  grid: IHexGrid,
-  position: IUnitPosition,
-): boolean {
-  const occupantId = getOccupant(grid, position.coord);
-  return occupantId !== null && occupantId !== position.unitId;
-}
-
 export function getFacingChangeCost(from: Facing, to: Facing): number {
   const diff = Math.abs(from - to);
   return Math.min(diff, 6 - diff);
 }
 
-function getEnvironmentalMaxMP(
+export function getEnvironmentalMaxMP(
   capability: IMovementCapability,
   movementType: MovementType,
   heatPenalty: number,
@@ -472,6 +544,7 @@ function calculatePathMovementCost(
   movementContext?: IMovementCostContext,
 ): number {
   let total = 0;
+  const baseContext = movementContext ?? {};
 
   for (let i = 1; i < path.length; i++) {
     const stepCost = getHexMovementCost(
@@ -479,7 +552,7 @@ function calculatePathMovementCost(
       path[i],
       movementType,
       path[i - 1],
-      movementContext,
+      movementCostContextForStep(baseContext, i === 1),
     );
     if (!Number.isFinite(stepCost)) return Infinity;
     total += stepCost;
@@ -495,6 +568,7 @@ export function calculateGroundPathMpCost(
   fromFacing: Facing,
   toFacing: Facing,
   movementContext?: IMovementCostContext,
+  turnOptions?: IGroundTurnOptions,
 ): number {
   return prepareGroundPathMpCost(
     grid,
@@ -502,6 +576,7 @@ export function calculateGroundPathMpCost(
     movementType,
     fromFacing,
     movementContext,
+    turnOptions,
   )(toFacing);
 }
 
@@ -516,6 +591,7 @@ export function prepareGroundPathMpCost(
   movementType: UnitMovementType,
   fromFacing: Facing,
   movementContext?: IMovementCostContext,
+  turnOptions?: IGroundTurnOptions,
 ): (toFacing: Facing) => number {
   const pathCost = calculatePathMovementCost(
     grid,
@@ -529,6 +605,8 @@ export function prepareGroundPathMpCost(
       path,
       fromFacing,
       toFacing,
+      startsAfterStanding: turnOptions?.startsAfterStanding,
+      turnRules: turnOptions?.turnRules,
     });
 }
 
@@ -567,6 +645,9 @@ export interface IGetValidDestinationsInput {
   readonly currentHeat?: number;
   readonly environmentalConditions?: IEnvironmentalConditions;
   readonly movementContext?: IMovementCostContext;
+  readonly turnRules?: IGroundTurnRules;
+  readonly startsAfterStanding?: boolean;
+  readonly reservedCost?: number;
 }
 
 type GetValidDestinationsArgs =
@@ -594,8 +675,9 @@ export function getValidDestinations(
     heatMovementPenalty(input.currentHeat),
     input.environmentalConditions,
   );
+  const reservedCost = normalizeReservedCost(input.reservedCost);
   if (maxMP === 0) {
-    return [input.position.coord];
+    return reservedCost > 0 ? [] : [input.position.coord];
   }
 
   const destinations: IHexCoordinate[] = [];
@@ -617,6 +699,11 @@ export function getValidDestinations(
         currentHeat: input.currentHeat,
         environmentalConditions: input.environmentalConditions,
         movementContext: input.movementContext,
+        turnRules: input.turnRules,
+        startsAfterStanding: input.startsAfterStanding,
+        ...(input.reservedCost !== undefined
+          ? { reservedCost: input.reservedCost }
+          : {}),
       });
 
       if (validation.valid) {

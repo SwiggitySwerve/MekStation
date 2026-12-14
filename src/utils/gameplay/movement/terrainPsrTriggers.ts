@@ -4,7 +4,9 @@ import {
   type IHexCoordinate,
   type IHexGrid,
   type IPendingPSR,
+  type MovementConversionMode,
   type MovementMotiveMode,
+  type MovementUnitHeightProfile,
 } from '@/types/gameplay';
 import {
   TerrainType,
@@ -18,8 +20,18 @@ import {
   createSkiddingPSR,
   createSwampBogDownPSR,
 } from '@/utils/gameplay/pilotingSkillRolls';
+import {
+  isLamUnitType,
+  isBattleMechLikeUnitType,
+  normalizedKey,
+} from '@/utils/unit/mekUnitTypeTokens';
 
 import { movementModeForPath } from './mode';
+import {
+  isQuadVeeVehicleFallBlocked,
+  normalizedConversionMode,
+  type IQuadVeeFallBlockOptions,
+} from './runtimeConversionMode';
 import {
   hasOverloadedBuildingFeature,
   hasTerrainFeature,
@@ -44,7 +56,12 @@ export interface ITerrainPsrMover {
   readonly tonnage?: number;
   readonly isStuck?: boolean;
   readonly prone?: boolean;
+  readonly conversionMode?: MovementConversionMode | number;
+  readonly pendingConversionStepCount?: number;
+  readonly pendingConversionMpCost?: number;
 }
+
+export type ICanFallOptions = IQuadVeeFallBlockOptions;
 
 /**
  * One effect of moving through terrain, in step order. A `psr` is queued for
@@ -72,21 +89,19 @@ type TerrainPsrContext = {
   readonly unitTonnage?: number;
   readonly unitType?: string;
   readonly canFall: boolean;
+  readonly canSkid: boolean;
   readonly movementMode?: MovementMotiveMode;
   readonly enteredFeatures: readonly ITerrainFeature[];
   readonly fromFeatures: readonly ITerrainFeature[];
 };
 
-const movementBeforeSkidModifiers: readonly {
-  readonly minimumExclusiveDistance: number;
-  readonly modifier: number;
-}[] = [
-  { minimumExclusiveDistance: 24, modifier: 6 },
-  { minimumExclusiveDistance: 17, modifier: 5 },
-  { minimumExclusiveDistance: 10, modifier: 4 },
-  { minimumExclusiveDistance: 7, modifier: 2 },
-  { minimumExclusiveDistance: 4, modifier: 1 },
-  { minimumExclusiveDistance: 2, modifier: 0 },
+const movementBeforeSkidModifiers: readonly (readonly [number, number])[] = [
+  [24, 6],
+  [17, 5],
+  [10, 4],
+  [7, 2],
+  [4, 1],
+  [2, 0],
 ];
 
 /**
@@ -116,16 +131,26 @@ export function planMovementTerrainEffects(options: {
   readonly unit: ITerrainPsrMover | undefined;
   readonly movementType: MovementType;
   readonly movementMode?: MovementMotiveMode;
+  readonly unitHeightProfile?: MovementUnitHeightProfile;
+  readonly convertingNow?: boolean;
   readonly steps: readonly TerrainBearingMovementStep[];
 }): readonly MovementTerrainEffect[] {
   const { grid, movementMode, movementType, steps, unit, unitId } = options;
-  const unitCanFall = canFall(unit);
+  const unitCanFall = canFall(unit, {
+    movementMode,
+    unitHeightProfile: options.unitHeightProfile,
+    inMovementPhase: true,
+    convertingNow: options.convertingNow,
+  });
+  const unitCanSkid =
+    isBattleMechLikeUnitType(unit?.unitType) && unit?.prone !== true;
   const effects: MovementTerrainEffect[] = [];
   let stuck = unit?.isStuck === true;
 
   for (const step of steps) {
     if (
       step.kind !== 'forward' &&
+      step.kind !== 'lateral' &&
       step.kind !== 'jump' &&
       step.kind !== 'turn'
     ) {
@@ -135,12 +160,7 @@ export function planMovementTerrainEffects(options: {
     if (
       unit &&
       !stuck &&
-      isJumpIntoSwampBogDown({
-        grid,
-        movementType,
-        step,
-        unitType: unit.unitType,
-      })
+      isJumpIntoSwampBogDown(grid, movementType, step, unit.unitType)
     ) {
       stuck = true;
       effects.push({
@@ -160,6 +180,7 @@ export function planMovementTerrainEffects(options: {
       unitTonnage: unit?.tonnage,
       unitType: unit?.unitType,
       canFall: unitCanFall,
+      canSkid: unitCanSkid,
       movementMode,
     })) {
       effects.push({ kind: 'psr', psr });
@@ -169,17 +190,14 @@ export function planMovementTerrainEffects(options: {
   return effects;
 }
 
-function terrainPSRsForStep(options: {
-  readonly grid: IHexGrid;
-  readonly movementType: MovementType;
-  readonly step: TerrainBearingMovementStep;
-  readonly steps: readonly TerrainBearingMovementStep[];
-  readonly unitId: string;
-  readonly unitTonnage?: number;
-  readonly unitType?: string;
-  readonly canFall: boolean;
-  readonly movementMode?: MovementMotiveMode;
-}): readonly IPendingPSR[] {
+type TerrainPsrStepInput = Omit<
+  TerrainPsrContext,
+  'stepIndex' | 'enteredFeatures' | 'fromFeatures'
+>;
+
+function terrainPSRsForStep(
+  options: TerrainPsrStepInput,
+): readonly IPendingPSR[] {
   const context = terrainPsrContext(options);
   return [
     ...waterEntryPSRs(context),
@@ -206,6 +224,8 @@ export function planDisplacementTerrainPSRs(options: {
   readonly unit: ITerrainPsrMover | undefined;
   readonly from: IHexCoordinate;
   readonly to: IHexCoordinate;
+  readonly movementMode?: MovementMotiveMode;
+  readonly unitHeightProfile?: MovementUnitHeightProfile;
 }): readonly IPendingPSR[] {
   const { from, grid, to, unit, unitId } = options;
   const context: TerrainPsrContext = {
@@ -217,7 +237,12 @@ export function planDisplacementTerrainPSRs(options: {
     unitId,
     unitTonnage: unit?.tonnage,
     unitType: unit?.unitType,
-    canFall: canFall(unit),
+    canFall: canFall(unit, {
+      movementMode: options.movementMode,
+      unitHeightProfile: options.unitHeightProfile,
+      inMovementPhase: false,
+    }),
+    canSkid: false,
     enteredFeatures: terrainFeaturesFromTag(terrainAt(grid, to)),
     fromFeatures: [],
   };
@@ -228,17 +253,7 @@ export function planDisplacementTerrainPSRs(options: {
   ];
 }
 
-function terrainPsrContext(options: {
-  readonly grid: IHexGrid;
-  readonly movementType: MovementType;
-  readonly step: TerrainBearingMovementStep;
-  readonly steps: readonly TerrainBearingMovementStep[];
-  readonly unitId: string;
-  readonly unitTonnage?: number;
-  readonly unitType?: string;
-  readonly canFall: boolean;
-  readonly movementMode?: MovementMotiveMode;
-}): TerrainPsrContext {
+function terrainPsrContext(options: TerrainPsrStepInput): TerrainPsrContext {
   const { grid, step } = options;
   return {
     ...options,
@@ -257,21 +272,19 @@ function terrainPsrContext(options: {
  * ice-covered water is walked on, so it is not a water roll.
  */
 function waterEntryPSRs(context: TerrainPsrContext): readonly IPendingPSR[] {
-  const { canFall, enteredFeatures, movementMode, step, stepIndex, unitId } =
-    context;
-  if (!canFall || step.kind === 'turn') return [];
-  if (!hasTerrainFeature(enteredFeatures, TerrainType.Water)) return [];
-  if (hasTerrainFeature(enteredFeatures, TerrainType.Ice)) return [];
+  if (!context.canFall || context.step.kind === 'turn') return [];
+  if (!hasTerrainFeature(context.enteredFeatures, TerrainType.Water)) return [];
+  if (hasTerrainFeature(context.enteredFeatures, TerrainType.Ice)) return [];
   if (
-    movementMode !== undefined &&
-    WATER_ENTRY_EXEMPT_MODES.has(movementMode)
+    context.movementMode !== undefined &&
+    WATER_ENTRY_EXEMPT_MODES.has(context.movementMode)
   ) {
     return [];
   }
 
   return [
-    createEnteringWaterPSR(unitId, stepIndex, {
-      waterDepth: waterDepthFromFeatures(enteredFeatures),
+    createEnteringWaterPSR(context.unitId, context.stepIndex, {
+      waterDepth: waterDepthFromFeatures(context.enteredFeatures),
     }),
   ];
 }
@@ -281,15 +294,17 @@ function waterEntryPSRs(context: TerrainPsrContext): readonly IPendingPSR[] {
  * a rubble hex rolls, +1 for ultra-rubble (level above 5).
  */
 function rubblePSRs(context: TerrainPsrContext): readonly IPendingPSR[] {
-  const { canFall, enteredFeatures, stepIndex, unitId } = context;
-  if (!canFall || !hasTerrainFeature(enteredFeatures, TerrainType.Rubble)) {
+  if (
+    !context.canFall ||
+    !hasTerrainFeature(context.enteredFeatures, TerrainType.Rubble)
+  ) {
     return [];
   }
 
   return [
-    createRubblePSR(unitId, stepIndex, {
+    createRubblePSR(context.unitId, context.stepIndex, {
       rubbleLevel: terrainLevelFromFeatures(
-        enteredFeatures,
+        context.enteredFeatures,
         TerrainType.Rubble,
       ),
     }),
@@ -304,92 +319,94 @@ function rubblePSRs(context: TerrainPsrContext): readonly IPendingPSR[] {
  * no careful step.
  */
 function recklessIcePSRs(context: TerrainPsrContext): readonly IPendingPSR[] {
-  const {
-    canFall,
-    enteredFeatures,
-    grid,
-    movementType,
-    step,
-    stepIndex,
-    unitId,
-  } = context;
-  if (!canFall || movementType === MovementType.Jump) return [];
-  if (step.kind !== 'forward' && step.kind !== 'turn') return [];
+  if (!context.canFall || context.movementType === MovementType.Jump) return [];
+  const { kind } = context.step;
+  if (kind !== 'forward' && kind !== 'lateral' && kind !== 'turn') return [];
 
   const hexFeatures =
-    step.kind === 'turn'
-      ? terrainFeaturesFromTag(terrainAt(grid, step.at))
-      : enteredFeatures;
+    kind === 'turn'
+      ? terrainFeaturesFromTag(terrainAt(context.grid, context.step.at))
+      : context.enteredFeatures;
   if (!hasTerrainFeature(hexFeatures, TerrainType.Ice)) return [];
 
-  return [createIcePSR(unitId, stepIndex)];
+  return [createIcePSR(context.unitId, context.stepIndex)];
 }
 
 function swampBogDownPSRs(context: TerrainPsrContext): readonly IPendingPSR[] {
-  const { enteredFeatures, stepIndex, unitId } = context;
   if (!shouldQueueSwampBogDownPSR(context)) return [];
 
   return [
-    createSwampBogDownPSR(unitId, stepIndex, {
-      swampDepth: terrainLevelFromFeatures(enteredFeatures, TerrainType.Swamp),
+    createSwampBogDownPSR(context.unitId, context.stepIndex, {
+      swampDepth: terrainLevelFromFeatures(
+        context.enteredFeatures,
+        TerrainType.Swamp,
+      ),
     }),
   ];
 }
 
 function shouldQueueSwampBogDownPSR(context: TerrainPsrContext): boolean {
-  const { enteredFeatures, fromFeatures, movementType, step, unitType } =
-    context;
   return (
-    step.kind !== 'turn' &&
-    movementType !== MovementType.Jump &&
-    isBattleMechLikeUnitType(unitType) &&
-    hasTerrainFeature(enteredFeatures, TerrainType.Swamp) &&
-    !hasTerrainFeature(fromFeatures, TerrainType.Swamp) &&
-    !hasTerrainFeature(enteredFeatures, TerrainType.Pavement)
+    context.step.kind !== 'turn' &&
+    context.movementType !== MovementType.Jump &&
+    isBattleMechLikeUnitType(context.unitType) &&
+    hasTerrainFeature(context.enteredFeatures, TerrainType.Swamp) &&
+    !hasTerrainFeature(context.fromFeatures, TerrainType.Swamp) &&
+    !hasTerrainFeature(context.enteredFeatures, TerrainType.Pavement)
   );
 }
 
 function buildingCollapsePSRs(
   context: TerrainPsrContext,
 ): readonly IPendingPSR[] {
-  const { enteredFeatures, step, unitId, unitTonnage, unitType } = context;
-  if (step.kind === 'turn') return [];
-  if (!isBattleMechLikeUnitType(unitType)) return [];
-  if (!hasOverloadedBuildingFeature(enteredFeatures, unitTonnage)) return [];
+  if (context.step.kind === 'turn') return [];
+  if (!isBattleMechLikeUnitType(context.unitType)) return [];
+  if (
+    !hasOverloadedBuildingFeature(context.enteredFeatures, context.unitTonnage)
+  )
+    return [];
 
-  return [createBuildingCollapsePSR(unitId, context.stepIndex)];
+  return [createBuildingCollapsePSR(context.unitId, context.stepIndex)];
 }
 
+/**
+ * MegaMek 48fcb2f64 `Entity.checkSkid` (Entity.java:9459-9534) and
+ * `MovePathHandler.java:3621-3665` do not gate skidding on `canFall()`: a
+ * standing QuadVee running and turning on pavement/ice in tracked/wheeled
+ * vehicle mode still takes a skid check (without falling on failure per
+ * `TWGameManager.java:9369`). Non-Mek vehicle terrain outcomes remain
+ * unrepresented (`isBattleMechLikeUnitType`).
+ */
 function skiddingPSRs(context: TerrainPsrContext): readonly IPendingPSR[] {
-  const { canFall, grid, movementType, step, steps, unitId } = context;
-  if (!canFall) return [];
-  if (step.kind !== 'turn') return [];
-  if (movementModeForPath(movementType) !== 'run') return [];
-  if (!isSkidTerrain(terrainFeaturesFromTag(terrainAt(grid, step.at)))) {
+  if (
+    !context.canSkid ||
+    context.step.kind !== 'turn' ||
+    movementModeForPath(context.movementType) !== 'run' ||
+    !isSkidTerrain(
+      terrainFeaturesFromTag(terrainAt(context.grid, context.step.at)),
+    )
+  ) {
     return [];
   }
-
   return [
     createSkiddingPSR(
-      unitId,
-      step.index,
+      context.unitId,
+      context.step.index,
       calculateMovementBeforeSkidModifier(
-        countHexesMovedBeforeStep(steps, step.index),
+        countHexesMovedBeforeStep(context.steps, context.step.index),
       ),
     ),
   ];
 }
 
-function isJumpIntoSwampBogDown(options: {
-  readonly grid: IHexGrid;
-  readonly movementType: MovementType;
-  readonly step: TerrainBearingMovementStep;
-  readonly unitType?: string;
-}): boolean {
-  const { grid, movementType, step, unitType } = options;
+function isJumpIntoSwampBogDown(
+  grid: IHexGrid,
+  movementType: MovementType,
+  step: TerrainBearingMovementStep,
+  unitType: string | undefined,
+): boolean {
   if (movementType !== MovementType.Jump || step.kind !== 'jump') return false;
   if (!isBattleMechLikeUnitType(unitType)) return false;
-
   const enteredFeatures = terrainFeaturesFromTag(
     step.terrainEntered ?? terrainAt(grid, step.to),
   );
@@ -408,39 +425,51 @@ function countHexesMovedBeforeStep(
   return steps.filter(
     (candidate) =>
       candidate.index < stepIndex &&
-      (candidate.kind === 'forward' || candidate.kind === 'jump'),
+      (candidate.kind === 'forward' ||
+        candidate.kind === 'lateral' ||
+        candidate.kind === 'jump'),
   ).length;
 }
 
 function calculateMovementBeforeSkidModifier(distance: number): number {
-  return (
-    movementBeforeSkidModifiers.find(
-      (entry) => distance > entry.minimumExclusiveDistance,
-    )?.modifier ?? -1
-  );
+  return movementBeforeSkidModifiers.find(([min]) => distance > min)?.[1] ?? -1;
 }
 
 /**
- * MegaMek 48fcb2f64 `Mek.canFall` (L2154-L2156): only a Mek that is not prone
- * makes the fall rolls for water, rubble, skid and ice; other entities inherit
- * `Entity.canFall() == false`. Vehicle-specific terrain outcomes are not
- * represented.
+ * MegaMek 48fcb2f64 `Mek.canFall` (Mek.java:2154-2156), `QuadVee.canFall`
+ * (QuadVee.java:401-405), `LandAirMek.canFall` (LandAirMek.java:1105-1107),
+ * and `Entity.canFall` (Entity.java:17088-17100):
+ * only a standing Mek makes the fall rolls for water, rubble, skid and ice;
+ * QuadVees in vehicle mode cannot fall unless actively converting during the
+ * Movement phase; LAMs in Fighter mode cannot fall; other entities inherit
+ * `Entity.canFall() == false`.
  */
-export function canFall(unit: ITerrainPsrMover | undefined): boolean {
-  return isBattleMechLikeUnitType(unit?.unitType) && unit?.prone !== true;
-}
-
-export function isBattleMechLikeUnitType(
-  unitType: string | undefined,
+export function canFall(
+  unit: ITerrainPsrMover | undefined,
+  options?: ICanFallOptions,
 ): boolean {
-  if (unitType === undefined) return true;
-  const canonical = unitType.toLowerCase().replace(/[^a-z0-9]/g, '');
   return (
-    canonical === 'battlemech' ||
-    canonical === 'omnimech' ||
-    canonical === 'industrialmech'
+    isBattleMechLikeUnitType(unit?.unitType) &&
+    unit?.prone !== true &&
+    !isQuadVeeVehicleFallBlocked(unit, options) &&
+    !isLamFighterFallBlocked(unit, options)
   );
 }
+
+function isLamFighterFallBlocked(
+  unit: ITerrainPsrMover | undefined,
+  options?: ICanFallOptions,
+): boolean {
+  if (!unit || unit.conversionMode === undefined) return false;
+  const profile =
+    options?.unitHeightProfile ??
+    (isLamUnitType(normalizedKey(unit.unitType))
+      ? { kind: 'lam' as const }
+      : undefined);
+  return normalizedConversionMode(unit.conversionMode, profile) === 'fighter';
+}
+
+export { isBattleMechLikeUnitType };
 
 function isSkidTerrain(terrainFeatures: readonly ITerrainFeature[]): boolean {
   return (

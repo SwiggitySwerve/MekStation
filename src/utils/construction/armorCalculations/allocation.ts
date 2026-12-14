@@ -1,7 +1,7 @@
 import { MechLocation } from '@/types/construction/MechConfigurationSystem';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
-import { getMaxArmorForLocation, MAX_HEAD_ARMOR } from './limits';
+import { getMaxArmorForLocation, getMaxHeadArmor } from './limits';
 import { ArmorAllocationResult } from './types';
 
 export function getRecommendedArmorDistribution(): Record<string, number> {
@@ -56,7 +56,7 @@ function calculateBipedArmorAllocation(
   availablePoints: number,
   tonnage: number,
 ): ArmorAllocationResult {
-  const maxHead = MAX_HEAD_ARMOR;
+  const maxHead = getMaxHeadArmor(tonnage);
   const maxCT = getMaxArmorForLocation(tonnage, 'centerTorso');
   const maxLT = getMaxArmorForLocation(tonnage, 'leftTorso');
   const maxLA = getMaxArmorForLocation(tonnage, 'leftArm');
@@ -157,7 +157,7 @@ function calculateQuadArmorAllocation(
   availablePoints: number,
   tonnage: number,
 ): ArmorAllocationResult {
-  const maxHead = MAX_HEAD_ARMOR;
+  const maxHead = getMaxHeadArmor(tonnage);
   const maxCT = getMaxArmorForLocation(tonnage, 'centerTorso');
   const maxLT = getMaxArmorForLocation(tonnage, 'leftTorso');
   const maxFLL = getMaxArmorForLocation(tonnage, MechLocation.FRONT_LEFT_LEG);
@@ -256,7 +256,7 @@ function calculateTripodArmorAllocation(
   availablePoints: number,
   tonnage: number,
 ): ArmorAllocationResult {
-  const maxHead = MAX_HEAD_ARMOR;
+  const maxHead = getMaxHeadArmor(tonnage);
   const maxCT = getMaxArmorForLocation(tonnage, 'centerTorso');
   const maxLT = getMaxArmorForLocation(tonnage, 'leftTorso');
   const maxLA = getMaxArmorForLocation(tonnage, 'leftArm');

@@ -23,7 +23,11 @@ import {
   expectedDamage,
   type IExpectedDamageOptions,
 } from '../damage/expectedDamage';
-import { buildToHitForecast, type IForecastInput } from './forecast';
+import {
+  buildToHitForecast,
+  weaponToForecastInput,
+  type IToHitForecastOptions,
+} from './forecast';
 
 /**
  * Snapshot of what an attack is *expected* to do — purely
@@ -63,6 +67,7 @@ export interface IAttackPreview {
  * (matching the spec's out-of-range scenario).
  */
 export interface IAttackPreviewInput {
+  readonly forecastOptions?: IToHitForecastOptions;
   readonly attacker: IAttackerState;
   readonly target: ITargetState;
   readonly weapon: IWeapon;
@@ -85,23 +90,6 @@ export const ZERO_PREVIEW: IAttackPreview = {
   clusterHitsMean: 0,
   clusterHitsStddev: 0,
 };
-
-/**
- * Map an `IWeapon` (catalog shape used by `WeaponSelector`) to the
- * `IForecastInput` shape `buildToHitForecast` expects. Kept here so
- * the preview is a stand-alone composer — callers don't have to
- * pre-translate.
- */
-function toForecastInput(weapon: IWeapon): IForecastInput {
-  return {
-    weaponId: weapon.id,
-    weaponName: weapon.name,
-    minRange: weapon.minRange,
-    shortRange: weapon.shortRange,
-    mediumRange: weapon.mediumRange,
-    longRange: weapon.longRange,
-  };
-}
 
 /**
  * Critical-hit probability — closed-form approximation rather than
@@ -201,12 +189,13 @@ export function critProbability(
 export function previewAttackOutcome(
   input: IAttackPreviewInput,
 ): IAttackPreview {
-  const forecastInput = toForecastInput(input.weapon);
+  const forecastInput = weaponToForecastInput(input.weapon);
   const forecast = buildToHitForecast(
     input.attacker,
     input.target,
     [forecastInput],
     input.range,
+    input.forecastOptions,
   );
   // Reasoning: forecast always returns one row when given one weapon.
   // We still defensively grab the first entry to satisfy strict

@@ -15,6 +15,11 @@ import {
 } from './combatProjection.targeting';
 import { determineArc, firingArcProjectionLabel } from './firingArcs';
 import { representedWaterAttackInvalidStateForWeapon } from './underwaterAttacks';
+import { zeroRangeAttackDetails } from './weaponAttackDistance';
+import {
+  type IAttackerArcContext,
+  evaluateWeaponMountArc,
+} from './weaponMountFiringArc';
 
 export function weaponImpactForStatus(
   weapon: IWeaponStatus,
@@ -36,19 +41,13 @@ function weaponDamageValue(weapon: IWeaponStatus): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-export function deriveCombatWeaponRangeOptions({
-  weapons,
-  distance,
-  targetArc,
-  grid,
-  attackerPosition,
-  targetPosition,
-  minimumRangeApplies,
-  weaponRuleBlockedReason,
-}: {
+import type { SensorRangeCheck } from './weaponAttackRange';
+
+interface IWeaponRangeOptions {
+  readonly targetFootprint?: readonly IHexCoordinate[];
+  readonly sensorCheck?: SensorRangeCheck;
   readonly weapons: readonly IWeaponStatus[];
   readonly distance: number;
-  readonly targetArc: ReturnType<typeof determineArc>['arc'] | null;
   readonly grid: IHexGrid;
   readonly attackerPosition: IHexCoordinate;
   readonly targetPosition: IHexCoordinate;
@@ -56,34 +55,50 @@ export function deriveCombatWeaponRangeOptions({
   readonly weaponRuleBlockedReason?: (
     weapon: IWeaponStatus,
   ) => string | undefined;
-}): readonly ICombatWeaponRangeOption[] {
-  return weapons.map((weapon) =>
-    weaponRangeOptionForStatus({
-      weapon,
-      distance,
-      targetArc,
-      grid,
-      attackerPosition,
-      targetPosition,
-      minimumRangeApplies,
-      weaponRuleBlockedReason,
-    }),
-  );
+}
+
+export function deriveCombatWeaponRangeOptions(
+  input: IWeaponRangeOptions &
+    (
+      | { readonly attacker: IAttackerArcContext }
+      | { readonly targetArc: ReturnType<typeof determineArc>['arc'] | null }
+    ),
+): readonly ICombatWeaponRangeOption[] {
+  return input.weapons.map((weapon) => {
+    const arc =
+      'attacker' in input
+        ? evaluateWeaponMountArc(
+            input.attacker,
+            weapon,
+            input.targetPosition,
+            input.distance,
+            input.targetFootprint,
+          )
+        : {
+            targetArc: input.targetArc,
+            inArc: weaponCanCoverTargetArc(weapon, input.targetArc),
+          };
+    return weaponRangeOptionForStatus({ ...input, weapon, ...arc });
+  });
 }
 
 function weaponRangeOptionForStatus({
   weapon,
   distance,
   targetArc,
+  inArc,
   grid,
   attackerPosition,
   targetPosition,
   minimumRangeApplies,
   weaponRuleBlockedReason,
+  sensorCheck,
 }: {
+  readonly sensorCheck?: SensorRangeCheck;
   readonly weapon: IWeaponStatus;
   readonly distance: number;
   readonly targetArc: ReturnType<typeof determineArc>['arc'] | null;
+  readonly inArc: boolean;
   readonly grid: IHexGrid;
   readonly attackerPosition: IHexCoordinate;
   readonly targetPosition: IHexCoordinate;
@@ -93,8 +108,12 @@ function weaponRangeOptionForStatus({
   ) => string | undefined;
 }): ICombatWeaponRangeOption {
   const rangeBracket = weaponBracketAtDistance(weapon, distance);
-  const inRange = rangeBracket !== RangeBracket.OutOfRange;
-  const inArc = weaponCanCoverTargetArc(weapon, targetArc);
+  const sensorBlock = sensorCheck?.(
+    weapon.ranges,
+    distance,
+    weapon.mode === 'Indirect',
+  );
+  const inRange = rangeBracket !== RangeBracket.OutOfRange && !sensorBlock;
   const readinessBlockedReason = weaponReadinessBlockedReason(weapon);
   const environmentInvalidState =
     inRange && inArc
@@ -130,14 +149,18 @@ function weaponRangeOptionForStatus({
       !ruleBlockedReason,
     minimumRangePenalty:
       minimumRangePenalty > 0 ? minimumRangePenalty : undefined,
-    blockedReason: weaponOptionBlockedReason({
-      inRange,
-      inArc,
-      environmentInvalidDetails: environmentInvalidState?.details,
-      readinessBlockedReason,
-      ruleBlockedReason,
-      targetArc,
-    }),
+    blockedReason:
+      distance === 0 && targetArc === null
+        ? zeroRangeAttackDetails(attackerPosition, targetPosition)
+        : (sensorBlock ??
+          weaponOptionBlockedReason({
+            inRange,
+            inArc,
+            environmentInvalidDetails: environmentInvalidState?.details,
+            readinessBlockedReason,
+            ruleBlockedReason,
+            targetArc,
+          })),
   };
 }
 

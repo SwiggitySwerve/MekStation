@@ -4,6 +4,7 @@ import {
   type IGameState,
 } from '@/types/gameplay';
 import { resolvePilotConsciousnessCheck } from '@/utils/gameplay/damage';
+import { buildUnitFellPayload } from '@/utils/gameplay/gameEvents/statusChecksUnitState';
 import {
   buildPsrResolvedPayload,
   projectPsrResolutionTarget,
@@ -102,15 +103,19 @@ export function emitPsrFallEvents(options: {
       GameEventType.UnitFell,
       state.turn,
       state.phase,
-      {
+      buildUnitFellPayload({
         unitId,
+        // This PSR path applies posture and a pilot wound only. Report the
+        // actual post-fall facing without rolling another fall direction.
+        fallDamage: 0,
+        newFacing: state.units[unitId].facing,
         pilotDamage: 1,
         location: 'center_torso',
         ...(failedPsr ? { reason: failedPsr.psr.reason } : {}),
         ...(failedPsr?.psr.reasonCode !== undefined
           ? { reasonCode: failedPsr.psr.reasonCode }
           : {}),
-      },
+      }),
       unitId,
     ),
   );

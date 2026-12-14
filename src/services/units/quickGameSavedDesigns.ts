@@ -2,19 +2,14 @@ import type { IQuickGameUnitRequest } from '@/types/quickgame';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
-import { getCalculationService } from '@/services/construction/CalculationService';
-import {
-  buildEditableMechProjectionInput,
-  projectEditableMech,
-} from '@/services/construction/editableMechProjection';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { resolveQuickGameDefinitionBV } from '@/stores/quickGameBV';
 
 import {
   listCampaignSavedDesigns,
   type ICampaignSavedDesign,
 } from './listCampaignSavedDesigns';
-import { unitLoaderService, parseUnit } from './unitLoaderService';
 
 export class SavedQuickGameDesignError extends Error {}
 
@@ -56,20 +51,28 @@ export async function loadQuickGameSavedDesign(
       'The saved design is unavailable or unsupported for combat.',
     );
   }
-  const state = unitLoaderService.mapToUnitState(parseUnit(definition), false);
-  const bv = getCalculationService().calculateBattleValue(
-    projectEditableMech(
-      buildEditableMechProjectionInput(state),
-      adapted.walkMP,
-      id,
-    ),
-  );
+
+  let bv: number;
+  try {
+    bv = resolveQuickGameDefinitionBV(definition);
+  } catch (error) {
+    throw new SavedQuickGameDesignError(
+      error instanceof Error
+        ? `Unable to calculate Battle Value for saved design: ${error.message}`
+        : 'Unable to calculate Battle Value for saved design.',
+    );
+  }
+
+  const chassis = definition.chassis;
+  const variant = definition.model ?? '';
+  const name = variant ? `${chassis} ${variant}` : chassis;
+
   return {
     sourceUnitId: id,
-    name: state.name,
-    chassis: state.chassis,
-    variant: state.model,
-    tonnage: state.tonnage,
+    name,
+    chassis,
+    variant,
+    tonnage: definition.tonnage,
     bv,
     maxArmor: { ...adapted.armor },
     maxStructure: { ...adapted.structure },

@@ -443,16 +443,16 @@ Each BA squad SHALL carry per-trooper and squad-wide combat state.
 
 - **GIVEN** a 4-trooper BA squad entering combat
 - **WHEN** combat state is initialized
-- **THEN** `unit.combatState.squad.troopers` SHALL be a 4-element array
+- **THEN** `unit.combatState.state.troopers` SHALL be a 4-element array
 - **AND** each element SHALL have `alive=true`, `armorRemaining=armorPoints`, `equipmentDestroyed=[]`
-- **AND** `unit.combatState.squad.swarmingUnitId` SHALL be undefined
-- **AND** `unit.combatState.squad.mimeticActiveThisTurn` SHALL reflect whether the squad moved
+- **AND** `unit.combatState.state.swarmingUnitId` SHALL be undefined
+- **AND** `unit.combatState.state.mimeticActiveThisTurn` SHALL reflect whether the squad moved
 
 #### Scenario: Swarm state on attach
 
 - **GIVEN** a BA squad that successfully swarms a mech
 - **WHEN** `SwarmAttached` fires
-- **THEN** `unit.combatState.squad.swarmingUnitId` SHALL be set to the target mech's id
+- **THEN** `unit.combatState.state.swarmingUnitId` SHALL be set to the target mech's id
 
 #### Scenario: Dead trooper retained in state
 
@@ -461,362 +461,46 @@ Each BA squad SHALL carry per-trooper and squad-wide combat state.
 - **THEN** `troopers[2].alive` SHALL be `false`
 - **AND** squad fire SHALL skip trooper 2 when counting attack dice
 
-## Data Model
+## Reference Data
 
-### State Shape: BattleArmorState
+### State and Model
 
-The store state SHALL conform to the following shape:
+`BattleArmorState`: identity (`id`, `name`, `chassis`, `model`, `mulId` "-1" for custom, `year` default 3050, `rulesLevel`); classification (`techBase` IS or Clan, `unitType` BATTLE_ARMOR, `chassisType` Biped/Quad, `weightClass` PA(L)/Light/Medium/Heavy/Assault, `weightPerTrooper` in kg); squad (`squadSize` 1–6, `motionType`, `groundMP`, `jumpMP`, `hasMechanicalJumpBoosters`, `umuMP`); `leftManipulator`/`rightManipulator`; `armorType`, `armorPerTrooper`; mounts (`hasAPMount`, `hasModularMount`, `hasTurretMount`); specials (`hasStealthSystem`, optional `stealthType`, `hasMimeticArmor`, `hasFireResistantArmor`); `equipment`; `isModified`, `createdAt`, `lastModifiedAt`. The parsed `IBattleArmor` extends `ISquadUnit` with the same fields (`baWeightClass` for the class) plus derived `canSwarm`, `canLegAttack`, `canMountOmni`, `canAntiMech`.
 
-```typescript
-interface BattleArmorState {
-  // Identity
-  readonly id: string;
-  name: string;
-  chassis: string;
-  model: string;
-  mulId: string; // MUL ID, "-1" for custom
-  year: number; // Introduction year, default 3050
-  rulesLevel: RulesLevel;
+- Mounted equipment: `id`, `equipmentId`, `name`, `location` (Squad, Body, Left Arm, Right Arm, Turret), `isAPMount`, `isTurretMounted`, `isModular`.
+- `ManipulatorType`: None, Armored Glove, Basic, Basic/Mine Clearance, Battle, Battle Vibro, Heavy Battle, Heavy Battle Vibro, Cargo Lifter, Industrial Drill, Salvage Arm.
 
-  // Classification
-  techBase: TechBase; // IS or Clan
-  unitType: UnitType.BATTLE_ARMOR; // Always BATTLE_ARMOR
-  chassisType: BattleArmorChassisType; // Biped | Quad
-  weightClass: BattleArmorWeightClass; // PA(L) | Light | Medium | Heavy | Assault
-  weightPerTrooper: number; // Kilograms
+### Validation Rules
 
-  // Squad Configuration
-  squadSize: number; // 1-6 troopers
-  motionType: SquadMotionType;
-  groundMP: number;
-  jumpMP: number;
-  hasMechanicalJumpBoosters: boolean;
-  umuMP: number;
+| Rule                               | Applies to          | Severity       | Condition                                                                                                       |
+| ---------------------------------- | ------------------- | -------------- | --------------------------------------------------------------------------------------------------------------- |
+| VAL-PERS-001 Squad Size Valid      | Infantry, BA        | ERROR          | `squadSize` is a positive integer; the BA handler also enforces 1–6                                             |
+| VAL-PERS-002 BA Weight Range       | BA                  | CRITICAL_ERROR | Trooper weight 0.4–2.0 t; uses `weight` when `trooperWeight` is undefined                                       |
+| Weight vs Weight Class             | BA                  | WARNING        | `weightPerTrooper` within the class: PA(L) 80–400 kg, Light 401–750, Medium 751–1000, Heavy 1001–1500, Assault 1501–2000 |
+| Armor Per Trooper Maximum          | BA                  | ERROR          | `armorPerTrooper` ≤ the weight class maximum                                                                    |
+| Assault Capability Constraints     | Assault BA          | ERROR          | `canSwarm` and `canMountOmni` are false                                                                         |
 
-  // Manipulators
-  leftManipulator: ManipulatorType;
-  rightManipulator: ManipulatorType;
+### Store
 
-  // Armor
-  armorType: number;
-  armorPerTrooper: number;
+- `createBattleArmorStore(initialState)` / `createNewBattleArmorStore(options)`: Zustand persist store, key `megamek-battlearmor-{id}`, `skipHydration: true`, `partialize` persists all state fields and no actions.
+- Registry: `getBattleArmorStore`, `hydrateOrCreateBattleArmor(id, fallback)`, `createAndRegisterBattleArmor`, `duplicateBattleArmor(sourceId, newName?)` (deep copy, new ID), `deleteBattleArmor` (also clears localStorage), `clearAllBattleArmorStores(clearStorage?)`. Invalid UUIDs are replaced with generated ones and a warning is logged.
+- Every action sets `isModified: true` and `lastModifiedAt: Date.now()`. `setChassis`/`setModel` update `name`; `setWeightPerTrooper`, `setGroundMP`, `setJumpMP`, `setUmuMP` and `setArmorPerTrooper` clamp to ≥ 0; `setSquadSize` clamps to 1–6; disabling `setStealthSystem` clears `stealthType`; `addEquipment` returns the instance ID. Other actions set tech base, chassis type, weight class, motion type, jump boosters, manipulators, armor type, mounts, mimetic and fire-resistant armor, per-equipment location/AP/turret/modular flags, clear all equipment, and markModified.
+- `BattleArmorStoreContext`, `useBattleArmorStore(selector)` (throws outside a provider), `useBattleArmorStoreApi()`.
 
-  // Mount Options
-  hasAPMount: boolean;
-  hasModularMount: boolean;
-  hasTurretMount: boolean;
+### Customizer
 
-  // Special Systems
-  hasStealthSystem: boolean;
-  stealthType?: string;
-  hasMimeticArmor: boolean;
-  hasFireResistantArmor: boolean;
+`BATTLE_ARMOR_TABS` lists, in order: Overview (`BattleArmorOverviewTab` via `OverviewTabForType`); Chassis (`BattleArmorChassisTab`, an alias of `BattleArmorStructureTab`); Squad (`BattleArmorSquadTab`); Manipulators, Modular Weapons, AP Weapons and Jump/UMU (placeholders deferring per-arm manipulators, modular weapon weight/crit tracking, one AP weapon slot with weight/crit accounting, and Jump/UMU MP/weight accounting); Preview (`BattleArmorPreviewTab` via `PreviewTabForType`); Fluff (shared `FluffTab`).
 
-  // Equipment
-  equipment: IBattleArmorMountedEquipment[];
+- Chassis tab: chassis name, model, tech base (IS/Clan); chassis type (Biped/Quad), weight class (all 5), weight/trooper kg (400–2000, step 50); motion type (Foot/Jump/VTOL/UMU), ground MP 0–5, jump MP 0–5; left and right manipulators (all 11).
+- Squad tab: squad size 1–6, armor/trooper 0–14 with total squad armor; AP, Modular and Turret mount checkboxes; `EquipmentBrowser`; mounted list with a 5-location selector, remove buttons and "Clear All".
+- On large screens a diagram sidebar shows the chassis type, a 3-column trooper grid with armor per trooper, squad size and total armor (squadSize × armorPerTrooper).
+- `BattleArmorCustomizer` takes `store: StoreApi<BattleArmorStore>`, `initialTab` and `onTabChange`. Read-only mode disables inputs and hides remove/clear buttons.
 
-  // Metadata
-  isModified: boolean;
-  createdAt: number;
-  lastModifiedAt: number;
-}
-```
+### Handler
 
-### Interface: IBattleArmor
+`BattleArmorUnitHandler` extends `AbstractUnitTypeHandler<IBattleArmor>`: `displayName` "Battle Armor", all five locations, `canHandle` when `mappedUnitType === BATTLE_ARMOR`; parsing runs `parseCommonFields` → `parseTypeSpecificFields` → `combineFields`. Raw boolean tags accept `"true"` or `"1"`; arrays use the first element.
 
-The parsed domain model SHALL extend `ISquadUnit`:
+### Known Limitations
 
-```typescript
-interface IBattleArmor extends ISquadUnit {
-  readonly unitType: UnitType.BATTLE_ARMOR;
-  readonly chassisType: BattleArmorChassisType;
-  readonly baWeightClass: BattleArmorWeightClass;
-  readonly weightPerTrooper: number;
-  readonly squadSize: number;
-  readonly leftManipulator: ManipulatorType;
-  readonly rightManipulator: ManipulatorType;
-  readonly motionType: SquadMotionType;
-  readonly jumpMP: number;
-  readonly hasMechanicalJumpBoosters: boolean;
-  readonly umuMP: number;
-  readonly armorType: number;
-  readonly armorPerTrooper: number;
-  readonly equipment: readonly IBattleArmorMountedEquipment[];
-
-  // Mount options
-  readonly hasAPMount: boolean;
-  readonly hasModularMount: boolean;
-  readonly hasTurretMount: boolean;
-
-  // Special systems
-  readonly hasStealthSystem: boolean;
-  readonly stealthType?: string;
-  readonly hasMimeticArmor: boolean;
-  readonly hasFireResistantArmor: boolean;
-
-  // Capabilities (derived)
-  readonly canSwarm: boolean;
-  readonly canLegAttack: boolean;
-  readonly canMountOmni: boolean;
-  readonly canAntiMech: boolean;
-}
-```
-
-### Interface: IBattleArmorMountedEquipment
-
-```typescript
-interface IBattleArmorMountedEquipment {
-  readonly id: string;
-  readonly equipmentId: string;
-  readonly name: string;
-  readonly location: BattleArmorLocation; // Squad | Body | Left Arm | Right Arm | Turret
-  readonly isAPMount: boolean;
-  readonly isTurretMounted: boolean;
-  readonly isModular: boolean;
-}
-```
-
-### Enum: BattleArmorChassisType
-
-```typescript
-enum BattleArmorChassisType {
-  BIPED = 'Biped',
-  QUAD = 'Quad',
-}
-```
-
-### Enum: BattleArmorWeightClass
-
-```typescript
-enum BattleArmorWeightClass {
-  PA_L = 'PA(L)',
-  LIGHT = 'Light',
-  MEDIUM = 'Medium',
-  HEAVY = 'Heavy',
-  ASSAULT = 'Assault',
-}
-```
-
-### Enum: ManipulatorType
-
-```typescript
-enum ManipulatorType {
-  NONE = 'None',
-  ARMORED_GLOVE = 'Armored Glove',
-  BASIC = 'Basic',
-  BASIC_MINE_CLEARANCE = 'Basic/Mine Clearance',
-  BATTLE = 'Battle',
-  BATTLE_VIBRO = 'Battle Vibro',
-  HEAVY_BATTLE = 'Heavy Battle',
-  HEAVY_BATTLE_VIBRO = 'Heavy Battle Vibro',
-  CARGO_LIFTER = 'Cargo Lifter',
-  INDUSTRIAL_DRILL = 'Industrial Drill',
-  SALVAGE_ARM = 'Salvage Arm',
-}
-```
-
-### Enum: BattleArmorLocation
-
-```typescript
-enum BattleArmorLocation {
-  SQUAD = 'Squad',
-  BODY = 'Body',
-  LEFT_ARM = 'Left Arm',
-  RIGHT_ARM = 'Right Arm',
-  TURRET = 'Turret',
-}
-```
-
-## Validation Rules
-
-### Rule: VAL-PERS-001 - Squad Size Valid
-
-- **Applies to**: Infantry, Battle Armor
-- **Severity**: ERROR
-- **Condition**: `squadSize` MUST be a positive integer
-- **AND** for Battle Armor, the handler SHALL additionally enforce 1-6 range
-
-### Rule: VAL-PERS-002 - Battle Armor Weight Range
-
-- **Applies to**: Battle Armor only
-- **Severity**: CRITICAL_ERROR
-- **Condition**: Trooper weight MUST be between 0.4 and 2.0 tons
-- **Fallback**: If `trooperWeight` is undefined, uses `weight` field
-
-### Rule: BA Weight vs Weight Class Consistency
-
-- **Applies to**: Battle Armor only
-- **Severity**: WARNING
-- **Condition**: `weightPerTrooper` SHOULD fall within the declared weight class thresholds
-- **Thresholds**:
-  - PA(L): 80-400 kg
-  - Light: 401-750 kg
-  - Medium: 751-1000 kg
-  - Heavy: 1001-1500 kg
-  - Assault: 1501-2000 kg
-
-### Rule: Armor Per Trooper Maximum
-
-- **Applies to**: Battle Armor only
-- **Severity**: ERROR
-- **Condition**: `armorPerTrooper` MUST NOT exceed the maximum for the weight class
-
-### Rule: Assault BA Capability Constraints
-
-- **Applies to**: Assault weight class Battle Armor
-- **Severity**: ERROR
-- **Condition**: `canSwarm` MUST be `false` AND `canMountOmni` MUST be `false`
-
-## Store Architecture
-
-### Store Factory Pattern
-
-The Battle Armor store SHALL use the same factory pattern as other unit types:
-
-- `createBattleArmorStore(initialState)` - Creates a Zustand store with persist middleware
-- `createNewBattleArmorStore(options)` - Creates with default state from options
-- Storage key: `megamek-battlearmor-{id}`
-- `skipHydration: true` for SSR safety
-- `partialize` SHALL serialize all state fields (not actions)
-
-### Store Registry
-
-The registry SHALL manage active BA store instances:
-
-- `getBattleArmorStore(id)` - Retrieve store by ID
-- `hydrateOrCreateBattleArmor(id, fallback)` - Load from localStorage or create new
-- `createAndRegisterBattleArmor(options)` - Create and register in one step
-- `duplicateBattleArmor(sourceId, newName?)` - Deep copy with new ID
-- `deleteBattleArmor(id)` - Remove from registry and localStorage
-- `clearAllBattleArmorStores(clearStorage?)` - Full cleanup
-- Invalid UUIDs SHALL be replaced with generated valid UUIDs (with warning log)
-
-### Store Actions
-
-Actions SHALL set the relevant fields plus `isModified: true` and `lastModifiedAt: Date.now()`:
-
-- **Identity**: setName, setChassis (also updates `name`), setModel (also updates `name`), setMulId, setYear, setRulesLevel
-- **Classification**: setTechBase, setChassisType, setWeightClass, setWeightPerTrooper (clamped >= 0)
-- **Squad**: setSquadSize (clamped 1-6), setMotionType, setGroundMP (>= 0), setJumpMP (>= 0), setMechanicalJumpBoosters, setUmuMP (>= 0)
-- **Manipulators**: setLeftManipulator, setRightManipulator
-- **Armor**: setArmorType, setArmorPerTrooper (>= 0)
-- **Mounts**: setAPMount, setModularMount, setTurretMount
-- **Special Systems**: setStealthSystem (clears stealthType when disabled), setMimeticArmor, setFireResistantArmor
-- **Equipment**: addEquipment (returns instance ID), removeEquipment, updateEquipmentLocation, setEquipmentAPMount, setEquipmentTurretMount, setEquipmentModular, clearAllEquipment
-- **Metadata**: markModified
-
-### React Context
-
-- `BattleArmorStoreContext` provides the active store
-- `useBattleArmorStore(selector)` hook with mandatory context check
-- `useBattleArmorStoreApi()` returns full store API
-
-## Customizer UI
-
-### Tab Layout
-
-The customizer tab registry (`BATTLE_ARMOR_TABS` in `shared/tabRegistry.tsx`) uses these nine labels, in this order: Overview; Chassis; Squad; Manipulators; Modular Weapons; AP Weapons; Jump/UMU; Preview; Fluff.
-
-- **Overview**: `overviewSpecFor(UnitType.BATTLE_ARMOR)` via dispatch wrapper `OverviewTabForType`, resolving to `BattleArmorOverviewTab`.
-- **Chassis**: `BattleArmorChassisTab` is an alias of implemented `BattleArmorStructureTab`. Current Chassis body still renders identity, chassis configuration, movement, and manipulators:
-  - **Identity Section**: Chassis name (text input), Model/Variant (text input), Tech Base (select: IS/Clan)
-  - **Chassis Configuration Section**: Chassis Type (select: Biped/Quad), Weight Class (select: all 5), Weight/Trooper in kg (number input, min 400, max 2000, step 50)
-  - **Movement Section**: Motion Type (select: Foot/Jump/VTOL/UMU), Ground MP (number, 0-5), Jump MP (number, 0-5)
-  - **Manipulators Section**: Left Manipulator (select: all 11 types), Right Manipulator (select: all 11 types)
-- **Squad**: `BattleArmorSquadTab`. Current Squad body still renders squad configuration, mount options, the equipment browser, and the mounted list:
-  - **Squad Configuration Section**: Squad Size (number, 1-6), Armor/Trooper (number, 0-14), total squad armor display
-  - **Mount Options Section**: Anti-Personnel Mount (checkbox), Modular Mount (checkbox), Turret Mount (checkbox)
-  - **Equipment Browser**: Integrated `EquipmentBrowser` component for adding equipment
-  - **Mounted Equipment List**: Shows each mounted item with location selector (5 locations) and remove button, "Clear All" button when equipment exists
-- **Manipulators**: `BattleArmorManipulatorsTab` (`PlaceholderTab`). Deferred: per-arm manipulator selection.
-- **Modular Weapons**: `BattleArmorModularWeaponsTab` (`PlaceholderTab`). Deferred: modular-mount weapon selection plus weight/crit tracking.
-- **AP Weapons**: `BattleArmorAPWeaponsTab` (`PlaceholderTab`). Deferred: one AP weapon slot plus weight/crit accounting.
-- **Jump/UMU**: `BattleArmorJumpUMUTab` (`PlaceholderTab`). Deferred: Jump/UMU mobility selection plus MP/weight accounting.
-- **Preview**: `previewSpecFor(UnitType.BATTLE_ARMOR)` via dispatch wrapper `PreviewTabForType`, resolving to `BattleArmorPreviewTab`.
-- **Fluff**: `SHARED_FLUFF`, component `FluffTab`.
-
-### Diagram Sidebar
-
-The diagram sidebar SHALL display on large screens (lg breakpoint):
-
-- Chassis type label
-- Trooper grid (3-column) with trooper icons and armor points per trooper
-- Stats summary: squad size, total armor (squadSize \* armorPerTrooper)
-
-### Read-Only Mode
-
-- **WHEN** `readOnly` is `true`
-- **THEN** all inputs SHALL be disabled
-- **AND** remove/clear buttons SHALL be hidden
-
-### Store Context Integration
-
-The `BattleArmorCustomizer` component SHALL:
-
-- Accept a `store: StoreApi<BattleArmorStore>` prop
-- Wrap children in `BattleArmorStoreContext.Provider`
-- Support `initialTab` and `onTabChange` callback
-
-## Handler Architecture
-
-### BattleArmorUnitHandler
-
-The handler SHALL extend `AbstractUnitTypeHandler<IBattleArmor>`:
-
-- `unitType`: `UnitType.BATTLE_ARMOR`
-- `displayName`: `"Battle Armor"`
-- `getLocations()`: Returns all 5 `BattleArmorLocation` values
-- `canHandle(doc)`: Returns `true` when `mappedUnitType === BATTLE_ARMOR`
-
-### Parsing Pipeline
-
-1. `parseCommonFields(doc)` - Extracts name, model, year, tonnage, tech base (from parent)
-2. `parseTypeSpecificFields(doc)` - Extracts all BA-specific fields
-3. `combineFields(common, specific)` - Merges into final `IBattleArmor`
-
-### Boolean Tag Parsing
-
-- Raw tags are parsed as booleans: `"true"` or `"1"` -> `true`, anything else -> `false`
-- Array values use the first element
-
-## BA Combat State
-
-## Dependencies
-
-- **PersonnelInterfaces** (`src/types/unit/PersonnelInterfaces.ts`): Shared with Infantry and ProtoMech - defines `IBattleArmor`, `IBattleArmorMountedEquipment`, enums
-- **BaseUnitInterfaces** (`src/types/unit/BaseUnitInterfaces.ts`): `ISquadUnit`, `SquadMotionType`, `ISquadMovement`
-- **UnitLocation** (`src/types/construction/UnitLocation.ts`): `BattleArmorLocation` enum
-- **PersonnelCategoryRules** (`src/services/validation/rules/personnel/`): Shared validation rules (VAL-PERS-001 through VAL-PERS-003)
-- **AbstractUnitTypeHandler**: Base handler class for BLK parsing/serialization
-- **createStoreRegistry / clientSafeStorage**: Shared store infrastructure
-
-## Implementation Files
-
-| File | Purpose |
-| --- | --- |
-| `src/types/unit/PersonnelInterfaces.ts` | IBattleArmor, enums, type guards |
-| `src/stores/battleArmorState.ts` | State interface, defaults, factory |
-| `src/stores/useBattleArmorStore.ts` | Zustand store factory, context, hooks |
-| `src/stores/battleArmorStoreRegistry.ts` | Registry for active store instances |
-| `src/services/units/handlers/BattleArmorUnitHandler.ts` | BLK parsing, validation, calculations |
-| `src/components/customizer/shared/tabRegistry.tsx` | Battle Armor tab registry (`BATTLE_ARMOR_TABS`); Overview/Preview dispatch wrappers |
-| `src/components/customizer/shared/customizerTypeRegistry.tsx` | Resolves `BattleArmorOverviewTab` / `BattleArmorPreviewTab` |
-| `src/components/customizer/tabs/NonMechOverviewTabs.tsx` | `BattleArmorOverviewTab` |
-| `src/components/customizer/tabs/FluffTab.tsx` | Shared Fluff tab |
-| `src/components/customizer/battlearmor/BattleArmorCustomizer.tsx` | Main customizer with tabs |
-| `src/components/customizer/battlearmor/BattleArmorChassisTab.tsx` | Canonical Chassis alias of `BattleArmorStructureTab` |
-| `src/components/customizer/battlearmor/BattleArmorStructureTab.tsx` | Chassis implementation target |
-| `src/components/customizer/battlearmor/BattleArmorSquadTab.tsx` | Squad/equipment tab UI |
-| `src/components/customizer/battlearmor/BattleArmorManipulatorsTab.tsx` | Placeholder: per-arm manipulator selection |
-| `src/components/customizer/battlearmor/BattleArmorModularWeaponsTab.tsx` | Placeholder: modular-mount weapon selection plus weight/crit tracking |
-| `src/components/customizer/battlearmor/BattleArmorAPWeaponsTab.tsx` | Placeholder: one AP weapon slot plus weight/crit accounting |
-| `src/components/customizer/battlearmor/BattleArmorJumpUMUTab.tsx` | Placeholder: Jump/UMU mobility selection plus MP/weight accounting |
-| `src/components/customizer/battlearmor/BattleArmorPreviewTab.tsx` | Preview tab |
-| `src/components/customizer/battlearmor/BattleArmorDiagram.tsx` | Squad visual diagram |
-| `src/services/validation/rules/personnel/PersonnelCategoryRules.ts` | Shared validation rules               |
-
-## Known Limitations
-
-- PA(L) weight class code `0` is treated as falsy by the BLK parser's `||` operator, defaulting to Medium; a `??` operator would be more correct
-- Deserialization from standard format is not yet implemented (returns failure)
-- Unit C-Bill cost is not computed until the MegaMek cost calculators are ported
+- The BLK parser's `||` treats PA(L) weight class code `0` as falsy and defaults to Medium (`??` would be correct).
+- Standard-format deserialization returns failure; unit C-Bill cost is not computed until the MegaMek cost calculators are ported.

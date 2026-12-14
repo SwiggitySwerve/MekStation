@@ -19,7 +19,7 @@
  *     variant is a non-breaking change for older clients only if the
  *     server keeps emitting the variants the older client already knows.
  *
- * @spec openspec/changes/add-multiplayer-server-infrastructure/specs/multiplayer-server/spec.md
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import { z } from 'zod';
@@ -29,6 +29,7 @@ import {
   CampaignIntentSchema,
   rosterUnitSchema,
 } from '@/types/campaign/campaignSyncSchemas';
+import { sharedRulesIntentSchema } from '@/types/campaign/SharedBattleRules';
 import { SUPPORTED_PHYSICAL_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
 
 import {
@@ -170,6 +171,7 @@ export const MoveIntentSchema = z.object({
   to: z.object({ q: z.number().int(), r: z.number().int() }),
   facing: z.number().int().min(0).max(5),
   movementType: z.string().min(1),
+  hullDownEntryAttempt: z.boolean().optional(),
 });
 export type IMoveIntent = z.infer<typeof MoveIntentSchema>;
 
@@ -539,6 +541,7 @@ export const CampaignHostIntentSchema = z.object({
     CampaignIntentSchema,
     CampaignReconcileBattleIntentSchema,
     CampaignApplyGmInterventionIntentSchema,
+    sharedRulesIntentSchema,
   ]),
 });
 export type ICampaignHostIntent = z.infer<typeof CampaignHostIntentSchema>;
@@ -1107,6 +1110,21 @@ export type ICampaignParticipationMessage = z.infer<
   typeof CampaignParticipationMessageSchema
 >;
 
+/**
+ * CampaignRulesChanged: the campaign's public battle rules changed in a
+ * committed save. It carries no rules, sequence or revision, so it applies
+ * and acknowledges nothing; a client only re-reads the rules over its
+ * authenticated route. Players can be withheld the save's snapshot.
+ */
+export const CampaignRulesChangedMessageSchema = z.strictObject({
+  kind: z.literal('CampaignRulesChanged'),
+  matchId: matchIdSchema,
+  ts: tsSchema,
+});
+export type ICampaignRulesChangedMessage = z.infer<
+  typeof CampaignRulesChangedMessageSchema
+>;
+
 export const ServerMessageSchema = z.discriminatedUnion('kind', [
   ReplayStartSchema,
   ReplayChunkSchema,
@@ -1128,6 +1146,7 @@ export const ServerMessageSchema = z.discriminatedUnion('kind', [
   CampaignGrantDeliverySchema,
   CampaignGrantRebaselineSchema,
   CampaignGrantSnapshotSchema,
+  CampaignRulesChangedMessageSchema,
 ]);
 export type IServerMessage = z.infer<typeof ServerMessageSchema>;
 

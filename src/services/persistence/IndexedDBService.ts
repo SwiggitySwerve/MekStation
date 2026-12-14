@@ -13,8 +13,8 @@ import {
 
 import { StorageError } from '../common/errors';
 
-const DB_NAME = 'mekstation';
-const DB_VERSION = 5; // Bumped for the legacy combat-state quarantine store
+export const DB_NAME = 'mekstation';
+export const DB_VERSION = 5; // Bumped for the legacy combat-state quarantine store
 
 /**
  * Object store names

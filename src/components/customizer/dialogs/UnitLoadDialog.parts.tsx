@@ -5,8 +5,11 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { IUnitIndexEntry } from '@/services/common/types';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
-import { formatTons } from '@/utils/formatting';
 
+import {
+  formatNativeUnitMass,
+  usesSmallSupportKilogramReadout,
+} from '../shared/unitMassFormatting';
 import { customizerStyles as cs } from '../styles';
 import { CheckIcon, SpinnerIcon } from './dialogPresentation';
 
@@ -208,7 +211,10 @@ function UnitTableRow({
         role="cell"
         className="text-text-theme-secondary mt-1 block text-xs tabular-nums sm:table-cell sm:px-3 sm:py-1.5 sm:text-right sm:text-sm"
       >
-        {formatTons(unit.tonnage, Number.isInteger(unit.tonnage) ? 0 : 1)}
+        {formatNativeUnitMass(unit.tonnage, {
+          kilogramStandard: usesSmallSupportKilogramReadout(unit),
+          tonPrecision: Number.isInteger(unit.tonnage) ? 0 : 1,
+        })}
         <span className="sm:hidden">
           {` · ${getFamilyLabel(unit)}`}
           {unit.year ? ` · ${unit.year}` : ''} · {getTechLabel(unit.techBase)}

@@ -5,11 +5,15 @@
  * PUT /api/pilots/[id] - Update a pilot
  * DELETE /api/pilots/[id] - Delete a pilot
  *
- * @spec openspec/changes/add-pilot-system/specs/pilot-system/spec.md
+ * @spec openspec/specs/pilot-system/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import {
+  pilotHeldBySoloWorkspace,
+  SOLO_WORKSPACE_REFUSAL,
+} from '@/pages-modules/api/legacySoloWorkspaceGuard';
 import {
   initializeApiDatabase as initPilotDb,
   rejectMissingQueryString as readPilotId,
@@ -17,6 +21,7 @@ import {
   sendOperationFailure as sendPilotFailure,
   type ApiErrorResponse,
 } from '@/pages-modules/api/routeHelpers';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotService, IPilotOperationResult } from '@/services/pilots';
 import {
   INVALID_PILOT_STATUS_ERROR,
@@ -106,6 +111,10 @@ function handlePut(
   res: NextApiResponse<UpdateResponse | ApiErrorResponse>,
 ) {
   try {
+    // An enrolled workspace's roster pilots belong to its solo route.
+    if (pilotHeldBySoloWorkspace(getSQLiteService().getDatabase(), id)) {
+      return res.status(403).json({ error: SOLO_WORKSPACE_REFUSAL });
+    }
     const input: unknown = req.body;
     if (typeof input !== 'object' || input === null || Array.isArray(input)) {
       return res.status(400).json({ error: 'Invalid pilot update.' });
@@ -142,6 +151,9 @@ function handleDelete(
   res: NextApiResponse<DeleteResponse | ApiErrorResponse>,
 ) {
   try {
+    if (pilotHeldBySoloWorkspace(getSQLiteService().getDatabase(), id)) {
+      return res.status(403).json({ error: SOLO_WORKSPACE_REFUSAL });
+    }
     const result = pilotService.deletePilot(id);
 
     if (result.success) {

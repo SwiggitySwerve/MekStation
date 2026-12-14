@@ -1,82 +1,48 @@
 import {
   GameEventType,
   GamePhase,
+  type IAttackInvalidPayload,
   IGameEvent,
   IGameState,
-  ISecondaryTarget,
   RangeBracket,
 } from '@/types/gameplay';
+import { canFireInSameHex } from '@/utils/gameplay/infantry/ranged';
+import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 import type { IWeapon } from '../../ai/types';
 
 import {
   applyDestroyedArtemisFcsToWeapons,
-  applyDestroyedWeaponCriticalsToWeapons,
   toAIUnitState,
 } from '../SimulationRunnerSupport';
 import { createGameEvent } from './utils';
-import { isTargetInAttackerFrontArc } from './weaponAttackC3';
 import { getSelectedFiringMode } from './weaponAttackFiringModes';
 
-export function selectPrimaryWeaponAttackTargetId(
-  state: IGameState,
-  attackerId: string,
-  targetIds: readonly string[],
-): string | undefined {
-  const distinctTargetIds = targetIds.filter(
-    (targetId, index) => targetIds.indexOf(targetId) === index,
-  );
-  return (
-    distinctTargetIds.find((targetId) =>
-      isTargetInAttackerFrontArc(state, attackerId, targetId),
-    ) ?? distinctTargetIds[0]
-  );
-}
-
-export function buildSecondaryTargetState(
-  state: IGameState,
-  attackerId: string,
-  targetId: string,
-  primaryTargetId: string | undefined,
-): ISecondaryTarget | undefined {
-  if (!primaryTargetId || targetId === primaryTargetId) return undefined;
-
-  return {
-    isSecondary: true,
-    inFrontArc: isTargetInAttackerFrontArc(state, attackerId, targetId),
-  };
-}
+export {
+  selectPrimaryWeaponAttackTargetId,
+  buildSecondaryTargetState,
+} from '@/utils/gameplay/attackTargets';
 
 export function isInactiveWeaponPhaseUnit(
   unit: IGameState['units'][string] | undefined,
 ): boolean {
-  return (
-    !unit ||
-    unit.destroyed ||
-    unit.hasRetreated ||
-    unit.hasEjected ||
-    unit.shutdown ||
-    !unit.pilotConscious
-  );
+  return !unit || !getUnitOperability(unit).canAct;
 }
 
 export function isUnavailableWeaponAttackTarget(
   unit: IGameState['units'][string] | undefined,
 ): boolean {
-  return (
-    !unit ||
-    unit.destroyed === true ||
-    unit.hasRetreated === true ||
-    unit.hasEjected === true
-  );
+  return !unit || !getUnitOperability(unit).onField;
 }
 
 export function weaponAttackRangeInvalidReason(
   distance: number,
   rangeBracket: RangeBracket,
+  attacker: IGameState['units'][string],
+  weapon: IWeapon,
 ): 'SameHex' | 'OutOfRange' | null {
-  if (distance === 0) return 'SameHex';
+  if (distance === 0 && !canFireInSameHex(attacker, weapon)) return 'SameHex';
   if (rangeBracket === RangeBracket.OutOfRange) return 'OutOfRange';
   return null;
 }
@@ -96,11 +62,7 @@ export function weaponPhaseEnemyUnits(options: {
   return allAIUnits.filter((aiEnemy) => {
     const enemy = state.units[aiEnemy.unitId];
     return (
-      enemy !== undefined &&
-      !enemy.destroyed &&
-      !enemy.hasRetreated &&
-      !enemy.hasEjected &&
-      enemy.side !== attacker.side
+      !isUnavailableWeaponAttackTarget(enemy) && enemy.side !== attacker.side
     );
   });
 }
@@ -114,10 +76,12 @@ export function buildWeaponLookup(
 
   const effectiveHydratedWeapons = applyDestroyedArtemisFcsToWeapons(
     unit,
-    applyDestroyedWeaponCriticalsToWeapons(unit, hydratedWeapons),
+    hydratedWeapons,
   );
   for (const weapon of effectiveHydratedWeapons) {
-    weaponLookup.set(weapon.id, weapon);
+    if (!weaponLookup.has(weapon.id)) {
+      weaponLookup.set(weapon.id, weapon);
+    }
   }
   return weaponLookup;
 }
@@ -129,13 +93,7 @@ export function appendWeaponAttackInvalidEvent(options: {
   readonly attackerId: string;
   readonly targetId: string;
   readonly weaponId: string;
-  readonly reason:
-    | 'UnknownWeapon'
-    | 'WeaponDestroyed'
-    | 'SameHex'
-    | 'OutOfRange'
-    | 'WeaponJammed'
-    | 'OutOfAmmo';
+  readonly reason: IAttackInvalidPayload['reason'];
   readonly details?: string;
 }): void {
   const {

@@ -19,6 +19,7 @@ import {
   getForceTypeName,
 } from '@/types/force';
 import { IPilot } from '@/types/pilot';
+import { normalizeUnitReferenceSafe } from '@/types/unit/UnitReference';
 
 import { AssignmentSlot } from './AssignmentSlot';
 import { ForceStatsCompleteness } from './ForceStatsCompleteness';
@@ -32,8 +33,8 @@ export interface ForceBuilderProps {
   force: IForce;
   /** Resolved pilot data for each assignment (keyed by pilotId) */
   pilots: Map<string, IPilot>;
-  /** Unit data for each assignment (keyed by unitId) */
-  units: Map<string, { name: string; bv: number; tonnage: number }>;
+  /** Unit data for each assignment (keyed by canonical unit reference) */
+  units: Map<string, { name: string; bv?: number; tonnage: number }>;
   /** Validation result */
   validation?: IForceValidation;
   /** Called when a pilot should be selected for an assignment */
@@ -69,6 +70,16 @@ function getStatusBadgeVariant(
     default:
       return 'muted';
   }
+}
+
+function resolveAssignedUnit(
+  units: ForceBuilderProps['units'],
+  unitId: string,
+): { name: string; bv?: number; tonnage: number } | undefined {
+  const direct = units.get(unitId);
+  if (direct) return direct;
+  const canonicalRef = normalizeUnitReferenceSafe(unitId);
+  return canonicalRef ? units.get(canonicalRef) : undefined;
 }
 
 function getStatusLabel(status: ForceStatus): string {
@@ -337,7 +348,9 @@ export function ForceBuilder({
           const pilot = assignment.pilotId
             ? pilots.get(assignment.pilotId)
             : null;
-          const unit = assignment.unitId ? units.get(assignment.unitId) : null;
+          const unit = assignment.unitId
+            ? resolveAssignedUnit(units, assignment.unitId)
+            : null;
 
           return (
             <AssignmentSlot

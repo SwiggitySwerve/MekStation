@@ -486,9 +486,10 @@ describe('BLK engine export, parse and reload', () => {
           unit,
         ),
       ).toBe(weight);
-      expect(() => new VehicleUnitHandler().calculateWeight(unit)).toThrow(
-        /weight is incomplete/,
-      );
+      // TestTank.java:87-96,178-271 and TestEntity.java:584-616 (48fcb2f64).
+      // Structure 5 t + controls 2.5 t + 70 standard armor points (4.5 t).
+      expect(unit.totalArmorPoints).toBe(70);
+      expect(new VehicleUnitHandler().calculateWeight(unit)).toBe(weight + 12);
     },
   );
   it.each([
@@ -519,9 +520,8 @@ describe('BLK engine export, parse and reload', () => {
           unit,
         ),
       ).toBe(weight);
-      expect(() => handler.calculateWeight(unit)).toThrow(
-        /weight is incomplete/,
-      );
+      expect(unit.totalArmorPoints).toBe(70);
+      expect(handler.calculateWeight(unit)).toBe(weight + 12);
     },
   );
   it.each([

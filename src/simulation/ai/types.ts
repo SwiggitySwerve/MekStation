@@ -1,12 +1,25 @@
+/** @spec openspec/specs/to-hit-resolution/spec.md */
+import type {
+  IAttackerState,
+  IEnvironmentalConditions,
+  ITargetState,
+  IUnitGameState,
+} from '@/types/gameplay';
 /**
  * AI System Type Definitions
  * Interfaces for bot behavior, movement, and weapon handling.
  */
-
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
+import type { IRecordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 
-import { IHexCoordinate, Facing, MovementType } from '@/types/gameplay';
+import {
+  IHexCoordinate,
+  Facing,
+  MovementType,
+  type RangeBracket,
+} from '@/types/gameplay';
 
+import type { IAIAttackSight } from './AIAttackSight';
 import type { AITierName } from './AITierRegistry';
 
 export type {
@@ -135,6 +148,7 @@ export interface IMove {
  * This is used when the AI needs to evaluate attack options.
  */
 export interface IAIUnitState {
+  readonly rangedRules?: import('@/types/gameplay/HouseRules').RangedRules;
   /** Unit ID */
   readonly unitId: string;
 
@@ -178,8 +192,53 @@ export interface IAIUnitState {
   /** True when the unit is currently prone. */
   readonly prone?: boolean;
 
+  /**
+   * True when the unit is currently in a hull-down defensive position
+   * (`IUnitGameState.hullDown`). Mek-style ground moves exiting hull-down pay
+   * `getHullDownExitCost` and gain free initial turns before the first hex
+   * (`startsAfterStanding`), whereas tracked vehicles drive out at 0 MP
+   * without free turns (MegaMek `48fcb2f64` `MoveStep.java:2441-2446`,
+   * `GetUpStep.java:62-63`, `TurnStep.java:78`).
+   */
+  readonly hullDown?: boolean;
+
+  /**
+   * True when the unit has already stood up earlier in this movement phase
+   * (`hasJustStood`, MegaMek `48fcb2f64` `GetUpStep.java:63`,
+   * `CarefulStandStep.java:67`, `TurnStep.java:78`, cleared on entering a hex
+   * per `MoveStep.java:575`) so initial turns before the first hex are free
+   * and the full-turn budget still includes MP spent standing.
+   */
+  readonly hasJustStood?: boolean;
+
+  /**
+   * BattleMech Tripod configuration (MegaMek `48fcb2f64`
+   * `TripodMek.java:111-113`, `TurnStep.java:90-96`). Optional; omitted or
+   * false preserves standard biped turning rules.
+   */
+  readonly isTripod?: boolean;
+
+  /**
+   * Destroyed location names copied from `IUnitGameState.destroyedLocations`
+   * so `groundTurnRulesForUnit` evaluates actual tripod leg integrity
+   * (`Mek.atLeastOneBadLeg`, MegaMek `48fcb2f64` `Mek.java:1397-1404`).
+   * Optional; omitted = no destroyed locations.
+   */
+  readonly destroyedLocations?: readonly string[];
+
   /** Construction-side unit type label, when known. */
   readonly unitType?: string;
+
+  /**
+   * Represented non-Mech combat state discriminator (e.g. `'vehicle'`,
+   * `'aero'`, `'platoon'`, `'squad'`, `'proto'`) copied from
+   * `IUnitGameState.combatState?.kind` when known. Optional; omitted falls
+   * back to `unitType`.
+   */
+  readonly combatStateKind?: string;
+
+  /** True when an aerospace/DropShip unit is airborne (excludes grounded LOS blocking). */
+  readonly isAirborne?: boolean;
 
   /** Pilot SPA ids available to movement and combat decision helpers. */
   readonly abilities?: readonly string[];
@@ -196,6 +255,14 @@ export interface IAIUnitState {
    * been updated yet.
    */
   readonly remainingHpFraction?: number;
+
+  /**
+   * Optional absolute secondary/torso facing copied from
+   * `IUnitGameState.secondaryFacing`. When present, `weaponMountFiringArc`
+   * uses it directly (including 2-hexside extended torso twist) without
+   * stacking `torsoTwist` on top of it.
+   */
+  readonly secondaryFacing?: Facing;
 
   /**
    * Per `improve-bot-basic-combat-competence` task 3.2: optional
@@ -256,6 +323,51 @@ export interface IAIUnitState {
    * to `0`, so the planner never runs for them regardless.
    */
   readonly heatDissipation?: number;
+
+  /**
+   * Optional transient shot-estimate context hydrated from live `IUnitGameState`
+   * by `projectAIUnit` through shared gameplay owners (`stateHydration.ts`,
+   * `terrainCover.ts`, `toHit/environmentModifiers.ts`). Never serialized;
+   * absent on legacy synthetic `IAIUnitState` fixtures.
+   */
+  readonly estimatedShotContext?: IAIEstimatedShotContext;
+  readonly firingFacts?: IRecordedFiringFacts;
+  /** Present only for one live ranged activation, after all movement. */
+  readonly sightByTarget?: ReadonlyMap<string, IAIAttackSight>;
+  /** Direct-fire improvements only. The bot never receives network members or manifests. */
+  readonly c3BracketsByTarget?: ReadonlyMap<
+    string,
+    ReadonlyMap<string, RangeBracket>
+  >;
+  readonly nativeDamageUnavailable?: boolean;
+  /** Public weather and lighting at this activation, including boardless games. */
+  readonly environmentalConditions?: IEnvironmentalConditions;
+}
+
+/**
+ * Transient projected shot-estimate state attached by `projectAIUnit` so AI
+ * target scoring and fire coordination reuse the exact single-owner gameplay
+ * to-hit and cover-eligibility hydration without duplicating predicates or
+ * synthesizing fake units.
+ */
+export interface IAIEstimatedShotContext {
+  /** Hydrated attacker to-hit state when this unit acts as the attacker. */
+  readonly attackerState: IAttackerState;
+  /** Hydrated target to-hit state (`partialCover: false`; board cover resolved per shot). */
+  readonly targetState: ITargetState;
+  /** Board-dependent facts are resolved at the current positions, after movement. */
+  readonly terrainUnit: Pick<
+    IUnitGameState,
+    | 'combatState'
+    | 'pilotSpas'
+    | 'isIlluminated'
+    | 'destroyed'
+    | 'tonnage'
+    | 'motionType'
+    | 'unitHeight'
+    | 'conversionMode'
+    | 'lamAirMekAltitude'
+  >;
 }
 
 /**

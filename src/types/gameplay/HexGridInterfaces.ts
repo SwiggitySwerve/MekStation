@@ -243,6 +243,13 @@ export interface IHexGridConfig {
   readonly radius: number;
 }
 
+export interface IMovementStackingDecision {
+  readonly canEndGround: boolean;
+  readonly canEndJump: boolean;
+  readonly canPassGround: boolean;
+  readonly canLeaveStart: boolean;
+}
+
 /**
  * Hex grid map with all hexes.
  */
@@ -251,6 +258,12 @@ export interface IHexGrid {
   readonly config: IHexGridConfig;
   /** Map of coordinate key to hex */
   readonly hexes: Map<string, IHex>;
+  /** Derived for one mover. Never stored in terrain, events or saved sessions. */
+  readonly movementOccupancy?: {
+    readonly unitId: string;
+    readonly origin: IHexCoordinate;
+    readonly byHex: ReadonlyMap<string, IMovementStackingDecision>;
+  };
 }
 
 /**

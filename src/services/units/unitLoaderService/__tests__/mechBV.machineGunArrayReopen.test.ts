@@ -113,6 +113,18 @@ it.each([
     'hmga',
     'clheavymg-registry',
   ],
+  [
+    '6-dark-age/advanced/Black Lanner F',
+    'light-machine-gun-array',
+    'lmga',
+    'clan-light-machine-gun',
+  ],
+  [
+    '6-dark-age/advanced/Linebacker I',
+    'machine-gun-array',
+    'mga',
+    'clan-machine-gun',
+  ],
 ] as const)(
   'keeps the MG array bonus through save and reopen: %s',
   (file, sourceArrayId, arrayId, gunId) => {
@@ -148,6 +160,8 @@ it.each([
   '5-civil-war/advanced/Dragonfly F',
   '5-civil-war/advanced/Koshi G',
   '6-dark-age/advanced/Rime Otter B',
+  '6-dark-age/advanced/Black Lanner F',
+  '6-dark-age/advanced/Linebacker I',
 ])('keeps BV through save and reopen: %s', (file) => {
   const { before, after } = roundTrip(file);
   expect(after.breakdown.ammoBV).toBe(before.breakdown.ammoBV);
@@ -214,6 +228,29 @@ it.each([
   },
 );
 
+// Native MTF aliases at MegaMek 48fcb2f64, CLMG.java:59, CLLightMG.java:60,
+// CLHeavyMG.java:60. MekFileParser.java:902-926 stops at the first gap.
+it.each([
+  ['clan-machine-gun', 'Clan Machine Gun', 'mga'],
+  ['clan-light-machine-gun', 'Clan Light Machine Gun', 'lmga'],
+  ['clheavymg-registry', 'Clan Heavy Machine Gun', 'hmga'],
+])(
+  'links only the contiguous run of %s slots named %s',
+  (id, name, arrayId) => {
+    const weapons = Array.from({ length: 4 }, () => gun(id));
+    const slot = `${name} (OMNIPOD)`;
+    applyMechMachineGunArrays(
+      {
+        ...savedArm(slot, arrayId, arrayId),
+        criticalSlots: { 'Left Arm': [slot, slot, slot, arrayId, slot] },
+      },
+      weapons,
+    );
+    expect(weapons).toHaveLength(5);
+    expect(weapons[4].bv).toBe(10.05);
+  },
+);
+
 it('does not link a catalog gun of another rack size', () => {
   const weapons = Array.from({ length: 4 }, () =>
     gun('clan-light-machine-gun'),
@@ -245,6 +282,73 @@ it('normalizes a saved registry id for the cap only when the catalog owns it', (
   expect(normalizeWeaponKey('heavymg-registry')).not.toBe(
     normalizeWeaponKey('CLHeavyMG'),
   );
+});
+
+it('keeps per-array 3+3 gun partition through save and reopen on Black Lanner F and Linebacker I', () => {
+  const blackLanner = roundTrip('6-dark-age/advanced/Black Lanner F');
+  expect(
+    arrayBonuses(
+      blackLanner.before.breakdown.weaponMountBV,
+      'light-machine-gun-array',
+    ).map(({ bv }) => bv),
+  ).toEqual([10.05, 10.05]);
+  expect(
+    arrayBonuses(blackLanner.after.breakdown.weaponMountBV, 'lmga').map(
+      ({ bv }) => bv,
+    ),
+  ).toEqual([10.05, 10.05]);
+
+  const linebacker = roundTrip('6-dark-age/advanced/Linebacker I');
+  expect(
+    arrayBonuses(
+      linebacker.before.breakdown.weaponMountBV,
+      'machine-gun-array',
+    ).map(({ bv }) => bv),
+  ).toEqual([10.05, 10.05, 10.05, 10.05, 13.4, 13.4]);
+  expect(
+    arrayBonuses(linebacker.after.breakdown.weaponMountBV, 'mga').map(
+      ({ bv }) => bv,
+    ),
+  ).toEqual([10.05, 10.05, 10.05, 10.05, 13.4, 13.4]);
+});
+
+it('stops linking at a non-MG blocker after saving Clan display-name critical slots', () => {
+  // MekFileParser.java:902-926 (48fcb2f64): critical-slot scanning breaks at
+  // the first non-qualifying slot once bayWeapons is non-empty, so 2 guns +
+  // Heat Sink + 2 guns links 2 guns (6.7), not the 4-gun fallback (13.4).
+  const unit = bvOf(load('6-dark-age/experimental/Butcherbird A')).input;
+  for (const [id, gunText, arrayText, arrayId] of [
+    ['clan-machine-gun', 'Machine Gun (Clan)', 'Machine Gun Array', 'mga'],
+    [
+      'clan-light-machine-gun',
+      'Light Machine Gun (Clan)',
+      'Light Machine Gun Array',
+      'lmga',
+    ],
+  ] as const) {
+    const weapons = Array.from({ length: 4 }, () => gun(id));
+    applyMechMachineGunArrays(
+      {
+        ...unit,
+        equipment: [{ id: arrayId, location: 'Left Arm' }],
+        criticalSlots: {
+          'Left Arm': [
+            'Shoulder',
+            'Upper Arm Actuator',
+            gunText,
+            gunText,
+            'Heat Sink',
+            gunText,
+            gunText,
+            arrayText,
+          ],
+        },
+      },
+      weapons,
+    );
+    expect(weapons).toHaveLength(5);
+    expect(weapons[4].bv).toBeCloseTo(0.67 * 10, 8);
+  }
 });
 
 it('keeps both read-only movement systems in place on Rime Otter B', () => {

@@ -71,6 +71,23 @@ export interface InfantryBindings {
 /** What a damage slot prints when the damage per trooper is unknown. */
 export const UNKNOWN_DAMAGE_TEXT = '-';
 
+/** What a sheet prints when platoon transport weight is unavailable. */
+export const TRANSPORT_WEIGHT_UNAVAILABLE_TEXT = 'unavailable';
+
+/**
+ * Format platoon transport weight for the infantry record sheet
+ * (`PrintInfantry.java:128` at `megameklab@62bf19360382049e2e6a1e8f24e859e27bdc5878`:
+ * `String.format("%.1f tons", infantry.getWeight())`).
+ * Non-finite or non-positive values print `'unavailable'`, never `'0.0 tons'`
+ * or raw binary64 tails.
+ */
+export function formatInfantrySheetTransportWeight(tonnage: number): string {
+  if (!Number.isFinite(tonnage) || tonnage <= 0) {
+    return TRANSPORT_WEIGHT_UNAVAILABLE_TEXT;
+  }
+  return `${tonnage.toFixed(1)} tons`;
+}
+
 /**
  * Compute the platoon pip counts for an infantry platoon.
  *
@@ -139,7 +156,9 @@ export function bindInfantry(data: IInfantryRecordSheetData): InfantryBindings {
     [INFANTRY_TEMPLATE_IDS.role]: header.role ?? '',
     [INFANTRY_TEMPLATE_IDS.bv]: formatSheetBattleValue(header.battleValue),
     [INFANTRY_TEMPLATE_IDS.armorKit]: data.armorKit,
-    [INFANTRY_TEMPLATE_IDS.transportWt]: String(header.tonnage),
+    [INFANTRY_TEMPLATE_IDS.transportWt]: formatInfantrySheetTransportWeight(
+      header.tonnage,
+    ),
     [INFANTRY_TEMPLATE_IDS.mp1]: data.motiveType,
     [INFANTRY_TEMPLATE_IDS.movementMode1]: data.motiveType,
     [INFANTRY_TEMPLATE_IDS.gunnerySkill0]: String(data.gunnery),

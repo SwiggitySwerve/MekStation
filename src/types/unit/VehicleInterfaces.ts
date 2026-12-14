@@ -52,6 +52,16 @@ export interface IVehicleTurretSourceContext {
   readonly baseChassisSponsonPintleWeight?: number;
 }
 
+/**
+ * Vehicle base-chassis allowances, including support-vehicle
+ * `baseChassisFireConWeight` (BLKSupportTankFile.java:186-188,
+ * BLKSupportVTOLFile.java:193-195, BLKLargeSupportTankFile.java:192-194 at
+ * MegaMek 48fcb2f64a1b; BLKTankFile and BLKVTOLFile never load it).
+ */
+export interface IVehicleAllowanceSourceContext extends IVehicleTurretSourceContext {
+  readonly baseChassisFireConWeight?: number;
+}
+
 // ============================================================================
 // Vehicle Equipment
 // ============================================================================
@@ -95,16 +105,26 @@ export interface IVehicleMountedEquipment extends IUnitMountedEquipmentIdentity 
 export interface IVehicleIntroductionSourceContext {
   /** Native source build year may satisfy equipment introduction dates. */
   readonly originalBuildYear?: number;
+  /** Loaded BLK engine construction flag, independent of chassis tech base. */
+  readonly clanEngine?: boolean;
+  /** BLK `armor_tech_level` (TechConstants level), when the source states it. */
+  readonly armorTechLevel?: number;
 }
+/** Parsed armor facts that must survive a unit copy or a JSON round trip. */
+export interface IVehicleArmorSource {
+  readonly armorSourceError?: string;
+  /** Installed combat vehicle patchwork materials keyed by native location. */
+  readonly armorTypeByLocation?: Readonly<Record<string, number>>;
+}
+
 export interface IVehicle
   extends
     IGroundUnit,
+    IVehicleArmorSource,
     IVehicleTurretSourceContext,
     IVehicleIntroductionSourceContext {
   /** Installed non-placeholder layout locations from the source. */
   readonly structureLocations?: readonly string[];
-  /** Loaded BLK engine construction flag, independent of chassis tech base. */
-  readonly clanEngine?: boolean;
   readonly unitType: UnitType.VEHICLE;
 
   /** Motion type (Tracked, Wheeled, Hover, etc.) */
@@ -152,11 +172,11 @@ export interface IVehicle
   /** Is this a trailer (no engine) */
   readonly isTrailer: boolean;
 
+  /** Source-declared absence of control systems (BLKTankFile.java:268-270) */
+  readonly hasNoControlSystems?: boolean;
+
   /** BLK `transporters` lines (troop space, bays); item slots use them. */
   readonly transporters?: readonly string[];
-
-  /** BLK `armor_tech_level` (TechConstants level), when the source states it. */
-  readonly armorTechLevel?: number;
 
   /**
    * Last-computed BV 2.0 breakdown for this combat vehicle.
@@ -180,7 +200,12 @@ export interface IVehicle
 /**
  * Interface for VTOL (Vertical Take-Off and Landing) vehicles
  */
-export interface IVTOL extends IGroundUnit, IVehicleTurretSourceContext {
+export interface IVTOL
+  extends
+    IGroundUnit,
+    IVehicleArmorSource,
+    IVehicleTurretSourceContext,
+    IVehicleIntroductionSourceContext {
   readonly structureLocations?: readonly string[];
   readonly internalStructureType?: number;
   readonly unitType: UnitType.VTOL;
@@ -232,7 +257,8 @@ export enum SupportVehicleSizeClass {
  * Interface for support vehicles (civilian/non-combat vehicles)
  */
 export interface ISupportVehicle
-  extends IGroundUnit, IVehicleIntroductionSourceContext {
+  extends IGroundUnit, IVehicleIntroductionSourceContext, IVehicleArmorSource {
+  readonly isOmni?: boolean;
   readonly structureLocations?: readonly string[];
   readonly internalStructureType?: number;
   /** Omni chassis: fixed fire-control mass from the source (MiscType.java:707-711). */
@@ -250,7 +276,7 @@ export interface ISupportVehicle
   /** Size class */
   readonly sizeClass: SupportVehicleSizeClass;
 
-  /** BAR (Barrier Armor Rating) - support vehicles use BAR instead of standard armor */
+  /** Native BAR array value. Zero means the uniform source omitted its rating. */
   readonly barRating: number;
 
   /** Structural tech rating */
@@ -286,6 +312,15 @@ export interface ISupportVehicle
    */
   readonly armorByLocation: Record<VehicleLocation, number> &
     Partial<Record<SuperHeavyVehicleLocation | VTOLLocation, number>>;
+
+  /**
+   * Per-location patchwork armor facts when `armorType === 7` (Patchwork).
+   * Populated from BLK `<Location>_armor_type` / `<Location>_barrating` tags.
+   */
+  readonly patchworkArmors?: readonly import('@/utils/construction/vehicle/supportPatchworkArmor').SupportPatchworkLocationArmor[];
+
+  /** Fail-closed diagnostic when a patchwork support BLK is incomplete or invalid. */
+  readonly patchworkArmorError?: string;
 
   /** Equipment mounted on this vehicle */
   readonly equipment: readonly IVehicleMountedEquipment[];

@@ -1,21 +1,35 @@
-import type { IAmmoSlotState } from '@/types/gameplay';
-import type { FiringArc } from '@/types/gameplay';
+import type {
+  FiringArc,
+  IAmmoSlotState,
+  IUnitGameState,
+} from '@/types/gameplay';
 
+import { isEnergyWeapon } from '@/utils/gameplay/ammoTracking';
 import {
-  findAvailableAmmoBin,
-  isEnergyWeapon,
-} from '@/utils/gameplay/ammoTracking';
+  getEligibleReactiveAMSMounts,
+  resolveAMSAmmoWeaponType,
+  usableAMSAmmoState,
+} from '@/utils/gameplay/amsEligibility';
 import {
   countClusterHits,
   rollClusterParts,
 } from '@/utils/gameplay/clusterWeapons';
 import { isNarc } from '@/utils/gameplay/specialWeaponMechanics';
-import { isAMS } from '@/utils/gameplay/specialWeaponMechanics/defensiveSystems';
-import { weaponMountCoversTargetArc } from '@/utils/gameplay/weaponMountArcs';
 
 import type { IWeapon } from '../../ai/types';
 
 import { weaponTypeFromMountId } from './weaponAttackHelpers';
+
+export interface IReactiveAMSRunnerOptions {
+  readonly incomingAttackArc?: FiringArc;
+  readonly targetWeapons?: readonly IWeapon[];
+  readonly targetWeaponRoster?: readonly IWeapon[];
+  readonly targetAmmoState?: Record<string, IAmmoSlotState>;
+  readonly targetState?: IUnitGameState;
+  readonly unavailableAMSWeaponIds?: readonly string[];
+  readonly optionalRules?: readonly string[];
+  readonly selectedAMSWeaponId?: string;
+}
 
 export interface IResolvedAMSInterception {
   readonly resolution: 'cluster-table' | 'single-missile';
@@ -31,141 +45,81 @@ export interface IResolvedAMSInterception {
   readonly modifiedClusterRoll?: number;
 }
 
-const PLAYTEST_3_AMS_OPTIONAL_RULES = new Set([
-  'playtest_3',
-  'playtest-3',
-  'playtest3',
-  'tacops_playtest_3',
-]);
-
-function hasPlaytest3AMSRule(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return (
-    optionalRules?.some((rule) =>
-      PLAYTEST_3_AMS_OPTIONAL_RULES.has(rule.toLowerCase()),
-    ) ?? false
-  );
-}
-
-function canAMSReuseWithinWeaponPhase(
-  weapon: IWeapon,
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return weapon.amsMultiUse === true || hasPlaytest3AMSRule(optionalRules);
-}
-
-function isOperationalAMS(weapon: IWeapon): boolean {
-  return (
-    !weapon.destroyed &&
-    (isAMS(weaponTypeFromMountId(weapon.id)) || isAMS(weapon.name))
-  );
-}
-
 function isSingleMissileAMSWeaponMount(weapon: IWeapon): boolean {
   const text = `${weaponTypeFromMountId(weapon.id)} ${weapon.id} ${weapon.name}`;
   return isNarc(text) || /thunderbolt/i.test(text);
 }
 
-function hasAmmoForAMS(
-  weapon: IWeapon,
-  targetAmmoState: Record<string, IAmmoSlotState> | undefined,
-): boolean {
-  if (isEnergyWeapon(weapon.name)) {
-    return true;
-  }
-
-  if (!targetAmmoState || Object.keys(targetAmmoState).length === 0) {
-    return false;
-  }
-
-  return (
-    findAvailableAmmoBin(targetAmmoState, weaponTypeFromMountId(weapon.id)) !==
-    null
-  );
-}
-
 /**
- * Mirror MegaMek `Entity.assignAMS` (filters active AMS by firing arc).
+ * Mirror MegaMek `Entity.assignAMS` + `MissileWeaponHandler.getAMSHitsMod`
+ * through the shared reactive AMS eligibility owner (`amsEligibility.ts`).
  *
- * Audit C-8 (2026-06-09): routed through `weaponMountCoversTargetArc` so
- * arm-mounted AMS — which now hydrates multi-arc `mountingArcs`
- * [Front, Left/Right] per `Mek.getWeaponArc` ARC_LEFTARM/ARC_RIGHTARM —
- * unions its front+side coverage instead of falling back to the
- * permissive no-arc-metadata branch. AMS without any arc state stays
- * permissive (legacy fixtures and pre-hydration wiring).
+ * When `targetState` is provided, live defender operability (on-field and not
+ * shut down, preserving MegaMek's unconscious-pilot exception), live mount
+ * legality (`getLiveWeaponLegality` + manifest destroyed slots), and usable
+ * ammo bins (excluding destroyed locations/crit slots) are all enforced.
+ * Explicit `selectedAMSWeaponId` never falls back to automatic assignment.
  */
-function canAMSInterceptFromArc(
-  weapon: IWeapon,
-  incomingAttackArc: FiringArc | undefined,
-): boolean {
-  if (incomingAttackArc === undefined) {
-    return true;
-  }
-
-  return weaponMountCoversTargetArc(weapon, incomingAttackArc);
-}
-
 function findOperationalAMS(
-  weapons: readonly IWeapon[] | undefined,
-  targetAmmoState: Record<string, IAmmoSlotState> | undefined,
-  incomingAttackArc: FiringArc | undefined,
-  unavailableWeaponIds: readonly string[] | undefined,
-  optionalRules: readonly string[] | undefined,
-  selectedAMSWeaponId: string | undefined,
+  options: IReactiveAMSRunnerOptions,
 ): IWeapon | undefined {
-  const unavailable = new Set(unavailableWeaponIds ?? []);
-  const eligibleAMS = weapons?.filter(
-    (weapon) =>
-      (!unavailable.has(weapon.id) ||
-        canAMSReuseWithinWeaponPhase(weapon, optionalRules)) &&
-      isOperationalAMS(weapon) &&
-      hasAmmoForAMS(weapon, targetAmmoState) &&
-      canAMSInterceptFromArc(weapon, incomingAttackArc),
-  );
+  const eligibleAMS = getEligibleReactiveAMSMounts({
+    mounts: options.targetWeapons,
+    roster:
+      options.targetWeaponRoster && options.targetWeaponRoster.length > 0
+        ? options.targetWeaponRoster
+        : undefined,
+    targetState: options.targetState,
+    targetAmmoState: options.targetAmmoState,
+    incomingAttackArc: options.incomingAttackArc,
+    unavailableAMSWeaponIds: options.unavailableAMSWeaponIds,
+    optionalRules: options.optionalRules,
+  });
 
-  if (selectedAMSWeaponId !== undefined) {
-    return eligibleAMS?.find((weapon) => weapon.id === selectedAMSWeaponId);
+  if (options.selectedAMSWeaponId !== undefined) {
+    return eligibleAMS.find(
+      (weapon) => weapon.id === options.selectedAMSWeaponId,
+    );
   }
 
-  return eligibleAMS?.[0];
+  return eligibleAMS[0];
 }
 
-export function resolveAMSInterception(options: {
-  readonly parts?: ReturnType<typeof rollClusterParts>;
-  readonly incomingProjectiles: number;
-  readonly rackSize: number;
-  readonly clusterRoll: number;
-  readonly clusterModifier: number;
-  readonly clusterDice: readonly number[];
-  readonly incomingAttackArc?: FiringArc;
-  readonly targetWeapons?: readonly IWeapon[];
-  readonly targetAmmoState?: Record<string, IAmmoSlotState>;
-  readonly unavailableAMSWeaponIds?: readonly string[];
-  readonly optionalRules?: readonly string[];
-  readonly selectedAMSWeaponId?: string;
-}): IResolvedAMSInterception | undefined {
+function resolvedAMSAmmoWeaponType(
+  amsWeapon: IWeapon,
+  options: IReactiveAMSRunnerOptions,
+): string {
+  if (amsWeapon.ammoWeaponType !== undefined) {
+    return amsWeapon.ammoWeaponType;
+  }
+  if (isEnergyWeapon(amsWeapon.name)) {
+    return weaponTypeFromMountId(amsWeapon.id);
+  }
+  const usableAmmo = usableAMSAmmoState(
+    options.targetAmmoState ?? options.targetState?.ammoState,
+    options.targetState,
+  );
+  return resolveAMSAmmoWeaponType(amsWeapon.id, amsWeapon.name, usableAmmo);
+}
+
+export function resolveAMSInterception(
+  options: IReactiveAMSRunnerOptions & {
+    readonly parts?: ReturnType<typeof rollClusterParts>;
+    readonly incomingProjectiles: number;
+    readonly rackSize: number;
+    readonly clusterRoll: number;
+    readonly clusterModifier: number;
+    readonly clusterDice: readonly number[];
+  },
+): IResolvedAMSInterception | undefined {
   const {
     clusterDice,
     clusterModifier,
     clusterRoll,
     incomingProjectiles,
-    incomingAttackArc,
     rackSize,
-    targetAmmoState,
-    targetWeapons,
-    unavailableAMSWeaponIds,
-    optionalRules,
-    selectedAMSWeaponId,
   } = options;
-  const amsWeapon = findOperationalAMS(
-    targetWeapons,
-    targetAmmoState,
-    incomingAttackArc,
-    unavailableAMSWeaponIds,
-    optionalRules,
-    selectedAMSWeaponId,
-  );
+  const amsWeapon = findOperationalAMS(options);
   if (amsWeapon === undefined) {
     return undefined;
   }
@@ -182,7 +136,7 @@ export function resolveAMSInterception(options: {
   return {
     resolution: 'cluster-table',
     amsWeaponId: amsWeapon.id,
-    ammoWeaponType: weaponTypeFromMountId(amsWeapon.id),
+    ammoWeaponType: resolvedAMSAmmoWeaponType(amsWeapon, options),
     incomingProjectiles,
     projectilesIntercepted: Math.max(
       0,
@@ -197,23 +151,12 @@ export function resolveAMSInterception(options: {
   };
 }
 
-export function resolveSingleMissileAMSInterception(options: {
-  readonly d6Roller: () => number;
-  readonly incomingAttackArc?: FiringArc;
-  readonly targetWeapons?: readonly IWeapon[];
-  readonly targetAmmoState?: Record<string, IAmmoSlotState>;
-  readonly unavailableAMSWeaponIds?: readonly string[];
-  readonly optionalRules?: readonly string[];
-  readonly selectedAMSWeaponId?: string;
-}): IResolvedAMSInterception | undefined {
-  const amsWeapon = findOperationalAMS(
-    options.targetWeapons,
-    options.targetAmmoState,
-    options.incomingAttackArc,
-    options.unavailableAMSWeaponIds,
-    options.optionalRules,
-    options.selectedAMSWeaponId,
-  );
+export function resolveSingleMissileAMSInterception(
+  options: IReactiveAMSRunnerOptions & {
+    readonly d6Roller: () => number;
+  },
+): IResolvedAMSInterception | undefined {
+  const amsWeapon = findOperationalAMS(options);
   if (amsWeapon === undefined) {
     return undefined;
   }
@@ -223,7 +166,7 @@ export function resolveSingleMissileAMSInterception(options: {
   return {
     resolution: 'single-missile',
     amsWeaponId: amsWeapon.id,
-    ammoWeaponType: weaponTypeFromMountId(amsWeapon.id),
+    ammoWeaponType: resolvedAMSAmmoWeaponType(amsWeapon, options),
     incomingProjectiles: 1,
     projectilesIntercepted: destroyed ? 1 : 0,
     projectilesRemaining: destroyed ? 0 : 1,
@@ -232,36 +175,23 @@ export function resolveSingleMissileAMSInterception(options: {
   };
 }
 
-export function resolveSingleMissileAMSWeaponHit(options: {
-  readonly baseWeapon: IWeapon;
-  readonly shotWeapon: IWeapon;
-  readonly d6Roller: () => number;
-  readonly incomingAttackArc?: FiringArc;
-  readonly targetWeapons?: readonly IWeapon[];
-  readonly targetAmmoState?: Record<string, IAmmoSlotState>;
-  readonly unavailableAMSWeaponIds?: readonly string[];
-  readonly optionalRules?: readonly string[];
-  readonly selectedAMSWeaponId?: string;
-}): {
+export function resolveSingleMissileAMSWeaponHit(
+  options: IReactiveAMSRunnerOptions & {
+    readonly baseWeapon: IWeapon;
+    readonly shotWeapon: IWeapon;
+    readonly d6Roller: () => number;
+  },
+): {
   readonly weapon: IWeapon;
   readonly projectileCount?: number;
   readonly amsInterception?: IResolvedAMSInterception;
 } {
-  const { baseWeapon, d6Roller, shotWeapon, targetAmmoState, targetWeapons } =
-    options;
+  const { baseWeapon, shotWeapon } = options;
   if (!isSingleMissileAMSWeaponMount(baseWeapon)) {
     return { weapon: shotWeapon };
   }
 
-  const amsInterception = resolveSingleMissileAMSInterception({
-    d6Roller,
-    incomingAttackArc: options.incomingAttackArc,
-    targetWeapons,
-    targetAmmoState,
-    unavailableAMSWeaponIds: options.unavailableAMSWeaponIds,
-    optionalRules: options.optionalRules,
-    selectedAMSWeaponId: options.selectedAMSWeaponId,
-  });
+  const amsInterception = resolveSingleMissileAMSInterception(options);
   if (amsInterception === undefined) {
     return { weapon: shotWeapon };
   }

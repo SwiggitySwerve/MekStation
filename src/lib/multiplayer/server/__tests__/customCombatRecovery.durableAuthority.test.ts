@@ -30,6 +30,8 @@ import {
   type IGameCreatedPayload,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
+import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 
 import type { IMatchMeta } from '../IMatchStore';
 
@@ -39,7 +41,11 @@ import {
   rebuildSessionFromEvents,
   recoverActiveMatches,
 } from '../MatchRecovery';
-import { buildMatchHostBootstrapFromMeta } from '../matchUnitBootstrap';
+import {
+  buildMatchHostBootstrapFromMeta,
+  DEFAULT_SERVER_RANDOM_SEED,
+} from '../matchUnitBootstrap';
+import { buildHostSession } from '../ServerMatchHostBootstrap';
 
 const MATCH_ID = 'custom-combat-durable-authority';
 const AT = '3025-09-09T00:00:00.000Z';
@@ -112,21 +118,35 @@ function matchMeta(unitRef: string): IMatchMeta {
   };
 }
 
+type LaunchProducer = 'current' | 'legacy';
+
+/**
+ * `current` launches as the host does: the match's own ID on the opening.
+ * `legacy` keeps the original bare construction as a retained recording
+ * (random game ID, no recorded seed or rules).
+ */
 async function persistLaunchedSession(
   store: DurableMatchStore,
   unitRef: string,
+  producer: LaunchProducer = 'current',
 ): Promise<readonly IGameEvent[]> {
   const bootstrap = await buildMatchHostBootstrapFromMeta(matchMeta(unitRef));
-  const session = new InteractiveSession(
-    bootstrap.mapRadius,
-    bootstrap.turnLimit,
-    bootstrap.random,
-    bootstrap.grid,
-    bootstrap.playerUnits,
-    bootstrap.opponentUnits,
-    bootstrap.gameUnits,
-  );
-  const events = session.getSession().events;
+  const session =
+    producer === 'current'
+      ? buildHostSession(bootstrap).session
+      : new InteractiveSession(
+          bootstrap.mapRadius,
+          bootstrap.turnLimit,
+          bootstrap.random,
+          bootstrap.grid,
+          bootstrap.playerUnits,
+          bootstrap.opponentUnits,
+          bootstrap.gameUnits,
+        );
+  const events =
+    producer === 'current'
+      ? session.getSession().events
+      : historicalBattleEvents(session.getSession().events);
   await store.createMatch(matchMeta(unitRef));
   for (const event of events) {
     await store.appendEvent(MATCH_ID, event);
@@ -176,106 +196,133 @@ describe('custom combat durable match recovery', () => {
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   });
 
-  it('recovers original construction after store reopen and library edit/delete', async () => {
-    const unitRef = persistCustomUnit(30);
-    const original = readServerCustomCombatDefinition(unitRef);
-    if (original?.unitType !== 'BattleMech')
-      throw new Error('Expected Mech construction');
-    expect(original?.armor.allocation.LEFT_ARM).toBe(30);
-    expect(original?.id).toBe(unitRef);
+  it.each<LaunchProducer>(['current', 'legacy'])(
+    'recovers original construction after store reopen and library edit/delete (%s opening)',
+    async (producer) => {
+      const unitRef = persistCustomUnit(30);
+      const original = readServerCustomCombatDefinition(unitRef);
+      if (original?.unitType !== 'BattleMech')
+        throw new Error('Expected Mech construction');
+      expect(original?.armor.allocation.LEFT_ARM).toBe(30);
+      expect(original?.id).toBe(unitRef);
 
-    const launchedEvents = await persistLaunchedSession(store, unitRef);
-    const launchedPayload = createdPayload(launchedEvents);
-    const launchedPlayer = customUnitFromPayload(
-      launchedPayload,
-      PLAYER_INSTANCE_ID,
-    );
-    expect(launchedPlayer.unitRef).toBe(unitRef);
-    expect(launchedPlayer.id).toBe(PLAYER_INSTANCE_ID);
-    expect(launchedPlayer.id).not.toBe(launchedPlayer.unitRef);
-    expect(launchedPlayer.customUnitDefinition?.id).toBe(unitRef);
-    expect(launchedPlayer.customUnitDefinition?.armor.allocation.LEFT_ARM).toBe(
-      30,
-    );
-    expect(launchedPlayer.armorByLocation?.left_arm).toBe(30);
+      const launchedEvents = await persistLaunchedSession(
+        store,
+        unitRef,
+        producer,
+      );
+      const launchedPayload = createdPayload(launchedEvents);
+      if (producer === 'current') {
+        // Producer 3: the host's match ID, the recorded seed and the rules.
+        expect(launchedEvents.every((event) => event.gameId === MATCH_ID)).toBe(
+          true,
+        );
+        expect(launchedPayload.replayFidelityVersion).toBe(3);
+        expect(launchedPayload.config.seed).toBe(DEFAULT_SERVER_RANDOM_SEED);
+        expect(launchedPayload.config.houseRules).toEqual(
+          STANDALONE_HOUSE_RULES,
+        );
+      } else {
+        expect(launchedPayload.replayFidelityVersion).toBe(2);
+        expect(Object.hasOwn(launchedPayload.config, 'seed')).toBe(false);
+        expect(Object.hasOwn(launchedPayload.config, 'houseRules')).toBe(false);
+      }
+      const launchedPlayer = customUnitFromPayload(
+        launchedPayload,
+        PLAYER_INSTANCE_ID,
+      );
+      expect(launchedPlayer.unitRef).toBe(unitRef);
+      expect(launchedPlayer.id).toBe(PLAYER_INSTANCE_ID);
+      expect(launchedPlayer.id).not.toBe(launchedPlayer.unitRef);
+      expect(launchedPlayer.customUnitDefinition?.id).toBe(unitRef);
+      expect(
+        launchedPlayer.customUnitDefinition?.armor.allocation.LEFT_ARM,
+      ).toBe(30);
+      expect(launchedPlayer.armorByLocation?.left_arm).toBe(30);
 
-    const launchedSession = await rebuildSessionFromEvents(
-      MATCH_ID,
-      launchedEvents,
-    );
-    const launchedWeapons = launchedSession.getUnitWeapons(PLAYER_INSTANCE_ID);
-    expect(launchedWeapons.length).toBeGreaterThan(0);
+      const launchedSession = await rebuildSessionFromEvents(
+        MATCH_ID,
+        launchedEvents,
+      );
+      const launchedWeapons =
+        launchedSession.getUnitWeapons(PLAYER_INSTANCE_ID);
+      expect(launchedWeapons.length).toBeGreaterThan(0);
 
-    const eventIds = launchedEvents.map((event) => event.id);
-    const eventSequences = launchedEvents.map((event) => event.sequence);
+      const eventIds = launchedEvents.map((event) => event.id);
+      const eventSequences = launchedEvents.map((event) => event.sequence);
 
-    const mutated = getUnitRepository().update(unitRef, {
-      data: libraryPayload(10),
-      notes: 'library mutation after launch',
-    });
-    expect(mutated.success).toBe(true);
-    const changed = readServerCustomCombatDefinition(unitRef);
-    if (changed?.unitType !== 'BattleMech')
-      throw new Error('Expected Mech construction');
-    expect(changed.armor.allocation.LEFT_ARM).toBe(10);
+      const mutated = getUnitRepository().update(unitRef, {
+        data: libraryPayload(10),
+        notes: 'library mutation after launch',
+      });
+      expect(mutated.success).toBe(true);
+      const changed = readServerCustomCombatDefinition(unitRef);
+      if (changed?.unitType !== 'BattleMech')
+        throw new Error('Expected Mech construction');
+      expect(changed.armor.allocation.LEFT_ARM).toBe(10);
 
-    store.close();
-    store = new DurableMatchStore({ path: matchPath });
+      store.close();
+      store = new DurableMatchStore({ path: matchPath });
 
-    const recovered = await recoverActiveMatches(store);
-    expect(recovered.failed).toEqual([]);
-    const host = recovered.hosts.get(MATCH_ID);
-    expect(host).toBeDefined();
+      const recovered = await recoverActiveMatches(store);
+      expect(recovered.failed).toEqual([]);
+      const host = recovered.hosts.get(MATCH_ID);
+      expect(host).toBeDefined();
 
-    const recoveredSession = host!.getSessionForTests();
-    const recoveredPlayer = recoveredSession.units.find(
-      (unit) => unit.id === PLAYER_INSTANCE_ID,
-    );
-    if (recoveredPlayer?.customUnitDefinition?.unitType !== 'BattleMech')
-      throw new Error('Expected recorded Mech construction');
-    expect(
-      recoveredPlayer?.customUnitDefinition?.armor.allocation.LEFT_ARM,
-    ).toBe(30);
-    expect(recoveredPlayer?.armorByLocation?.left_arm).toBe(30);
-    expect(recoveredSession.events.map((event) => event.id)).toEqual(eventIds);
-    expect(recoveredSession.events.map((event) => event.sequence)).toEqual(
-      eventSequences,
-    );
+      const recoveredSession = host!.getSessionForTests();
+      const recoveredPlayer = recoveredSession.units.find(
+        (unit) => unit.id === PLAYER_INSTANCE_ID,
+      );
+      if (recoveredPlayer?.customUnitDefinition?.unitType !== 'BattleMech')
+        throw new Error('Expected recorded Mech construction');
+      expect(
+        recoveredPlayer?.customUnitDefinition?.armor.allocation.LEFT_ARM,
+      ).toBe(30);
+      expect(recoveredPlayer?.armorByLocation?.left_arm).toBe(30);
+      expect(recoveredSession.events.map((event) => event.id)).toEqual(
+        eventIds,
+      );
+      expect(recoveredSession.events.map((event) => event.sequence)).toEqual(
+        eventSequences,
+      );
 
-    const deleted = getUnitRepository().delete(unitRef);
-    expect(deleted.success).toBe(true);
-    expect(readServerCustomCombatDefinition(unitRef)).toBeNull();
+      const deleted = getUnitRepository().delete(unitRef);
+      expect(deleted.success).toBe(true);
+      expect(readServerCustomCombatDefinition(unitRef)).toBeNull();
 
-    store.close();
-    store = new DurableMatchStore({ path: matchPath });
-    const recoveredAfterDelete = await recoverActiveMatches(store);
-    expect(recoveredAfterDelete.failed).toEqual([]);
-    expect(
-      recoveredAfterDelete.hosts
-        .get(MATCH_ID)
-        ?.getSessionForTests()
-        .events.map((event) => event.id),
-    ).toEqual(eventIds);
+      store.close();
+      store = new DurableMatchStore({ path: matchPath });
+      const recoveredAfterDelete = await recoverActiveMatches(store);
+      expect(recoveredAfterDelete.failed).toEqual([]);
+      expect(
+        recoveredAfterDelete.hosts
+          .get(MATCH_ID)
+          ?.getSessionForTests()
+          .events.map((event) => event.id),
+      ).toEqual(eventIds);
 
-    const rebuilt = await rebuildSessionFromEvents(
-      MATCH_ID,
-      await store.getEvents(MATCH_ID, 0),
-    );
-    const rebuiltPlayer = rebuilt
-      .getSession()
-      .units.find((unit) => unit.id === PLAYER_INSTANCE_ID);
-    if (rebuiltPlayer?.customUnitDefinition?.unitType !== 'BattleMech')
-      throw new Error('Expected recorded Mech construction');
-    expect(rebuiltPlayer?.customUnitDefinition?.armor.allocation.LEFT_ARM).toBe(
-      30,
-    );
-    expect(rebuilt.getMovementCapability(PLAYER_INSTANCE_ID)?.walkMP).toBe(3);
-    expect(rebuilt.getUnitWeapons(PLAYER_INSTANCE_ID)).toEqual(launchedWeapons);
+      const rebuilt = await rebuildSessionFromEvents(
+        MATCH_ID,
+        await store.getEvents(MATCH_ID, 0),
+      );
+      const rebuiltPlayer = rebuilt
+        .getSession()
+        .units.find((unit) => unit.id === PLAYER_INSTANCE_ID);
+      if (rebuiltPlayer?.customUnitDefinition?.unitType !== 'BattleMech')
+        throw new Error('Expected recorded Mech construction');
+      expect(
+        rebuiltPlayer?.customUnitDefinition?.armor.allocation.LEFT_ARM,
+      ).toBe(30);
+      expect(rebuilt.getMovementCapability(PLAYER_INSTANCE_ID)?.walkMP).toBe(3);
+      expect(rebuilt.getUnitWeapons(PLAYER_INSTANCE_ID)).toEqual(
+        launchedWeapons,
+      );
 
-    await expect(
-      buildMatchHostBootstrapFromMeta(matchMeta(unitRef)),
-    ).rejects.toThrow(/unknown unitRef|missing|invalid|unsupported/i);
-  });
+      await expect(
+        buildMatchHostBootstrapFromMeta(matchMeta(unitRef)),
+      ).rejects.toThrow(/unknown unitRef|missing|invalid|unsupported/i);
+    },
+  );
 
   it('refuses recovery of a present invalid recorded snapshot', async () => {
     const unitRef = persistCustomUnit(34);

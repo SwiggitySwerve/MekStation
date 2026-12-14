@@ -1,3 +1,4 @@
+/** @spec openspec/specs/multiplayer-server/spec.md */
 import {
   describe,
   expect,
@@ -297,6 +298,36 @@ function asViewerRows(events: readonly IGameEvent[]): readonly IGameEvent[] {
   });
 }
 
+/**
+ * The guest's own local match log, apart from the `matchLogStorage`
+ * singleton. A guest keeps this log in its own browser. Here the server
+ * host shares the guest's process, and jsdom gives the host session a
+ * `window`, so the host's browser-journal writes also reach the singleton
+ * under the same match ID. A real server has no `window` and writes none.
+ */
+function makeGuestLocalLog(): {
+  appendEvent: AppendMatchEvent;
+  getEventsForMatch: GetEventsForMatch;
+} {
+  const logs = new Map<string, IGameEvent[]>();
+  return {
+    async appendEvent(matchId, event) {
+      const events = logs.get(matchId) ?? [];
+      events.push(event);
+      logs.set(matchId, events);
+      return {
+        matchId,
+        sequence: event.sequence,
+        event,
+        savedAt: '2026-04-30T00:00:00.000Z',
+      };
+    },
+    async getEventsForMatch(matchId) {
+      return logs.get(matchId) ?? [];
+    },
+  };
+}
+
 async function advanceHostToEventCount(
   host: ServerMatchHost,
   store: InMemoryMatchStore,
@@ -402,14 +433,13 @@ describe('reconnect persistence integration', () => {
     const hostSock = makeSocket();
     const guestSock = makeSocket();
     const guestStore = { localMatchStatus: 'live' };
+    const guestLog = makeGuestLocalLog();
     host.attachSocket(hostSock, 'pid_host');
     host.attachSocket(guestSock, 'pid_guest');
     const hostEvents = await advanceHostToEventCount(host, store, matchId, 10);
     const localEightEvents = asViewerRows(hostEvents.slice(0, 8));
     await Promise.all(
-      localEightEvents.map((event) =>
-        matchLogStorage.appendEvent(matchId, event),
-      ),
+      localEightEvents.map((event) => guestLog.appendEvent(matchId, event)),
     );
 
     setTimeout(() => {
@@ -422,7 +452,7 @@ describe('reconnect persistence integration', () => {
     await Promise.resolve();
 
     expect(guestStore.localMatchStatus).toBe('hostPending');
-    await expect(matchLogStorage.getEventsForMatch(matchId)).resolves.toEqual(
+    await expect(guestLog.getEventsForMatch(matchId)).resolves.toEqual(
       localEightEvents,
     );
 

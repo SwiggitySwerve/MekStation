@@ -12,6 +12,18 @@ export {
   getExpectedTorsoArmorMax,
   createArmorLocationEntry,
 } from './armorValidationUtils';
+export {
+  validateBattleMechArmorLimits,
+  resolveEffectiveBattleMechArmorType,
+  getBattleMechAvailableArmorPoints,
+} from './mechArmorValidation';
+export type {
+  BattleMechArmorIssue,
+  IBattleMechArmorLocationIssue,
+  IBattleMechArmorOverAllocationIssue,
+  IBattleMechArmorValidationInput,
+  IResolvedBattleMechArmorType,
+} from './mechArmorValidation';
 
 // Slot validation utilities
 export {

@@ -1,11 +1,11 @@
-import type { IUnitContract } from '@/types/contracts';
-import type {
-  IInfantryFieldGun,
-  IPlatoonComposition,
-} from '@/types/unit/InfantryInterfaces';
+import type { InfantryState } from '@/stores/infantryState';
+import type { IPlatoonComposition } from '@/types/unit/InfantryInterfaces';
 import type { IInfantry } from '@/types/unit/PersonnelInterfaces';
 
-import { infantryEditedEquipment } from '@/utils/construction/infantry/infantrySourceMounts';
+import {
+  hasExplicitInfantryCatalogFacts,
+  resolveEffectiveInfantryFacts,
+} from '@/utils/construction/infantry/infantryEffectiveFacts';
 import { totalTroopers } from '@/utils/construction/infantry/platoonComposition';
 
 type InfantryProjectionInput = Pick<
@@ -13,6 +13,7 @@ type InfantryProjectionInput = Pick<
   | 'squadSize'
   | 'numberOfSquads'
   | 'motionType'
+  | 'beastMount'
   | 'primaryWeapon'
   | 'primaryWeaponId'
   | 'secondaryWeapon'
@@ -25,52 +26,110 @@ type InfantryProjectionInput = Pick<
   readonly armorKit: string;
 };
 
-/** Source installations with the editor's field guns, and the list mirroring them. */
-function projectEditedInstallations(
-  source: IUnitContract | undefined,
-  fieldGuns: readonly IInfantryFieldGun[],
-) {
-  const equipment = infantryEditedEquipment(source, fieldGuns);
-  const guns = equipment.filter((mount) => mount.location === 'FIELD_GUNS');
-  return {
-    equipment,
-    fieldGuns: guns.length
-      ? guns.map(({ id, name }) => ({ id, name }))
-      : undefined,
+function projectPlatoon(value: InfantryProjectionInput | InfantryState) {
+  const basePlatoon = {
+    squadSize: value.squadSize,
+    squadCount: value.numberOfSquads,
+    totalTroopers: totalTroopers(value.platoonComposition),
   };
-}
-
-/** Shared infantry fields before UnitContract admission applies schema defaults. */
-export function projectInfantryDefinition(
-  value: InfantryProjectionInput,
-  editor?: {
-    readonly librarySource?: IUnitContract;
-    readonly fieldGuns: readonly IInfantryFieldGun[];
-  },
-): Record<string, unknown> {
-  return {
-    platoon: {
-      squadSize: value.squadSize,
-      squadCount: value.numberOfSquads,
-      totalTroopers: totalTroopers(value.platoonComposition),
-    },
-    motionType: value.motionType.toUpperCase(),
-    motiveType: value.motiveType,
-    primaryWeapon: {
-      id: value.primaryWeaponId ?? value.primaryWeapon,
-      name: value.primaryWeapon,
-    },
-    secondaryWeapon: value.secondaryWeapon
+  const basePrimaryWeapon = {
+    id: value.primaryWeaponId ?? value.primaryWeapon,
+    name: value.primaryWeapon,
+  };
+  const baseSecondaryWeapon =
+    value.secondaryWeapon && value.secondaryWeaponCount > 0
       ? {
           id: value.secondaryWeaponId ?? value.secondaryWeapon,
           name: value.secondaryWeapon,
           count: value.secondaryWeaponCount,
         }
-      : undefined,
+      : undefined;
+
+  return {
+    platoon: basePlatoon,
+    primaryWeapon: basePrimaryWeapon,
+    secondaryWeapon: baseSecondaryWeapon,
+  };
+}
+
+/** Preserve the native declaration when importing an infantry document. */
+export function projectInfantryDefinition(
+  value: InfantryProjectionInput,
+): Record<string, unknown> {
+  return {
+    ...projectPlatoon(value),
+    motionType: value.motionType.toUpperCase(),
+    motiveType: value.motiveType,
+    ...(value.beastMount !== undefined ? { beastMount: value.beastMount } : {}),
     armorKit: value.armorKit,
     damageDivisor: value.damageDivisor,
-    ...(editor && (editor.librarySource || editor.fieldGuns.length)
-      ? projectEditedInstallations(editor.librarySource, editor.fieldGuns)
-      : {}),
+  };
+}
+
+/** The editor's effective motion includes specific declarations such as SCUBA. */
+export function projectInfantryEditorDefinition(
+  editor: InfantryState,
+): Record<string, unknown> {
+  const effective = resolveEffectiveInfantryFacts(editor);
+  if (!effective.motion.ok) {
+    throw new Error(effective.motion.reason);
+  }
+  const hasExplicit = hasExplicitInfantryCatalogFacts(editor);
+  const common = {
+    techBase: effective.techBase,
+    componentTechBases: effective.componentTechBases,
+    ...projectPlatoon(editor),
+    motionType: effective.motion.contractMotionType,
+    motiveType: effective.motion.motiveType,
+    beastMount: effective.motion.beastMount,
+    armorKit: effective.armorKit,
+  };
+
+  if (!hasExplicit) {
+    return {
+      ...common,
+      damageDivisor: editor.damageDivisor,
+      ...(effective.specializations > 0
+        ? { specializations: effective.specializations }
+        : {}),
+      ...(effective.augmentations.length > 0
+        ? { augmentations: [...effective.augmentations] }
+        : {}),
+      ...(effective.armorFlags.length > 0
+        ? { armorFlags: [...effective.armorFlags] }
+        : {}),
+      ...(effective.effectiveArmorFlags.length > 0
+        ? { effectiveArmorFlags: [...effective.effectiveArmorFlags] }
+        : {}),
+      ...(effective.customArmorDamageDivisor !== 1
+        ? { customArmorDamageDivisor: effective.customArmorDamageDivisor }
+        : {}),
+      ...(effective.customArmorName !== undefined
+        ? { customArmorName: effective.customArmorName }
+        : {}),
+      ...(effective.equipment.length > 0
+        ? {
+            equipment: [...effective.equipment],
+            fieldGuns: effective.fieldGuns,
+          }
+        : {}),
+    };
+  }
+
+  return {
+    ...common,
+    damageDivisor: effective.damageDivisor,
+    customArmorDamageDivisor: effective.customArmorDamageDivisor,
+    customArmorName: effective.customArmorName,
+    armorFlags: [...effective.armorFlags],
+    effectiveArmorFlags: [...effective.effectiveArmorFlags],
+    specializations: effective.specializations,
+    augmentations: [...effective.augmentations],
+    prostheticEnhancements: effective.prostheticEnhancements,
+    prostheticEnhancementCounts: effective.prostheticEnhancementCounts,
+    disposableWeapon: effective.disposableWeapon,
+    srmMunition: effective.srmMunition,
+    equipment: [...effective.equipment],
+    fieldGuns: effective.fieldGuns,
   };
 }

@@ -1,43 +1,10 @@
-import type { ICampaign } from '@/types/campaign/Campaign';
-import type {
-  ICombatOutcome,
-  IUnitCombatDelta,
-} from '@/types/combat/CombatOutcome';
 import type { IPilotBattleRecord } from '@/types/pilot';
-import type { IUnitReport } from '@/utils/gameplay/postBattleReport';
 
 import { usePilotStore } from '@/stores/usePilotStore';
 import { markUnsavedPilotAwards } from '@/stores/usePilotStore.api';
-import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
 
-import { playerWon } from './postBattleProcessor.helpers';
-
-/** What one applied campaign battle did for one vault pilot. */
-export function buildBattleRecord(
-  campaign: ICampaign,
-  outcome: ICombatOutcome,
-  delta: IUnitCombatDelta,
-  report: IUnitReport | undefined,
-): IPilotBattleRecord {
-  return {
-    matchId: outcome.matchId,
-    campaignId: campaign.id,
-    contractId: outcome.contractId,
-    scenarioId: outcome.scenarioId,
-    appliedOn: campaign.currentDate.toISOString(),
-    kills: Math.max(0, report?.kills ?? 0),
-    damageDealt: report?.damageDealt ?? 0,
-    damageReceived: report?.damageReceived ?? 0,
-    survived:
-      !delta.pilotState.killed &&
-      delta.pilotState.finalStatus !== PilotFinalStatus.KIA,
-    result: playerWon(outcome)
-      ? 'victory'
-      : outcome.report.winner === 'draw'
-        ? 'draw'
-        : 'defeat',
-  };
-}
+// The record is built by the pure core; this module only commits it.
+export { buildBattleRecord } from './postBattleProcessor.deltas';
 
 /**
  * Append each pilot's record to its vault `battleRecords`, in memory, unless

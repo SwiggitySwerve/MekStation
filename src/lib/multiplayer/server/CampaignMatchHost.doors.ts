@@ -7,6 +7,7 @@
  * does AFTER the lock is already held. Lifting them keeps the host as
  * the acquisition facade and leaves the bodies callable from both the
  * public doors and `runBatchExclusive` without a re-entrant lock.
+ * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
 import type { ICampaignEventStore } from '@/lib/campaign/sync/ICampaignEventStore';
@@ -58,6 +59,7 @@ export interface ICampaignMatchHostLockedContext {
   readonly isOpened: () => boolean;
   readonly isClosed: () => boolean;
   readonly markOpened: () => void;
+  readonly recoverExistingState: () => Promise<void>;
   readonly readState: () => ICampaignAuthoritativeState;
   readonly nextSequence: () => Promise<number>;
   readonly commitEvents: (
@@ -114,11 +116,14 @@ export async function openLocked(
   host: ICampaignMatchHostLockedContext,
 ): Promise<void> {
   if (host.isOpened() || host.isClosed()) return;
+  // A registration snapshot is only a seed for an empty log. Existing
+  // campaigns may have changed since registration, including their rules.
+  if ((await host.nextSequence()) > 0) {
+    await host.recoverExistingState();
+    host.markOpened();
+    return;
+  }
   host.markOpened();
-  // A recovered durable campaign already has its baseline and tail. Do
-  // not append a second genesis snapshot merely because a new host
-  // instance opened around it.
-  if ((await host.nextSequence()) > 0) return;
   const outcome = await host.commitEvents([
     {
       type: 'CampaignSnapshotPublished',

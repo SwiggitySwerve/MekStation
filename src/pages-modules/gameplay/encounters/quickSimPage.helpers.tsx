@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+/** @spec openspec/specs/encounter-system/spec.md */
+import { useEffect, useRef, useState } from 'react';
 
 import type { IBatchResult } from '@/simulation/batchOutcome';
 import type { IQuickResolveBattleConfig } from '@/simulation/QuickResolveService';
@@ -6,37 +7,47 @@ import type { IEncounter } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
 
-import { buildPreparedBattleData } from '@/components/gameplay/pages/preBattleSessionBuilder';
 import { QUICK_RESOLVE_RUN_COUNT_OPTIONS } from '@/components/gameplay/quickResolve/QuickResolveLauncher';
 import { QuickSimResultPanel } from '@/components/gameplay/QuickSimResultPanel';
 import { useToast } from '@/components/shared/Toast';
 import { Button, PageLayout } from '@/components/ui';
 import { logger } from '@/utils/logger';
 
+import {
+  isSameForecastSelection,
+  useEncounterForecast,
+  type EncounterForecastSelection,
+  type IPreparedEncounterForecast,
+} from './encounterForecast';
+import {
+  buildEncounterBreadcrumbs,
+  buildEncounterDetailHref,
+  type EncounterBreadcrumb,
+  type EncounterRouteLinkage,
+} from './encounterRouteIdentity';
+
 export const DEFAULT_RUN_COUNT = 100;
 
-type Breadcrumb = { readonly label: string; readonly href?: string };
 type PreparedQuickSimBattle = {
   readonly battle: IQuickResolveBattleConfig | null;
   readonly isPreparing: boolean;
 };
 
+/**
+ * The Quick Sim trail, leading back to the encounter with the route's
+ * campaign and mission, or to the encounter list without an encounter id.
+ */
 export function buildQuickSimBreadcrumbs(
   encounter: IEncounter | null,
   encounterId: string,
-): Breadcrumb[] {
-  return [
-    { label: 'Home', href: '/' },
-    { label: 'Gameplay', href: '/gameplay' },
-    { label: 'Encounters', href: '/gameplay/encounters' },
-    {
-      label: encounter?.name ?? 'Encounter',
-      href: encounterId
-        ? `/gameplay/encounters/${encounterId}`
-        : '/gameplay/encounters',
-    },
-    { label: 'Quick Sim' },
-  ];
+  linkage: EncounterRouteLinkage = {},
+): EncounterBreadcrumb[] {
+  return buildEncounterBreadcrumbs(encounter?.name ?? 'Encounter', {
+    label: 'Quick Sim',
+    encounterHref: encounterId
+      ? buildEncounterDetailHref(encounterId, linkage)
+      : '/gameplay/encounters',
+  });
 }
 
 export function QuickSimLoadingState(): React.ReactElement {
@@ -267,81 +278,102 @@ export function QuickSimPreDispatch(): React.ReactElement {
   );
 }
 
+/**
+ * Prepares the page's forecast from the same owners as the pre-battle
+ * launch, once the encounter's battle rules are settled. A change to
+ * anything the forecast was built from prepares it again; a refusal is
+ * reported once per selection and leaves no battle to run.
+ */
 export function usePreparedQuickSimBattle({
-  battle,
+  encounter,
   isInitialized,
   opponentForce,
   pilots,
   playerForce,
+  routeCampaignId,
+  routeMissionId,
   showToast,
 }: {
-  readonly battle: IQuickResolveBattleConfig | null;
+  /**
+   * Kept for compatibility and ignored: the page never runs a battle that
+   * was not prepared from this encounter.
+   */
+  readonly battle?: IQuickResolveBattleConfig | null;
+  /** Required for a forecast; without it the page has nothing to run. */
+  readonly encounter?: IEncounter | null;
   readonly isInitialized: boolean;
   readonly opponentForce: IForce | undefined;
   readonly pilots: readonly IPilot[];
   readonly playerForce: IForce | undefined;
+  readonly routeCampaignId?: string | null;
+  readonly routeMissionId?: string | null;
   readonly showToast: ReturnType<typeof useToast>['showToast'];
 }): PreparedQuickSimBattle {
-  const [preparedBattle, setPreparedBattle] =
-    useState<IQuickResolveBattleConfig | null>(battle);
+  const [prepared, setPrepared] = useState<IPreparedEncounterForecast | null>(
+    null,
+  );
   const [isPreparing, setIsPreparing] = useState(false);
+  const attempted = useRef<EncounterForecastSelection | null>(null);
+  const { selection, prepare, settled } = useEncounterForecast({
+    encounter,
+    playerForce,
+    opponentForce,
+    pilots,
+    routeCampaignId,
+    routeMissionId,
+  });
+  const isCurrent =
+    prepared !== null && isSameForecastSelection(prepared.selection, selection);
 
   useEffect(() => {
-    if (!isInitialized || preparedBattle || !playerForce || !opponentForce) {
-      return;
-    }
-
+    if (!isInitialized || !settled || !encounter) return;
+    if (!playerForce || !opponentForce) return;
+    if (isSameForecastSelection(attempted.current, selection)) return;
+    attempted.current = selection;
     let cancelled = false;
+    let done = false;
+    setPrepared(null);
     setIsPreparing(true);
-    void (async () => {
-      try {
-        const prepared = await buildPreparedBattleData({
-          playerForce,
-          opponentForce,
-          pilots,
-        });
-        if (cancelled) return;
-        if (
-          prepared.playerAdapted.length === 0 ||
-          prepared.opponentAdapted.length === 0
-        ) {
+    void prepare()
+      .then(
+        (next) => {
+          if (!cancelled) setPrepared(next);
+        },
+        (err: unknown) => {
+          if (cancelled) return;
+          logger.error('Quick Sim setup failed:', err);
           showToast({
-            message: 'Failed to load unit data for one or both forces',
+            message:
+              err instanceof Error
+                ? err.message
+                : 'Failed to prepare Quick Sim',
             variant: 'error',
           });
-          return;
-        }
-        setPreparedBattle({
-          playerUnits: prepared.playerAdapted,
-          opponentUnits: prepared.opponentAdapted,
-          gameUnits: prepared.gameUnits,
-        });
-      } catch (err) {
-        if (cancelled) return;
-        logger.error('Quick Sim setup failed:', err);
-        showToast({
-          message:
-            err instanceof Error ? err.message : 'Failed to prepare Quick Sim',
-          variant: 'error',
-        });
-      } finally {
+        },
+      )
+      .finally(() => {
+        done = true;
         if (!cancelled) setIsPreparing(false);
-      }
-    })();
+      });
 
     return () => {
       cancelled = true;
+      if (done) return;
+      attempted.current = null;
+      setIsPreparing(false);
     };
   }, [
+    encounter,
     isInitialized,
     opponentForce,
-    pilots,
     playerForce,
-    preparedBattle,
+    prepare,
+    selection,
+    settled,
     showToast,
   ]);
 
-  return { battle: preparedBattle, isPreparing };
+  return { battle: isCurrent ? prepared.battle : null, isPreparing };
 }
 
 export function useQuickSimCancellationTracking({

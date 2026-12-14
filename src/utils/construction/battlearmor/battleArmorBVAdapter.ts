@@ -23,7 +23,6 @@ import {
   BAWeightClass,
 } from '@/types/unit/BattleArmorInterfaces';
 import {
-  BattleArmorWeightClass,
   ManipulatorType,
   type IBattleArmorMountedEquipment,
   type IBattleArmor,
@@ -34,33 +33,14 @@ import {
   type IBABreakdown,
   type IBattleArmorBVInput,
 } from './battleArmorBV';
+import { assertValidBattleArmorBVInputs } from './battleArmorBVInputGuard';
 import { canMakeBAAntiMekAttacks, projectBAMounts } from './battleArmorMounts';
 import { battleArmorBVMovement } from './movement';
+import { toBAWeightClass } from './weightClass';
 
 // -----------------------------------------------------------------------------
 // Enum mapping: personnel-facing -> construction-facing
 // -----------------------------------------------------------------------------
-
-/**
- * Map personnel `BattleArmorWeightClass` onto the construction `BAWeightClass`.
- * The values are identical strings; this function narrows the type cleanly.
- */
-function toBAWeightClass(wc: BattleArmorWeightClass): BAWeightClass {
-  switch (wc) {
-    case BattleArmorWeightClass.PA_L:
-      return BAWeightClass.PA_L;
-    case BattleArmorWeightClass.LIGHT:
-      return BAWeightClass.LIGHT;
-    case BattleArmorWeightClass.MEDIUM:
-      return BAWeightClass.MEDIUM;
-    case BattleArmorWeightClass.HEAVY:
-      return BAWeightClass.HEAVY;
-    case BattleArmorWeightClass.ASSAULT:
-      return BAWeightClass.ASSAULT;
-    default:
-      return BAWeightClass.LIGHT;
-  }
-}
 
 /** Preserve claw adaptation identity; only vibro/magnetic claws add anti-Mek BV. */
 function toBAManipulator(m: ManipulatorType): BAManipulator {
@@ -118,6 +98,9 @@ export function buildBattleArmorBVInput(
   > & { equipment: readonly IBattleArmorMountedEquipment[] },
   options: { gunnery?: number; piloting?: number } = {},
 ): IBattleArmorBVInput {
+  const { squadSize, armorPerTrooper, groundMP, jumpMP, umuMP, equipment } =
+    assertValidBattleArmorBVInputs(state);
+
   const {
     weapons,
     ammo,
@@ -130,20 +113,21 @@ export function buildBattleArmorBVInput(
     nativeWeapons,
     nativeWeaponsComplete,
     nativeEquipment,
-  } = partitionBAEquipment(state.equipment, state.squadSize);
+  } = partitionBAEquipment(equipment, squadSize);
 
+  const weightClass = toBAWeightClass(state.weightClass) ?? BAWeightClass.LIGHT;
   return {
-    weightClass: toBAWeightClass(state.weightClass),
-    squadSize: state.squadSize,
+    weightClass,
+    squadSize,
     ...battleArmorBVMovement({
-      groundMP: state.groundMP,
-      jumpMP: state.jumpMP,
-      umuMP: state.umuMP,
+      groundMP,
+      jumpMP,
+      umuMP,
       umuMotion: state.motionType === SquadMotionType.UMU,
-      weightClass: toBAWeightClass(state.weightClass),
-      equipment: state.equipment.map((m) => m.equipmentId.split(':')[0]),
+      weightClass,
+      equipment: equipment.map((m) => m.equipmentId.split(':')[0]),
     }),
-    armorPointsPerTrooper: state.armorPerTrooper,
+    armorPointsPerTrooper: armorPerTrooper,
     armorType: state.baArmorType ?? BAArmorType.STANDARD,
     manipulators: {
       left: toBAManipulator(state.leftManipulator),
@@ -162,10 +146,12 @@ export function buildBattleArmorBVInput(
     nativeEquipment,
     canAntiMek: canMakeBAAntiMekAttacks({
       ...state,
+      equipment,
       baWeightClass: state.weightClass,
     }),
-    hasCamoSystem: state.equipment.some(
-      (mount) => mount.name.split(':')[0] === 'Camo System',
+    hasCamoSystem: equipment.some(
+      (mount) =>
+        (mount.name ?? mount.equipmentId).split(':')[0] === 'Camo System',
     ),
     gunnery: options.gunnery,
     piloting: options.piloting,
@@ -194,7 +180,13 @@ export function buildBattleArmorBVInputFromUnit(
     {
       ...unit,
       weightClass: unit.baWeightClass,
-      groundMP: unit.movement.groundMP,
+      groundMP: unit.movement?.groundMP as number,
+      jumpMP: (unit.jumpMP !== undefined
+        ? unit.jumpMP
+        : unit.movement?.jumpMP) as number,
+      umuMP: (unit.umuMP !== undefined
+        ? unit.umuMP
+        : unit.movement?.umuMP) as number,
       baArmorType: BLK_BA_ARMOR[unit.armorType] ?? BAArmorType.STANDARD,
     },
     options,

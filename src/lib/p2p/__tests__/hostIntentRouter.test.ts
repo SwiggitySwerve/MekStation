@@ -19,10 +19,11 @@ import {
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 import {
+  advancePhase,
   appendEvent,
   createGameSession,
+  rollInitiative,
   startGame,
-  advancePhase,
 } from '@/utils/gameplay/gameSessionCore';
 import { resolveHeatPhase } from '@/utils/gameplay/gameSessionHeat';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
@@ -90,15 +91,9 @@ function fixtureSession(): IGameSession {
       },
     },
   );
-  const started = startGame(session, GameSide.Player);
-  return {
-    ...started,
-    currentState: {
-      ...started.currentState,
-      phase: GamePhase.Movement,
-      status: GameStatus.Active,
-    },
-  };
+  let started = startGame(session, GameSide.Player);
+  started = rollInitiative(started, GameSide.Player, () => 6);
+  return advancePhase(started);
 }
 
 function makeAdapter(initial: IGameSession): {

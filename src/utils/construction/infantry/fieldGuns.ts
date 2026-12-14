@@ -16,6 +16,29 @@ import {
   IInfantryFieldGun,
 } from '@/types/unit/InfantryInterfaces';
 
+import {
+  isNativeMegaMekWeaponMount,
+  isVariableCatalogWeight,
+} from '../catalogWeight';
+import { getEquipmentEntry } from '../equipmentBVResolver';
+
+export interface IFieldGunMountRef {
+  readonly id?: string;
+  readonly name?: string;
+}
+
+const stripMountShots = (raw: string): string =>
+  raw.replace(/:Shots\d+#/i, '').trim();
+
+function lookupMountedEquipmentEntry(mount: IFieldGunMountRef) {
+  const cleanName = mount.name ? stripMountShots(mount.name) : undefined;
+  const cleanId = mount.id ? stripMountShots(mount.id) : undefined;
+  return (
+    (cleanName ? getEquipmentEntry(cleanName) : undefined) ??
+    (cleanId ? getEquipmentEntry(cleanId) : undefined)
+  );
+}
+
 // ============================================================================
 // Approved field gun catalog
 // ============================================================================
@@ -130,6 +153,96 @@ export function findFieldGunById(
   id: string,
 ): IFieldGunCatalogEntry | undefined {
   return FIELD_GUN_CATALOG.find((g) => g.id === id);
+}
+
+/**
+ * Resolve a mounted `FIELD_GUNS` row against the 13-entry approved editor
+ * catalog (`FIELD_GUN_CATALOG`).
+ */
+export function findFieldGunCatalogEntry(
+  mount: IFieldGunMountRef,
+): IFieldGunCatalogEntry | undefined {
+  const item = lookupMountedEquipmentEntry(mount);
+  if (item?.shotsPerTon !== undefined) return undefined;
+  return FIELD_GUN_CATALOG.find(
+    (g) =>
+      (mount.name !== undefined && g.name === mount.name) ||
+      (mount.id !== undefined && g.id === mount.id) ||
+      (item !== undefined && getEquipmentEntry(g.name)?.id === item.id),
+  );
+}
+
+/**
+ * Single-owner field-weapon identity and crew resolution for a mounted
+ * `FIELD_GUNS` equipment row (approved editor catalog guns plus native
+ * MegaMek field guns and field artillery).
+ *
+ * Returns `undefined` for ammunition, non-weapon equipment, or unresolved rows
+ * so callers preserve them untouched and fail closed on unknown items.
+ *
+ * Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
+ * - `BLKInfantryFile.java:229` (`loadEquipment(..., LOC_FIELD_GUNS)`)
+ * - `ConvInfantry.java:2066-2068` (`isFieldWeapon`: `WeaponType` at `LOC_FIELD_GUNS`)
+ * - `TestInfantry.java:276-299,361-363` (`fieldGunCrewRequirement = Math.max(2, ceil(tonnage))`)
+ */
+export function resolveMountedFieldGunEntry(
+  mount: IFieldGunMountRef,
+): IFieldGunCatalogEntry | undefined {
+  const catalogEntry = findFieldGunCatalogEntry(mount);
+  if (catalogEntry) return catalogEntry;
+
+  const item = lookupMountedEquipmentEntry(mount);
+  if (
+    !item ||
+    item.shotsPerTon !== undefined ||
+    !isNativeMegaMekWeaponMount(item) ||
+    item.weight === undefined ||
+    !Number.isFinite(item.weight) ||
+    item.weight < 0 ||
+    isVariableCatalogWeight(item)
+  ) {
+    return undefined;
+  }
+
+  const rawName = mount.name?.trim();
+  const displayName =
+    rawName ||
+    (getEquipmentEntry(item.name)?.id === item.id
+      ? item.name
+      : (mount.id?.trim() ?? item.id));
+
+  return {
+    id: item.id,
+    name: displayName,
+    tonnage: item.weight,
+    crewRequired: Math.max(2, Math.ceil(item.weight)),
+    defaultAmmoRounds: 0,
+  };
+}
+
+/**
+ * Canonical field-weapon identity key for a mounted `FIELD_GUNS` row or
+ * editor assignment. Single owner shared by installation projection,
+ * `infantryEditedEquipment`, and legacy identity reattachment.
+ */
+export function resolveFieldGunIdentity(
+  mount: IFieldGunMountRef,
+): string | undefined {
+  return resolveMountedFieldGunEntry(mount)?.id;
+}
+
+/**
+ * Resolve the canonical identity key for a field-gun assignment input,
+ * falling back to its literal `weaponId` when outside resolved equipment.
+ */
+export function resolveFieldGunAssignmentIdentity(gun: {
+  readonly weaponId: string;
+  readonly name?: string;
+}): string {
+  return (
+    resolveFieldGunIdentity({ id: gun.weaponId, name: gun.name }) ??
+    gun.weaponId
+  );
 }
 
 /**

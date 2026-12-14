@@ -9,6 +9,7 @@
  *
  * Every helper is a pure function of its arguments — no class state is
  * touched. Behaviour is preserved exactly.
+ * @spec openspec/specs/game-engine-orchestration/spec.md
  */
 
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
@@ -17,27 +18,22 @@ import type {
   IHexGrid,
 } from '@/types/gameplay/HexGridInterfaces';
 import type { IPhysicalAttackContext } from '@/utils/gameplay/gameSession';
+import type { IWeaponLocationSource } from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 
 import {
-  roll2d6 as roll2d6FromD6,
+  diceRollerFromD6,
   type D6Roller,
   type DiceRoller,
 } from '@/utils/gameplay/diceTypes';
 import { getGridTerrainHeatEffect } from '@/utils/gameplay/heat';
 import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 
+import { buildEnginePhysicalContext } from './InteractiveSession.physicalAttackContext';
+
 /**
  * Resolver-shaped `D6Roller`. Returns `undefined` when no roller was
- * injected so the resolver's own `defaultD6Roller` (`Math.random`)
- * remains in effect — which since `add-sp-combat-determinism` (ladder
- * W1) only happens for roller-less DIRECT constructions (legacy
- * MP-recovered sessions, hand-built test sessions). Every engine
- * path injects: `GameEngine.createInteractiveSession` always passes
- * `new SeededD6Roller(this.seed).asD6Roller()`, and `fromSessionAsync`
- * re-seeds from `config.seed` when present. Do NOT read this fallback
- * as "SP dice are expected to be nondeterministic" — a resolver
- * reaching `Math.random` from an engine-created session is a bug the
- * same-seed determinism proofs exist to catch.
+ * injected in a direct construction or legacy projection. Current
+ * projections without a dice owner have a throwing callback.
  *
  * Per `add-authoritative-roll-arbitration` (Wave 3a): `ServerMatchHost`
  * always injects a server-authoritative `D6Roller` (crypto-backed in
@@ -64,7 +60,7 @@ export function diceRollerForResolvers(
   d6Roller: D6Roller | undefined,
 ): DiceRoller | undefined {
   if (!d6Roller) return undefined;
-  return () => roll2d6FromD6(d6Roller);
+  return diceRollerFromD6(d6Roller);
 }
 
 export class SessionHasNoDiceRollerError extends Error {
@@ -76,8 +72,8 @@ export class SessionHasNoDiceRollerError extends Error {
   }
 }
 
-/** The End-phase PSR roller for a session that was given none. */
-export const missingDiceRoller: DiceRoller = () => {
+/** Reject both single-die and paired rolls before consuming any draws. */
+export const missingDiceRoller = (): never => {
   throw new SessionHasNoDiceRollerError();
 };
 
@@ -89,25 +85,23 @@ export const missingDiceRoller: DiceRoller = () => {
  */
 export function physicalContextByUnit(
   session: IGameSession,
-  tonnageByUnit: Map<string, number>,
+  tonnageByUnit: ReadonlyMap<string, number> | undefined,
   pilotingByUnit: Map<string, number>,
   grid?: IHexGrid,
+  weaponsByUnit?: ReadonlyMap<string, readonly IWeaponLocationSource[]>,
 ): Map<string, IPhysicalAttackContext> {
   const map = new Map<string, IPhysicalAttackContext>();
   for (const [unitId, unit] of Object.entries(session.currentState.units)) {
-    map.set(unitId, {
-      attackerTonnage: tonnageByUnit.get(unitId) ?? 65,
-      pilotingSkill: pilotingByUnit.get(unitId) ?? 5,
-      hasTSM: unit.hasTSM ?? false,
-      isUnderwater:
-        grid !== undefined
-          ? waterDepthAtPosition(grid, unit.position) > 0
-          : false,
-      hexesMoved: unit.hexesMovedThisTurn,
-      targetMovementComplete: true,
-      pilotAbilities: unit.abilities,
-      unitQuirks: unit.unitQuirks,
-    });
+    map.set(
+      unitId,
+      buildEnginePhysicalContext({
+        unit,
+        attackerTonnage: tonnageByUnit?.get(unitId),
+        weapons: weaponsByUnit?.get(unitId),
+        pilotingSkill: pilotingByUnit.get(unitId),
+        grid,
+      }),
+    );
   }
   return map;
 }

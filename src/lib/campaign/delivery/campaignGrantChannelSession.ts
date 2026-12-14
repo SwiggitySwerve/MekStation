@@ -6,7 +6,8 @@
  * fan-out is a wakeup after durable append; the host event is never
  * forwarded. An out-of-scope wakeup sends nothing. Time is injected.
  *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D5, D7)
+ * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md (D5, D7)
+ * @spec openspec/specs/campaign-replication/spec.md
  */
 
 import type { IVerifiedPrincipal } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
@@ -14,12 +15,14 @@ import type {
   IDeliveryCursor,
   IDeliveryEpochBaseline,
 } from '@/lib/multiplayer/server/delivery/IDeliveryEpochStore';
+import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 import type { IErrorCode, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import type {
   CampaignGrantNullCursorBackfill,
   CampaignGrantProjectionPosition,
   ICampaignGrantDeliveryItem,
+  IProjectCampaignStreamPage,
 } from './campaignDeliveryTypes';
 import type { IScopedCampaignSnapshot } from './campaignGrantSnapshotTypes';
 import type { IProjectCampaignStreamDeps } from './projectCampaignStreamForGrant';
@@ -60,6 +63,19 @@ export interface ICampaignGrantChannelSessionDeps {
    * silently replace the full-stream join proven by task 3.3.
    */
   readonly nullCursorBackfill: CampaignGrantNullCursorBackfill;
+  /**
+   * Server-side only, never sent: the public committed rules each projected
+   * page carried (`page.houseRules`) at the cursor the page leaves. Called
+   * for a quiet page too, because a withheld rules commit delivers no item.
+   */
+  readonly onCommittedRules?: (rules: ICampaignGrantCommittedRules) => void;
+}
+
+/** A page's public committed rules at the delivery cursor it leaves. */
+export interface ICampaignGrantCommittedRules {
+  readonly deliveryEpochId: string;
+  readonly afterSequence: number;
+  readonly houseRules: CampaignHouseRules | undefined;
 }
 
 /**
@@ -275,7 +291,22 @@ class CampaignGrantChannelSession {
     if (built.tail.length > 0) {
       this.advanceCursor(built.page.deliveryEpochId, built.tail);
     }
+    this.reportCommittedRules(built.page);
     return 'page';
+  }
+
+  /**
+   * Hands the page's public committed rules, at the cursor it leaves, to
+   * the server-side observer. Nothing here reaches the socket.
+   */
+  private reportCommittedRules(page: IProjectCampaignStreamPage): void {
+    const observe = this.deps.onCommittedRules;
+    if (observe === undefined || this.cursor === null) return;
+    observe({
+      deliveryEpochId: this.cursor.deliveryEpochId,
+      afterSequence: this.cursor.afterSequence,
+      houseRules: page.houseRules,
+    });
   }
 
   /**
@@ -339,6 +370,7 @@ class CampaignGrantChannelSession {
       );
       this.sentJoinDelivery = true;
     }
+    this.reportCommittedRules(projected);
     return 'page';
   }
 

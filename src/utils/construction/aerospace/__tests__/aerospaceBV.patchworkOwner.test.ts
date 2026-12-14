@@ -18,6 +18,7 @@ import { serializeAerospaceArmorIdentity } from '@/types/unit/AerospaceSerializa
 import { getArmorBVMultiplier } from '@/types/validation/BattleValue';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { getNativeArmorBVMultiplier } from '@/utils/construction/battleValueDefensive';
+import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { resolveAerospaceContractArc } from '@/utils/construction/contractBVUnitAdapter';
 import { projectAerospaceBVArmor } from '@/utils/construction/contractBVUnitAdapter';
 
@@ -148,7 +149,7 @@ it('preserves normalized spellings and unknown numeric fallback', () => {
   expect(getNativeArmorBVMultiplier('ANTI_PENETRATIVE_ABLATION')).toBe(1.2);
   expect(getNativeArmorBVMultiplier(-1)).toBe(1);
 });
-it('retains native patchwork codes separately from the existing allocated points', () => {
+function nanookDefinition() {
   const source = UnitContract.parse(
     JSON.parse(
       fs.readFileSync(
@@ -159,10 +160,40 @@ it('retains native patchwork codes separately from the existing allocated points
   );
   if (!isDefinitionForFamily('aerospace', source))
     throw Error('Expected aircraft');
+  return source;
+}
+
+it('retains native patchwork codes separately from the existing allocated points', () => {
+  const source = nanookDefinition();
   const state = mapAerospaceDefinitionToState(source);
   expect(state.armorTypeByArc).toEqual(source.armor?.typeByArc);
   expect(state.armorAllocation.Nose).toBe(32);
+  // MegaMek 48fcb2f64 BLKAeroSpaceFighterFile.java:161-163,191,
+  // EquipmentType.java:84. The blank fuselage retains T_ARMOR_UNKNOWN.
+  expect(source.armor?.typeByArc?.FUSELAGE).toBe(-1);
+  expect(calculateUnitBV(source)).toBe(1571);
+  expect(calculateUnitBV(aerospaceBVUnitFromState(state))).toBe(1571);
 });
+
+it.each([
+  ['NOSE', -1, 32],
+  ['FUSELAGE', -2, 0],
+  ['FUSELAGE', -1, 1],
+] as const)(
+  'rejects invalid %s type %i on an arc with %i points',
+  (arc, code, points) => {
+    const source = aerospaceBVUnitFromState(
+      mapAerospaceDefinitionToState(nanookDefinition()),
+    );
+    expect(() =>
+      calculateUnitBV({
+        ...source,
+        armorByArc: { ...source.armorByArc, [arc]: points },
+        armorTypeByArc: { ...source.armorTypeByArc, [arc]: code },
+      }),
+    ).toThrow(new RegExp('armorTypeByArc.' + arc));
+  },
+);
 it('serializes source codes with PATCHWORK identity without copying allocated points', () => {
   const codes = { NOSE: 0, LEFT_WING: 3, RIGHT_WING: 3, AFT: 2 };
   expect(

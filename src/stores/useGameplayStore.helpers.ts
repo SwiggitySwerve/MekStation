@@ -232,6 +232,7 @@ function deriveSelectableWeaponTargetIds(
       .map(([unitId]) => unitId);
   }
 
+  const config = storeState.session?.config;
   return deriveValidWeaponTargetIds({
     currentState,
     selectedUnitId,
@@ -240,7 +241,9 @@ function deriveSelectableWeaponTargetIds(
       storeState.session,
       selectedUnitId,
     ),
-    mapRadius: storeState.session?.config.mapRadius ?? grid.config.radius,
+    mapRadius: config?.mapRadius ?? grid.config.radius,
+    optionalRules: config?.optionalRules,
+    environmentalConditions: config?.environmentalConditions,
     grid,
     unitWeapons: storeState.unitWeapons,
   });

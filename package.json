@@ -14,6 +14,7 @@
     "build": "npm run sync:mm-data-config && node scripts/next/set-aside-previous-build.mjs && node scripts/next/run-next.mjs build --turbopack && node scripts/hydrate-next-standalone-multiplayer-server.mjs",
     "build:analyze": "npm run sync:mm-data-config && ANALYZE=true next build --webpack",
     "start": "node .next/standalone/server.js",
+    "cutover:rehearse": "node --import tsx scripts/phase5/rehearse.ts",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "lint:units": "node scripts/qc/lint-units.mjs",

@@ -1,3 +1,4 @@
+/** @spec openspec/specs/e2e-testing/spec.md */
 import { spawnSync } from 'child_process';
 import path from 'path';
 
@@ -103,6 +104,7 @@ describe('production builder alias parity', () => {
             browser: browser.resolve.alias,
             server: server.resolve.alias,
             output: config.output,
+            devIndicators: config.devIndicators,
             tracingRoot: config.outputFileTracingRoot,
             skipTypes: config.typescript.ignoreBuildErrors,
             webpackSideEffects: browser.optimization.sideEffects,
@@ -130,6 +132,7 @@ describe('production builder alias parity', () => {
         browser: Record<string, string>;
         server: Record<string, string>;
         output: string;
+        devIndicators?: false;
         tracingRoot: string;
         skipTypes: boolean;
         webpackSideEffects?: boolean;
@@ -164,6 +167,9 @@ describe('production builder alias parity', () => {
       expect(config.tracingRoot).toBe(repoRoot);
       expect(config.skipTypes).toBe(true);
       const production = phase === 'phase-production-build';
+      expect(config.devIndicators).toBe(
+        !production && e2e === 'true' ? false : undefined,
+      );
       expect(config.webpackSideEffects).toBe(production ? false : undefined);
       expect(config.equipmentRules).toEqual(
         production

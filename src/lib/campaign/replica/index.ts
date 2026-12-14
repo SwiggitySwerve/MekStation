@@ -3,6 +3,7 @@
  *
  * STRUCTURAL LAW: this facade writes only campaign-replica streams.
  * Source campaign appends and grant-store mutation live elsewhere.
+ * @spec openspec/specs/campaign-replication/spec.md
  */
 
 export { SQLiteCampaignReplicaStore } from './SQLiteCampaignReplicaStore';
@@ -16,9 +17,12 @@ export type {
   CampaignReplicaChainVerifyResult,
   CampaignReplicaClock,
   CampaignReplicaConnectionStatus,
+  CampaignReplicaFold,
   CampaignReplicaIngestFault,
   CampaignReplicaIngestResult,
   CampaignReplicaMutationResult,
+  CampaignReplicaRulesRecordResult,
+  ICampaignReplicaCommittedRules,
   ICampaignReplicaEnvelope,
   ICampaignReplicaMutationIntent,
   ICampaignReplicaReadResult,

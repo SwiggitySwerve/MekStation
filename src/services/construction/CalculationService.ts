@@ -12,9 +12,11 @@ import {
 } from '@/services/core/createSingleton';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
 import { logger } from '@/utils/logger';
+import { assessUnitWeight } from '@/utils/validation/unitWeight';
 
 import {
   calculateEditableComponentWeight,
@@ -106,7 +108,10 @@ export class CalculationService implements ICalculationService {
    * Calculate all totals for a mech
    */
   calculateTotals = (mech: IEditableMech): IMechTotals => {
-    const totalWeight = calculateEditableComponentWeight(mech);
+    const rawTotalWeight = calculateEditableComponentWeight(mech);
+    const weight = assessUnitWeight(rawTotalWeight, mech.tonnage, {
+      unitType: UnitType.BATTLEMECH,
+    });
 
     const armorPoints = calculateTotalArmorPoints(mech);
     const maxArmorPoints = calculateMaxArmorPoints(mech.tonnage);
@@ -115,8 +120,8 @@ export class CalculationService implements ICalculationService {
     const totalSlots = 78;
 
     return {
-      totalWeight,
-      remainingWeight: mech.tonnage - totalWeight,
+      totalWeight: weight.allocated,
+      remainingWeight: weight.remaining,
       maxWeight: mech.tonnage,
       totalArmorPoints: armorPoints,
       maxArmorPoints,

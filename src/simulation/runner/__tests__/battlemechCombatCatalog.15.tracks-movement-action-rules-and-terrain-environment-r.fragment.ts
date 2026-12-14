@@ -1,3 +1,4 @@
+/** @spec openspec/specs/combat-catalog-rules-parity/spec.md */
 import type {
   AmmoCompatibilityGapClass,
   AmmoCompatibilitySupportId,
@@ -242,6 +243,11 @@ it('tracks movement action rules and terrain/environment rule gaps', () => {
       expect.objectContaining({
         citation: expect.stringContaining(
           'restricting follow-up moves after leaving and returning',
+        ),
+      }),
+      expect.objectContaining({
+        citation: expect.stringContaining(
+          'movementStackingDecision sets canLeaveStart false',
         ),
       }),
       expect.objectContaining({

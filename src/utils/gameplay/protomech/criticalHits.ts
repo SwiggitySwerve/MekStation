@@ -1,201 +1,169 @@
 /**
- * ProtoMech Critical Hit Resolution
+ * ProtoMech Critical Hit Rules
  *
- * 2d6 proto critical-hit table + effect application. The proto crit table is
- * simpler than the mech table:
- *   2-7  = no critical
- *   8-9  = random equipment destroyed at the hit location
- *   10-11 = engine hit (1st = -1 MP, 2nd = engine destroyed → proto destroyed)
- *   12   = pilot killed (proto abandoned, counts as destroyed)
+ * Owns the ProtoMech critical-slot layout, the number of criticals a
+ * determination roll produces, and what each system critical does. Citations
+ * are at pinned MegaMek (`goalPins.megamek`
+ * 48fcb2f64a1b3f2d575707ce5653dad64927b587):
  *
- * Crits trigger on TAC rolls (natural 2 on hit location) or on damage that
- * breaks past armor and exposes structure.
- *
- * @spec openspec/changes/add-protomech-combat-behavior/specs/combat-resolution/spec.md
- *   #requirement protomech-critical-hit-table
- * @spec openspec/changes/add-protomech-combat-behavior/tasks.md §5
+ * - Slots: Head 2, Arms 2, Legs 3, Torso 3, Main Gun 0
+ *   (`ProtoMek.java:334-343` `getNumberOfCriticalSlots`). Every slot in a
+ *   location holds the same system (`ProtoMek.java:178-189`), so which slot is
+ *   picked never changes the outcome.
+ * - Determination roll (TW, no TacOps option): 2-7 none, 8-9 one, 10-11 two,
+ *   12 three for a ProtoMech (`TWGameManager.java:23315-23341`). Criticals
+ *   stop once the location has no unhit slot (`TWGameManager.java:23472-23479`).
+ * - Effects (`TWGameManager.java:21128-21154`): the 2nd Head or Arm critical
+ *   destroys that location, the 3rd Leg critical destroys the legs, and the
+ *   3rd Torso critical destroys the ProtoMech. A Head critical is a sensor
+ *   hit (`Compute.java:2519-2526` reads Head criticals as +1 per hit).
+ * - Pilot: a "shaded" critical (`ProtoMek.java:251-258`: 2nd Head/Arm, any
+ *   Torso, 3rd Leg/Main Gun) hits the pilot once, capped by the location's
+ *   `POSSIBLE_PILOT_DAMAGE` (`ProtoMek.java:129`) less damage that location
+ *   already dealt (`TWGameManager.java:21346-21356`).
  */
 
 import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 
-import type { IProtoMechCombatState } from './state';
-
-import { D6Roller, defaultD6Roller, roll2d6 } from '../diceTypes';
-import { ProtoEvent, ProtoEventType } from './events';
-
-// =============================================================================
-// Crit table
-// =============================================================================
-
-/**
- * Kind of proto crit per TW-inspired proto crit table.
- */
-export type ProtoCritKind =
-  | 'none'
-  | 'equipment'
-  | 'engine_hit'
-  | 'pilot_killed';
+/** Critical slots per location (`ProtoMek.java:334-343`). */
+export const PROTO_CRITICAL_SLOTS: Readonly<Record<ProtoLocation, number>> = {
+  [ProtoLocation.HEAD]: 2,
+  [ProtoLocation.TORSO]: 3,
+  [ProtoLocation.LEFT_ARM]: 2,
+  [ProtoLocation.RIGHT_ARM]: 2,
+  [ProtoLocation.LEGS]: 3,
+  [ProtoLocation.MAIN_GUN]: 0,
+  [ProtoLocation.FRONT_LEGS]: 0,
+  [ProtoLocation.REAR_LEGS]: 0,
+};
 
 /**
- * Result of a proto crit-table roll.
+ * Pilot hits a location can cause in total (`ProtoMek.java:129`,
+ * `POSSIBLE_PILOT_DAMAGE`).
  */
-export interface IProtoCritRollResult {
-  readonly dice: readonly [number, number];
-  readonly roll: number;
-  readonly kind: ProtoCritKind;
+export const PROTO_POSSIBLE_PILOT_DAMAGE: Readonly<
+  Record<ProtoLocation, number>
+> = {
+  [ProtoLocation.HEAD]: 1,
+  [ProtoLocation.TORSO]: 3,
+  [ProtoLocation.LEFT_ARM]: 1,
+  [ProtoLocation.RIGHT_ARM]: 1,
+  [ProtoLocation.LEGS]: 1,
+  [ProtoLocation.MAIN_GUN]: 0,
+  [ProtoLocation.FRONT_LEGS]: 0,
+  [ProtoLocation.REAR_LEGS]: 0,
+};
+
+/** System name per location (`ProtoMek.java:131`, `SYSTEM_NAMES`). */
+export const PROTO_SYSTEM_NAME: Readonly<
+  Partial<Record<ProtoLocation, string>>
+> = {
+  [ProtoLocation.HEAD]: 'Head',
+  [ProtoLocation.TORSO]: 'Torso',
+  [ProtoLocation.LEFT_ARM]: 'Arm',
+  [ProtoLocation.RIGHT_ARM]: 'Arm',
+  [ProtoLocation.LEGS]: 'Leg',
+};
+
+/** Number of criticals produced by a 2d6 determination total. */
+export function protoCriticalHitCount(rollTotal: number): number {
+  if (rollTotal <= 7) return 0;
+  if (rollTotal <= 9) return 1;
+  if (rollTotal <= 11) return 2;
+  return 3;
 }
 
-/**
- * Resolve a proto crit from a pre-determined 2d6 result.
- */
-export function protoCritFromRoll(
-  dice: readonly [number, number],
-): IProtoCritRollResult {
-  const [d1, d2] = dice;
-  const roll = d1 + d2;
-
-  let kind: ProtoCritKind;
-  if (roll <= 7) kind = 'none';
-  else if (roll <= 9) kind = 'equipment';
-  else if (roll <= 11) kind = 'engine_hit';
-  else kind = 'pilot_killed';
-
-  return { dice: [d1, d2], roll, kind };
+/** `ProtoMek.shaded`: whether the `numHit`-th critical hurts the pilot. */
+export function isProtoShadedCritical(
+  location: ProtoLocation,
+  numHit: number,
+): boolean {
+  switch (location) {
+    case ProtoLocation.HEAD:
+    case ProtoLocation.LEFT_ARM:
+    case ProtoLocation.RIGHT_ARM:
+      return numHit === 2;
+    case ProtoLocation.TORSO:
+      return numHit > 0;
+    case ProtoLocation.MAIN_GUN:
+    case ProtoLocation.LEGS:
+      return numHit === 3;
+    default:
+      return false;
+  }
 }
 
-/**
- * Roll 2d6 and classify the proto crit.
- */
-export function rollProtoCrit(
-  diceRoller: D6Roller = defaultD6Roller,
-): IProtoCritRollResult {
-  const rolled = roll2d6(diceRoller);
-  return protoCritFromRoll([rolled.dice[0], rolled.dice[1]]);
+/** Critical count at which a location is destroyed (`undefined` = never). */
+function locationDestroyingCritical(
+  location: ProtoLocation,
+): number | undefined {
+  switch (location) {
+    case ProtoLocation.HEAD:
+    case ProtoLocation.LEFT_ARM:
+    case ProtoLocation.RIGHT_ARM:
+      return 2;
+    case ProtoLocation.LEGS:
+      return 3;
+    default:
+      return undefined;
+  }
 }
 
-// =============================================================================
-// Crit trigger predicate
-// =============================================================================
-
-/**
- * True when a hit should trigger a proto crit roll. Per task 5.1:
- *   - TAC (natural 2) always triggers a crit.
- *   - Structure-exposing damage (armor broken) also triggers.
- */
-export function protoCritShouldTrigger(params: {
-  readonly isTAC: boolean;
-  readonly structureExposed: boolean;
-}): boolean {
-  return params.isTAC || params.structureExposed;
-}
-
-// =============================================================================
-// Crit effect application
-// =============================================================================
-
-export interface IProtoCritEffectContext {
-  /** Location the underlying hit struck (for ComponentDestroyed events). */
+/** One applied ProtoMech critical. */
+export interface IProtoCriticalApplied {
   readonly location: ProtoLocation;
+  /** Zero-based slot index of the slot this critical hit. */
+  readonly slotIndex: number;
+  readonly systemName: string;
+  /** Total criticals on the location after this one. */
+  readonly numHit: number;
+  readonly locationDestroyed: boolean;
+  readonly unitDestroyed: boolean;
+  readonly pilotHit: boolean;
 }
 
-export interface IProtoCritEffectResult {
-  readonly state: IProtoMechCombatState;
-  readonly applied: IProtoCritRollResult;
-  readonly events: readonly ProtoEvent[];
-}
-
-/**
- * Apply a rolled proto crit to combat state.
- */
-export function applyProtoCritEffect(
-  state: IProtoMechCombatState,
-  crit: IProtoCritRollResult,
-  ctx: IProtoCritEffectContext,
-): IProtoCritEffectResult {
-  if (state.destroyed) {
-    return { state, applied: crit, events: [] };
-  }
-
-  const events: ProtoEvent[] = [];
-  let next: IProtoMechCombatState = state;
-
-  switch (crit.kind) {
-    case 'none':
-      return { state, applied: crit, events: [] };
-
-    case 'equipment': {
-      // Equipment destroyed at the hit location. The equipment subsystem
-      // picks WHICH item is destroyed — combat state just records the event.
-      events.push({
-        type: ProtoEventType.PROTO_COMPONENT_DESTROYED,
-        unitId: state.unitId,
-        location: ctx.location,
-        component: 'equipment',
-      });
-      break;
-    }
-
-    case 'engine_hit': {
-      const newEngineHits = state.engineHits + 1;
-      const engineDestroyed = newEngineHits >= 2;
-      const newMpPenalty = engineDestroyed
-        ? state.mpPenalty
-        : state.mpPenalty + 1;
-      next = {
-        ...state,
-        engineHits: newEngineHits,
-        mpPenalty: newMpPenalty,
-        destroyed: engineDestroyed ? true : state.destroyed,
-        destructionCause: engineDestroyed
-          ? 'engine_destroyed'
-          : state.destructionCause,
-      };
-      events.push({
-        type: ProtoEventType.PROTO_ENGINE_HIT,
-        unitId: state.unitId,
-        engineHits: newEngineHits,
-        engineDestroyed,
-      });
-      if (engineDestroyed) {
-        events.push({
-          type: ProtoEventType.PROTO_UNIT_DESTROYED,
-          unitId: state.unitId,
-          cause: 'engine_destroyed',
-        });
-      }
-      break;
-    }
-
-    case 'pilot_killed': {
-      next = {
-        ...state,
-        destroyed: true,
-        destructionCause: 'pilot_killed',
-      };
-      events.push({
-        type: ProtoEventType.PROTO_PILOT_KILLED,
-        unitId: state.unitId,
-      });
-      events.push({
-        type: ProtoEventType.PROTO_UNIT_DESTROYED,
-        unitId: state.unitId,
-        cause: 'pilot_killed',
-      });
-      break;
-    }
-  }
-
-  return { state: next, applied: crit, events };
+export interface IProtoCriticalInput {
+  readonly location: ProtoLocation;
+  readonly hits: number;
+  /** Criticals already on the location. */
+  readonly critsHit: number;
+  /** Pilot hits the location has already caused. */
+  readonly pilotDamageTaken: number;
 }
 
 /**
- * Roll + apply a proto crit in one call.
+ * Apply `hits` criticals to one location, stopping when no unhit slot is
+ * left or the ProtoMech is destroyed.
  */
-export function protoMechResolveCriticalHit(
-  state: IProtoMechCombatState,
-  ctx: IProtoCritEffectContext,
-  diceRoller: D6Roller = defaultD6Roller,
-): IProtoCritEffectResult {
-  const rolled = rollProtoCrit(diceRoller);
-  return applyProtoCritEffect(state, rolled, ctx);
+export function applyProtoCriticalHits(
+  input: IProtoCriticalInput,
+): readonly IProtoCriticalApplied[] {
+  const slots = PROTO_CRITICAL_SLOTS[input.location];
+  const systemName = PROTO_SYSTEM_NAME[input.location] ?? input.location;
+  const destroyAt = locationDestroyingCritical(input.location);
+  const applied: IProtoCriticalApplied[] = [];
+  let critsHit = input.critsHit;
+  let pilotTaken = input.pilotDamageTaken;
+
+  for (let i = 0; i < input.hits && critsHit < slots; i += 1) {
+    const slotIndex = critsHit;
+    critsHit += 1;
+    const pilotHit =
+      isProtoShadedCritical(input.location, critsHit) &&
+      PROTO_POSSIBLE_PILOT_DAMAGE[input.location] - pilotTaken > 0;
+    if (pilotHit) pilotTaken += 1;
+    const unitDestroyed =
+      input.location === ProtoLocation.TORSO && critsHit === slots;
+    applied.push({
+      location: input.location,
+      slotIndex,
+      systemName,
+      numHit: critsHit,
+      locationDestroyed: destroyAt !== undefined && critsHit === destroyAt,
+      unitDestroyed,
+      pilotHit,
+    });
+    if (unitDestroyed) break;
+  }
+  return applied;
 }

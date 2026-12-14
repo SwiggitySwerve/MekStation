@@ -388,4 +388,32 @@ describe('EquipmentRow', () => {
     // Compact mode renders the row correctly
     expect(screen.getByTitle('Add Medium Laser')).toBeInTheDocument();
   });
+
+  it.each([
+    [0.01, '0.01'],
+    [-0.001, '0.0'],
+  ])(
+    'formats weight %s as %s in standard and compact rows',
+    (weight, expected) => {
+      const { container } = render(
+        <table>
+          <tbody>
+            <EquipmentRow
+              equipment={createEquipment({ weight })}
+              onAdd={jest.fn()}
+            />
+            <EquipmentRow
+              equipment={createEquipment({ weight })}
+              onAdd={jest.fn()}
+              compact
+            />
+          </tbody>
+        </table>,
+      );
+      const rows = [...container.querySelectorAll('tr')];
+      expect(rows.map((r) => r.querySelectorAll('td')[4]?.textContent)).toEqual(
+        [expected, expected],
+      );
+    },
+  );
 });

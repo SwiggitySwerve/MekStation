@@ -43,11 +43,23 @@ function withEquipment(equipment = mace): Partial<DateUnit> {
     equipmentCatalog: [equipment],
   };
 }
-function check(overrides: Partial<DateUnit>, campaignYear?: number) {
+function check(
+  overrides: Partial<DateUnit>,
+  campaignYear?: number,
+  validationYear?: number,
+) {
   initializeUnitValidationRules();
-  const result = validateUnit(unit(overrides), { campaignYear });
+  const result = validateUnit(unit(overrides), {
+    campaignYear,
+    validationYear,
+  });
   return {
+    overallValid: result.isValid,
     results: result.results,
+    eraErrors:
+      result.results.find((r) => r.ruleId === 'VAL-UNIV-011')?.errors ?? [],
+    introErrors:
+      result.results.find((r) => r.ruleId === 'VAL-BM-011')?.errors ?? [],
     isValid:
       result.results.find((r) => r.ruleId === 'VAL-BM-011')?.passed ?? true,
   };
@@ -176,12 +188,224 @@ describe('BattleMech component introduction years', () => {
       ).toBe(valid);
     },
   );
-  it.each(['ei-interface', 'dni-cockpit'])(
-    'skips retrofittable %s (TestEntity.java:1493-1497)',
-    (id) => {
-      expect(check(withEquipment({ ...mace, id })).isValid).toBe(true);
-    },
-  );
+  it.each([
+    'ei-interface',
+    'eiinterface-registry',
+    'DNICockpitModification',
+    'dni-cockpit-modification',
+  ])('skips retrofittable %s (TestEntity.java:1493-1497)', (id) => {
+    expect(check(withEquipment({ ...mace, id })).isValid).toBe(true);
+  });
+  it('does NOT mis-exempt BABattleMechNIU despite conflated display name (MiscType.java:4979-5000)', () => {
+    const baNiu: IEquipmentItem = {
+      ...mace,
+      id: 'babattlemechniu',
+      name: 'Direct Neural Interface Cockpit Modification',
+      category: EquipmentCategory.MISC_EQUIPMENT,
+      introductionYear: 3061,
+    };
+    const res = check(withEquipment(baNiu));
+    expect(res.isValid).toBe(false);
+    expect(res.introErrors).toContainEqual(
+      expect.objectContaining({
+        message:
+          'Direct Neural Interface Cockpit Modification has intro date of 3061',
+      }),
+    );
+  });
+  it('routes explicit validationYear independently from campaignYear without triggering VAL-UNIV-011', () => {
+    // Explicit validationYear 3056 passes 3061 mace on 3053 design without era failure
+    const relaxed = check(withEquipment(), undefined, 3056);
+    expect(relaxed.isValid).toBe(true);
+    expect(relaxed.eraErrors).toEqual([]);
+
+    // Explicit validationYear < unit.introductionYear tightens component check only; never fails VAL-UNIV-011
+    const tightened = check(
+      { introductionYear: 3061, ...withEquipment() },
+      undefined,
+      3055,
+    );
+    expect(tightened.isValid).toBe(false);
+    expect(tightened.eraErrors).toEqual([]);
+
+    // Explicit validationYear < unit.introductionYear on a unit with older components stays valid
+    const validLowerGameYear = check(
+      {
+        introductionYear: 3060,
+        ...withEquipment({ ...mace, introductionYear: 3025 }),
+      },
+      undefined,
+      3040,
+    );
+    expect(validLowerGameYear.isValid).toBe(true);
+    expect(validLowerGameYear.eraErrors).toEqual([]);
+  });
+  it('honors explicit validationYear <= 0 sentinel over positive campaignYear (TestEntity.java:1613)', () => {
+    const sentinelMinusOne = check(withEquipment(), 3100, -1);
+    expect(sentinelMinusOne.isValid).toBe(false);
+    expect(sentinelMinusOne.eraErrors).toEqual([]);
+
+    const sentinelZero = check(withEquipment(), 3100, 0);
+    expect(sentinelZero.isValid).toBe(false);
+    expect(sentinelZero.eraErrors).toEqual([]);
+  });
+  it('prevents campaign sentinel -1 and 0 from triggering VAL-UNIV-011 while preserving positive campaignYear', () => {
+    const validUnit = {
+      introductionYear: 2954,
+      era: Era.LATE_SUCCESSION_WARS,
+      ...withEquipment({ ...mace, introductionYear: 2950 }),
+    };
+    const sentinelNeg = check(validUnit, -1);
+    expect(sentinelNeg.isValid).toBe(true);
+    expect(sentinelNeg.eraErrors).toEqual([]);
+
+    const sentinelZero = check(validUnit, 0);
+    expect(sentinelZero.isValid).toBe(true);
+    expect(sentinelZero.eraErrors).toEqual([]);
+
+    const genuineTooEarly = check(validUnit, 2950);
+    expect(genuineTooEarly.eraErrors).toHaveLength(1);
+    expect(genuineTooEarly.overallValid).toBe(false);
+  });
+  it('honors originalBuildYear alongside unit introductionYear (TestEntity.java:1614-1622)', () => {
+    expect(
+      check({
+        introductionYear: 3053,
+        originalBuildYear: 3056,
+        ...withEquipment(),
+      }).isValid,
+    ).toBe(true);
+    expect(
+      check({
+        introductionYear: 3053,
+        originalBuildYear: 3055,
+        ...withEquipment(),
+      }).isValid,
+    ).toBe(false);
+    expect(
+      check({
+        introductionYear: 3053,
+        originalBuildYear: -1,
+        ...withEquipment(),
+      }).isValid,
+    ).toBe(false);
+  });
+  it('evaluates BOTH techBase equipment on single-tech IS and Clan BattleMechs', () => {
+    const bothItem: IEquipmentItem = {
+      ...mace,
+      id: 'custom-both-item',
+      name: 'Shared Probe',
+      techBase: 'BOTH' as TechBase,
+      introductionYear: 3061,
+    };
+    expect(
+      check({ techBase: TechBase.INNER_SPHERE, ...withEquipment(bothItem) })
+        .isValid,
+    ).toBe(false);
+    expect(
+      check({ techBase: TechBase.CLAN, ...withEquipment(bothItem) }).isValid,
+    ).toBe(false);
+
+    // Real catalog BOTH item whose EquipmentConverters techBase collapsed to INNER_SPHERE
+    const bPod: IEquipmentItem = {
+      ...mace,
+      id: 'isbpod-registry',
+      name: 'Anti-BattleArmor Pods (B-Pods)',
+      techBase: TechBase.INNER_SPHERE,
+      introductionYear: 3060,
+    };
+    expect(
+      check({
+        introductionYear: 3054,
+        techBase: TechBase.CLAN,
+        ...withEquipment(bPod),
+      }).isValid,
+    ).toBe(false);
+    expect(
+      check({
+        introductionYear: 3055,
+        techBase: TechBase.CLAN,
+        ...withEquipment(bPod),
+      }).isValid,
+    ).toBe(true);
+  });
+  it('validates Omni technology introduction year for IS, Clan, Mixed, and UnitType.OMNIMECH (TestEntity.java:1477-1486)', () => {
+    // IS Omni: 3052 -> 3046 invalid, 3047 valid
+    const isFail = check({
+      introductionYear: 3046,
+      techBase: TechBase.INNER_SPHERE,
+      isOmni: true,
+    });
+    expect(isFail.isValid).toBe(false);
+    expect(isFail.introErrors).toContainEqual(
+      expect.objectContaining({
+        message: 'Omni technology has intro date of 3052',
+      }),
+    );
+    expect(
+      check({
+        introductionYear: 3047,
+        techBase: TechBase.INNER_SPHERE,
+        isOmni: true,
+      }).isValid,
+    ).toBe(true);
+
+    // Clan Omni: 2849 (2854 approx - 5) -> 2843 invalid, 2844 valid
+    const clanFail = check({
+      introductionYear: 2843,
+      techBase: TechBase.CLAN,
+      isOmni: true,
+    });
+    expect(clanFail.isValid).toBe(false);
+    expect(clanFail.introErrors).toContainEqual(
+      expect.objectContaining({
+        message: 'Omni technology has intro date of 2849',
+      }),
+    );
+    expect(
+      check({
+        introductionYear: 2844,
+        techBase: TechBase.CLAN,
+        isOmni: true,
+      }).isValid,
+    ).toBe(true);
+
+    // Mixed IS-chassis Omni uses Clan/Mixed Omni date (2849)
+    expect(
+      check({
+        introductionYear: 2843,
+        techBase: TechBase.INNER_SPHERE,
+        techBaseMode: TechBaseMode.MIXED,
+        isOmni: true,
+      }).isValid,
+    ).toBe(false);
+    expect(
+      check({
+        introductionYear: 2844,
+        techBase: TechBase.INNER_SPHERE,
+        techBaseMode: TechBaseMode.MIXED,
+        isOmni: true,
+      }).isValid,
+    ).toBe(true);
+
+    // Sparse UnitType.OMNIMECH without explicit isOmni flag
+    expect(
+      check({
+        unitType: UnitType.OMNIMECH,
+        introductionYear: 3046,
+        techBase: TechBase.INNER_SPHERE,
+      }).isValid,
+    ).toBe(false);
+  });
+  it('handles sparse IValidatableUnit inputs cleanly without guessing catalog dates', () => {
+    const sparse = check({
+      introductionYear: 3025,
+      mountedEquipment: [{ equipmentId: 'unknown-sparse-id', weight: 1 }],
+      equipmentCatalog: undefined,
+    });
+    expect(sparse.isValid).toBe(true);
+    expect(sparse.eraErrors).toEqual([]);
+  });
   it('uses a component date only on its tech side unless mixed', () => {
     const overrides = {
       ...withEquipment(),

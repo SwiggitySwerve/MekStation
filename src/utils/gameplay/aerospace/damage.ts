@@ -73,6 +73,14 @@ export interface IAerospaceResolveDamageParams {
   readonly pilotSkill?: number;
   /** Injectable d6 roller for control-roll and crit dice. */
   readonly diceRoller?: D6Roller;
+  /**
+   * Explicit grounded DropShip control-roll exclusion (`TWGameManager.java:17895`
+   * at pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`). When `true`,
+   * suppresses the airborne aerospace control roll while preserving armor,
+   * local SI, and local critical handling. Omitted/`false` preserves all
+   * existing non-DropShip behavior.
+   */
+  readonly groundedDropShip?: boolean;
 }
 
 // ============================================================================
@@ -142,7 +150,8 @@ export function aerospaceResolveDamage(
   // Evaluated against the SI _before_ this hit reduced it, which is the
   // meaningful threshold from the pilot's perspective.
   const preHitSI = params.state.currentSI;
-  const controlTriggered = preHitSI > 0 && damage > 0.1 * preHitSI;
+  const controlTriggered =
+    params.groundedDropShip !== true && preHitSI > 0 && damage > 0.1 * preHitSI;
   let controlRoll: IAerospaceControlRollResult | undefined;
   if (controlTriggered) {
     controlRoll = rollAerospaceControlCheck({

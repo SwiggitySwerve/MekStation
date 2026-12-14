@@ -10,7 +10,10 @@
 import { StoreApi } from 'zustand';
 
 import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
-import { readSavedProtoChassis } from '@/utils/construction/protomech';
+import {
+  getProtoWeightClass,
+  readSavedProtoChassis,
+} from '@/utils/construction/protomech';
 import { logger } from '@/utils/logger';
 
 import {
@@ -39,14 +42,19 @@ const protoMechRegistry = createStoreRegistry<
   getIdFromState: (state) => state.id,
   // A draft saved with the legacy Ultraheavy chassis reads as the biped it was
   // (readSavedProtoChassis); its fingerprints are unchanged by the unitSaveStateAdapters shim.
-  mergeState: (defaultState, savedState, id) => ({
-    ...defaultState,
-    ...savedState,
-    ...(savedState.chassisType === undefined
-      ? {}
-      : { chassisType: readSavedProtoChassis(savedState.chassisType) }),
-    id,
-  }),
+  // Weight class is derived from tonnage so drafts saved under pre-parity buckets heal on hydration.
+  mergeState: (defaultState, savedState, id) => {
+    const tonnage = savedState.tonnage ?? defaultState.tonnage;
+    return {
+      ...defaultState,
+      ...savedState,
+      weightClass: getProtoWeightClass(tonnage),
+      ...(savedState.chassisType === undefined
+        ? {}
+        : { chassisType: readSavedProtoChassis(savedState.chassisType) }),
+      id,
+    };
+  },
 });
 
 export function getProtoMechStore(

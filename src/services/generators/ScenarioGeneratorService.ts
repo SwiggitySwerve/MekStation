@@ -7,6 +7,8 @@
 
 import { v4 as uuidv4 } from 'uuid';
 
+import type { IGeneratedMap } from '../../utils/gameplay/terrainGenerator';
+
 import { getMapPresetsByBiome } from '../../constants/scenario/mapPresets';
 import {
   BATTLE_MODIFIERS,
@@ -28,35 +30,8 @@ import {
   OpForSkillLevel,
   UnitTypeCategory,
 } from '../../types/scenario';
-import {
-  type BiomeType as TerrainBiomeType,
-  generateTerrainMap,
-  type IGeneratedMap,
-} from '../../utils/gameplay/terrainGenerator';
+import { generateScenarioTerrainMap } from '../../utils/gameplay/scenarioTerrain';
 import { opForGenerator } from './OpForGeneratorService';
-
-const TERRAIN_BIOME_BY_SCENARIO_BIOME: Record<BiomeType, TerrainBiomeType> = {
-  [BiomeType.Arctic]: 'arctic',
-  [BiomeType.Badlands]: 'temperate',
-  [BiomeType.Desert]: 'desert',
-  [BiomeType.Forest]: 'temperate',
-  [BiomeType.Jungle]: 'jungle',
-  [BiomeType.Mountains]: 'temperate',
-  [BiomeType.Plains]: 'temperate',
-  [BiomeType.Swamp]: 'temperate',
-  [BiomeType.Urban]: 'urban',
-  [BiomeType.Volcanic]: 'desert',
-};
-
-/**
- * Map a scenario `BiomeType` to the terrain generator's biome vocabulary.
- * The terrain generator recognises five base biomes; scenario biomes that
- * have no direct base-pass analogue fall back to the closest match. The
- * preset feature overlay carries the scenario-specific character regardless.
- */
-function toTerrainBiome(biome: BiomeType): TerrainBiomeType {
-  return TERRAIN_BIOME_BY_SCENARIO_BIOME[biome] ?? 'temperate';
-}
 
 // =============================================================================
 // Scenario Generator Class
@@ -170,13 +145,7 @@ export class ScenarioGeneratorService {
     if (seed === undefined) {
       return undefined;
     }
-    const dimension = preset.radius * 2 + 1;
-    return generateTerrainMap(preset, {
-      width: dimension,
-      height: dimension,
-      biome: toTerrainBiome(preset.biome),
-      seed,
-    });
+    return generateScenarioTerrainMap(preset, seed);
   }
 
   /**

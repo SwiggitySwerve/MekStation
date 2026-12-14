@@ -28,6 +28,7 @@ class SharedQualifierVehicleCompatibilityTest(unittest.TestCase):
             self.assertIsNotNone(unit)
             self.assertIs(unit['isOmni'], True)
             self.assertIs(unit['isTrailer'], True)
+            self.assertIs(unit['hasNoControlSystems'], True)
             self.assertIs(unit['clanEngine'], False)
             self.assertEqual(unit['transporters'], trailer['qualifiers']['transporters'])
             destination = Path(temp) / 'trailer.json'
@@ -36,7 +37,7 @@ class SharedQualifierVehicleCompatibilityTest(unittest.TestCase):
             self.assertEqual(list(json.loads(written)), [
                 'id', 'chassis', 'model', 'unitType', 'techBase', 'rulesLevel',
                 'era', 'year', 'tonnage', 'weightClass', 'motionType', 'movement',
-                'engine', 'armor', 'equipment', 'isOmni', 'isTrailer', 'clanEngine',
+                'engine', 'armor', 'equipment', 'isOmni', 'isTrailer', 'hasNoControlSystems', 'clanEngine',
                 'armorTechRating', 'transporters', 'mulId', 'role', 'source', 'fluff',
             ])
             self.assertEqual(written, json.dumps(unit, indent=2, ensure_ascii=False))
@@ -69,11 +70,24 @@ class AerospaceSourceQualifiersTest(unittest.TestCase):
                 self.assertEqual(hashlib.sha256(source.read_bytes()).hexdigest(), fixture['sha256'])
                 unit = convert_aerospace_blk(source, logging.getLogger('aerospace-qualifiers'))
                 self.assertIsNotNone(unit)
-                for key, expected in fixture['qualifiers'].items():
+                expected_qualifiers = dict(fixture['qualifiers'])
+                expected_unit = dict(fixture['unit'])
+                if fixture['unit'].get('subType') == 'FixedWingSupport':
+                    # Pinned Boomerang Spotter Plane.blk declares rating 3 for structure, engine, and armor
+                    # (BLKFixedWingSupportFile.java:132-147); committed fixture file is intentionally unchanged.
+                    fws_ratings = {'structuralTechRating': 3, 'engineTechRating': 3, 'armorTechRating': 3}
+                    expected_qualifiers.update(fws_ratings)
+                    expected_unit.update(fws_ratings)
+                if fixture['source'] == 'smallcraft/TRO 3057r/Bus S-7AC.blk':
+                    # Pinned Bus S-7AC.blk declares Clan Level 2 with two-sided aerospace armor (41)
+                    # and explicit IS armor_tech_level=1 (ArmorType.java:1170-1211, BLKFile.java:1950-1959);
+                    # committed fixture file is intentionally unchanged.
+                    expected_unit['componentTechBases'] = {'armor': 'INNER_SPHERE'}
+                for key, expected in expected_qualifiers.items():
                     self.assertIn(key, unit, f'{key} was dropped')
                     self.assertEqual(unit[key], expected)
                 self.assertEqual(unit['armor'], fixture['armor'])
-                self.assertEqual(unit, fixture['unit'])
+                self.assertEqual(unit, expected_unit)
                 destination = Path(temp) / 'unit.json'
                 write_unit_json(destination, unit)
                 self.assertEqual(json.loads(destination.read_text(encoding='utf-8')), unit)
@@ -93,8 +107,13 @@ class AerospaceSourceQualifiersTest(unittest.TestCase):
         for code in range(43, 52):
             with self.subTest(code=code):
                 tags = {'armor_type': str(code), 'barrating': '4'}
-                self.assertEqual(parse_aerospace_armor(tags), {'type': 'BAR', 'barRating': 4})
-                self.assertEqual(parse_aerospace_armor({'armor_type': str(code)}), {'type': 'BAR'})
+                material = code - 41
+                expected = {'type': 'BAR', 'barRating': 4}
+                if material != 4:
+                    expected['barMaterialRating'] = material
+                self.assertEqual(parse_aerospace_armor(tags), expected)
+                self.assertEqual(parse_aerospace_armor({'armor_type': str(code)}),
+                                 {'type': 'BAR', 'barMaterialRating': material})
         self.assertEqual(parse_aerospace_armor({'armor_type': '41'}), {'type': 'AEROSPACE'})
 
 
@@ -138,17 +157,20 @@ class SharedBarArmorTest(unittest.TestCase):
                 self.assertEqual(aero_armor['type'], 'BAR')
                 self.assertEqual(vehicle_armor.get('barRating'), expected)
                 self.assertEqual(aero_armor.get('barRating'), expected)
+                self.assertEqual(vehicle_armor.get('barMaterialRating'), 6)
+                self.assertEqual(aero_armor.get('barMaterialRating'), 6)
 
     def test_rating_is_an_int_and_only_positive_ratings_are_emitted(self):
         # Follow-up 40: a "7" rating is the int 7, not 7.0; -1 and 0 are no valid rating.
         from blk_unit_fields import bar_armor_fields
 
         fields = bar_armor_fields({'barrating': '7'}, 47)
-        self.assertEqual(fields, {'type': 'BAR', 'barRating': 7})
+        self.assertEqual(fields, {'type': 'BAR', 'barRating': 7, 'barMaterialRating': 6})
+        self.assertEqual(bar_armor_fields({'barrating': '6'}, 47), {'type': 'BAR', 'barRating': 6})
         self.assertIs(type(fields['barRating']), int)
         for rating in ('-1', '0'):
             with self.subTest(barrating=rating):
-                self.assertEqual(bar_armor_fields({'barrating': rating}, 47), {'type': 'BAR'})
+                self.assertEqual(bar_armor_fields({'barrating': rating}, 47), {'type': 'BAR', 'barMaterialRating': 6})
 
     def test_the_rule_has_one_owner(self):
         import blk_aerospace_qualifiers

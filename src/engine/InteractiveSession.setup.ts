@@ -10,6 +10,7 @@
  * Both functions are pure with respect to their inputs. Behaviour is
  * preserved exactly — the Phase 1 tonnage stand-in (65t) and the
  * `victoryConditions: ['elimination']` default are unchanged.
+ * @spec openspec/specs/game-session-management/spec.md
  */
 
 import type { IWeapon } from '@/simulation/ai/types';
@@ -129,6 +130,9 @@ function adaptedCombatSeedPatch(
     adapted.hasDNICockpitMod !== undefined
   ) {
     patch.hasDNICockpitMod = adapted.hasDNICockpitMod;
+  }
+  if (unit.isQuad === undefined && adapted.isQuad === true) {
+    patch.isQuad = true;
   }
   if (unit.isTripod === undefined && adapted.isTripod === true) {
     patch.isTripod = true;
@@ -362,12 +366,18 @@ export function buildInteractiveSessionGameConfig(
   optionalRules: readonly string[] = [],
   victoryConditions: readonly string[] = ['elimination'],
   seed?: number,
+  environmentalConditions?: IGameConfig['environmentalConditions'],
+  houseRules?: IGameConfig['houseRules'],
 ): IGameConfig {
   return {
     mapRadius,
     turnLimit,
     victoryConditions: [...victoryConditions],
     optionalRules: [...optionalRules],
+    ...(houseRules === undefined ? {} : { houseRules }),
+    ...(environmentalConditions !== undefined
+      ? { environmentalConditions: { ...environmentalConditions } }
+      : {}),
     encounterId: linkage.encounterId ?? null,
     campaignId: linkage.campaignId ?? null,
     contractId: linkage.contractId ?? null,

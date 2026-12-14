@@ -33,6 +33,18 @@ const makeUnit = () =>
   });
 beforeEach(() => localStorage.clear());
 
+it('compares full totals before and after a proposed mount in hundredths of a ton', () => {
+  const unit = makeUnit();
+  unit.getState().addEquipment({ ...laser, weight: 0.004 });
+  const preview = previewCatalogEquipmentPlacement(
+    { ...laser, weight: 0.004 },
+    unit.getState(),
+  );
+  expect(preview.weightChange).toBe(0.01);
+  expect(preview.equipment?.weight).toBe(0.004);
+  expect(unit.getState().equipment[0].weight).toBe(0.004);
+});
+
 // MiscType.java:614–616,12532–12543 and WeaponType.java:2925–2926
 // (MegaMek 48fcb2f64). At exactly four tons, one more eligible mount
 // increases the IS computer by one ton and one critical.

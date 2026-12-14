@@ -24,6 +24,10 @@ import { calculateEngineWeight } from '@/utils/construction/engineCalculations';
 import { calculateGyroWeight } from '@/utils/construction/gyroCalculations';
 import { calculateHeatSinkWeight } from '@/utils/construction/heatSinkCalculations';
 import { calculateStructureWeight } from '@/utils/construction/structureCalculations';
+import {
+  assessUnitWeight,
+  type IUnitOverweightContext,
+} from '@/utils/validation/unitWeight';
 
 /**
  * Parameters for structural weight calculation
@@ -162,43 +166,49 @@ export function getHeatSinkWeight(
 }
 
 /**
- * Calculate remaining weight capacity
+ * Calculate remaining design weight capacity in hundredths of a ton.
  *
  * @param maxWeight - Maximum unit weight (tonnage)
- * @param allocatedWeight - Currently allocated weight
- * @returns Remaining weight available (can be negative if over capacity)
+ * @param allocatedWeight - Currently allocated weight (raw sum)
+ * @returns Remaining design weight available (can be negative if over capacity, NaN if unavailable)
  */
 export function getRemainingWeight(
   maxWeight: number,
   allocatedWeight: number,
 ): number {
-  return maxWeight - allocatedWeight;
+  return assessUnitWeight(allocatedWeight, maxWeight).remaining;
 }
 
 /**
- * Check if weight allocation is within limits
+ * Check if weight allocation is within limits in hundredths of a ton.
  *
  * @param maxWeight - Maximum unit weight (tonnage)
- * @param allocatedWeight - Currently allocated weight
- * @returns True if within limits, false if over capacity
+ * @param allocatedWeight - Currently allocated weight (raw sum)
+ * @param context - Optional unit family context for pinned MegaMek overweight tolerance
+ * @returns True if within limits, false if over capacity or unavailable
  */
 export function isWithinWeightLimit(
   maxWeight: number,
   allocatedWeight: number,
+  context?: IUnitOverweightContext,
 ): boolean {
-  return allocatedWeight <= maxWeight;
+  return !assessUnitWeight(allocatedWeight, maxWeight, context).overweight;
 }
 
 /**
- * Calculate weight overflow amount
+ * Calculate family-specific weight overflow amount above the enforced limit.
  *
  * @param maxWeight - Maximum unit weight (tonnage)
- * @param allocatedWeight - Currently allocated weight
- * @returns Amount over capacity (0 if within limits)
+ * @param allocatedWeight - Currently allocated weight (raw sum)
+ * @param context - Optional unit family context for pinned MegaMek overweight tolerance
+ * @returns Amount over enforced limit (0 if within limits, NaN if unavailable)
  */
 export function getWeightOverflow(
   maxWeight: number,
   allocatedWeight: number,
+  context?: IUnitOverweightContext,
 ): number {
-  return Math.max(0, allocatedWeight - maxWeight);
+  const { excess } = assessUnitWeight(allocatedWeight, maxWeight, context);
+  if (!Number.isFinite(excess)) return Number.NaN;
+  return Math.max(0, excess);
 }

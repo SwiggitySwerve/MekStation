@@ -1,3 +1,4 @@
+/** @spec openspec/specs/to-hit-resolution/spec.md */
 import { IHexCoordinate, RangeBracket } from '@/types/gameplay';
 import {
   IAttackerState,
@@ -66,6 +67,7 @@ export function selectC3RangeBracket({
   directRangeBracket,
   c3State,
   attackerEcmDisrupted,
+  targetingOptions,
 }: {
   readonly attackerEntityId: string;
   readonly targetPosition: IHexCoordinate;
@@ -73,6 +75,7 @@ export function selectC3RangeBracket({
   readonly directRangeBracket: RangeBracket;
   readonly c3State: IC3NetworkState;
   readonly attackerEcmDisrupted?: boolean;
+  readonly targetingOptions?: IC3TargetingOptions;
 }): IC3RangeBracketSelection | undefined {
   if (
     directRangeBracket === RangeBracket.Short ||
@@ -95,6 +98,7 @@ export function selectC3RangeBracket({
       weaponRangeProfile,
       c3State,
       attackerEcmDisrupted,
+      targetingOptions,
     );
     if (!c3Result.benefitApplied) continue;
     if (!isBetterBracket(c3Result.bestBracket, directRangeBracket)) continue;
@@ -116,6 +120,41 @@ export function selectC3RangeBracket({
   }
 
   return bestSelection;
+}
+
+/**
+ * Price a declaration summary or a single mount using only the eligible
+ * direct profiles. The best effective bracket does not depend on mount order.
+ */
+export function calculateVolleyToHit(
+  input: ICalculateToHitInput,
+  network: {
+    readonly attackerEntityId: string;
+    readonly targetPosition: IHexCoordinate;
+    readonly directProfiles: readonly IWeaponRangeProfile[];
+    readonly c3State?: IC3NetworkState;
+    readonly targetingOptions?: IC3TargetingOptions;
+  },
+): {
+  readonly toHitCalc: IToHitCalculation;
+  readonly c3Result?: IC3TargetingResult;
+} {
+  const selection =
+    network.c3State && input.attacker.indirectFire?.isIndirect !== true
+      ? selectC3RangeBracket({
+          attackerEntityId: network.attackerEntityId,
+          targetPosition: network.targetPosition,
+          directRangeBracket: input.rangeBracket,
+          weaponRangeProfiles: network.directProfiles,
+          c3State: network.c3State,
+          targetingOptions: network.targetingOptions,
+        })
+      : undefined;
+  if (!selection) return { toHitCalc: calculateToHit(input) };
+  return {
+    toHitCalc: calculateToHitWithC3Result(input, selection.c3Result),
+    c3Result: selection.c3Result,
+  };
 }
 
 function normalizeCalculateToHitWithC3Input(
@@ -149,15 +188,18 @@ function normalizeCalculateToHitWithC3Input(
 }
 
 function buildBaseToHitInput(
-  input: IResolvedCalculateToHitWithC3Input,
+  input: ICalculateToHitInput,
   effectiveBracket: RangeBracket,
+  c3BenefitApplied: boolean,
 ): ICalculateToHitInput {
   return {
     attacker: input.attacker,
     target: input.target,
+    rules: input.rules,
     rangeBracket: effectiveBracket,
     range: input.range,
     minRange: input.minRange,
+    c3BenefitApplied,
     ...(input.weaponId !== undefined ? { weaponId: input.weaponId } : {}),
     ...(input.semiGuidedTagContext !== undefined
       ? { semiGuidedTagContext: input.semiGuidedTagContext }
@@ -165,25 +207,47 @@ function buildBaseToHitInput(
   };
 }
 
+const INDIRECT_FIRE_NO_C3: IC3TargetingResult = {
+  benefitApplied: false,
+  bestBracket: RangeBracket.OutOfRange,
+  spotterId: null,
+  spotterRange: null,
+  denialReason: 'Indirect fire cannot use C3',
+};
+
 export function calculateToHitWithC3(
   ...args: CalculateToHitWithC3Args
 ): IToHitCalculation & { readonly c3Result: IC3TargetingResult } {
   const input = normalizeCalculateToHitWithC3Input(args);
   const { c3Input } = input;
-  const c3Result = getC3TargetingBenefit(
-    c3Input.attackerEntityId,
-    c3Input.targetPosition,
-    c3Input.weaponRangeProfile,
-    c3Input.c3State,
-    c3Input.attackerEcmDisrupted,
-    c3Input.targetingOptions,
-  );
+  // MegaMek 48fcb2f64, Compute.java:1562-1564: no C3 when using indirect fire.
+  const c3Result: IC3TargetingResult =
+    input.attacker.indirectFire?.isIndirect === true
+      ? INDIRECT_FIRE_NO_C3
+      : getC3TargetingBenefit(
+          c3Input.attackerEntityId,
+          c3Input.targetPosition,
+          c3Input.weaponRangeProfile,
+          c3Input.c3State,
+          c3Input.attackerEcmDisrupted,
+          c3Input.targetingOptions,
+        );
 
+  return calculateToHitWithC3Result(input, c3Result);
+}
+
+/** Reuse an already resolved per-weapon benefit in a projection or forecast. */
+export function calculateToHitWithC3Result(
+  input: ICalculateToHitInput,
+  c3Result: IC3TargetingResult,
+): IToHitCalculation & { readonly c3Result: IC3TargetingResult } {
   const effectiveBracket = c3Result.benefitApplied
     ? c3Result.bestBracket
     : input.rangeBracket;
 
-  const baseCalc = calculateToHit(buildBaseToHitInput(input, effectiveBracket));
+  const baseCalc = calculateToHit(
+    buildBaseToHitInput(input, effectiveBracket, c3Result.benefitApplied),
+  );
 
   if (!c3Result.benefitApplied) {
     return { ...baseCalc, c3Result };

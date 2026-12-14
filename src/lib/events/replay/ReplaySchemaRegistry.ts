@@ -1,4 +1,6 @@
+/** @spec openspec/specs/event-store/spec.md */
 import { canonicalizeJsonV1 } from '../journal/EventJournalCanonicalizer';
+import { deepFreeze } from './eventValues';
 import {
   fingerprintReplayPipeline,
   type IHistoricalEventVersion,
@@ -91,13 +93,6 @@ function unsupported(
     message,
     cause,
   );
-}
-function deepFreeze<T>(value: T): T {
-  if (value !== null && typeof value === 'object' && !Object.isFrozen(value)) {
-    for (const child of Object.values(value)) deepFreeze(child);
-    Object.freeze(value);
-  }
-  return value;
 }
 function clonePayload(value: unknown): unknown {
   return deepFreeze(JSON.parse(canonicalizeJsonV1(value)));

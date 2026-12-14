@@ -1,3 +1,4 @@
+/** @spec openspec/specs/simulation-system/spec.md */
 import {
   GameEventType,
   GameSide,
@@ -129,6 +130,10 @@ describe('SimulationRunner terminal event parity boundaries', () => {
         turnLimit,
         unitCount: { player: 1, opponent: 1 },
         mapRadius: 3,
+      });
+      // The old runner's -1 sentinel means the same as the recorded 0.
+      expect(result.events[0].payload).toMatchObject({
+        config: { turnLimit: turnLimit === -1 ? 0 : turnLimit },
       });
       expect(result.turns).toBe(MAX_TURNS);
       expect(result.matchTerminalState).toBe('timeout');

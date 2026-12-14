@@ -5,11 +5,20 @@ import {
   ISelectedAMSWeaponMountData,
 } from '@/types/gameplay';
 
+import type { ILiveWeaponCandidate } from './attackLegality';
+
+import { consumeAmmo, isEnergyWeapon } from './ammoTracking';
 import {
-  consumeAmmo,
-  findAvailableAmmoBin,
-  isEnergyWeapon,
-} from './ammoTracking';
+  amsMountBaseId,
+  checkReactiveAMSDefenderEligibility,
+  checkReactiveAMSMountLegality,
+  countPriorAMSUsesThisTurn,
+  hasAlreadyInterceptedIncomingAttack,
+  hasAMSAmmoAvailable,
+  hasAMSRemainingShotBudget,
+  isAMSMount,
+  usableAMSAmmoState,
+} from './amsEligibility';
 import {
   damageForProjectiles,
   isMissileClusterWeapon,
@@ -28,68 +37,97 @@ import { appendEvent } from './gameSessionCore';
 import { missileHitModifier } from './missileGuidance';
 import { weaponMountCoversTargetArc } from './weaponMountArcs';
 
-const PLAYTEST_3_AMS_OPTIONAL_RULES = new Set([
-  'playtest_3',
-  'playtest-3',
-  'playtest3',
-  'tacops_playtest_3',
-]);
-
-function hasPlaytest3AMSRule(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return (
-    optionalRules?.some((rule) =>
-      PLAYTEST_3_AMS_OPTIONAL_RULES.has(rule.toLowerCase()),
-    ) ?? false
-  );
-}
-
-function canSelectedAMSReuseWithinWeaponPhase(
-  mount: ISelectedAMSWeaponMountData,
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return mount.amsMultiUse === true || hasPlaytest3AMSRule(optionalRules);
-}
-
-function mountBaseId(weaponId: string): string {
-  const match = weaponId.match(/^(.+)-(\d+)$/);
-  return match ? match[1] : weaponId;
-}
-
 function isStreakMissile(weaponId: string, weaponName: string): boolean {
-  return isStreakWeapon(mountBaseId(weaponId)) || /streak/i.test(weaponName);
+  return isStreakWeapon(amsMountBaseId(weaponId)) || /streak/i.test(weaponName);
 }
 
 function canSelectedAMSIntercept(input: {
+  readonly session: IGameSession;
   readonly mount: ISelectedAMSWeaponMountData;
   readonly targetState: IGameSession['currentState']['units'][string];
+  readonly attackerId: string;
+  readonly incomingWeaponId: string;
   readonly incomingArc: ReturnType<typeof calculateFiringArc>;
+  readonly targetRoster?: readonly ILiveWeaponCandidate[];
   readonly optionalRules: readonly string[] | undefined;
-}): boolean {
-  const { incomingArc, mount, optionalRules, targetState } = input;
-  const alreadyFired =
-    targetState.weaponsFiredThisTurn?.includes(mount.weaponId) ?? false;
+}): {
+  readonly eligible: boolean;
+  readonly usableAmmo?: IGameSession['currentState']['units'][string]['ammoState'];
+} {
+  const {
+    attackerId,
+    incomingArc,
+    incomingWeaponId,
+    mount,
+    optionalRules,
+    session,
+    targetState,
+  } = input;
+
+  if (!checkReactiveAMSDefenderEligibility(targetState).eligible) {
+    return { eligible: false };
+  }
+
+  if (!isAMSMount(mount.weaponId, mount.weaponName)) {
+    return { eligible: false };
+  }
+
   if (
-    alreadyFired &&
-    !canSelectedAMSReuseWithinWeaponPhase(mount, optionalRules)
+    !checkReactiveAMSMountLegality(
+      { weaponId: mount.weaponId, weaponName: mount.weaponName },
+      targetState,
+      { roster: input.targetRoster },
+    ).legal
   ) {
-    return false;
+    return { eligible: false };
+  }
+
+  if (
+    hasAlreadyInterceptedIncomingAttack({
+      events: session.events,
+      turn: session.currentState.turn,
+      attackerId,
+      targetId: targetState.id,
+      incomingWeaponId,
+    })
+  ) {
+    return { eligible: false };
+  }
+
+  const priorUsesThisTurn = countPriorAMSUsesThisTurn({
+    weaponId: mount.weaponId,
+    weaponsFiredThisTurn: targetState.weaponsFiredThisTurn,
+    events: session.events,
+    turn: session.currentState.turn,
+    defenderId: targetState.id,
+  });
+  if (
+    !hasAMSRemainingShotBudget({
+      mount,
+      optionalRules,
+      priorUsesThisTurn,
+    })
+  ) {
+    return { eligible: false };
   }
 
   if (!weaponMountCoversTargetArc(mount, incomingArc)) {
-    return false;
+    return { eligible: false };
   }
 
-  if (isEnergyWeapon(mount.weaponName)) {
-    return true;
+  const usableAmmo = usableAMSAmmoState(targetState.ammoState, targetState);
+  if (
+    !hasAMSAmmoAvailable(
+      mount.weaponId,
+      mount.weaponName,
+      usableAmmo,
+      mount.ammoWeaponType,
+    )
+  ) {
+    return { eligible: false };
   }
 
-  const ammoWeaponType = mount.ammoWeaponType ?? mountBaseId(mount.weaponId);
-  return (
-    targetState.ammoState !== undefined &&
-    findAvailableAmmoBin(targetState.ammoState, ammoWeaponType) !== null
-  );
+  return { eligible: true, usableAmmo };
 }
 
 function diceRollToArray(roll: ReturnType<DiceRoller>): readonly number[] {
@@ -106,6 +144,7 @@ export function resolveSelectedAMSCluster(input: {
   readonly attackerId: string;
   readonly targetId: string;
   readonly incomingArc: ReturnType<typeof calculateFiringArc>;
+  readonly targetRoster?: readonly ILiveWeaponCandidate[];
   readonly diceRoller: DiceRoller;
 }): { readonly session: IGameSession; readonly damage: number } | undefined {
   const selectedAMSWeaponId =
@@ -122,14 +161,22 @@ export function resolveSelectedAMSCluster(input: {
   const targetState = input.session.currentState.units[input.targetId];
   if (
     !targetState ||
-    !isMissileClusterWeapon(input.weaponId, input.weaponName) ||
-    !canSelectedAMSIntercept({
-      mount: selectedMount,
-      targetState,
-      incomingArc: input.incomingArc,
-      optionalRules: input.session.config.optionalRules,
-    })
+    !isMissileClusterWeapon(input.weaponId, input.weaponName)
   ) {
+    return undefined;
+  }
+
+  const eligibility = canSelectedAMSIntercept({
+    session: input.session,
+    mount: selectedMount,
+    targetRoster: input.targetRoster,
+    targetState,
+    attackerId: input.attackerId,
+    incomingWeaponId: input.weaponId,
+    incomingArc: input.incomingArc,
+    optionalRules: input.session.config.optionalRules,
+  });
+  if (!eligibility.eligible) {
     return undefined;
   }
 
@@ -164,11 +211,11 @@ export function resolveSelectedAMSCluster(input: {
   let ammoBinId: string | undefined;
   let ammoRemaining: number | undefined;
   const ammoWeaponType =
-    selectedMount.ammoWeaponType ?? mountBaseId(selectedMount.weaponId);
+    selectedMount.ammoWeaponType ?? amsMountBaseId(selectedMount.weaponId);
 
   if (ammoConsumed > 0) {
-    const ammoResult = targetState.ammoState
-      ? consumeAmmo(targetState.ammoState, input.targetId, ammoWeaponType)
+    const ammoResult = eligibility.usableAmmo
+      ? consumeAmmo(eligibility.usableAmmo, input.targetId, ammoWeaponType)
       : null;
     if (!ammoResult) return undefined;
 

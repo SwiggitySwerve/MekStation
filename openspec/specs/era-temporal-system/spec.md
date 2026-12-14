@@ -3,7 +3,9 @@
 ## Purpose
 
 Defines Era Temporal System requirements for Canonical Era Definitions, Temporal Availability Tracking, and Era Determination, preserving the source-of-truth scope introduced by archived change implement-phase1-foundation.
+
 ## Requirements
+
 ### Requirement: Canonical Era Definitions
 
 The system SHALL define all 8 canonical BattleTech eras with year boundaries.

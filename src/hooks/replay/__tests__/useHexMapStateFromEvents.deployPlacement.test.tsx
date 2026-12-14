@@ -14,6 +14,7 @@ import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
 
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { Facing, GameEventType, GameSide } from '@/types/gameplay';
+import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 import { deriveState } from '@/utils/gameplay/gameState';
 
 import { deriveHexMapStateFromEvents } from '../useHexMapStateFromEvents';
@@ -58,6 +59,37 @@ const MIRRORED_2V2_DEPLOYMENT = {
 } as const;
 
 describe('GameCreated seeds tokens at the engine deploy hex and facing', () => {
+  /** @spec openspec/specs/replay-library/spec.md */
+  it('uses only the validated campaign deployment for a small recorded map', () => {
+    const { units, config } = makeMirrored2v2GameCreatedEvent()
+      .payload as IGameCreatedPayload;
+    const match = createGameSession(
+      {
+        ...config,
+        mapRadius: 2,
+        seed: 3,
+        houseRules: {
+          baseId: 'mekstation',
+          baseVersion: 1,
+          sourceRevision: 1,
+          values: { rangedPenaltyPerWound: 0, hullDownCover: 'replace' },
+        },
+      },
+      units,
+    );
+    const events = JSON.parse(JSON.stringify(match.events));
+    const tokens = deriveHexMapStateFromEvents(events, 0).tokens;
+    expect(tokens).toHaveLength(4);
+    for (const token of tokens)
+      expect(token.position).toEqual(
+        match.currentState.units[token.unitId].position,
+      );
+    events[0].payload.replayFidelityVersion = 2;
+    expect(() => deriveHexMapStateFromEvents(events, 0)).toThrow(
+      /recorded battle opening/,
+    );
+  });
+
   it('seeds a mirrored 2v2 at players r=+5 North, opponents r=-5 South, q = per-side index - 2', () => {
     const state = deriveHexMapStateFromEvents(
       [makeMirrored2v2GameCreatedEvent()],

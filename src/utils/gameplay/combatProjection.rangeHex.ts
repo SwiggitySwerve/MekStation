@@ -1,20 +1,29 @@
+/** @spec openspec/specs/to-hit-resolution/spec.md */
 import type {
-  CombatFiringArc,
   ICombatRangeHex,
   IHexCoordinate,
   IWeaponStatus,
 } from '@/types/gameplay';
 
-import { RangeBracket } from '@/types/gameplay';
-import { classifyFiringArc } from '@/utils/overlays/arcClassifier';
 import { classifyLOS } from '@/utils/overlays/losClassifier';
 
 import type { ICombatProjectionInput } from './combatProjection.types';
 
+import { canWeaponFireIndirectly } from './attackLegality';
+import { attackingUnitIdsForState } from './attackResolutionLifecycle';
 import { expectedDamageForProjection } from './combatProjection.expectedDamage';
-import { lineOfSightBlockerForLOS } from './combatProjection.los';
+import {
+  lineOfSightBlockerForLOS,
+  resolveCombatLineOfSightContext,
+  type ICombatLineOfSightContext,
+} from './combatProjection.los';
 import { withPerWeaponToHitProjections } from './combatProjection.perWeaponToHit';
 import {
+  deriveRangeArcState,
+  deriveUsableRangeBracket,
+} from './combatProjection.rangeArc';
+import {
+  availableWeaponStateFor,
   createWeaponRuleBlocker,
   deriveAvailableWeaponState,
   deriveMinimumRangeState,
@@ -24,16 +33,14 @@ import {
   targetTerrainHex,
 } from './combatProjection.rangeHexState';
 import {
-  bestRangeBracket,
   blockedReasonForHex,
   deriveAttackInvalidState,
   deriveWeaponReadinessInvalidState,
   isOperationalWeaponStatus,
+  lineOfSightBlockedDetails,
   summarizeTargetVisibility,
   targetIdsAtHex,
   visibilityBlockedReasonForHex,
-  weaponBracketAtDistance,
-  weaponCanCoverTargetArc,
 } from './combatProjection.targeting';
 import {
   deriveIndirectFireProjection,
@@ -41,12 +48,20 @@ import {
   deriveToHitProjection,
 } from './combatProjection.toHit';
 import { deriveCombatWeaponRangeOptions } from './combatProjection.weaponOptions';
-import { determineArc } from './firingArcs';
-import { isGroundToGroundTokenAttack } from './groundToGround';
-import { hexDistance } from './hexMath';
+import {
+  isGroundToGroundGameAttack,
+  isGroundToGroundTokenAttack,
+} from './groundToGround';
 import { isRepresentedVehicleAttacker } from './hullDownRestrictions';
+import { losOptionsForEndpoints } from './lineOfSight.occupied';
 import { terrainFeaturesFromString } from './terrainEncoding';
 import { calculateTargetTerrainModifierFromHex } from './toHit';
+import {
+  weaponAttackGeometry,
+  zeroRangeAttackDetails,
+} from './weaponAttackDistance';
+import { createSensorRangeCheck } from './weaponAttackRange';
+import { attackerArcContextFromToken } from './weaponMountFiringArc';
 
 interface IPreparedProjectionInput extends ICombatProjectionInput {
   readonly attacker: NonNullable<ICombatProjectionInput['attacker']>;
@@ -54,108 +69,22 @@ interface IPreparedProjectionInput extends ICombatProjectionInput {
   readonly weaponReadinessInvalidState?: ReturnType<
     typeof deriveWeaponReadinessInvalidState
   >;
-}
-
-function targetArcForHex({
-  attacker,
-  hex,
-  distance,
-}: {
-  readonly attacker: IPreparedProjectionInput['attacker'];
-  readonly hex: IHexCoordinate;
-  readonly distance: number;
-}): ReturnType<typeof determineArc>['arc'] | null {
-  return distance
-    ? determineArc(
-        {
-          unitId: attacker.unitId,
-          coord: attacker.position,
-          facing: attacker.facing,
-          prone: false,
-        },
-        hex,
-      ).arc
-    : null;
-}
-
-function deriveRangeArcState({
-  attacker,
-  hex,
-  operationalWeapons,
-}: {
-  readonly attacker: IPreparedProjectionInput['attacker'];
-  readonly hex: IHexCoordinate;
-  readonly operationalWeapons: readonly IWeaponStatus[];
-}) {
-  const distance = hexDistance(attacker.position, hex);
-  const targetArc = targetArcForHex({ attacker, hex, distance });
-  const firingArc = classifyFiringArc(
-    {
-      coord: attacker.position,
-      facing: attacker.facing,
-      unitId: attacker.unitId,
-    },
-    hex,
-    { includeOrigin: false },
-  ) as CombatFiringArc;
-  const weaponIdsInRange = operationalWeapons
-    .filter(
-      (weapon) =>
-        weaponBracketAtDistance(weapon, distance) !== RangeBracket.OutOfRange,
-    )
-    .map((weapon) => weapon.id);
-  const weaponIdsInArc = operationalWeapons
-    .filter((weapon) => weaponCanCoverTargetArc(weapon, targetArc))
-    .map((weapon) => weapon.id);
-  const rangeAndArcWeapons = operationalWeapons.filter(
-    (weapon) =>
-      weaponCanCoverTargetArc(weapon, targetArc) &&
-      weaponBracketAtDistance(weapon, distance) !== RangeBracket.OutOfRange,
-  );
-
-  return {
-    distance,
-    targetArc,
-    firingArc,
-    weaponIdsInRange,
-    weaponIdsInArc,
-    rangeAndArcWeapons,
-    rangeBracket: bestRangeBracket(
-      operationalWeapons.map((weapon) =>
-        weaponBracketAtDistance(weapon, distance),
-      ),
-    ),
-    inRange: weaponIdsInRange.length > 0,
-    inArc: weaponIdsInArc.length > 0,
-  };
-}
-
-function deriveUsableRangeBracket({
-  availableWeapons,
-  distance,
-  fallbackRangeBracket,
-}: {
-  readonly availableWeapons: readonly IWeaponStatus[];
-  readonly distance: number;
-  readonly fallbackRangeBracket: RangeBracket;
-}): RangeBracket {
-  if (availableWeapons.length === 0) return fallbackRangeBracket;
-  return bestRangeBracket(
-    availableWeapons.map((weapon) => weaponBracketAtDistance(weapon, distance)),
-  );
+  readonly losContext: ICombatLineOfSightContext;
 }
 
 function buildCombatRangeHex(
   input: IPreparedProjectionInput,
   hex: IHexCoordinate,
 ): ICombatRangeHex {
-  const { attacker, targetUnitId, grid, tokens, combatState } = input;
-  const rangeArc = deriveRangeArcState({
+  const {
     attacker,
-    hex,
-    operationalWeapons: input.operationalWeapons,
-  });
-  const los = classifyLOS(attacker.position, hex, grid);
+    targetUnitId,
+    grid,
+    tokens,
+    combatState,
+    optionalRules,
+    environmentalConditions,
+  } = input;
   const targetContacts = targetIdsAtHex(hex, attacker, tokens);
   const targetState = deriveProjectedTargetState({
     targetUnitId,
@@ -163,27 +92,116 @@ function buildCombatRangeHex(
     tokens,
     combatState,
   });
+  const los = classifyLOS(attacker.position, hex, input.losContext.grid, {
+    losOptions: losOptionsForEndpoints(
+      input.losContext,
+      attacker.unitId,
+      targetState.projectedTargetUnitId,
+      combatState?.units,
+    ),
+  });
   const attackerUnit = combatState?.units[attacker.unitId];
+  const sensorCheck = createSensorRangeCheck({
+    attacker: attackerUnit,
+    combatState,
+    grid,
+    optionalRules,
+    losContext: input.losContext,
+    targetId: targetState.projectedTargetUnitId,
+    targetPosition: hex,
+    directLos: los.engineResult.hasLOS,
+  });
+  const geometry = weaponAttackGeometry(
+    attackerUnit ?? attacker,
+    targetState.projectedTargetUnit ??
+      targetState.visibleTargetToken ?? { position: hex },
+    hex,
+    attacker.position,
+  );
+  const rangeArc = deriveRangeArcState({
+    attacker,
+    ...geometry,
+    hex,
+    operationalWeapons: input.operationalWeapons,
+    sensorCheck,
+  });
   const attackerIsRepresentedVehicle = isRepresentedVehicleAttacker({
     tokenUnitType: attacker.unitType,
     combatStateKind: attackerUnit?.combatState?.kind,
   });
-  const weaponRuleBlockedReason = createWeaponRuleBlocker({
+  // Empty hexes and fog contacts describe range and arc only. A trajectory
+  // can be refused for having direct sight only against a visible target.
+  const targetHasDirectLos =
+    targetState.projectedTargetUnitId === undefined
+      ? undefined
+      : los.engineResult.hasLOS;
+  const ruleBlocker = createWeaponRuleBlocker({
     attackerUnit,
     projectedTargetUnit: targetState.projectedTargetUnit,
+    directLos: targetHasDirectLos,
     attackerIsRepresentedVehicle,
   });
-  const availableWeaponState = deriveAvailableWeaponState({
+  const mountState = deriveAvailableWeaponState({
     grid,
     attackerPosition: attacker.position,
     targetPosition: hex,
     weapons: rangeArc.rangeAndArcWeapons,
-    weaponRuleBlockedReason,
+    weaponRuleBlockedReason: ruleBlocker,
   });
+  const indirectCandidates =
+    los.state === 'blocked'
+      ? mountState.availableWeapons.filter((weapon) =>
+          canWeaponFireIndirectly(weapon.id, weapon.mode),
+        )
+      : [];
+  const indirectIds = indirectCandidates.map((weapon) => weapon.id);
+  const indirectFire = deriveIndirectFireProjection({
+    attacker,
+    attackingUnitIds: input.attackingUnitIds,
+    combatState,
+    targetHex: hex,
+    targetUnitId: targetState.projectedTargetUnitId,
+    weaponIdsAvailable: indirectIds,
+    directLosBlocked: los.state === 'blocked',
+    grid,
+    optionalRules,
+    losContext: input.losContext,
+  });
+  const indirectFireUnavailableReason =
+    los.state === 'blocked' && indirectFire?.available !== true
+      ? deriveIndirectFireUnavailableReason({
+          combatState,
+          attackerUnitId: attacker.unitId,
+          targetUnitId: targetState.projectedTargetUnitId,
+          weaponIdsAvailable: indirectIds,
+        })
+      : undefined;
+  // A blocked map hex still reports the mounts in range and arc. Once a
+  // spotter supplies a shot, only indirect-capable mounts can use that line.
+  const spottedShot =
+    indirectFire?.available === true &&
+    targetState.projectedTargetUnitId !== undefined;
+  const availableWeaponState =
+    spottedShot &&
+    indirectCandidates.length !== mountState.availableWeapons.length
+      ? availableWeaponStateFor(indirectCandidates)
+      : mountState;
+  const weaponRuleBlockedReason = (weapon: IWeaponStatus) =>
+    ruleBlocker(weapon) ??
+    (spottedShot && !canWeaponFireIndirectly(weapon.id, weapon.mode)
+      ? lineOfSightBlockedDetails(los)
+      : undefined);
   const minimumRangeApplies =
-    !targetState.visibleTargetToken ||
-    isGroundToGroundTokenAttack(attacker, targetState.visibleTargetToken);
+    attackerUnit && targetState.projectedTargetUnit
+      ? isGroundToGroundGameAttack(
+          attackerUnit,
+          targetState.projectedTargetUnit,
+        )
+      : !targetState.visibleTargetToken ||
+        isGroundToGroundTokenAttack(attacker, targetState.visibleTargetToken);
   const targetCoverState = deriveTargetCoverState({
+    rules: combatState?.rangedRules,
+    directLosResult: los.engineResult,
     grid,
     attackerPosition: attacker.position,
     targetPosition: hex,
@@ -197,8 +215,9 @@ function buildCombatRangeHex(
   });
   const baseWeaponRangeOptions = deriveCombatWeaponRangeOptions({
     weapons: input.weapons,
-    distance: rangeArc.distance,
-    targetArc: rangeArc.targetArc,
+    sensorCheck,
+    ...geometry,
+    attacker: attackerArcContextFromToken(attacker),
     grid,
     attackerPosition: attacker.position,
     targetPosition: hex,
@@ -208,29 +227,17 @@ function buildCombatRangeHex(
   const targetVisibilityState = targetState.shouldProjectSelectedTarget
     ? targetState.selectedTargetContact!.visibility
     : summarizeTargetVisibility(targetContacts);
-  const indirectFire = deriveIndirectFireProjection({
-    attacker,
-    combatState,
-    targetHex: hex,
-    targetUnitId: targetState.projectedTargetUnitId,
-    weaponIdsAvailable: availableWeaponState.weaponIdsAvailable,
-    directLosBlocked: los.state === 'blocked',
-    grid,
-  });
-  const indirectFireUnavailableReason =
-    los.state === 'blocked' && indirectFire?.available !== true
-      ? deriveIndirectFireUnavailableReason({
-          combatState,
-          targetUnitId: targetState.projectedTargetUnitId,
-          weaponIdsAvailable: availableWeaponState.weaponIdsAvailable,
-        })
-      : undefined;
   const attackInvalidState = deriveAttackInvalidState({
     hasTarget:
       targetState.shouldProjectSelectedTarget ||
       targetState.targetUnitIds.length > 0,
     distance: rangeArc.distance,
     inRange: rangeArc.inRange,
+    rangeBlockedReason: rangeArc.rangeBlockedReason,
+    zeroRangeDetails:
+      rangeArc.distance === 0
+        ? zeroRangeAttackDetails(attacker.position, hex)
+        : undefined,
     inArc: rangeArc.inArc,
     hasAvailableWeapon: availableWeaponState.weaponIdsAvailable.length > 0,
     firingArc: rangeArc.firingArc,
@@ -249,6 +256,7 @@ function buildCombatRangeHex(
       weapons: rangeArc.rangeAndArcWeapons,
       attackerUnit,
       projectedTargetUnit: targetState.projectedTargetUnit,
+      directLos: targetHasDirectLos,
       attackerIsRepresentedVehicle,
     }),
     indirectFirePermitted: indirectFire?.available === true,
@@ -266,15 +274,19 @@ function buildCombatRangeHex(
     indirectFire?.available === true
       ? indirectFire.interveningTerrainEffects
       : los.engineResult.interveningTerrainEffects;
+  const terrainHex = targetTerrainHex(grid, hex);
   const targetTerrainModifier = calculateTargetTerrainModifierFromHex(
-    targetTerrainHex(grid, hex),
+    terrainHex,
+    targetState.projectedTargetUnit,
   );
   const targetAirborneTerrainFeatures = terrainFeaturesFromString(
-    targetTerrainHex(grid, hex)?.terrain ?? '',
+    terrainHex?.terrain ?? '',
   );
   const toHitProjection = attackable
     ? deriveToHitProjection({
         attacker,
+        primaryTargetId: input.primaryTargetId,
+        firingFacts: input.firingFactsByUnit?.[attacker.unitId],
         targetUnitId: targetState.projectedTargetUnitId,
         combatState,
         rangeBracket: deriveUsableRangeBracket({
@@ -289,6 +301,10 @@ function buildCombatRangeHex(
         targetTerrainModifier,
         interveningTerrainEffects: toHitInterveningTerrainEffects,
         indirectFire,
+        grid,
+        optionalRules,
+        losContext: input.losContext,
+        environmentalConditions,
       })
     : undefined;
   const effectiveRangeBracket =
@@ -301,6 +317,8 @@ function buildCombatRangeHex(
   const weaponRangeOptions = withPerWeaponToHitProjections({
     enabled: attackable && toHitProjection !== undefined,
     options: baseWeaponRangeOptions,
+    primaryTargetId: input.primaryTargetId,
+    firingFacts: input.firingFactsByUnit?.[attacker.unitId],
     attacker,
     targetUnitId: targetState.projectedTargetUnitId,
     combatState,
@@ -311,6 +329,10 @@ function buildCombatRangeHex(
     targetTerrainModifier,
     interveningTerrainEffects: toHitInterveningTerrainEffects,
     indirectFire,
+    grid,
+    optionalRules,
+    losContext: input.losContext,
+    environmentalConditions,
   });
   const expectedDamage = attackable
     ? expectedDamageForProjection(
@@ -401,18 +423,30 @@ export function deriveCombatRangeHexes({
   if (!attacker) return [];
 
   const operationalWeapons = input.weapons.filter(isOperationalWeaponStatus);
+  const attackingUnitIds =
+    input.attackingUnitIds ??
+    (input.combatState
+      ? attackingUnitIdsForState(input.combatState)
+      : undefined);
   const weaponReadinessInvalidState =
     operationalWeapons.length === 0
       ? deriveWeaponReadinessInvalidState(input.weapons)
       : undefined;
+  const losContext = resolveCombatLineOfSightContext({
+    grid: input.grid,
+    combatState: input.combatState,
+    optionalRules: input.optionalRules,
+  });
 
   return input.hexes.map((hex) =>
     buildCombatRangeHex(
       {
         ...input,
         attacker,
+        attackingUnitIds,
         operationalWeapons,
         weaponReadinessInvalidState,
+        losContext,
       },
       hex,
     ),

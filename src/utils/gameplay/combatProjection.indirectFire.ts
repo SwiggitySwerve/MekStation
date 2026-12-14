@@ -1,23 +1,22 @@
 import type {
   IGameState,
+  IGameUnit,
   IHexCoordinate,
   IHexGrid,
   IndirectFireBasis,
   IUnitToken,
 } from '@/types/gameplay';
 import type { ILOSInterveningTerrainEffect } from '@/utils/gameplay/lineOfSight';
+import type { IWeaponEquipmentFlags } from '@/utils/gameplay/specialWeaponMechanics';
 
-import { MovementType } from '@/types/gameplay';
+import type { ICombatLineOfSightContext } from './combatProjection.los';
 
-import { isGroundToAirAerospaceAttack } from './aerospace/groundToAir';
-import { isAirborneGameUnit } from './groundToGround';
 import {
   isIndirectFireCapable,
-  resolveIndirectFireWithSemiGuided,
   semiGuidedTagIndirectFireBlockedReason,
-  type IAirborneAeroSpottingEquipment,
-  type ISpotterCandidate,
 } from './indirectFire';
+import { resolveRepresentedIndirectFire } from './indirectFireResolution';
+import { extractTargetIndirectBeaconStatus } from './indirectFireSpotters';
 
 export interface IIndirectFireProjection {
   readonly available: true;
@@ -30,22 +29,6 @@ export interface IIndirectFireProjection {
   readonly penaltyCancelled?: number;
   readonly reason: string;
   readonly interveningTerrainEffects: readonly ILOSInterveningTerrainEffect[];
-}
-
-type AirborneAeroSpottingUnitState = IGameState['units'][string] & {
-  readonly airborneAeroSpottingEquipment?: IAirborneAeroSpottingEquipment;
-};
-
-type BeaconUnitState = IGameState['units'][string] & {
-  readonly narcMarkedByTeams?: readonly string[];
-  readonly iNarcMarkedByTeams?: readonly string[];
-  readonly ecmProtected?: boolean;
-};
-
-function getAirborneAeroSpottingEquipment(
-  unit: IGameState['units'][string],
-): IAirborneAeroSpottingEquipment | undefined {
-  return (unit as AirborneAeroSpottingUnitState).airborneAeroSpottingEquipment;
 }
 
 function formatIndirectFireReason({
@@ -84,110 +67,55 @@ function formatIndirectFireReason({
   return `Indirect fire via ${basis.toUpperCase()} beacon (+${toHitPenalty})`;
 }
 
-function buildSpotterCandidates(
-  combatState: IGameState,
-): readonly ISpotterCandidate[] {
-  return Object.entries(combatState.units).map(([unitId, unit]) => ({
-    entityId: unitId,
-    teamId: unit.side as string,
-    position: unit.position,
-    movementType: unit.movementThisTurn ?? MovementType.Stationary,
-    isInfantry:
-      unit.combatState?.kind === 'platoon' ||
-      unit.combatState?.kind === 'squad',
-    isOperational: !unit.destroyed && !unit.shutdown && !unit.hasRetreated,
-    isAirborneAerospace: isAirborneGameUnit(unit),
-    airborneAeroSpottingEquipment: getAirborneAeroSpottingEquipment(unit),
-    pilotSpas: unit.pilotSpas ?? unit.abilities,
-    attackedThisTurn: (unit.weaponsFiredThisTurn?.length ?? 0) > 0,
-  }));
-}
-
-function targetIndirectStatus(
-  combatState: IGameState,
-  targetUnitId: string | undefined,
-): {
-  readonly narcMarkedByTeams: readonly string[];
-  readonly inarcMarkedByTeams: readonly string[];
-  readonly tagDesignated: boolean;
-  readonly ecmProtected: boolean;
-} {
-  if (!targetUnitId) {
-    return {
-      narcMarkedByTeams: [],
-      inarcMarkedByTeams: [],
-      tagDesignated: false,
-      ecmProtected: false,
-    };
-  }
-  const targetUnit = combatState.units[targetUnitId] as
-    | BeaconUnitState
-    | undefined;
-  return {
-    narcMarkedByTeams: targetUnit?.narcMarkedByTeams ?? [],
-    inarcMarkedByTeams: targetUnit?.iNarcMarkedByTeams ?? [],
-    tagDesignated: targetUnit?.tagDesignated === true,
-    ecmProtected: targetUnit?.ecmProtected === true,
-  };
-}
-
 export function deriveIndirectFireProjection({
   attacker,
+  attackingUnitIds,
   combatState,
   targetHex,
   targetUnitId,
   weaponIdsAvailable,
   directLosBlocked,
   grid,
+  optionalRules,
+  losContext,
+  pilotSpasByUnitId,
+  rosterUnits,
+  semiGuidedEquipment,
 }: {
   readonly attacker: IUnitToken;
+  readonly attackingUnitIds?: ReadonlySet<string>;
   readonly combatState?: IGameState | null;
   readonly targetHex: IHexCoordinate;
   readonly targetUnitId?: string;
   readonly weaponIdsAvailable: readonly string[];
   readonly directLosBlocked: boolean;
   readonly grid: IHexGrid;
+  readonly optionalRules?: readonly string[];
+  readonly losContext?: ICombatLineOfSightContext;
+  readonly pilotSpasByUnitId?: Readonly<Record<string, readonly string[]>>;
+  readonly rosterUnits?: readonly Pick<IGameUnit, 'id' | 'unitType'>[];
+  readonly semiGuidedEquipment?: IWeaponEquipmentFlags;
 }): IIndirectFireProjection | undefined {
   if (!directLosBlocked || !combatState) return undefined;
-
-  const attackerUnit = combatState.units[attacker.unitId];
-  if (!attackerUnit) return undefined;
-  const targetUnit = targetUnitId ? combatState.units[targetUnitId] : undefined;
-  if (targetUnit && isGroundToAirAerospaceAttack(attackerUnit, targetUnit)) {
-    return undefined;
-  }
 
   const indirectWeaponId = weaponIdsAvailable.find(isIndirectFireCapable);
   if (!indirectWeaponId) return undefined;
 
-  const attackerTeamId = attackerUnit.side as string;
-  const targetStatus = targetIndirectStatus(combatState, targetUnitId);
-  const result = resolveIndirectFireWithSemiGuided(
-    {
-      attackerEntityId: attacker.unitId,
-      attackerTeamId,
-      attackerPosition: attackerUnit.position,
-      targetPosition: targetHex,
-      weaponId: indirectWeaponId,
-      attackerHasLOS: false,
-      attackerAirborne: isAirborneGameUnit(attackerUnit),
-      attackerPilotSpas: attackerUnit.pilotSpas ?? attackerUnit.abilities,
-      spotterCandidates: buildSpotterCandidates(combatState),
-      grid,
-      targetNarcMarkedByTeam:
-        targetStatus.narcMarkedByTeams.includes(attackerTeamId),
-      targetINarcMarkedByTeam:
-        targetStatus.inarcMarkedByTeams.includes(attackerTeamId),
-    },
-    {
-      weaponId: indirectWeaponId,
-      equipment: { isSemiGuided: false },
-      targetStatus: {
-        tagDesignated: targetStatus.tagDesignated,
-        ecmProtected: targetStatus.ecmProtected,
-      },
-    },
-  );
+  const { result, spotterLosResult } = resolveRepresentedIndirectFire({
+    attackerId: attacker.unitId,
+    attackingUnitIds,
+    weaponId: indirectWeaponId,
+    targetHex,
+    gameState: combatState,
+    grid,
+    targetEntityId: targetUnitId,
+    pilotSpasByUnitId,
+    optionalRules,
+    rosterUnits,
+    losContext,
+    directLosBlocked: true,
+    semiGuidedEquipment,
+  });
 
   if (!result.permitted || !result.isIndirect || !result.basis) {
     return undefined;
@@ -204,7 +132,7 @@ export function deriveIndirectFireProjection({
     commImplantApplied: result.commImplantApplied,
     penaltyCancelled: result.spotterMovementPenaltyCancelled,
     interveningTerrainEffects:
-      result.spotterLOS?.interveningTerrainEffects ?? [],
+      spotterLosResult?.interveningTerrainEffects ?? [],
     reason: formatIndirectFireReason({
       basis: result.basis,
       spotterId,
@@ -220,19 +148,30 @@ export function deriveIndirectFireUnavailableReason({
   combatState,
   targetUnitId,
   weaponIdsAvailable,
+  attackerUnitId,
+  semiGuidedEquipment,
 }: {
   readonly combatState?: IGameState | null;
   readonly targetUnitId?: string;
   readonly weaponIdsAvailable: readonly string[];
+  readonly attackerUnitId?: string;
+  readonly semiGuidedEquipment?: IWeaponEquipmentFlags;
 }): string | undefined {
   if (!combatState) return undefined;
   const indirectWeaponId = weaponIdsAvailable.find(isIndirectFireCapable);
   if (!indirectWeaponId) return undefined;
 
-  const targetStatus = targetIndirectStatus(combatState, targetUnitId);
+  const attackerUnit = attackerUnitId
+    ? combatState.units[attackerUnitId]
+    : undefined;
+  const targetStatus = extractTargetIndirectBeaconStatus(
+    combatState,
+    targetUnitId,
+    attackerUnit,
+  );
   return semiGuidedTagIndirectFireBlockedReason({
     weaponId: indirectWeaponId,
-    equipment: { isSemiGuided: false },
+    equipment: semiGuidedEquipment ?? { isSemiGuided: false },
     targetStatus: {
       tagDesignated: targetStatus.tagDesignated,
       ecmProtected: targetStatus.ecmProtected,

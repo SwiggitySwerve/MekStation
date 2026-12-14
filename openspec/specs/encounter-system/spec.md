@@ -2,384 +2,154 @@
 
 ## Purpose
 
-Defines Encounter System requirements for Encounter Entity Model, Encounter Status Lifecycle, Force-Reference Slot Semantics, and Force Configuration, preserving the source-of-truth scope introduced by archived change sync-encounter-and-replay-source-of-truth.
+Defines encounter setup rules: the encounter entity, status lifecycle, force-reference slots, force and OpFor configuration, map and victory conditions, scenario templates, launch snapshots, and the repair, seeding and launch/completion contracts around them.
+
 ## Requirements
+
 ### Requirement: Encounter Entity Model
 
-The system SHALL define an `IEncounter` entity that represents a
-configured game-session setup. Every encounter MUST carry a unique
-`id`, a human-readable `name`, a current `status` from the
-`EncounterStatus` enum, a `mapConfig: IMapConfiguration`, a
-non-empty-by-contract `victoryConditions: readonly IVictoryCondition[]`
-array, an `optionalRules: readonly string[]` array, and ISO-8601
-`createdAt` and `updatedAt` timestamps. The entity MAY carry an
-optional `description: string`, an optional `template: ScenarioTemplateType`,
-an optional `gameSessionId: string` (set after launch), an optional
-`opForConfig: IOpForConfig`, and the two force-reference slots
-(`playerForce` and `opponentForce`) which follow the
-null-vs-undefined contract defined in the **Force-Reference Slot
-Semantics** requirement.
-
-The entity SHALL be defined in `src/types/encounter/EncounterInterfaces.ts`
-and the type SHALL be exported as `IEncounter`.
+The system SHALL define `IEncounter` in `src/types/encounter/EncounterInterfaces.ts`. It MUST carry `id` (non-empty), `name`, `status: EncounterStatus`, `mapConfig: IMapConfiguration`, `victoryConditions: readonly IVictoryCondition[]` (at least one is enforced by validation, not the type), `optionalRules: readonly string[]`, and ISO-8601 `createdAt`/`updatedAt`. Optional: `description`, `template: ScenarioTemplateType`, `gameSessionId` (set at launch), `opForConfig: IOpForConfig`, and `playerForce`/`opponentForce` typed `?: IForceReference | null` (see Force-Reference Slot Semantics).
 
 #### Scenario: Required fields present on every encounter
 
-- **GIVEN** an `IEncounter` value loaded from the encounter repository
-- **WHEN** consumers read its fields
-- **THEN** `id`, `name`, `status`, `mapConfig`, `victoryConditions`,
-  `optionalRules`, `createdAt`, and `updatedAt` SHALL all be present
-- **AND** `id` SHALL be a non-empty string
-- **AND** `victoryConditions.length` SHALL be `>= 0` (at-least-one is
-  enforced by validation, not by the type)
+- **THEN** every repository-loaded encounter has all required fields, with a non-empty `id`
 
 #### Scenario: Optional fields are typed as optional
 
-- **GIVEN** an `IEncounter` declaration
-- **WHEN** TypeScript checks the shape
-- **THEN** `description`, `template`, `gameSessionId`, `opForConfig`
-  SHALL all be `?:` optional
-- **AND** `playerForce` and `opponentForce` SHALL be typed as
-  `?: IForceReference | null` (optional with explicit-null support)
+- **THEN** the optional fields are `?:`, and the force slots also accept `null`
 
 #### Scenario: Type guard recognises shape
 
-- **GIVEN** an arbitrary `unknown` value with the encounter shape
-- **WHEN** `isEncounter(value)` is called
-- **THEN** the result SHALL be `true` only when `id`, `name`, `status`
-  are strings AND `mapConfig` is an object AND `victoryConditions` is
-  an array
+- **THEN** `isEncounter(value)` is true only when `id`, `name`, `status` are strings, `mapConfig` is an object, and `victoryConditions` is an array
 
 ### Requirement: Encounter Status Lifecycle
 
-The system SHALL define an `EncounterStatus` enum with exactly four
-values: `Draft = 'draft'`, `Ready = 'ready'`, `Launched = 'launched'`,
-`Completed = 'completed'`. The enum SHALL be the single source of
-truth for encounter lifecycle classification.
-
-The repository's `recalculateStatus(encounterId)` operation SHALL
-short-circuit on encounters whose stored status is `Launched` or
-`Completed` — it MUST NOT demote a `Completed` encounter back to
-`Draft` even if its forces become orphaned (history is fixed). It MUST
-demote a `Launched` encounter back to `Draft` only when both
-`playerForce` and `opponentForce` are `null` after the cascade has
-run; otherwise the `Launched` status remains.
-
-For encounters in `Draft` or `Ready`, `recalculateStatus` SHALL
-recompute the status from the current configuration:
-
-- `Draft` — at least one of `playerForce`, `opponentForce` (or
-  `opForConfig`), or `victoryConditions` is missing or invalid.
-- `Ready` — `validateEncounter(encounter).valid === true`.
+The system SHALL define `EncounterStatus` with exactly `draft`, `ready`, `launched`, `completed`. `recalculateStatus(encounterId)` SHALL never change `Completed`; SHALL demote `Launched` to `Draft` only when both force slots are `null` after a cascade; and for `Draft`/`Ready` SHALL set `Ready` when `validateEncounter(encounter).valid` and `Draft` otherwise (missing player force, opponent force/`opForConfig`, or victory conditions).
 
 #### Scenario: Status enum values are exactly four
 
-- **GIVEN** the `EncounterStatus` enum
-- **WHEN** `Object.values(EncounterStatus)` is computed
-- **THEN** the result SHALL equal `['draft', 'ready', 'launched', 'completed']`
-  in any order
+- **THEN** `Object.values(EncounterStatus)` is `draft`, `ready`, `launched`, `completed` in any order
 
 #### Scenario: Completed never demotes
 
-- **GIVEN** an encounter `E` in status `Completed` with
-  `playerForce: null` AND `opponentForce: null`
-- **WHEN** `recalculateStatus(E.id)` runs
-- **THEN** `E.status` SHALL remain `Completed`
+- **THEN** a `Completed` encounter with both slots `null` stays `Completed`
 
 #### Scenario: Launched demotes to Draft only when both forces null
 
-- **GIVEN** an encounter `E` in status `Launched` with
-  `playerForce: null` AND `opponentForce: null`
-- **WHEN** `recalculateStatus(E.id)` runs
-- **THEN** `E.status` SHALL become `Draft`
+- **THEN** a `Launched` encounter with both slots `null` becomes `Draft`
 
 #### Scenario: Launched with one force still present remains Launched
 
-- **GIVEN** an encounter `E` in status `Launched` with
-  `playerForce: null` AND `opponentForce: { forceId: 'F2', ... }`
-- **WHEN** `recalculateStatus(E.id)` runs
-- **THEN** `E.status` SHALL remain `Launched`
+- **THEN** a `Launched` encounter with only `playerForce` `null` stays `Launched`
 
 ### Requirement: Force-Reference Slot Semantics
 
-The `playerForce` and `opponentForce` slots on `IEncounter` SHALL
-distinguish three states using `undefined`, `null`, and the
-`IForceReference` shape:
-
-- `undefined` — no force was ever stored for this slot. The user has
-  not made a selection.
-- `null` — a force WAS stored on the row, but the referenced force row
-  has been deleted from the `ForceRepository`. The hydration boundary
-  (`EncounterService.hydrateEncounter`) sets the slot to `null` when
-  the resolver returns `null` for the stored `forceId`.
-- `IForceReference` (a non-null object with `forceId`, `forceName`,
-  `totalBV`, `unitCount`) — the force resolved successfully.
-
-This three-state distinction SHALL persist through every read path so
-downstream UI / helpers can distinguish "never set" from "set but
-broken." The repair surfaces (broken pill + repair banner + cleanup
-script) all key off the `null` state.
+The `playerForce` and `opponentForce` slots SHALL distinguish three states through every read path: `undefined` (never selected); `null` (a stored `forceId` no longer resolves in `ForceRepository`, set by `EncounterService.hydrateEncounter`); and `IForceReference` (`forceId`, `forceName`, `totalBV`, `unitCount`). The broken pill, repair banner, and cleanup script key off `null`.
 
 #### Scenario: Undefined slot for new encounter
 
-- **GIVEN** an encounter `E` newly created via `createEncounter`
-- **WHEN** consumers read `E.playerForce`
-- **THEN** the slot SHALL be `undefined`
+- **THEN** a newly created encounter has `playerForce` `undefined`
 
 #### Scenario: Null slot after force deletion
 
-- **GIVEN** an encounter `E` whose stored `playerForce.forceId` is `F`
-  AND force `F` has been deleted from the `ForceRepository`
-- **WHEN** `EncounterService.getEncounter(E.id)` is called
-- **THEN** the returned `E.playerForce` SHALL be `null`
-- **AND** consumers SHALL be able to distinguish this from `undefined`
+- **THEN** after the stored force is deleted, `getEncounter` returns `playerForce` `null`, distinct from `undefined`
 
 #### Scenario: Resolved slot for valid reference
 
-- **GIVEN** an encounter `E` whose stored `playerForce.forceId` is `F`
-  AND force `F` exists with `forceName: 'Alpha'`, `totalBV: 4500`,
-  `unitCount: 4`
-- **WHEN** `EncounterService.getEncounter(E.id)` is called
-- **THEN** `E.playerForce` SHALL be the `IForceReference` object with
-  matching values
+- **THEN** a resolvable force (e.g. 'Alpha', 4500 BV, 4 units) hydrates to a matching `IForceReference`
 
 ### Requirement: Force Configuration
 
-The system SHALL support both explicit force selection and OpFor-based
-opponent generation for an encounter. An encounter SHALL be valid for
-launch when EITHER an explicit `opponentForce: IForceReference` is set
-OR an `opForConfig: IOpForConfig` is set. The `playerForce` SHALL
-always be required (the player must select a force; OpFor generation
-is not available for the player side).
-
-The `IOpForConfig` shape SHALL include a `pilotSkillTemplate` from the
-`PilotSkillTemplate` enum (`Green`, `Regular`, `Veteran`, `Elite`,
-`Mixed`) and MAY include `targetBV` (absolute), `targetBVPercent`
-(percentage of player force), `era`, `faction`, and `unitTypes`
-filters.
+The system SHALL require `playerForce` and EITHER an explicit `opponentForce` OR an `opForConfig` for launch; OpFor generation is opponent-only. `IOpForConfig` SHALL include `pilotSkillTemplate` (`Green`, `Regular`, `Veteran`, `Elite`, `Mixed`) and MAY include `targetBV`, `targetBVPercent` (of player force), `era`, `faction`, and `unitTypes`. BV imbalance SHALL be a warning, not an error.
 
 #### Scenario: Explicit-force encounter is valid
 
-- **GIVEN** an encounter `E` with `playerForce`, `opponentForce`, and
-  at least one victory condition
-- **WHEN** `validateEncounter(E)` is called
-- **THEN** the result `valid` SHALL be `true`
+- **THEN** player force + opponent force + one victory condition is valid
 
 #### Scenario: OpFor-driven encounter is valid
 
-- **GIVEN** an encounter `E` with `playerForce`, no `opponentForce`,
-  `opForConfig.pilotSkillTemplate: PilotSkillTemplate.Regular`, and at
-  least one victory condition
-- **WHEN** `validateEncounter(E)` is called
-- **THEN** the result `valid` SHALL be `true`
+- **THEN** player force + `opForConfig` (Regular) + one victory condition is valid
 
 #### Scenario: Missing player force fails validation
 
-- **GIVEN** an encounter `E` with no `playerForce` and an
-  `opForConfig` set
-- **WHEN** `validateEncounter(E)` is called
-- **THEN** `valid` SHALL be `false`
-- **AND** `errors` SHALL contain a string mentioning the player force
+- **THEN** no player force is invalid with an error naming the player force
 
 #### Scenario: Missing opponent and opForConfig fails validation
 
-- **GIVEN** an encounter `E` with `playerForce` set but no
-  `opponentForce` and no `opForConfig`
-- **WHEN** `validateEncounter(E)` is called
-- **THEN** `valid` SHALL be `false`
-- **AND** `errors` SHALL contain a string mentioning opponent / OpFor
+- **THEN** neither opponent nor `opForConfig` is invalid with an error naming opponent/OpFor
 
 #### Scenario: BV imbalance produces warning, not error
 
-- **GIVEN** an encounter `E` with `playerForce.totalBV = 1000` and
-  `opponentForce.totalBV = 5000`
-- **WHEN** `validateEncounter(E)` is called
-- **THEN** `valid` SHALL be `true`
-- **AND** `warnings` SHALL contain a string about BV imbalance
+- **THEN** 1000 BV vs 5000 BV is valid with a BV-imbalance warning
 
 ### Requirement: Map Configuration
 
-The system SHALL define an `IMapConfiguration` shape with `radius`
-(hex radius from centre, e.g. 5 = 11×11 hex grid), `terrain` (a value
-from the `TerrainPreset` enum), `playerDeploymentZone`, and
-`opponentDeploymentZone` (each one of `'north' | 'south' | 'east' | 'west'`).
-
-The `TerrainPreset` enum SHALL include `Clear`, `LightWoods`,
-`HeavyWoods`, `Urban`, and `Rough`. The shipped game runtime fully
-supports `Clear`; non-`Clear` terrain presets are recognised by the
-type system but their full battlefield generation is implementation-
-forward.
+The system SHALL define `IMapConfiguration` with `radius` (hexes from centre; 5 = 11×11), `terrain: TerrainPreset` (`Clear`, `LightWoods`, `HeavyWoods`, `Urban`, `Rough`), and `playerDeploymentZone`/`opponentDeploymentZone` (`north | south | east | west`). Only `Clear` is fully generated at runtime; other presets are typed only.
 
 #### Scenario: Default scenario template populates valid map config
 
-- **GIVEN** the `Skirmish` template is applied to a new encounter
-- **WHEN** the encounter's `mapConfig` is read
-- **THEN** `radius` SHALL equal `8`
-- **AND** `terrain` SHALL equal `TerrainPreset.Clear`
-- **AND** `playerDeploymentZone` SHALL equal `'south'`
-- **AND** `opponentDeploymentZone` SHALL equal `'north'`
+- **THEN** Skirmish gives radius 8, `Clear`, player `south`, opponent `north`
 
 #### Scenario: Deployment zones must be opposites
 
-- **GIVEN** a scenario template's `defaultMapConfig`
-- **WHEN** the deployment zones are inspected
-- **THEN** `playerDeploymentZone` and `opponentDeploymentZone` SHALL
-  be on opposite map edges (north/south pair OR east/west pair)
+- **THEN** every template's zones are opposite edges (north/south or east/west)
 
 ### Requirement: Victory Conditions
 
-The system SHALL define an `IVictoryCondition` shape carrying a
-`type: VictoryConditionType` and optional `description`, `turnLimit`,
-and `threshold` fields. The `VictoryConditionType` enum SHALL include
-`DestroyAll`, `Cripple`, `Retreat`, `TurnLimit`, and `Custom`.
-
-`Cripple` MAY carry an explicit `threshold` percentage (default `50`).
-`TurnLimit` MUST carry a positive `turnLimit` integer; validation
-SHALL surface an error otherwise.
+The system SHALL define `IVictoryCondition` with `type` (`DestroyAll`, `Cripple`, `Retreat`, `TurnLimit`, `Custom`) and optional `description`, `turnLimit`, `threshold`. `Cripple` threshold defaults to 50%. `TurnLimit` MUST have a positive `turnLimit` or validation fails.
 
 #### Scenario: DestroyAll has no extra fields
 
-- **GIVEN** a victory condition `{ type: VictoryConditionType.DestroyAll }`
-- **WHEN** the encounter is validated
-- **THEN** the condition SHALL pass validation
+- **THEN** `{ type: DestroyAll }` validates
 
 #### Scenario: TurnLimit requires positive turnLimit
 
-- **GIVEN** a victory condition
-  `{ type: VictoryConditionType.TurnLimit, turnLimit: 0 }`
-- **WHEN** `validateEncounter(encounter)` runs
-- **THEN** `valid` SHALL be `false`
-- **AND** an error SHALL mention "turn limit" with a positivity
-  requirement
+- **THEN** `turnLimit: 0` is invalid with an error requiring a positive turn limit
 
 #### Scenario: Cripple defaults threshold
 
-- **GIVEN** a victory condition `{ type: VictoryConditionType.Cripple }`
-  on an otherwise valid encounter
-- **WHEN** the encounter is validated
-- **THEN** `valid` SHALL be `true`
-- **AND** the condition SHALL be treated as `threshold: 50` by the
-  game-runtime consumers
+- **THEN** `{ type: Cripple }` validates and runtime consumers treat it as threshold 50
 
 ### Requirement: Scenario Templates
 
-The system SHALL define a `ScenarioTemplateType` enum with exactly
-four values: `Duel = 'duel'`, `Skirmish = 'skirmish'`,
-`Battle = 'battle'`, `Custom = 'custom'`. The `SCENARIO_TEMPLATES`
-constant SHALL export exactly four `IScenarioTemplate` entries — one
-per enum value — covering name, description, default map config,
-default victory conditions, suggested unit count, and suggested BV
-range.
-
-The seed-samples API and the encounter-list empty-state seed button
-both iterate `SCENARIO_TEMPLATES` to create one starter encounter per
-template.
+The system SHALL define `ScenarioTemplateType` with exactly `duel`, `skirmish`, `battle`, `custom`, and `SCENARIO_TEMPLATES` with exactly one `IScenarioTemplate` per value (name, description, default map config, default victory conditions, suggested unit count, suggested BV range). Seeding creates one starter encounter per template.
 
 #### Scenario: Enum has exactly four values
 
-- **GIVEN** the `ScenarioTemplateType` enum
-- **WHEN** `Object.values(ScenarioTemplateType)` is computed
-- **THEN** the result SHALL equal `['duel', 'skirmish', 'battle', 'custom']`
-  in any order
+- **THEN** the enum values are the four above
 
 #### Scenario: Template constant covers every enum value exactly once
 
-- **GIVEN** the `SCENARIO_TEMPLATES` constant
-- **WHEN** the entries' `type` fields are collected into a set
-- **THEN** the set SHALL equal the set of `ScenarioTemplateType` values
+- **THEN** the set of template `type`s equals the enum
 
 #### Scenario: Applying template populates encounter defaults
 
-- **GIVEN** a freshly created encounter `E` with the `Duel` template
-  applied
-- **WHEN** `E.mapConfig` and `E.victoryConditions` are read
-- **THEN** they SHALL match the `SCENARIO_TEMPLATES[Duel]` defaults
-- **AND** the user MAY override either field via subsequent updates
+- **THEN** applying Duel sets `mapConfig` and `victoryConditions` to its defaults, which the user MAY then override
 
 ### Requirement: Encounter Launch Snapshot Metadata
 
-The system SHALL stamp an `IEncounterMeta` snapshot onto the
-resulting `IGameSession`'s configuration when
-`EncounterService.launchEncounter(encounterId)` succeeds, so the
-eventual `GameCreated` event carries it on its
-`payload.encounterMeta` field. The snapshot SHALL
-be derived from the encounter row at launch time and SHALL be
-immutable thereafter — later mutations to the source encounter (or
-its forces) MUST NOT propagate into the persisted event log.
-
-The `IEncounterMeta` shape SHALL contain:
-
-- `encounterId: string` — the source `IEncounter.id`.
-- `encounterName: string` — `IEncounter.name` snapshot.
-- `templateType: string | null` — the encounter's `template` value as
-  a string (e.g. `'duel'`), or `null` for fully-custom encounters.
-- `playerForceSummary: string` — pre-rendered player descriptor.
-- `opponentSummary: string` — pre-rendered opponent descriptor.
-
-The `playerForceSummary` derivation SHALL be:
-
-- `IEncounter.playerForce` non-null → `"<forceName> (<totalBV> BV, <unitCount> units)"`
-- `IEncounter.playerForce === null` → `"<storedForceId> (missing force)"`
-  (broken-encounter snapshot text)
-
-The `opponentSummary` derivation SHALL be:
-
-- `IEncounter.opponentForce` non-null → same shape as
-  `playerForceSummary` for explicit forces
-- `IEncounter.opForConfig` set (and no explicit opponent) →
-  `"Generated <type> (~<targetBV> BV)"` substring derived from the
-  config's filters and target BV
-
-The `encounterMeta` field SHALL be optional on `IGameCreatedPayload` so
-non-encounter sessions (swarm CLI runs, hot-seat quick games, raw
-`createGameSession` callers) write nothing in the slot.
+On successful `EncounterService.launchEncounter(encounterId)` the system SHALL stamp an immutable `IEncounterMeta` onto the session configuration so `GameCreated` carries it as `payload.encounterMeta`; later encounter or force edits MUST NOT change it. Fields: `encounterId`, `encounterName`, `templateType` (string or `null` when no template), `playerForceSummary`, `opponentSummary`. A resolved force renders `"<forceName> (<totalBV> BV, <unitCount> units)"`; a `null` player slot renders `"<storedForceId> (missing force)"`; an `opForConfig` opponent renders a `"Generated <type> (~<targetBV> BV)"` string. `encounterMeta` SHALL be optional and absent for non-encounter sessions.
 
 #### Scenario: Launch stamps encounterMeta
 
-- **GIVEN** an encounter `E` with `id='enc-abc'`, `name='Foothold Strike'`,
-  `template=ScenarioTemplateType.Skirmish`, `playerForce={forceName:'Alpha',totalBV:4500,unitCount:4}`,
-  `opponentForce={forceName:'Bravo',totalBV:3800,unitCount:4}`
-- **WHEN** `EncounterService.launchEncounter('enc-abc')` is called
-- **THEN** the resulting session's first emitted `GameCreated` event
-  SHALL have `payload.encounterMeta` populated
-- **AND** `encounterMeta.encounterId` SHALL equal `'enc-abc'`
-- **AND** `encounterMeta.encounterName` SHALL equal `'Foothold Strike'`
-- **AND** `encounterMeta.templateType` SHALL equal `'skirmish'`
-- **AND** `encounterMeta.playerForceSummary` SHALL equal `'Alpha (4500 BV, 4 units)'`
-- **AND** `encounterMeta.opponentSummary` SHALL equal `'Bravo (3800 BV, 4 units)'`
+- **GIVEN** 'enc-abc' named 'Foothold Strike', Skirmish, Alpha (4500 BV, 4) vs Bravo (3800 BV, 4)
+- **THEN** meta is `enc-abc`, `Foothold Strike`, `skirmish`, `Alpha (4500 BV, 4 units)`, `Bravo (3800 BV, 4 units)`
 
 #### Scenario: Custom encounter snapshots templateType as null
 
-- **GIVEN** an encounter `E` with `template === undefined`
-- **WHEN** `EncounterService.launchEncounter(E.id)` is called
-- **THEN** the stamped `encounterMeta.templateType` SHALL be `null`
+- **THEN** no template gives `templateType` `null`
 
 #### Scenario: opForConfig-driven opponent stamps Generated summary
 
-- **GIVEN** an encounter `E` with `opponentForce: undefined` and
-  `opForConfig: { targetBV: 3000, pilotSkillTemplate: PilotSkillTemplate.Regular }`
-- **WHEN** `EncounterService.launchEncounter(E.id)` is called
-- **THEN** `encounterMeta.opponentSummary` SHALL contain the literal
-  substring `'Generated'`
-- **AND** SHALL contain the literal substring `'3000'`
+- **THEN** `opForConfig` with `targetBV` 3000 gives an `opponentSummary` containing `Generated` and `3000`
 
 #### Scenario: Broken player force stamps missing-force snapshot
 
-- **GIVEN** an encounter `E` whose stored `playerForce.forceId` is
-  `'F-deleted'` AND the force has been deleted (slot is `null` after
-  hydration)
-- **WHEN** `EncounterService.launchEncounter(E.id)` is called and the
-  service decides to launch anyway (or this is the snapshot used by a
-  pre-launch persist test)
-- **THEN** `encounterMeta.playerForceSummary` SHALL equal
-  `'F-deleted (missing force)'` exactly
+- **THEN** a deleted stored force 'F-deleted' gives `playerForceSummary` exactly `F-deleted (missing force)`
 
 #### Scenario: Non-encounter session has no encounterMeta
 
-- **GIVEN** a raw `createGameSession(config, units)` call with no
-  encounter context
-- **WHEN** the resulting `GameCreated` event is read
-- **THEN** `payload.encounterMeta` SHALL be `undefined`
+- **THEN** a raw `createGameSession` leaves `payload.encounterMeta` `undefined`
 
 ### Requirement: Broken-Reference Detection Helper
 
@@ -904,3 +674,80 @@ The mounted game-session page SHALL track match-log and encounter-replay persist
 - **WHEN** the failure settles, even after navigation to victory
 - **THEN** an error toast SHALL identify the failed save
 - **AND** rerendering SHALL not silently mark it successful or create an automatic retry loop
+
+### Requirement: Guarded solo battle creation
+
+A solo development preview SHALL bind the effective values and pinned version in canonical key order separately from roster and scenario checks. The service SHALL authenticate, check existing launch identity first, and resolve a fresh selection and campaign snapshot under the final write guard. It SHALL record a fingerprint of the accepted request, the actual match and its encounter linkage. Only a matching terminal result SHALL complete the encounter.
+
+#### Scenario: Launch races a settings change
+
+- **WHEN** an edit wins before a fresh launch with an obsolete review
+- **THEN** the launch fails with the current review and no match is created
+- **AND** unrelated saves do not change the settings digest
+
+#### Scenario: The original launch already committed
+
+- **WHEN** the owner retries the exact launch after another rules change
+- **THEN** the same playable match and original rules are returned and a changed request is refused
+
+#### Scenario: A ready unit deploys for the first time
+
+- **WHEN** a roster unit has no saved combat state and its authoritative readiness is Ready
+- **THEN** its opening condition comes from its assigned construction, with full armor, structure and mounted ammunition bins, zero heat and the assigned pilot's current wounds
+- **AND** a damaged unit missing its condition is refused
+
+#### Scenario: A second launch competes for the same deployment
+
+- **WHEN** an encounter lacks a source binding to the selected campaign, mission and scenario, or its scenario, roster unit or pilot is already deployed in that campaign
+- **THEN** launch fails without linking a match
+- **AND** a completed match releases its deployment while retaining the original identities
+
+#### Scenario: An opponent uses a campaign identity
+
+- **WHEN** the opposing force claims a campaign unit or a pilot on the campaign roster, including a reserve pilot
+- **THEN** the service refuses the deployment before linking an encounter
+- **AND** pilots on either side of an active battle remain unavailable for another deployment in the same campaign
+
+### Requirement: Solo review and withdrawal
+
+For an enrolled workspace the source SHALL require the same open review before and after launch preparation. The deployment SHALL bind the selected roster instances and pilots, the scenario, and an equal number of canonical opponents. The offer, map, turn limit, effective rules and opposing force SHALL be reviewable before launch. A changed deployment SHALL require withdrawal and a fresh review.
+
+#### Scenario: A review closes during preparation
+
+- **WHEN** another request cancels the review while preparation is running
+- **THEN** the pending launch fails without creating or linking a match
+- **AND** calling the headless launch service cannot bypass this check
+
+#### Scenario: Withdrawal with shared vault records
+
+- **WHEN** the owner cancels an unlaunched review
+- **THEN** the service releases the pending mission and closes the review in one transaction
+- **AND** only staging still matching the stored server fingerprints and free of surviving references may be deleted
+- **AND** an edited encounter retained with the exact unlaunched binding loses that binding
+
+#### Scenario: Missing proof or a launched match
+
+- **WHEN** a review lacks staging evidence
+- **THEN** withdrawal preserves its vault records
+- **AND** a launched operation cannot be withdrawn, even after combat ends
+
+### Requirement: Encounter preparation and return
+
+Quick Sim and Pre-Battle SHALL use the same encounter preparation and retain the campaign and mission carried by the route. A preview SHALL NOT start or save a battle. The source SHALL check campaign launch settings against its own saved selection.
+
+#### Scenario: A linked preview returns to setup
+
+- **WHEN** the player follows a back link or breadcrumb from preview or setup
+- **THEN** the entire encounter ID occupies one path segment and the campaign and mission survive
+- **AND** a standalone route acquires no campaign merely by returning
+
+#### Scenario: A map edit is saved but cannot be refreshed
+
+- **WHEN** the edit succeeds and loading the latest encounters fails
+- **THEN** the player sees the refresh error and cannot launch or edit stale settings
+- **AND** reloading reads the saved encounter without submitting the edit again
+
+#### Scenario: Launch was accepted before a local failure
+
+- **WHEN** setup offers a retry for an unfinished launch
+- **THEN** the retry uses the original battle and settings and prevents a replacement launch

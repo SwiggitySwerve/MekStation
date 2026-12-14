@@ -1,0 +1,193 @@
+/**
+ * @spec openspec/specs/to-hit-resolution/spec.md
+ * Per-activation facts for a bot's actual opponents. Neither a session nor
+ * other units' state is exposed to the bot. A blocked path requires an
+ * elected spotter or a represented alternative before a mount is eligible.
+ * MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587
+ * ComputeToHit.java:359-385,458-477,1673-1708, LosEffects.java:1536-1548.
+ */
+import type {
+  IGameEvent,
+  IGameState,
+  IGameUnit,
+  IHexGrid,
+  RangeBracket,
+} from '@/types/gameplay';
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
+
+import { hydrateC3NetworkStateFromGameState } from '@/utils/gameplay/c3Network';
+import { isIndirectFireCapable } from '@/utils/gameplay/indirectFire';
+import { resolveIndirectFireLosContext } from '@/utils/gameplay/indirectFireSpotters';
+import { calculateLOS, type ILOSResult } from '@/utils/gameplay/lineOfSight';
+import { weaponRangeProfile } from '@/utils/gameplay/range';
+import { recordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
+import { c3TargetingForAttack } from '@/utils/gameplay/weaponAttackRange';
+import { prepareWeaponSight } from '@/utils/gameplay/weaponSight';
+
+import type { IAIUnitState, IWeapon } from './types';
+
+interface IAIIndirectSight {
+  readonly penalty: number;
+  readonly spotterLos?: ILOSResult;
+}
+
+export interface IAIAttackSight {
+  readonly direct: ILOSResult;
+  readonly indirect: ReadonlyMap<string, IAIIndirectSight>;
+}
+
+export function withAttackSight(
+  attacker: IAIUnitState,
+  targets: readonly IAIUnitState[],
+  grid: IHexGrid | undefined,
+  {
+    currentState,
+    events,
+    optionalRules,
+    rosterUnits,
+    manifestsByUnit,
+    environmentalConditions,
+  }: {
+    readonly currentState: IGameState;
+    readonly events: readonly IGameEvent[];
+    readonly optionalRules?: readonly string[];
+    readonly rosterUnits?: readonly IGameUnit[];
+    readonly manifestsByUnit?: ReadonlyMap<string, CriticalSlotManifest>;
+    readonly environmentalConditions?: IAIUnitState['environmentalConditions'];
+  },
+): IAIUnitState {
+  const firingFacts = recordedFiringFacts(currentState, events, rosterUnits)?.[
+    attacker.unitId
+  ];
+  const shooter =
+    firingFacts || environmentalConditions || currentState.rangedRules
+      ? {
+          ...attacker,
+          ...(currentState.rangedRules && {
+            rangedRules: currentState.rangedRules,
+          }),
+          ...(environmentalConditions && { environmentalConditions }),
+          ...(firingFacts && { firingFacts }),
+        }
+      : attacker;
+  if (!targets.length || !attacker.weapons.length) return shooter;
+  const network = hydrateC3NetworkStateFromGameState(
+    currentState,
+    manifestsByUnit,
+  );
+  if (!grid && !network) return shooter;
+  const losContext =
+    grid &&
+    resolveIndirectFireLosContext({
+      grid,
+      units: currentState.units,
+      optionalRules,
+      rosterUnits,
+    });
+  const sightByTarget = new Map<string, IAIAttackSight>();
+  const c3BracketsByTarget = new Map<
+    string,
+    ReadonlyMap<string, RangeBracket>
+  >();
+  for (const target of targets) {
+    if (network?.networks.length) {
+      const benefit = c3TargetingForAttack(attacker.unitId, network, {
+        grid,
+        combatState: currentState,
+        optionalRules,
+        losContext,
+        targetPosition: target.position,
+        targetId: target.unitId,
+      });
+      const brackets = new Map<string, RangeBracket>();
+      for (const weapon of attacker.weapons) {
+        const result = benefit(weaponRangeProfile(weapon));
+        if (result.benefitApplied) brackets.set(weapon.id, result.bestBracket);
+      }
+      if (brackets.size) c3BracketsByTarget.set(target.unitId, brackets);
+    }
+    if (!grid) continue;
+    const { directLosResult, indirectForWeapon } = prepareWeaponSight({
+      currentState,
+      events,
+      grid,
+      losContext,
+      optionalRules,
+      unitId: attacker.unitId,
+      targetId: target.unitId,
+      attackerPosition: attacker.position,
+      targetPosition: target.position,
+    });
+    const indirect = new Map<string, IAIIndirectSight>();
+    if (!directLosResult.hasLOS) {
+      for (const weapon of attacker.weapons) {
+        if (weapon.destroyed || !isIndirectFireCapable(weapon.id)) continue;
+        const { resolution, spotterLosResult } = indirectForWeapon(weapon.id);
+        if (resolution.permitted && resolution.isIndirect) {
+          indirect.set(weapon.id, {
+            penalty: resolution.toHitPenalty,
+            spotterLos: spotterLosResult,
+          });
+        }
+      }
+    }
+    sightByTarget.set(target.unitId, { direct: directLosResult, indirect });
+  }
+  return {
+    ...shooter,
+    ...(grid && { sightByTarget }),
+    ...(c3BracketsByTarget.size && { c3BracketsByTarget }),
+  };
+}
+
+function isWeaponIndirectCapable(weapon: IWeapon): boolean {
+  return isIndirectFireCapable(weapon.id) || isIndirectFireCapable(weapon.name);
+}
+
+function isUnitAirborneForIndirect(
+  unit: IAIUnitState,
+  role: 'attacker' | 'target',
+): boolean {
+  if (unit.isAirborne !== undefined) return unit.isAirborne;
+  const projected = unit.estimatedShotContext;
+  if (!projected) return false;
+  return (
+    (role === 'attacker'
+      ? projected.attackerState.isAirborne
+      : projected.targetState.isAirborne) === true
+  );
+}
+
+/**
+ * A live activation supplies the elected spotter or beacon per mount.
+ * Standalone board probes can assess capability only.
+ */
+export function canAttemptIndirectWithSight(
+  attacker: IAIUnitState,
+  target: IAIUnitState,
+  weapon: IWeapon,
+): boolean {
+  const sight = attacker.sightByTarget?.get(target.unitId);
+  return sight
+    ? sight.indirect.has(weapon.id)
+    : !isUnitAirborneForIndirect(attacker, 'attacker') &&
+        !isUnitAirborneForIndirect(target, 'target') &&
+        isWeaponIndirectCapable(weapon);
+}
+
+export function canWeaponsEngageWithGridLOS(
+  attacker: IAIUnitState,
+  target: IAIUnitState,
+  weapons: readonly IWeapon[],
+  grid: IHexGrid,
+): boolean {
+  const direct =
+    attacker.sightByTarget?.get(target.unitId)?.direct ??
+    calculateLOS(attacker.position, target.position, grid);
+  return (
+    direct.hasLOS ||
+    weapons.some((weapon) =>
+      canAttemptIndirectWithSight(attacker, target, weapon),
+    )
+  );
+}

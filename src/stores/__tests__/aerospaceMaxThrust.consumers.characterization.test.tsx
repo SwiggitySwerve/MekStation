@@ -178,10 +178,25 @@ describe('aerospace max thrust consumers', () => {
   );
 
   it.each(POSITIVE_MAX_BY_SAFE)(
-    'store engine-rating edit derives max thrust for safe thrust %s as %s',
+    'conventional store engine-rating edit derives max thrust for safe thrust %s as %s',
     (safe, max) => {
-      const store = createNewAerospaceStore(OPTIONS);
+      // BLKConvFighterFile.java:118 / ConvFighter.java:164: rating = safeThrust * trunc(tonnage)
+      const store = createNewAerospaceStore({
+        ...OPTIONS,
+        isConventional: true,
+      });
       store.getState().setEngineRating(safe * OPTIONS.tonnage);
+      expect(store.getState().safeThrust).toBe(safe);
+      expect(store.getState().maxThrust).toBe(max);
+    },
+  );
+
+  it.each(MAX_BY_SAFE.filter(([safe]) => safe >= 2))(
+    'ASF store engine-rating edit derives max thrust for safe thrust %s as %s',
+    (safe, max) => {
+      // BLKAeroSpaceFighterFile.java:133 / Aero.java:1873: rating = (safeThrust - 2) * trunc(tonnage)
+      const store = createNewAerospaceStore(OPTIONS);
+      store.getState().setEngineRating((safe - 2) * OPTIONS.tonnage);
       expect(store.getState().safeThrust).toBe(safe);
       expect(store.getState().maxThrust).toBe(max);
     },

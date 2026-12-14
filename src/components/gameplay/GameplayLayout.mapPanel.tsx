@@ -144,6 +144,8 @@ export function GameplayMapPanel({
           unitWeapons={unitWeapons}
           selectedWeaponIds={selectedWeaponIds}
           combatState={session.currentState}
+          optionalRules={session.config.optionalRules}
+          environmentalConditions={session.config.environmentalConditions}
           friendlySide={playerSide}
           highlightPath={highlightPath}
           hoverMpCost={hoverMpCost}

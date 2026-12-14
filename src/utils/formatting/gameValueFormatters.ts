@@ -7,6 +7,8 @@
  * @module utils/formatting/gameValueFormatters
  */
 
+import { formatTonnage, roundTonnage } from '@/utils/physical/tonnage';
+
 /**
  * Format Battle Value (BV) with thousands separator
  *
@@ -25,7 +27,7 @@ export function formatBV(bv: number): string {
  * Format weight in tons
  *
  * @param tons - Weight in tons
- * @param precision - Decimal places (default 1 for half-ton precision)
+ * @param precision - Minimum decimals for fractions, capped at two
  * @returns Formatted weight string (e.g., "75 tons", "35.5 tons")
  *
  * @example
@@ -34,11 +36,13 @@ export function formatBV(bv: number): string {
  * formatWeight(100)   // "100 tons"
  */
 export function formatWeight(tons: number, precision = 1): string {
-  // Remove unnecessary decimal places for whole numbers
-  const formatted = Number.isInteger(tons)
-    ? tons.toString()
-    : tons.toFixed(precision);
-  return `${formatted} ton${tons === 1 ? '' : 's'}`;
+  const weight = roundTonnage(tons);
+  if (!Number.isFinite(weight)) return '—';
+  const formatted = formatTonnage(
+    weight,
+    Number.isInteger(weight) ? 0 : precision >= 2 ? 2 : 1,
+  );
+  return `${formatted} ton${weight === 1 ? '' : 's'}`;
 }
 
 /**
@@ -171,7 +175,11 @@ export function formatMovement(
   return `${walk}/${actualRun}`;
 }
 
-/** Spaced tons: one decimal for weights; zero for whole-ton unit sizes. */
+/** Keep the requested minimum decimals, showing hundredths when significant. */
 export function formatTons(tons: number, precision = 1): string {
-  return `${tons.toFixed(precision)} t`;
+  const formatted = formatTonnage(
+    tons,
+    precision <= 0 ? 0 : precision >= 2 ? 2 : 1,
+  );
+  return formatted === '—' ? formatted : `${formatted} t`;
 }

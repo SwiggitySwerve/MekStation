@@ -1,6 +1,15 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IMovementCapability } from '@/types/gameplay';
 
+import {
+  movementUnitHeightProfileFromUnitData,
+  unitHeightFromUnitData,
+} from '@/engine/adapters/CompendiumAdapter.movementHeight';
+import {
+  movementModeFromUnitData,
+  standUpCapabilityFromUnitData,
+} from '@/engine/adapters/CompendiumAdapter.movementProfiles';
+import { mekChassisIdentityFromUnitData } from '@/engine/adapters/CompendiumAdapter.unitIdentity';
 import { getPartialWingJumpWeightClassBonus } from '@/utils/construction/mechMovement';
 import { deriveEdgePointCountFromPilotAbilities } from '@/utils/gameplay/spaModifiers';
 
@@ -31,7 +40,10 @@ function toHeatSinkKind(type: unknown): HeatSinkKind {
   return type.toUpperCase().includes('DOUBLE') ? 'double' : 'single';
 }
 
-export function hydrateHeatSinksFromFullUnit(fullUnit: IFullUnit): {
+export function hydrateHeatSinksFromFullUnit(
+  fullUnit: IFullUnit,
+  defaultCount = 10,
+): {
   readonly count: number;
   readonly kind: HeatSinkKind;
 } {
@@ -39,7 +51,7 @@ export function hydrateHeatSinksFromFullUnit(fullUnit: IFullUnit): {
   const count =
     typeof heatSinks?.count === 'number' && Number.isFinite(heatSinks.count)
       ? heatSinks.count
-      : 10;
+      : defaultCount;
   return {
     count,
     kind: toHeatSinkKind(heatSinks?.type),
@@ -211,10 +223,35 @@ export function hydrateMovementCapabilityFromFullUnit(
     movement.run ?? movement.runMP ?? movement.flankMP,
   );
 
+  const unitData = fullUnit as Record<string, unknown>;
+  const chassisIdentity = mekChassisIdentityFromUnitData(unitData);
+  const quadVeeProfile =
+    chassisIdentity === 'quadvee'
+      ? movementUnitHeightProfileFromUnitData(unitData)
+      : undefined;
+  const quadVeeUnitHeight =
+    chassisIdentity === 'quadvee'
+      ? unitHeightFromUnitData(unitData)
+      : undefined;
+  const quadVeeMovementMode =
+    chassisIdentity === 'quadvee'
+      ? movementModeFromUnitData(unitData)
+      : undefined;
+  const standUpCapability =
+    chassisIdentity === 'quad'
+      ? standUpCapabilityFromUnitData(unitData)
+      : undefined;
+
   return {
     walkMP,
     runMP: explicitRunMP ?? Math.ceil(walkMP * 1.5),
     jumpMP,
+    ...(quadVeeMovementMode ? { movementMode: quadVeeMovementMode } : {}),
+    ...(quadVeeUnitHeight !== undefined
+      ? { unitHeight: quadVeeUnitHeight }
+      : {}),
+    ...(quadVeeProfile ? { unitHeightProfile: quadVeeProfile } : {}),
+    ...(standUpCapability ? { standUpCapability } : {}),
   };
 }
 

@@ -18,7 +18,10 @@
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { CombatEndReason } from '@/types/combat/CombatOutcome';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import {
+  battleResultForSide,
+  BATTLE_RESULT_LABEL,
+} from '@/types/gameplay/BattleResult';
 
 import { isTerminalMissionStatus } from './enums/MissionStatus';
 import { isContract, type IMission } from './Mission';
@@ -99,9 +102,8 @@ export function buildMatchRef(
   outcome: ICombatOutcome,
   pilotCount: number,
 ): IDailyBattleMatchRef {
-  const winner = outcome.report.winner;
-  const won = winner === GameSide.Player;
-  const result = winner === 'draw' ? 'Draw' : won ? 'Victory' : 'Defeat';
+  const result =
+    BATTLE_RESULT_LABEL[battleResultForSide(outcome.report.winner)];
   const ended = endReasonLabel(outcome.endReason);
   const summary = `${result} — ${ended} (${pilotCount} pilot${pilotCount === 1 ? '' : 's'})`;
   return {

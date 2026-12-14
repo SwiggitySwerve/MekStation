@@ -12,17 +12,17 @@ import type {
   LOSDensityFamily,
 } from './lineOfSight.types';
 
-import { buildingBlocksNonDiagramLOS } from './lineOfSight.geometry';
+import { structureBlocksLOS } from './lineOfSight.geometry';
 import {
   damageableCoverProviderForFeature,
   damageableCoverProviderForGroundedDropShip,
   getTerrainHeight,
   GROUNDED_DROPSHIP_COVER_HEIGHT,
   interveningLosDensity,
-  isDropShipUnit,
-  isGroundedUnit,
+  type ICoveringDropShip,
+  coveringDropShip,
+  maximumBuildingHeight,
   losDensityFamily,
-  occupantStateForHex,
   parseTerrainFeatures,
   sameBuildingHexCount,
   terrainFeatureAffectsLOS,
@@ -39,48 +39,58 @@ type PendingTerrainEffect = ILOSInterveningTerrainEffect & {
   readonly losDensityFamily: LOSDensityFamily;
 };
 
-function groundedDropShipBlocker(
+function structureBlocks(context: ITraceContext, structureTop: number) {
+  return structureBlocksLOS({
+    structureTop,
+    losHeight: context.losHeight,
+    tacOpsLosDiagram: context.tacOpsLosDiagram,
+    currentDistance: context.currentDistance,
+    shooterHeight: context.shooterHeight,
+    targetDistance: context.targetDistance,
+    targetHeight: context.targetHeight,
+  });
+}
+
+/** Horizontal cover from the hex next to either endpoint (`LosEffects.java:1770-1793`). */
+function recordHorizontalCover(
   context: ITraceContext,
   state: ILOSInterveningTraceState,
-): IHexCoordinate | undefined {
-  const occupant = occupantStateForHex(
-    context.hexData.occupantId,
-    context.occupants,
-  );
+  structureTop: number,
+): void {
+  const { entities, shooterHeight, targetHeight } = context;
   if (
-    occupant === undefined ||
-    context.hexData.occupantId === null ||
-    !isDropShipUnit(occupant) ||
-    !isGroundedUnit(occupant)
+    context.targetDistance === 1 &&
+    structureTop === targetHeight &&
+    shooterHeight <= targetHeight &&
+    entities.targetCanTakePartialCover !== false
   ) {
-    return undefined;
+    state.targetPartialCover = true;
   }
+  if (
+    context.currentDistance === 1 &&
+    structureTop === shooterHeight &&
+    shooterHeight >= targetHeight &&
+    entities.attackerCanTakePartialCover !== false
+  ) {
+    state.attackerPartialCover = true;
+  }
+}
 
-  const totalElevation =
-    context.hexData.elevation + GROUNDED_DROPSHIP_COVER_HEIGHT;
-  const damageableCoverProvider = damageableCoverProviderForGroundedDropShip({
+function dropShipCoverProvider(
+  context: ITraceContext,
+  ship: ICoveringDropShip,
+  totalElevation: number,
+) {
+  return damageableCoverProviderForGroundedDropShip({
     coord: context.hex,
-    occupantId: context.hexData.occupantId,
-    occupant,
+    occupantId: ship.unitId,
+    occupant: ship.occupant,
     totalElevation,
     currentDistance: context.currentDistance,
     targetDistance: context.targetDistance,
     shooterHeight: context.shooterHeight,
     targetHeight: context.targetHeight,
   });
-  if (damageableCoverProvider !== undefined) {
-    state.damageableCoverProviders.push(damageableCoverProvider);
-  }
-
-  return buildingBlocksNonDiagramLOS({
-    buildingHeight: totalElevation,
-    currentDistance: context.currentDistance,
-    shooterHeight: context.shooterHeight,
-    targetDistance: context.targetDistance,
-    targetHeight: context.targetHeight,
-  })
-    ? context.hex
-    : undefined;
 }
 
 function pendingTerrainEffect(
@@ -120,40 +130,37 @@ function directTerrainBlocker(
   feature: ITerrainFeature,
   context: ITraceContext,
   state: ILOSInterveningTraceState,
+  dropShipFillsHex: boolean,
 ): TerrainType | undefined {
   const props = TERRAIN_PROPERTIES[feature.type];
   if (!props?.blocksLOS) {
     return undefined;
   }
 
-  const terrainHeight = getTerrainHeight(feature, props);
-  const blockingHeight = context.hexData.elevation + terrainHeight;
-  const damageableCoverProvider = damageableCoverProviderForFeature({
-    coord: context.hex,
-    feature,
-    height: terrainHeight,
-    totalElevation: blockingHeight,
-    currentDistance: context.currentDistance,
-    targetDistance: context.targetDistance,
-    shooterHeight: context.shooterHeight,
-    targetHeight: context.targetHeight,
-  });
-  if (damageableCoverProvider !== undefined) {
-    state.damageableCoverProviders.push(damageableCoverProvider);
-  }
-
   if (feature.type === TerrainType.Building) {
-    return buildingBlocksNonDiagramLOS({
-      buildingHeight: blockingHeight,
+    // The ship already stands for every lower structure in this hex.
+    if (dropShipFillsHex) return undefined;
+    const terrainHeight = getTerrainHeight(feature, props);
+    const blockingHeight = context.hexData.elevation + terrainHeight;
+    if (structureBlocks(context, blockingHeight)) return feature.type;
+    const damageableCoverProvider = damageableCoverProviderForFeature({
+      coord: context.hex,
+      feature,
+      height: terrainHeight,
+      totalElevation: blockingHeight,
       currentDistance: context.currentDistance,
-      shooterHeight: context.shooterHeight,
       targetDistance: context.targetDistance,
+      shooterHeight: context.shooterHeight,
       targetHeight: context.targetHeight,
-    })
-      ? feature.type
-      : undefined;
+    });
+    if (damageableCoverProvider !== undefined) {
+      state.damageableCoverProviders.push(damageableCoverProvider);
+    }
+    return undefined;
   }
 
+  const blockingHeight =
+    context.hexData.elevation + getTerrainHeight(feature, props);
   return blockingHeight > context.losHeight ? feature.type : undefined;
 }
 
@@ -162,8 +169,9 @@ function inspectFeature(options: {
   readonly context: ITraceContext;
   readonly state: ILOSInterveningTraceState;
   readonly pendingEffects: PendingTerrainEffect[];
+  readonly dropShipFillsHex: boolean;
 }): TerrainType | undefined {
-  const { context, feature, pendingEffects, state } = options;
+  const { context, dropShipFillsHex, feature, pendingEffects, state } = options;
   if (!TERRAIN_PROPERTIES[feature.type]) {
     return undefined;
   }
@@ -188,7 +196,7 @@ function inspectFeature(options: {
     return undefined;
   }
 
-  return directTerrainBlocker(feature, context, state);
+  return directTerrainBlocker(feature, context, state, dropShipFillsHex);
 }
 
 function applyPendingTerrainEffect(
@@ -248,8 +256,10 @@ function elevationBlocker(context: ITraceContext): number | undefined {
   const waterCarriesUnderwaterSightline =
     underwaterCombat && terrainWaterDepth(context.hexData.terrain) >= 1;
 
+  // LosEffects.java:1577-1595 (48fcb2f64) treats a bare hill as a
+  // structure with zero added height for both TW and TacOps LOS1.
   return !waterCarriesUnderwaterSightline &&
-    context.hexData.elevation > context.losHeight
+    structureBlocks(context, context.hexData.elevation)
     ? context.hexData.elevation
     : undefined;
 }
@@ -261,54 +271,55 @@ export function evaluateInterveningHex(options: {
   readonly minimumWaterDepth: number;
 }): ILOSResult | undefined {
   const { context, interveningHexes, minimumWaterDepth, state } = options;
-  const dropShipBlocker = groundedDropShipBlocker(context, state);
-  if (dropShipBlocker !== undefined) {
-    return blockedResult({
-      blockedBy: dropShipBlocker,
-      interveningHexes,
-      minimumWaterDepth,
-      state,
-    });
+  const blocked = (
+    blocker: Omit<
+      Parameters<typeof blockedResult>[0],
+      'interveningHexes' | 'minimumWaterDepth' | 'state'
+    >,
+  ) =>
+    blockedResult({ ...blocker, interveningHexes, minimumWaterDepth, state });
+
+  const features = parseTerrainFeatures(context.hexData.terrain);
+  const buildingHeight = maximumBuildingHeight(
+    features,
+    context.sameBuildingContext,
+  );
+  const dropShip = coveringDropShip(context, buildingHeight);
+  const structureTop =
+    context.hexData.elevation +
+    (dropShip !== undefined ? GROUNDED_DROPSHIP_COVER_HEIGHT : buildingHeight);
+  if (dropShip !== undefined && structureBlocks(context, structureTop)) {
+    return blocked({ blockedBy: context.hex });
   }
 
   const pendingEffects: PendingTerrainEffect[] = [];
-  for (const feature of parseTerrainFeatures(context.hexData.terrain)) {
+  for (const feature of features) {
     const blockingTerrain = inspectFeature({
       feature,
       context,
       state,
       pendingEffects,
+      dropShipFillsHex: dropShip !== undefined,
     });
     if (blockingTerrain !== undefined) {
-      return blockedResult({
-        blockedBy: context.hex,
-        blockingTerrain,
-        interveningHexes,
-        minimumWaterDepth,
-        state,
-      });
+      return blocked({ blockedBy: context.hex, blockingTerrain });
     }
   }
 
   const densityBlocker = densityTerrainBlocker(pendingEffects, state);
   if (densityBlocker !== undefined) {
-    return blockedResult({
-      blockedBy: context.hex,
-      blockingTerrain: densityBlocker,
-      interveningHexes,
-      minimumWaterDepth,
-      state,
-    });
+    return blocked({ blockedBy: context.hex, blockingTerrain: densityBlocker });
   }
 
   const blockingElevation = elevationBlocker(context);
-  return blockingElevation === undefined
-    ? undefined
-    : blockedResult({
-        blockedBy: context.hex,
-        blockingElevation,
-        interveningHexes,
-        minimumWaterDepth,
-        state,
-      });
+  if (blockingElevation !== undefined) {
+    return blocked({ blockedBy: context.hex, blockingElevation });
+  }
+
+  if (dropShip !== undefined) {
+    const provider = dropShipCoverProvider(context, dropShip, structureTop);
+    if (provider !== undefined) state.damageableCoverProviders.push(provider);
+  }
+  recordHorizontalCover(context, state, structureTop);
+  return undefined;
 }

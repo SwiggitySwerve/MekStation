@@ -7,6 +7,8 @@ import type { UnitStore } from '@/stores/unitState';
 import type { TabInfo } from '@/stores/useTabManagerStore';
 import type { VehicleStore } from '@/stores/vehicleState';
 
+import { getCapitalShipView } from '@/services/units/unitLoaderService/capitalShipViewRegistry';
+import { isReadOnlyUnitDefinition } from '@/services/units/unitLoaderService/definitionTypes';
 import { getAerospaceStore } from '@/stores/aerospaceStoreRegistry';
 import { getBattleArmorStore } from '@/stores/battleArmorStoreRegistry';
 import { getInfantryStore } from '@/stores/infantryStoreRegistry';
@@ -52,20 +54,10 @@ export function getLibrarySaveDisabledReason(
 ): string | null {
   if (!tab) return NO_LIBRARY_SAVE_TARGET_REASON;
   if (isLibrarySaveSupported(tab.unitType)) return null;
+  if (isReadOnlyUnitDefinition(tab))
+    return `Library save is not available for ${tab.unitType} units. This view is read-only.`;
 
   return `Library save is not available for ${tab.unitType} units yet. Your browser draft remains open.`;
-}
-
-function isAerospaceType(unitType: UnitType): boolean {
-  return (
-    unitType === UnitType.AEROSPACE ||
-    unitType === UnitType.CONVENTIONAL_FIGHTER ||
-    unitType === UnitType.SMALL_CRAFT ||
-    unitType === UnitType.DROPSHIP ||
-    unitType === UnitType.JUMPSHIP ||
-    unitType === UnitType.WARSHIP ||
-    unitType === UnitType.SPACE_STATION
-  );
 }
 
 interface LibrarySaveStore {
@@ -136,31 +128,22 @@ export function subscribeToLibrarySaveState(
   );
 }
 
-function getTabStore(tabId: string, unitType?: UnitType) {
-  // Legacy capital tab display still reads aerospace metadata, while capital
-  // views do not acquire an editable library-save target.
-  if (
-    unitType &&
-    isAerospaceType(unitType) &&
-    !isEditableAerospace({ unitType })
-  ) {
-    return getAerospaceStore(tabId);
-  }
-  return resolveLibrarySaveStore(tabId, unitType);
-}
-
 function getUnitStoreState(
   tabId: string,
   unitType?: UnitType,
 ): UnitStoreStateLike | undefined {
-  return getTabStore(tabId, unitType)?.getState();
+  if (isReadOnlyUnitDefinition({ unitType })) {
+    const view = getCapitalShipView(tabId);
+    return { name: view?.name, techBase: view?.techBase, isModified: false };
+  }
+  return resolveLibrarySaveStore(tabId, unitType)?.getState();
 }
 
 export function subscribeToTabDisplayState(
   tab: TabInfo,
   onChange: () => void,
 ): () => void {
-  const store = getTabStore(tab.id, tab.unitType);
+  const store = resolveLibrarySaveStore(tab.id, tab.unitType);
   if (!store) return () => undefined;
   let previous = getTabDisplayState(tab);
   let previousLibrarySave = getUnitStoreState(

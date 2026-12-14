@@ -4,7 +4,9 @@
 It replaces the independently supplied `IUnitGameState.isAirborne`; a stale
 true/false flag cannot override native state. Without an established combat
 envelope/elevation mapping it returns `undefined`, not a guessed flight fact.
-The attacker flag and unrelated physical/movement eligibility remain separate.
+For represented attackers the same predicate uses their own terrain.
+An attacker without a combat envelope retains its legacy airborne flag.
+Physical and movement eligibility use their own rules.
 
 Pinned MegaMek: `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
 
@@ -27,18 +29,16 @@ Pinned MegaMek: `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
   altitude stays unknown. Other combat-envelope families remain unestablished
   by this bounded slice.
 
-Session attack hydration reads existing GameCreated `hexTerrain` at the
-target's current position, with current `terrainOverrides` taking precedence.
-Projection forwards its current grid features through both volley and
-per-weapon paths; the runner already forwards those features. No producer,
-event, schema or terrain data changes are needed.
+Session hydration, projection, runner and live ranged estimation use terrain
+at each participant's own position. Recorded boards use the initial features
+and then apply terrain changes in order. A roof at the attacker's location
+can change Shaky Stick eligibility. Woods at the target's location can
+activate Forest Ranger. Terrain along the line is evaluated separately.
 
-Hydration's optional fourth argument supplies terrain solely for the native
-airborne fact. It defaults to the existing third argument (the runner path).
-Session/projection supply the new context separately so that this prerequisite
-does not enable unrelated Terrain Master SPA consumers which previously had
-no terrain input in those paths. Their existing third-argument contract and
-arithmetic stay unchanged.
+The target hydration helper accepts a separate airborne context for callers
+that have one. It defaults to the same terrain input used for target abilities.
+See `toHit/stateHydration.ts`, `combatProjection.toHit.ts` and
+`gameSessionCore.attackToHit.ts`.
 
 Existing physical `isAirborneVTOLOrWiGEForPhysicalAttack` and movement
 `isAirborneAeroState` answer different eligibility questions with different
@@ -46,3 +46,28 @@ destruction, terrain and supported-mode contracts. They are not copies of
 this full native target predicate and are not replaced here. No Anti-Air
 modifier, quirk registry, catalog/converter, source binding or BV rule changes.
 No complete native airborne/gameplay parity is claimed for other families.
+
+## Ground-map ranged modifiers
+
+The [movement calculator](toHit/movementModifiers.ts) excludes aerospace
+targets from the ground movement table even after landing. A hovering VTOL
+can earn the flight point at zero distance. WiGE needs a flight move.
+Jumping and flight add at most one point together. See the pin above,
+`Compute.java:3011–3013,3037–3060,3099–3145`, `Aero.java:2900–2902` and
+`MoveStep.java:2467–2476,2521–2530`.
+
+The [target calculation](toHit/calculate.ts) subtracts one for a Small Craft
+with a represented aerospace state and a confirmed landing. Missing flight
+state, landing in progress, a fighter and a DropShip all leave that modifier
+absent. See `ComputeTargetToHitMods.java:313–319`, `SmallCraft.java:157–160`
+and `Dropship.java:149–152`. Space combat is outside this calculation.
+The occupied sight and minimum range checks both use the flight lifecycle.
+Altitude tiers for attacks from the ground remain the local
+[deployment rule](../../../openspec/specs/aerospace-deployment/spec.md).
+
+The [crew injury calculation](toHit/damageModifiers.ts) uses the actual
+pilot hits for ordinary aerospace units and a single point for an injured
+tank commander or VTOL copilot. The optional capital fighter rule requires
+information outside the current battle state. See
+`ComputeAttackerToHitMods.java:425–441`, `Tank.java:619–624` and
+`Entity.java:14290–14309`.

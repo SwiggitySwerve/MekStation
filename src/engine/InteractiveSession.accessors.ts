@@ -10,6 +10,7 @@ import type {
 } from '@/types/gameplay/HexGridInterfaces';
 import type { IIndirectFireResolution } from '@/types/gameplay/IndirectFireInterfaces';
 
+import { attackingUnitIdsForState } from '@/utils/gameplay/attackResolutionLifecycle';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement';
 
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
@@ -77,14 +78,18 @@ export function computeInteractiveSessionIndirectFireContext(
   weaponId: string,
   targetHex: IHexCoordinate,
 ): IIndirectFireResolution {
-  return computeIndirectFireContextImpl(
+  const session = context.getSession();
+  return computeIndirectFireContextImpl({
     attackerId,
     weaponId,
     targetHex,
-    context.getSession().currentState,
-    context.grid,
-    undefined,
-    undefined,
-    context.getSession().config.optionalRules,
-  );
+    gameState: session.currentState,
+    attackingUnitIds: attackingUnitIdsForState(
+      session.currentState,
+      session.events,
+    ),
+    grid: context.grid,
+    rosterUnits: session.units,
+    optionalRules: session.config.optionalRules,
+  });
 }

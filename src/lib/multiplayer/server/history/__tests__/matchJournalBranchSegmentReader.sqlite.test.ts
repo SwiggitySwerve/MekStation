@@ -33,7 +33,6 @@ import path from 'node:path';
 import type { IMatchJournalEnvelope } from '@/lib/multiplayer/server/MatchStreamJournalMirror';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
-import { InteractiveSession } from '@/engine/InteractiveSession';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -46,6 +45,7 @@ import {
   getProcessShadowMismatchCount,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
+import { recoverServerInteractiveSession } from '@/lib/multiplayer/server/matchUnitBootstrap';
 import { SeededDiceRoller } from '@/lib/multiplayer/server/RollCapture';
 import { ServerMatchHost } from '@/lib/multiplayer/server/ServerMatchHost';
 import { tryFoldActivatedRewindBranch } from '@/lib/multiplayer/server/ServerMatchHostRewindRebuild';
@@ -253,12 +253,15 @@ describe('matchJournalBranchSegmentReader (U21)', () => {
   /** Seed, stand up a recovered host, and commit; fails loudly on a refusal. */
   async function standUpCommittedRewind() {
     const events = await seedThroughMirror();
+    const recovered = await recoverServerInteractiveSession(
+      foldMatchSession(MATCH_ID, events),
+      undefined,
+      () => host.d6ForTests(),
+    );
     const host = new ServerMatchHost(
       MATCH_ID,
       store,
-      await InteractiveSession.fromSessionAsync(
-        foldMatchSession(MATCH_ID, events),
-      ),
+      recovered,
       new SeededDiceRoller(new SeededRandom(SEED)),
       {
         recovered: true,

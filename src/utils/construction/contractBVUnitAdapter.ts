@@ -1,3 +1,9 @@
+import type {
+  GroundMotionType,
+  IAerospaceMovement,
+  IGroundMovement,
+} from '@/types/unit/BaseUnitInterfaces';
+
 /**
  * Contract JSON -> BV dispatcher input (vehicles and aerospace): the mapper between
  * converter output (`id`/`location` rows, `armor.byLocation` / `armor.byArc`) and the
@@ -11,20 +17,37 @@
 import { mapHeatSinkType } from '@/services/conversion/ValueMappings';
 import { resolveVehicleContractLocation } from '@/services/conversion/vehicleContractLocations';
 import {
-  GroundMotionType,
-  type IAerospaceMovement,
-  type IGroundMovement,
-} from '@/types/unit/BaseUnitInterfaces';
+  getFamilyForUnitType,
+  UNIT_DEFINITION_FAMILIES,
+} from '@/services/units/unitLoaderService/definitionTypes';
+import {
+  isAerospace,
+  isConventionalFighter,
+  isSmallCraft,
+} from '@/types/unit/AerospaceInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
+  isVehicleUnitShape,
   TurretType,
   type IVehicleMountedEquipment,
 } from '@/types/unit/VehicleInterfaces';
 import { parseVehicleEditor } from '@/types/unit/VehicleSerialization';
 import {
+  getVehicleArmoredLocations,
+  getVehicleArmorProfile,
+} from '@/utils/construction/vehicle/armorLimits';
+import {
   getPrimaryVehicleTurretType,
   getVehicleMountFlags,
 } from '@/utils/construction/vehicle/equipmentMounts';
+import { getInstalledVehicleTurretType } from '@/utils/construction/vehicle/turret';
+import {
+  requireNonNegativeVehicleFact,
+  requireValidVehicleArmorPoints,
+  requireValidVehicleMotionType,
+  requireValidVehicleTonnage,
+  validateVehicleSupportBarRating,
+} from '@/utils/construction/vehicle/vehicleBVAdapter';
 import { hasVehicleStealth } from '@/utils/construction/vehicle/vehicleBVMovement';
 
 import type { ICapitalShipBVUnit } from './aerospace/capitalShipBV';
@@ -76,7 +99,9 @@ export interface IContractBVSource {
 export interface IContractBVVehicle {
   readonly year?: number;
   readonly structureLocations: readonly string[];
-  readonly internalStructureType: number;
+  readonly internalStructureType: string | number;
+  readonly hasEnvironmentalSealing?: boolean;
+  readonly hasFlotationHull?: boolean;
   readonly hasStealth: boolean;
   readonly unitType:
     | UnitType.VEHICLE
@@ -125,16 +150,36 @@ export interface IContractBVAerospace {
   }[];
 }
 
-const VEHICLE_UNIT_TYPES: ReadonlySet<string> = new Set([
-  UnitType.VEHICLE,
-  UnitType.VTOL,
-  UnitType.SUPPORT_VEHICLE,
-]);
-const AEROSPACE_UNIT_TYPES: ReadonlySet<string> = new Set([
-  UnitType.AEROSPACE,
-  UnitType.CONVENTIONAL_FIGHTER,
-  UnitType.SMALL_CRAFT,
-]);
+function isCanonicalAerospaceUnitType(
+  unitType: string,
+): unitType is IContractBVAerospace['unitType'] {
+  const candidate = { unitType: unitType as UnitType };
+  return (
+    isAerospace(candidate) ||
+    isConventionalFighter(candidate) ||
+    isSmallCraft(candidate)
+  );
+}
+
+/** Resolve an admitted contract spelling from the family registry to its canonical UnitType. */
+function resolveContractUnitType<T extends UnitType>(
+  family: 'vehicles' | 'aerospace',
+  rawUnitType: string,
+  isCanonical: (candidate: string) => candidate is T,
+): T {
+  const accepted: readonly string[] =
+    UNIT_DEFINITION_FAMILIES[family].unitTypes;
+  const canonical = accepted.includes(rawUnitType)
+    ? accepted.find(
+        (candidate): candidate is T =>
+          isCanonical(candidate) &&
+          (candidate === rawUnitType ||
+            candidate.replace(/ /g, '') === rawUnitType),
+      )
+    : undefined;
+  if (!canonical) throw new Error(`Unsupported unitType: ${rawUnitType}`);
+  return canonical;
+}
 
 /** Converter arc tags (`AERO_LOCATION_MAP` / `SC_LOCATION_MAP`) -> calculator arc strings. */
 const AEROSPACE_ARCS: Readonly<Record<string, string>> = {
@@ -177,11 +222,36 @@ function lookup<T>(
 export function contractVehicleToBVUnit(
   unit: IContractBVSource,
 ): IContractBVVehicle {
-  const unitType = unit.unitType as IContractBVVehicle['unitType'];
-  const motionType = Object.values(GroundMotionType).find(
-    (m) => m === unit.motionType,
+  const unitType = resolveContractUnitType(
+    'vehicles',
+    unit.unitType,
+    (candidate): candidate is IContractBVVehicle['unitType'] =>
+      isVehicleUnitShape({ unitType: candidate as UnitType }),
   );
-  if (!motionType) throw new Error(`Unknown motionType: ${unit.motionType}`);
+  const motionType = requireValidVehicleMotionType(unit.motionType);
+  const tonnage = requireValidVehicleTonnage(unit.tonnage);
+  if (!unit.movement || typeof unit.movement !== 'object') {
+    throw new Error('Missing required BV fact: movement');
+  }
+  const cruiseMP = requireNonNegativeVehicleFact(
+    requireFact(unit.movement.cruiseMP, 'movement.cruiseMP'),
+    'movement.cruiseMP',
+  );
+  const flankMP = requireNonNegativeVehicleFact(
+    requireFact(unit.movement.flankMP, 'movement.flankMP'),
+    'movement.flankMP',
+  );
+  const jumpMP = requireNonNegativeVehicleFact(
+    unit.movement.jumpMP ?? 0,
+    'movement.jumpMP',
+  );
+  if (
+    !unit.armor ||
+    typeof unit.armor !== 'object' ||
+    Array.isArray(unit.armor)
+  ) {
+    throw new Error('Missing required BV fact: armor');
+  }
 
   const editor = parseVehicleEditor(
     unit.vehicleEditor,
@@ -205,44 +275,81 @@ export function contractVehicleToBVUnit(
         : { isAmmo: savedMount.isAmmo }),
       name: item.id,
       location,
-      isRearMounted: isTank && flags.isRearMounted,
-      isTurretMounted: flags.isTurretMounted,
-      isSponsonMounted: isTank && flags.isSponsonMounted,
+      isRearMounted: savedMount
+        ? (item.isRearMounted ?? false)
+        : isTank && flags.isRearMounted,
+      isTurretMounted: savedMount?.isTurretMounted ?? flags.isTurretMounted,
+      isSponsonMounted:
+        savedMount?.isSponsonMounted ?? (isTank && flags.isSponsonMounted),
     };
   });
 
   const hasTurretEquipment = equipment.some((e) => e.isTurretMounted);
   const sourceArmor = requireFact(unit.armor.byLocation, 'armor.byLocation');
+  if (
+    !sourceArmor ||
+    typeof sourceArmor !== 'object' ||
+    Array.isArray(sourceArmor)
+  ) {
+    throw new Error('Invalid required BV fact: armor.byLocation');
+  }
   // Armor-entry presence, including 0, installs the turrets as in the handler
   // (BLKTankFile.java:180-192).
-  const primaryTurretType = vehicleContractTurretType(unit);
+  const primaryTurretType = vehicleContractTurretType(unit, editor);
   const armorTypeByLocation: Record<string, number> = {};
   const barRatingByLocation: Record<string, number> = {};
-  const armorByLocation = Object.fromEntries(
-    Object.entries(sourceArmor).map(([tag, points]) => {
-      const location = resolveVehicleContractLocation(tag, 'armor location');
-      if (unit.armor.typeByLocation?.[tag] !== undefined)
-        armorTypeByLocation[location] = unit.armor.typeByLocation[tag];
-      if (unit.armor.barRatingByLocation?.[tag] !== undefined)
-        barRatingByLocation[location] = unit.armor.barRatingByLocation[tag];
-      return [location, points];
-    }),
+  const statedArmor: Record<string, number> = {};
+  for (const [tag, points] of Object.entries(sourceArmor)) {
+    const location = resolveVehicleContractLocation(tag, 'armor location');
+    if (Object.hasOwn(statedArmor, location)) {
+      throw new Error(`Conflicting duplicate armor location: ${tag}`);
+    }
+    statedArmor[location] = requireValidVehicleArmorPoints(points, tag);
+    if (unit.armor.typeByLocation?.[tag] !== undefined)
+      armorTypeByLocation[location] = unit.armor.typeByLocation[tag];
+    if (unit.armor.barRatingByLocation?.[tag] !== undefined)
+      barRatingByLocation[location] = unit.armor.barRatingByLocation[tag];
+  }
+  validateVehicleSupportBarRating(
+    unitType,
+    unit.armor.barRating,
+    barRatingByLocation,
   );
+
+  // Source BLKs state only installed rows. A custom save also retains empty
+  // controls and uninstalled turret points, so its editor layout decides.
+  const armorByLocation = editor
+    ? Object.fromEntries(
+        getVehicleArmoredLocations(
+          getVehicleArmorProfile({
+            unitType,
+            motionType,
+            tonnage,
+            turret: editor.turret,
+            secondaryTurret: editor.secondaryTurret,
+          }),
+        ).map((location) => [location, statedArmor[location] ?? 0]),
+      )
+    : statedArmor;
 
   return {
     unitType,
     year: unit.year,
     structureLocations: Object.keys(armorByLocation),
-    internalStructureType: unit.internalType ?? 0,
+    internalStructureType: editor?.structureType ?? unit.internalType ?? 0,
+    ...(editor && {
+      hasEnvironmentalSealing: editor.hasEnvironmentalSealing,
+      hasFlotationHull: editor.hasFlotationHull,
+    }),
     hasStealth: hasVehicleStealth(unit.armor.type),
-    tonnage: unit.tonnage,
+    tonnage,
     motionType,
     movement: {
-      cruiseMP: requireFact(unit.movement.cruiseMP, 'movement.cruiseMP'),
-      flankMP: requireFact(unit.movement.flankMP, 'movement.flankMP'),
-      jumpMP: unit.movement.jumpMP ?? 0,
+      cruiseMP,
+      flankMP,
+      jumpMP,
     },
-    totalArmorPoints: sumValues(sourceArmor),
+    totalArmorPoints: sumValues(armorByLocation),
     armorByLocation,
     armorType: unit.armor.type,
     armorTypeByLocation,
@@ -263,15 +370,34 @@ export function contractVehicleToBVUnit(
 /** Installed turret identity, shared by BV transport and combat adaptation. */
 export function vehicleContractTurretType(
   unit: IContractBVSource,
+  editor = parseVehicleEditor(unit.vehicleEditor, unit.equipment?.length ?? 0),
 ): TurretType | undefined {
+  if (editor) {
+    const installed = getInstalledVehicleTurretType(
+      editor.turret,
+      editor.secondaryTurret,
+    );
+    return installed === TurretType.NONE ? undefined : installed;
+  }
+  const byLocation = unit.armor?.byLocation;
+  const hasOwnArmorRecord =
+    byLocation !== null &&
+    typeof byLocation === 'object' &&
+    !Array.isArray(byLocation);
   return getPrimaryVehicleTurretType(
     (unit.equipment ?? []).map((item) =>
       resolveVehicleContractLocation(item.location),
     ),
     undefined,
     {
-      hasTurret: unit.armor.byLocation?.TURRET !== undefined,
-      hasSecondTurret: unit.armor.byLocation?.TURRET_2 !== undefined,
+      hasTurret:
+        hasOwnArmorRecord &&
+        Object.hasOwn(byLocation, 'TURRET') &&
+        byLocation.TURRET !== undefined,
+      hasSecondTurret:
+        hasOwnArmorRecord &&
+        Object.hasOwn(byLocation, 'TURRET_2') &&
+        byLocation.TURRET_2 !== undefined,
     },
   );
 }
@@ -299,12 +425,17 @@ function contractAerospaceArmorFacts(unit: IContractBVSource) {
 function contractAerospaceToBVUnit(
   unit: IContractBVSource,
 ): IContractBVAerospace {
+  const unitType = resolveContractUnitType(
+    'aerospace',
+    unit.unitType,
+    isCanonicalAerospaceUnitType,
+  );
   if (unit.structuralIntegrity === undefined) {
     throw new Error('Aerospace unit has no structuralIntegrity');
   }
   const fixedWingSupport = unit.subType === 'FixedWingSupport';
   return {
-    unitType: unit.unitType as IContractBVAerospace['unitType'],
+    unitType,
     heatCapacity: unit.heatSinks
       ? calculateHeatDissipation(
           mapHeatSinkType(unit.heatSinks.type),
@@ -362,9 +493,12 @@ export function contractUnitToBVUnit(
   | IContractBVAerospace
   | IDropShipBVUnit
   | ICapitalShipBVUnit {
-  if (isCapitalShipBVType(unit.unitType)) {
-    return {
-      unitType: unit.unitType,
+  const family = getFamilyForUnitType(unit.unitType);
+  if (
+    family === 'capital' &&
+    (isCapitalShipBVType(unit.unitType) || unit.unitType === UnitType.DROPSHIP)
+  ) {
+    const shared = {
       structuralIntegrity: requireFact(
         unit.structuralIntegrity,
         'structuralIntegrity',
@@ -376,25 +510,11 @@ export function contractUnitToBVUnit(
         location: item.location,
       })),
     };
+    return unit.unitType === UnitType.DROPSHIP
+      ? { unitType: UnitType.DROPSHIP, ...shared }
+      : { unitType: unit.unitType, ...shared };
   }
-  if (unit.unitType === UnitType.DROPSHIP) {
-    return {
-      unitType: UnitType.DROPSHIP,
-      structuralIntegrity: requireFact(
-        unit.structuralIntegrity,
-        'structuralIntegrity',
-      ),
-      ...contractAerospaceArmorFacts(unit),
-      ...contractLargeAerospaceStageFacts(unit),
-      equipment: (unit.equipment ?? []).map((item) => ({
-        equipmentId: item.id,
-        location: item.location,
-      })),
-    };
-  }
-  if (VEHICLE_UNIT_TYPES.has(unit.unitType))
-    return contractVehicleToBVUnit(unit);
-  if (AEROSPACE_UNIT_TYPES.has(unit.unitType))
-    return contractAerospaceToBVUnit(unit);
+  if (family === 'vehicles') return contractVehicleToBVUnit(unit);
+  if (family === 'aerospace') return contractAerospaceToBVUnit(unit);
   throw new Error(`Unsupported unitType: ${unit.unitType}`);
 }

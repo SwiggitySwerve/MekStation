@@ -1,3 +1,4 @@
+/** @spec openspec/specs/coop-campaign-sync/spec.md */
 import Database from 'better-sqlite3';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -7,6 +8,7 @@ import { existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
+import { sharedCampaignRules } from '@/lib/campaign/authority/sharedCampaignRules';
 import * as selector from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
 import {
   CampaignPublicAppliedViewStore,
@@ -27,6 +29,8 @@ import {
   GamePhase,
   LockState,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
+import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
 import type { ICampaignHostBatchDoors } from '../campaignHostDoors';
 import type { ICampaignHostRegistryEntry } from '../CampaignHostRegistry';
@@ -801,6 +805,74 @@ describe('P2CG1C prepared co-op mission create (callable, not route-reached)', (
     );
   });
 
+  it('checks accepted rules under both prepared-create locks and keeps a retry on its original selection', async () => {
+    const { entry, host, guest } = fixture;
+    const review = { kind: 'ReviewHouseRules' } as const;
+    const initial = await sharedCampaignRules(entry, host.playerId, review);
+    const chosen = await sharedCampaignRules(entry, host.playerId, {
+      kind: 'SetHouseRules',
+      commandId: 'prepared-rules',
+      expected: initial.editHead,
+      selection: {
+        ...DEFAULT_HOUSE_RULES_DRAFT,
+        overrides: { hullDownCover: 'stack' },
+      },
+    });
+    const { digest, recorded } = reviewHouseRules(chosen.selection);
+    for (const actor of [host, guest]) {
+      const { offerId } = await sharedCampaignRules(
+        entry,
+        actor.playerId,
+        review,
+      );
+      await sharedCampaignRules(entry, actor.playerId, {
+        kind: 'AcknowledgeHouseRules',
+        offerId,
+        digest,
+      });
+    }
+    acknowledgeAll();
+    const before = census();
+    const launch = view();
+    const request = missionRequest(entry);
+    const revalidate = launch.revalidate.bind(launch);
+    jest.spyOn(launch, 'revalidate').mockImplementationOnce((db, prepared) => {
+      const verdict = revalidate(db, prepared);
+      expect(verdict.kind).toBe('ready');
+      expect(db.inTransaction && matchDb().inTransaction).toBe(true);
+      // Invalidate one review at the last possible boundary. The enclosing
+      // campaign rollback must leave that review intact for the real retry.
+      expect(
+        db
+          .prepare(
+            'UPDATE campaign_rule_reviews SET reviewed=0 WHERE participant_id=?',
+          )
+          .run(guest.playerId).changes,
+      ).toBe(1);
+      return verdict;
+    });
+    await expect(create(launch, request)).rejects.toEqual(
+      refusal('COOP_MISSION_RULES_REVIEW_REQUIRED'),
+    );
+    expect(census()).toEqual(before);
+    const created = await create(launch, request);
+    const log = await fixture.store.getEvents(created.matchId);
+    expect(log[0]).toMatchObject({
+      payload: { config: { houseRules: recorded } },
+    });
+    const current = await sharedCampaignRules(entry, host.playerId, review);
+    await sharedCampaignRules(entry, host.playerId, {
+      kind: 'SetHouseRules',
+      commandId: 'after-launch',
+      expected: current.editHead,
+      selection: DEFAULT_HOUSE_RULES_DRAFT,
+    });
+    const retried = await create(launch, request);
+    expect(retried.config.houseRules).toEqual(recorded);
+    expect(await fixture.store.getEvents(created.matchId)).toEqual(log);
+    expect(census().matches).toBe(before.matches + 1);
+  });
+
   it('holds C then M IMMEDIATE, commits M while C is held, and releases both before seed, recovery and announcement', async () => {
     // Given
     acknowledgeAll();
@@ -1522,6 +1594,7 @@ describe('P2CG1C prepared co-op mission create (callable, not route-reached)', (
     registry.installApplicationReceipts({ database: campaignDb });
     const rebuilt = await registry.getOrCreate(fixture.entry.matchId);
     assert.ok(rebuilt?.launch);
+    rebuilt.syncSession.noteGmConnected();
     acceptFixtureParticipation(rebuilt, fixture.contributors);
     return rebuilt;
   }

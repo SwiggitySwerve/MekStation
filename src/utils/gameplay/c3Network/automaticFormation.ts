@@ -1,5 +1,8 @@
 import { GameSide, type IUnitGameState } from '@/types/gameplay';
-import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
+import {
+  hasSPA,
+  unitAbilityIds,
+} from '@/utils/gameplay/spaModifiers/canonicalize';
 
 import type {
   C3EquipmentNetworkFormationDenialReason,
@@ -61,10 +64,7 @@ function c3RolesForUnit(unit: IUnitGameState): readonly C3UnitRole[] {
 }
 
 function hasBoostedCommImplantC3iAccess(unit: IUnitGameState): boolean {
-  return hasSPA(
-    [...(unit.abilities ?? []), ...(unit.pilotSpas ?? [])],
-    'boost_comm_implant',
-  );
+  return hasSPA(unitAbilityIds(unit), 'boost_comm_implant');
 }
 
 function buildC3Member(

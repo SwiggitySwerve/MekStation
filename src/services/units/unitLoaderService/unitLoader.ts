@@ -22,6 +22,7 @@ import {
 } from '@/stores/unitSaveStateAdapters';
 import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
+import { resolveMechOriginalBuildYear } from '@/utils/construction/validationYear';
 
 import type { IUnitDefinitionReference } from './definitionTypes';
 
@@ -39,6 +40,10 @@ import {
   installedMovementEnhancement,
   UnsupportedUnitConfigurationError,
 } from './movementConfiguration';
+import {
+  isNativeMtfWithCriticalSlots,
+  resolveMechFailedEquipment,
+} from './mtfFailedEquipment';
 import { normalizeUnitConfiguration } from './normalizeUnitConfiguration';
 import {
   mapProtoMechDefinitionToState,
@@ -244,16 +249,28 @@ export class UnitLoaderService {
     sourceDefinition?: IUnitDefinitionReference,
   ): UnitState {
     const configuration = normalizeUnitConfiguration(serialized, []);
-    const { equipment, unrecoveredCriticalSlots, sourceOnlyCriticalSlots } =
-      mapEquipmentWithDiagnostics(
-        serialized.equipment,
-        mapTechBase(serialized.techBase),
-        mapTechBaseMode(serialized.techBase),
-        serialized.criticalSlots,
-        serialized.tonnage,
-        serialized.isOmni === true,
-        configuration,
-      );
+    const {
+      equipment,
+      unrecoveredCriticalSlots,
+      sourceOnlyCriticalSlots,
+      unresolvedEquipmentIds,
+    } = mapEquipmentWithDiagnostics(
+      serialized.equipment,
+      mapTechBase(serialized.techBase),
+      mapTechBaseMode(serialized.techBase),
+      serialized.criticalSlots,
+      serialized.tonnage,
+      serialized.isOmni === true,
+      configuration,
+      {
+        ignoreUnresolvedSummary: isNativeMtfWithCriticalSlots(serialized),
+      },
+    );
+    const failedEquipment = resolveMechFailedEquipment(
+      serialized,
+      unresolvedEquipmentIds,
+    );
+    const originalBuildYear = resolveMechOriginalBuildYear(serialized);
     // Only a loaded source can write source-only cells back; without one
     // every unrecovered cell stays a loss.
     const sourceOnlySlots = configuration.bvContext
@@ -287,6 +304,8 @@ export class UnitLoaderService {
       unrecoveredCriticalSlots: unrecoveredCriticalSlots.filter(
         ({ location, slot }) => !sourceOnlyKeys.has(`${location}\0${slot}`),
       ),
+      ...(originalBuildYear !== undefined ? { originalBuildYear } : {}),
+      ...(failedEquipment.length > 0 ? { failedEquipment } : {}),
     };
   }
 }

@@ -32,12 +32,15 @@
  * production opens it.
  *
  * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/design.md (S1, S6)
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import Database from 'better-sqlite3';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+
+import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { EventJournalCanonicalizationError } from '@/lib/events/journal/EventJournalCanonicalizer';
@@ -49,7 +52,7 @@ import {
   getUnitRepository,
   resetUnitRepository,
 } from '@/services/units/UnitRepository';
-import { type IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
+import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
 
 import type { IMatchMeta } from '../IMatchStore';
 
@@ -62,7 +65,10 @@ import {
   getProcessShadowMismatchCount,
 } from '../matchJournalAuthority';
 import { mirrorMatchBatchToJournal } from '../MatchStreamJournalMirror';
-import { buildMatchHostBootstrapFromMeta } from '../matchUnitBootstrap';
+import {
+  buildMatchHostBootstrapFromMeta,
+  DEFAULT_SERVER_RANDOM_SEED,
+} from '../matchUnitBootstrap';
 
 const MATCH_ID = 'match-launch-mirror';
 const AT = '3025-09-15T00:00:00.000Z';
@@ -216,14 +222,48 @@ describe('the mirror can represent a real match launch', () => {
     // The fixture guard: if a later change stops emitting these, the
     // rows below would pass for a reason that has nothing to do with
     // the defect they exist to pin.
-    const paths = undefinedPaths(await launchEvents());
+    const events = await launchEvents();
+    expect(events[0].payload).toMatchObject({
+      replayFidelityVersion: 3,
+      config: { seed: DEFAULT_SERVER_RANDOM_SEED },
+    });
+    expect(undefinedPaths(events)).toEqual(['[0].actorId', '[1].actorId']);
+  });
 
+  it('still normalizes the nested undefined fields of an older opening', async () => {
+    const [opening, ...tail] = await launchEvents();
+    const {
+      config: { houseRules: _rules, ...config },
+      units,
+    } = opening.payload as IGameCreatedPayload;
+    const historical = historicalBattleOpening(
+      opening.gameId,
+      { ...config, seed: undefined },
+      units.map((unit) => ({
+        ...unit,
+        movementMode: undefined,
+        initiativeEquipment: undefined,
+        c3Equipment: undefined,
+      })),
+    );
+    const events = [historical, ...tail];
+    const paths = undefinedPaths(events);
     expect(paths).toContain('[0].actorId');
     expect(paths).toContain('[0].payload.config.seed');
     expect(
       paths.filter((entry) => entry.endsWith('.movementMode')),
     ).toHaveLength(2);
     expect(paths.length).toBeGreaterThanOrEqual(9);
+    await mirrorMatchBatchToJournal(primary(), {
+      matchId: MATCH_ID,
+      commandId: `create:${MATCH_ID}`,
+      actorId: 'p1',
+      expected: storeExpectedRevision(0),
+      events,
+    });
+    expect(mirroredPayloads().map((row) => row.matchEvent)).toEqual(
+      JSON.parse(JSON.stringify(events)),
+    );
   });
 
   it('mirrors a real launch batch without throwing and lands every event', async () => {

@@ -11,124 +11,20 @@
  * dismiss it). The apply starts the write at its commit point and releases
  * the records once it resolves; every load writes whatever is still
  * pending (`writePendingQuarantineRecords`). Re-writes deduplicate.
+ *
+ * The flags and pending records themselves are planned by the pure
+ * `unappliedDeltaEffects`; this module holds only the store writes.
  */
 
 import type { ILegacyCombatStateQuarantineStore } from '@/services/persistence/legacyCombatStateQuarantineStore';
-import type { ICampaign } from '@/types/campaign/Campaign';
-import type {
-  ILegacyCombatStateFlag,
-  IUnappliedDeltaQuarantineRecord,
-} from '@/types/campaign/LegacyCombatStateMigration';
+import type { IUnappliedDeltaQuarantineRecord } from '@/types/campaign/LegacyCombatStateMigration';
 
 import { createIndexedDbLegacyCombatStateQuarantineStore } from '@/services/persistence/legacyCombatStateQuarantineStore';
 import { getCampaignStoreForRoster } from '@/stores/campaign/campaignStoreAccessor';
-import {
-  legacyCombatStateFlagKey,
-  pendingQuarantineKey,
-} from '@/types/campaign/LegacyCombatStateMigration';
+import { pendingQuarantineKey } from '@/types/campaign/LegacyCombatStateMigration';
 import { logger } from '@/utils/logger';
 
-import type {
-  IOutcomeUnitWritePlan,
-  IUnappliedLegacyDelta,
-} from './battleUnitManifest';
-
 import { getDeviceId } from './persistence/deviceId';
-
-/** The payload flags for a battle's unapplied deltas. */
-export function unappliedDeltaFlags(
-  unapplied: readonly IUnappliedLegacyDelta[],
-  matchId: string,
-): ILegacyCombatStateFlag[] {
-  return unapplied.map(({ delta, reason, candidates }) => ({
-    kind: 'unapplied-delta',
-    sessionUnitId: delta.unitId,
-    reason,
-    candidateRosterUnitIds: [...candidates],
-    matchIds: [matchId],
-  }));
-}
-
-/** `existing` plus each added flag not already present. */
-export function withLegacyCombatStateFlags(
-  existing: readonly ILegacyCombatStateFlag[] | undefined,
-  added: readonly ILegacyCombatStateFlag[],
-): readonly ILegacyCombatStateFlag[] {
-  const known = new Set((existing ?? []).map(legacyCombatStateFlagKey));
-  return [
-    ...(existing ?? []),
-    ...added.filter((flag) => !known.has(legacyCombatStateFlagKey(flag))),
-  ];
-}
-
-/** The quarantine records (each carrying its delta) for a battle's unapplied deltas. */
-export function unappliedDeltaRecords(
-  campaignId: string,
-  matchId: string,
-  unapplied: readonly IUnappliedLegacyDelta[],
-  flags: readonly ILegacyCombatStateFlag[],
-): IUnappliedDeltaQuarantineRecord[] {
-  return unapplied.map(({ delta }, index) => ({
-    source: 'unapplied-delta',
-    campaignId,
-    sessionUnitId: delta.unitId,
-    matchId,
-    delta,
-    flag: flags[index],
-  }));
-}
-
-/** `existing` plus each added record not already pending. */
-export function withPendingQuarantineRecords(
-  existing: readonly IUnappliedDeltaQuarantineRecord[] | undefined,
-  added: readonly IUnappliedDeltaQuarantineRecord[],
-): readonly IUnappliedDeltaQuarantineRecord[] {
-  const known = new Set((existing ?? []).map(pendingQuarantineKey));
-  return [
-    ...(existing ?? []),
-    ...added.filter((record) => !known.has(pendingQuarantineKey(record))),
-  ];
-}
-
-/**
- * What applying a battle's unapplied deltas adds to the campaign: their
- * flags and their pending quarantine records (each carrying its delta).
- */
-export function unappliedDeltaEffects(
-  campaign: Pick<
-    ICampaign,
-    'id' | 'legacyCombatStateFlags' | 'pendingQuarantineRecords'
-  >,
-  matchId: string,
-  plan: Pick<IOutcomeUnitWritePlan, 'unapplied'>,
-): {
-  readonly records: readonly IUnappliedDeltaQuarantineRecord[];
-  readonly campaignFields: Partial<
-    Pick<ICampaign, 'legacyCombatStateFlags' | 'pendingQuarantineRecords'>
-  >;
-} {
-  if (plan.unapplied.length === 0) return { records: [], campaignFields: {} };
-  const flags = unappliedDeltaFlags(plan.unapplied, matchId);
-  const records = unappliedDeltaRecords(
-    campaign.id,
-    matchId,
-    plan.unapplied,
-    flags,
-  );
-  return {
-    records,
-    campaignFields: {
-      legacyCombatStateFlags: withLegacyCombatStateFlags(
-        campaign.legacyCombatStateFlags,
-        flags,
-      ),
-      pendingQuarantineRecords: withPendingQuarantineRecords(
-        campaign.pendingQuarantineRecords,
-        records,
-      ),
-    },
-  };
-}
 
 /**
  * Drop `confirmed` from the live campaign's pending records (the drop is an

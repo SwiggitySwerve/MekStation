@@ -3,6 +3,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import type {
   Facing,
   IGameEvent,
+  IGameState,
   IHexCoordinate,
   IUnitToken,
 } from '@/types/gameplay';
@@ -58,6 +59,45 @@ export function visibleUnitIds(
     if (isTokenVisibleToViewer(token)) ids.add(token.unitId);
   }
   return ids;
+}
+
+/**
+ * The authoritative units the viewer may currently see, for view-only map
+ * derivations (the hover LOS line and the weapon-range projection behind
+ * the hover badge and tooltip). A unit counts only when its token passes
+ * `isTokenVisibleToViewer`; hidden, last-known and token-less units are left
+ * out, so they never add a LOS blocker. Positions stay those of combat
+ * state, never of tokens. Authoritative validation never reads this.
+ */
+export function viewerKnownUnits(
+  units: IGameState['units'],
+  tokens: readonly IUnitToken[],
+): IGameState['units'] {
+  const known: Record<string, IGameState['units'][string]> = {};
+  for (const token of tokens) {
+    if (!isTokenVisibleToViewer(token)) continue;
+    const unit = units[token.unitId];
+    if (unit) known[unit.id] = unit;
+  }
+  return known;
+}
+
+/**
+ * `state` as the viewer knows it (`viewerKnownUnits`). When every unit is
+ * known (a full-information view: fog off, replays, spectators) the same
+ * object is returned, so nothing is filtered twice and shared projection
+ * caches keyed on the state keep their identity.
+ */
+export function viewerKnownCombatState<T extends IGameState | null | undefined>(
+  state: T,
+  tokens: readonly IUnitToken[],
+): T {
+  if (!state) return state;
+  const known = viewerKnownUnits(state.units, tokens);
+  if (Object.keys(known).length === Object.keys(state.units).length) {
+    return state;
+  }
+  return { ...state, units: known };
 }
 
 /**

@@ -179,6 +179,23 @@ export type CampaignGenesisResult =
   | { readonly kind: 'already-journaled' }
   | { readonly kind: 'invalid-campaign-projection'; readonly reason: string };
 
+export function campaignSnapshotEvent(
+  state: ICampaignAuthoritativeState,
+  sequence: number,
+  ts: string,
+  authorPlayerId: string,
+): ICampaignEvent<'CampaignSnapshotPublished'> {
+  return freezeCampaignEvent({
+    sequence,
+    campaignId: state.campaignId,
+    ts,
+    authorPlayerId,
+    type: 'CampaignSnapshotPublished',
+    scope: 'campaign',
+    payload: { state, revision: sequence },
+  });
+}
+
 export type CampaignSnapshotCommand =
   | {
       readonly kind: 'ready';
@@ -207,7 +224,7 @@ export function campaignSnapshotCommand(input: {
   readonly occurredAt: string;
   readonly journalState?: Pick<
     ICampaignAuthoritativeState,
-    'pilots' | 'contracts' | 'salvagePool'
+    'pilots' | 'contracts' | 'salvagePool' | 'houseRules'
   >;
 }): CampaignSnapshotCommand {
   let state: ICampaignAuthoritativeState;
@@ -218,6 +235,9 @@ export function campaignSnapshotCommand(input: {
         ? projected
         : {
             ...projected,
+            ...(input.journalState.houseRules && {
+              houseRules: input.journalState.houseRules,
+            }),
             pilots: input.journalState.pilots,
             contracts: input.journalState.contracts,
             salvagePool: input.journalState.salvagePool,
@@ -230,17 +250,12 @@ export function campaignSnapshotCommand(input: {
   }
   const campaignId = input.envelope.campaignId;
   const genesis = input.purpose === 'genesis';
-  const snapshotEvent: ICampaignEvent<'CampaignSnapshotPublished'> =
-    freezeCampaignEvent({
-      sequence: input.sequence,
-      campaignId,
-      ts: input.occurredAt,
-      authorPlayerId: 'system',
-      type: 'CampaignSnapshotPublished',
-      // A snapshot is the shared source baseline, not a GM-hidden fact.
-      scope: 'campaign',
-      payload: { state, revision: input.sequence },
-    });
+  const snapshotEvent = campaignSnapshotEvent(
+    state,
+    input.sequence,
+    input.occurredAt,
+    'system',
+  );
   return {
     kind: 'ready',
     campaignId,

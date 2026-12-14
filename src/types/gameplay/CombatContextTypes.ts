@@ -9,6 +9,7 @@ import type {
 } from './CombatAttackTypes';
 import type { CombatLocation } from './CombatLocationTypes';
 import type { IToHitModifier } from './GameSessionAttackEvents';
+import type { IUnitGameState } from './GameSessionStateTypes';
 import type { ITerrainFeature } from './TerrainTypes';
 
 import { MechLocation } from '../construction/CriticalSlotAllocation';
@@ -131,7 +132,12 @@ export interface IIndirectFire {
 /**
  * Attacker combat state for to-hit calculation.
  */
-export interface IAttackerState {
+interface IRangedUnitIdentity {
+  readonly unitType?: string;
+  readonly combatStateKind?: NonNullable<IUnitGameState['combatState']>['kind'];
+}
+
+export interface IAttackerState extends IRangedUnitIdentity {
   readonly gunnery: number;
   readonly movementType: MovementType;
   readonly isAirborne?: boolean;
@@ -157,6 +163,8 @@ export interface IAttackerState {
    */
   readonly neuralInterfaceActive?: boolean;
   readonly weaponType?: string;
+  /** Declared alongside the primary in the recorded platoon loadout. */
+  readonly infantrySecondary?: { readonly id?: string; readonly name?: string };
   readonly designatedWeaponType?: string;
   readonly weaponCategory?: string;
   readonly designatedWeaponCategory?: string;
@@ -183,8 +191,8 @@ export interface IAttackerState {
 /**
  * Target combat state for to-hit calculation.
  */
-export interface ITargetState {
-  readonly unitType?: string;
+export interface ITargetState extends IRangedUnitIdentity {
+  readonly motionType?: string;
   readonly movementType: MovementType;
   readonly isAirborne?: boolean;
   readonly hexesMoved: number;

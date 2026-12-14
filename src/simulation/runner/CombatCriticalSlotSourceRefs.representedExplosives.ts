@@ -1,3 +1,4 @@
+/** @spec openspec/specs/combat-catalog-rules-parity/spec.md */
 import {
   MEGAMEK_EQUIPMENT_CRITICAL_EFFECT_SOURCE_REFS,
   MEGAMEK_HOT_LOADED_WEAPON_CRITICAL_EFFECT_SOURCE_REFS,
@@ -150,7 +151,7 @@ export const MEKSTATION_ARTEMIS_FCS_EQUIPMENT_CRITICAL_EFFECT_SOURCE_REFS = [
   ),
   explosiveEquipmentMekStationRef(
     'MekStation runner snapshots remove Artemis IV, prototype Artemis IV, or Artemis V guidance from explicitly linked or same-location launchers after represented FCS critical destruction.',
-    'src/simulation/runner/SimulationRunnerSupport.ts#L156-L263',
+    'src/simulation/ai/AIUnitProjection.ts#L26-L98',
   ),
   explosiveEquipmentMekStationRef(
     'MekStation criticalHitEvents tests prove same-location destroyed Artemis FCS replay records destroyedArtemisFcs without treating Artemis-capable ammo as FCS.',

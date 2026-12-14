@@ -12,12 +12,15 @@ import { initializeUnitValidationRules } from '@/services/validation/initializeU
 import { UnitValidationOrchestrator } from '@/services/validation/UnitValidationOrchestrator';
 import { getStructurePoints } from '@/types/construction/InternalStructureType';
 import { TechBase } from '@/types/enums/TechBase';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   IValidatableUnit,
   IUnitValidationOptions,
   IUnitValidationResult,
 } from '@/types/validation/UnitValidationInterfaces';
 import { getWeightFreeEngineHeatSinks } from '@/utils/construction/engineCalculations';
+import { formatTonnage } from '@/utils/physical/tonnage';
+import { assessUnitWeight } from '@/utils/validation/unitWeight';
 
 import {
   IValidationResult,
@@ -30,7 +33,10 @@ import {
   createSingleton,
   type SingletonFactory,
 } from '../core/createSingleton';
-import { calculateEditableComponentWeight } from './CalculationService.calculations';
+import {
+  calculateEditableComponentWeight,
+  calculateTotalArmorPoints,
+} from './CalculationService.calculations';
 import {
   ENGINE_RATING_MIN,
   ENGINE_RATING_MAX,
@@ -41,6 +47,7 @@ import {
   CRITICAL_SLOTS_DEFAULT,
 } from './constructionConstants';
 import { IEditableMech } from './editableMech.types';
+import { validatePaidArmorOverAllocation } from './paidArmorOverAllocation';
 
 /**
  * Validation service interface
@@ -99,14 +106,19 @@ export class ValidationService implements IValidationService {
     const errors: IValidationError[] = [];
 
     const totalWeight = calculateEditableComponentWeight(mech);
+    const weight = assessUnitWeight(totalWeight, mech.tonnage, {
+      unitType: UnitType.BATTLEMECH,
+    });
 
-    if (totalWeight > mech.tonnage) {
-      const overage = (totalWeight - mech.tonnage).toFixed(1);
+    if (weight.overweight) {
+      const message = Number.isFinite(weight.excess)
+        ? `Mech exceeds maximum tonnage by ${formatTonnage(weight.excess, 1)} tons`
+        : `Mech weight is unavailable (${formatTonnage(totalWeight, 1)} / ${formatTonnage(mech.tonnage, 1)} tons)`;
       errors.push({
         code: 'OVERWEIGHT',
-        message: `Mech exceeds maximum tonnage by ${overage} tons`,
+        message,
         severity: ValidationSeverity.ERROR,
-        details: { totalWeight, maxWeight: mech.tonnage },
+        details: { totalWeight: weight.allocated, maxWeight: mech.tonnage },
       });
     }
 
@@ -212,6 +224,34 @@ export class ValidationService implements IValidationService {
           });
         }
       }
+    }
+
+    const sourceArmor =
+      mech.armorType === mech.bvContext?.types.armorType
+        ? mech.bvContext?.source.armor
+        : undefined;
+    for (const issue of validatePaidArmorOverAllocation({
+      tonnage: mech.tonnage,
+      configuration: mech.configuration,
+      frankenStructure: mech.frankenStructure,
+      totalArmorPoints: calculateTotalArmorPoints(mech),
+      armorType: mech.armorType,
+      techBase: mech.techBase,
+      sourceArmor,
+      explicitArmorTonnage: mech.armorTonnage,
+    })) {
+      errors.push({
+        code: 'ARMOR_OVER_ALLOCATED',
+        message: issue.message,
+        severity: ValidationSeverity.ERROR,
+        field: 'armorTonnage',
+        details: {
+          allocatedPoints: issue.allocatedPoints,
+          availablePoints: issue.availablePoints,
+          armorTonnage: issue.armorTonnage,
+          armorType: issue.armorType,
+        },
+      });
     }
 
     return errors;

@@ -18,6 +18,18 @@ export {
   setProtoArmorEquipment,
 } from './armorType';
 export {
+  PROTO_JUMP_JET_ID,
+  PROTO_MAGNETIC_CLAMP_ID,
+  PROTO_MYOMER_BOOSTER_ID,
+  isProtoJumpJetMount,
+  isProtoMagneticClampMount,
+  isProtoMyomerBoosterMount,
+  isProtoStandardJumpJet,
+  setProtoJumpJetEquipment,
+  setProtoMagneticClampEquipment,
+  setProtoMyomerBoosterEquipment,
+} from './systemEquipment';
+export {
   computeProtoArmorWeight,
   computeProtoWeight,
   computeProtoWeightBreakdown,
@@ -26,13 +38,18 @@ export {
 export { getProtoArmorSlotErrors } from './mainGun';
 
 export {
+  getProtoUnitWeightClass,
   getProtoWeightClass,
   isChassisLegalForTonnage,
   PROTO_MAX_TONNAGE,
   PROTO_MAX_STANDARD_TONNAGE,
   PROTO_MIN_TONNAGE,
+  PROTO_WEIGHT_CLASS_LIMITS,
   ProtoWeightClass,
+  toProtoCatalogWeightClassToken,
+  toProtoUnitWeightClass,
 } from './weightClass';
+export type { ProtoWeightClassBand } from './weightClass';
 
 // The legacy `Ultraheavy` chassis value: one read rule and one fingerprint rule
 export {

@@ -329,9 +329,14 @@ it('offers four-side auto-allocation within the native BAR budget', () => {
   const store = createVehicleStore(catalog('Small Steamer'));
   render(tree(store, <VehicleArmorTab />));
   expect(screen.getByTestId('vehicle-armor-auto-allocate')).toBeEnabled();
+  // Small Steamer (2.5 t < 5 t Small Support, BAR 2 @ B = 25 kg/pt, max 4 pts) uses native kg precision (100 kg)
   expect(screen.getByTestId('vehicle-armor-tonnage-input')).toHaveAttribute(
     'max',
-    '0.1',
+    '100',
+  );
+  expect(screen.getByTestId('vehicle-armor-tonnage-input')).toHaveAttribute(
+    'step',
+    '25',
   );
   const summary = within(screen.getByTestId('vehicle-armor-summary'));
   expect(

@@ -1,5 +1,9 @@
 /** Vehicle armor editor figures and pinned automatic allocation. See RULES.md. */
-import { ArmorTypeEnum } from '@/types/construction/ArmorType';
+import {
+  ArmorTypeEnum,
+  getArmorDefinition,
+} from '@/types/construction/ArmorType';
+import { resolveBarMaterialRating } from '@/types/construction/SupportArmorCodes';
 import {
   VehicleLocation,
   VTOLLocation,
@@ -22,6 +26,10 @@ import {
   type VehicleArmorLocation,
 } from './armorLimits';
 import { isSmallSupportVehicle } from './engine';
+import {
+  computeSupportNonBarMaxUsefulArmorTonnage,
+  computeSupportNonBarRawArmorPoints,
+} from './supportArmorBudget';
 
 export {
   getMaxVehicleArmor,
@@ -62,11 +70,39 @@ export function getVehicleArmorEditorLayout(profile: IVehicleArmorProfile): {
   return { locations, isSixSide, canAutoAllocate: true };
 }
 
+/**
+ * Read optional BAR material rating from a vehicle store/state slice without
+ * breaking callers before or after `VehicleState` declares `barMaterialRating`.
+ */
+export function selectVehicleBarMaterialRating(state: {
+  readonly barRating: number | null;
+  readonly barMaterialRating?: number;
+}): number | undefined {
+  return state.barMaterialRating;
+}
+
+/**
+ * Format the BAR Armor Type option label, keeping material separate from
+ * protection (`barRating`) whenever they differ or material is invalid/absent.
+ */
+export function formatSupportBarArmorLabel(facts: {
+  readonly barMaterialRating?: number;
+  readonly barRating?: number | null;
+}): string {
+  const material = resolveBarMaterialRating(facts);
+  if (material === undefined) return 'BAR';
+  if (facts.barRating == null || facts.barRating === material) {
+    return `BAR ${material}`;
+  }
+  return `BAR ${material} (rating ${facts.barRating})`;
+}
+
 export interface IVehicleArmorEditorInput {
   tonnage: number;
   armorType: ArmorTypeEnum;
   armorTonnage: number;
   barRating?: number | null;
+  barMaterialRating?: number;
   armorTechRating?: number;
   armorAllocation: Record<string, number>;
   profile: IVehicleArmorProfile;
@@ -83,20 +119,56 @@ export function getVehicleArmorEditorFigures(input: IVehicleArmorEditorInput): {
   overLimitPoints: number;
 } {
   const maxTotalArmor = getMaxVehicleArmor(input);
-  const bar =
-    input.profile.usesBarArmor && input.barRating != null
-      ? input.barRating
+  let rawPoints: number;
+  let maxUsefulTonnage: number;
+
+  if (input.profile.usesBarArmor) {
+    const barMaterial = resolveBarMaterialRating(input);
+    const rating = resolveSupportVehicleArmorTechRating(input.armorTechRating);
+    if (barMaterial === undefined) {
+      rawPoints = 0;
+      maxUsefulTonnage = 0;
+    } else {
+      rawPoints = computeSupportVehicleBarArmorPointsFromTonnage(
+        input.armorTonnage,
+        barMaterial,
+        rating,
+        Number.MAX_SAFE_INTEGER,
+      );
+      maxUsefulTonnage = getSupportVehicleBarArmorWeight(
+        maxTotalArmor,
+        barMaterial,
+        rating,
+        isSmallSupportVehicle(input.tonnage),
+      );
+    }
+  } else {
+    const supportPointsPerTon = input.profile.isSupport
+      ? getArmorDefinition(input.armorType)?.pointsPerTon
       : undefined;
-  const rating = resolveSupportVehicleArmorTechRating(input.armorTechRating);
-  const rawPoints =
-    bar === undefined
-      ? computeVehicleArmorPoints(input.armorTonnage, input.armorType)
-      : computeSupportVehicleBarArmorPointsFromTonnage(
-          input.armorTonnage,
-          bar,
-          rating,
-          Number.MAX_SAFE_INTEGER,
-        );
+    if (supportPointsPerTon !== undefined) {
+      rawPoints = computeSupportNonBarRawArmorPoints(
+        input.armorTonnage,
+        supportPointsPerTon,
+      );
+      maxUsefulTonnage = computeSupportNonBarMaxUsefulArmorTonnage(
+        maxTotalArmor,
+        supportPointsPerTon,
+        input.tonnage,
+      );
+    } else {
+      rawPoints = computeVehicleArmorPoints(
+        input.armorTonnage,
+        input.armorType,
+      );
+      maxUsefulTonnage = computeVehicleArmorWeight(
+        maxTotalArmor,
+        input.armorType,
+        input.profile.isSupport ? input.tonnage : undefined,
+      );
+    }
+  }
+
   const availablePoints = Math.min(rawPoints, maxTotalArmor);
   const allocatedPoints = getTotalVehicleArmor(
     input.armorAllocation,
@@ -107,15 +179,7 @@ export function getVehicleArmorEditorFigures(input: IVehicleArmorEditorInput): {
     availablePoints,
     allocatedPoints,
     maxTotalArmor,
-    maxUsefulTonnage:
-      bar === undefined
-        ? computeVehicleArmorWeight(maxTotalArmor, input.armorType)
-        : getSupportVehicleBarArmorWeight(
-            maxTotalArmor,
-            bar,
-            rating,
-            isSmallSupportVehicle(input.tonnage),
-          ),
+    maxUsefulTonnage,
     unallocatedPoints: availablePoints - allocatedPoints,
     wastedPoints: Math.max(0, rawPoints - availablePoints),
     overLimitPoints: Math.max(0, allocatedPoints - maxTotalArmor),

@@ -156,4 +156,78 @@ describe('validateWingHeavyWeapons (VAL-AERO-WING-HEAVY)', () => {
     );
     expect(errs).toEqual([]);
   });
+
+  it('preserves legitimate 0t wing caps on 5-9t fighters while failing closed on nonpositive chassis tonnage', () => {
+    expect(
+      maxHeavyWeaponTonsPerWing(5, AerospaceSubType.AEROSPACE_FIGHTER),
+    ).toBe(0);
+    expect(
+      validateWingHeavyWeapons([], 5, AerospaceSubType.AEROSPACE_FIGHTER),
+    ).toEqual([]);
+    expect(
+      canMountHeavyOnWing(
+        AerospaceArc.LEFT_WING,
+        0,
+        0,
+        5,
+        AerospaceSubType.AEROSPACE_FIGHTER,
+      ),
+    ).toBe(true);
+    expect(
+      canMountHeavyOnWing(
+        AerospaceArc.LEFT_WING,
+        0,
+        0.5,
+        5,
+        AerospaceSubType.AEROSPACE_FIGHTER,
+      ),
+    ).toBe(false);
+    expect(
+      validateWingHeavyWeapons(
+        [{ arc: AerospaceArc.LEFT_WING, idOrName: 'PPC', tons: 0.5 }],
+        5,
+        AerospaceSubType.AEROSPACE_FIGHTER,
+      ),
+    ).toHaveLength(1);
+
+    expect(
+      maxHeavyWeaponTonsPerWing(0, AerospaceSubType.AEROSPACE_FIGHTER),
+    ).toBeNaN();
+    expect(
+      canMountHeavyOnWing(
+        AerospaceArc.LEFT_WING,
+        0,
+        0,
+        0,
+        AerospaceSubType.AEROSPACE_FIGHTER,
+      ),
+    ).toBe(false);
+    expect(
+      canMountHeavyOnWing(
+        AerospaceArc.LEFT_WING,
+        -1,
+        1,
+        50,
+        AerospaceSubType.AEROSPACE_FIGHTER,
+      ),
+    ).toBe(false);
+    expect(
+      canMountHeavyOnWing(
+        AerospaceArc.LEFT_WING,
+        1,
+        -1,
+        50,
+        AerospaceSubType.AEROSPACE_FIGHTER,
+      ),
+    ).toBe(false);
+
+    const zeroTonnageErrs = validateWingHeavyWeapons(
+      [],
+      0,
+      AerospaceSubType.AEROSPACE_FIGHTER,
+    );
+    expect(zeroTonnageErrs).toHaveLength(1);
+    expect(zeroTonnageErrs[0].ruleId).toBe('VAL-AERO-WING-HEAVY');
+    expect(zeroTonnageErrs[0].message).toMatch(/unavailable/i);
+  });
 });

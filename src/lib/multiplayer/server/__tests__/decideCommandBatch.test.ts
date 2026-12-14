@@ -4,15 +4,16 @@
  *
  * The 2.1 digest lock is the equality anchor: same seeded host, three
  * AdvancePhase commands, same `sequence:type` signature and post-state
- * digest. This file must not edit that lock.
+ * digest. This file must not edit that lock. A producer 3 launch reaches
+ * it through the producer 2 control in `commandDigestLock.test-helpers`.
+ * @spec openspec/specs/game-session-management/spec.md
  */
 
-import type { IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { GameEventType, GameSide, type IGameEvent } from '@/types/gameplay';
+import { GameEventType, type IGameEvent } from '@/types/gameplay';
 
 import { buildHostSession } from '../ServerMatchHostBootstrap';
 import {
@@ -21,6 +22,11 @@ import {
   type IDecideCommandBatchDeps,
 } from '../ServerMatchHostDecision';
 import { dispatchToEngine } from '../ServerMatchHostEngineDispatch';
+import {
+  digestLockRoster,
+  expectOnlyApprovedLockDelta,
+  producer2LockControl,
+} from './commandDigestLock.test-helpers';
 
 const ADVANCE: IIntent['intent'] = { kind: 'AdvancePhase' };
 
@@ -38,28 +44,7 @@ const DEPS: IDecideCommandBatchDeps = {
 };
 
 /** Same two-sided roster the 2.1 digest lock uses. */
-function twoSidedRoster(): IGameUnit[] {
-  return [
-    {
-      id: 'lock-player',
-      name: 'lock-player',
-      side: GameSide.Player,
-      unitRef: 'lock-player',
-      pilotRef: 'lock-player-pilot',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: 'lock-opponent',
-      name: 'lock-opponent',
-      side: GameSide.Opponent,
-      unitRef: 'lock-opponent',
-      pilotRef: 'lock-opponent-pilot',
-      gunnery: 4,
-      piloting: 5,
-    },
-  ] as IGameUnit[];
-}
+const twoSidedRoster = digestLockRoster;
 
 function makeLive() {
   return buildHostSession({
@@ -91,9 +76,12 @@ function snapshot(session: ReturnType<typeof makeLive>['session']) {
 describe('decideCommandBatch', () => {
   it('EQUALITY: decided batch for command N+1 matches the live path and the digest lock', () => {
     const { session } = makeLive();
+    const opening = session.getSession().events.length;
+    const decidedLog: IGameEvent[] = [...session.getSession().events];
 
     for (let i = 0; i < 3; i += 1) {
       const decided = decideCommandBatch(session, ADVANCE, DEPS);
+      decidedLog.push(...decided.events);
       const head = session.getSession().events.length;
       dispatchToEngine(session, ADVANCE);
       const applied = session.getSession().events.slice(head);
@@ -117,9 +105,15 @@ describe('decideCommandBatch', () => {
       '10:attacks_revealed',
       '11:phase_changed',
     ]);
-    expect(digestCommandPostState(session.getSession())).toBe(
+    const control = producer2LockControl(session.getSession(), opening, [
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(digestCommandPostState(control)).toBe(
       '164f29962e280bee5b09130ed0ff5b37475df5a2afe4d267aca665e76c4b5262',
     );
+    expectOnlyApprovedLockDelta(decidedLog, session.getSession(), control);
   });
 
   it('UNTOUCHED: decide leaves the live session digest and event count unchanged', () => {

@@ -2,18 +2,16 @@
  * DECIDE -> APPEND-AT-REVISION -> APPLY-COMMITTED-BATCH -> VERIFY -> PUBLISH.
  * Apply consumes the committed envelope; mismatch rebuilds from the journal.
  * Failures fold into one host-side recovery result (task 2.4).
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
-import { InteractiveSession } from '@/engine/InteractiveSession';
-import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { nowIso } from '@/types/multiplayer/Protocol';
 import {
   prepareEventForSerialization,
   UnreadableStoredEventError,
 } from '@/utils/gameplay/gameEvents/serialization';
-import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 
 import type { IMatchCommandReceipt } from './matchCommandBatch';
 import type {
@@ -180,12 +178,12 @@ export async function commitJournalAuthorityCommand(
   }
 
   const rollbackDice = ctx.installFreshCapture();
+  // Keep the same trusted source when adopting the committed command or
+  // rebuilding a divergent projection. The match's opening seed is public.
+  const hostDeps = { ...journal.decideDeps, d6Roller: journal.d6 };
   let decided;
   try {
-    decided = decide({
-      ...journal.decideDeps,
-      d6Roller: journal.d6,
-    });
+    decided = decide(hostDeps);
   } catch (e) {
     if (typeof rollbackDice === 'function') rollbackDice();
     const err = errorMessage(
@@ -300,7 +298,7 @@ export async function commitJournalAuthorityCommand(
   const appliedSession = matchJournalAuthority.applyCommittedEvents(
     ctx.session,
     events,
-    journal.decideDeps,
+    hostDeps,
   );
   const appliedDigest = digestCommandPostState(appliedSession.getSession());
   if (
@@ -309,13 +307,10 @@ export async function commitJournalAuthorityCommand(
     journal.markDivergence();
     const journalEvents = await ctx.store.getEvents(ctx.matchId);
     journal.replaceSession(
-      InteractiveSession.fromHydratedSession(
-        hydrateGameSessionFromEvents(ctx.matchId, [...journalEvents]),
-        {
-          random: new SeededRandom(journal.decideDeps.randomSeed),
-          playerUnits: journal.decideDeps.playerUnits,
-          opponentUnits: journal.decideDeps.opponentUnits,
-        },
+      matchJournalAuthority.hydrateJournalAuthoritySession(
+        ctx.matchId,
+        journalEvents,
+        hostDeps,
       ),
     );
     const err = errorMessage(

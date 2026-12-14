@@ -1,8 +1,12 @@
+/** @spec openspec/specs/encounter-system/spec.md */
 import type { NextRouter } from 'next/router';
 
 import {
+  buildEncounterBreadcrumbs,
   buildEncounterDetailHref,
   buildEncounterForceSelectionHref,
+  buildEncounterPreBattleHref,
+  buildEncounterQuickSimHref,
   encounterForceSelectionSideFromRouter,
   encounterRouteIdentityFromRouter,
 } from '../encounterRouteIdentity';
@@ -154,5 +158,92 @@ describe('encounter route identity', () => {
     ).toBe(
       '/gameplay/encounters/encounter%2Fone/select-force?campaignId=campaign+one&missionId=mission%2Fone&type=opponent',
     );
+  });
+});
+
+describe('encounter page links', () => {
+  const linkage = { campaignId: 'campaign one', missionId: 'mission/one' };
+  const query = '?campaignId=campaign+one&missionId=mission%2Fone';
+
+  it('build every encounter page from one escaped path and the route linkage', () => {
+    expect(buildEncounterDetailHref('enc/1', linkage)).toBe(
+      `/gameplay/encounters/enc%2F1${query}`,
+    );
+    expect(buildEncounterPreBattleHref('enc/1', linkage)).toBe(
+      `/gameplay/encounters/enc%2F1/pre-battle${query}`,
+    );
+    expect(buildEncounterQuickSimHref('enc/1', linkage)).toBe(
+      `/gameplay/encounters/enc%2F1/sim${query}`,
+    );
+  });
+
+  it('leave a standalone encounter link without a query', () => {
+    for (const standalone of [
+      {},
+      { campaignId: null, missionId: null },
+      { campaignId: undefined, missionId: undefined },
+    ]) {
+      expect(buildEncounterDetailHref('enc-1', standalone)).toBe(
+        '/gameplay/encounters/enc-1',
+      );
+      expect(buildEncounterPreBattleHref('enc-1', standalone)).toBe(
+        '/gameplay/encounters/enc-1/pre-battle',
+      );
+      expect(buildEncounterQuickSimHref('enc-1', standalone)).toBe(
+        '/gameplay/encounters/enc-1/sim',
+      );
+    }
+    expect(buildEncounterForceSelectionHref('enc-1', 'player', {})).toBe(
+      '/gameplay/encounters/enc-1/select-force?type=player',
+    );
+  });
+
+  it('carry each linkage value on its own', () => {
+    expect(buildEncounterDetailHref('enc-1', { campaignId: 'camp-1' })).toBe(
+      '/gameplay/encounters/enc-1?campaignId=camp-1',
+    );
+    expect(buildEncounterDetailHref('enc-1', { missionId: 'mission-1' })).toBe(
+      '/gameplay/encounters/enc-1?missionId=mission-1',
+    );
+  });
+
+  it('normalize raw route query values before carrying them', () => {
+    expect(
+      buildEncounterPreBattleHref('enc-1', {
+        campaignId: ['  camp-1  ', 'camp-2'],
+        missionId: '   ',
+      }),
+    ).toBe('/gameplay/encounters/enc-1/pre-battle?campaignId=camp-1');
+    expect(
+      buildEncounterQuickSimHref('enc-1', {
+        campaignId: '[campaignId]',
+        missionId: [],
+      }),
+    ).toBe('/gameplay/encounters/enc-1/sim');
+  });
+
+  it('end the encounter trail at the encounter or at its child page', () => {
+    const trail = [
+      { label: 'Home', href: '/' },
+      { label: 'Gameplay', href: '/gameplay' },
+      { label: 'Encounters', href: '/gameplay/encounters' },
+    ];
+    expect(buildEncounterBreadcrumbs('Night Raid')).toEqual([
+      ...trail,
+      { label: 'Night Raid' },
+    ]);
+    expect(
+      buildEncounterBreadcrumbs('Night Raid', {
+        label: 'Pre-Battle',
+        encounterHref: '/gameplay/encounters/enc-1?campaignId=camp-1',
+      }),
+    ).toEqual([
+      ...trail,
+      {
+        label: 'Night Raid',
+        href: '/gameplay/encounters/enc-1?campaignId=camp-1',
+      },
+      { label: 'Pre-Battle' },
+    ]);
   });
 });

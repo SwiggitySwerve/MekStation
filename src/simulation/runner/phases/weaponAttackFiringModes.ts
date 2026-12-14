@@ -1,7 +1,13 @@
 import type { IGameState, IToHitModifier } from '@/types/gameplay';
 
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
-import { hasAmmoForAttack } from '@/utils/gameplay/ammoTracking/weapons';
+export { selectedAmmoWeaponType };
+import {
+  hasAmmoForAttack,
+  platoonAmmunition,
+  selectedAmmoWeaponType,
+} from '@/utils/gameplay/ammoTracking/weapons';
+import { isLiveWeaponJammed } from '@/utils/gameplay/attackLegality';
 import { lookupClusterHits } from '@/utils/gameplay/clusterWeapons';
 import { isSemiGuidedLRM } from '@/utils/gameplay/specialWeaponMechanics';
 
@@ -65,22 +71,13 @@ export function expandSelectedModeIntoShots(
   return Array.from({ length: expandedShotCount }, () => shotWeapon);
 }
 
-export function selectedAmmoWeaponType(
-  weapon: IWeapon,
-  mode?: IWeaponFiringMode,
-): string {
-  return (
-    mode?.ammoWeaponType ??
-    weapon.ammoWeaponType ??
-    weaponTypeFromMountId(weapon.id)
-  );
-}
-
 export function hasAmmoForValidShot(
   unit: IGameState['units'][string],
   weapon: IWeapon,
   mode?: IWeaponFiringMode,
 ): boolean {
+  const personal = platoonAmmunition(unit, weapon);
+  if (personal) return personal === 'personal' || personal.remaining > 0;
   return hasAmmoForAttack(
     unit.ammoState,
     weapon,
@@ -109,7 +106,7 @@ export function isWeaponJammed(
   unit: IGameState['units'][string],
   weaponId: string,
 ): boolean {
-  return unit.jammedWeapons?.includes(weaponId) ?? false;
+  return isLiveWeaponJammed(unit, weaponId);
 }
 
 export function markWeaponFiredForHeat(

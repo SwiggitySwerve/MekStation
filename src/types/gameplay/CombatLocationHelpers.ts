@@ -6,13 +6,18 @@ import { MechLocation } from '../construction/CriticalSlotAllocation';
 // Type Guards and Location Helpers
 // =============================================================================
 
-const FRONT_COMBAT_LOCATION_BY_REAR: Readonly<
-  Partial<Record<CombatLocation, CombatLocation>>
-> = {
+const FRONT_COMBAT_LOCATION_BY_REAR = {
   center_torso_rear: 'center_torso',
   left_torso_rear: 'left_torso',
   right_torso_rear: 'right_torso',
-};
+} as const satisfies Partial<Record<CombatLocation, CombatLocation>>;
+
+const rearByFront = new Map<string, string>(
+  Object.entries(FRONT_COMBAT_LOCATION_BY_REAR).map(([rear, front]) => [
+    front,
+    rear,
+  ]),
+);
 
 const TRANSFER_LOCATION_BY_DESTROYED_LOCATION: Readonly<
   Partial<Record<MechLocation, MechLocation>>
@@ -44,12 +49,51 @@ const TRANSFER_COMBAT_LOCATION_BY_DESTROYED_LOCATION: Readonly<
 /**
  * Check if a combat location is a rear location.
  */
-export function isRearCombatLocation(location: CombatLocation): boolean {
-  return (
-    location === 'center_torso_rear' ||
-    location === 'left_torso_rear' ||
-    location === 'right_torso_rear'
-  );
+export function isRearCombatLocation(
+  location: string,
+): location is keyof typeof FRONT_COMBAT_LOCATION_BY_REAR {
+  return Object.hasOwn(FRONT_COMBAT_LOCATION_BY_REAR, location);
+}
+
+/** Separate armor arcs share one internal structure in the damage fold. */
+export function torsoStructureMirror(location: string): string | undefined {
+  return isRearCombatLocation(location)
+    ? getFrontCombatLocation(location)
+    : rearByFront.get(location);
+}
+
+export function sumLocationValues(
+  values: Readonly<Record<string, number>>,
+): number {
+  return Object.values(values).reduce((total, value) => total + value, 0);
+}
+
+/**
+ * The damage reducer mirrors torso structure across both armor arcs. A
+ * construction with only a front structure entry has one repairable pool.
+ * Preserve every other value for the ordinary construction checks, including
+ * conflicting mirrors. The recorded battle and its armor arcs stay intact.
+ * @spec openspec/specs/campaign-unit-combat-state/spec.md
+ */
+export function structureForConstruction(
+  structure: Readonly<Record<string, number>>,
+  maximum?: Readonly<Record<string, number>>,
+): Readonly<Record<string, number>> {
+  if (!maximum) return structure;
+  let projected: Record<string, number> | undefined;
+  for (const key of Object.keys(structure)) {
+    if (!isRearCombatLocation(key) || Object.hasOwn(maximum, key)) continue;
+    const front = getFrontCombatLocation(key);
+    if (
+      !Object.hasOwn(maximum, front) ||
+      !Object.hasOwn(structure, front) ||
+      structure[front] !== structure[key]
+    )
+      continue;
+    projected ??= { ...structure };
+    delete projected[key];
+  }
+  return projected ?? structure;
 }
 
 /**
@@ -82,7 +126,9 @@ export function isTorsoLocation(location: MechLocation): boolean {
 export function getFrontCombatLocation(
   location: CombatLocation,
 ): CombatLocation {
-  return FRONT_COMBAT_LOCATION_BY_REAR[location] ?? location;
+  return isRearCombatLocation(location)
+    ? FRONT_COMBAT_LOCATION_BY_REAR[location]
+    : location;
 }
 
 /**

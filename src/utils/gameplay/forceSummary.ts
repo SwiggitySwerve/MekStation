@@ -74,6 +74,8 @@ export interface IForceSummaryUnitInput {
    * potential, not expected damage per the spec).
    */
   readonly weapons: readonly { readonly damage: number }[];
+  /** A roster-only family contributes BV but has no skirmish damage model. */
+  readonly damageUnavailable?: boolean;
   /**
    * Pilot's active special abilities. May be empty.
    */
@@ -156,6 +158,12 @@ export function deriveForceSummary(input: IForceSummaryInput): IForceSummary {
   const skippedCount = input.units.length - validUnits.length;
   if (skippedCount > 0) {
     warnings.push('Force contains unknown units');
+  }
+
+  if (validUnits.some((unit) => unit.damageUnavailable)) {
+    warnings.push(
+      'Potential damage excludes units without a skirmish damage model',
+    );
   }
 
   // Empty force shortcut — keep numeric fields zeroed, spas empty.

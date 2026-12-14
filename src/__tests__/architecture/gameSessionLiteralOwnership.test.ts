@@ -1,9 +1,11 @@
 /**
+ * @spec openspec/specs/game-session-management/spec.md
  * Event-log ownership, checked by the type checker (A6, PARITY-PLAN §197).
  *
  * Only the event-log owner may build an IGameSession that sets `events` or
  * `currentState`: createGameSession and hydrateGameSessionFromEvents
- * (gameSessionCore.ts) and appendEvent (gameSessionEvents.ts). A session built
+ * (gameSessionCore.ts), appendEvent and adoptLocalBatch (gameSessionEvents.ts).
+ * The latter only attaches local draw evidence to the held fold. A session built
  * anywhere else carries a state no event of its log produced, which an
  * incremental append would persist (D-8). Existing builders are allow-listed
  * by file and enclosing function, each with its reason.
@@ -30,6 +32,7 @@ const OWNER = new Set([
   'src/utils/gameplay/gameSessionCore.ts#createGameSession',
   'src/utils/gameplay/gameSessionCore.ts#hydrateGameSessionFromEvents',
   'src/utils/gameplay/gameSessionEvents.ts#appendEvent',
+  'src/utils/gameplay/gameSessionEvents.ts#adoptLocalBatch',
 ]);
 
 /**
@@ -116,22 +119,13 @@ const ALLOWED: Readonly<Record<string, IAllowedBuilder>> = {
       '{id:`snapshot-${snapshot.seed}`,createdAt:snapshot.timestamp,updatedAt:snapshot.timestamp,config:gameConfig,units:[],events:snapshot.events,currentState:{gameId:`snapshot-${snapshot.seed}`,status:GameStatus.Active,turn:1,phase:GamePhase.Initiative,activationIndex:0,units:{},turnEvents:[],},}',
     ],
   },
-  'src/simulation/runner/SimulationRunner.nativeUnits.ts#tryResolveNativeRunnerHit':
-    {
-      kind: 'production-follow-up',
-      reason:
-        'native-unit hit resolution: wraps the runner state and log for one resolver call',
-      shapes: [
-        '{id:options.gameId,config:created.config,units:created.units,events:[...events],currentState,createdAt:events[0].timestamp,updatedAt:events[0].timestamp,}',
-      ],
-    },
   'src/engine/InteractiveSession.actions.attackProjection.ts#enrichAttackDeclaredEventFromProjection':
     {
       kind: 'production-follow-up',
       reason:
         'rewrites the declaration and refolds with deriveFoldedState (owned); F2 follow-up: build the declaration complete before append',
       shapes: [
-        '{...session,events,currentState:deriveFoldedState(session.id,events),}',
+        '{...session,events,currentState:deriveFoldedState(session.id,events,session.currentState.rangedRules,),}',
       ],
     },
   'src/lib/p2p/intentTranslationCombatTranslators.ts#translateDeclareAttack': {
@@ -161,11 +155,10 @@ const PRODUCTION_FOLLOW_UPS = [
   'src/lib/multiplayer/server/MatchSessionProjector.ts#createMatchSessionProjector',
   'src/lib/p2p/intentTranslationCombatTranslators.ts#translateDeclareAttack',
   'src/simulation/generator/ScenarioGenerator.ts#generate',
-  'src/simulation/runner/SimulationRunner.nativeUnits.ts#tryResolveNativeRunnerHit',
   'src/simulation/snapshot/SnapshotManager.ts#loadSnapshot',
   'src/stores/useGameplayStore.actionHandlers.ts#handleUndoAction',
 ] as const;
-const PRODUCTION_FOLLOW_UP_CEILING = 7;
+const PRODUCTION_FOLLOW_UP_CEILING = 6;
 
 interface ISessionLiteral {
   /** `<repo-relative file>:<line>` */

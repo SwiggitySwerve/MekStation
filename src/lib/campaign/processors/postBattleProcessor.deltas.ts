@@ -1,24 +1,30 @@
 /**
- * The per-delta step of `applyOutcome` (postBattleProcessor.ts): each unit
- * delta's roster patch, its vault pilot's career record and its campaign unit
- * state. Reads the stores and commits nothing; `applyOutcome` commits the
- * patches and records together at the D-5 commit point (RULES.md).
+ * The per-delta step of `planBattleOutcome`: each unit delta's roster patch,
+ * its vault pilot's career record and its campaign unit state. Reads only the
+ * roster and vault it is given and commits nothing; the browser wrapper
+ * (postBattleProcessor.ts) commits the patches and records together at the
+ * D-5 commit point (RULES.md).
  */
 
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
-import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+import type {
+  ICombatOutcome,
+  IUnitCombatDelta,
+} from '@/types/combat/CombatOutcome';
 import type { IPilotBattleRecord } from '@/types/pilot';
+import type { IPilot } from '@/types/pilot/PilotInterfaces';
+import type { IUnitReport } from '@/utils/gameplay/postBattleReport';
 
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { usePilotStore } from '@/stores/usePilotStore';
+import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
+import { battleResultForSide } from '@/types/gameplay/BattleResult';
 import { logger } from '@/utils/logger';
 
 import type { IOutcomeUnitWritePlan } from '../battleUnitManifest';
-import type { ICampaignWithBattleState } from './postBattleProcessor';
+import type { ICampaignWithBattleState } from './planBattleOutcome';
 
-import { buildBattleRecord } from './postBattleProcessor.battleRecords';
 import {
   applyPilotDelta,
   applyUnitDelta,
@@ -27,7 +33,31 @@ import {
   type ISkippedNonFiniteUnitLocation,
 } from './postBattleProcessor.helpers';
 
+/** What one applied campaign battle did for one vault pilot. */
+export function buildBattleRecord(
+  campaign: ICampaign,
+  outcome: ICombatOutcome,
+  delta: IUnitCombatDelta,
+  report: IUnitReport | undefined,
+): IPilotBattleRecord {
+  return {
+    matchId: outcome.matchId,
+    campaignId: campaign.id,
+    contractId: outcome.contractId,
+    scenarioId: outcome.scenarioId,
+    appliedOn: campaign.currentDate.toISOString(),
+    kills: Math.max(0, report?.kills ?? 0),
+    damageDealt: report?.damageDealt ?? 0,
+    damageReceived: report?.damageReceived ?? 0,
+    survived:
+      !delta.pilotState.killed &&
+      delta.pilotState.finalStatus !== PilotFinalStatus.KIA,
+    result: battleResultForSide(outcome.report.winner),
+  };
+}
+
 export interface IOutcomeDeltaApplicationContext {
+  readonly openingWounds?: ReadonlyMap<string, number>;
   readonly campaign: ICampaignWithBattleState;
   readonly outcome: ICombatOutcome;
   readonly plan: IOutcomeUnitWritePlan;
@@ -36,6 +66,10 @@ export interface IOutcomeDeltaApplicationContext {
   readonly nowIso: string;
   /** False on a co-op guest mirror, which must not write host pilots' records. */
   readonly writesVault: boolean;
+  /** The campaign roster the pilot patches are computed from. */
+  readonly roster: readonly ICampaignRosterEntry[];
+  /** The vault pilots the career records are written for. */
+  readonly pilots: readonly IPilot[];
 }
 
 export interface IOutcomeDeltaApplicationResult {
@@ -50,16 +84,17 @@ export interface IOutcomeDeltaApplicationResult {
 export function applyOutcomeDeltas({
   campaign,
   outcome,
+  openingWounds,
   plan,
   wonByPlayer,
   unitStates,
   nowIso,
   writesVault,
+  roster,
+  pilots,
 }: IOutcomeDeltaApplicationContext): IOutcomeDeltaApplicationResult {
-  const rosterEntries = useCampaignRosterStore.getState().pilots;
-  const vault = usePilotStore.getState().pilots;
-  const pilotsByPilotId = buildPilotLookup(vault);
-  const entriesByPilotId = new Map(rosterEntries.map((e) => [e.pilotId, e]));
+  const pilotsByPilotId = buildPilotLookup(pilots);
+  const entriesByPilotId = new Map(roster.map((e) => [e.pilotId, e]));
   // D-8 remediation (2026-06-09 audit): kill attribution comes from the
   // after-action report's per-unit rows so campaignKills can increment.
   const reportUnitsById = new Map(
@@ -76,6 +111,9 @@ export function applyOutcomeDeltas({
   );
 
   for (const delta of outcome.unitDeltas) {
+    // A verified deployment has a complete player manifest. Other units
+    // remain in the report and salvage calculation, outside the roster.
+    if (openingWounds && !rosterUnitIdOf.has(delta)) continue;
     // Design D9 (`add-campaign-fast-forward-api`, `campaign-combat-loop`
     // ADDED requirement "Engine-Derived Outcome Pilot Attribution"):
     // prefer the delta's pilot linkage (the session unit's vault
@@ -92,10 +130,28 @@ export function applyOutcomeDeltas({
     const resolvedPilotId = delta.pilotRef ?? delta.unitId;
     const entry = entriesByPilotId.get(resolvedPilotId) ?? null;
     const pilot = pilotsByPilotId.get(resolvedPilotId) ?? null;
+    const initial = openingWounds?.get(resolvedPilotId);
+    // Only the pilot-credit calculation consumes an increment. The report,
+    // career record, and applied outcome retain the actual final condition.
+    const pilotDelta =
+      initial === undefined
+        ? delta
+        : {
+            ...delta,
+            pilotState: {
+              ...delta.pilotState,
+              wounds: delta.pilotState.wounds - initial,
+              finalStatus:
+                delta.pilotState.wounds === initial &&
+                delta.pilotState.finalStatus === PilotFinalStatus.Wounded
+                  ? PilotFinalStatus.Active
+                  : delta.pilotState.finalStatus,
+            },
+          };
     const pilotResult = applyPilotDelta({
       campaign,
       pilotId: resolvedPilotId,
-      delta,
+      delta: pilotDelta,
       outcomeWonByPlayer: wonByPlayer,
       entry,
       pilot,

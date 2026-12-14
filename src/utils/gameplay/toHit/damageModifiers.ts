@@ -1,11 +1,50 @@
+/** @spec openspec/specs/to-hit-resolution/spec.md */
 import {
   IActuatorDamage,
   IIndirectFire,
   ISecondaryTarget,
   IToHitModifierDetail,
+  type IUnitGameState,
 } from '@/types/gameplay';
+import { DEFAULT_HOUSE_RULES } from '@/types/gameplay/HouseRules';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import { getSharpshooterBonus } from '../spaModifiers';
+
+/**
+ * MegaMek 48fcb2f64, ComputeAttackerToHitMods.java:425-441 and
+ * Tank.java:619-624. Standard aerospace uses actual crew hits. The optional
+ * capital fighter scale (Entity.java:14290-14309) is not represented here.
+ */
+export function rangedCrewHitModifiers(
+  unit: Pick<IUnitGameState, 'combatState' | 'pilotWounds'>,
+): readonly IToHitModifierDetail[] {
+  const combat = unit.combatState;
+  if (combat?.kind === 'aero' && unit.pilotWounds > 0) {
+    return [
+      {
+        name: 'Aerospace Pilot Hits',
+        value: unit.pilotWounds,
+        source: 'other',
+        description: `Aerospace pilot has taken ${unit.pilotWounds} hit(s)`,
+      },
+    ];
+  }
+  if (combat?.kind === 'vehicle' && combat.state.motive.commanderHits > 0) {
+    const copilot = combat.state.motionType === GroundMotionType.VTOL;
+    return [
+      {
+        name: copilot ? 'Copilot Hit' : 'Commander Hit',
+        value: 1,
+        source: 'other',
+        description: copilot
+          ? 'VTOL copilot injured'
+          : 'Vehicle commander injured',
+      },
+    ];
+  }
+  return [];
+}
 
 export function calculateProneModifier(
   targetProne: boolean,
@@ -44,8 +83,9 @@ export function calculateImmobileModifier(
 
 export function calculatePilotWoundModifier(
   pilotWounds: number,
+  penalty = DEFAULT_HOUSE_RULES.rangedPenaltyPerWound,
 ): IToHitModifierDetail | null {
-  if (pilotWounds <= 0) {
+  if (pilotWounds <= 0 || penalty === 0) {
     return null;
   }
 

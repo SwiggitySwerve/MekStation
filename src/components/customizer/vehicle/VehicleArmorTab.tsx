@@ -7,7 +7,7 @@
  * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 3.2
  */
 
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useId, useMemo } from 'react';
 
 import { useVehicleStore } from '@/stores/useVehicleStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
@@ -16,14 +16,23 @@ import {
   getVehicleArmorEditorLayout,
   getVehicleArmorEditorFigures,
   getMaxVehicleArmorForLocation,
+  selectVehicleBarMaterialRating,
   type VehicleArmorLocation,
 } from '@/utils/construction/vehicle/editorArmor';
-import { formatTons } from '@/utils/formatting';
+import { isValidWeight } from '@/utils/physical/weightUtils';
 
+import { useArmorTonnageInput } from '../shared/useArmorTonnageInput';
 import { customizerStyles as cs } from '../styles';
-import { SelectOptions } from '../tabs/SelectOptions';
 import { VehicleArmorDiagram } from './VehicleArmorDiagram';
-import { ARMOR_TYPE_OPTIONS } from './VehicleArmorTab.constants';
+import {
+  VehicleArmorConfigFields,
+  VehicleArmorSummary,
+} from './VehicleArmorTabSections';
+import {
+  buildVehicleArmorTabViewModel,
+  parseBarMaterialSelection,
+  parseBarProtectionSelection,
+} from './vehicleSupportArmorPresentation';
 
 interface VehicleArmorTabProps {
   /** Read-only mode */
@@ -39,6 +48,14 @@ export function VehicleArmorTab({
   readOnly = false,
   className = '',
 }: VehicleArmorTabProps): React.ReactElement {
+  const idPrefix = useId();
+  const armorTypeId = `${idPrefix}-armor-type`;
+  const barMaterialId = `${idPrefix}-bar-material`;
+  const barRatingId = `${idPrefix}-bar-rating`;
+  const armorTonnageId = `${idPrefix}-armor-tonnage`;
+  const barNoteId = `${idPrefix}-bar-note`;
+  const unavailableId = `${idPrefix}-unavailable`;
+
   // Get vehicle state from context
   const tonnage = useVehicleStore((s) => s.tonnage);
   const motionType = useVehicleStore((s) => s.motionType);
@@ -47,12 +64,15 @@ export function VehicleArmorTab({
   const armorType = useVehicleStore((s) => s.armorType);
   const usesBarArmor = useVehicleStore((s) => s.usesBarArmor);
   const barRating = useVehicleStore((s) => s.barRating);
+  const barMaterialRating = useVehicleStore(selectVehicleBarMaterialRating);
   const armorTechRating = useVehicleStore((s) => s.armorTechRating);
   const armorTonnage = useVehicleStore((s) => s.armorTonnage);
   const armorAllocation = useVehicleStore((s) => s.armorAllocation);
 
   // Get actions from context
   const setArmorType = useVehicleStore((s) => s.setArmorType);
+  const setBarRating = useVehicleStore((s) => s.setBarRating);
+  const setBarMaterialRating = useVehicleStore((s) => s.setBarMaterialRating);
   const setArmorTonnage = useVehicleStore((s) => s.setArmorTonnage);
   const setLocationArmor = useVehicleStore((s) => s.setLocationArmor);
   const autoAllocateArmor = useVehicleStore((s) => s.autoAllocateArmor);
@@ -73,23 +93,30 @@ export function VehicleArmorTab({
     [tonnage, unitType, motionType, turret, secondaryTurret, usesBarArmor],
   );
   const layout = getVehicleArmorEditorLayout(armorProfile);
-  const {
-    availablePoints,
-    allocatedPoints,
-    maxTotalArmor,
-    maxUsefulTonnage,
-    unallocatedPoints,
-    wastedPoints,
-    overLimitPoints,
-  } = getVehicleArmorEditorFigures({
+  const figures = getVehicleArmorEditorFigures({
     tonnage,
     armorType,
     armorTonnage,
     barRating,
+    barMaterialRating,
     armorTechRating,
     armorAllocation,
     profile: armorProfile,
   });
+  const { availablePoints, maxUsefulTonnage } = figures;
+  const view = buildVehicleArmorTabViewModel(
+    {
+      unitType,
+      tonnage,
+      armorType,
+      usesBarArmor,
+      barRating,
+      barMaterialRating,
+      armorTechRating,
+      armorTonnage,
+    },
+    figures,
+  );
 
   // Handlers
   const handleArmorTypeChange = useCallback(
@@ -100,24 +127,67 @@ export function VehicleArmorTab({
     [setArmorType],
   );
 
-  const handleArmorTonnageChange = useCallback(
-    (newTonnage: number) => {
-      const clamped = Math.max(0, Math.min(maxUsefulTonnage, newTonnage));
-      setArmorTonnage(clamped);
+  const handleBarMaterialChange = useCallback(
+    (e: React.ChangeEvent<HTMLSelectElement>) => {
+      const rating = parseBarMaterialSelection(e.target.value);
+      if (rating !== null) {
+        setBarMaterialRating(rating);
+      }
     },
-    [setArmorTonnage, maxUsefulTonnage],
+    [setBarMaterialRating],
+  );
+
+  const handleBarRatingChange = useCallback(
+    (e: React.ChangeEvent<HTMLSelectElement>) => {
+      const parsed = parseBarProtectionSelection(e.target.value);
+      if (parsed.kind === 'clear') {
+        setBarRating(null);
+      } else if (parsed.kind === 'rating') {
+        setBarRating(parsed.rating);
+      }
+    },
+    [setBarRating],
   );
 
   const handleLocationArmorChange = useCallback(
     (location: VehicleArmorLocation, points: number) => {
-      setLocationArmor(location, points);
+      if (readOnly || !Number.isFinite(points)) return;
+      setLocationArmor(location, Math.max(0, Math.trunc(points)));
     },
-    [setLocationArmor],
+    [readOnly, setLocationArmor],
   );
 
+  const handleArmorTonnageChange = useCallback(
+    (nextTons: number) => {
+      if (readOnly || !view.canEditTonnage || !isValidWeight(nextTons)) return;
+      setArmorTonnage(nextTons);
+    },
+    [readOnly, view.canEditTonnage, setArmorTonnage],
+  );
+
+  const armorInput = useArmorTonnageInput(
+    armorTonnage,
+    handleArmorTonnageChange,
+    view.canEditTonnage ? maxUsefulTonnage : Number.NaN,
+    view.isSmallSupport ? { unit: 'kg' } : undefined,
+  );
+
+  const handleAutoAllocate = useCallback(() => {
+    if (readOnly || !view.canAutoAllocate || !layout.canAutoAllocate) return;
+    autoAllocateArmor();
+  }, [
+    readOnly,
+    view.canAutoAllocate,
+    layout.canAutoAllocate,
+    autoAllocateArmor,
+  ]);
+
   const handleMaximizeArmor = useCallback(() => {
+    if (readOnly || !view.canMaximize || !isValidWeight(maxUsefulTonnage)) {
+      return;
+    }
     setArmorTonnage(maxUsefulTonnage);
-  }, [setArmorTonnage, maxUsefulTonnage]);
+  }, [readOnly, view.canMaximize, setArmorTonnage, maxUsefulTonnage]);
 
   return (
     <div
@@ -129,122 +199,51 @@ export function VehicleArmorTab({
         <section data-testid="vehicle-armor-config-section">
           <h3 className={cs.text.sectionTitle}>Armor Configuration</h3>
 
-          {/* Armor Type */}
-          <div className="mb-4">
-            <label className={cs.text.label}>Armor Type</label>
-            <select
-              value={usesBarArmor ? 'BAR' : armorType}
-              onChange={handleArmorTypeChange}
-              disabled={readOnly}
-              className={`${cs.select.full} mt-1`}
-              data-testid="vehicle-armor-type-select"
-            >
-              {usesBarArmor && <option value="BAR">BAR {barRating}</option>}
-              <SelectOptions options={ARMOR_TYPE_OPTIONS} />
-            </select>
-          </div>
+          <VehicleArmorConfigFields
+            armorTypeId={armorTypeId}
+            barMaterialId={barMaterialId}
+            barRatingId={barRatingId}
+            armorTonnageId={armorTonnageId}
+            barNoteId={barNoteId}
+            unavailableId={unavailableId}
+            readOnly={readOnly}
+            armorType={armorType}
+            view={view}
+            armorInput={armorInput}
+            onArmorTypeChange={handleArmorTypeChange}
+            onBarMaterialChange={handleBarMaterialChange}
+            onBarRatingChange={handleBarRatingChange}
+          />
 
-          {/* Armor Tonnage */}
-          <div className="mb-4">
-            <label className={cs.text.label}>Armor Tonnage</label>
-            <div className="mt-1 flex items-center gap-2">
-              <input
-                type="number"
-                value={armorTonnage}
-                onChange={(e) =>
-                  handleArmorTonnageChange(Number(e.target.value))
-                }
-                min={0}
-                max={maxUsefulTonnage}
-                step={0.5}
-                disabled={readOnly}
-                className={`${cs.input.number} w-20`}
-                data-testid="vehicle-armor-tonnage-input"
-              />
-              <span className={cs.text.secondary}>
-                / {formatTons(maxUsefulTonnage)} max
-              </span>
-            </div>
-          </div>
-
-          {/* Points Summary */}
-          <div
-            className={`${cs.panel.summary} mb-4`}
-            data-testid="vehicle-armor-summary"
-          >
-            <div className="grid grid-cols-2 gap-2 text-sm">
-              <div>
-                <span className={cs.text.label}>Available Points:</span>
-                <span className={`${cs.text.value} ml-2`}>
-                  {availablePoints}
-                </span>
-              </div>
-              <div>
-                <span className={cs.text.label}>Allocated:</span>
-                <span
-                  className={`ml-2 ${
-                    allocatedPoints > availablePoints
-                      ? cs.text.valueNegative
-                      : cs.text.value
-                  }`}
-                >
-                  {allocatedPoints}
-                </span>
-              </div>
-              <div>
-                <span className={cs.text.label}>Unallocated:</span>
-                <span
-                  className={`ml-2 ${
-                    unallocatedPoints < 0
-                      ? cs.text.valueNegative
-                      : unallocatedPoints > 0
-                        ? cs.text.valueWarning
-                        : cs.text.value
-                  }`}
-                >
-                  {unallocatedPoints}
-                </span>
-              </div>
-              <div>
-                <span className={cs.text.label}>Max Armor:</span>
-                <span className={`${cs.text.value} ml-2`}>{maxTotalArmor}</span>
-              </div>
-            </div>
-            {overLimitPoints > 0 && (
-              <p
-                className={`${cs.text.valueNegative} mt-2 text-xs`}
-                role="status"
-              >
-                Allocated armor exceeds the {maxTotalArmor}-point vehicle limit
-                by {overLimitPoints}.
-              </p>
-            )}
-            {wastedPoints > 0 && (
-              <p className="mt-2 text-xs text-amber-400">
-                {wastedPoints} points wasted (exceeds maximum)
-              </p>
-            )}
-          </div>
+          <VehicleArmorSummary
+            view={view}
+            figures={figures}
+            unavailableId={unavailableId}
+          />
 
           {/* Action Buttons */}
           <div className="flex gap-2">
             <button
-              onClick={autoAllocateArmor}
+              type="button"
+              onClick={handleAutoAllocate}
               disabled={
-                readOnly || availablePoints === 0 || !layout.canAutoAllocate
+                readOnly || !view.canAutoAllocate || !layout.canAutoAllocate
               }
               className={cs.button.action}
             >
               Auto-Allocate
             </button>
             <button
+              type="button"
               onClick={handleMaximizeArmor}
-              disabled={readOnly}
+              disabled={readOnly || !view.canMaximize}
               className={cs.button.action}
+              data-testid="vehicle-armor-maximize"
             >
               Maximize
             </button>
             <button
+              type="button"
               onClick={clearAllArmor}
               disabled={readOnly}
               className={`${cs.button.action} bg-red-600 hover:bg-red-500`}
@@ -277,11 +276,17 @@ export function VehicleArmorTab({
                     onChange={(e) =>
                       handleLocationArmorChange(
                         location,
-                        Number(e.target.value),
+                        e.currentTarget.valueAsNumber,
                       )
                     }
                     min={0}
-                    max={maxValue ?? Math.max(availablePoints, currentValue)}
+                    max={
+                      maxValue ??
+                      Math.max(
+                        view.hasPoints ? availablePoints : 0,
+                        currentValue,
+                      )
+                    }
                     disabled={readOnly || maxValue === 0}
                     className="min-w-0 flex-1"
                   />
@@ -290,12 +295,13 @@ export function VehicleArmorTab({
                       aria-label={`${label} armor allocation`}
                       type="number"
                       value={currentValue}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        if (e.target.value.trim() === '') return;
                         handleLocationArmorChange(
                           location,
-                          Number(e.target.value),
-                        )
-                      }
+                          e.currentTarget.valueAsNumber,
+                        );
+                      }}
                       min={0}
                       max={maxValue ?? undefined}
                       disabled={readOnly || maxValue === 0}

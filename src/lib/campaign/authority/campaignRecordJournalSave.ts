@@ -8,7 +8,8 @@
  * and then appends. The writer forbids nesting `saveCampaign` there, so the
  * service exposes its plan and its row write separately.
  *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D1, D10)
+ * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md (D1, D10)
+ * @spec openspec/specs/campaign-authority/spec.md
  */
 
 import type Database from 'better-sqlite3';
@@ -29,8 +30,16 @@ import {
   type ICampaignJournalEnvelope,
 } from '../sync/JournalCampaignEventStore';
 import { createJournalNativeMarker } from './campaignAuthorityMigration';
-import { readCampaignJournalState } from './campaignRecordJournalState';
+import {
+  readCampaignJournalState,
+  withJournalHouseRules,
+} from './campaignRecordJournalState';
 import { campaignSnapshotCommand } from './campaignSourceGenesis';
+import {
+  commitNewCampaignRules,
+  isUnestablishedCampaign,
+  withNewCampaignRules,
+} from './newCampaignRules';
 
 export type CampaignRecordJournalSaveResult =
   | CampaignSaveResult
@@ -67,6 +76,11 @@ function campaignRootRevision(
  * revision or command-identity guard keeps the row and writes no marker
  * (what such a create did before); any other append that does not commit
  * throws, and a throw rolls back the row, the append and the marker.
+ *
+ * Only the ordinary item PUT passes `origin: 'ordinary-put'`. Its genesis
+ * of an unestablished id carries the pinned v1 default, and SetHouseRules
+ * then writes the row and its receipt after the append in the same
+ * transaction; that genesis must commit or everything rolls back.
  */
 export async function saveCampaignRecordThroughJournal(
   journal: Pick<
@@ -79,12 +93,13 @@ export async function saveCampaignRecordThroughJournal(
     readonly baseVersion: number;
     readonly hostInstanceId: string;
     readonly occurredAt: string;
+    readonly origin?: 'ordinary-put';
   },
 ): Promise<CampaignRecordJournalSaveResult> {
   const campaignId = input.envelope.campaignId;
   const genesis = input.purpose === 'genesis';
   return journal.appendPreparedWithExtension<
-    SerializedCampaign,
+    { readonly record: SerializedCampaign; readonly pin: boolean },
     CampaignRecordJournalSaveResult
   >(
     (db) => {
@@ -95,29 +110,39 @@ export async function saveCampaignRecordThroughJournal(
         input.hostInstanceId,
       );
       if (plan.kind !== 'ok') return { kind: 'refused', result: plan };
+      const pin =
+        genesis &&
+        input.origin === 'ordinary-put' &&
+        isUnestablishedCampaign(db, campaignId);
       // The snapshot is of the record the row becomes (instance id and
       // authority pinned, migrated), not of the incoming envelope, and it
       // keeps the pilots, contracts and salvage pool the journal holds,
       // which the record does not represent. A genesis can only commit on
       // an empty stream, so it carries nothing.
+      const journalState = readCampaignJournalState(db, campaignId);
+      const record = pin
+        ? withNewCampaignRules(plan.record)
+        : withJournalHouseRules(plan.record, journalState);
       const snapshot = campaignSnapshotCommand({
-        envelope: plan.record,
+        envelope: record,
         purpose: input.purpose,
         sequence: genesis ? 0 : campaignRootRevision(db, campaignId),
         occurredAt: input.occurredAt,
-        journalState: readCampaignJournalState(db, campaignId),
+        journalState: pin
+          ? { ...journalState, houseRules: record.body.houseRules }
+          : journalState,
       });
       if (snapshot.kind !== 'ready') {
         return { kind: 'refused', result: snapshot };
       }
       return {
         kind: 'ready',
-        context: plan.record,
+        context: { record, pin },
         raw: toJournalBatch(snapshot),
       };
     },
-    (db, record, append) => {
-      campaignRecordRow.write(db, record);
+    (db, { record, pin }, append) => {
+      if (!pin) campaignRecordRow.write(db, record);
       const appended = append();
       if (appended.kind === 'committed') {
         if (genesis) {
@@ -126,10 +151,12 @@ export async function saveCampaignRecordThroughJournal(
             db,
           );
         }
+        if (pin) commitNewCampaignRules(db, record, 'journal');
         return { kind: 'ok', record };
       }
       if (
         genesis &&
+        !pin &&
         (appended.kind === 'revision-conflict' ||
           appended.kind === 'command-identity-conflict')
       ) {

@@ -3300,72 +3300,54 @@ the top-down map.
 
 ### Requirement: LAM AirMek Runtime Conversion Movement Projection
 
-The tactical map SHALL resolve represented LAM runtime AirMek conversion state before deriving movement overlays and committed movement validation. AirMek conversion SHALL use WiGE movement for terrain/elevation projection, SHALL derive walking/cruise MP from Jump MP times three, SHALL derive running/flank MP from the AirMek cruise MP times 1.5 rounded up, and SHALL use unit height 0.
+The map SHALL resolve a represented LAM's runtime AirMek conversion before deriving movement overlays and commit validation. AirMek SHALL use WiGE movement for terrain and elevation, walk/cruise MP = Jump MP × 3, run/flank MP = AirMek cruise MP × 1.5 rounded up, and unit height 0.
 
 #### Scenario: LAM AirMek conversion changes movement projection and commit legality
 
-**GIVEN** a tactical-map browser harness renders a LAM with a runtime conversion profile and a destination elevation route
-**WHEN** the LAM remains in Mek mode
-**THEN** the map shows the destination as blocked for walking with the Mek-mode movement reason and committed movement validation rejects the same destination with matching reason, MP, and heat
-**WHEN** the same represented LAM is in AirMek mode
-**THEN** the map shows WiGE movement, AirMek cruise/flank MP, elevation cost 0, and a reachable destination
-**AND** committed movement validation accepts the same destination with matching MP, heat, and path
+**GIVEN** a browser harness LAM with a runtime conversion profile and a destination elevation route
+**WHEN** the LAM is in Mek mode
+**THEN** the map shows the destination blocked for walking with the Mek-mode reason, and commit validation rejects it with the same reason, MP and heat
+**WHEN** the same LAM is in AirMek mode
+**THEN** the map shows WiGE movement, AirMek cruise/flank MP, elevation cost 0 and a reachable destination
+**AND** commit validation accepts it with matching MP, heat and path
 
 ### Requirement: Over-Budget Movement Path Cost Explanation
 
-The tactical map SHALL distinguish terrain-blocked movement destinations from
-terrain-legal destinations whose cheapest path exceeds the selected movement
-mode's available MP. A terrain-legal over-budget ground destination SHALL be
-reported as `InsufficientMP` with the diagnostic path's total MP cost and the
-final step's terrain cost, elevation delta, and elevation cost. A direct terrain
-blocker SHALL remain `TerrainBlocked`.
+A terrain-legal ground destination whose cheapest path exceeds the selected mode's MP SHALL be `InsufficientMP`, carrying the diagnostic path's total MP and the final step's terrain cost, elevation delta and elevation cost. A direct terrain blocker SHALL stay `TerrainBlocked`.
 
 #### Scenario: Passable elevation route exceeds walk MP
 
-**GIVEN** a ground unit previews a walking move to an in-bounds destination
-**AND** a legal path exists to that destination when the MP cap is ignored
-**WHEN** the legal path's movement cost exceeds the unit's selected walk MP
-**THEN** the map SHALL render the destination as not reachable with
-`InsufficientMP`
-**AND** the destination SHALL expose total MP, terrain cost, elevation delta,
-and elevation cost metadata from the diagnostic path
-**AND** committed movement validation SHALL reject the same destination with the
-same reason, details, MP cost, and heat
+**GIVEN** a ground unit previewing a walk to an in-bounds destination that has a legal path when the MP cap is ignored
+**WHEN** that path costs more than the selected walk MP
+**THEN** the map SHALL show it unreachable with `InsufficientMP` and the diagnostic path's total MP, terrain cost, elevation delta and elevation cost
+**AND** commit validation SHALL reject it with the same reason, details, MP cost and heat
 
 #### Scenario: Direct terrain block remains terrain blocked
 
-**GIVEN** a tracked or wheeled unit previews direct entry into an adjacent
-elevation change that exceeds its motive limit
-**WHEN** the destination projection is derived
-**THEN** the map SHALL preserve the terrain-blocked elevation reason
-**AND** it SHALL NOT replace the blocker with an over-budget alternate-route
-explanation
+**GIVEN** a tracked or wheeled unit entering an adjacent elevation change beyond its motive limit
+**THEN** the terrain-blocked elevation reason SHALL stand and SHALL NOT be replaced by an over-budget alternate-route explanation
 
 ### Requirement: Grounded LAM Fighter Runtime Conversion Movement Projection
 
-The tactical map SHALL resolve represented LAM runtime Fighter conversion state before deriving movement overlays and committed movement validation. A grounded Fighter conversion SHALL use grounded aerospace terrain restrictions represented as wheeled/taxing movement, SHALL derive walking/cruise MP from current thrust halved while grounded, SHALL derive running/flank MP as equal to grounded cruise MP, SHALL make jump movement unavailable, and SHALL use unit height 0.
+The map SHALL resolve a represented LAM's runtime Fighter conversion before deriving movement overlays and commit validation. Grounded Fighter SHALL use grounded aerospace terrain restrictions as wheeled/taxiing movement, walk/cruise MP = current thrust halved, run/flank MP = grounded cruise MP, no jump, and unit height 0.
 
 #### Scenario: Grounded LAM Fighter conversion blocks abrupt elevation entry
 
-**GIVEN** a tactical-map browser harness renders a LAM in represented grounded Fighter conversion state
-**AND** the selected destination is adjacent with an elevation increase greater than grounded wheeled/taxing movement allows
-**WHEN** the map derives walking movement projection for that destination
-**THEN** the map SHALL render the destination as not reachable with `TerrainBlocked`
-**AND** the destination SHALL expose wheeled movement mode, zero terrain cost, elevation delta, elevation cost, and the elevation blocked reason
-**AND** the movement legend SHALL expose grounded Fighter cruise/flank MP with jump unavailable
-**AND** committed movement validation SHALL reject the same destination with the same reason, details, MP cost, and heat
+**GIVEN** a browser harness LAM in grounded Fighter conversion and an adjacent destination whose elevation rise exceeds what grounded wheeled/taxiing movement allows
+**WHEN** the map derives the walking projection
+**THEN** the destination SHALL be unreachable with `TerrainBlocked`, exposing wheeled mode, zero terrain cost, elevation delta, elevation cost and the elevation reason
+**AND** the legend SHALL show grounded Fighter cruise/flank MP with jump unavailable
+**AND** commit validation SHALL reject it with the same reason, details, MP cost and heat
 
 ### Requirement: LAM AirMek Movement Heat Projection
 
-The tactical map SHALL resolve represented LAM runtime AirMek conversion state to an AirMek-specific movement heat profile before deriving movement overlays and committed movement validation. AirMek walk and run heat SHALL be derived from used movement points divided by three, rounded to the nearest integer, with a minimum basis of three movement points for represented standard jump heat.
+Represented AirMek conversion SHALL use an AirMek movement heat profile in overlays and commit validation: walk and run heat = used MP ÷ 3, rounded to the nearest integer, with a minimum basis of three MP for represented standard jump heat.
 
 #### Scenario: Long AirMek cruise reports source-backed movement heat
 
-**GIVEN** a tactical-map browser harness renders a LAM in represented AirMek conversion state
-**AND** the selected destination is reachable at six AirMek movement points
-**WHEN** the map derives walking movement projection for that destination
-**THEN** the map SHALL render the destination as reachable with WiGE movement, 6 MP, and 2 generated heat
-**AND** committed movement validation SHALL accept the same destination with the same path, MP cost, and generated heat
+**GIVEN** a browser harness LAM in AirMek conversion and a destination reachable at six AirMek MP
+**THEN** the map SHALL show it reachable with WiGE movement, 6 MP and 2 heat
+**AND** commit validation SHALL accept it with the same path, MP cost and heat
 
 ### Requirement: Isometric Terrain And Unit Visibility
 
@@ -3646,169 +3628,100 @@ attack option restriction data.
 
 ### Requirement: Hull-Down Exit Movement Projection
 
-The tactical map interface SHALL project and commit Mek-style hull-down exit
-movement as a rules-backed posture transition before ground movement, using
-MegaMek `GET_UP` cost semantics and shared movement projection data.
+Map projection and commit SHALL treat a Mek-style hull-down exit as a posture transition before ground movement, using MegaMek `GET_UP` cost semantics and shared projection data.
 
 #### Scenario: Hull-down ground highlights reserve exit MP
 
-- **GIVEN** the active unit is hull-down, not prone, uses Mek-style movement,
-  and is previewing walk or run movement
-- **WHEN** the map derives movement range and hovered-destination metadata
-- **THEN** each reachable ground option SHALL reserve the same `GET_UP` MP cost
-  used by MegaMek before adding path movement cost
-- **AND** movement labels, badges, and context rows SHALL expose the hull-down
-  exit cost separately from terrain, elevation, heat, and stand-up PSR data.
+- **GIVEN** a hull-down, non-prone, Mek-style unit previewing walk or run
+- **THEN** every reachable ground option SHALL reserve MegaMek's `GET_UP` MP cost before path cost
+- **AND** labels, badges and context rows SHALL show the exit cost apart from terrain, elevation, heat and stand-up PSR data
 
 #### Scenario: Direct hull-down jump is blocked until posture exit
 
-- **GIVEN** the active unit is hull-down, uses Mek-style movement, and has jump
-  MP
-- **WHEN** the player previews or commands jump movement without first exiting
-  hull-down
-- **THEN** the jump option SHALL be blocked with a player-facing reason that the
-  unit must stand before jumping
-- **AND** the action dock SHALL present the same reason.
+- **GIVEN** a hull-down Mek-style unit with jump MP
+- **WHEN** jump is previewed or commanded without first leaving hull-down
+- **THEN** jump SHALL be blocked with the reason that the unit must stand first, shown in the action dock too
 
 #### Scenario: Committed hull-down exit clears state through movement replay
 
-- **GIVEN** a Mek-style hull-down unit commits a same-hex posture exit or
-  ground movement
-- **WHEN** the engine declares and locks the movement
-- **THEN** the movement event SHALL record that hull-down exit was attempted
-- **AND** replay SHALL clear `hullDown` without emitting a prone stand-up PSR or
-  `UnitStood` event.
+- **WHEN** a hull-down Mek-style unit commits a same-hex posture exit or ground movement
+- **THEN** the movement event SHALL record the hull-down exit attempt
+- **AND** replay SHALL clear `hullDown` without a prone stand-up PSR or `UnitStood`
 
 ### Requirement: Hull-Down Go-Prone Movement Action
 
-The tactical map interface SHALL expose MegaMek's hull-down `GO_PRONE`
-posture transition as a rules-backed movement action for Mek-style units,
-using the same movement declaration, replay, and lock path as other movement
-phase actions.
+Mek-style units SHALL have MegaMek's hull-down `GO_PRONE` transition as a movement action on the normal movement declaration, replay and lock path.
 
 #### Scenario: Hull-down Mek-style unit can go prone for zero MP
 
-- **GIVEN** the active unit is hull-down, not prone, uses Mek-style movement,
-  and is in the Movement phase
+- **GIVEN** a hull-down, non-prone, Mek-style unit in the Movement phase
 - **WHEN** the player chooses Go Prone
-- **THEN** the engine SHALL declare same-hex stationary movement with 0 MP and
-  0 heat
-- **AND** the declaration SHALL record `goProneAttempt` and a `goProne` step
-- **AND** replay SHALL set `prone` to true, clear `hullDown`, and lock the
-  unit's movement without emitting a stand-up PSR or `UnitStood` event.
+- **THEN** the engine SHALL declare same-hex stationary movement at 0 MP and 0 heat, recording `goProneAttempt` and a `goProne` step
+- **AND** replay SHALL set `prone`, clear `hullDown` and lock movement without a stand-up PSR or `UnitStood`
 
 #### Scenario: Invalid go-prone attempts explain their blocker
 
-- **GIVEN** the active unit is not hull-down, already prone, lacks movement
-  capability, or uses a non-Mek-style represented movement profile
-- **WHEN** the player inspects or attempts Go Prone
-- **THEN** the command or commit path SHALL reject the action with a
-  player-facing reason before any posture state is changed.
+- **GIVEN** a unit not hull-down, already prone, without movement capability, or with a non-Mek-style movement profile
+- **THEN** the command or commit path SHALL reject Go Prone with a player-facing reason before any posture change
 
 ### Requirement: Standing Hull-Down Movement Action
 
-The tactical map interface SHALL expose MegaMek's standing `HULL_DOWN` posture
-transition as a rules-backed movement action for Mek-style units, using the
-same movement declaration, replay, and lock path as other movement phase
-actions.
+Mek-style units SHALL have MegaMek's standing `HULL_DOWN` transition as a movement action on the normal movement declaration, replay and lock path.
 
 #### Scenario: Standing Mek-style unit can enter hull-down for 2 MP
 
-- **GIVEN** the active unit is standing, not hull-down, uses Mek-style
-  movement, has enough walk MP, and is in the Movement phase
+- **GIVEN** a standing, non-hull-down, Mek-style unit with enough walk MP in the Movement phase
 - **WHEN** the player chooses Hull Down
-- **THEN** the engine SHALL declare same-hex walk movement with 2 MP and
-  walking movement heat
-- **AND** the declaration SHALL record `hullDownEntryAttempt` and a
-  `hullDown` step
-- **AND** replay SHALL set `hullDown` to true, clear `prone`, and lock the
-  unit's movement without emitting a stand-up PSR or `UnitStood` event.
+- **THEN** the engine SHALL declare same-hex walk movement at 2 MP with walking heat, recording `hullDownEntryAttempt` and a `hullDown` step
+- **AND** replay SHALL set `hullDown`, clear `prone` and lock movement without a stand-up PSR or `UnitStood`
 
 #### Scenario: Invalid hull-down entry attempts explain their blocker
 
-- **GIVEN** the active unit is prone, already hull-down, lacks movement
-  capability, uses a non-Mek-style represented movement profile, lacks enough
-  walk MP, or has a destroyed gyro
-- **WHEN** the player inspects or attempts Hull Down
-- **THEN** the command or commit path SHALL reject the action with a
-  player-facing reason before any posture state is changed.
+- **GIVEN** a unit that is prone, already hull-down, without movement capability, with a non-Mek-style movement profile, short of walk MP, or with a destroyed gyro
+- **THEN** the command or commit path SHALL reject Hull Down with a player-facing reason before any posture change
 
-### Requirement: Movement Preview And Commit Agreement
+### Requirement: Airborne VTOL and WiGE ground movement preview
 
-Blocked movement projections SHALL expose altitude-control context for
-represented altitude-positive VTOL or WiGE vehicle combat state. That context
-names the represented control mode and represented altitude responsible for the
-block.
-The altitude-control context SHALL be explanatory and SHALL NOT imply that full
-airborne altitude pathing, hover, takeoff, landing, or altitude-change controls
-are available from ordinary ground movement projection.
+A blocked ground-movement projection for a represented VTOL or WiGE vehicle at positive altitude SHALL name the control mode and altitude responsible. This context is explanatory only and SHALL NOT imply that airborne altitude pathing, hover, takeoff, landing or altitude-change controls are available from ground movement projection.
 
 #### Scenario: Airborne WiGE blocked projection exposes altitude-control context
 
-- **GIVEN** a vehicle unit has represented combat state with motion type `WiGE`
-- **AND** the represented vehicle combat state has altitude 2
-- **WHEN** the tactical map projects a blocked ordinary ground movement
-  destination for that unit
-- **THEN** the destination SHALL be unreachable
-- **AND** the projection SHALL expose that altitude controls are required
-- **AND** the projection SHALL expose altitude-control mode `wige`
-- **AND** the projection SHALL expose represented altitude 2
+- **GIVEN** a vehicle with represented motion type `WiGE` at altitude 2
+- **WHEN** an ordinary ground destination is projected
+- **THEN** it SHALL be unreachable and expose that altitude controls are required, mode `wige` and altitude 2
 
 #### Scenario: Airborne VTOL blocked projection exposes altitude-control context
 
-- **GIVEN** a vehicle unit has represented combat state with motion type `VTOL`
-- **AND** the represented vehicle combat state has altitude 2
-- **WHEN** the tactical map projects a blocked ordinary ground movement
-  destination for that unit
-- **THEN** the destination SHALL be unreachable
-- **AND** the projection SHALL expose that altitude controls are required
-- **AND** the projection SHALL expose altitude-control mode `vtol`
-- **AND** the projection SHALL expose represented altitude 2
+- **GIVEN** a vehicle with represented motion type `VTOL` at altitude 2
+- **WHEN** an ordinary ground destination is projected
+- **THEN** it SHALL be unreachable and expose that altitude controls are required, mode `vtol` and altitude 2
 
 ### Requirement: Tactical map runtime movement controls are replayable and rules-backed
 
-Movement projection state controls SHALL dispatch replayable runtime movement
-state events that keep selected-unit command state, map projection, and
-committed movement validation aligned with the represented tactical rules.
+Movement state controls SHALL dispatch replayable runtime movement events that keep command state, map projection and commit validation aligned with the represented rules.
 
 #### Scenario: AirMek-to-Mek conversion automatically grounds represented AirMek elevation
 
-- **GIVEN** a represented LAM is selected in AirMek mode with positive
-  `lamAirMekAltitude`
-- **WHEN** the player chooses the Mek Mode conversion command
-- **THEN** the conversion command SHALL dispatch `conversionMode: "mek"`,
-  the source-backed AirMek-to-Mek conversion step metadata, and
-  `lamAirMekAltitude: 0`
-- **AND** replaying that conversion SHALL leave the unit in Mek mode with no
-  stale AirMek altitude-control ground-projection blocker
-- **AND** AirMek-to-Fighter conversion SHALL NOT implicitly clear represented
-  AirMek elevation.
+- **GIVEN** a represented LAM in AirMek mode with positive `lamAirMekAltitude`
+- **WHEN** the player chooses Mek Mode
+- **THEN** the command SHALL dispatch `conversionMode: "mek"`, the source-backed AirMek-to-Mek step metadata and `lamAirMekAltitude: 0`
+- **AND** replay SHALL leave the unit in Mek mode with no stale AirMek altitude blocker
+- **AND** AirMek-to-Fighter conversion SHALL NOT implicitly clear AirMek elevation
 
 ### Requirement: Rules-Backed Movement Projection
 
-Movement overlays SHALL be derived from shared movement projection data and
-SHALL explain legal, blocked, and consequential movement outcomes before the
-player commits them.
+Movement overlays SHALL come from shared movement projection data and SHALL explain legal, blocked and consequential outcomes before commit.
 
 #### Scenario: Encoded cliff movement appears in map projection
 
-- **GIVEN** a selected represented unit previews movement across an encoded
-  directional cliff edge
-- **WHEN** the movement mode is WiGE, tracked, wheeled, or hover
-- **THEN** the destination projection SHALL expose the same added cost or
-  terrain-blocked reason that committed movement validation would apply
-- **AND** ordinary elevation changes without cliff metadata SHALL continue to
-  display as non-cliff movement.
+- **GIVEN** a represented unit previewing movement across an encoded directional cliff edge in WiGE, tracked, wheeled or hover mode
+- **THEN** the projection SHALL show the same added cost or terrain-blocked reason commit validation applies
+- **AND** elevation changes without cliff metadata SHALL still show as non-cliff movement
 
 #### Scenario: Turning charges appear in the movement overlay cost
 
-- **GIVEN** a selected represented ground unit previews a destination whose
-  derived path includes facing changes that committed movement validation
-  charges as MP
-- **WHEN** the movement overlay renders that destination's MP cost
-- **THEN** the displayed MP cost SHALL include the turning charges
-- **AND** the per-hex movement explanation SHALL list the turning contribution
-  so the player can see why the destination costs more than its hex distance.
+- **GIVEN** a represented ground unit whose path to a destination includes facing changes that commit validation charges as MP
+- **THEN** the displayed MP cost SHALL include them and the per-hex explanation SHALL list the turning contribution
 
 ### Requirement: Integrated Rules-Backed Tactical Map Outcomes
 

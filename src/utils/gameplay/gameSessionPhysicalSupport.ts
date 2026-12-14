@@ -4,18 +4,19 @@ import type {
   IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
 
+import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
+
 import { createPhysicalAttackResolvedEvent } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
 import {
-  firedWeaponIdsFromMountedArm,
-  firedWeaponIdsFromMountedLeg,
-  type IPhysicalAttackContext,
-} from './gameSessionPhysicalHelpers';
+  resolveRuntimePhysicalWeaponUsage,
+  resolveWeaponsFiredForPhysicalAttack,
+  type IRuntimePhysicalWeaponUsage,
+} from './gameSessionPhysicalWeaponUsage';
 import {
   isTargetDirectlyAhead,
-  isZweihanderPhysicalAttackType,
-  SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
   type JumpJetAttackSelectedLeg,
+  type PhysicalAttackLimb,
   type PhysicalAttackType,
 } from './physicalAttacks';
 
@@ -23,29 +24,27 @@ export function weaponsFiredFromArmForAttack(
   attackerState: IGameSession['currentState']['units'][string],
   attackType: PhysicalAttackType,
   context: IPhysicalAttackContext,
+  options: {
+    readonly limb?: PhysicalAttackLimb;
+    readonly twoHandedZweihander?: boolean;
+    readonly usage?: IRuntimePhysicalWeaponUsage;
+  } = {},
 ): readonly string[] | undefined {
-  if (
-    context.twoHandedZweihander === true &&
-    isZweihanderPhysicalAttackType(attackType)
-  ) {
-    return firedWeaponIdsFromMountedArm(attackerState);
-  }
-  if (context.weaponsFiredFromArm !== undefined) {
-    return context.weaponsFiredFromArm;
-  }
-  if (attackType === 'thrash') return attackerState.weaponsFiredThisTurn ?? [];
-  if (attackType === 'grapple') return attackerState.weaponsFiredThisTurn ?? [];
-  if (attackType === 'push') return firedWeaponIdsFromMountedArm(attackerState);
-  if (
-    attackType === 'brush-off' ||
-    attackType === 'punch' ||
-    (SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES as readonly string[]).includes(
-      attackType,
-    )
-  ) {
-    return firedWeaponIdsFromMountedArm(attackerState, context.arm);
-  }
-  return undefined;
+  const usage =
+    options.usage ??
+    resolveRuntimePhysicalWeaponUsage({
+      unit: attackerState,
+      weaponLocationById: context.weaponLocationById,
+    });
+
+  return resolveWeaponsFiredForPhysicalAttack(usage, {
+    attackType,
+    arm: context.arm,
+    limb: options.limb ?? context.limb,
+    twoHandedZweihander:
+      options.twoHandedZweihander ?? context.twoHandedZweihander,
+    explicitWeaponsFiredFromArm: context.weaponsFiredFromArm,
+  });
 }
 
 export function jumpJetAttackSelectedLegForLimb(
@@ -62,13 +61,22 @@ export function legWeaponFiredThisTurn(
   attackerState: IGameSession['currentState']['units'][string],
   context: IPhysicalAttackContext,
   leg: 'left' | 'right',
+  usage?: IRuntimePhysicalWeaponUsage,
 ): boolean | undefined {
   const explicit =
     leg === 'left'
       ? context.leftLegWeaponFiredThisTurn
       : context.rightLegWeaponFiredThisTurn;
   if (explicit !== undefined) return explicit;
-  return firedWeaponIdsFromMountedLeg(attackerState, leg).length > 0;
+  const resolvedUsage =
+    usage ??
+    resolveRuntimePhysicalWeaponUsage({
+      unit: attackerState,
+      weaponLocationById: context.weaponLocationById,
+    });
+  return leg === 'left'
+    ? resolvedUsage.leftLegWeaponFiredThisTurn
+    : resolvedUsage.rightLegWeaponFiredThisTurn;
 }
 
 export function isTargetDirectlyBehindFeet(

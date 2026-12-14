@@ -344,7 +344,7 @@ export class BranchCheckpointCache {
     sourceTailDigest: string,
     stateDigest: string,
   ): string | null {
-    const occupant = this.repository.selectRecoveryBase(
+    const occupant = this.repository.selectRecoveryBaseAtRevision(
       expectationFor(pipeline, sourceTailDigest),
       headRevision,
     );
@@ -374,7 +374,7 @@ export class BranchCheckpointCache {
       const liveDigest = await history.chainDigestAt(revision);
       // No live event at that revision means nothing can attest the row.
       if (liveDigest === null) continue;
-      const base = this.repository.selectRecoveryBase(
+      const base = this.repository.selectRecoveryBaseAtRevision(
         expectationFor(pipeline, liveDigest),
         revision,
       );
@@ -453,8 +453,9 @@ export class BranchCheckpointCache {
    *
    * Discovery only - it decides WHICH row to prove, never WHETHER it may
    * be trusted. Every admission decision stays in the repository's
-   * `selectRecoveryBase`, so there is exactly one implementation of the
-   * digest law. The key columns are therefore REDUNDANT here on purpose,
+   * `selectRecoveryBaseAtRevision` (which shares one implementation of
+   * the digest law with `selectRecoveryBase`). The key columns are
+   * therefore REDUNDANT here on purpose,
    * and no behavioural test can kill them: dropping one only makes this
    * walk offer the verifier rows it is certain to reject. They stay so
    * the common case costs one query instead of one query per stale row.

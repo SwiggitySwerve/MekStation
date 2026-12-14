@@ -1,5 +1,8 @@
+/** @spec openspec/specs/to-hit-resolution/spec.md */
 import type {
+  IEnvironmentalConditions,
   IGameState,
+  IHexGrid,
   IToHitModifier,
   IToHitModifierDetail,
   IUnitToken,
@@ -7,14 +10,22 @@ import type {
 } from '@/types/gameplay';
 import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 import type { ILOSInterveningTerrainEffect } from '@/utils/gameplay/lineOfSight';
+import type { IRecordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 
 import { DEFAULT_GUNNERY } from '@/constants/PilotConstants';
 import { RangeBracket } from '@/types/gameplay';
 
 import type { IIndirectFireProjection } from './combatProjection.indirectFire';
+import type { ICombatLineOfSightContext } from './combatProjection.los';
 import type { ISemiGuidedTagToHitContext } from './toHit/semiGuidedTagModifiers';
 
 import { calculateGroundToAirAltitudeModifier } from './aerospace/groundToAir';
+import { buildSecondaryTargetState } from './attackTargets';
+import {
+  buildC3TargetingOptions,
+  buildEnvironmentalAttackModifiers,
+} from './combatProjection.conditions';
+import { impossibleRangeModifier } from './toHit/rangeModifiers';
 export {
   deriveIndirectFireProjection,
   deriveIndirectFireUnavailableReason,
@@ -22,28 +33,39 @@ export {
 import { minimumRangeForWeapons } from './combatProjection.targeting';
 import { getECMProtectedFlag } from './electronicWarfare';
 import { isGroundToGroundGameAttack } from './groundToGround';
+import { terrainFeaturesAt } from './sessionTerrain';
 import { isSemiGuidedLRM } from './specialWeaponMechanics';
-import { calculateToHitWithC3, selectC3RangeBracket } from './toHit/c3';
-import { calculateToHit } from './toHit/calculate';
-import { calculateInterveningTerrainModifier } from './toHit/environmentModifiers';
+import { rangedTargetNumber } from './toHit/aggregation';
+import { calculateVolleyToHit } from './toHit/c3';
+import {
+  calculateInterveningTerrainModifier,
+  filterTargetTerrainModifierForTarget,
+} from './toHit/environmentModifiers';
 import {
   buildWeaponAttackAttackerToHitState,
   buildWeaponAttackTargetToHitState,
+  combineAttackModifiers,
 } from './toHit/stateHydration';
-import { deriveVehicleToHitContext } from './vehicleToHitContext';
 
 interface IToHitProjectionInput {
+  readonly firingFacts?: IRecordedFiringFacts;
   readonly attacker: IUnitToken;
   readonly targetUnitId?: string;
+  readonly primaryTargetId?: string;
   readonly combatState?: IGameState | null;
   readonly rangeBracket: RangeBracket;
   readonly distance: number;
   readonly weapons: readonly IWeaponStatus[];
   readonly targetPartialCover: boolean;
+  readonly targetTerrainFeatures?: readonly ITerrainFeature[];
   readonly targetAirborneTerrainFeatures?: readonly ITerrainFeature[];
   readonly targetTerrainModifier?: IToHitModifierDetail | null;
   readonly interveningTerrainEffects?: readonly ILOSInterveningTerrainEffect[];
   readonly indirectFire?: IIndirectFireProjection;
+  readonly grid?: IHexGrid;
+  readonly optionalRules?: readonly string[];
+  readonly losContext?: ICombatLineOfSightContext;
+  readonly environmentalConditions?: IEnvironmentalConditions;
 }
 
 interface IToHitProjectionResult {
@@ -56,11 +78,17 @@ interface IToHitProjectionResult {
   readonly c3SpotterRange?: number | null;
 }
 
-type ToHitCalculation = ReturnType<typeof calculateToHit>;
-type C3Result = ReturnType<typeof calculateToHitWithC3>['c3Result'];
-type EcmAwareUnitState = IGameState['units'][string] & {
-  readonly ecmProtected?: boolean;
-};
+type UnitState = IGameState['units'][string];
+type VolleyResult = ReturnType<typeof calculateVolleyToHit>;
+type EcmAwareUnitState = UnitState & { readonly ecmProtected?: boolean };
+
+interface IResolvedProjectionInput extends IToHitProjectionInput {
+  readonly combatState: IGameState;
+  readonly attackerUnit: UnitState;
+  readonly targetUnit: UnitState;
+  readonly targetUnitId: string;
+  readonly contextModifiers: readonly IToHitModifierDetail[];
+}
 
 function formatToHitReason(
   toHitNumber: number,
@@ -79,63 +107,84 @@ export function buildAttackContextModifiers({
   targetUnit,
   targetTerrainModifier,
   interveningTerrainEffects,
+  environmentalConditions,
+  weapon,
 }: {
   readonly attackerUnit: IGameState['units'][string];
   readonly targetUnit: IGameState['units'][string];
   readonly targetTerrainModifier?: IToHitModifierDetail | null;
   readonly interveningTerrainEffects: readonly ILOSInterveningTerrainEffect[];
+  readonly environmentalConditions?: IEnvironmentalConditions;
+  readonly weapon?: Pick<IWeaponStatus, 'id' | 'name'>;
 }): readonly IToHitModifierDetail[] {
   return [
     calculateInterveningTerrainModifier(interveningTerrainEffects),
-    targetTerrainModifier,
+    filterTargetTerrainModifierForTarget(targetTerrainModifier, targetUnit),
     calculateGroundToAirAltitudeModifier(attackerUnit, targetUnit),
+    ...buildEnvironmentalAttackModifiers({
+      environmentalConditions,
+      weapon,
+      attackerUnit,
+      targetUnit,
+    }),
   ].filter(
     (modifier): modifier is IToHitModifierDetail =>
       modifier !== null && modifier !== undefined,
   );
 }
 
-function buildProjectionAttackerState({
-  attackerUnit,
-  targetUnitId,
-  weapons,
-  contextModifiers,
-}: {
-  readonly attackerUnit: IGameState['units'][string];
-  readonly targetUnitId: string;
-  readonly weapons: readonly IWeaponStatus[];
-  readonly contextModifiers: readonly IToHitModifierDetail[];
-}) {
+function buildProjectionAttackerState(
+  input: Pick<
+    IResolvedProjectionInput,
+    | 'attackerUnit'
+    | 'targetUnitId'
+    | 'weapons'
+    | 'contextModifiers'
+    | 'grid'
+    | 'firingFacts'
+  > & {
+    readonly secondaryTarget: ReturnType<typeof buildSecondaryTargetState>;
+  },
+) {
+  const {
+    attackerUnit,
+    targetUnitId,
+    weapons,
+    secondaryTarget,
+    contextModifiers,
+  } = input;
   const primaryWeapon = weapons[0];
+  const hydrated = buildWeaponAttackAttackerToHitState(
+    attackerUnit,
+    attackerUnit.gunnery ?? DEFAULT_GUNNERY,
+    primaryWeapon
+      ? {
+          id: primaryWeapon.id,
+          name: primaryWeapon.name,
+          ...(primaryWeapon.category !== undefined
+            ? { category: primaryWeapon.category }
+            : {}),
+        }
+      : undefined,
+    targetUnitId,
+    secondaryTarget,
+    {
+      volley: weapons,
+      firingFacts: input.firingFacts,
+      terrainFeatures: terrainFeaturesAt(input.grid, attackerUnit.position),
+      calledShot: weapons.some((weapon) => weapon.calledShot === true),
+      teammateCalledShot: weapons.some(
+        (weapon) => weapon.teammateCalledShot === true,
+      ),
+    },
+  );
   return {
-    ...buildWeaponAttackAttackerToHitState(
-      attackerUnit,
-      attackerUnit.gunnery ?? DEFAULT_GUNNERY,
-      primaryWeapon
-        ? { id: primaryWeapon.id, name: primaryWeapon.name }
-        : undefined,
-      targetUnitId,
-      undefined,
-      {
-        calledShot: weapons.some((weapon) => weapon.calledShot === true),
-        teammateCalledShot: weapons.some(
-          (weapon) => weapon.teammateCalledShot === true,
-        ),
-      },
+    ...hydrated,
+    damageModifiers: combineAttackModifiers(
+      hydrated.damageModifiers,
+      contextModifiers,
     ),
-    damageModifiers: contextModifiers,
-    ...deriveVehicleToHitContext(attackerUnit, weapons),
   };
-}
-
-function weaponRangeProfiles(weapons: readonly IWeaponStatus[]) {
-  return weapons.map((weapon) => ({
-    short: weapon.ranges.short,
-    medium: weapon.ranges.medium,
-    long: weapon.ranges.long,
-    extreme: weapon.ranges.extreme,
-    minimum: weapon.ranges.minimum,
-  }));
 }
 
 function targetEcmProtectedForProjection({
@@ -144,13 +193,10 @@ function targetEcmProtectedForProjection({
   combatState,
   targetUnit,
   targetUnitId,
-}: {
-  readonly attacker: IUnitToken;
-  readonly attackerUnit: IGameState['units'][string];
-  readonly combatState: IGameState;
-  readonly targetUnit: IGameState['units'][string];
-  readonly targetUnitId: string;
-}): boolean | undefined {
+}: Pick<
+  IResolvedProjectionInput,
+  'attacker' | 'attackerUnit' | 'combatState' | 'targetUnit' | 'targetUnitId'
+>): boolean | undefined {
   if (combatState.electronicWarfare) {
     return getECMProtectedFlag(
       attackerUnit.position,
@@ -166,145 +212,109 @@ function targetEcmProtectedForProjection({
   return (targetUnit as EcmAwareUnitState).ecmProtected;
 }
 
-function buildProjectionSemiGuidedTagContext({
-  attacker,
-  attackerUnit,
-  combatState,
-  indirectFire,
-  primaryWeapon,
-  targetUnit,
-  targetUnitId,
-}: {
-  readonly attacker: IUnitToken;
-  readonly attackerUnit: IGameState['units'][string];
-  readonly combatState: IGameState;
-  readonly indirectFire?: IIndirectFireProjection;
-  readonly primaryWeapon?: IWeaponStatus;
-  readonly targetUnit: IGameState['units'][string];
-  readonly targetUnitId: string;
-}): ISemiGuidedTagToHitContext | undefined {
+function buildProjectionSemiGuidedTagContext(
+  input: Pick<
+    IResolvedProjectionInput,
+    | 'attacker'
+    | 'attackerUnit'
+    | 'combatState'
+    | 'indirectFire'
+    | 'targetUnit'
+    | 'targetUnitId'
+  > & { readonly primaryWeapon?: IWeaponStatus },
+): ISemiGuidedTagToHitContext | undefined {
+  const { primaryWeapon, targetUnit, indirectFire } = input;
   if (!primaryWeapon) return undefined;
 
   return {
     isSemiGuided:
       isSemiGuidedLRM(primaryWeapon.id) || isSemiGuidedLRM(primaryWeapon.name),
     targetTagDesignated: targetUnit.tagDesignated,
-    targetEcmProtected: targetEcmProtectedForProjection({
-      attacker,
-      attackerUnit,
-      combatState,
-      targetUnit,
-      targetUnitId,
-    }),
+    targetEcmProtected: targetEcmProtectedForProjection(input),
     isIndirectFire: indirectFire?.available === true,
     indirectFirePenalty: indirectFire?.toHitPenalty ?? 0,
   };
 }
 
-function calculateProjectionToHit({
-  attacker,
-  combatState,
-  rangeBracket,
-  distance,
-  weapons,
-  attackerUnit,
-  targetUnit,
-  targetUnitId,
-  targetPartialCover,
-  targetAirborneTerrainFeatures = [],
-  contextModifiers,
-  indirectFire,
-}: IToHitProjectionInput & {
-  readonly combatState: IGameState;
-  readonly attackerUnit: IGameState['units'][string];
-  readonly targetUnit: IGameState['units'][string];
-  readonly targetUnitId: string;
-  readonly contextModifiers: readonly IToHitModifierDetail[];
-}): {
-  readonly toHitCalc: ToHitCalculation;
-  readonly c3Result?: C3Result;
-} {
+function calculateProjectionToHit(
+  input: IResolvedProjectionInput,
+): VolleyResult {
+  const {
+    attacker,
+    combatState,
+    rangeBracket,
+    distance,
+    weapons,
+    attackerUnit,
+    targetUnit,
+    targetUnitId,
+    indirectFire,
+  } = input;
   const primaryWeapon = weapons[0];
   const attackerState = buildProjectionAttackerState({
-    attackerUnit,
-    targetUnitId,
-    weapons,
-    contextModifiers,
+    ...input,
+    secondaryTarget: buildSecondaryTargetState(
+      combatState,
+      attacker.unitId,
+      targetUnitId,
+      input.primaryTargetId,
+    ),
   });
+  const resolvedTargetTerrainFeatures =
+    input.targetTerrainFeatures ??
+    input.targetAirborneTerrainFeatures ??
+    terrainFeaturesAt(input.grid, targetUnit.position);
   const targetState = buildWeaponAttackTargetToHitState(
     targetUnit,
-    targetPartialCover,
-    undefined,
-    { terrainFeatures: targetAirborneTerrainFeatures },
+    input.targetPartialCover,
+    resolvedTargetTerrainFeatures,
   );
   const semiGuidedTagContext = buildProjectionSemiGuidedTagContext({
-    attacker,
-    attackerUnit,
-    combatState,
-    indirectFire,
+    ...input,
     primaryWeapon,
-    targetUnit,
-    targetUnitId,
   });
   const minimumRange = minimumRangeForWeapons(
     weapons,
     distance,
     isGroundToGroundGameAttack(attackerUnit, targetUnit),
   );
-  const c3State = combatState.c3State;
-  const rangeProfiles = weaponRangeProfiles(weapons);
-  const c3Selection =
-    indirectFire?.available === true || !c3State
-      ? undefined
-      : selectC3RangeBracket({
-          attackerEntityId: attacker.unitId,
+  const c3State = indirectFire?.available ? undefined : combatState.c3State;
+  return calculateVolleyToHit(
+    {
+      rules: combatState.rangedRules,
+      attacker: attackerState,
+      target: targetState,
+      rangeBracket,
+      range: distance,
+      minRange: minimumRange,
+      weaponId: primaryWeapon?.id,
+      semiGuidedTagContext,
+    },
+    {
+      attackerEntityId: attacker.unitId,
+      targetPosition: targetUnit.position,
+      directProfiles: c3State
+        ? weapons
+            .filter((weapon) => weapon.mode !== 'Indirect')
+            .map((weapon) => weapon.ranges)
+        : [],
+      c3State,
+      targetingOptions:
+        c3State &&
+        buildC3TargetingOptions({
+          targetId: targetUnit.id,
+          grid: input.grid,
+          combatState,
+          optionalRules: input.optionalRules,
           targetPosition: targetUnit.position,
-          weaponRangeProfiles: rangeProfiles,
-          directRangeBracket: rangeBracket,
-          c3State,
-        });
-  const c3WeaponRangeProfile =
-    c3Selection !== undefined
-      ? rangeProfiles[c3Selection.weaponIndex]
-      : undefined;
-
-  if (c3Selection !== undefined && c3WeaponRangeProfile && c3State) {
-    const c3ToHit = calculateToHitWithC3(
-      attackerState,
-      targetState,
-      rangeBracket,
-      distance,
-      {
-        attackerEntityId: attacker.unitId,
-        targetPosition: targetUnit.position,
-        weaponRangeProfile: c3WeaponRangeProfile,
-        c3State,
-      },
-      minimumRange,
-      primaryWeapon?.id,
-      semiGuidedTagContext,
-    );
-    return {
-      toHitCalc: c3ToHit,
-      c3Result: c3ToHit.c3Result.benefitApplied ? c3ToHit.c3Result : undefined,
-    };
-  }
-
-  return {
-    toHitCalc: calculateToHit(
-      attackerState,
-      targetState,
-      rangeBracket,
-      distance,
-      minimumRange,
-      primaryWeapon?.id,
-      semiGuidedTagContext,
-    ),
-  };
+          losContext: input.losContext,
+        }),
+    },
+  );
 }
 
 function modifiersWithIndirectFire(
-  toHitCalc: ToHitCalculation,
+  toHitCalc: VolleyResult['toHitCalc'],
   indirectFire?: IIndirectFireProjection,
 ): {
   readonly toHitNumber: number;
@@ -316,18 +326,15 @@ function modifiersWithIndirectFire(
     source: modifier.source,
     description: modifier.description,
   }));
-  let toHitNumber = toHitCalc.finalToHit;
-
   if (indirectFire?.available === true && indirectFire.toHitPenalty > 0) {
     modifiers.push({
       name: 'Indirect fire',
       value: indirectFire.toHitPenalty,
       source: 'other',
     });
-    toHitNumber += indirectFire.toHitPenalty;
   }
 
-  return { toHitNumber, modifiers };
+  return { toHitNumber: rangedTargetNumber(modifiers), modifiers };
 }
 
 export function deriveToHitProjection(
@@ -338,14 +345,13 @@ export function deriveToHitProjection(
     targetUnitId,
     combatState,
     rangeBracket,
-    distance,
     weapons,
     targetTerrainModifier,
     interveningTerrainEffects = [],
   } = input;
 
   if (!combatState || !targetUnitId || weapons.length === 0) return undefined;
-  if (rangeBracket === RangeBracket.OutOfRange || distance === 0) {
+  if (rangeBracket === RangeBracket.OutOfRange) {
     return undefined;
   }
 
@@ -364,8 +370,11 @@ export function deriveToHitProjection(
       targetUnit,
       targetTerrainModifier,
       interveningTerrainEffects,
+      environmentalConditions: input.environmentalConditions,
+      weapon: weapons[0],
     }),
   });
+  if (impossibleRangeModifier(toHitCalc.modifiers)) return undefined;
   const { toHitNumber, modifiers } = modifiersWithIndirectFire(
     toHitCalc,
     input.indirectFire,

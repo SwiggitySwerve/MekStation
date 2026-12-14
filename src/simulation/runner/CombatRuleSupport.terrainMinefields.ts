@@ -1,3 +1,4 @@
+/** @spec openspec/specs/combat-catalog-rules-parity/spec.md */
 import {
   integrated,
   outOfScope,
@@ -344,7 +345,7 @@ export const TERRAIN_MINEFIELD_COMBAT_SUPPORT = {
       mekstationDeviationSourceRef(
         'MekStation runner applyMovementEvent clears infernoBurning when a GO_PRONE movement step is committed.',
         'src/simulation/runner/SimulationRunnerState.ts',
-        'L392-L394',
+        'L293-L311',
       ),
       mekstationDeviationSourceRef(
         'MekStation interactive movement reducer clears infernoBurning for GO_PRONE movement events.',

@@ -1,0 +1,287 @@
+/**
+ * Represented-state indirect-fire orchestration owner (`resolveRepresentedIndirectFire`).
+ *
+ * Distinguishes direct attacker->target LOS from spotter->target LOS while
+ * preserving explicit LOS contexts, optional rules, pilot SPA overrides,
+ * roster unit-type fallbacks, and semi-guided equipment flags.
+ *
+ * Pinned MegaMek citations (`config/reference-policy/derivation.json`
+ * `goalPins.megamek = 48fcb2f64a1b3f2d575707ce5653dad64927b587`):
+ * - `megamek/src/megamek/common/actions/compute/ComputeToHit.java:359-385,458-477,1673-1708`
+ * - `megamek/src/megamek/common/compute/Compute.java:1135-1191`
+ * - `megamek/src/megamek/common/LosEffects.java:686-695,1536-1548`
+ * - `openspec/specs/aerospace-deployment/spec.md:232`
+ */
+
+import type {
+  IGameState,
+  IGameUnit,
+  IHexCoordinate,
+  IHexGrid,
+  IIndirectFireResolution,
+} from '@/types/gameplay';
+
+import type { IIndirectFireResult } from './indirectFire';
+import type { ILOSCalculationOptions, ILOSResult } from './lineOfSight';
+import type { IWeaponEquipmentFlags } from './specialWeaponMechanics';
+
+import { INDIRECT_FIRE_AIRBORNE_TARGET_REJECTION } from './aerospace/groundToAir';
+import {
+  isIndirectFireCapable,
+  resolveIndirectFireWithSemiGuided,
+} from './indirectFire';
+import {
+  buildSpotterCandidatesFromGameState,
+  createOffMapBlockedLosResult,
+  extractTargetIndirectBeaconStatus,
+  isAirborneIndirectAttacker,
+  isAirborneIndirectTarget,
+  isOffMapGameUnit,
+  mapIndirectFireResultToResolution,
+  resolveIndirectFireLosContext,
+} from './indirectFireSpotters';
+import {
+  calculateOccupiedLOS,
+  losOptionsForEndpoints,
+  type IOccupiedLineOfSightContext,
+} from './lineOfSight.occupied';
+
+export interface IResolveRepresentedIndirectFireInput {
+  readonly attackerId: string;
+  readonly weaponId: string;
+  readonly targetHex: IHexCoordinate;
+  readonly gameState: IGameState;
+  readonly attackingUnitIds?: ReadonlySet<string>;
+  readonly grid: IHexGrid;
+  readonly targetEntityId?: string;
+  readonly pilotSpasByUnitId?: Readonly<Record<string, readonly string[]>>;
+  readonly optionalRules?: readonly string[];
+  readonly rosterUnits?: readonly Pick<IGameUnit, 'id' | 'unitType'>[];
+  readonly losContext?: IOccupiedLineOfSightContext;
+  readonly losOptions?: ILOSCalculationOptions;
+  readonly directLosBlocked?: boolean;
+  readonly directLosResult?: ILOSResult;
+  readonly semiGuidedEquipment?: IWeaponEquipmentFlags;
+}
+
+export interface IRepresentedIndirectFireEvaluation {
+  readonly resolution: IIndirectFireResolution;
+  readonly result: IIndirectFireResult;
+  readonly directLosResult?: ILOSResult;
+  readonly spotterLosResult?: ILOSResult;
+  readonly losContext: IOccupiedLineOfSightContext;
+}
+
+function rejectedEvaluation({
+  reason,
+  losContext,
+  directLosResult,
+}: {
+  readonly reason: string;
+  readonly losContext: IOccupiedLineOfSightContext;
+  readonly directLosResult?: ILOSResult;
+}): IRepresentedIndirectFireEvaluation {
+  const result: IIndirectFireResult = {
+    permitted: false,
+    reason,
+    isIndirect: false,
+    spotterWalked: false,
+    toHitPenalty: 0,
+  };
+  return {
+    resolution: mapIndirectFireResultToResolution(result),
+    result,
+    directLosResult,
+    spotterLosResult: undefined,
+    losContext,
+  };
+}
+
+function directPassThroughEvaluation({
+  losContext,
+  directLosResult,
+}: {
+  readonly losContext: IOccupiedLineOfSightContext;
+  readonly directLosResult?: ILOSResult;
+}): IRepresentedIndirectFireEvaluation {
+  const directResult: IIndirectFireResult = {
+    permitted: true,
+    isIndirect: false,
+    spotterWalked: false,
+    toHitPenalty: 0,
+  };
+  return {
+    resolution: mapIndirectFireResultToResolution(directResult),
+    result: directResult,
+    directLosResult,
+    spotterLosResult: undefined,
+    losContext,
+  };
+}
+
+export function resolveRepresentedIndirectFire(
+  input: IResolveRepresentedIndirectFireInput,
+): IRepresentedIndirectFireEvaluation {
+  const {
+    attackerId,
+    weaponId,
+    targetHex,
+    gameState,
+    grid,
+    targetEntityId,
+    pilotSpasByUnitId,
+    optionalRules,
+    rosterUnits,
+    losContext,
+    losOptions,
+    directLosBlocked,
+    directLosResult,
+    semiGuidedEquipment,
+  } = input;
+
+  const resolvedLosContext = resolveIndirectFireLosContext({
+    grid,
+    units: gameState.units,
+    rosterUnits,
+    optionalRules,
+    losContext,
+    losOptions,
+  });
+
+  const attackerUnit = gameState.units[attackerId];
+  if (!attackerUnit) {
+    return rejectedEvaluation({
+      reason: `Attacker '${attackerId}' not found in game state`,
+      losContext: resolvedLosContext,
+      directLosResult,
+    });
+  }
+
+  const targetUnit = targetEntityId
+    ? gameState.units[targetEntityId]
+    : undefined;
+  const attackerOffMap = isOffMapGameUnit(attackerUnit);
+  const targetOffMap = targetUnit ? isOffMapGameUnit(targetUnit) : false;
+
+  if (attackerOffMap) {
+    return rejectedEvaluation({
+      reason: 'Off-map units cannot fire',
+      losContext: resolvedLosContext,
+      directLosResult: createOffMapBlockedLosResult(),
+    });
+  }
+
+  if (targetOffMap) {
+    return rejectedEvaluation({
+      reason: 'Off-map targets cannot be engaged',
+      losContext: resolvedLosContext,
+      directLosResult: createOffMapBlockedLosResult(),
+    });
+  }
+
+  if (!isIndirectFireCapable(weaponId)) {
+    return rejectedEvaluation({
+      reason: `Weapon '${weaponId}' is not capable of indirect fire`,
+      losContext: resolvedLosContext,
+      directLosResult,
+    });
+  }
+
+  let effectiveDirectLos = directLosResult;
+  if (directLosBlocked === undefined) {
+    effectiveDirectLos =
+      directLosResult ??
+      calculateOccupiedLOS(
+        resolvedLosContext,
+        attackerUnit.position,
+        targetHex,
+        attackerId,
+        targetEntityId,
+        gameState.units,
+      );
+    if (effectiveDirectLos.hasLOS) {
+      return directPassThroughEvaluation({
+        losContext: resolvedLosContext,
+        directLosResult: effectiveDirectLos,
+      });
+    }
+  } else if (!directLosBlocked) {
+    return directPassThroughEvaluation({
+      losContext: resolvedLosContext,
+      directLosResult: effectiveDirectLos,
+    });
+  }
+
+  const attackerAirborne = isAirborneIndirectAttacker(attackerUnit);
+  const targetAirborne = targetUnit
+    ? isAirborneIndirectTarget(attackerUnit, targetUnit)
+    : false;
+  if (targetAirborne && !attackerAirborne) {
+    return rejectedEvaluation({
+      reason: INDIRECT_FIRE_AIRBORNE_TARGET_REJECTION,
+      losContext: resolvedLosContext,
+      directLosResult: effectiveDirectLos,
+    });
+  }
+
+  const attackerTeamId = attackerUnit.side as string;
+  const beaconStatus = extractTargetIndirectBeaconStatus(
+    gameState,
+    targetEntityId,
+    attackerUnit,
+  );
+  const spotterCandidates = buildSpotterCandidatesFromGameState(
+    gameState,
+    pilotSpasByUnitId,
+    input.attackingUnitIds,
+  );
+  const result = resolveIndirectFireWithSemiGuided(
+    {
+      attackerEntityId: attackerId,
+      attackerTeamId,
+      attackerPosition: attackerUnit.position,
+      targetPosition: targetHex,
+      weaponId,
+      attackerHasLOS: false,
+      attackerOffMap,
+      targetOffMap,
+      attackerAirborne,
+      targetAirborne,
+      attackerPilotSpas:
+        pilotSpasByUnitId?.[attackerId] ??
+        attackerUnit.pilotSpas ??
+        attackerUnit.abilities,
+      spotterCandidates,
+      grid: resolvedLosContext.grid,
+      losOptions: losOptionsForEndpoints(
+        resolvedLosContext,
+        undefined,
+        targetEntityId,
+        gameState.units,
+      ),
+      targetNarcMarkedByTeam:
+        beaconStatus.narcMarkedByTeams.includes(attackerTeamId),
+      targetINarcMarkedByTeam:
+        beaconStatus.inarcMarkedByTeams.includes(attackerTeamId),
+    },
+    {
+      weaponId,
+      equipment: semiGuidedEquipment ?? { isSemiGuided: false },
+      targetStatus: {
+        tagDesignated: beaconStatus.tagDesignated,
+        ecmProtected: beaconStatus.ecmProtected,
+      },
+    },
+  );
+
+  const spotterLosResult =
+    result.permitted && result.isIndirect ? result.spotterLOS : undefined;
+
+  return {
+    resolution: mapIndirectFireResultToResolution(result),
+    result,
+    directLosResult: effectiveDirectLos,
+    spotterLosResult,
+    losContext: resolvedLosContext,
+  };
+}

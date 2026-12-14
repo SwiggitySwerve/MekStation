@@ -25,7 +25,7 @@
  * at its last-known state — exactly the "last seen" contract. Redacted
  * payloads (`{ unitId }` stubs) pass through `deriveState` untouched.
  *
- * @spec openspec/changes/complete-multiplayer-game-surface/specs/multiplayer-game-surface/spec.md
+ * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import {
@@ -36,9 +36,14 @@ import {
 import {
   GameEventType,
   isGameEvent,
+  type IGameCreatedPayload,
   type IGameEvent,
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
+import {
+  battleRuleEnabled,
+  invalidBattleEventIndex,
+} from '@/utils/gameplay/battleOpening';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 
 // =============================================================================
@@ -157,9 +162,37 @@ export function buildMirrorSessionGated(
       streamId,
       blockedEvents: gated.blockedEvents,
     };
+  const opening = gated.events[0].payload as IGameCreatedPayload;
+  const recorded = battleRuleEnabled(opening, 'recordedHouseRules');
+  if (recorded) {
+    const index = invalidBattleEventIndex(streamId, gated.events, true);
+    if (index !== -1) {
+      const event = gated.events[index];
+      return {
+        kind: 'blocked',
+        streamId,
+        blockedEvents: [
+          {
+            index,
+            sequence: event.sequence,
+            eventType: event.type,
+            reason: 'invalid-payload',
+            evidenceDigest: null,
+            message: 'The event does not belong to this battle sequence.',
+          },
+        ],
+      };
+    }
+  }
+  const filtered =
+    recorded && gated.events.some((event, index) => event.sequence !== index);
   return {
     kind: 'session',
-    session: hydrateGameSessionFromEvents(streamId, [...gated.events]),
+    session: hydrateGameSessionFromEvents(
+      streamId,
+      gated.events,
+      filtered ? { display: true } : undefined,
+    ),
     events: gated.events,
     report: gated.report,
   };

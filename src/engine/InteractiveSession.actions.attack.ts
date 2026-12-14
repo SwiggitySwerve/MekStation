@@ -1,4 +1,5 @@
 import type { IWeaponAttack } from '@/types/gameplay/CombatInterfaces';
+import type { IAttackInvalidPayload } from '@/types/gameplay/GameSessionAttackEvents';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type {
   IIndirectFireResolution,
@@ -6,19 +7,29 @@ import type {
 } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
+import { platoonAttackAmmoRemaining } from '@/utils/gameplay/ammoTracking/weapons';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
-import { determineArc } from '@/utils/gameplay/firingArcs';
 import { declareAttack, lockAttack } from '@/utils/gameplay/gameSession';
 import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
-import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
+import { appendAttackInvalid } from '@/utils/gameplay/gameSessionAttackResolutionValidation';
+import { coordToKey } from '@/utils/gameplay/hexMath';
 import { isRepresentedVehicleAttacker } from '@/utils/gameplay/hullDownRestrictions';
+import { recordedSessionGrid } from '@/utils/gameplay/sessionTerrain';
 import {
-  gameUnitUsesMekHorizontalCover,
-  gameUnitUsesMekWaterCover,
   getTargetCoverInfo,
+  targetCoverOptionsForUnitState,
 } from '@/utils/gameplay/terrainCover';
 import { calculateTargetTerrainModifierFromHex } from '@/utils/gameplay/toHit';
+import { sessionCombatState } from '@/utils/gameplay/unitRosterTypes';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
+import {
+  weaponAttackGeometry,
+  zeroRangeAttackDetails,
+} from '@/utils/gameplay/weaponAttackDistance';
+import {
+  attackerArcContextFromUnitState,
+  resolveAttackerSummaryArc,
+} from '@/utils/gameplay/weaponMountFiringArc';
 
 import type { IApplyAttackInput } from './InteractiveSession.actions.attackTypes';
 
@@ -31,7 +42,6 @@ import {
 } from './InteractiveSession.actions.attackProjection';
 import { bestAttackRangeBracket } from './InteractiveSession.actions.attackRange';
 import {
-  appendInteractiveAttackInvalid,
   classifyInteractiveAttackWeapons,
   initialAttackInvalidSession,
   noLineOfSightInvalidSession,
@@ -50,6 +60,16 @@ export function applyInteractiveSessionAttack(
   return declared ? lockAttack(session, input.attackerId) : session;
 }
 
+export interface IDeclareAttackGroupOptions {
+  /**
+   * Complete-game AI compatibility flag: keep the compact `declareAttack`
+   * payload when projection enrichment is redundant (Short/Direct, no C3 or
+   * indirect fire, uniform per-weapon TN/modifiers matching the volley).
+   * Human and live interactive declarations never set this flag.
+   */
+  readonly compactRedundantEnrichment?: boolean;
+}
+
 /**
  * Declare one target group WITHOUT locking the attacker — the volley path
  * (`attack-phase-intent-composer` design D2) declares one group per target,
@@ -58,75 +78,99 @@ export function applyInteractiveSessionAttack(
  * wraps this with the lock, preserving its legacy byte-for-byte behavior.
  */
 export function declareInteractiveSessionAttackGroup(
-  input: IApplyAttackInput,
+  request: IApplyAttackInput,
+  options?: IDeclareAttackGroupOptions,
 ): IGameSession {
-  const attacker = input.session.currentState.units[input.attackerId];
-  if (attacker && isActivationComplete(attacker)) return input.session;
+  const input = request.grid
+    ? request
+    : { ...request, grid: recordedSessionGrid(request.session) };
+  const { units } = sessionCombatState(input.session);
+  const attackerUnit = units[input.attackerId];
+  if (attackerUnit && isActivationComplete(attackerUnit)) return input.session;
   const unitWeapons = input.weaponsByUnit.get(input.attackerId) ?? [];
-  const weaponAttacks: IWeaponAttack[] = buildWeaponAttacks(
+  const selectedAttacks: IWeaponAttack[] = buildWeaponAttacks(
     input.weaponIds,
     unitWeapons,
     input.attackerId,
     input.weaponModesByWeaponId,
     {
+      attackerUnit,
       calledShots: input.calledShots,
       teammateCalledShots: input.teammateCalledShots,
     },
   );
-  const attackerUnit = input.session.currentState.units[input.attackerId];
-  const targetUnit = input.session.currentState.units[input.targetId];
+  const targetUnit = units[input.targetId];
   const initialInvalidSession = initialAttackInvalidSession({
     input,
-    weaponAttacks,
+    weaponAttacks: selectedAttacks,
     attackerUnit,
     targetUnit,
   });
   if (initialInvalidSession) return initialInvalidSession;
   if (!attackerUnit || !targetUnit) return input.session;
 
-  const attackerGameUnit = input.session.units.find(
-    (unit) => unit.id === input.attackerId,
+  const weaponAttacks = selectedAttacks.filter(
+    (weapon) => platoonAttackAmmoRemaining(attackerUnit, weapon) !== 0,
   );
+  if (selectedAttacks.length && !weaponAttacks.length) {
+    return appendAttackInvalid(
+      input.session,
+      input.attackerId,
+      input.targetId,
+      'OutOfAmmo',
+      'No selected weapons have ammunition remaining',
+      selectedAttacks[0].weaponId,
+    );
+  }
+
   const attackerIsRepresentedVehicle = isRepresentedVehicleAttacker({
-    unitType: attackerGameUnit?.unitType,
+    unitType: attackerUnit.unitType,
     combatStateKind: attackerUnit.combatState?.kind,
   });
 
   const resolvedTargetHex = input.targetHex ?? targetUnit.position;
-  const attackRange = hexDistance(attackerUnit.position, resolvedTargetHex);
-  if (attackRange === 0) {
-    return appendInteractiveAttackInvalid(
+  const { distance: attackRange, targetFootprint } = weaponAttackGeometry(
+    attackerUnit,
+    targetUnit,
+    resolvedTargetHex,
+  );
+  const arcContext = attackerArcContextFromUnitState(
+    input.attackerId,
+    attackerUnit,
+  );
+  const targetArc = resolveAttackerSummaryArc(
+    arcContext,
+    weaponAttacks,
+    resolvedTargetHex,
+    attackRange,
+  );
+  if (targetArc === null) {
+    return appendAttackInvalid(
       input.session,
       input.attackerId,
       input.targetId,
       'SameHex',
-      'Attacker and target occupy the same hex',
+      zeroRangeAttackDetails(attackerUnit.position, resolvedTargetHex),
       input.weaponIds[0],
     );
   }
 
-  const targetArc = determineArc(
-    {
-      unitId: input.attackerId,
-      coord: attackerUnit.position,
-      facing: attackerUnit.facing,
-      prone: false,
-    },
-    resolvedTargetHex,
-  ).arc;
   const {
+    directLos,
     weaponsInRange,
+    rangeBlockedReason,
     weaponsInArc,
     usableWeaponAttacks,
     waterAttackInvalidState,
-    groundToAirIndirectInvalidWeapon,
+    invalidTrajectory,
     hullDownLegWeaponInvalidWeapon,
     hullDownVehicleFrontWeaponInvalidWeapon,
   } = classifyInteractiveAttackWeapons({
     input,
     weaponAttacks,
     attackRange,
-    targetArc,
+    targetFootprint,
+    arcContext,
     attackerUnit,
     targetUnit,
     attackerIsRepresentedVehicle,
@@ -134,7 +178,7 @@ export function declareInteractiveSessionAttackGroup(
   });
   const committedAttackProjection = deriveCommittedAttackProjection({
     input,
-    weaponAttacks,
+    weaponAttacks: usableWeaponAttacks,
     targetHex: resolvedTargetHex,
   });
   const attackPreResolution = attackPreResolutionForInteractiveAttack({
@@ -147,12 +191,13 @@ export function declareInteractiveSessionAttackGroup(
       ? attackPreResolution.resolution
       : undefined;
   if (weaponsInRange.length === 0) {
-    return appendInteractiveAttackInvalid(
+    return appendAttackInvalid(
       input.session,
       input.attackerId,
       input.targetId,
       'OutOfRange',
-      `Target at ${attackRange} hexes is outside the selected weapons' range`,
+      rangeBlockedReason ??
+        `Target at ${attackRange} hexes is outside the selected weapons' range`,
       input.weaponIds[0],
     );
   }
@@ -163,7 +208,7 @@ export function declareInteractiveSessionAttackGroup(
       waterAttackInvalidState,
       hullDownLegWeaponInvalidWeapon,
       hullDownVehicleFrontWeaponInvalidWeapon,
-      groundToAirIndirectInvalidWeapon,
+      invalidTrajectory,
       attackerUnit,
       attackerIsRepresentedVehicle,
     });
@@ -174,16 +219,14 @@ export function declareInteractiveSessionAttackGroup(
     usableWeaponAttacks,
   );
 
-  const losValidation = noLineOfSightInvalidSession({
+  const losInvalid = noLineOfSightInvalidSession({
     input,
-    attackerUnit,
-    targetUnit,
-    resolvedTargetHex,
+    directLos,
+    projection: committedAttackProjection,
     usableWeaponAttacks,
     indirectFireResolution,
   });
-  if (losValidation.invalidSession) return losValidation.invalidSession;
-  const directLos = losValidation.directLos;
+  if (losInvalid) return losInvalid;
 
   const targetPartialCover =
     input.grid && resolvedTargetHex
@@ -191,23 +234,20 @@ export function declareInteractiveSessionAttackGroup(
           input.grid,
           attackerUnit.position,
           resolvedTargetHex,
-          {
-            horizontalCoverEligible: gameUnitUsesMekHorizontalCover(
-              input.session.units.find((unit) => unit.id === input.targetId),
-            ),
-            targetHexWaterCoverEligible: gameUnitUsesMekWaterCover(
-              input.session.units.find((unit) => unit.id === input.targetId),
-            ),
-          },
+          targetCoverOptionsForUnitState(targetUnit),
+          directLos,
         ).partialCover
       : false;
   const targetTerrainModifier =
     input.grid && resolvedTargetHex
       ? calculateTargetTerrainModifierFromHex(
           input.grid.hexes.get(coordToKey(resolvedTargetHex)),
+          targetUnit,
         )
       : null;
   const selectedAMSValidation = buildSelectedAMSWeaponMounts({
+    events: input.session.events,
+    turn: input.session.currentState.turn,
     selectedAMSWeaponIds: input.selectedAMSWeaponIds,
     incomingWeapons: usableWeaponAttacks,
     targetWeapons: input.weaponsByUnit.get(input.targetId) ?? [],
@@ -220,7 +260,7 @@ export function declareInteractiveSessionAttackGroup(
     optionalRules: input.session.config.optionalRules,
   });
   if (selectedAMSValidation.invalid) {
-    return appendInteractiveAttackInvalid(
+    return appendAttackInvalid(
       input.session,
       input.attackerId,
       input.targetId,
@@ -231,11 +271,19 @@ export function declareInteractiveSessionAttackGroup(
   }
   const selectedAMSWeaponMounts = selectedAMSValidation.mounts;
 
+  // An automatic shot that elected a spotter must keep the same trajectory
+  // on the companion events, damage calculation and recovered declaration.
+  const declaredWeapons = indirectFireResolution?.isIndirect
+    ? usableWeaponAttacks.map((weapon) => ({
+        ...weapon,
+        mode: 'Indirect' as const,
+      }))
+    : usableWeaponAttacks;
   let session = declareAttack(
     input.session,
     input.attackerId,
     input.targetId,
-    usableWeaponAttacks,
+    declaredWeapons,
     attackRange,
     attackRangeBracket,
     attackPreResolution,
@@ -245,6 +293,7 @@ export function declareInteractiveSessionAttackGroup(
       ? directLos.interveningTerrainEffects
       : input.grid
         ? indirectInterveningTerrainEffects({
+            targetId: input.targetId,
             session: input.session,
             grid: input.grid,
             targetHex: resolvedTargetHex,
@@ -254,6 +303,8 @@ export function declareInteractiveSessionAttackGroup(
     targetTerrainModifier,
     input.selectedAMSWeaponIds,
     selectedAMSWeaponMounts,
+    unitWeapons,
+    input.grid,
   );
   session = enrichAttackDeclaredEventFromProjection({
     session,
@@ -261,7 +312,8 @@ export function declareInteractiveSessionAttackGroup(
     attackerId: input.attackerId,
     targetId: input.targetId,
     projection: committedAttackProjection,
-    weaponAttacks: usableWeaponAttacks,
+    weaponAttacks: declaredWeapons,
+    compactRedundantFields: options?.compactRedundantEnrichment === true,
   });
   return session;
 }
@@ -273,40 +325,69 @@ export interface IVolleyGroup {
   readonly modesByWeaponId: Readonly<Record<string, WeaponFireMode>>;
 }
 
+type VolleyBase = Omit<
+  IApplyAttackInput,
+  'targetId' | 'weaponIds' | 'weaponModesByWeaponId' | 'targetHex'
+>;
+
 /**
- * Declare a composed volley — one declaration group per target, primary
- * first — then lock the attacker ONCE so the whole volley commits
- * atomically (`attack-phase-intent-composer`, Volley Resolver requirement).
- * An empty `groups` array is the explicit Hold Fire: lock with no
- * declarations, consuming the activation. If any group fails validation
- * (defensive — the composer blocks illegal assignments at the source), the
- * fold stops WITHOUT locking so the player can adjust, matching the
- * single-target invalid path.
+ * Stage target groups on immutable sessions. Only the completed fold can be
+ * committed. On failure, emit the rejection at the original next sequence so
+ * retries cannot see abandoned shots, spotters or reservations.
  */
-export function applyInteractiveSessionVolley(
-  base: Omit<
-    IApplyAttackInput,
-    'targetId' | 'weaponIds' | 'weaponModesByWeaponId' | 'targetHex'
-  >,
+export function stageAttackGroups(
+  base: VolleyBase,
   groups: readonly IVolleyGroup[],
-): IGameSession {
-  const attacker = base.session.currentState.units[base.attackerId];
-  if (attacker && isActivationComplete(attacker)) return base.session;
+  options?: IDeclareAttackGroupOptions,
+): { readonly ok: boolean; readonly session: IGameSession } {
   let session = base.session;
   for (const group of groups) {
     const before = session.events.length;
-    session = declareInteractiveSessionAttackGroup({
-      ...base,
-      session,
-      targetId: group.targetId,
-      weaponIds: group.weaponIds,
-      weaponModesByWeaponId: group.modesByWeaponId,
-      targetHex: session.currentState.units[group.targetId]?.position,
-    });
-    const declared = session.events
-      .slice(before)
-      .some((event) => event.type === GameEventType.AttackDeclared);
-    if (!declared) return session;
+    const next = declareInteractiveSessionAttackGroup(
+      {
+        ...base,
+        session,
+        targetId: group.targetId,
+        weaponIds: group.weaponIds,
+        weaponModesByWeaponId: group.modesByWeaponId,
+        targetHex: session.currentState.units[group.targetId]?.position,
+      },
+      options,
+    );
+    const appended = next.events.slice(before);
+    if (
+      !appended.some((event) => event.type === GameEventType.AttackDeclared)
+    ) {
+      const failure = appended.find(
+        (event) => event.type === GameEventType.AttackInvalid,
+      )?.payload as IAttackInvalidPayload | undefined;
+      const rejected =
+        !failure || session === base.session
+          ? next
+          : appendAttackInvalid(
+              base.session,
+              base.attackerId,
+              group.targetId,
+              failure.reason,
+              failure.details ?? 'Invalid attack',
+              failure.weaponId,
+            );
+      return { ok: false, session: failure ? rejected : base.session };
+    }
+    session = next;
   }
-  return lockAttack(session, base.attackerId);
+  return { ok: true, session };
+}
+
+/** The human composer supplies the primary target first. No groups means Hold Fire. */
+export function applyInteractiveSessionVolley(
+  base: VolleyBase,
+  groups: readonly IVolleyGroup[],
+): IGameSession {
+  const attacker = base.session.currentState.units[base.attackerId];
+  if (!attacker || isActivationComplete(attacker)) return base.session;
+  const result = stageAttackGroups(base, groups);
+  return result.ok
+    ? lockAttack(result.session, base.attackerId)
+    : result.session;
 }

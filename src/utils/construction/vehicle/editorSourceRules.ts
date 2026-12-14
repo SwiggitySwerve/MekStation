@@ -1,4 +1,5 @@
 import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
+import type { VehicleEngineType } from '@/types/construction/EngineType';
 import type { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import type { IVehicleMountedEquipment } from '@/types/unit/VehicleInterfaces';
 
@@ -14,10 +15,11 @@ import type { IVehicleMountedEquipment } from '@/types/unit/VehicleInterfaces';
 import { encodeBlkArmorType } from '@/services/conversion/BlkArmorCodes';
 import { encodeBlkEngine } from '@/services/conversion/blkEngineIdentity';
 import { isSuperHeavyTank } from '@/services/conversion/blkVehicleArmorLayout';
+import { editorArmorTechLevel } from '@/services/conversion/editorArmorIdentity';
 import {
-  EngineType,
-  type VehicleEngineType,
-} from '@/types/construction/EngineType';
+  resolveBarMaterialRating,
+  barArmorTypeCode,
+} from '@/types/construction/SupportArmorCodes';
 import {
   TechBaseMode,
   type IUnitTechBaseIdentity,
@@ -35,6 +37,7 @@ import {
 import { getSupportVehicleSizeClass } from './engine';
 import { getVehicleSourceIdentity } from './equipmentMounts';
 import { getVehicleJumpMP } from './vehicleBVMovement';
+import { isVehicleClanEngine } from './vehicleContractProjection';
 
 export interface EditorVehicleSourceFacts extends IUnitTechBaseIdentity {
   readonly unitType:
@@ -44,21 +47,25 @@ export interface EditorVehicleSourceFacts extends IUnitTechBaseIdentity {
   readonly tonnage: number;
   readonly motionType: GroundMotionType;
   readonly cruiseMP: number;
+  readonly jumpMP?: number;
   readonly year: number;
   readonly techBase: TechBase;
   readonly engineType: VehicleEngineType;
   readonly engineRating: number;
+  readonly engineTechRating?: number;
   readonly armorType: ArmorTypeEnum;
   readonly armorAllocation: Readonly<Record<string, number>>;
   readonly turret: unknown;
   readonly secondaryTurret: unknown;
   readonly equipment: readonly Pick<
     IVehicleMountedEquipment,
-    'equipmentId' | 'location' | 'sourceIdentity'
+    'equipmentId' | 'location' | 'sourceIdentity' | 'isAmmo'
   >[];
   readonly isTrailer: boolean;
   readonly transporters?: readonly string[];
+  readonly fuelTonnage?: number;
   readonly barRating: number | null;
+  readonly barMaterialRating?: number;
   readonly usesBarArmor?: boolean;
   readonly armorTechRating?: number;
 }
@@ -68,9 +75,11 @@ export interface EditorVehicleSourceFacts extends IUnitTechBaseIdentity {
  * EquipmentType T_ARMOR_BAR_*); the editor holds it as BAR flag + rating.
  */
 function sourceArmorCode(facts: EditorVehicleSourceFacts): number {
-  return facts.usesBarArmor && facts.barRating !== null
-    ? 41 + facts.barRating
-    : encodeBlkArmorType(facts.armorType);
+  if (facts.usesBarArmor) {
+    const materialBar = resolveBarMaterialRating(facts);
+    return materialBar === undefined ? 0 : barArmorTypeCode(materialBar);
+  }
+  return encodeBlkArmorType(facts.armorType);
 }
 
 /** The handlers' BLK header text for the tech base (BLKFile type): only clan/mixed is read. */
@@ -89,6 +98,7 @@ export function projectEditorVehicleSourceRuleInput(
   const hasSecondaryTurret = facts.secondaryTurret != null;
   const allocation = { ...facts.armorAllocation };
   const support = facts.unitType === UnitType.SUPPORT_VEHICLE;
+  const armorTechLevel = editorArmorTechLevel(facts);
   const common = {
     tonnage: facts.tonnage,
     motionType: facts.motionType,
@@ -98,18 +108,21 @@ export function projectEditorVehicleSourceRuleInput(
     equipment: facts.equipment.map((mount) => ({
       equipmentId:
         getVehicleSourceIdentity(mount)?.sourceId ?? mount.equipmentId,
+      ...(mount.isAmmo === undefined ? {} : { isAmmo: mount.isAmmo }),
       location: String(mount.location),
     })),
     movement: {
       cruiseMP: facts.cruiseMP,
       jumpMP: getVehicleJumpMP({
+        jumpMP: facts.jumpMP,
         chassisEquipment: facts.equipment.map((m) => m.equipmentId),
       }),
     },
     engineType: Number(encodeBlkEngine(facts.engineType)),
     engineRating: facts.engineRating,
-    clanEngine: facts.engineType === EngineType.XL_CLAN,
+    clanEngine: isVehicleClanEngine(facts),
     armorType: sourceArmorCode(facts),
+    ...(armorTechLevel === undefined ? {} : { armorTechLevel }),
     techBase: techBaseText(facts),
     metadata: { year: facts.year },
     transporters: facts.transporters ?? [],
@@ -144,7 +157,16 @@ export function projectEditorVehicleSourceRuleInput(
         ...common,
         unitType: UnitType.SUPPORT_VEHICLE,
         sizeClass: getSupportVehicleSizeClass(facts.tonnage, facts.motionType),
-        barRating: facts.barRating ?? 0,
+        ...(facts.engineTechRating !== undefined
+          ? { engineTechRating: facts.engineTechRating }
+          : {}),
+        ...(facts.fuelTonnage !== undefined
+          ? { fuelTonnage: facts.fuelTonnage }
+          : {}),
+        ...(facts.usesBarArmor !== undefined
+          ? { usesBarArmor: facts.usesBarArmor }
+          : {}),
+        ...(facts.usesBarArmor ? { barRating: facts.barRating ?? 0 } : {}),
         armorTechRating: facts.armorTechRating ?? 5,
       };
   }

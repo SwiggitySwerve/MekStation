@@ -53,6 +53,7 @@ export function physicalContextByInteractiveSessionUnit(
     context.tonnageByUnit,
     context.pilotingByUnit,
     context.grid,
+    context.weaponsByUnit,
   );
 }
 
@@ -101,6 +102,7 @@ export function advanceInteractiveSession(
     physicalContextByUnit: () =>
       physicalContextByInteractiveSessionUnit(context),
     grid: () => context.grid,
+    weaponRosters: context.weaponsByUnit,
     waterDepthAt: (position) =>
       waterDepthAtInteractiveSession(context, position),
     environmentHeatEffectAt: (position) =>
@@ -133,6 +135,7 @@ export function runInteractiveSessionAI(
       tonnageByUnit: context.tonnageByUnit,
       grid: context.grid,
       botPlayer: context.botPlayer,
+      d6Roller: context.d6Roller,
     },
     unitId,
   );

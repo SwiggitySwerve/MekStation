@@ -1,3 +1,7 @@
+import { normalizedKey } from '@/utils/unit/mekUnitTypeTokens';
+
+export { normalizedKey };
+
 export function recordField(
   value: unknown,
 ): Record<string, unknown> | undefined {
@@ -52,12 +56,6 @@ export function booleanField(
   ...fieldNames: readonly string[]
 ): boolean {
   return fieldNames.some((fieldName) => source?.[fieldName] === true);
-}
-
-export function normalizedKey(value: unknown): string {
-  return typeof value === 'string'
-    ? value.toLowerCase().replace(/[^a-z0-9]+/g, '')
-    : '';
 }
 
 export function normalizedStringFields(

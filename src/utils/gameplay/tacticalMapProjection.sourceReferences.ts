@@ -4,13 +4,14 @@ import type {
   IMovementRangeHex,
 } from '@/types/gameplay';
 
-import { Facing, TerrainType } from '@/types/gameplay';
+import { TerrainType } from '@/types/gameplay';
 
 import type {
   ITacticalMapCombatLosBlockerReference,
   ITacticalMapProjectionSourceReference,
 } from './tacticalMapProjection.types';
 
+import { isFacing } from './hexMath';
 import {
   formatMovementOption,
   movementHasReachableOption,
@@ -200,14 +201,6 @@ export function formatTerrainFeatureSourceDetail(
     );
   }
   return parts.join(' ');
-}
-
-function isFacing(value: number): value is Facing {
-  return (
-    Number.isInteger(value) &&
-    value >= Facing.North &&
-    value <= Facing.Northwest
-  );
 }
 
 function formatTerrainFeatureLevelSourceDetail(

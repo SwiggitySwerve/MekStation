@@ -156,7 +156,9 @@ it('retains the distinct Battle Armor APDS identity and BV', () => {
     id: 'isbaapds-registry',
     battleValue: 7,
   });
-  expect(getAmsBVWeaponKind('ISBAAPDS')).toBeUndefined();
+  // MegaMek 48fcb2f64 ISBAAPDS.java:54-66 sets F_AMS and F_BA_WEAPON.
+  expect(getAmsBVWeaponKind('ISBAAPDS')).toBe('ams');
+  expect(getAmsBVWeaponKind('ISAPDS')).toBe('apds');
 });
 
 it('caps excessive APDS ammunition at the surviving resolved weapon BV', () => {

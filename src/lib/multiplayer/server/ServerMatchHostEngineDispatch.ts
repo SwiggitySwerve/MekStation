@@ -26,6 +26,21 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
   Move: (session, intent) => {
     const movementType = parseMovementType(intent.movementType);
     const facing = intent.facing as Facing;
+    const hullDownEntryAttempt = parseHullDownEntryAttempt(
+      intent.hullDownEntryAttempt,
+    );
+    if (hullDownEntryAttempt) {
+      session.applyMovement(
+        intent.unitId,
+        { q: intent.to.q, r: intent.to.r },
+        facing,
+        movementType,
+        undefined,
+        undefined,
+        { hullDownEntryAttempt: true },
+      );
+      return;
+    }
     session.applyMovement(
       intent.unitId,
       { q: intent.to.q, r: intent.to.r },
@@ -125,6 +140,14 @@ export function parseMovementType(kind: string): MovementType {
     throw new Error(`Unknown movement type: ${kind}`);
   }
   return movementType;
+}
+
+function parseHullDownEntryAttempt(value: unknown): boolean {
+  if (value === undefined) return false;
+  if (typeof value !== 'boolean') {
+    throw new Error('Invalid hullDownEntryAttempt flag');
+  }
+  return value;
 }
 
 export function drainNewEvents(

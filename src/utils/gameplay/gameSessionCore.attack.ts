@@ -1,11 +1,19 @@
-import type { IGameSession, IGameUnit, IUnitGameState } from '@/types/gameplay';
+import type { IGameSession, IGameUnit } from '@/types/gameplay';
 
 import { GamePhase } from '@/types/gameplay';
 
+import {
+  evaluateAttackDeclaration,
+  getLiveWeaponLegality,
+  indirectTrajectoryBlockedReason,
+} from './attackLegality';
+import { sessionAttackLineOfSight } from './combatProjection.los';
 import { isActivationComplete } from './gameSessionActivation';
 import {
+  appendAttackInvalid,
   invalidateEvadingAttackerAttack,
   invalidateInvalidTargetAttack,
+  invalidateSameHexAttack,
   invalidateSprintingAttackerAttack,
 } from './gameSessionAttackResolutionValidation';
 import {
@@ -17,35 +25,27 @@ import {
   appendIndirectFireEvents,
   createDeclaredAttackEvent,
 } from './gameSessionCore.attackEvents';
-import { buildDeclaredAttackToHit } from './gameSessionCore.attackToHit';
+import {
+  buildDeclaredAttackToHit,
+  normalizeIndirectFireResolution,
+} from './gameSessionCore.attackToHit';
 import { appendEvent } from './gameSessionEvents';
+import { isProtoMechSensorUnit } from './protomech/sensorRestrictions';
+import {
+  bestRangeBracket,
+  getWeaponRangeBracket,
+  weaponRangeProfile,
+} from './range';
+import { recordedSessionGrid } from './sessionTerrain';
+import { isDropShipUnit } from './unitFootprint';
+import { sessionCombatState } from './unitRosterTypes';
+import { weaponAttackDistance } from './weaponAttackDistance';
+import { weaponsAtAttackRange } from './weaponAttackRange';
 
 function assertWeaponAttackPhase(session: IGameSession): void {
   if (session.currentState.phase !== GamePhase.WeaponAttack) {
     throw new Error('Not in weapon attack phase');
   }
-}
-
-function getAttackerUnit(
-  session: IGameSession,
-  attackerId: string,
-): IUnitGameState {
-  const attackerUnit = session.currentState.units[attackerId];
-  if (!attackerUnit) {
-    throw new Error(`Attacker unit ${attackerId} not found`);
-  }
-  return attackerUnit;
-}
-
-function getTargetUnit(
-  session: IGameSession,
-  targetId: string,
-): IUnitGameState {
-  const targetUnit = session.currentState.units[targetId];
-  if (!targetUnit) {
-    throw new Error(`Target unit ${targetId} not found`);
-  }
-  return targetUnit;
 }
 
 function getAttacker(session: IGameSession, attackerId: string): IGameUnit {
@@ -86,16 +86,55 @@ function invalidateAttackDeclaration(
 function getAttackParticipants(
   context: IDeclareAttackContext,
 ): IAttackParticipants | IGameSession {
-  const attackerUnit = getAttackerUnit(context.session, context.attackerId);
+  const { session, attackerId, targetId } = context;
+  const { units } = sessionCombatState(session);
+  const attackerUnit = units[attackerId];
+  if (!attackerUnit) throw new Error(`Attacker unit ${attackerId} not found`);
   if (isActivationComplete(attackerUnit)) return context.session;
   const weaponIds = context.weapons.map((weapon) => weapon.weaponId);
   const invalidSession = invalidateAttackDeclaration(context, weaponIds);
   if (invalidSession) return invalidSession;
 
-  return {
-    attacker: getAttacker(context.session, context.attackerId),
+  const targetUnit = units[targetId];
+  if (!targetUnit) throw new Error(`Target unit ${targetId} not found`);
+  const invalid = evaluateAttackDeclaration({
+    session,
+    attackerId,
+    targetId,
+    weaponIds,
     attackerUnit,
-    targetUnit: getTargetUnit(context.session, context.targetId),
+    targetUnit,
+  });
+  if (invalid) {
+    return appendAttackInvalid(
+      session,
+      attackerId,
+      targetId,
+      invalid.reason,
+      invalid.details,
+      invalid.weaponId,
+    );
+  }
+  // The raw API receives an already selected batch. Refuse it intact if a
+  // mount became unusable after selection, instead of committing part of it.
+  for (const weapon of context.weapons) {
+    const live = getLiveWeaponLegality(weapon, attackerUnit, {
+      roster: context.attackerRoster,
+    });
+    if (!live.legal)
+      return appendAttackInvalid(
+        session,
+        attackerId,
+        targetId,
+        live.reason,
+        live.details,
+        live.weaponId,
+      );
+  }
+  return {
+    attacker: getAttacker(session, attackerId),
+    attackerUnit,
+    targetUnit,
   };
 }
 
@@ -114,8 +153,11 @@ export const declareAttack: DeclareAttack = (...args) => {
     targetTerrainModifier = null,
     selectedAMSWeaponIds,
     selectedAMSWeaponMounts,
+    attackerRoster,
+    grid,
   ] = args;
-  const context: IDeclareAttackContext = {
+  let context: IDeclareAttackContext = {
+    grid,
     session,
     attackerId,
     targetId,
@@ -129,6 +171,7 @@ export const declareAttack: DeclareAttack = (...args) => {
     targetTerrainModifier,
     selectedAMSWeaponIds,
     selectedAMSWeaponMounts,
+    attackerRoster,
   };
 
   assertWeaponAttackPhase(session);
@@ -136,6 +179,91 @@ export const declareAttack: DeclareAttack = (...args) => {
   if ('events' in participantsOrInvalidSession)
     return participantsOrInvalidSession;
 
+  const { attackerUnit, targetUnit } = participantsOrInvalidSession;
+  if (
+    (isProtoMechSensorUnit(attackerUnit) ||
+      isDropShipUnit(attackerUnit) ||
+      isDropShipUnit(targetUnit)) &&
+    weapons.length
+  ) {
+    // Raw callers can supply a volley-wide bracket. Establish the actual
+    // direct distance before any per-mount C3 improvement or sensor check.
+    const position = targetHex ?? targetUnit.position;
+    const distance = weaponAttackDistance(attackerUnit, targetUnit, position);
+    if (distance === 0) {
+      const invalid = invalidateSameHexAttack(
+        session,
+        attackerId,
+        targetId,
+        weapons,
+        attackerRoster,
+      );
+      if (invalid) return invalid;
+    }
+    const indirect = normalizeIndirectFireResolution(
+      indirectFireResolutionInput,
+    );
+    const { weaponsInRange, rangeBlockedReason } = weaponsAtAttackRange(
+      session,
+      attackerUnit,
+      targetId,
+      position,
+      grid,
+      distance,
+      weapons,
+      indirect?.permitted && indirect.isIndirect,
+    );
+    if (!weaponsInRange.length)
+      return appendAttackInvalid(
+        session,
+        attackerId,
+        targetId,
+        'OutOfRange',
+        rangeBlockedReason ?? 'Target is outside the selected weapons’ range',
+        weapons[0].weaponId,
+      );
+    context = {
+      ...context,
+      weapons: weaponsInRange,
+      range: distance,
+      rangeBracket: bestRangeBracket(
+        weaponsInRange.map((weapon) =>
+          getWeaponRangeBracket(distance, weaponRangeProfile(weapon)),
+        ),
+      ),
+    };
+  }
+  // The low-level declaration is also a public entry point. A supplied
+  // trajectory must agree with the live or recorded board before appending.
+  if (context.weapons.some((weapon) => weapon.mode === 'Indirect')) {
+    const board = grid ?? recordedSessionGrid(session);
+    const directLos =
+      board &&
+      sessionAttackLineOfSight(
+        session,
+        board,
+        attackerId,
+        targetId,
+        targetHex ?? targetUnit.position,
+      );
+    for (const weapon of context.weapons) {
+      const details = indirectTrajectoryBlockedReason(
+        attackerUnit,
+        targetUnit,
+        weapon,
+        directLos?.hasLOS,
+      );
+      if (details)
+        return appendAttackInvalid(
+          session,
+          attackerId,
+          targetId,
+          'InvalidTarget',
+          details,
+          weapon.weaponId,
+        );
+    }
+  }
   const toHit = buildDeclaredAttackToHit(context, participantsOrInvalidSession);
   const event = createDeclaredAttackEvent(context, toHit);
   const updatedSession = appendEvent(session, event);

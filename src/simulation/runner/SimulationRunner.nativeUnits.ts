@@ -1,3 +1,4 @@
+/** @spec openspec/specs/simulation-system/spec.md */
 /** Construction and hit transport between the runner and existing family owners. */
 import {
   adaptUnitFromData,
@@ -15,7 +16,6 @@ import {
   GameEventType,
   GamePhase,
   GameSide,
-  Facing,
   MovementType,
   type IGameState,
   type IGameEvent,
@@ -26,16 +26,15 @@ import {
 import { formatUnitReference } from '@/types/unit/UnitIndex';
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { roll2d6 } from '@/utils/gameplay/diceTypes';
-import { tryResolveAerospaceAttackHit } from '@/utils/gameplay/gameSessionAerospaceAttackResolution';
-import { tryResolveVehicleAttackHit } from '@/utils/gameplay/gameSessionVehicleAttackResolution';
 import { applyEvent, createInitialUnitState } from '@/utils/gameplay/gameState';
 import { applyHeatChange } from '@/utils/gameplay/gameState/damageResolution';
+import { resolveNativeAttackHitEvents } from '@/utils/gameplay/nativeAttackHitEvents';
 
 import type { resolveWeaponHit } from './phases/weaponAttackHitResolution';
 import type { IHydratedUnitData } from './UnitHydrationTypes';
 
+import { facingForPositionedUnit } from '../deployment';
 import { createGameEvent } from './phases/utils';
-import { toFiringArc } from './phases/weaponAttackHelpers';
 import { consumeWeaponAmmo } from './phases/weaponAttackHitResolution.helpers';
 import { DEFAULT_GUNNERY, DEFAULT_PILOTING } from './SimulationRunnerConstants';
 export type IRunnerHydratedUnitData = IHydratedUnitData & {
@@ -77,7 +76,7 @@ export function nativeRunnerConstruction(data: IRunnerHydratedUnitData): {
     state: createInitialUnitState(
       unit,
       data.position,
-      data.side === GameSide.Player ? Facing.South : Facing.North,
+      facingForPositionedUnit(data.side),
     ),
   };
 }
@@ -135,21 +134,11 @@ export function tryResolveNativeRunnerHit(
 ): IGameState | null {
   const { currentState, events, weapon, d6Roller } = options;
   const targetState = currentState.units[options.targetId];
-  if (
-    targetState.combatState?.kind !== 'vehicle' &&
-    targetState.combatState?.kind !== 'aero'
-  )
-    return null;
-  const created = events[0].payload as IGameCreatedPayload;
-  const session: IGameSession = {
-    id: options.gameId,
-    config: created.config,
-    units: created.units,
-    events: [...events],
-    currentState,
-    createdAt: events[0].timestamp,
-    updatedAt: events[0].timestamp,
-  };
+  if (!targetState.combatState) return null;
+  const created =
+    events[0]?.type === GameEventType.GameCreated
+      ? (events[0].payload as IGameCreatedPayload)
+      : undefined;
   const weaponData = {
     weaponId: options.weaponId,
     weaponName: weapon.name,
@@ -157,9 +146,14 @@ export function tryResolveNativeRunnerHit(
     heat: weapon.heat,
   };
   const diceRoller = () => roll2d6(d6Roller);
-  const input = {
-    session,
+  const resolved = resolveNativeAttackHitEvents({
+    gameId: options.gameId,
+    history: events,
+    turn: currentState.turn,
+    phase: GamePhase.WeaponAttack,
+    roster: created?.units,
     attackerId: options.unitId,
+    attackerPosition: currentState.units[options.unitId]?.position,
     targetId: options.targetId,
     weaponId: options.weaponId,
     weaponData,
@@ -169,33 +163,29 @@ export function tryResolveNativeRunnerHit(
     attackDirection: options.firingArc,
     diceRoller,
     d6Roller,
-  };
-  const resolved =
-    targetState.combatState.kind === 'aero'
-      ? tryResolveAerospaceAttackHit({
-          ...input,
-          weaponName: weapon.name,
-          turn: currentState.turn,
-          weaponToHitNumber: options.toHitNumber,
-          firingArc: toFiringArc(options.firingArc),
-          arcString: options.firingArc,
-          ammoBinIdForResolved: null,
-          criticalD6Roller: d6Roller,
-          payload: {
-            attackerId: options.unitId,
-            targetId: options.targetId,
-            weapons: [options.weaponId],
-            toHitNumber: options.toHitNumber,
-            modifiers: [],
-          },
-        })
-      : tryResolveVehicleAttackHit(input);
-  if (!resolved)
-    throw new Error('Native hit dispatch declined a supported unit');
+  });
+  if (!resolved) return null;
+  const state = applyNativeRunnerEvents(currentState, events, resolved);
+  return consumeWeaponAmmo({
+    currentState: state,
+    events,
+    gameId: options.gameId,
+    attackerId: options.unitId,
+    weapon,
+    ammoWeaponType: options.ammoWeaponType,
+  });
+}
+
+/** Give the shared events runner identities and apply each through the public fold. */
+export function applyNativeRunnerEvents(
+  currentState: IGameState,
+  events: IGameEvent[],
+  resolved: readonly IGameEvent[],
+): IGameState {
   let state = currentState;
-  for (const event of resolved.events.slice(events.length)) {
+  for (const event of resolved) {
     const transported = createGameEvent({
-      gameId: options.gameId,
+      gameId: event.gameId,
       sequence: events.length,
       type: event.type,
       turn: event.turn,
@@ -206,14 +196,7 @@ export function tryResolveNativeRunnerHit(
     events.push(transported);
     state = applyEvent(state, transported);
   }
-  return consumeWeaponAmmo({
-    currentState: state,
-    events,
-    gameId: options.gameId,
-    attackerId: options.unitId,
-    weapon,
-    ammoWeaponType: options.ammoWeaponType,
-  });
+  return state;
 }
 
 /** Explicit zero-MP setup placement records the runner's actual native formation. */
@@ -225,6 +208,7 @@ export function appendNativeRunnerDeploymentEvents(
   for (const unit of Object.values(state.units)) {
     if (
       unit.combatState?.kind !== 'vehicle' &&
+      unit.combatState?.kind !== 'proto' &&
       unit.combatState?.kind !== 'aero'
     )
       continue;

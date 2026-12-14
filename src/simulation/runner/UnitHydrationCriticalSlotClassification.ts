@@ -5,6 +5,10 @@ import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import type { IWeapon } from '../ai/types';
 import type { IUnitEquipmentEntry } from './UnitHydrationTypes';
 
+import {
+  resolveSingularCriticalSlotWeaponBinding,
+  type ICriticalSlotWeaponBinding,
+} from './criticalSlotWeaponIdentity';
 import { artemisFcsKindFromNormalizedId } from './UnitHydrationArtemis';
 import {
   blueShieldExplosionDamageForCriticalSlot,
@@ -18,7 +22,6 @@ import {
   isRiscLaserPulseModuleCriticalSlot,
   linkedWeaponForArtemisFcs,
   linkedWeaponForRiscLaserPulseModule,
-  weaponForCriticalSlot,
 } from './UnitHydrationCriticalSlotSupport';
 import {
   normalizeCriticalSlotText,
@@ -36,12 +39,23 @@ export interface ICriticalSlotComponentClassification {
   readonly explosionRequiresSecondaryEffects?: boolean;
 }
 
+export interface IClassifyCriticalSlotOptions {
+  /**
+   * Explicit per-slot weapon binding from `bindCriticalSlotWeaponsForLocation`.
+   * - `ICriticalSlotWeaponBinding`: slot matched weapon candidate(s) in location context.
+   * - `null`: location binder already ran and confirmed this slot is not a weapon slot.
+   * - `undefined` (omitted): direct singular classification fallback.
+   */
+  readonly weaponBinding?: ICriticalSlotWeaponBinding | null;
+}
+
 interface ICriticalSlotClassificationContext {
   readonly slotText: string;
   readonly normalized: string;
   readonly sourceLocation: string;
   readonly aiWeapons: readonly IWeapon[];
   readonly equipmentEntries: readonly IUnitEquipmentEntry[];
+  readonly weaponBinding?: ICriticalSlotWeaponBinding | null;
 }
 
 type CriticalSlotClassifier = (
@@ -120,11 +134,35 @@ const CRITICAL_SLOT_CLASSIFIERS: readonly CriticalSlotClassifier[] = [
   classifyAmmo,
 ];
 
+/**
+ * Single-owner predicate for critical slots classified as non-weapon systems,
+ * actuators, special equipment, jump jets, or ammo so location-level weapon
+ * binding never counts them as weapon occurrences or creates orphans.
+ */
+export function isNonWeaponCriticalSlot(slotText: string): boolean {
+  const normalized = normalizeCriticalSlotText(
+    stripCriticalSlotRearMarker(slotText),
+  );
+  return (
+    ACTUATOR_TYPE_BY_SLOT_TEXT[normalized] !== undefined ||
+    SYSTEM_COMPONENT_CLASSIFIERS.some((entry) => entry.matches(normalized)) ||
+    FIXED_EXPLOSIVE_EQUIPMENT_CLASSIFIERS.some((entry) =>
+      entry.matches(normalized),
+    ) ||
+    isBlueShieldParticleFieldDamperCriticalSlot(normalized) ||
+    isRiscLaserPulseModuleCriticalSlot(normalized) ||
+    artemisFcsKindFromNormalizedId(normalized) !== undefined ||
+    normalized.includes('jumpjet') ||
+    normalized.includes('ammo')
+  );
+}
+
 export function classifyCriticalSlotComponent(
   slotText: string,
   sourceLocation: string,
   aiWeapons: readonly IWeapon[],
   equipmentEntries: readonly IUnitEquipmentEntry[] = [],
+  options?: IClassifyCriticalSlotOptions,
 ): ICriticalSlotComponentClassification {
   const context: ICriticalSlotClassificationContext = {
     slotText,
@@ -134,6 +172,9 @@ export function classifyCriticalSlotComponent(
     sourceLocation,
     aiWeapons,
     equipmentEntries,
+    ...(options?.weaponBinding !== undefined
+      ? { weaponBinding: options.weaponBinding }
+      : {}),
   };
 
   for (const classifier of CRITICAL_SLOT_CLASSIFIERS) {
@@ -270,17 +311,12 @@ function equipmentClassificationWithLinkedWeapon(
   };
 }
 
-function classifyWeapon({
-  aiWeapons,
-  equipmentEntries,
-  slotText,
-  sourceLocation,
-}: ICriticalSlotClassificationContext):
-  | ICriticalSlotComponentClassification
-  | undefined {
-  const weapon = weaponForCriticalSlot(slotText, sourceLocation, aiWeapons);
-  if (weapon === undefined) return undefined;
-
+function weaponClassification(
+  slotText: string,
+  sourceLocation: string,
+  weapon: IWeapon,
+  equipmentEntries: readonly IUnitEquipmentEntry[],
+): ICriticalSlotComponentClassification {
   const sourceEquipment = equipmentEntryForCriticalSlotWeapon(
     slotText,
     sourceLocation,
@@ -296,6 +332,45 @@ function classifyWeapon({
     weaponId: weapon.id,
     ...(hotLoadedMetadata ?? {}),
   };
+}
+
+function classifyWeapon({
+  aiWeapons,
+  equipmentEntries,
+  slotText,
+  sourceLocation,
+  weaponBinding,
+}: ICriticalSlotClassificationContext):
+  | ICriticalSlotComponentClassification
+  | undefined {
+  if (weaponBinding !== undefined) {
+    if (weaponBinding === null) return undefined;
+    if (weaponBinding.weapon === undefined) {
+      return weaponBinding.ambiguous ? { componentType: 'weapon' } : undefined;
+    }
+    return weaponClassification(
+      slotText,
+      sourceLocation,
+      weaponBinding.weapon,
+      equipmentEntries,
+    );
+  }
+
+  const resolution = resolveSingularCriticalSlotWeaponBinding(
+    slotText,
+    sourceLocation,
+    aiWeapons,
+  );
+  if (resolution === undefined) return undefined;
+  if (resolution.weapon === undefined) {
+    return resolution.ambiguous ? { componentType: 'weapon' } : undefined;
+  }
+  return weaponClassification(
+    slotText,
+    sourceLocation,
+    resolution.weapon,
+    equipmentEntries,
+  );
 }
 
 function classifyEquipmentExplosion({

@@ -9,6 +9,7 @@
  * Red on the baseline before U35d: the constant was false and only the
  * deleted e2e fixture arm could open the create's genesis, so the marker
  * read not_found with no event and no branch row.
+ * @spec openspec/specs/campaign-authority/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -25,6 +26,7 @@ import { campaignPackSchema } from '@/lib/scenarioPacks/packSchemas';
 import { stampPackIds } from '@/lib/scenarioPacks/packStamping';
 import idHandler from '@/pages/api/campaigns/[id]';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
+import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -127,6 +129,35 @@ describe('campaign PUT genesis', () => {
     expect(stored.marker.importedBaseline).toBeNull();
     expect(campaignEventTypes(id)).toEqual(['CampaignSnapshotPublished']);
     expect(effectiveCampaignBranchRows(id)).toBe(1);
+  });
+
+  it('replaces a caller-supplied choice with the pinned v1 default in both the initial record and its journal genesis', async () => {
+    const id = 'untrusted-genesis';
+    const envelope = disjointEnvelope(id);
+    const houseRules = {
+      baseId: 'mekstation',
+      baseVersion: 1,
+      revision: 1,
+      overrides: { rangedPenaltyPerWound: 0 },
+    };
+    const put = await callId('PUT', id, {
+      baseVersion: 0,
+      envelope: { ...envelope, body: { ...envelope.body, houseRules } },
+    });
+    const pinned = { ...houseRules, overrides: {} };
+    expect(put.res._getStatusCode()).toBe(200);
+    expect(put.res._getJSONData().body.houseRules).toEqual(pinned);
+    const stored = readCampaign(id);
+    if (stored.kind !== 'ok') throw new Error(stored.kind);
+    expect(stored.record.body.houseRules).toEqual(pinned);
+    const rows = getSQLiteService()
+      .getDatabase()
+      .prepare(`
+      SELECT event_version, json_type(payload_json,'$.campaignEvent.payload.state.houseRules') AS rules
+      FROM event_journal_events WHERE stream_type='campaign' AND stream_id=?
+    `)
+      .all(id);
+    expect(rows).toEqual([{ event_version: 2, rules: 'object' }]);
   });
 
   it.each(['maintenance-repairbay', 'economy-midcampaign'])(

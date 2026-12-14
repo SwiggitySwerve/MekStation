@@ -23,7 +23,6 @@ import {
   GameEventType,
   GamePhase,
   GameSide,
-  GameStatus,
   LockState,
   MovementType,
   PSRTrigger,
@@ -42,6 +41,7 @@ import {
   advancePhase,
   appendEvent,
   createGameSession,
+  isOwnedGameSession,
   resolvePendingPSRs,
   rollInitiative,
   startGame,
@@ -547,14 +547,10 @@ describe('interactive terrain PSRs on the AI, engine and P2P paths', () => {
       },
     );
     session = startGame(session, GameSide.Player);
-    session = {
-      ...session,
-      currentState: {
-        ...session.currentState,
-        phase: GamePhase.Movement,
-        status: GameStatus.Active,
-      },
-    };
+    session = rollInitiative(session, GameSide.Player, () => 6);
+    session = advancePhase(session);
+    expect(isOwnedGameSession(session)).toBe(true);
+    expect(session.currentState.phase).toBe(GamePhase.Movement);
     const guest = session.currentState.units['guest-0'];
     const to = { q: guest.position.q, r: guest.position.r + 1 };
     const grid = makeGrid({ [`${to.q},${to.r}`]: WATER_1 });

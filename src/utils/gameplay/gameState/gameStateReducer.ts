@@ -1,3 +1,4 @@
+/** @spec openspec/specs/game-session-management/spec.md */
 import {
   GameSide,
   GameStatus,
@@ -7,6 +8,7 @@ import {
   type IUnitGameState,
   LockState,
 } from '@/types/gameplay';
+import { HISTORICAL_RANGED_RULES } from '@/types/gameplay/HouseRules';
 import { evaluateObjectiveOutcome } from '@/utils/gameplay/objectives/objectiveEngine';
 import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
@@ -41,8 +43,17 @@ export function deriveState(
 export function deriveFoldedState(
   gameId: string,
   events: readonly IGameEvent[],
+  continuationRules?: IGameState['rangedRules'],
 ): IGameState {
-  const state = deriveState(gameId, events);
+  const folded = deriveState(gameId, events);
+  // Archive provenance can supply historical behavior without writing
+  // those inferred values into the opening or changing recorded results.
+  // Only the in-process reference survives a refold. Serialized lookalikes
+  // need fresh source verification at the continuation boundary.
+  const state =
+    continuationRules === HISTORICAL_RANGED_RULES && !folded.rangedRules
+      ? { ...folded, rangedRules: continuationRules }
+      : folded;
   stampFoldRevision(state, events);
   return state;
 }

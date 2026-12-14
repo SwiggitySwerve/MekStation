@@ -8,11 +8,17 @@
  * from the post-battle review screen.
  *
  * @tags @campaign @encounter @combat @smoke
+ * @spec openspec/specs/encounter-system/spec.md
+ * @spec openspec/specs/simulation-system/spec.md
+ * @spec openspec/specs/replay-library/spec.md
  */
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { createMinimalCampaign } from './fixtures/campaign';
+import {
+  createMinimalCampaign,
+  saveCampaignInContext,
+} from './fixtures/campaign';
 import {
   createEncounterWithForces,
   type ScenarioTemplateType,
@@ -161,12 +167,14 @@ async function createAssignedLance({
   page,
   forceName,
   pilotName,
+  campaignId,
   unitId = PLAYER_UNIT_ID,
   unitIds,
 }: {
   readonly page: Page;
   readonly forceName: string;
   readonly pilotName: string;
+  readonly campaignId?: string;
   readonly unitId?: string;
   readonly unitIds?: readonly string[];
 }): Promise<string> {
@@ -183,14 +191,136 @@ async function createAssignedLance({
   for (let index = 0; index < selectedUnitIds.length; index += 1) {
     const selectedUnitId = selectedUnitIds[index]!;
     const pilotId = await createRegularPilot(page, `${pilotName} ${index + 1}`);
-    expect(pilotId).toBeTruthy();
+    if (!pilotId) throw new Error('Failed to create campaign pilot');
 
-    await expect(
-      assignPilotAndUnit(page, assignmentIds[index]!, pilotId!, selectedUnitId),
-    ).resolves.toBe(true);
+    const slotId = assignmentIds[index]!;
+    if (campaignId) {
+      await assignCampaignUnit(page, {
+        campaignId,
+        slotId,
+        pilotId,
+        pilotName: `${pilotName} ${index + 1}`,
+        unitId: selectedUnitId,
+      });
+    } else {
+      await expect(
+        assignPilotAndUnit(page, slotId, pilotId, selectedUnitId),
+      ).resolves.toBe(true);
+    }
   }
 
   return forceId!;
+}
+
+/** Mirror the roster and force link written by campaign mission materialization. */
+async function assignCampaignUnit(
+  page: Page,
+  assignment: {
+    readonly campaignId: string;
+    readonly slotId: string;
+    readonly pilotId: string;
+    readonly pilotName: string;
+    readonly unitId: string;
+  },
+) {
+  await page.evaluate(
+    async ({ campaignId, slotId, pilotId, pilotName, unitId }) => {
+      const { campaignRoster } = (
+        window as unknown as {
+          __ZUSTAND_STORES__: {
+            campaignRoster: {
+              getState: () => {
+                campaignId: string | null;
+                initRoster: (id: string) => void;
+                addUnit: (unit: Record<string, unknown>) => void;
+                addPilot: (pilot: Record<string, unknown>) => void;
+              };
+            };
+          };
+        }
+      ).__ZUSTAND_STORES__;
+      const roster = campaignRoster.getState();
+      if (roster.campaignId !== campaignId) roster.initRoster(campaignId);
+      const rosterUnitId = `instance-${slotId}`;
+      roster.addUnit({
+        unitId: rosterUnitId,
+        unitRef: unitId,
+        unitSource: 'canonical',
+        unitName: unitId,
+        chassisVariant: unitId,
+        pilotId,
+        readiness: 'Ready',
+      });
+      roster.addPilot({
+        pilotId,
+        pilotName,
+        status: 'active',
+        wounds: 0,
+        recoveryTime: 0,
+        xp: 0,
+        campaignXpEarned: 0,
+        campaignKills: 0,
+        campaignMissions: 0,
+        primaryRole: 'Pilot',
+        rankIndex: 0,
+        hireDate: new Date(),
+        assignedUnitId: rosterUnitId,
+      });
+      const response = await fetch(
+        `/api/forces/assignments/${encodeURIComponent(slotId)}`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pilotId, unitId, campaignId, rosterUnitId }),
+        },
+      );
+      if (!response.ok || !(await response.json()).success) {
+        throw new Error(
+          `Could not link the roster assignment (${response.status})`,
+        );
+      }
+    },
+    assignment,
+  );
+}
+
+async function checkRecordedOpening(page: Page, campaignId: string) {
+  const opening = await page.evaluate(() => {
+    const { gameplay } = (
+      window as unknown as {
+        __ZUSTAND_STORES__: {
+          gameplay: {
+            getState: () => {
+              session: {
+                id: string;
+                config: { seed?: number };
+                events: readonly { gameId: string; payload: unknown }[];
+              };
+            };
+          };
+        };
+      }
+    ).__ZUSTAND_STORES__;
+    const { id, config, events } = gameplay.getState().session;
+    return { id, seed: config.seed, first: events[0] };
+  });
+  expect(Number.isSafeInteger(opening.seed)).toBe(true);
+  expect(opening.first).toMatchObject({
+    gameId: opening.id,
+    payload: {
+      replayFidelityVersion: 3,
+      config: {
+        campaignId,
+        seed: opening.seed,
+        houseRules: {
+          baseId: 'mekstation',
+          baseVersion: 1,
+          sourceRevision: 1,
+          values: { rangedPenaltyPerWound: 1, hullDownCover: 'replace' },
+        },
+      },
+    },
+  });
 }
 
 async function createCampaignEncounter(
@@ -204,10 +334,12 @@ async function createCampaignEncounter(
     .replace(/[^a-z0-9]+/g, '-')}`;
   const playerForceId = await createAssignedLance({
     page,
+    campaignId,
     forceName: `${label} Player Lance`,
     pilotName: `${label} Player Pilot`,
     unitIds: options.playerUnitIds ?? [PLAYER_UNIT_ID],
   });
+  await saveCampaignInContext(page);
   const opponentForceId = await createAssignedLance({
     page,
     forceName: `${label} Opponent Lance`,
@@ -619,6 +751,98 @@ async function resolveInteractiveBattleByWeaponAttack(
 
 test.describe('encounter-combat campaign continuity', () => {
   test(
+    'Quick Resolve keeps the campaign and mission without launching a battle',
+    { tag: ['@campaign', '@encounter', '@combat'] },
+    async ({ page }) => {
+      await page.goto('/gameplay');
+      await waitForE2EStores(page);
+      const { campaignId, missionId, encounterId, encounterName } =
+        await createCampaignEncounter(page, 'Continuity Forecast', {
+          template: 'duel',
+        });
+      const path = `/gameplay/encounters/${encounterId}`;
+      const api = `/api/encounters/${encounterId}`;
+      const sessionWrites: string[] = [];
+      page.on('request', (request) => {
+        if (
+          new URL(request.url()).pathname === api + '/session' &&
+          request.method() !== 'GET'
+        )
+          sessionWrites.push(request.method());
+      });
+      const reviewed = () =>
+        page.waitForResponse(
+          (response) => {
+            const url = new URL(response.url());
+            return (
+              url.pathname === api + '/battle-rules' &&
+              url.searchParams.get('campaignId') === campaignId &&
+              response.ok()
+            );
+          },
+          { timeout: 30000 },
+        );
+      const [preview] = await Promise.all([
+        reviewed(),
+        page.goto(path + '?' + new URLSearchParams({ campaignId, missionId })),
+      ]);
+      expect(await preview.json()).toMatchObject({
+        campaignId,
+        encounterId,
+        selection: { revision: 1 },
+      });
+      const prepare = page.getByTestId('quick-resolve-btn');
+      await expect(prepare).toBeEnabled({ timeout: 20000 });
+      const before = await getContinuityProof(page);
+      await prepare.click();
+      await page.getByTestId('quick-resolve-runs-25').click({ timeout: 20000 });
+      await page.getByTestId('quick-resolve-run-btn').click();
+      const summary = page.getByTestId('quick-resolve-summary');
+      await expect(summary).toContainText('Quick Resolve: 25 runs', {
+        timeout: 90000,
+      });
+      await expect(
+        page.getByTestId('toast-container').getByText(/Batch complete/),
+      ).toHaveCount(1);
+      const full = summary.getByTestId('quick-resolve-view-full-link');
+      const [next] = await Promise.all([reviewed(), full.click()]);
+      expect(await next.json()).toEqual(await preview.json());
+      await page.waitForURL(
+        (url) =>
+          url.pathname === path + '/sim' &&
+          url.searchParams.get('campaignId') === campaignId &&
+          url.searchParams.get('missionId') === missionId,
+      );
+      await expect(page.getByTestId('quick-sim-start-btn')).toBeEnabled({
+        timeout: 20000,
+      });
+      const returnToEncounter = async () => {
+        const back = page
+          .getByRole('navigation', { name: 'Breadcrumb' })
+          .getByRole('link', { name: encounterName, exact: true });
+        await Promise.all([
+          page.waitForURL(
+            (url) =>
+              url.pathname === path &&
+              url.searchParams.get('campaignId') === campaignId &&
+              url.searchParams.get('missionId') === missionId,
+          ),
+          back.click(),
+        ]);
+        await expect(prepare).toBeEnabled({ timeout: 20000 });
+      };
+      await returnToEncounter();
+      await page.getByTestId('launch-encounter-btn').click();
+      await expect(page.getByTestId('mode-selection')).toBeVisible({
+        timeout: 20000,
+      });
+      await returnToEncounter();
+      expect(await getContinuityProof(page)).toEqual(before);
+      expect(sessionWrites).toEqual([]);
+    },
+  );
+
+  test(
     'auto-resolved pre-battle launch queues and applies a campaign outcome',
     { tag: ['@campaign', '@encounter', '@combat', '@smoke'] },
     async ({ page }) => {
@@ -653,6 +877,9 @@ test.describe('encounter-combat campaign continuity', () => {
         timeout: 20_000,
       });
       await expect(page.getByTestId('mode-selection')).toBeVisible();
+      await expect(page.getByTestId('battle-rules-summary')).toContainText(
+        'Using defaults',
+      );
       await expect(page.getByTestId('auto-resolve-btn')).toBeEnabled();
 
       await page.getByTestId('auto-resolve-btn').click();
@@ -668,6 +895,7 @@ test.describe('encounter-combat campaign continuity', () => {
       });
       await expect(page.getByTestId('return-to-campaign-btn')).toBeVisible();
 
+      await checkRecordedOpening(page, campaignId);
       const queued = await getContinuityProof(page);
       expect(queued.sessionId).toBeTruthy();
       expect(queued.config).toMatchObject({
@@ -735,6 +963,9 @@ test.describe('encounter-combat campaign continuity', () => {
       });
       await expect(page.getByTestId('play-manually-btn')).toBeEnabled();
 
+      await expect(page.getByTestId('battle-rules-summary')).toContainText(
+        'Using defaults',
+      );
       await page.getByTestId('play-manually-btn').click();
       await page.waitForURL(
         new RegExp(
@@ -749,6 +980,7 @@ test.describe('encounter-combat campaign continuity', () => {
         timeout: 20_000,
       });
 
+      await checkRecordedOpening(page, campaignId);
       const launched = await getContinuityProof(page);
       expect(launched.sessionId).toBeTruthy();
       expect(launched.config).toMatchObject({
@@ -900,6 +1132,9 @@ test.describe('encounter-combat campaign continuity', () => {
       await expect(page.getByTestId('optional-rule-tacops_los1')).toBeChecked();
 
       await expect(page.getByTestId('play-manually-btn')).toBeEnabled();
+      await expect(page.getByTestId('battle-rules-summary')).toContainText(
+        'Using defaults',
+      );
       await page.getByTestId('play-manually-btn').click();
       await page.waitForURL(
         new RegExp(
@@ -914,6 +1149,7 @@ test.describe('encounter-combat campaign continuity', () => {
         timeout: 20_000,
       });
 
+      await checkRecordedOpening(page, campaignId);
       const launched = await getContinuityProof(page);
       expect(launched.sessionId).toBeTruthy();
       expect(launched.config).toMatchObject({
@@ -1025,6 +1261,9 @@ test.describe('encounter-combat campaign continuity', () => {
       });
 
       await expect(page.getByTestId('play-manually-btn')).toBeEnabled();
+      await expect(page.getByTestId('battle-rules-summary')).toContainText(
+        'Using defaults',
+      );
       await page.getByTestId('play-manually-btn').click();
       await page.waitForURL(
         new RegExp(
@@ -1039,6 +1278,7 @@ test.describe('encounter-combat campaign continuity', () => {
         timeout: 20_000,
       });
 
+      await checkRecordedOpening(page, campaignId);
       const launched = await getLaunchedRosterProof(page);
       expect(launched.config).toMatchObject({
         campaignId,
@@ -1151,6 +1391,9 @@ test.describe('encounter-combat campaign continuity', () => {
       ).toBeVisible({
         timeout: 20_000,
       });
+      await expect(page.getByTestId('battle-rules-summary')).toContainText(
+        'Using defaults',
+      );
       await page.getByTestId('play-manually-btn').click();
       await page.waitForURL(
         new RegExp(
@@ -1162,6 +1405,7 @@ test.describe('encounter-combat campaign continuity', () => {
         timeout: 20_000,
       });
 
+      await checkRecordedOpening(page, campaignId);
       const proof = await resolveInteractiveBattleByWeaponAttack(page);
       expect(proof.sessionId).toBeTruthy();
       expect(proof.phaseBefore).toBe('weapon_attack');

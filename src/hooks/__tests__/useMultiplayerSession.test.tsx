@@ -1,3 +1,4 @@
+/** @spec openspec/specs/multiplayer-sync/spec.md */
 import { act, renderHook, waitFor } from '@testing-library/react';
 
 import type { IClientWebSocket } from '@/lib/multiplayer/client';
@@ -88,11 +89,11 @@ function mountLifecycleSession() {
 }
 
 describe('useMultiplayerSession terminal lifecycle', () => {
-  it('advertises reader 2 and terminates on the server reload-required error', () => {
+  it('advertises reader 3 and terminates on the server reload-required error', () => {
     const { result, sockets, unmount } = mountLifecycleSession();
     expect(JSON.parse(sockets[0].sent[0])).toHaveProperty(
       'replayFidelityReaderMaxVersion',
-      2,
+      3,
     );
     act(() =>
       sockets[0].emit({
@@ -115,7 +116,7 @@ describe('useMultiplayerSession terminal lifecycle', () => {
     const { result, sockets, unmount } = mountLifecycleSession();
     const events = buildEventLog().events.map((event, index) =>
       index === 0
-        ? { ...event, payload: { ...event.payload, replayFidelityVersion: 3 } }
+        ? { ...event, payload: { ...event.payload, replayFidelityVersion: 4 } }
         : event,
     );
     act(() => emitReplay(sockets[0], events));

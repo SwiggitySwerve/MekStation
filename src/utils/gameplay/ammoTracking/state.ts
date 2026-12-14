@@ -217,3 +217,24 @@ export function selectRandomAmmoBin(
   const index = (roll - 1) % nonEmptyBins.length;
   return nonEmptyBins[index].binId;
 }
+
+/**
+ * Bins feeding a weapon, matched by the canonical normalization. The
+ * weapon's catalog id is tried first (exact family ids like `ac-20`),
+ * then its display name (`AC/20`) — engine ids can carry mount suffixes
+ * the id-normalization keeps, so the name is the reliable fallback.
+ */
+export function binsFeedingWeapon(
+  ammoState: Readonly<Record<string, IAmmoSlotState>>,
+  weapon: { readonly id: string; readonly name: string },
+): readonly IAmmoSlotState[] {
+  const bins = Object.values(ammoState);
+  const byKey = (key: string): readonly IAmmoSlotState[] => {
+    const requested = normalizeAmmoWeaponType(key);
+    return bins.filter(
+      (bin) => normalizeAmmoWeaponType(bin.weaponType) === requested,
+    );
+  };
+  const byId = byKey(weapon.id);
+  return byId.length > 0 ? byId : byKey(weapon.name);
+}

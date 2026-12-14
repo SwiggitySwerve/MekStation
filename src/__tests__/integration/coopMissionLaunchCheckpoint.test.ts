@@ -1,11 +1,13 @@
-/** Real authenticated routes, journal checkpoint and cold SQLite reads for K15. */
+/**
+ * Real authenticated routes, journal checkpoint and cold SQLite reads for K15.
+ * @spec openspec/specs/encounter-system/spec.md
+ */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import Database from 'better-sqlite3';
 import { createMocks } from 'node-mocks-http';
 import path from 'node:path';
 
-import type { ICampaignEncounterLauncherService } from '@/lib/campaign/encounter/launchCampaignEncounter';
 import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
@@ -19,17 +21,26 @@ import { getCoopRuntimeSessionByMatch } from '@/lib/campaign/coop/coopRuntimeSes
 import { resolveMissingUnitMaxStates } from '@/lib/campaign/maxState/unitMaxStateResolver';
 import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import {
+  MissionReplySchema,
   openRouteFixture,
   post,
 } from '@/lib/multiplayer/server/__tests__/coopMissionCreate.harness';
 import { launchMissionFromPage } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
 import campaignHandler from '@/pages/api/campaigns/[id]';
+import assignedDesignHandler from '@/pages/api/campaigns/[id]/assigned-design';
 import createEncounterHandler from '@/pages/api/encounters';
 import encounterHandler from '@/pages/api/encounters/[id]';
-import launchEncounterHandler from '@/pages/api/encounters/[id]/launch';
+import hostedLinkHandler from '@/pages/api/encounters/[id]/hosted-link';
 import playerForceHandler from '@/pages/api/encounters/[id]/player-force';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
-import { EncounterRepository } from '@/services/encounter/EncounterRepository';
+import {
+  getEncounterRepository,
+  resetEncounterRepository,
+} from '@/services/encounter/EncounterRepository';
+import {
+  getEncounterService,
+  resetEncounterService,
+} from '@/services/encounter/EncounterService';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
@@ -41,13 +52,6 @@ import {
   createHostCoopSession,
 } from '@/types/campaign/CoopSession';
 
-let mockEncounterService: ICampaignEncounterLauncherService;
-jest.mock('@/services/encounter/EncounterService', () => ({
-  ...jest.requireActual<typeof import('@/services/encounter/EncounterService')>(
-    '@/services/encounter/EncounterService',
-  ),
-  getEncounterService: () => mockEncounterService,
-}));
 jest.mock('@/lib/campaign/coop/coopRuntimeSession', () => ({
   ...jest.requireActual<
     typeof import('@/lib/campaign/coop/coopRuntimeSession')
@@ -83,35 +87,18 @@ describe('K15 durable mission launch checkpoint', () => {
       const catalogFetch = globalThis.fetch;
       resetCampaignStore();
       useCampaignPersistenceStore.getState().reset();
-      const repository = new EncounterRepository();
-      let linkAttempt = 0;
+      resetEncounterService();
+      resetEncounterRepository();
+      const repository = getEncounterRepository();
+      // The fixture's forces belong to the campaign. There is no vault force
+      // in this database. Keep the original force-selection seam only.
+      jest
+        .spyOn(getEncounterService(), 'setPlayerForce')
+        .mockImplementation((id) => ({ success: true, id }));
+      const linked = jest.fn(hostedLinkHandler);
+      const ordinaryLaunch = jest.fn();
+      const acceptedMatches = new Set<string>();
       let localResponseLost = false;
-      const launched = jest.fn(async (id: string) => {
-        const result = repository.linkGameSession(
-          id,
-          `session:${id}:${++linkAttempt}`,
-        );
-        if (
-          fault === 'lost local response after guarded link' &&
-          result.success &&
-          !localResponseLost
-        ) {
-          localResponseLost = true;
-          return {
-            success: false,
-            error:
-              'Local launch response lost after its guarded session link committed',
-          };
-        }
-        return result;
-      });
-      mockEncounterService = {
-        createEncounter: repository.createEncounter,
-        updateEncounter: repository.updateEncounter,
-        setPlayerForce: (id) => ({ success: true, id }),
-        launchEncounter: launched,
-        getEncounter: repository.getEncounterById,
-      };
       const id = fixture.entry.campaignId;
       const missionId = 'mission-1';
       const store = useCampaignStore();
@@ -149,13 +136,17 @@ describe('K15 durable mission launch checkpoint', () => {
         handler:
           | typeof encounterHandler
           | typeof createEncounterHandler
-          | typeof launchEncounterHandler
+          | typeof hostedLinkHandler
           | typeof playerForceHandler,
         init?: RequestInit,
         encounterId?: string,
       ) {
         const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
           query: encounterId === undefined ? {} : { id: encounterId },
+          headers: {
+            host: '127.0.0.1:3639',
+            ...Object.fromEntries(new Headers(init?.headers).entries()),
+          },
         });
         req.method = init?.method ?? 'GET';
         req.body = init?.body ? JSON.parse(String(init.body)) : {};
@@ -174,6 +165,11 @@ describe('K15 durable mission launch checkpoint', () => {
             JSON.parse(String(init?.body)),
             fixture.host,
           );
+          if (response.status === 201 || response.status === 200) {
+            acceptedMatches.add(
+              MissionReplySchema.parse(response.body).missionMatchId,
+            );
+          }
           if (fault === 'lost remote response' && !lost) {
             expect(response.status).toBe(201);
             lost = true;
@@ -198,13 +194,32 @@ describe('K15 durable mission launch checkpoint', () => {
           const [encodedId, operation] = url
             .slice('/api/encounters/'.length)
             .split('/');
-          const handler =
-            operation === 'launch'
-              ? launchEncounterHandler
-              : operation === 'player-force'
-                ? playerForceHandler
-                : encounterHandler;
-          return encounterRequest(handler, init, decodeURIComponent(encodedId));
+          const encounterId = decodeURIComponent(encodedId);
+          if (operation === 'launch') {
+            ordinaryLaunch();
+            throw new Error('A co-op mission must use the hosted link');
+          }
+          if (operation === 'hosted-link') {
+            const response = await encounterRequest(linked, init, encounterId);
+            if (
+              fault === 'lost local response after guarded link' &&
+              response.ok &&
+              !localResponseLost
+            ) {
+              localResponseLost = true;
+              throw new Error(
+                'Local launch response lost after the hosted link committed',
+              );
+            }
+            return response;
+          }
+          return encounterRequest(
+            operation === 'player-force'
+              ? playerForceHandler
+              : encounterHandler,
+            init,
+            encounterId,
+          );
         }
         if (url === `/api/campaigns/${id}`) {
           if (init?.method === 'PUT') {
@@ -226,6 +241,22 @@ describe('K15 durable mission launch checkpoint', () => {
             return campaignRequest('PUT', JSON.parse(String(init.body)));
           }
           return campaignRequest('GET');
+        }
+        // A stored roster's repair limits come from its assigned copies.
+        const assigned = `/api/campaigns/${encodeURIComponent(id)}/assigned-design?`;
+        if (url.startsWith(assigned)) {
+          const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+            method: 'GET',
+            query: {
+              ...Object.fromEntries(
+                new URLSearchParams(url.slice(assigned.length)),
+              ),
+              id,
+            },
+            headers: init?.headers as Record<string, string>,
+          });
+          await assignedDesignHandler(req, res);
+          return json(res.statusCode, res._getJSONData());
         }
         return catalogFetch(input, init);
       });
@@ -296,7 +327,8 @@ describe('K15 durable mission launch checkpoint', () => {
           await launchMissionFromPage(input);
         }
         expect(input.router.push).toHaveBeenCalledTimes(1);
-        expect(launched).toHaveBeenCalledTimes(1);
+        expect(linked).toHaveBeenCalledTimes(1);
+        expect(ordinaryLaunch).not.toHaveBeenCalled();
         expect(remoteBodies).toHaveLength(
           fault === 'lost remote response' ? 2 : 1,
         );
@@ -304,9 +336,11 @@ describe('K15 durable mission launch checkpoint', () => {
           expect(remoteBodies[1]).toBe(remoteBodies[0]);
         const encounters = repository.getAllEncounters();
         expect(encounters).toHaveLength(1);
-        expect(encounters[0].gameSessionId).toBe(
-          `session:${encounters[0].id}:1`,
+        expect(localResponseLost).toBe(
+          fault === 'lost local response after guarded link',
         );
+        expect(acceptedMatches.size).toBe(1);
+        expect(encounters[0].gameSessionId).toBe([...acceptedMatches][0]);
         expect(input.setLaunchError.mock.calls.flat().join(' ')).not.toContain(
           'Cannot reassign encounter session',
         );
@@ -343,7 +377,8 @@ describe('K15 durable mission launch checkpoint', () => {
         expect(
           repository.getEncounterById(encounters[0].id)?.gameSessionId,
         ).toBe(encounters[0].gameSessionId);
-        expect(launched).toHaveBeenCalledTimes(1);
+        expect(linked).toHaveBeenCalledTimes(1);
+        expect(ordinaryLaunch).not.toHaveBeenCalled();
         expect(remoteBodies).toHaveLength(
           fault === 'lost remote response' ? 2 : 1,
         );
@@ -363,12 +398,16 @@ describe('K15 durable mission launch checkpoint', () => {
           expect.stringContaining(encounters[0].id),
         );
         expect(checkpointBodies).toHaveLength(guestWrites);
-        expect(launched).toHaveBeenCalledTimes(1);
+        expect(linked).toHaveBeenCalledTimes(1);
+        expect(ordinaryLaunch).not.toHaveBeenCalled();
       } finally {
         globalThis.fetch = catalogFetch;
         resetCampaignStore();
         useCampaignRosterStore.getState().reset();
         useCampaignPersistenceStore.getState().reset();
+        jest.restoreAllMocks();
+        resetEncounterService();
+        resetEncounterRepository();
         await fixture.close();
       }
     },

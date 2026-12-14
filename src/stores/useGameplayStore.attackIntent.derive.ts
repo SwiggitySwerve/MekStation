@@ -25,66 +25,127 @@ import type {
   Facing,
   IAttackIntentState,
   ICombatWeaponRangeOption,
+  IGameUnit,
   IHexCoordinate,
   IHexGrid,
   ISecondaryTarget,
+  IUnitGameState,
   IWeaponStatus,
+  TokenUnitType,
 } from '@/types/gameplay';
+import type { TorsoTwistDirection } from '@/utils/gameplay/firingArc';
 
 import { FiringArc } from '@/types/gameplay';
-import { deriveCombatWeaponRangeOptions } from '@/utils/gameplay/combatProjection.weaponOptions';
-import { weaponImpactForStatus } from '@/utils/gameplay/combatProjection.weaponOptions';
+import { secondaryTargetForPosition } from '@/utils/gameplay/attackTargets';
+import {
+  deriveCombatWeaponRangeOptions,
+  weaponImpactForStatus,
+} from '@/utils/gameplay/combatProjection.weaponOptions';
 import { determineArc } from '@/utils/gameplay/firingArcs';
 import { hexDistance } from '@/utils/gameplay/hexMath';
+import {
+  weaponAttackGeometry,
+  type IWeaponRangeEndpoint,
+} from '@/utils/gameplay/weaponAttackDistance';
+export {
+  SAME_HEX_ATTACK_DETAILS,
+  ZERO_RANGE_ATTACK_DETAILS,
+} from '@/utils/gameplay/weaponAttackDistance';
+import {
+  attackerArcContextFromUnitState,
+  resolveAttackerTorsoFacing,
+  type IAttackerArcContext,
+} from '@/utils/gameplay/weaponMountFiringArc';
 
 import { selectPrimaryTargetId } from './useGameplayStore.attackIntent';
 
-/** Attacker geometry the derivations need — position + base facing. */
+/** Attacker geometry the derivations need — position + base facing (+ optional twist/posture/type metadata). */
 export interface IIntentAttackerGeometry {
   readonly position: IHexCoordinate;
   readonly facing: Facing;
+  readonly secondaryFacing?: Facing;
+  readonly torsoTwist?: TorsoTwistDirection;
+  readonly prone?: boolean;
+  readonly unitType?: string | null;
+  readonly tokenUnitType?: TokenUnitType | null;
+  readonly combatStateKind?: string | null;
+}
+
+function intentAttackerArcContext(
+  attacker: IIntentAttackerGeometry,
+  composedTwist: Facing | null,
+): IAttackerArcContext {
+  return {
+    unitId: '_composer-attacker',
+    position: attacker.position,
+    facing: attacker.facing,
+    secondaryFacing: attacker.secondaryFacing,
+    torsoTwist: attacker.torsoTwist,
+    composedTwist,
+    prone: attacker.prone === true,
+    unitType: attacker.unitType,
+    tokenUnitType: attacker.tokenUnitType,
+    combatStateKind: attacker.combatStateKind,
+  };
 }
 
 /**
- * The facing arc math should use while composing: the composed twist when
- * one is set, the unit's base facing otherwise (D7). Because the twist is
- * an ABSOLUTE secondary facing (the same value `torsoTwist` declares),
- * clearing it restores prior gating exactly by construction.
+ * The torso/secondary facing arc math should use while composing: the
+ * composed twist when one is set, the unit's committed torso facing or base
+ * facing otherwise (D7), clamped to base facing when prone or non-Mech.
  */
 export function effectiveAttackerFacing(
   facing: Facing,
   composedTwist: Facing | null,
+  options?: Pick<
+    IIntentAttackerGeometry,
+    | 'secondaryFacing'
+    | 'torsoTwist'
+    | 'prone'
+    | 'unitType'
+    | 'tokenUnitType'
+    | 'combatStateKind'
+  >,
 ): Facing {
-  return composedTwist ?? facing;
+  return resolveAttackerTorsoFacing({
+    facing,
+    composedTwist,
+    secondaryFacing: options?.secondaryFacing,
+    torsoTwist: options?.torsoTwist,
+    prone: options?.prone,
+    unitType: options?.unitType,
+    tokenUnitType: options?.tokenUnitType,
+    combatStateKind: options?.combatStateKind,
+  });
 }
 
 /**
- * Which arc the target sits in relative to the attacker under the composed
- * twist — the input `weaponCanCoverTargetArc` gates palette rows on.
+ * Which arc the target sits in relative to the attacker's effective torso
+ * facing under the composed twist.
  */
 export function deriveTargetArcUnderIntent(
   attacker: IIntentAttackerGeometry,
   composedTwist: Facing | null,
   targetPosition: IHexCoordinate,
 ): FiringArc {
+  const context = intentAttackerArcContext(attacker, composedTwist);
   return determineArc(
     {
       unitId: '_composer-attacker',
       coord: attacker.position,
-      facing: effectiveAttackerFacing(attacker.facing, composedTwist),
-      prone: false,
+      facing: resolveAttackerTorsoFacing(context),
+      prone: attacker.prone === true,
     },
     targetPosition,
   ).arc;
 }
 
 /**
- * Per-weapon legality rows for one candidate target, twist-aware (D7):
+ * Per-weapon legality rows for one candidate target, mount- and twist-aware (D7):
  * range / arc / environment / readiness gating with rules-backed
- * `blockedReason`s, consumed verbatim from
- * `deriveCombatWeaponRangeOptions`. Changing `composedTwist` recomputes
- * the target arc, so rows made legal only by the twist re-block when the
- * twist is removed (Torso Twist Intent scenarios).
+ * `blockedReason`s, consumed verbatim from `deriveCombatWeaponRangeOptions`.
+ * Torso and arm weapons follow effective torso facing while leg-mounted and
+ * non-Mech weapons remain anchored to primary facing.
  */
 export function deriveWeaponLegalityForTarget({
   weapons,
@@ -94,6 +155,7 @@ export function deriveWeaponLegalityForTarget({
   grid,
   minimumRangeApplies,
   weaponRuleBlockedReason,
+  rangeEndpoints,
 }: {
   readonly weapons: readonly IWeaponStatus[];
   readonly attacker: IIntentAttackerGeometry;
@@ -104,39 +166,71 @@ export function deriveWeaponLegalityForTarget({
   readonly weaponRuleBlockedReason?: (
     weapon: IWeaponStatus,
   ) => string | undefined;
+  /**
+   * The real attacker and target units, when known. Range is then measured
+   * by `weaponAttackGeometry` (grounded DropShip footprints), otherwise
+   * between the two centre hexes.
+   */
+  readonly rangeEndpoints?: {
+    readonly attacker: IWeaponRangeEndpoint;
+    readonly target: IWeaponRangeEndpoint;
+  };
 }): readonly ICombatWeaponRangeOption[] {
-  const distance = hexDistance(attacker.position, targetPosition);
-  const options = deriveCombatWeaponRangeOptions({
+  const geometry = rangeEndpoints
+    ? weaponAttackGeometry(
+        rangeEndpoints.attacker,
+        rangeEndpoints.target,
+        targetPosition,
+        attacker.position,
+      )
+    : { distance: hexDistance(attacker.position, targetPosition) };
+  const attackerContext = intentAttackerArcContext(attacker, composedTwist);
+  return deriveCombatWeaponRangeOptions({
     weapons,
-    distance,
-    targetArc: deriveTargetArcUnderIntent(
-      attacker,
-      composedTwist,
-      targetPosition,
-    ),
+    ...geometry,
+    attacker: attackerContext,
     grid,
     attackerPosition: attacker.position,
     targetPosition,
     minimumRangeApplies,
     weaponRuleBlockedReason,
   });
-  // V211-01: the engine rejects every ranged attack at range 0
-  // (`applyInteractiveSessionAttack` -> AttackInvalid SameHex, mirrored by
-  // `deriveAttackInvalidState`), so the composer must block the
-  // assignment at source instead of forecasting a shot that cannot fire.
-  // @spec openspec/specs/tactical-attack-intent/spec.md (Weapon Palette
-  //   Legality at Source: illegal assignments blocked with the reason)
-  if (distance !== 0) return options;
-  return options.map((option) => ({
-    ...option,
-    available: false,
-    blockedReason: SAME_HEX_ATTACK_DETAILS,
-  }));
 }
 
-/** Engine `AttackInvalid { SameHex }` details, surfaced verbatim. */
-export const SAME_HEX_ATTACK_DETAILS =
-  'Attacker and target occupy the same hex';
+type IntentTargetGeometry = Required<
+  Pick<
+    Parameters<typeof deriveWeaponLegalityForTarget>[0],
+    'attacker' | 'targetPosition' | 'rangeEndpoints'
+  >
+>;
+
+/** The map and the composer use live positions and the same roster fallback. */
+export function intentWeaponGeometry(
+  attackerId: string,
+  unit: IUnitGameState,
+  roster: readonly Pick<IGameUnit, 'id' | 'unitType'>[],
+): {
+  readonly attacker: IAttackerArcContext;
+  forTarget(target: IUnitGameState): IntentTargetGeometry;
+} {
+  const types = new Map(roster.map((entry) => [entry.id, entry.unitType]));
+  function withType(state: IUnitGameState, id = state.id) {
+    if (state.unitType !== undefined) return state;
+    return { ...state, unitType: types.get(id) };
+  }
+  const attackerUnit = withType(unit, attackerId);
+  const attacker = attackerArcContextFromUnitState(attackerId, attackerUnit);
+  return {
+    attacker,
+    forTarget(target: IUnitGameState): IntentTargetGeometry {
+      return {
+        attacker,
+        targetPosition: target.position,
+        rangeEndpoints: { attacker: attackerUnit, target: withType(target) },
+      };
+    },
+  };
+}
 
 /**
  * The `ISecondaryTarget` context an assignment against `targetId` feeds
@@ -152,17 +246,12 @@ export function deriveSecondaryTargetContext(
   attacker: IIntentAttackerGeometry,
   targetPosition: IHexCoordinate,
 ): ISecondaryTarget | undefined {
-  const primary = selectPrimaryTargetId(state);
-  if (primary === null || targetId === primary) return undefined;
-  return {
-    isSecondary: true,
-    inFrontArc:
-      deriveTargetArcUnderIntent(
-        attacker,
-        state.composedTwist,
-        targetPosition,
-      ) === FiringArc.Front,
-  };
+  return secondaryTargetForPosition(
+    intentAttackerArcContext(attacker, state.composedTwist),
+    targetPosition,
+    targetId,
+    selectPrimaryTargetId(state),
+  );
 }
 
 /** Live ledger totals for the composed volley (Heat and Effect Ledger). */

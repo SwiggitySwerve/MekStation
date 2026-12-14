@@ -5,8 +5,6 @@ import { TechBase } from '@/types/enums/TechBase';
 import {
   InfantryMotive,
   SNEAK_ELIGIBLE_MOTIVES,
-  type IFieldGunCatalogEntry,
-  type IInfantryFieldGun,
   type IInfantryWeaponEntry,
   type IPlatoonComposition,
 } from '@/types/unit/InfantryInterfaces';
@@ -15,11 +13,6 @@ import {
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
 import {
-  FIELD_GUN_CATALOG,
-  buildFieldGun,
-} from '@/utils/construction/infantry/fieldGuns';
-import {
-  FIELD_GUN_ALLOWED_MOTIVES,
   HEAVY_WEAPON_MOTIVES,
   totalTroopers,
 } from '@/utils/construction/infantry/platoonComposition';
@@ -27,6 +20,11 @@ import {
   INFANTRY_WEAPON_TABLE,
   getPrimaryWeaponOptions,
 } from '@/utils/construction/infantry/weaponTable';
+
+export {
+  useInfantryFieldGunControls,
+  type InfantryFieldGunControls,
+} from './infantryFieldGuns.helpers';
 
 export const MOTIVE_OPTIONS = Object.values(InfantryMotive);
 export const SPECIALIZATION_OPTIONS = Object.values(InfantrySpecialization);
@@ -84,19 +82,6 @@ export interface InfantryProtectionControls {
   setArmorKit: (kit: InfantryArmorKit) => void;
   setSpecialization: (specialization: InfantrySpecialization) => void;
   setAntiMechTraining: (enabled: boolean) => void;
-}
-
-export interface InfantryFieldGunControls {
-  canUseFieldGuns: boolean;
-  fieldGuns: readonly IInfantryFieldGun[];
-  addedFieldGunIds: ReadonlySet<string>;
-  catalog: readonly IFieldGunCatalogEntry[];
-  handleAddFieldGun: (gunId: string) => void;
-  handleRemoveFieldGun: (equipmentId: string) => void;
-  handleFieldGunAmmo: (
-    idx: number,
-    event: ChangeEvent<HTMLInputElement>,
-  ) => void;
 }
 
 function clampPlatoonCount(value: number): number {
@@ -338,65 +323,5 @@ export function useInfantryProtectionControls(
     setArmorKit,
     setSpecialization,
     setAntiMechTraining,
-  };
-}
-
-export function useInfantryFieldGunControls(
-  readOnly: boolean,
-  infantryMotive: InfantryMotive,
-): InfantryFieldGunControls {
-  const fieldGuns = useInfantryStore((s) => s.fieldGuns);
-  const addFieldGun = useInfantryStore((s) => s.addFieldGun);
-  const removeFieldGun = useInfantryStore((s) => s.removeFieldGun);
-  const setFieldGunAmmo = useInfantryStore((s) => s.setFieldGunAmmo);
-
-  const addedFieldGunIds = useMemo(
-    () => new Set(fieldGuns.map((gun) => gun.equipmentId)),
-    [fieldGuns],
-  );
-  const canUseFieldGuns = FIELD_GUN_ALLOWED_MOTIVES.has(infantryMotive);
-
-  const handleAddFieldGun = useCallback(
-    (gunId: string) => {
-      if (readOnly || !canUseFieldGuns) {
-        return;
-      }
-
-      const entry = FIELD_GUN_CATALOG.find((gun) => gun.id === gunId);
-      if (!entry || addedFieldGunIds.has(gunId)) {
-        return;
-      }
-
-      addFieldGun(buildFieldGun(entry));
-    },
-    [addFieldGun, addedFieldGunIds, canUseFieldGuns, readOnly],
-  );
-
-  const handleRemoveFieldGun = useCallback(
-    (equipmentId: string) => {
-      if (!readOnly) {
-        removeFieldGun(equipmentId);
-      }
-    },
-    [readOnly, removeFieldGun],
-  );
-
-  const handleFieldGunAmmo = useCallback(
-    (idx: number, event: ChangeEvent<HTMLInputElement>) => {
-      if (!readOnly) {
-        setFieldGunAmmo(idx, Number(event.target.value));
-      }
-    },
-    [readOnly, setFieldGunAmmo],
-  );
-
-  return {
-    canUseFieldGuns,
-    fieldGuns,
-    addedFieldGunIds,
-    catalog: FIELD_GUN_CATALOG,
-    handleAddFieldGun,
-    handleRemoveFieldGun,
-    handleFieldGunAmmo,
   };
 }

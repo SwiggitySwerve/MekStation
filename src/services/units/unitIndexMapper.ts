@@ -28,7 +28,10 @@ import { isValidUnitType } from '@/utils/validation/UnitCategoryMapper';
 
 import type { IUnitIndexEntry } from '../common/types';
 
-import { getUnitIndexWeightClass } from './unitWeightClass';
+import {
+  getPersonnelUnitWeightClass,
+  getUnitIndexWeightClass,
+} from './unitWeightClass';
 
 /** Preserve the saved identity and family when opening a custom library row. */
 export function mapCustomUnitIndexEntry(
@@ -68,6 +71,8 @@ export interface RawUnitIndexEntry {
   subType?: string;
   /** Support-vehicle rows only: their size class depends on the movement mode. */
   motionType?: string;
+  /** Battle Armor suit class when supplied by the family index. */
+  weightClass?: string;
   role?: string;
   rulesLevel?: string;
   cost?: number;
@@ -122,7 +127,8 @@ export function mapRawIndexEntry(
     ? getAerospaceWeightClass(raw.tonnage, { unitType, subType: raw.subType })
     : isVehicleUnitType(unitType)
       ? getVehicleWeightClass(raw.tonnage, unitType, raw.motionType ?? '')
-      : getUnitIndexWeightClass(raw.tonnage);
+      : (getPersonnelUnitWeightClass(unitType, raw.tonnage, raw.weightClass) ??
+        getUnitIndexWeightClass(raw.tonnage));
   return {
     ...(family !== 'battlemechs' && { family }),
     id: raw.id,

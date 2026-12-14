@@ -21,6 +21,7 @@ import {
   classifyLaunchFailure,
   resolveLaunchForces,
 } from '@/lib/campaign/encounter/requestLaunchAuthority';
+import { readLaunchAssignedDesigns } from '@/lib/campaign/readiness/assignedDesignAdmission';
 import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { selectedRosterUnitsForLaunch } from '@/lib/campaign/readiness/missionReadinessProjection';
 import {
@@ -265,6 +266,10 @@ async function launchSinglePlayerMissionFromPage({
 
     const rosterUnits = selectedRosterUnitsForLaunch(readinessProjection);
     const catalog = await fetchCanonicalCatalogSnapshot();
+    const assignedDesigns = await readLaunchAssignedDesigns(
+      campaign.id,
+      rosterUnits,
+    );
     useCampaignPersistenceStore.getState().clearLaunchConflict();
     const launchHead = await readCampaignLaunchHead(campaign.id);
     const ownedForces = await resolveLaunchForces({
@@ -283,6 +288,7 @@ async function launchSinglePlayerMissionFromPage({
         authority: launchHead.readinessAuthority,
       },
       catalog,
+      assignedDesigns,
       ...(ownedForces === undefined ? {} : { ownedForces }),
     });
     await syncLaunchedMission(campaign, missionKey, result.encounterId, store);

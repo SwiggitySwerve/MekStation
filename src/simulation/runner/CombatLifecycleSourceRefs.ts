@@ -1,3 +1,4 @@
+/** @spec openspec/specs/combat-catalog-rules-parity/spec.md */
 import {
   MEGAMEK_ACTIVE_TARGET_FILTER_SOURCE_REFS,
   MEGAMEK_EJECTION_TARGET_REMOVAL_SOURCE_REFS,
@@ -73,7 +74,7 @@ const LOCAL_RETREATED_SOURCE_REFS = [
   mekstationDeviationRef(
     'MekStation GameEngine movement phase emits UnitRetreated once a withdrawing unit reaches its retreat edge.',
     'src/engine/GameEngine.phases.ts',
-    'L103-L250',
+    'L90-L121',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 
@@ -109,7 +110,7 @@ export const LOCAL_SURVIVOR_COUNT_SOURCE_REFS = [
   mekstationDeviationRef(
     'MekStation runner isUnitOperable and isGameOver exclude destroyed, retreated, ejected, and unconscious units from terminal survivor checks.',
     'src/simulation/runner/SimulationRunnerState.ts',
-    'L547-L568',
+    'L464-L485',
   ),
   mekstationDeviationRef(
     'MekStation terminal GameEnded event survivor checks exclude destroyed, retreated, ejected, and unconscious units.',

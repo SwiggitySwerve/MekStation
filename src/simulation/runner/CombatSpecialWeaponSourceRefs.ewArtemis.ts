@@ -1,3 +1,4 @@
+/** @spec openspec/specs/combat-catalog-rules-parity/spec.md */
 import {
   mekstationDeviationSourceRef as ewArtemisMekStationRef,
   type ICombatFeatureSourceReference,
@@ -139,8 +140,8 @@ export const MEKSTATION_ARTEMIS_STEALTH_LIFECYCLE_SOURCE_REFS = [
     'src/simulation/runner/UnitHydration.ts#L458-L480',
   ),
   ewArtemisMekStationRef(
-    'MekStation createInitialState preserves hydrated ECM modes as operational electronic-warfare suites.',
-    'src/simulation/runner/SimulationRunnerState.ts#L111-L127',
+    'MekStation buildElectronicWarfareState, called by createInitialState, preserves hydrated ECM modes as operational electronic-warfare suites.',
+    'src/simulation/runner/SimulationRunnerState.ts#L75-L93',
   ),
   ewArtemisMekStationRef(
     'MekStation runner tests prove active attacker stealth suppresses Artemis cluster bonuses only when stealth armor has operational own ECM.',

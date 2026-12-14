@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
 import { UNIT_DEFINITION_FAMILIES } from '@/services/units/unitLoaderService/definitionTypes';
-import { UnitContract } from '@/types/contracts';
+import { UnitContract, type IUnitContract } from '@/types/contracts';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
@@ -42,7 +42,7 @@ const required = z.object({
 
 /** Transport catalog construction through the existing vehicle owners. */
 export function adaptVehicleConstruction(
-  fullUnit: IFullUnit,
+  fullUnit: IFullUnit | IUnitContract,
   initialDamage: Record<string, number>,
 ): VehicleCombatConstruction {
   const definition = UnitContract.parse(fullUnit);
@@ -51,6 +51,8 @@ export function adaptVehicleConstruction(
     throw new Error(`Vehicle '${fullUnit.id}' requires armor`);
   const source = {
     id: definition.id,
+    year: definition.year,
+    vehicleEditor: definition.vehicleEditor,
     motionType: definition.motionType,
     equipment: definition.equipment,
     internalType: definition.internalType,

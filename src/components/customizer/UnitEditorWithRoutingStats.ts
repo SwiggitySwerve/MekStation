@@ -43,6 +43,7 @@ import {
   hasAssignedCriticalSlots,
 } from '@/utils/construction/slotOperations/placement';
 import { logger } from '@/utils/logger';
+import { roundTonnage, tonnageDifference } from '@/utils/physical/tonnage';
 
 interface UnitEditorStatsInput {
   bvContext?: IMechBVContext;
@@ -218,8 +219,14 @@ export function useUnitEditorRoutingStats(
     return techBaseMode;
   }, [techBaseMode, componentTechBases]);
 
-  const totalWeight =
+  // Local contract: sum raw contributions first, then apply 0.01 t precision at
+  // the stats boundary so sub-0.01 t drift never surfaces as overweight.
+  // Incomplete previews retain the original raw arithmetic, including NaN.
+  const rawTotalWeight =
+    calculations.installedMass?.exact ??
     calculations.totalStructuralWeight + equipmentCalcs.totalWeight;
+  const totalWeight = roundTonnage(rawTotalWeight);
+  const weightRemaining = tonnageDifference(tonnage, rawTotalWeight);
   const totalSlots = getLocationsForConfig(configuration).reduce(
     (sum, location) => sum + getLocationSlotCount(location, configuration),
     0,
@@ -242,7 +249,7 @@ export function useUnitEditorRoutingStats(
       jumpMP: calculations.jumpMP,
       maxRunMP,
       weightUsed: totalWeight,
-      weightRemaining: tonnage - totalWeight,
+      weightRemaining,
       armorPoints: allocatedArmorPoints,
       maxArmorPoints,
       criticalSlotsUsed: totalSlotsUsed,
@@ -272,6 +279,7 @@ export function useUnitEditorRoutingStats(
       calculations,
       maxRunMP,
       totalWeight,
+      weightRemaining,
       allocatedArmorPoints,
       maxArmorPoints,
       totalSlotsUsed,
@@ -319,6 +327,7 @@ export function useUnitEditorRoutingStats(
     unitStats,
     mobileLoadoutStats,
     calculations,
-    equipmentWeight: equipmentCalcs.totalWeight,
+    equipmentWeight:
+      calculations.installedMass?.payload ?? equipmentCalcs.totalWeight,
   };
 }

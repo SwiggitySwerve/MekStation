@@ -9,6 +9,7 @@
  * still starts at 0, write-through matches the in-memory slots
  * including send-failure (-1), and a store without the port stays
  * byte-identical to today.
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { IAdaptedUnit } from '@/engine/types';
@@ -191,6 +192,8 @@ async function seatedDurableHost(
   const meta = matchMeta(matchId);
   await store.createMatch({ ...meta, config: { ...meta.config, turnLimit } });
   const host = ServerMatchHost.create(matchId, store, {
+    // Production bootstraps carry the match's immutable identity.
+    matchId,
     mapRadius: 6,
     turnLimit,
     random: new SeededRandom(9),

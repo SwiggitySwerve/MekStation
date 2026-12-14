@@ -43,6 +43,22 @@ const names = (
   items: IEquipmentItem[],
 ) => filterEquipment(items, FILTERS, UNIT, sort).map((entry) => entry.name);
 
+it('matches catalog weights to a hundredth-ton limit without editing the item', () => {
+  const items = [
+    item('Tied', 0.1 + 0.2),
+    item('Fits', 0.304),
+    item('Excess', 0.305),
+    item('Unknown', Number.NaN),
+  ];
+  expect(
+    filterEquipment(items, { ...FILTERS, maxWeight: 0.3 }, UNIT, {
+      column: 'name',
+      direction: 'asc',
+    }),
+  ).toEqual([items[1], items[0]]);
+  expect(items[1].weight).toBe(0.304);
+});
+
 it('filters caller-local candidates without replacing or changing the default inventory', () => {
   const inventory = [item('AC/10'), item('AC/2')];
   const store = useEquipmentStore.getState();

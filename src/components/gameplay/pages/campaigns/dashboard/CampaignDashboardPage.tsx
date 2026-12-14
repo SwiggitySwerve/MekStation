@@ -1,3 +1,4 @@
+/** @spec openspec/specs/campaign-system/spec.md */
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from 'zustand';
@@ -16,6 +17,7 @@ import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
 import { getDeviceId } from '@/lib/campaign/persistence/deviceId';
+import { readLaunchAssignedDesigns } from '@/lib/campaign/readiness/assignedDesignAdmission';
 import {
   type CanonicalCombatCatalogSnapshot,
   admitCampaignLaunch,
@@ -25,9 +27,11 @@ import {
   buildMissionReadinessProjection,
   selectedRosterUnitsForLaunch,
 } from '@/lib/campaign/readiness/missionReadinessProjection';
+import { useAssignedDesignAdmissions } from '@/lib/campaign/readiness/useAssignedDesignAdmissions';
 import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuthority';
 import { useCampaignRouteLoader } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { syncLaunchedMission } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
+import { buildEncounterDetailHref } from '@/pages-modules/gameplay/encounters/encounterRouteIdentity';
 import { selectRepairBay } from '@/stores/campaign/campaignBaySelectors';
 import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
 import { generateId } from '@/stores/campaign/campaignRosterStore.helpers';
@@ -153,6 +157,11 @@ export default function CampaignDashboardPage(): React.ReactElement {
     };
   }, []);
 
+  const assignedDesigns = useAssignedDesignAdmissions(
+    campaign?.id,
+    rosterUnits,
+    catalog,
+  );
   const missionReadinessProjection = useMemo(
     () =>
       buildMissionReadinessProjection({
@@ -164,12 +173,20 @@ export default function CampaignDashboardPage(): React.ReactElement {
         authority: readinessAuthority,
         repairBay: selectRepairBay(campaign as ICampaign | null),
         catalog,
+        assignedDesigns,
         maxUnits: 4,
         baseCampaignHref: campaign
           ? `/gameplay/campaigns/${encodeURIComponent(campaign.id)}`
           : undefined,
       }),
-    [campaign, catalog, pilots, rosterUnits, readinessAuthority],
+    [
+      assignedDesigns,
+      campaign,
+      catalog,
+      pilots,
+      rosterUnits,
+      readinessAuthority,
+    ],
   );
   const units = missionReadinessProjection.units.map((entry) => entry.unit);
   const missionReadinessSummary = missionReadinessProjection.canLaunch
@@ -209,8 +226,17 @@ export default function CampaignDashboardPage(): React.ReactElement {
       const deployableUnits = selectedRosterUnitsForLaunch(
         missionReadinessProjection,
       );
+      // Re-read the stored copies now; the readiness view's answer may be stale.
+      const launchDesigns = await readLaunchAssignedDesigns(
+        currentCampaign.id,
+        deployableUnits,
+      );
       const launchGate = admitCampaignLaunch({
-        snapshot: { campaignId: currentCampaign.id, catalog },
+        snapshot: {
+          campaignId: currentCampaign.id,
+          catalog,
+          assignedDesigns: launchDesigns,
+        },
         expected: { campaignId: currentCampaign.id },
         selectedUnits: deployableUnits,
       });
@@ -251,6 +277,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
           authority: readinessAuthority,
         },
         catalog,
+        assignedDesigns: launchDesigns,
         ...(ownedForces === undefined ? {} : { ownedForces }),
       });
       rosterStore
@@ -269,7 +296,10 @@ export default function CampaignDashboardPage(): React.ReactElement {
       );
 
       await router.push(
-        `/gameplay/encounters/${result.encounterId}?campaignId=${currentCampaign.id}&missionId=${missionId}`,
+        buildEncounterDetailHref(result.encounterId, {
+          campaignId: currentCampaign.id,
+          missionId,
+        }),
       );
     } catch (error) {
       const failure = classifyLaunchFailure(error);

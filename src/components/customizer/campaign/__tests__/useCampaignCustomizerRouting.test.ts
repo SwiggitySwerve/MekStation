@@ -1,3 +1,4 @@
+/** @spec openspec/specs/campaign-refit-and-prestige/spec.md */
 import type { NextRouter } from 'next/router';
 
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -49,6 +50,15 @@ jest.mock('@/lib/campaign/refit/unitConfiguration', () => ({
 jest.mock('@/lib/campaign/customizer/campaignCustomizerSession', () => ({
   buildCampaignEditorUnitState: (input: unknown) => input,
   campaignEditorSessionKey: (...parts: string[]) => parts.join(':'),
+}));
+// Unbound units keep the legacy template; bound units load their assigned copy.
+const mockLoadCampaignRefitDesign = jest.fn();
+const mockResolveAssignedRefitBaseline = jest.fn();
+jest.mock('@/lib/campaign/customizer/campaignRefitAssignedDesign', () => ({
+  loadCampaignRefitDesign: (input: unknown) =>
+    mockLoadCampaignRefitDesign(input),
+  resolveAssignedRefitBaseline: (...args: unknown[]) =>
+    mockResolveAssignedRefitBaseline(...args),
 }));
 const mockCreateUnitFromFullState = jest.fn();
 jest.mock('@/stores/unitStoreRegistry', () => ({
@@ -108,6 +118,10 @@ describe('useCampaignCustomizerRouting campaign load', () => {
   beforeEach(() => {
     mockLoadCampaign.mockReset().mockResolvedValue(true);
     mockCreateUnitFromFullState.mockReset();
+    mockLoadCampaignRefitDesign.mockReset().mockResolvedValue({
+      kind: 'legacy',
+    });
+    mockResolveAssignedRefitBaseline.mockReset();
     mockRosterUnits.length = 0;
     mockPersistenceState.baseVersion = 0;
     mockPersistenceState.dirty = false;
@@ -287,5 +301,116 @@ describe('useCampaignCustomizerRouting campaign load', () => {
     );
     expect(mockLoadCampaign).toHaveBeenCalledTimes(1);
     expect(result.current.campaignSession).not.toBeNull();
+  });
+});
+
+describe('useCampaignCustomizerRouting assigned designs', () => {
+  const boundUnit = {
+    unitId: 'unit-atlas',
+    unitName: 'Atlas',
+    unitRef: 'atlas-as7-d',
+    unitSource: 'canonical',
+  };
+  const assignedState = { id: EDITOR_UNIT_ID, tonnage: 100, source: 'copy' };
+  const appliedRefit = { tonnage: 100, engineRating: 300 };
+
+  beforeEach(() => {
+    mockLoadCampaign.mockReset().mockResolvedValue(true);
+    mockCreateUnitFromFullState.mockReset();
+    mockLoadCampaignRefitDesign.mockReset();
+    mockResolveAssignedRefitBaseline.mockReset();
+    mockRosterUnits.length = 0;
+    mockRosterUnits.push(boundUnit as never);
+    mockPersistenceState.baseVersion = 2;
+    mockPersistenceState.dirty = false;
+    mockCampaignStore.setState({
+      campaign: {
+        id: 'cached-campaign',
+        engineRating: 250,
+        unitConfigurations: { 'unit-atlas': appliedRefit },
+      } as never,
+      rehydratedCampaignId: 'cached-campaign',
+    });
+  });
+
+  it('opens the verified assigned copy instead of the template', async () => {
+    mockLoadCampaignRefitDesign.mockResolvedValue({
+      kind: 'assigned',
+      state: assignedState,
+    });
+    mockResolveAssignedRefitBaseline.mockReturnValue({
+      kind: 'ready',
+      currentConfiguration: appliedRefit,
+    });
+
+    const { result } = renderRouting({ editorUnitId: EDITOR_UNIT_ID });
+
+    await waitFor(() =>
+      expect(mockCreateUnitFromFullState).toHaveBeenCalledTimes(1),
+    );
+    expect(mockCreateUnitFromFullState).toHaveBeenCalledWith(assignedState);
+    expect(mockLoadCampaignRefitDesign).toHaveBeenCalledWith(
+      expect.objectContaining({
+        campaignId: 'cached-campaign',
+        editorUnitId: EDITOR_UNIT_ID,
+        unit: boundUnit,
+      }),
+    );
+    expect(mockResolveAssignedRefitBaseline).toHaveBeenCalledWith(
+      assignedState,
+      appliedRefit,
+    );
+    expect(result.current.campaignSession?.currentConfiguration).toBe(
+      appliedRefit,
+    );
+    expect(result.current.unavailableUnitId).toBeNull();
+  });
+
+  it('holds the editor while the assigned copy loads', async () => {
+    mockLoadCampaignRefitDesign.mockReturnValue(new Promise(() => undefined));
+
+    const { result } = renderRouting({ editorUnitId: EDITOR_UNIT_ID });
+
+    await waitFor(() =>
+      expect(mockLoadCampaignRefitDesign).toHaveBeenCalledTimes(1),
+    );
+    expect(result.current.isCampaignLoading).toBe(true);
+    expect(result.current.campaignSession).toBeNull();
+    expect(mockCreateUnitFromFullState).not.toHaveBeenCalled();
+  });
+
+  it('shows the unit as unavailable when its assigned copy is refused', async () => {
+    mockLoadCampaignRefitDesign.mockResolvedValue({
+      kind: 'refused',
+      message: 'Assigned design for unit-atlas could not be verified.',
+    });
+
+    const { result } = renderRouting({ editorUnitId: EDITOR_UNIT_ID });
+
+    await waitFor(() =>
+      expect(result.current.unavailableUnitId).toBe('unit-atlas'),
+    );
+    expect(result.current.isCampaignLoading).toBe(false);
+    expect(result.current.campaignSession).toBeNull();
+    expect(mockCreateUnitFromFullState).not.toHaveBeenCalled();
+  });
+
+  it('shows the unit as unavailable when an applied refit conflicts with the copy', async () => {
+    mockLoadCampaignRefitDesign.mockResolvedValue({
+      kind: 'assigned',
+      state: assignedState,
+    });
+    mockResolveAssignedRefitBaseline.mockReturnValue({
+      kind: 'refused',
+      message: 'conflict',
+    });
+
+    const { result } = renderRouting({ editorUnitId: EDITOR_UNIT_ID });
+
+    await waitFor(() =>
+      expect(result.current.unavailableUnitId).toBe('unit-atlas'),
+    );
+    expect(result.current.campaignSession).toBeNull();
+    expect(mockCreateUnitFromFullState).not.toHaveBeenCalled();
   });
 });

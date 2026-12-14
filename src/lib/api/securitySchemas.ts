@@ -1,5 +1,11 @@
+/** @spec openspec/specs/encounter-system/spec.md */
 import { z } from 'zod';
 
+import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
+import {
+  battleRadiusSchema,
+  battleTurnLimitSchema,
+} from '@/types/gameplay/BattleLimits';
 import { TeamLayoutSchema } from '@/types/multiplayer/Lobby';
 
 const PASSWORD_MAX_LENGTH = 512;
@@ -104,10 +110,11 @@ const MatchUnitBootstrapEntrySchema = z
 
 const MatchConfigSchema = z
   .object({
-    mapRadius: z.number().finite().int().min(1).max(50),
-    turnLimit: z.number().finite().int().min(1).max(200),
+    mapRadius: battleRadiusSchema,
+    turnLimit: battleTurnLimitSchema(1),
     fogOfWar: z.boolean().optional(),
     optionalRules: z.array(z.string().trim().min(1).max(80)).max(32).optional(),
+    environmentalConditions: environmentalConditionsSchema.optional(),
     contractId: OptionalEntityIdSchema,
     scenarioId: OptionalEntityIdSchema,
     encounterId: OptionalEntityIdSchema,

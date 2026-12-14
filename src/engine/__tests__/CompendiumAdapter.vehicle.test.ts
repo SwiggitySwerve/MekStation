@@ -202,6 +202,20 @@ it('loads using family and id, preserving the default mech lookup', async () => 
   expect(lookup).toHaveBeenLastCalledWith('mech-id');
 });
 
+it.each(['DropShip', 'Infantry', 'BattleArmor', 'ProtoMech', 'UnknownChassis'])(
+  'refuses a preloaded %s before the BattleMech fallback',
+  (unitType) => {
+    expect(() => adaptUnitFromData({ ...full(vehicle), unitType })).toThrow(
+      /unsupported combat unit family/i,
+    );
+    const represented = { ...full(vehicle), unitType };
+    Object.assign(represented, { armor: { allocation: { HEAD: 9 } } });
+    expect(() => adaptUnitFromData(represented)).toThrow(
+      /unsupported combat unit family/i,
+    );
+  },
+);
+
 it('rejects a wrong-family definition and malformed vehicle facts', () => {
   expect(() =>
     adaptUnitFromData(

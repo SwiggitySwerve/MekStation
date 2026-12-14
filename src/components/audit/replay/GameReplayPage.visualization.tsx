@@ -1,9 +1,12 @@
+import { useMemo } from 'react';
+
 import type { ReplayHexMapState } from '@/hooks/replay';
 import type { IBaseEvent } from '@/types/events';
 import type { IGameEvent } from '@/types/gameplay';
 
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { Card } from '@/components/ui';
+import { selectReplayEventsUpToSequence } from '@/utils/gameplay/replayEventCursor';
 
 import type { ReplayProjection } from './GameReplayPage.types';
 
@@ -22,6 +25,12 @@ export function ReplayVisualization({
   replay,
   uploadedEvents,
 }: ReplayVisualizationProps): React.ReactElement {
+  const visibleEvents = useMemo(
+    () =>
+      selectReplayEventsUpToSequence(uploadedEvents, replay.currentSequence),
+    [uploadedEvents, replay.currentSequence],
+  );
+
   if (replay.totalEvents === 0) {
     return (
       <Card className="max-w-lg p-8 text-center">
@@ -47,7 +56,7 @@ export function ReplayVisualization({
         tokens={hexMapState.tokens}
         hexTerrain={hexMapState.hexTerrain}
         selectedHex={null}
-        events={uploadedEvents ?? []}
+        events={visibleEvents}
       />
     );
   }

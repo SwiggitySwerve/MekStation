@@ -52,7 +52,7 @@ describe('victory route reload recovery (V211-02)', () => {
       expect(mockReplace).toHaveBeenCalledWith('/gameplay/matches/match-v211'),
     );
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/matches/match-v211?replayFidelityReaderMax=2',
+      '/api/matches/match-v211?replayFidelityReaderMax=3',
     );
     expect(screen.queryByTestId('victory-no-session')).not.toBeInTheDocument();
   });

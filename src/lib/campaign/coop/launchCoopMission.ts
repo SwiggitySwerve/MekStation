@@ -18,23 +18,24 @@ import { readCampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLau
  *   1. compose the co-op encounter from both players' force
  *      contributions via `composeCoopEncounter` — this is where a
  *      zero-`deploy` launch is BLOCKED (design D2);
- *   2. launch the composed encounter through the existing
- *      `add-campaign-combat-loop` launch path (`launchCampaignEncounter`
- *      → `EncounterService.launchEncounter` → `ServerMatchHost`), so the
- *      co-op encounter runs on the same authoritative combat host any
- *      campaign encounter uses (design D1 / spec "Co-op encounter runs
- *      through the existing combat host").
+ *   2. create the hosted mission match on the server, materialise the
+ *      repository encounter through `launchCampaignEncounter`, and link it
+ *      to that accepted match (`POST /api/encounters/:id/hosted-link`), so
+ *      the co-op encounter runs on the authoritative `ServerMatchHost` and
+ *      no second local session is minted (design D1 / spec "Co-op
+ *      encounter runs through the existing combat host").
  *
  * The composed `ICoopEncounterComposition` is returned alongside the
  * launch result so the caller can route each deploying player to the
  * map and each `command-hq` player to the campaign-management surfaces
  * (design D2 / spec "Per-Mission Participation Choice").
  *
- * @spec openspec/changes/add-coop-campaign-play/specs/coop-campaign-sync/spec.md
- * @spec openspec/changes/add-coop-campaign-play/design.md (D1, D2)
+ * @spec openspec/specs/coop-campaign-sync/spec.md
+ * @see openspec/changes/archive/2026-05-19-add-coop-campaign-play/design.md (D1, D2)
  * @module lib/campaign/coop/launchCoopMission
  */
 import { resolveLaunchForces } from '@/lib/campaign/encounter/requestLaunchAuthority';
+import { readLaunchAssignedDesigns } from '@/lib/campaign/readiness/assignedDesignAdmission';
 import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import {
   type CampaignLaunchExpectedIdentity,
@@ -57,13 +58,17 @@ import type {
   ICoopForceContribution,
 } from './composeCoopEncounter';
 
-import { createEncounterApiLauncher } from '../encounter/encounterApiLauncher';
+import {
+  createHostedEncounterApiLauncher,
+  type IHostedEncounterLaunchTarget,
+} from '../encounter/encounterApiLauncher';
 import { launchCampaignEncounter } from '../encounter/launchCampaignEncounter';
 import { composeCoopEncounter } from './composeCoopEncounter';
 import {
   readRecordedCoopEncounter,
   type CoopMissionLaunchOperation,
 } from './coopMissionLaunchAttempt';
+import { coopMissionMatchConfig } from './coopMissionMatchConfig';
 
 export interface LaunchCoopMissionAdmission {
   readonly snapshot: CampaignLaunchSnapshot;
@@ -98,7 +103,10 @@ export type LaunchCoopMissionResult =
       readonly ok: true;
       /** The durable shared mission id; absent only on the injected legacy test seam. */
       readonly missionMatchId: string | undefined;
-      /** The id of the existing local encounter session, not the shared id. */
+      /**
+       * The encounter's linked session: the shared match id on the browser
+       * default (hosted link); a local session only on the injected test seam.
+       */
       readonly gameSessionId: string | undefined;
       /** The materialised encounter id. */
       readonly encounterId: string | undefined;
@@ -193,15 +201,13 @@ export async function launchCoopMission(
         side: 'player' as const,
       };
     });
+    const matchConfig = coopMissionMatchConfig(baseEncounter);
     const body: CreateCoopMissionMatchBody = {
       config: {
-        mapRadius: baseEncounter.mapConfig.radius,
-        turnLimit:
-          baseEncounter.victoryConditions.find(
-            (condition) => condition.turnLimit !== undefined,
-          )?.turnLimit ?? 20,
+        mapRadius: matchConfig.mapRadius,
+        turnLimit: matchConfig.turnLimit,
         fogOfWar: false,
-        optionalRules: [...baseEncounter.optionalRules],
+        optionalRules: [...matchConfig.optionalRules],
         contractId: baseEncounter.campaignMeta?.contractId,
         scenarioId: baseEncounter.campaignMeta?.scenarioId,
         encounterId: baseEncounter.id,
@@ -280,11 +286,21 @@ export async function launchCoopMission(
   }
 
   // Remote creation is deliberately first. A stale/create refusal leaves no
-  // local artifact; if local launch later fails, retrying this byte-identical
-  // payload relies on the route's durable idempotency before trying local again.
+  // local artifact; if the local link later fails, retrying this byte-identical
+  // payload relies on the route's durable idempotency before linking again.
+  // An injected service keeps the older local-launch test seam.
+  let launcher = service;
+  if (!launcher) {
+    const hosted = hostedLaunchTarget(mission, missionMatchId);
+    if (!hosted.ok) return { ok: false, error: hosted.error };
+    launcher = createHostedEncounterApiLauncher(
+      hosted.target,
+      mission?.fetchImpl,
+    );
+  }
   const launched = await launchCampaignEncounter(
     composed.composition.encounter,
-    service ?? createEncounterApiLauncher(),
+    launcher,
     progress,
   );
   if (!launched.success) {
@@ -294,6 +310,15 @@ export async function launchCoopMission(
       error: launched.error ?? 'Failed to launch co-op encounter',
     };
   }
+  if (!service && launched.gameSessionId !== missionMatchId) {
+    // The encounter names another battle. Retrying cannot fix that.
+    return {
+      ok: false,
+      ...(progress ? { retryable: false } : {}),
+      error:
+        'The encounter is linked to a different battle. Resync the campaign.',
+    };
+  }
 
   return {
     ok: true,
@@ -301,6 +326,33 @@ export async function launchCoopMission(
     gameSessionId: launched.gameSessionId,
     encounterId: launched.encounterId,
     composition: composed.composition,
+  };
+}
+
+/** The browser default links to the accepted match with the current GM bearer. */
+function hostedLaunchTarget(
+  mission: LaunchCoopMissionAdmission['mission'],
+  missionMatchId: string | undefined,
+):
+  | { readonly ok: true; readonly target: IHostedEncounterLaunchTarget }
+  | { readonly ok: false; readonly error: string } {
+  if (!mission || !missionMatchId)
+    return {
+      ok: false,
+      error: 'Co-op mission creation context is unavailable',
+    };
+  const token = readCoopCampaignToken(mission.sessionId);
+  if (!token)
+    return { ok: false, error: 'Co-op campaign authorization is unavailable' };
+  return {
+    ok: true,
+    target: {
+      missionMatchId,
+      campaignId: mission.campaignId,
+      sessionId: mission.sessionId,
+      missionId: mission.missionId,
+      wireToken: token.wireToken,
+    },
   };
 }
 
@@ -323,6 +375,26 @@ function rejectionMessage(reason: CoopCompositionRejection): string {
       return 'Co-op mission cannot launch.';
     }
   }
+}
+
+/**
+ * The runtime selection carries no pinned version. Take it from the roster
+ * unit only when both name the same design, so a stored-copy verdict can
+ * match this exact instance and nothing else.
+ */
+function withRosterVersion(
+  unit: CampaignLaunchSelectionUnit,
+  roster: IRosterUnitProjection | undefined,
+): CampaignLaunchSelectionUnit {
+  if (
+    !roster ||
+    unit.sourceVersion !== undefined ||
+    roster.sourceVersion === undefined ||
+    roster.unitRef !== unit.unitRef ||
+    (roster.unitSource ?? 'canonical') !== (unit.unitSource ?? 'canonical')
+  )
+    return unit;
+  return { ...unit, sourceVersion: roster.sourceVersion };
 }
 
 interface IPrepareCoopMissionLaunchInput {
@@ -366,6 +438,21 @@ export async function prepareCoopMissionLaunch({
     });
   const progress: ICoopMissionLaunchProgress = {};
   const catalog = await fetchCanonicalCatalogSnapshot();
+  const byId = new Map(roster.units.map((unit) => [unit.unitId, unit]));
+  // Composition rejects a unit contributed twice; read each one once.
+  const deployingIds = new Set(
+    contributions
+      .filter((entry) => entry.participation === 'deploy')
+      .flatMap((entry) => entry.force.unitIds),
+  );
+  const deploying = [...deployingIds]
+    .map((unitId) => byId.get(unitId))
+    .filter((unit): unit is IRosterUnitProjection => unit !== undefined);
+  // Stored copies are re-read now, before any launch request or write.
+  const assignedDesigns = await readLaunchAssignedDesigns(
+    campaign.id,
+    deploying,
+  );
   const launchHead = await readCampaignLaunchHead(campaign.id);
   const ownedForces = await resolveLaunchForces({
     campaignId: campaign.id,
@@ -374,7 +461,6 @@ export async function prepareCoopMissionLaunch({
     sessionId: matchId,
   });
   assertOwnedForcesCurrent(ownedForces);
-  const byId = new Map(roster.units.map((unit) => [unit.unitId, unit]));
   for (const contribution of contributions.filter(
     (entry) => entry.participation === 'deploy',
   )) {
@@ -408,9 +494,12 @@ export async function prepareCoopMissionLaunch({
           matchId,
           revision,
           catalog,
+          assignedDesigns,
         },
         expected: { campaignId: campaign.id, matchId, revision },
-        selectedUnits,
+        selectedUnits: selectedUnits.map((unit) =>
+          withRosterVersion(unit, byId.get(unit.unitId)),
+        ),
         ...(launchHead.kind === 'head'
           ? {
               mission: {

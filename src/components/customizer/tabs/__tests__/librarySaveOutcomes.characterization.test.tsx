@@ -47,7 +47,7 @@ const SAVED_NAME = 'New Chassis NEW-2';
 const NO_TARGET = 'Select a unit before saving it to the library.';
 const STORE_GONE = 'This unit is no longer available to save.';
 const DROPSHIP_REASON =
-  'Library save is not available for DropShip units yet. Your browser draft remains open.';
+  'Library save is not available for DropShip units. This view is read-only.';
 const TAB_CLOSED = `Unit "${SAVED_NAME}" saved, but its source tab is no longer open.`;
 const NEWER_EDITS = `Unit "${SAVED_NAME}" saved, but newer browser draft changes remain.`;
 const BROWSER_FAILED = `Unit "${SAVED_NAME}" saved to the library as v1, but the browser draft save failed. Keep this tab open and retry the browser draft.`;

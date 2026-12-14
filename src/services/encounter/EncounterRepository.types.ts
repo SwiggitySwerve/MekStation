@@ -1,9 +1,11 @@
+/** @spec openspec/specs/encounter-system/spec.md */
 import type {
   ICreateEncounterInput,
   IEncounter,
   IUpdateEncounterInput,
   EncounterStatus,
 } from '@/types/encounter';
+import type { IGameEvent } from '@/types/gameplay';
 
 import type { IEncounterSessionLinkOptions } from './EncounterLifecycle';
 
@@ -47,14 +49,27 @@ export interface IEncounterRepository {
     id: string,
     status: EncounterStatus,
   ): IEncounterOperationResult;
+  battleRules(
+    encounter: IEncounter,
+    campaignId?: string | null,
+  ): ReturnType<
+    typeof import('@/lib/campaign/authority/encounterRules').readEncounterRules
+  >;
+  canPublishEncounter(
+    encounterId: string,
+    matchId: string,
+    events: readonly IGameEvent[],
+  ): boolean;
   linkGameSession(
     encounterId: string,
     gameSessionId: string,
     options?: IEncounterSessionLinkOptions,
+    events?: readonly IGameEvent[],
   ): IEncounterOperationResult;
   completeEncounter(
     encounterId: string,
     gameSessionId: string,
+    events?: readonly IGameEvent[],
   ): IEncounterOperationResult;
   clearForceReference(forceId: string): {
     affectedEncounterIds: readonly string[];

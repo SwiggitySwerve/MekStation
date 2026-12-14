@@ -1,10 +1,9 @@
-import type {
-  IToHitModifierDetail,
-  IUnitGameState,
-  WeaponFireMode,
-} from '@/types/gameplay';
+import type { IToHitModifierDetail, WeaponFireMode } from '@/types/gameplay';
 
-import { isAirborneGameUnit } from '../groundToGround';
+import {
+  isAirborneGameUnit,
+  type AirborneGameUnitInput,
+} from '../groundToGround';
 import { isIndirectFireCapable } from '../indirectFire';
 
 export type AerospaceAltitudeTier = 'low' | 'medium' | 'high';
@@ -36,15 +35,15 @@ export function getAerospaceAltitudeTier(
 }
 
 export function isGroundToAirAerospaceAttack(
-  attacker: Pick<IUnitGameState, 'combatState'>,
-  target: Pick<IUnitGameState, 'combatState'>,
+  attacker: AirborneGameUnitInput,
+  target: AirborneGameUnitInput,
 ): boolean {
   return !isAirborneGameUnit(attacker) && isAirborneGameUnit(target);
 }
 
 export function calculateGroundToAirAltitudeModifier(
-  attacker: Pick<IUnitGameState, 'combatState'>,
-  target: Pick<IUnitGameState, 'combatState'>,
+  attacker: AirborneGameUnitInput,
+  target: AirborneGameUnitInput,
 ): IToHitModifierDetail | null {
   if (!isGroundToAirAerospaceAttack(attacker, target)) return null;
   if (target.combatState?.kind !== 'aero') return null;
@@ -63,8 +62,8 @@ export function calculateGroundToAirAltitudeModifier(
 }
 
 export function groundToAirIndirectWeaponBlockedReason(
-  attacker: Pick<IUnitGameState, 'combatState'>,
-  target: Pick<IUnitGameState, 'combatState'>,
+  attacker: AirborneGameUnitInput,
+  target: AirborneGameUnitInput,
   weapon: {
     readonly id?: string;
     readonly weaponId?: string;

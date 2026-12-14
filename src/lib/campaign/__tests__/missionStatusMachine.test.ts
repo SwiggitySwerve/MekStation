@@ -1,3 +1,4 @@
+/** @spec openspec/specs/mission-contracts/spec.md */
 import { createCampaign } from '@/types/campaign/Campaign';
 import { ALL_MISSION_STATUSES, MissionStatus } from '@/types/campaign/enums';
 import { createContract } from '@/types/campaign/Mission';
@@ -107,6 +108,30 @@ describe('transitionMissionStatus', () => {
     expect(result.mission.updatedAt).not.toBe(STALE);
     expect(result.mission.employerId).toBe('davion');
     expect(before).toEqual(frozen);
+  });
+
+  it('stamps updatedAt from the given instant instead of the wall clock', () => {
+    jest.useFakeTimers({ now: new Date('2099-01-01T00:00:00.000Z') });
+    try {
+      const at = '3025-06-20T10:00:00.000Z';
+      const explicit = transitionMissionStatus(
+        contract(MissionStatus.ACTIVE),
+        MissionStatus.SUCCESS,
+        'post-battle',
+        at,
+      );
+      const walled = transitionMissionStatus(
+        contract(MissionStatus.ACTIVE),
+        MissionStatus.SUCCESS,
+        'post-battle',
+      );
+
+      expect(explicit.mission.updatedAt).toBe(at);
+      // Without an instant the stamp stays the wall clock, as before.
+      expect(walled.mission.updatedAt).toBe('2099-01-01T00:00:00.000Z');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it.each([

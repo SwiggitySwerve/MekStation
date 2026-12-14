@@ -8,6 +8,17 @@ import type {
   PhysicalAttackType,
 } from './types';
 
+export function elevationDifferenceBetween(
+  grid: IHexGrid | undefined,
+  attacker: IUnitGameState,
+  target: IUnitGameState | undefined,
+): number {
+  if (!grid || !target) return 0;
+  const elevation = (unit: IUnitGameState) =>
+    grid.hexes.get(coordToKey(unit.position))?.elevation ?? 0;
+  return elevation(target) - elevation(attacker);
+}
+
 export function physicalAttackUnitHeight(
   unit?: {
     readonly unitType?: string;

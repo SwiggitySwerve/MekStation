@@ -7,7 +7,7 @@
  * Wave 1 keeps the registry process-local. Production (multi-replica
  * server) needs sticky routing or a shared registry — out of scope here.
  *
- * @spec openspec/changes/add-multiplayer-server-infrastructure/specs/multiplayer-server/spec.md
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import { ReplayQuarantineRegistry } from '@/lib/events/replay/ReplayQuarantineRegistry';
@@ -21,6 +21,7 @@ import type {
 } from './MatchRecovery';
 
 import { getDefaultMatchStore } from './getDefaultMatchStore';
+import { repairHostedEncounterCompletions } from './matchCompletion';
 import { recoverActiveMatches } from './MatchRecovery';
 import { buildMatchHostBootstrapFromMeta } from './matchUnitBootstrap';
 import { ServerMatchHost } from './ServerMatchHost';
@@ -264,6 +265,11 @@ export class MatchHostRegistry {
     };
   };
 
+  /** Boot repair of hosted encounters whose completion failed after close. */
+  repairHostedEncounters = (): ReturnType<
+    typeof repairHostedEncounterCompletions
+  > => repairHostedEncounterCompletions(this.store);
+
   /** Number of currently-tracked hosts (open or otherwise). */
   size = (): number => {
     return this.hosts.size;
@@ -381,6 +387,8 @@ export async function bootstrapMultiplayerServer(
   slot.deferredCheckpointWrites.push(
     ...(result.deferredCheckpointWrites ?? []),
   );
+  // After recovery: it closes ended active matches; this finishes closed ones.
+  await getMatchHostRegistry().repairHostedEncounters();
   if (result.recovered > 0 || result.failed > 0) {
     // eslint-disable-next-line no-console
     console.log(

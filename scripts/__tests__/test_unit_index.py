@@ -105,8 +105,68 @@ class UnitIndexShapeTest(unittest.TestCase):
         )
         self.assertEqual(fws['subType'], 'FixedWingSupport')
 
+    def test_battlearmor_entries_add_the_catalog_weight_class_after_unit_type(self):
+        # Battle Armor stores squad transport tonnage in `tonnage`
+        # (BLKBattleArmorFile.java:86-90 at 48fcb2f64), so its suit class
+        # (BattleArmor.java:1180-1207, EntityWeightClass.java:48-52) must
+        # come from the catalog's explicit `weightClass`.
+        _, entry = mech_index_shape()
+        expected = entry[:3] + ['unitType', 'weightClass'] + entry[3:]
+        for unit_type, weight_class in (('BattleArmor', 'PAL'), ('Battle Armor', 'ASSAULT')):
+            with self.subTest(unitType=unit_type, weightClass=weight_class):
+                built = build_index_entry(
+                    {
+                        'id': 'ba-probe',
+                        'chassis': 'Probe',
+                        'model': '(Sqd4)',
+                        'unitType': unit_type,
+                        'weightClass': weight_class,
+                        'tonnage': 4,
+                        'techBase': 'CLAN',
+                        'year': 3050,
+                        'role': 'Scout',
+                        'rulesLevel': 'STANDARD',
+                    },
+                    'Probe (Sqd4).json',
+                )
+                self.assertEqual(list(built), expected)
+                self.assertEqual(built['weightClass'], weight_class)
+        # Non-Battle-Armor families must not gain `weightClass`.
+        for unit_type in ('Vehicle', 'Aerospace', 'Infantry', 'ProtoMech'):
+            with self.subTest(non_ba_unit_type=unit_type):
+                unit = {
+                    'id': 'other',
+                    'chassis': 'Other',
+                    'model': '',
+                    'unitType': unit_type,
+                    'subType': 'AerospaceFighter',
+                    'weightClass': 'LIGHT',
+                    'tonnage': 30,
+                    'techBase': 'INNER_SPHERE',
+                    'year': 3050,
+                    'role': '',
+                    'rulesLevel': 'STANDARD',
+                }
+                self.assertNotIn('weightClass', build_index_entry(unit, 'other.json'))
+        # Missing suit class on a Battle Armor unit must fail loudly.
+        with self.assertRaises(KeyError):
+            build_index_entry(
+                {
+                    'id': 'ba-missing-wc',
+                    'chassis': 'Missing',
+                    'model': '(Sqd4)',
+                    'unitType': 'BattleArmor',
+                    'tonnage': 4,
+                    'techBase': 'CLAN',
+                    'year': 3050,
+                    'role': '',
+                    'rulesLevel': 'STANDARD',
+                },
+                'missing.json',
+            )
+
     def test_committed_family_indexes_are_fresh(self):
-        for name in ('vehicles', 'aerospace', 'capital'):
+        for name in ('vehicles', 'aerospace', 'capital', 'battlearmor'):
             family = REPO_ROOT / 'public/data/units' / name
             with self.subTest(family=name):
                 committed = (family / 'index.json').read_bytes()
@@ -114,6 +174,12 @@ class UnitIndexShapeTest(unittest.TestCase):
                 fresh = generate_index(family, generated_at=index['generatedAt'])
                 self.assertEqual(fresh, index)
                 self.assertEqual(json.dumps(fresh, indent=2, ensure_ascii=False).encode('utf-8'), committed.rstrip(b'\n'))
+                if name == 'battlearmor':
+                    self.assertEqual(index['totalUnits'], 1188)
+                    for row in index['units']:
+                        self.assertIn('weightClass', row)
+                        unit = json.loads((family / row['path']).read_text(encoding='utf-8'))
+                        self.assertEqual(row['weightClass'], unit['weightClass'])
 
     def test_missing_role_is_an_empty_string_like_the_mech_index(self):
         entry = build_index_entry(
@@ -253,12 +319,13 @@ class UnitIndexCliTest(unittest.TestCase):
         family = self.root / 'battlearmor'
         family.mkdir()
         unit = json.loads((self.root / 'vehicles' / 'Demolisher II Heavy Tank.json').read_text(encoding='utf-8'))
-        unit.update(id='converted-ba', unitType='Battle Armor', tonnage=0)
+        unit.update(id='converted-ba', unitType='Battle Armor', weightClass='PAL', tonnage=0)
         (family / 'BA.json').write_text(json.dumps(unit), encoding='utf-8')
         self.assertEqual(self.run_main(self.root, '--family', 'battlearmor', '--write'), 0)
         index = json.loads((family / 'index.json').read_text(encoding='utf-8'))
         self.assertEqual(index['totalUnits'], 1)
         self.assertEqual(index['units'][0]['unitType'], 'Battle Armor')
+        self.assertEqual(index['units'][0]['weightClass'], 'PAL')
         self.assertEqual(index['units'][0]['tonnage'], 0)
         self.assertFalse((self.root / 'vehicles' / 'index.json').exists())
 

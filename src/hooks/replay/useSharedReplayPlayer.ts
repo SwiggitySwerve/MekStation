@@ -4,7 +4,7 @@
  * - Campaign games (events from EventStoreService)
  * - Quick games (events from in-memory array/Zustand store)
  *
- * @spec openspec/changes/add-quick-session-mode/proposal.md
+ * @spec openspec/specs/quick-session/spec.md
  */
 
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
@@ -141,6 +141,14 @@ export interface IUseSharedReplayPlayerOptions {
   readonly onComplete?: () => void;
   /** Base interval in ms for 1x speed (default: 1000) */
   readonly baseInterval?: number;
+  /**
+   * State already folded from events[0] by a verified opening the caller
+   * cannot hand over (for example, one whose seed stays on the server).
+   * When set it is the state at index 0, and later events are applied to
+   * it with the shared applyEvent. The caller owns checking that it belongs
+   * to these events; the player only folds forward from it.
+   */
+  readonly verifiedOpeningState?: IGameState;
 }
 
 // =============================================================================
@@ -187,6 +195,7 @@ export function useSharedReplayPlayer(
     onEventReached,
     onComplete,
     baseInterval = DEFAULT_BASE_INTERVAL,
+    verifiedOpeningState,
   } = options;
 
   // Calculate min/max sequences
@@ -233,8 +242,9 @@ export function useSharedReplayPlayer(
 
   // Current state (derived from events up to current index)
   const currentState = useMemo(
-    (): IGameState => deriveReplayState(gameId, events, currentIndex),
-    [events, currentIndex, gameId],
+    (): IGameState =>
+      deriveReplayState(gameId, events, currentIndex, verifiedOpeningState),
+    [events, currentIndex, gameId, verifiedOpeningState],
   );
 
   // Progress (0-1)
@@ -257,6 +267,7 @@ export function useSharedReplayPlayer(
           return advanceReplayIndex(prev, {
             events,
             gameId,
+            verifiedOpeningState,
             onCompleteRef,
             onEventReachedRef,
             setPlaybackState,
@@ -268,7 +279,14 @@ export function useSharedReplayPlayer(
     return () => {
       clearReplayInterval(intervalRef);
     };
-  }, [playbackState, speed, baseInterval, events, gameId]);
+  }, [
+    playbackState,
+    speed,
+    baseInterval,
+    events,
+    gameId,
+    verifiedOpeningState,
+  ]);
 
   // Actions
   const play = useCallback(() => {

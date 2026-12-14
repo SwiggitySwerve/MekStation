@@ -28,6 +28,7 @@
  *
  * Expected to FAIL on main until the session-unit-id → roster-unit-id remap
  * exists.
+ * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 
 import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
@@ -44,6 +45,7 @@ import type {
 import type { IGameSession } from '@/types/gameplay';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
+import { establishFastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardBattleRules';
 import { fastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardCampaign';
 import { runFastForwardBattle } from '@/lib/campaign/fastForward/fastForwardCombatRunner';
 import { buildFastForwardFixture } from '@/lib/campaign/fastForward/fastForwardFixture';
@@ -94,6 +96,7 @@ describe('campaign battle damage is recorded against the roster unit id (T1)', (
       useRoleBasedSalaries: false,
       combatTeamCount: 1,
     });
+    establishFastForwardCampaign(fixture.campaign);
     const rosterUnitsBefore = useCampaignRosterStore.getState().units;
 
     // Production writer for the construction maxima, keyed by ROSTER unitId.

@@ -7,6 +7,13 @@ import type { IUnitValidateResult } from '@/types/unit/UnitTypeHandler';
 
 import { Era, TechBase, RulesLevel, WeightClass } from '@/types/enums';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  UNOFFICIAL_RULES_LEVEL,
+  UnitTechnologyDecodeError,
+  decodeBlkUnitTechnology,
+  decodeMtfUnitTechnology,
+  type IUnitTechnologyIdentity,
+} from '@/utils/construction/unitTechnology';
 
 export interface UnitFieldParseMessages {
   readonly errors: string[];
@@ -286,29 +293,39 @@ export interface IBlkHeaderTechnology {
 
 export class UnsupportedBlkTechnologyError extends Error {}
 
-/** One lexical owner shared by handler admission and chassis-only consumers. */
-function readBlkTechnologyHeader(type: string) {
-  const lower = type.toLowerCase();
-  const chassis = /mixed\s*\((is|clan) chassis\)/i.exec(type);
-  const suffix =
-    chassis && type.slice(0, chassis.index).trim() === ''
-      ? type
-          .slice(chassis.index + chassis[0].length)
-          .trim()
-          .toLowerCase()
-      : undefined;
-  const nativeClan =
-    /^clan\b/i.test(type) || chassis?.[1].toLowerCase() === 'clan';
-  const legacyClan = lower.includes('clan') && !lower.includes('mixed');
-  return {
-    nativeClan,
-    legacyClan,
-    qualifiedMixed:
-      suffix !== undefined &&
-      ['', 'advanced', 'experimental', 'unofficial'].includes(suffix),
-    unofficial: suffix === 'unofficial',
-    rulesLevel: readLegacyRulesLevel(lower),
-  };
+const CANONICAL_BLK_DECODE_YEAR = 3050;
+const BARE_BLK_TECH_TYPES: ReadonlySet<string> = new Set(['IS', 'Clan']);
+const QUALIFIED_MIXED_VARIANT_PATTERN =
+  /^\s*mixed\s*\((is|clan) chassis\)(?:\s*(advanced|experimental|unofficial))?\s*$/i;
+const MIXED_SUFFIX_CANONICAL: Readonly<Record<string, string>> = {
+  advanced: ' Advanced',
+  experimental: ' Experimental',
+  unofficial: ' Unofficial',
+};
+
+function tryDecodeCanonicalBlkTechnology(
+  type: string,
+): IUnitTechnologyIdentity | undefined {
+  try {
+    return decodeBlkUnitTechnology(type, CANONICAL_BLK_DECODE_YEAR);
+  } catch (error) {
+    if (error instanceof UnitTechnologyDecodeError) return undefined;
+    throw error;
+  }
+}
+
+function tryDecodeQualifiedMixedVariant(
+  type: string,
+): IUnitTechnologyIdentity | undefined {
+  const match = QUALIFIED_MIXED_VARIANT_PATTERN.exec(type);
+  if (!match) return undefined;
+  const chassis = match[1].toLowerCase() === 'clan' ? 'Clan' : 'IS';
+  const suffixKey = match[2]?.toLowerCase();
+  const suffix = suffixKey ? (MIXED_SUFFIX_CANONICAL[suffixKey] ?? '') : '';
+  return decodeBlkUnitTechnology(
+    `Mixed (${chassis} Chassis)${suffix}`,
+    CANONICAL_BLK_DECODE_YEAR,
+  );
 }
 
 function readLegacyRulesLevel(lower: string): RulesLevel | undefined {
@@ -353,27 +370,46 @@ export function decodeBlkTechnologyHeader(
   type: string,
   unitType: UnitType,
 ): IBlkHeaderTechnology {
-  const header = readBlkTechnologyHeader(type);
-  // BLKFile.java:704-734: qualified Mixed headers carry a chassis family and
+  const canonical =
+    tryDecodeCanonicalBlkTechnology(type) ??
+    tryDecodeQualifiedMixedVariant(type);
+  // BLKFile.java:704-735: qualified Mixed headers carry a chassis family and
   // a rules level independently of any explicit component technology flags.
-  if (header.qualifiedMixed) {
-    if (header.unofficial) {
+  if (canonical?.isMixedTech) {
+    if (canonical.rulesLevel === UNOFFICIAL_RULES_LEVEL) {
       throw new UnsupportedBlkTechnologyError(
         'Unsupported BLK rules level Unofficial: RulesLevel has no matching value',
       );
     }
     return {
-      techBase: header.nativeClan ? TechBase.CLAN : TechBase.INNER_SPHERE,
-      rulesLevel: header.rulesLevel ?? RulesLevel.STANDARD,
+      techBase: canonical.chassisTechBase,
+      rulesLevel: canonical.rulesLevel,
     };
   }
   const policy = pureRulesPolicy(unitType);
+  if (canonical) {
+    const trimmed = type.trim();
+    const level =
+      BARE_BLK_TECH_TYPES.has(trimmed) ||
+      canonical.rulesLevel === UNOFFICIAL_RULES_LEVEL ||
+      (canonical.rulesLevel === RulesLevel.EXPERIMENTAL && !policy.experimental)
+        ? undefined
+        : canonical.rulesLevel;
+    return {
+      techBase: canonical.chassisTechBase,
+      rulesLevel: level ?? policy.fallback,
+    };
+  }
+  const lower = type.toLowerCase();
   const clan =
-    unitType === UnitType.BATTLE_ARMOR ? header.nativeClan : header.legacyClan;
+    unitType === UnitType.BATTLE_ARMOR
+      ? /^clan\b/i.test(type)
+      : lower.includes('clan') && !lower.includes('mixed');
+  const legacyLevel = readLegacyRulesLevel(lower);
   const level =
-    header.rulesLevel === RulesLevel.EXPERIMENTAL && !policy.experimental
+    legacyLevel === RulesLevel.EXPERIMENTAL && !policy.experimental
       ? undefined
-      : header.rulesLevel;
+      : legacyLevel;
   return {
     techBase: clan ? TechBase.CLAN : TechBase.INNER_SPHERE,
     rulesLevel: level ?? policy.fallback,
@@ -382,5 +418,16 @@ export function decodeBlkTechnologyHeader(
 
 /** Native chassis family only; explicit component flags take precedence at callers. */
 export function isClanSourceChassis(type: string): boolean {
-  return readBlkTechnologyHeader(type).nativeClan;
+  const canonical =
+    tryDecodeCanonicalBlkTechnology(type) ??
+    tryDecodeQualifiedMixedVariant(type);
+  if (canonical) {
+    return canonical.chassisTechBase === TechBase.CLAN;
+  }
+  try {
+    return decodeMtfUnitTechnology(type, '2').chassisTechBase === TechBase.CLAN;
+  } catch (error) {
+    if (!(error instanceof UnitTechnologyDecodeError)) throw error;
+  }
+  return /^clan\b/i.test(type) || /mixed\s*\(clan chassis\)/i.test(type);
 }

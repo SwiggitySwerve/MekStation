@@ -112,13 +112,22 @@ function editorByName(name: string | undefined) {
 export function resolveInfantryWeapon(
   reference: InfantryWeaponReference,
 ): IResolvedInfantryWeapon {
+  const weapon = findInfantryWeapon(reference);
+  if (!weapon) throw new UnresolvedInfantryWeaponError(reference);
+  return weapon;
+}
+
+/** A mixed roster can contain both infantry weapons and field pieces. */
+export function findInfantryWeapon(
+  reference: InfantryWeaponReference,
+): IResolvedInfantryWeapon | undefined {
   const editorById = reference.id ? findWeaponById(reference.id) : undefined;
   if (editorById) return fromEditor(editorById);
   const byId = catalogWeapon(reference.id);
   const editorName = byId ? undefined : editorByName(reference.name);
   if (editorName) return fromEditor(editorName);
   const catalog = byId ?? catalogWeapon(reference.name);
-  if (!catalog) throw new UnresolvedInfantryWeaponError(reference);
+  if (!catalog) return undefined;
   return {
     id: catalog.entry.id,
     name: reference.name ?? catalog.entry.name,

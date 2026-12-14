@@ -131,6 +131,20 @@ it('owns the support fire-control mass rule after the weapon basis is known', ()
   ).toBe(1.5);
 });
 
+it('withholds a converted variable-weight placeholder without a supported formula', () => {
+  expect(
+    resolveVehicleVariableMass(
+      {
+        id: 'unregistered-variable',
+        special: ['Java variable weight: 1.401298464324817e-45'],
+        weight: 0,
+      },
+      'unregistered-variable',
+      { tonnage: 20, isSupportVehicle: true },
+    ),
+  ).toBeUndefined();
+});
+
 it('preserves fixed mass and reports an unsupported variable formula', () => {
   const context = { tonnage: 20, isSupportVehicle: true };
   expect(
@@ -164,4 +178,119 @@ it('uses the installed-engine owner for direct mounted supercharger figures', ()
       getEquipmentLookupService().getMountedById(id, isAmmo === true),
     ).equipment,
   ).toBe(19);
+});
+
+// MegaMek 48fcb2f64: MiscType.java:518-539; RoundWeight.java:56-68,92-96,119-121.
+describe('small support vehicle supercharger and VTOL jet booster kilogram ceiling', () => {
+  const superchargerItem = {
+    id: 'supercharger',
+    variableEquipmentId: 'supercharger',
+    weight: 0,
+    special: ['Variable weight'],
+  };
+  const jetBoosterItem = {
+    id: 'vtoljetbooster',
+    weight: 0,
+    special: ['Variable weight'],
+  };
+
+  it.each([
+    ['supercharger', superchargerItem, 'Supercharger'],
+    ['vtoljetbooster', jetBoosterItem, 'isvtoljetbooster'],
+  ] as const)(
+    '%s maps 50 kg engine to 5 kg with exact 1-gram-above, 1-gram-below, and sub-gram controls',
+    (_label, item, sourceId) => {
+      const evalSmallSv = (engineWeight: number) =>
+        resolveVehicleVariableMass(item, sourceId, {
+          tonnage: 4,
+          engineWeight,
+          isSupportVehicle: true,
+        });
+
+      // Exact 50 kg engine -> 5 kg (raw 0.05 * 0.1 = 0.005000000000000001).
+      expect(evalSmallSv(0.05)).toBe(0.005);
+      // 1 gram above 5 kg output (50.01 kg engine -> 5.001 kg = 5,001 g -> 6 kg).
+      expect(evalSmallSv(0.05001)).toBe(0.006);
+      // 1 gram below 5 kg output (49.99 kg engine -> 4.999 kg = 4,999 g -> 5 kg).
+      expect(evalSmallSv(0.04999)).toBe(0.005);
+      // Adjacent 4 kg boundary and +1 g above 4 kg (40 kg -> 4 kg; 40.01 kg -> 5 kg).
+      expect(evalSmallSv(0.04)).toBe(0.004);
+      expect(evalSmallSv(0.04001)).toBe(0.005);
+      // Sub-gram engine deltas per RoundWeight.truncate (Math.round(w * 1e6)):
+      // +1 g engine -> +0.1 g output (5,000.1 g -> 5,000 g -> 5 kg),
+      // -1 g engine -> -0.1 g output (4,999.9 g -> 5,000 g -> 5 kg),
+      // +5 g engine -> +0.5 g output (5,000.5 g -> 5,001 g -> 6 kg).
+      expect(evalSmallSv(0.050001)).toBe(0.005);
+      expect(evalSmallSv(0.049999)).toBe(0.005);
+      expect(evalSmallSv(0.050005)).toBe(0.006);
+    },
+  );
+
+  it('matches exact RoundWeight.NEXT_KG across the full 0..4999 kg small support engine domain', () => {
+    const overshoots: Array<{
+      id: string;
+      kg: number;
+      actual: number | undefined;
+      expected: number;
+    }> = [];
+    for (let kg = 0; kg <= 4999; kg++) {
+      const engineWeight = kg / 1000;
+      const expected = Math.ceil(kg / 10) / 1000;
+      for (const [item, sourceId] of [
+        [superchargerItem, 'Supercharger'],
+        [jetBoosterItem, 'isvtoljetbooster'],
+      ] as const) {
+        const actual = resolveVehicleVariableMass(item, sourceId, {
+          tonnage: 4.999,
+          engineWeight,
+          isSupportVehicle: true,
+        });
+        if (actual !== expected) {
+          overshoots.push({ id: item.id, kg, actual, expected });
+        }
+      }
+    }
+    expect(overshoots).toEqual([]);
+  });
+
+  it('keeps half-ton RoundWeight.STANDARD with gram truncation for combat and >= 5 t support vehicles', () => {
+    // Small combat vehicle (< 5 t) still uses ton-standard (half-ton ceiling).
+    expect(
+      resolveVehicleVariableMass(superchargerItem, 'Supercharger', {
+        tonnage: 4,
+        engineWeight: 0.05,
+        isSupportVehicle: false,
+      }),
+    ).toBe(0.5);
+    // 5 t support vehicle is medium support (ton-standard, half-ton ceiling).
+    expect(
+      resolveVehicleVariableMass(superchargerItem, 'Supercharger', {
+        tonnage: 5,
+        engineWeight: 0.05,
+        isSupportVehicle: true,
+      }),
+    ).toBe(0.5);
+    // Exact half-ton boundary with binary64 noise vs +1 g above boundary.
+    expect(
+      resolveVehicleVariableMass(superchargerItem, 'Supercharger', {
+        tonnage: 20,
+        engineWeight: 5 + 1e-15,
+        isSupportVehicle: true,
+      }),
+    ).toBe(0.5);
+    expect(
+      resolveVehicleVariableMass(superchargerItem, 'Supercharger', {
+        tonnage: 20,
+        engineWeight: 5.00001,
+        isSupportVehicle: true,
+      }),
+    ).toBe(1);
+    expect(
+      resolveVehicleVariableMass(superchargerItem, 'Supercharger', {
+        tonnage: 20,
+        engineWeight: 4.99999,
+        isSupportVehicle: true,
+      }),
+    ).toBe(0.5);
+  });
 });

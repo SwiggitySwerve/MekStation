@@ -187,11 +187,53 @@ function matchMeta(ownerRef: string, opponentRef: string): IMatchMeta {
   };
 }
 
+function unitFieldIds(
+  value: unknown,
+  field: 'weaponLocationById' | 'ammoConstruction' | 'criticalSlotManifest',
+): string[] {
+  if (Array.isArray(value)) {
+    return value.flatMap((item) => unitFieldIds(item, field));
+  }
+  if (!value || typeof value !== 'object') return [];
+  const record = value as Record<string, unknown>;
+  const unitId = typeof record.id === 'string' ? record.id : undefined;
+  const present =
+    unitId !== undefined && record[field] !== undefined ? [unitId] : [];
+  return [
+    ...present,
+    ...Object.entries(record)
+      .filter(
+        ([key]) =>
+          key !== 'customUnitDefinition' &&
+          key !== 'weaponLocationById' &&
+          key !== 'ammoConstruction' &&
+          key !== 'criticalSlotManifest',
+      )
+      .flatMap(([, child]) => unitFieldIds(child, field)),
+  ];
+}
+
 /** What each audience actually receives on its join-replay stream. */
-async function deliveredSnapshotIds(
-  host: ServerMatchHost,
-): Promise<Record<Viewer, string[]>> {
-  const delivered = {} as Record<Viewer, string[]>;
+async function deliveredPrivateConstruction(host: ServerMatchHost): Promise<
+  Record<
+    Viewer,
+    {
+      readonly snapshots: string[];
+      readonly weaponLocations: string[];
+      readonly ammoConstruction: string[];
+      readonly criticalSlotManifests: string[];
+    }
+  >
+> {
+  const delivered = {} as Record<
+    Viewer,
+    {
+      readonly snapshots: string[];
+      readonly weaponLocations: string[];
+      readonly ammoConstruction: string[];
+      readonly criticalSlotManifests: string[];
+    }
+  >;
   for (const viewer of VIEWERS) {
     const socket = makeSocket();
     expect(await host.admitSocket(socket, viewer)).not.toBeNull();
@@ -206,7 +248,12 @@ async function deliveredSnapshotIds(
     expect(socket.sent.some((message) => message.kind === 'ReplayEnd')).toBe(
       true,
     );
-    delivered[viewer] = snapshotIds(socket.sent);
+    delivered[viewer] = {
+      snapshots: snapshotIds(socket.sent),
+      weaponLocations: unitFieldIds(socket.sent, 'weaponLocationById'),
+      ammoConstruction: unitFieldIds(socket.sent, 'ammoConstruction'),
+      criticalSlotManifests: unitFieldIds(socket.sent, 'criticalSlotManifest'),
+    };
   }
   return delivered;
 }
@@ -254,7 +301,7 @@ describe('the recovery delivery stream redacts like the live one', () => {
     // first. Asserting the live host here instead would let a mutation
     // that removes the redaction die on the live path and never reach
     // the recovery claim - which is the inference this row replaces.
-    const liveDelivery = await deliveredSnapshotIds(live);
+    const liveDelivery = await deliveredPrivateConstruction(live);
 
     // Delete both designs: a recovery stream that reached the mutable
     // library rather than the recorded history would now serve nothing.
@@ -282,19 +329,42 @@ describe('the recovery delivery stream redacts like the live one', () => {
       ),
     });
 
-    const recoveredDelivery = await deliveredSnapshotIds(host!);
+    const recoveredDelivery = await deliveredPrivateConstruction(host!);
     expect(recoveredDelivery).toEqual({
-      owner: [ownerRef],
-      opponent: [opponentRef],
-      watcher: [],
+      owner: {
+        snapshots: [ownerRef],
+        weaponLocations: ['owner-unit'],
+        ammoConstruction: ['owner-unit'],
+        criticalSlotManifests: ['owner-unit'],
+      },
+      opponent: {
+        snapshots: [opponentRef],
+        weaponLocations: ['opponent-unit'],
+        ammoConstruction: ['opponent-unit'],
+        criticalSlotManifests: ['opponent-unit'],
+      },
+      watcher: {
+        snapshots: [],
+        weaponLocations: [],
+        ammoConstruction: [],
+        criticalSlotManifests: [],
+      },
     });
     // ... and that is exactly what the live host sent the same three.
     expect(recoveredDelivery).toEqual(liveDelivery);
 
     // Redaction is per-delivery, never destructive: the durable history
-    // the recovered host replays from still carries both snapshots.
-    expect(
-      snapshotIds(createdPayload(await store.getEvents(MATCH_ID))),
-    ).toEqual([ownerRef, opponentRef]);
+    // the recovered host replays from still carries both snapshots, weapon
+    // locations, and ammo construction.
+    const storedCreated = createdPayload(await store.getEvents(MATCH_ID));
+    expect(snapshotIds(storedCreated)).toEqual([ownerRef, opponentRef]);
+    expect(unitFieldIds(storedCreated, 'weaponLocationById')).toEqual([
+      'owner-unit',
+      'opponent-unit',
+    ]);
+    expect(unitFieldIds(storedCreated, 'ammoConstruction')).toEqual([
+      'owner-unit',
+      'opponent-unit',
+    ]);
   });
 });

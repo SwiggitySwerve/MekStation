@@ -1,30 +1,81 @@
-import { MovementType } from '@/types/gameplay';
-import { IToHitModifierDetail } from '@/types/gameplay';
+import {
+  MovementType,
+  type IAttackerState,
+  type ITargetState,
+  type IToHitModifierDetail,
+} from '@/types/gameplay';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
+import { hasAerospaceUnitType } from '../groundToGround';
+import { infantryKind } from '../infantry/identity';
 import { ATTACKER_MOVEMENT_MODIFIERS, TMM_BRACKETS } from './constants';
 
 export function calculateAttackerMovementModifier(
   movementType: MovementType,
+  attacker?: Pick<IAttackerState, 'unitType' | 'combatStateKind'>,
 ): IToHitModifierDetail {
-  const value = ATTACKER_MOVEMENT_MODIFIERS[movementType];
+  // MegaMek 48fcb2f64, Compute.java:2791-2794, before the Jumping Jack branch.
+  const infantry = attacker && infantryKind(attacker);
+  const value = infantry ? 0 : ATTACKER_MOVEMENT_MODIFIERS[movementType];
   return {
     name: 'Attacker Movement',
     value,
     source: 'attacker_movement',
-    description: `Attacker ${movementType}: +${value}`,
+    description: infantry
+      ? 'Infantry movement has no attack penalty'
+      : `Attacker ${movementType}: +${value}`,
   };
+}
+
+type TargetMovementFacts = Pick<
+  ITargetState,
+  'unitType' | 'combatStateKind' | 'isAirborne' | 'motionType'
+>;
+
+/** MegaMek 48fcb2f64, Compute.java:3011-3013 and Aero.java:2900-2902. */
+export function usesAerospaceMovement(target: TargetMovementFacts): boolean {
+  return target.combatStateKind === undefined
+    ? hasAerospaceUnitType(target.unitType)
+    : target.combatStateKind === 'aero';
+}
+
+// Compute.java:3037-3060,3102-3145 and MoveStep.java:2467-2476,2521-2530.
+// A hovering VTOL qualifies at zero distance. WiGE needs a flight move.
+function earnsFlightModifier(
+  movement: MovementType,
+  target: TargetMovementFacts,
+): boolean {
+  if (target.motionType === GroundMotionType.VTOL) {
+    return target.isAirborne === true || movement !== MovementType.Stationary;
+  }
+  return (
+    target.motionType === GroundMotionType.WIGE &&
+    target.isAirborne === true &&
+    movement !== MovementType.Stationary
+  );
 }
 
 export function calculateTMM(
   movementType: MovementType,
   hexesMoved: number,
+  target?: TargetMovementFacts,
 ): IToHitModifierDetail {
-  if (movementType === MovementType.Stationary || hexesMoved === 0) {
+  const aerospace = target && usesAerospaceMovement(target);
+  const flight = target && earnsFlightModifier(movementType, target);
+  const jumped = movementType === MovementType.Jump;
+  if (
+    aerospace ||
+    (!flight &&
+      !jumped &&
+      (movementType === MovementType.Stationary || hexesMoved === 0))
+  ) {
     return {
       name: 'Target Movement (TMM)',
       value: 0,
       source: 'target_movement',
-      description: 'Target is stationary',
+      description: aerospace
+        ? 'Aerospace targets have no ground movement modifier'
+        : 'Target is stationary',
     };
   }
 
@@ -33,7 +84,7 @@ export function calculateTMM(
       return hexesMoved >= bracket.min && hexesMoved <= bracket.max;
     })?.tmm ?? 0;
 
-  if (movementType === MovementType.Jump) {
+  if (flight || jumped) {
     tmm += 1;
   }
 
@@ -41,7 +92,7 @@ export function calculateTMM(
     name: 'Target Movement (TMM)',
     value: tmm,
     source: 'target_movement',
-    description: `Target moved ${hexesMoved} hexes${movementType === MovementType.Jump ? ' (jumped)' : ''}: +${tmm}`,
+    description: `Target moved ${hexesMoved} hexes${flight ? ' (flight)' : jumped ? ' (jumped)' : ''}: +${tmm}`,
   };
 }
 

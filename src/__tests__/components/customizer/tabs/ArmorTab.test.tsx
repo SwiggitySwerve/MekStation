@@ -397,5 +397,35 @@ describe('ArmorTab', () => {
         screen.queryByText(/Wasted Armor Points/i),
       ).not.toBeInTheDocument();
     });
+
+    it('displays hundredth-ton armor tonnage without -0.0 and disables maximize within 0.004 t of cap', () => {
+      const storeHundredth = {
+        ...mockStoreValues,
+        armorTonnage: 10.25,
+      };
+      (useUnitStore as jest.Mock).mockImplementation(
+        (selector: (state: typeof storeHundredth) => unknown) =>
+          selector(storeHundredth),
+      );
+      const { rerender } = render(<ArmorTab />);
+      expect(screen.getByLabelText('Armor Tonnage')).toHaveValue(10.25);
+
+      const storeNearCap = {
+        ...mockStoreValues,
+        // 50 t standard mech maxUsefulTonnage is 11.0 t (169 pts / 16 = 10.5625 -> 11.0 t).
+        armorTonnage: 10.996,
+      };
+      (useUnitStore as jest.Mock).mockImplementation(
+        (selector: (state: typeof storeNearCap) => unknown) =>
+          selector(storeNearCap),
+      );
+      rerender(<ArmorTab />);
+      expect(
+        screen.getByRole('button', { name: /Maximize Tonnage/ }),
+      ).toBeDisabled();
+      expect(
+        screen.getByRole('button', { name: 'Increase armor tonnage' }),
+      ).toBeDisabled();
+    });
   });
 });

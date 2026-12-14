@@ -44,6 +44,26 @@ from mtf_serialized_models import (
 UNLOCATED_EQUIPMENT = {name.lower(): identity for identity, name
                         in MTF_COMPONENT_VOCABULARY['unlocatedEquipment'].items()}
 
+# MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587:
+# MtfFile.java:152 (HEAT_SINK_KIT), :277-282, :313, :737, :1624, :1645-1648;
+# Mek.java:233 (RISC_HEAT_SINK_OVERRIDE_KIT), :347, :5326-5330, :6619-6625.
+MTF_HEAT_SINK_KIT_PREFIX = 'heat sink kit:'
+MTF_RISC_HEAT_SINK_OVERRIDE_KIT = 'RISC Heat Sink Override Kit'
+
+
+def parse_heat_sink_kit_line(line: str) -> Optional[bool]:
+    """Decode an MTF `heat sink kit:` line per MtfFile.java:277-282,1645-1648.
+
+    Returns True for the exact pinned value `Mek.RISC_HEAT_SINK_OVERRIDE_KIT`,
+    False for any other `heat sink kit:` suffix (including blank or leading
+    whitespace after the colon), and None when the line does not start with
+    `heat sink kit:`.
+    """
+    trimmed = line.strip()
+    if not trimmed.lower().startswith(MTF_HEAT_SINK_KIT_PREFIX):
+        return None
+    return trimmed[len(MTF_HEAT_SINK_KIT_PREFIX):] == MTF_RISC_HEAT_SINK_OVERRIDE_KIT
+
 
 class MTFParser:
     """Parser for MegaMek MTF files."""
@@ -145,6 +165,9 @@ class MTFParser:
                 fluff_buffer.append(line_content)
                 continue
 
+            if self._parse_raw_header_line(line_content, data):
+                continue
+
             # Check for section headers (e.g., "Left Arm:")
             if line_content.endswith(':') and not ':' in line_content[:-1]:
                 # Save previous section
@@ -179,14 +202,7 @@ class MTFParser:
 
             # Parse key:value lines
             # SIZE parameters belong to critical items, not unit metadata.
-            if ':' in line_content and not (
-                current_section and ':SIZE:' in line_content.upper()
-            ):
-                key, value = line_content.split(':', 1)
-                key = key.strip().lower().replace(' ', '_')
-                value = value.strip()
-
-                self._parse_key_value(key, value, data)
+            if self._parse_key_value_line(line_content, current_section, data):
                 continue
 
             # Parse critical slot items
@@ -203,6 +219,32 @@ class MTFParser:
 
         # Build the serialized unit
         return self._build_unit(data, filepath)
+
+    def _parse_raw_header_line(self, line_content: str, data: Dict[str, Any]) -> bool:
+        """Handle exact-prefix MTF headers whose raw suffix semantics differ from key:value."""
+        kit = parse_heat_sink_kit_line(line_content)
+        if kit is not None:
+            # MtfFile.java:1645-1648 overwrites heatSinkKit on each matching line (last-line-wins).
+            data['risc_heat_sink_override_kit'] = kit
+            return True
+        return False
+
+    def _parse_key_value_line(
+        self,
+        line_content: str,
+        current_section: Optional[str],
+        data: Dict[str, Any],
+    ) -> bool:
+        """Parse a normalized key:value metadata line when applicable."""
+        if ':' not in line_content or (
+            current_section and ':SIZE:' in line_content.upper()
+        ):
+            return False
+        key, value = line_content.split(':', 1)
+        key = key.strip().lower().replace(' ', '_')
+        value = value.strip()
+        self._parse_key_value(key, value, data)
+        return True
 
     def _parse_key_value(self, key: str, value: str, data: Dict[str, Any]) -> None:
         """Parse a key:value line."""
@@ -435,6 +477,8 @@ class MTFParser:
             isOmni=True if 'Omni' in data.get('config', '') else None,
             baseChassisHeatSinks=data.get('base_chassis_heat_sinks'),
             clanName=data.get('clan_name'),
+            # MtfFile.java:277-282,313; Mek.java:233,5326-5330. Optional true-only top-level field.
+            riscHeatSinkOverrideKit=True if data.get('risc_heat_sink_override_kit') else None,
             rulesLevel=map_rules_level(data.get('rules_level', '1')),
             era=era,
             year=year,

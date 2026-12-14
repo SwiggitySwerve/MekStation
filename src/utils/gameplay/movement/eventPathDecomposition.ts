@@ -11,14 +11,30 @@ import type {
   ITurnStep,
 } from '@/types/gameplay';
 
-import { AXIAL_DIRECTION_DELTAS, MovementType } from '@/types/gameplay';
+import { MovementType } from '@/types/gameplay';
 import { coordToKey, hexDistance, hexEquals } from '@/utils/gameplay/hexMath';
 
 import {
-  calculateManeuveringAceBipedLateralShiftCost,
-  calculateManeuveringAceQuadLateralStepCost,
+  movementCostContextForStep,
+  resolveMovementCostContextForCapability,
+  type IMovementCostContext,
+} from './costContext';
+import {
+  facingForHexTransition,
+  groundTurnMpCost,
+  shortestRotation,
+} from './groundTurnPricing';
+import {
+  resolveGroundTurnRules,
+  type IGroundTurnRules,
+} from './groundTurnRules';
+import {
+  calculateSingleForwardLateralShiftCost,
   maneuveringAceLateralShiftDirection,
+  resolveSingleForwardLateralShiftSurcharge,
+  type LateralShiftSurcharge,
 } from './lateralShift';
+import { movementModeForPath } from './mode';
 
 export interface IMovementDecomposition {
   readonly steps: readonly IMovementStep[];
@@ -39,15 +55,20 @@ export interface IDecomposeMovementInput {
   readonly grid?: IHexGrid;
   readonly movementCapability?: IMovementCapability;
   readonly startedProne?: boolean;
+  readonly turnRules?: IGroundTurnRules;
+  readonly startsAfterStanding?: boolean;
+  readonly movementContext?: IMovementCostContext;
 }
 
 interface IGroundDecompositionState {
   readonly steps: IMovementStep[];
+  readonly turnRules: IGroundTurnRules | undefined;
   nextIndex: number;
   currentFacing: Facing;
   currentCoord: IHexCoordinate;
   straightHexes: number;
   turningMpCost: number;
+  turnsAreFreeBeforeFirstHex: boolean;
 }
 
 export function decomposeMovementSteps(
@@ -59,67 +80,47 @@ export function decomposeMovementSteps(
     input.movementType === MovementType.Stationary ||
     (hexEquals(input.from, input.to) && input.fromFacing === input.toFacing)
   ) {
-    return emptyMovementDecomposition(netDisplacement);
+    return {
+      steps: [],
+      hexesMoved: 0,
+      straightHexes: 0,
+      turningMpCost: 0,
+      netDisplacement,
+    };
   }
 
   if (hexEquals(input.from, input.to)) {
-    return decomposeSameHexTurn(input, netDisplacement);
+    const state = createGroundState(input);
+    appendTurnSteps(state, input.toFacing);
+    return {
+      steps: state.steps,
+      hexesMoved: 0,
+      straightHexes: 0,
+      turningMpCost: state.turningMpCost,
+      netDisplacement,
+    };
   }
 
   if (input.movementType === MovementType.Jump) {
-    return decomposeJumpMove(input, netDisplacement);
+    const { terrain } = lookupTerrain(input.grid, input.to);
+    const jumpStep: IJumpStep = {
+      kind: 'jump',
+      index: 0,
+      from: copyHex(input.from),
+      to: copyHex(input.to),
+      mpCost: input.mpUsed,
+      terrainEntered: terrain,
+    };
+    return {
+      steps: [jumpStep],
+      hexesMoved: netDisplacement,
+      straightHexes: 0,
+      turningMpCost: 0,
+      netDisplacement,
+    };
   }
 
   return decomposeGroundMove(input, netDisplacement);
-}
-
-function emptyMovementDecomposition(
-  netDisplacement: number,
-): IMovementDecomposition {
-  return {
-    steps: [],
-    hexesMoved: 0,
-    straightHexes: 0,
-    turningMpCost: 0,
-    netDisplacement,
-  };
-}
-
-function decomposeSameHexTurn(
-  input: IDecomposeMovementInput,
-  netDisplacement: number,
-): IMovementDecomposition {
-  const state = createGroundState(input);
-  appendTurnSteps(state, input.toFacing);
-  return {
-    steps: state.steps,
-    hexesMoved: 0,
-    straightHexes: 0,
-    turningMpCost: state.turningMpCost,
-    netDisplacement,
-  };
-}
-
-function decomposeJumpMove(
-  input: IDecomposeMovementInput,
-  netDisplacement: number,
-): IMovementDecomposition {
-  const { terrain } = lookupTerrain(input.grid, input.to);
-  const jumpStep: IJumpStep = {
-    kind: 'jump',
-    index: 0,
-    from: copyHex(input.from),
-    to: copyHex(input.to),
-    mpCost: input.mpUsed,
-    terrainEntered: terrain,
-  };
-  return {
-    steps: [jumpStep],
-    hexesMoved: hexDistance(input.from, input.to),
-    straightHexes: 0,
-    turningMpCost: 0,
-    netDisplacement,
-  };
 }
 
 function decomposeGroundMove(
@@ -129,9 +130,19 @@ function decomposeGroundMove(
   const path = input.path ?? [input.from, input.to];
   const state = createGroundState(input);
 
-  if (input.startedProne) appendStandUpStep(state, input.from);
+  if (input.startedProne) {
+    const standUp: IStandUpStep = {
+      kind: 'standUp',
+      index: state.nextIndex++,
+      at: copyHex(input.from),
+      mpCost: 2,
+      psrTriggered: true,
+    };
+    state.steps.push(standUp);
+    state.turningMpCost += 2;
+  }
 
-  const lateral = tryDecomposeLateralStep(input, state.nextIndex);
+  const lateral = tryDecomposeLateralStep(input, state);
   if (lateral) return lateral;
 
   for (let i = 1; i < path.length; i++) {
@@ -153,59 +164,100 @@ function createGroundState(
 ): IGroundDecompositionState {
   return {
     steps: [],
+    turnRules: resolveGroundTurnRules(
+      input.movementCapability,
+      input.turnRules,
+    ),
     nextIndex: 0,
     currentFacing: input.fromFacing,
     currentCoord: input.from,
     straightHexes: 0,
     turningMpCost: 0,
+    turnsAreFreeBeforeFirstHex:
+      input.startsAfterStanding ?? input.startedProne === true,
   };
 }
 
-function appendStandUpStep(
-  state: IGroundDecompositionState,
-  from: IHexCoordinate,
-): void {
-  const standUp: IStandUpStep = {
-    kind: 'standUp',
-    index: state.nextIndex++,
-    at: copyHex(from),
-    mpCost: 2,
-    psrTriggered: true,
-  };
-  state.steps.push(standUp);
-  state.turningMpCost += 2;
+/**
+ * Delegates to the sole pure lateral-step eligibility and surcharge owner in
+ * `lateralShift.ts` (`resolveSingleForwardLateralShiftSurcharge`).
+ */
+export function lateralShiftMpSurcharge(
+  input: Omit<IDecomposeMovementInput, 'mpUsed' | 'grid' | 'startedProne'>,
+): LateralShiftSurcharge | null {
+  return resolveSingleForwardLateralShiftSurcharge(input);
+}
+
+export function canDecomposeLateralStep(
+  input: Omit<IDecomposeMovementInput, 'mpUsed' | 'grid' | 'startedProne'>,
+): boolean {
+  return lateralShiftMpSurcharge(input) !== null;
+}
+
+/**
+ * Single owner for subtracting pre-move reserves (standing / hull-down exit /
+ * conversion / altitude control) from `mpUsed` before `decomposeMovementSteps`
+ * compares against `lateralMovementCost`, strictly gated by
+ * `canDecomposeLateralStep` so non-qualifying moves never collide with a
+ * lateral price.
+ */
+export function resolveDecompositionMpUsedForLateralShift(
+  input: Omit<IDecomposeMovementInput, 'grid' | 'startedProne'> & {
+    readonly reservedCost?: number;
+  },
+): number {
+  const reservedCost = input.reservedCost ?? 0;
+  if (
+    reservedCost <= 0 ||
+    input.movementType === MovementType.Jump ||
+    input.movementType === MovementType.Stationary
+  ) {
+    return input.mpUsed;
+  }
+  return canDecomposeLateralStep(input)
+    ? Math.max(0, input.mpUsed - reservedCost)
+    : input.mpUsed;
 }
 
 function tryDecomposeLateralStep(
   input: IDecomposeMovementInput,
-  nextIndex: number,
+  state: IGroundDecompositionState,
 ): IMovementDecomposition | null {
-  const path = input.path ?? [input.from, input.to];
-  if (path.length !== 2 || input.fromFacing !== input.toFacing) return null;
+  const surcharge = lateralShiftMpSurcharge({
+    ...input,
+    turnRules: state.turnRules,
+    startsAfterStanding: state.turnsAreFreeBeforeFirstHex,
+  });
+  if (surcharge === null) {
+    return null;
+  }
 
   const lateralDirection = maneuveringAceLateralShiftDirection({
     from: input.from,
     to: input.to,
     facing: input.fromFacing,
   });
-  const lateralCost = lateralMovementCost(input, lateralDirection);
-  if (!lateralDirection || lateralCost !== input.mpUsed) return null;
+  const lateralCost = lateralMovementCost(input, lateralDirection, surcharge);
+  if (!lateralDirection || state.turningMpCost + lateralCost !== input.mpUsed) {
+    return null;
+  }
 
   const { terrain } = lookupTerrain(input.grid, input.to);
   const lateralStep: ILateralStep = {
     kind: 'lateral',
-    index: nextIndex,
+    index: state.nextIndex++,
     direction: lateralDirection,
     from: copyHex(input.from),
     to: copyHex(input.to),
     mpCost: lateralCost,
     terrainEntered: terrain,
   };
+  state.steps.push(lateralStep);
   return {
-    steps: [lateralStep],
+    steps: state.steps,
     hexesMoved: 1,
     straightHexes: 1,
-    turningMpCost: 0,
+    turningMpCost: state.turningMpCost,
     netDisplacement: hexDistance(input.from, input.to),
   };
 }
@@ -213,19 +265,35 @@ function tryDecomposeLateralStep(
 function lateralMovementCost(
   input: IDecomposeMovementInput,
   lateralDirection: 'left' | 'right' | null,
+  surcharge: LateralShiftSurcharge,
 ): number {
   if (!lateralDirection) return Infinity;
-  if (!input.grid) return 2;
+  if (!input.grid) {
+    return 1 + surcharge;
+  }
 
-  const params = {
-    grid: input.grid,
-    from: input.from,
-    to: input.to,
-    movementType: toUnitMovementType(input.movementType),
-  };
-  return input.movementCapability?.mekLegProfile === 'quad'
-    ? calculateManeuveringAceQuadLateralStepCost(params)
-    : calculateManeuveringAceBipedLateralShiftCost(params);
+  const baseContext: IMovementCostContext = input.movementCapability
+    ? resolveMovementCostContextForCapability(
+        input.movementType,
+        input.movementCapability,
+        input.movementContext,
+      )
+    : (input.movementContext ?? {
+        declaredMovementType: input.movementType,
+      });
+  return calculateSingleForwardLateralShiftCost(
+    {
+      grid: input.grid,
+      from: input.from,
+      to: input.to,
+      movementType: movementModeForPath(
+        input.movementType,
+        input.movementCapability,
+      ),
+      movementContext: movementCostContextForStep(baseContext, true),
+    },
+    surcharge,
+  );
 }
 
 function appendGroundTransition(
@@ -237,22 +305,29 @@ function appendGroundTransition(
 
   const requiredFacing = facingForHexTransition(state.currentCoord, next);
   if (requiredFacing === null) {
-    appendNonAdjacentForwardStep(state, input.grid, next);
+    appendForwardStep(
+      state,
+      input.grid,
+      next,
+      hexDistance(state.currentCoord, next),
+    );
+    state.turnsAreFreeBeforeFirstHex = false;
     return;
   }
 
   appendTurnSteps(state, requiredFacing);
-  appendAdjacentForwardStep(state, input.grid, next);
+  appendForwardStep(state, input.grid, next, 1);
+  state.turnsAreFreeBeforeFirstHex = false;
 }
 
-function appendNonAdjacentForwardStep(
+function appendForwardStep(
   state: IGroundDecompositionState,
   grid: IHexGrid | undefined,
   next: IHexCoordinate,
+  stepHexes: number,
 ): void {
   const { terrain, elevation: toElevation } = lookupTerrain(grid, next);
   const { elevation: fromElevation } = lookupTerrain(grid, state.currentCoord);
-  const stepHexes = hexDistance(state.currentCoord, next);
   state.steps.push({
     kind: 'forward',
     index: state.nextIndex++,
@@ -267,103 +342,55 @@ function appendNonAdjacentForwardStep(
   state.currentCoord = next;
 }
 
-function appendAdjacentForwardStep(
-  state: IGroundDecompositionState,
-  grid: IHexGrid | undefined,
-  next: IHexCoordinate,
-): void {
-  const { terrain, elevation: toElevation } = lookupTerrain(grid, next);
-  const { elevation: fromElevation } = lookupTerrain(grid, state.currentCoord);
-  state.steps.push({
-    kind: 'forward',
-    index: state.nextIndex++,
-    direction: 'forward',
-    from: copyHex(state.currentCoord),
-    to: copyHex(next),
-    mpCost: 1,
-    terrainEntered: terrain,
-    elevationDelta: toElevation - fromElevation,
-  } satisfies IForwardStep);
-  state.straightHexes += 1;
-  state.currentCoord = next;
-}
-
 function appendTurnSteps(
   state: IGroundDecompositionState,
   targetFacing: Facing,
 ): void {
   let rotations = shortestRotation(state.currentFacing, targetFacing);
+  if (rotations === 0) return;
+
+  // Price the run of consecutive turns through the shared owner
+  // (`groundTurnMpCost`) and preserve MegaMek's `hasJustStood` free turns
+  // before the first hex entry (48fcb2f64: `TurnStep.java:76-79,90-96`,
+  // `GetUpStep.java:63`, `MoveStep.java:575,1002`).
+  let remainingRunCost = state.turnsAreFreeBeforeFirstHex
+    ? 0
+    : groundTurnMpCost(state.currentFacing, targetFacing, state.turnRules);
+
   while (rotations !== 0) {
     const stepDir: 1 | -1 = rotations > 0 ? 1 : -1;
     const newFacing = (((state.currentFacing + stepDir) % 6) + 6) % 6;
+    const mpCost = remainingRunCost > 0 ? 1 : 0;
+    remainingRunCost -= mpCost;
     const turn: ITurnStep = {
       kind: 'turn',
       index: state.nextIndex++,
       at: copyHex(state.currentCoord),
       fromFacing: state.currentFacing,
       toFacing: newFacing as Facing,
-      mpCost: 1,
+      mpCost,
     };
     state.steps.push(turn);
-    state.turningMpCost += 1;
+    state.turningMpCost += mpCost;
     state.currentFacing = newFacing as Facing;
     rotations = shortestRotation(state.currentFacing, targetFacing);
   }
-}
-
-function facingForHexTransition(
-  from: IHexCoordinate,
-  to: IHexCoordinate,
-): Facing | null {
-  const dq = to.q - from.q;
-  const dr = to.r - from.r;
-  for (let i = 0; i < AXIAL_DIRECTION_DELTAS.length; i++) {
-    const delta = AXIAL_DIRECTION_DELTAS[i];
-    if (delta.q === dq && delta.r === dr) {
-      return i as Facing;
-    }
-  }
-  return null;
-}
-
-function shortestRotation(from: Facing, to: Facing): number {
-  const diff = ((to - from) % 6) + 6;
-  const cw = diff % 6;
-  if (cw === 0) return 0;
-  if (cw <= 3) return cw;
-  return cw - 6;
 }
 
 function lookupTerrain(
   grid: IHexGrid | undefined,
   coord: IHexCoordinate,
 ): { terrain: string; elevation: number } {
-  if (!grid) return { terrain: 'unknown', elevation: 0 };
-  const hex = grid.hexes.get(coordToKey(coord));
-  if (!hex) return { terrain: 'unknown', elevation: 0 };
-  return { terrain: hex.terrain, elevation: hex.elevation };
+  const hex = grid?.hexes.get(coordToKey(coord));
+  return hex
+    ? { terrain: hex.terrain, elevation: hex.elevation }
+    : { terrain: 'unknown', elevation: 0 };
 }
 
-function copyHex(coord: IHexCoordinate): IHexCoordinate {
-  return { q: coord.q, r: coord.r };
-}
-
-function toUnitMovementType(
-  movementType: MovementType,
-): 'walk' | 'run' | 'jump' {
-  switch (movementType) {
-    case MovementType.Run:
-    case MovementType.Evade:
-    case MovementType.Sprint:
-      return 'run';
-    case MovementType.Jump:
-      return 'jump';
-    case MovementType.Walk:
-    case MovementType.Stationary:
-    default:
-      return 'walk';
-  }
-}
+const copyHex = (coord: IHexCoordinate): IHexCoordinate => ({
+  q: coord.q,
+  r: coord.r,
+});
 
 export function assertMovementStepConservation(
   decomposition: IMovementDecomposition,

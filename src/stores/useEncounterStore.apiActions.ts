@@ -1,3 +1,4 @@
+/** @spec openspec/specs/encounter-system/spec.md */
 import type { StateCreator } from 'zustand';
 
 import type {
@@ -6,6 +7,7 @@ import type {
   ScenarioTemplateType,
 } from '@/types/encounter';
 
+import { encounterPath } from '@/services/encounter/encounterApiPath';
 import {
   linkEncounterSession,
   completeEncounterSession,
@@ -107,7 +109,7 @@ function updateEncounterAction(
     runLoadingStoreAction(
       loadingSetter(set),
       async () => {
-        const response = await fetch(`/api/encounters/${id}`, {
+        const response = await fetch(encounterPath(id), {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(input),
@@ -134,7 +136,7 @@ function deleteEncounterAction(
     runLoadingStoreAction(
       loadingSetter(set),
       async () => {
-        const response = await fetch(`/api/encounters/${id}`, {
+        const response = await fetch(encounterPath(id), {
           method: 'DELETE',
         });
         const data = await readJson<EncounterResponse>(response);
@@ -183,7 +185,7 @@ function setPlayerForceAction(
       set,
       get,
       () =>
-        fetch(`/api/encounters/${encounterId}/player-force`, {
+        fetch(`${encounterPath(encounterId)}/player-force`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ forceId }),
@@ -201,7 +203,7 @@ function clearPlayerForceAction(
       set,
       get,
       () =>
-        fetch(`/api/encounters/${encounterId}/player-force`, {
+        fetch(`${encounterPath(encounterId)}/player-force`, {
           method: 'DELETE',
         }),
       'Failed to clear player force',
@@ -217,7 +219,7 @@ function setOpponentForceAction(
       set,
       get,
       () =>
-        fetch(`/api/encounters/${encounterId}/opponent-force`, {
+        fetch(`${encounterPath(encounterId)}/opponent-force`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ forceId }),
@@ -235,7 +237,7 @@ function clearOpponentForceAction(
       set,
       get,
       () =>
-        fetch(`/api/encounters/${encounterId}/opponent-force`, {
+        fetch(`${encounterPath(encounterId)}/opponent-force`, {
           method: 'DELETE',
         }),
       'Failed to clear opponent force',
@@ -279,7 +281,7 @@ function applyTemplateAction(
       set,
       get,
       () =>
-        fetch(`/api/encounters/${encounterId}/template`, {
+        fetch(`${encounterPath(encounterId)}/template`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ template }),
@@ -294,7 +296,7 @@ function validateEncounterAction(
 ): EncounterStore['validateEncounter'] {
   return async (id: string) => {
     try {
-      const response = await fetch(`/api/encounters/${id}/validate`);
+      const response = await fetch(`${encounterPath(id)}/validate`);
       if (!response.ok) {
         return null;
       }
@@ -317,7 +319,7 @@ function launchEncounterAction(
     runLoadingStoreAction(
       loadingSetter(set),
       async () => {
-        const response = await fetch(`/api/encounters/${id}/launch`, {
+        const response = await fetch(`${encounterPath(id)}/launch`, {
           method: 'POST',
           headers: options ? { 'Content-Type': 'application/json' } : undefined,
           body: options ? JSON.stringify(options) : undefined,
@@ -346,7 +348,7 @@ function cloneEncounterAction(
     runLoadingStoreAction(
       loadingSetter(set),
       async () => {
-        const response = await fetch(`/api/encounters/${id}/clone`, {
+        const response = await fetch(`${encounterPath(id)}/clone`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ newName }),

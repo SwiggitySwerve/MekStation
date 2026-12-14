@@ -861,10 +861,10 @@
       "model": "Interceptor",
       "unitType": "DropShip",
       "tonnage": 1400,
-      "techBase": "INNER_SPHERE",
+      "techBase": "MIXED",
       "year": 3075,
       "role": "None",
-      "rulesLevel": "STANDARD",
+      "rulesLevel": "EXPERIMENTAL",
       "path": "Claymore Interceptor.json"
     },
     {
@@ -1053,10 +1053,10 @@
       "model": "(3048)",
       "unitType": "DropShip",
       "tonnage": 1900,
-      "techBase": "INNER_SPHERE",
+      "techBase": "MIXED",
       "year": 3048,
       "role": "",
-      "rulesLevel": "STANDARD",
+      "rulesLevel": "ADVANCED",
       "path": "Confederate C (3048).json"
     },
     {
@@ -2433,10 +2433,10 @@
       "model": "(3005) (WD)",
       "unitType": "DropShip",
       "tonnage": 7300,
-      "techBase": "INNER_SPHERE",
+      "techBase": "MIXED",
       "year": 3005,
       "role": "None",
-      "rulesLevel": "STANDARD",
+      "rulesLevel": "ADVANCED",
       "path": "Lion (3005) (WD).json"
     },
     {
@@ -3021,10 +3021,10 @@
       "model": "",
       "unitType": "DropShip",
       "tonnage": 3000,
-      "techBase": "INNER_SPHERE",
+      "techBase": "MIXED",
       "year": 3115,
       "role": "None",
-      "rulesLevel": "STANDARD",
+      "rulesLevel": "EXPERIMENTAL",
       "path": "Nagasawa.json"
     },
     {
@@ -3477,10 +3477,10 @@
       "model": "",
       "unitType": "DropShip",
       "tonnage": 6000,
-      "techBase": "INNER_SPHERE",
+      "techBase": "MIXED",
       "year": 3100,
       "role": "None",
-      "rulesLevel": "STANDARD",
+      "rulesLevel": "EXPERIMENTAL",
       "path": "Polaris.json"
     },
     {

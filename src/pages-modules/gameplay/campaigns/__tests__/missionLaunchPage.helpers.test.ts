@@ -1,4 +1,6 @@
+/** @spec openspec/specs/encounter-system/spec.md */
 import {
+  campaignEncounterHref,
   missionRouteIdFromPath,
   routeParam,
   searchParam,
@@ -39,5 +41,43 @@ describe('missionLaunchPage.helpers', () => {
       ),
     ).toBeNull();
     expect(searchParam('?unit=atlas', 'customizerResult')).toBeNull();
+  });
+
+  it('links a launched mission to its encounter with the campaign and mission', () => {
+    expect(
+      campaignEncounterHref({
+        encounterId: 'enc-1',
+        campaignId: 'campaign-1',
+        missionId: 'mission-1',
+      }),
+    ).toBe(
+      '/gameplay/encounters/enc-1?campaignId=campaign-1&missionId=mission-1',
+    );
+    expect(
+      campaignEncounterHref({
+        encounterId: 'enc/1 #a',
+        campaignId: 'campaign 1&x',
+        missionId: 'mission?1',
+      }),
+    ).toBe(
+      '/gameplay/encounters/enc%2F1%20%23a?campaignId=campaign+1%26x&missionId=mission%3F1',
+    );
+  });
+
+  it('carries only concrete campaign and mission values, as the encounter routes read them', () => {
+    expect(
+      campaignEncounterHref({
+        encounterId: 'enc-1',
+        campaignId: ' campaign-1 ',
+        missionId: '[missionId]',
+      }),
+    ).toBe('/gameplay/encounters/enc-1?campaignId=campaign-1');
+    expect(
+      campaignEncounterHref({
+        encounterId: 'enc-1',
+        campaignId: '',
+        missionId: 'mission-1',
+      }),
+    ).toBe('/gameplay/encounters/enc-1?missionId=mission-1');
   });
 });

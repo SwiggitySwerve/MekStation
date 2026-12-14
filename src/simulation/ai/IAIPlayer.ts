@@ -13,21 +13,28 @@
  */
 
 import type {
+  IEnvironmentalConditions,
   IGameSession,
   IHexGrid,
   IMovementCapability,
 } from '@/types/gameplay';
+import type { IMovementCostContext } from '@/utils/gameplay/movement/costContext';
 
 import type { SeededRandom } from '../core/SeededRandom';
+import type { IAILanceContext } from './AILancePlanner';
 import type {
   IAttackEvent,
   IMovementEvent,
   IPhysicalAttackEvent,
   IRetreatEvent,
 } from './AIPlayerEvents';
+import type { IAIAdvancedContext } from './BotPlayerMovementDecision';
 import type { IAIUnitState, IBotBehavior } from './types';
 
 export type { IAIUnitState, IBotBehavior };
+export type { IAILanceContext } from './AILancePlanner';
+export type { IAIAdvancedContext } from './BotPlayerMovementDecision';
+export type { IMovementCostContext } from '@/utils/gameplay/movement/costContext';
 export type {
   IAttackEvent,
   IMovementEvent,
@@ -55,22 +62,37 @@ export interface IAIPlayer {
   /**
    * Choose a movement destination for `unit`. Returns a `MovementDeclared`
    * event the caller applies to simulation state, or `null` to stand still.
+   *
+   * Positional optional parameters mirror `BotPlayer.playMovementPhase` so
+   * wrappers (such as `SideKeyedAIPlayer`) and custom `IAIPlayer`
+   * implementations can forward or consume `allUnits`, `lanceContext`,
+   * `advancedContext`, and `movementContext` (environmental conditions,
+   * optional rules, pilot abilities) polymorphically.
    */
   playMovementPhase(
     unit: IAIUnitState,
     grid: IHexGrid,
     capability: IMovementCapability,
     allUnits?: readonly IAIUnitState[],
+    lanceContext?: IAILanceContext,
+    advancedContext?: IAIAdvancedContext,
+    movementContext?: IMovementCostContext,
   ): IMovementEvent | null;
 
   /**
    * Choose a ranged-attack target and weapon set for `attacker`.
    * Returns an `AttackDeclared` event the caller routes through the combat
    * resolver, or `null` if no attack is declared.
+   *
+   * Positional optional parameters mirror `BotPlayer.playAttackPhase` so
+   * callers and wrappers can forward `lanceContext` and `grid` (for
+   * represented underwater/torpedo checks) polymorphically.
    */
   playAttackPhase(
     attacker: IAIUnitState,
     allUnits: readonly IAIUnitState[],
+    lanceContext?: IAILanceContext,
+    grid?: IHexGrid,
   ): IAttackEvent | null;
 
   /**
@@ -96,3 +118,65 @@ export type AIPlayerFactory = (
   random: SeededRandom,
   behavior: IBotBehavior,
 ) => IAIPlayer;
+
+/**
+ * Build the optional 7th positional `movementContext` argument for
+ * `IAIPlayer.playMovementPhase` from active environmental conditions,
+ * non-empty optional rules, and non-empty pilot abilities. Returns `undefined`
+ * when none are present so callers preserve the exact 3-argument default call
+ * shape.
+ */
+export function buildAIMovementContext(options: {
+  readonly environmentalConditions?: IEnvironmentalConditions;
+  readonly optionalRules?: readonly string[];
+  readonly pilotAbilities?: readonly string[];
+}): IMovementCostContext | undefined {
+  const { environmentalConditions, optionalRules, pilotAbilities } = options;
+  const hasOptionalRules =
+    optionalRules !== undefined && optionalRules.length > 0;
+  const hasPilotAbilities =
+    pilotAbilities !== undefined && pilotAbilities.length > 0;
+  if (
+    environmentalConditions === undefined &&
+    !hasOptionalRules &&
+    !hasPilotAbilities
+  ) {
+    return undefined;
+  }
+  return {
+    ...(environmentalConditions !== undefined
+      ? { environmentalConditions }
+      : {}),
+    ...(hasOptionalRules ? { optionalRules } : {}),
+    ...(hasPilotAbilities ? { pilotAbilities } : {}),
+  };
+}
+
+/** Non-lance callers in the engine and runner share the same request shape. */
+export function requestAIMovement(
+  player: IAIPlayer,
+  unit: IAIUnitState,
+  grid: IHexGrid,
+  capability: IMovementCapability,
+  options: Pick<
+    IMovementCostContext,
+    'environmentalConditions' | 'optionalRules'
+  >,
+): IMovementEvent | null {
+  const context = buildAIMovementContext({
+    environmentalConditions: options.environmentalConditions,
+    optionalRules: options.optionalRules,
+    pilotAbilities: unit.abilities,
+  });
+  return context
+    ? player.playMovementPhase(
+        unit,
+        grid,
+        capability,
+        undefined,
+        undefined,
+        undefined,
+        context,
+      )
+    : player.playMovementPhase(unit, grid, capability);
+}

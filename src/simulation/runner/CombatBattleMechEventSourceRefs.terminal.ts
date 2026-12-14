@@ -1,3 +1,4 @@
+/** @spec openspec/specs/combat-catalog-rules-parity/spec.md */
 import type { ICombatFeatureSourceReference } from './CombatFeatureSourceReference';
 
 import { remappedMekStationDeviationSourceRef as mekstationDeviationSourceRef } from './CombatRemappedSourceReference';
@@ -9,14 +10,14 @@ export const BATTLEMECH_RETREAT_EJECTION_EVENT_SOURCE_REFS = [
     'L267-L364',
   ),
   mekstationDeviationSourceRef(
-    'MekStation game-engine phases append RetreatTriggered and UnitRetreated events during forced-withdrawal movement.',
+    'MekStation GameEngine.runMovementPhase appends RetreatTriggered through emitRetreatTriggers before movement and UnitRetreated once a withdrawing unit reaches its retreat edge.',
     'src/engine/GameEngine.phases.ts',
-    'L103-L250',
+    'L36-L125',
   ),
   mekstationDeviationSourceRef(
     'MekStation AI turn handling appends RetreatTriggered and UnitRetreated events for bot withdrawal behavior.',
     'src/engine/InteractiveSession.ai.ts',
-    'L372-L433',
+    'L314-L375',
   ),
   mekstationDeviationSourceRef(
     'MekStation ejection reducer removes ejected units from active targeting and action participation while preserving damage state.',
@@ -62,7 +63,7 @@ export const BATTLEMECH_OBJECTIVE_EVENT_SOURCE_REFS = [
   mekstationDeviationSourceRef(
     'MekStation SimulationRunner runs the objective control event pass at the End phase before terminal checks.',
     'src/simulation/runner/SimulationRunner.ts',
-    'L391-L404',
+    'L376-L407',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 

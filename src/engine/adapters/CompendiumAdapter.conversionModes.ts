@@ -1,3 +1,5 @@
+import type { MovementConversionMode } from '@/types/gameplay/HexGridInterfaces';
+
 import {
   normalizedKey,
   normalizedStringFields,
@@ -59,6 +61,36 @@ export function quadVeeConversionModeFromUnitData(
   }
 
   return 'mek';
+}
+
+export function explicitQuadVeeConversionModeFromUnitData(
+  unitData: Record<string, unknown>,
+): MovementConversionMode | undefined {
+  const movement = recordField(unitData.movement);
+  const numericMode =
+    numberField(unitData, ...CONVERSION_MODE_FIELDS) ??
+    numberField(movement, ...CONVERSION_MODE_FIELDS);
+  if (numericMode !== undefined) {
+    if (numericMode === 0) return 'mek';
+    if (numericMode === 1) return 'vehicle';
+    return undefined;
+  }
+
+  const modeKeys = [
+    ...normalizedStringFields(unitData, ...CONVERSION_MODE_FIELDS),
+    ...normalizedStringFields(movement, ...CONVERSION_MODE_FIELDS),
+  ];
+  for (const modeKey of modeKeys) {
+    if (modeKey === '0' || modeKey === 'mek' || modeKey === 'mech') {
+      return 'mek';
+    }
+    if (modeKey === 'tracked') return 'tracked';
+    if (modeKey === 'wheeled') return 'wheeled';
+    if (modeKey === '1' || modeKey.includes('vehicle')) {
+      return 'vehicle';
+    }
+  }
+  return undefined;
 }
 
 function explicitConversionModeFromUnitData(
@@ -123,6 +155,12 @@ function stringConversionMode(
     modeKey.includes('aerodyne')
   ) {
     return 'fighter';
+  }
+  if (
+    family === 'quadvee' &&
+    (modeKey === 'tracked' || modeKey === 'wheeled')
+  ) {
+    return 'vehicle';
   }
   if (modeKey.includes('vehicle')) {
     return 'vehicle';

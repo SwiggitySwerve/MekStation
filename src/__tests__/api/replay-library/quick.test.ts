@@ -1,4 +1,5 @@
 /**
+ * @spec openspec/specs/replay-library/spec.md
  * Replay Library quick-game persist API route — handler tests.
  *
  * Covers the four contract scenarios for `POST /api/replay-library/quick`:
@@ -224,6 +225,22 @@ describe('POST /api/replay-library/quick', () => {
     cwdSpy = null;
     await fs.rm(tmpDir, { recursive: true, force: true });
   });
+
+  it.each([
+    { replayFidelityVersion: 3 },
+    { replayFidelityVersion: 4 },
+    { units: [{ campaignCondition: {} }] },
+  ])(
+    'refuses a private or future battle before the quick-game writer (%j)',
+    async (patch) => {
+      const body = validBody();
+      Object.assign(body.events[0].payload, patch);
+      const res = createMockResponse();
+      await handler(createMockRequest({ body }), res);
+      expect(res.status).toHaveBeenCalledWith(409);
+      expect(mockedPersistQuickGame).not.toHaveBeenCalled();
+    },
+  );
 
   it('calls persistQuickGame once with parsed body and forwards the result', async () => {
     const result = makeWriteSuccess('quick-happy-1');

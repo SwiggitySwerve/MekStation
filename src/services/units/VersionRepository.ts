@@ -7,6 +7,8 @@
  * @spec openspec/specs/unit-versioning/spec.md
  */
 
+import type Database from 'better-sqlite3';
+
 import { v4 as uuidv4 } from 'uuid';
 
 import {
@@ -21,6 +23,13 @@ import {
   type SingletonFactory,
 } from '../core/createSingleton';
 import { getSQLiteService } from '../persistence/SQLiteService';
+import {
+  DEFAULT_CUSTOM_UNIT_METADATA,
+  hasCompleteCustomUnitMetadata,
+  isUnitDataRecord,
+  projectCustomUnitMetadata,
+  resolveRevertFallbackMetadata,
+} from './customUnitMetadata';
 import {
   getUnitRepository,
   malformedStoredUnitDataResult,
@@ -98,7 +107,7 @@ export class VersionRepository implements IVersionRepository {
       return null;
     }
 
-    return this.rowToRecord(row);
+    return versionRowToRecord(row);
   };
 
   /**
@@ -120,7 +129,7 @@ export class VersionRepository implements IVersionRepository {
       return null;
     }
 
-    return this.rowToRecord(row);
+    return versionRowToRecord(row);
   };
 
   /**
@@ -174,19 +183,66 @@ export class VersionRepository implements IVersionRepository {
 
     const access = repository.checkUpdateAllowed(currentUnit, targetData);
     if (!access.success) return access;
-    if (targetMalformed) return malformedStoredUnitDataResult();
+    if (targetMalformed || !isUnitDataRecord(targetData)) {
+      return malformedStoredUnitDataResult();
+    }
+
+    const fallbackMetadata =
+      targetVersion === 1 ||
+      targetVersionRecord.revertSource === 1 ||
+      hasCompleteCustomUnitMetadata(targetData)
+        ? DEFAULT_CUSTOM_UNIT_METADATA
+        : resolveRevertFallbackMetadata(
+            (
+              db
+                .prepare(`
+                  SELECT version, data, revert_source
+                  FROM unit_versions
+                  WHERE unit_id = ? AND version < ?
+                  ORDER BY version ASC
+                `)
+                .all(unitId, targetVersion) as Array<{
+                version: number;
+                data: string;
+                revert_source: number | null;
+              }>
+            ).map((row) => ({
+              version: row.version,
+              data: row.data,
+              revertSource: row.revert_source,
+            })),
+            currentUnit,
+            targetVersionRecord.revertSource,
+          );
+
+    const projected = projectCustomUnitMetadata(targetData, fallbackMetadata);
+    if (!projected.success) {
+      return projected;
+    }
+    const { tonnage, techBase, era, rulesLevel, unitType } = projected.data;
 
     try {
       // Create revert in a transaction
       const revertTransaction = db.transaction(() => {
-        // Update unit with data from target version
+        // Update unit with data and synced metadata columns from target version
         const updateUnit = db.prepare(`
           UPDATE custom_units
-          SET data = ?, current_version = ?, updated_at = ?
+          SET data = ?, tonnage = ?, tech_base = ?, era = ?, rules_level = ?,
+              unit_type = ?, current_version = ?, updated_at = ?
           WHERE id = ?
         `);
 
-        updateUnit.run(targetVersionRecord.data, newVersion, now, unitId);
+        updateUnit.run(
+          targetVersionRecord.data,
+          tonnage,
+          techBase,
+          era,
+          rulesLevel,
+          unitType,
+          newVersion,
+          now,
+          unitId,
+        );
 
         // Create new version entry
         const versionId = uuidv4();
@@ -269,21 +325,53 @@ export class VersionRepository implements IVersionRepository {
 
     deleteOld.run(unitId, unitId, maxVersions);
   }
+}
 
-  /**
-   * Convert database row to version record
-   */
-  private rowToRecord(row: VersionRow): IVersionRecord {
-    return {
-      id: row.id,
-      unitId: row.unit_id,
-      version: row.version,
-      data: row.data,
-      savedAt: row.saved_at,
-      notes: row.notes,
-      revertSource: row.revert_source,
-    };
-  }
+function versionRowToRecord(row: VersionRow): IVersionRecord {
+  return {
+    id: row.id,
+    unitId: row.unit_id,
+    version: row.version,
+    data: row.data,
+    savedAt: row.saved_at,
+    notes: row.notes,
+    revertSource: row.revert_source,
+  };
+}
+
+/** One saved revision with the library row's current name. */
+export interface IUnitRevisionWithHeader {
+  readonly revision: IVersionRecord;
+  readonly chassis: string;
+  readonly variant: string;
+}
+
+/**
+ * Exact revision plus its library header in one statement, through a
+ * caller-owned handle (a campaign transaction, for example). Never reads
+ * the latest revision in place of the requested one.
+ */
+export function readUnitRevisionWithHeader(
+  db: Database.Database,
+  unitId: string,
+  version: number,
+): IUnitRevisionWithHeader | null {
+  const row = db
+    .prepare(`
+      SELECT v.*, u.chassis AS header_chassis, u.variant AS header_variant
+      FROM unit_versions v
+      JOIN custom_units u ON u.id = v.unit_id
+      WHERE v.unit_id = ? AND v.version = ?
+    `)
+    .get(unitId, version) as
+    | (VersionRow & { header_chassis: string; header_variant: string })
+    | undefined;
+  if (!row) return null;
+  return {
+    revision: versionRowToRecord(row),
+    chassis: row.header_chassis,
+    variant: row.header_variant,
+  };
 }
 
 // Singleton instance

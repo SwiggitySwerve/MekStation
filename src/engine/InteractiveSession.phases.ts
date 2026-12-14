@@ -17,6 +17,7 @@ import type {
   IHexGrid,
 } from '@/types/gameplay/HexGridInterfaces';
 import type { D6Roller, DiceRoller } from '@/utils/gameplay/diceTypes';
+import type { WeaponRostersByUnit } from '@/utils/gameplay/gameSessionAttackResolution';
 
 import { resolveEdge } from '@/simulation/ai/RetreatAI';
 import {
@@ -33,7 +34,6 @@ import {
   checkAndQueueDamagePSRs,
   lockAttack,
   lockMovement,
-  resolveAllAttacks,
   resolveAllPhysicalAttacks,
   resolveHeatPhase,
   resolvePendingPSRs,
@@ -49,6 +49,7 @@ import {
 } from '@/utils/gameplay/morale';
 
 import { missingDiceRoller } from './InteractiveSession.resolvers';
+import { resolveWeaponPhaseAttacks } from './resolveWeaponPhaseAttacks';
 
 /**
  * Collaborator context the coordinator threads into the phase-advance
@@ -67,7 +68,9 @@ export interface IInteractiveSessionPhaseContext {
   readonly diceRollerForResolvers: () => DiceRoller | undefined;
   /** Per-unit physical-attack context (tonnage / piloting / hexes moved). */
   readonly physicalContextByUnit: () => Map<string, IPhysicalAttackContext>;
-  /** Encounter grid for source-backed physical displacement validation. */
+  /** Full stable weapon inventory for legacy name-only damage attribution. */
+  readonly weaponRosters?: WeaponRostersByUnit;
+  /** Encounter grid for cover damage and physical displacement validation. */
   readonly grid?: () => IHexGrid | undefined;
   /** Water-depth provider for the Heat-phase cooling bonus. */
   readonly waterDepthAt: (position: IHexCoordinate) => number;
@@ -192,7 +195,12 @@ export function advanceInteractiveSessionPhase(
   if (phase === GamePhase.WeaponAttack) {
     // Lock any units that haven't been locked yet
     session = lockStragglers(session, lockAttack);
-    session = resolveAllAttacks(session, context.diceRollerForResolvers());
+    session = resolveWeaponPhaseAttacks(
+      session,
+      context.diceRollerForResolvers(),
+      context.weaponRosters,
+      context.grid?.(),
+    );
     // Per `wire-piloting-skill-rolls` § 2: after weapon damage has
     // accumulated via the reducer, scan every unit and enqueue a
     // `TwentyPlusPhaseDamage` PSR on any that crossed 20 damage.

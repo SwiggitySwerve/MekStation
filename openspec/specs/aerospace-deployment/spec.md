@@ -2,369 +2,307 @@
 
 ## Purpose
 
-Defines Aerospace Deployment requirements for Scenario Environment Toggle, Altitude Bands, Velocity in Thrust Points, and Safe vs Max Thrust, preserving the source-of-truth scope introduced by archived change add-aerospace-deployment.
+Defines tactical aerospace flight: scenario environment, altitude bands, thrust-point velocity, safe/max thrust, forced forward motion, turn and altitude costs, takeoff/landing, stall and crash, air-to-air, air-to-ground, ground-to-air, dogfights, bomb drops, off-map exit/re-entry and grounded aero.
 
 ## Requirements
+
 ### Requirement: Scenario Environment Toggle
 
-Each scenario SHALL carry a `mapEnvironment: 'atmospheric' | 'space'` flag. Atmospheric environment SHALL apply terrain effects, velocity halving at landing, gravity assist on altitude descent, and stall conditions at velocity 0. Space environment SHALL omit those rules.
+Each scenario SHALL carry `mapEnvironment: 'atmospheric' | 'space'`. Atmospheric SHALL apply terrain effects, velocity halving at landing, gravity assist on descent and stall at velocity 0; space SHALL omit all of these.
 
 #### Scenario: Atmospheric stall at velocity 0
 
-- **GIVEN** a scenario with `mapEnvironment: 'atmospheric'`
+- **GIVEN** `mapEnvironment: 'atmospheric'`
 - **WHEN** an airborne aero's `currentVelocity` reaches 0
-- **THEN** a control roll SHALL be triggered automatically with reason `'Atmospheric stall at velocity 0'`
-- **AND** the control roll SHALL auto-fail
+- **THEN** a control roll SHALL trigger with reason `'Atmospheric stall at velocity 0'` and SHALL auto-fail
 
 #### Scenario: Space environment — no stall at velocity 0
 
-- **GIVEN** a scenario with `mapEnvironment: 'space'`
+- **GIVEN** `mapEnvironment: 'space'`
 - **WHEN** an aero's velocity reaches 0
-- **THEN** no control roll SHALL be triggered (no stall in vacuum)
+- **THEN** no control roll SHALL trigger
 
 #### Scenario: Atmospheric gravity assist on descent
 
-- **GIVEN** an atmospheric scenario
-- **WHEN** an airborne aero descends one altitude band
-- **THEN** `nextVelocity` SHALL be increased by +1 (gravity assist)
+- **WHEN** an atmospheric airborne aero descends one band
+- **THEN** `nextVelocity` SHALL increase by 1
 
 #### Scenario: Space environment — no gravity assist on descent
 
-- **GIVEN** a space scenario
-- **WHEN** an aero descends one altitude band
-- **THEN** `nextVelocity` SHALL be unchanged (no gravity in vacuum)
+- **WHEN** a space aero descends one band
+- **THEN** `nextVelocity` SHALL be unchanged
 
 ### Requirement: Altitude Bands
 
-Tactical-map airborne aero units SHALL operate at altitude levels 0 through 10. Altitude 0 SHALL represent a grounded unit. Altitudes 1-3 SHALL be the low tier; 4-6 medium; 7-10 high. Altitudes 11+ SHALL be considered orbit transition and are out of scope for the tactical map (the resolver SHALL reject altitude increases beyond 10 with an `AerospaceOrbitTransitionAttempted` warning event).
+Tactical airborne aero SHALL use altitudes 0-10: 0 grounded, 1-3 low, 4-6 medium, 7-10 high. 11+ is orbit transition and out of scope; the resolver SHALL reject ascent above 10 and emit an `AerospaceOrbitTransitionAttempted` warning.
 
 #### Scenario: Altitude tier classification
 
-- **GIVEN** an airborne aero at altitude 5
-- **WHEN** the altitude tier is computed
-- **THEN** the tier SHALL be `'medium'`
+- **WHEN** the tier of an aero at altitude 5 is computed
+- **THEN** it SHALL be `'medium'`
 
 #### Scenario: Orbit transition rejected
 
 - **GIVEN** an aero at altitude 10
-- **WHEN** the player attempts to ascend one more band
-- **THEN** the ascent SHALL be rejected
-- **AND** an `AerospaceOrbitTransitionAttempted` event SHALL be emitted
-- **AND** the aero SHALL remain at altitude 10
+- **WHEN** it attempts to ascend one band
+- **THEN** the ascent SHALL be rejected, `AerospaceOrbitTransitionAttempted` emitted, and altitude SHALL stay 10
 
 #### Scenario: Grounded aero is altitude 0
 
-- **GIVEN** an aero in `airborneState: 'grounded'`
-- **WHEN** combat state is read
-- **THEN** `altitude` SHALL equal 0
+- **WHEN** an aero with `airborneState: 'grounded'` is read
+- **THEN** `altitude` SHALL be 0
 
 ### Requirement: Velocity in Thrust Points
 
-Airborne aero SHALL carry two velocity fields: `currentVelocity` (the velocity entering this turn, drives forced-forward motion) and `nextVelocity` (the velocity at end of turn after thrust spending, becomes next turn's `currentVelocity`). Velocity SHALL be denominated in thrust points (each thrust point spent on acceleration changes velocity by ±1). At end of turn, `currentVelocity ← nextVelocity` for the next turn.
+Airborne aero SHALL carry `currentVelocity` (entering the turn; drives forced-forward motion) and `nextVelocity` (after thrust spending). Velocity SHALL be in thrust points, each acceleration point changing it by ±1. At end of turn `currentVelocity ← nextVelocity`.
 
 #### Scenario: Velocity carries across turns
 
-- **GIVEN** an aero ending turn 3 with `nextVelocity = 8`
-- **WHEN** turn 4 begins
-- **THEN** `currentVelocity` SHALL equal 8
+- **WHEN** turn 4 begins after turn 3 ended with `nextVelocity = 8`
+- **THEN** `currentVelocity` SHALL be 8
 
 #### Scenario: Thrust accelerates velocity
 
-- **GIVEN** an aero with `currentVelocity = 6` on turn 4
-- **WHEN** the pilot spends 3 thrust on acceleration
-- **THEN** `nextVelocity` SHALL be `6 + 3 = 9`
+- **WHEN** an aero at `currentVelocity = 6` spends 3 thrust accelerating
+- **THEN** `nextVelocity` SHALL be 9
 
 #### Scenario: Thrust decelerates velocity
 
-- **GIVEN** an aero with `currentVelocity = 9`
-- **WHEN** the pilot spends 5 thrust on deceleration
-- **THEN** `nextVelocity` SHALL be `9 - 5 = 4`
+- **WHEN** an aero at `currentVelocity = 9` spends 5 thrust decelerating
+- **THEN** `nextVelocity` SHALL be 4
 
 ### Requirement: Safe vs Max Thrust
 
-The unit's `safeThrust` SHALL be its construction-time thrust rating. `maxThrust` SHALL equal `ceil(safeThrust × 1.5)`. Spending more than safeThrust in a single turn SHALL trigger a control roll at end-of-turn. Spending more than maxThrust SHALL be forbidden — the movement declaration SHALL be rejected.
+`safeThrust` SHALL be the construction thrust rating and `maxThrust = ceil(safeThrust × 1.5)`. Spending more than safeThrust in a turn SHALL trigger an end-of-turn control roll with +1 per excess point; spending more than maxThrust SHALL reject the movement declaration.
 
 #### Scenario: Thrust within safeThrust — no control roll
 
-- **GIVEN** an aero with `safeThrust = 6, maxThrust = 9`
-- **WHEN** the pilot spends 6 thrust total this turn
-- **THEN** no control roll SHALL be triggered
+- **GIVEN** `safeThrust = 6, maxThrust = 9`
+- **WHEN** 6 thrust is spent
+- **THEN** no control roll SHALL trigger
 
 #### Scenario: Thrust > safeThrust triggers control roll
 
-- **GIVEN** the same aero
-- **WHEN** the pilot spends 8 thrust this turn (above safe, below max)
-- **THEN** a control roll SHALL be triggered at end of turn
-- **AND** the control roll SHALL include `+2` modifier (one per excess thrust above safe)
+- **WHEN** the same aero spends 8 thrust
+- **THEN** an end-of-turn control roll SHALL trigger with a +2 modifier
 
 #### Scenario: Thrust > maxThrust rejected
 
-- **GIVEN** the same aero
-- **WHEN** the pilot attempts to spend 10 thrust (above max)
-- **THEN** the movement declaration SHALL be rejected with reason `'Thrust exceeds max'`
+- **WHEN** the same aero attempts 10 thrust
+- **THEN** the declaration SHALL be rejected with `'Thrust exceeds max'`
 
 ### Requirement: Forced Forward Motion
 
-An aero with `currentVelocity > 0` MUST move at least `currentVelocity` hexes in its facing direction during the movement phase. Failing to move sufficient distance SHALL trigger a control roll with reason `'Insufficient forward motion at velocity'`. Hex-distance SHALL be measured as the projection onto the facing vector, permitting ±60° drift while satisfying the forward requirement.
+An aero with `currentVelocity > 0` MUST move at least `currentVelocity` hexes in its facing direction, measured as the projection onto the facing vector (±60° drift allowed). Falling short SHALL trigger a control roll with reason `'Insufficient forward motion at velocity'`.
 
 #### Scenario: Sufficient forward motion
 
-- **GIVEN** an aero with `currentVelocity = 6, facing = N`
-- **WHEN** the pilot moves 6 hexes due-N
-- **THEN** the forced-forward check SHALL pass
-- **AND** no control roll SHALL be triggered
+- **WHEN** an aero at `currentVelocity = 6`, facing N, moves 6 hexes due N
+- **THEN** the check SHALL pass with no control roll
 
 #### Scenario: Insufficient forward motion
 
-- **GIVEN** the same aero
-- **WHEN** the pilot moves only 4 hexes due-N
-- **THEN** a control roll SHALL be triggered with reason `'Insufficient forward motion at velocity'`
+- **WHEN** the same aero moves only 4 hexes due N
+- **THEN** a control roll SHALL trigger with `'Insufficient forward motion at velocity'`
 
 #### Scenario: Projected distance via drift
 
-- **GIVEN** an aero with `currentVelocity = 6, facing = N`
-- **WHEN** the pilot moves 7 hexes diagonally (NE at 60° drift)
-- **THEN** the N-projected distance SHALL be `7 × cos(60°) = 3.5 → 3`
-- **AND** the forced-forward check SHALL FAIL (3 < 6)
+- **WHEN** the same aero moves 7 hexes NE (60° drift)
+- **THEN** projected distance SHALL be `7 × cos(60°) = 3.5 → 3` and the check SHALL fail (3 < 6)
 
 ### Requirement: Turn Cost
 
-Turning the aero's facing SHALL cost one thrust point per ≤60° turn. Sharper turns SHALL require multiple thrust points consumed sequentially (e.g., a 180° turn costs 3 thrust). Turns may interleave with hex movement (i.e., turn at a hex boundary, then move).
+Each facing change of ≤60° SHALL cost 1 thrust; sharper turns SHALL consume multiple points sequentially (180° = 3). Turns MAY interleave with hex movement at hex boundaries.
 
 #### Scenario: 60° turn costs 1 thrust
 
-- **WHEN** the pilot turns from N to NE
-- **THEN** 1 thrust SHALL be deducted from the turn budget
+- **WHEN** the aero turns N → NE
+- **THEN** 1 thrust SHALL be deducted
 
 #### Scenario: 180° turn costs 3 thrust
 
-- **WHEN** the pilot turns from N to S
-- **THEN** 3 thrust SHALL be deducted (3 × 60° = 180°)
+- **WHEN** the aero turns N → S
+- **THEN** 3 thrust SHALL be deducted
 
 ### Requirement: Altitude Change Cost
 
-Ascending one altitude band SHALL cost 2 thrust points. Descending one altitude band SHALL be free; in atmospheric environment, descending SHALL increase `nextVelocity` by +1 per band descended (gravity assist). Ascending from altitude 0 (taking off) SHALL be a separate `Takeoff` action subject to its own rules.
+Ascending one band SHALL cost 2 thrust. Descending SHALL be free and, in atmosphere, SHALL add +1 `nextVelocity` per band. Ascending from altitude 0 SHALL be a separate `Takeoff` action.
 
 #### Scenario: Ascend 0→2 costs 4 thrust
 
-- **GIVEN** an airborne aero at altitude 0 (already taken off this turn — see Takeoff requirement)
-- **WHEN** the pilot ascends 2 bands during this turn
+- **GIVEN** an aero at altitude 0 that already took off this turn
+- **WHEN** it ascends 2 bands
 - **THEN** 4 thrust SHALL be deducted
 
 #### Scenario: Descend 5→3 gains 2 velocity (atmospheric)
 
-- **GIVEN** an atmospheric aero at altitude 5 with `nextVelocity = 6`
-- **WHEN** the pilot descends 2 bands
-- **THEN** no thrust SHALL be deducted for the descent
-- **AND** `nextVelocity` SHALL increase to 8 (+2 gravity assist)
+- **WHEN** an atmospheric aero at altitude 5 with `nextVelocity = 6` descends 2 bands
+- **THEN** no thrust SHALL be deducted and `nextVelocity` SHALL be 8
 
 #### Scenario: Descend in space — no velocity change
 
-- **GIVEN** a space-environment aero at altitude 5 with `nextVelocity = 6`
-- **WHEN** the pilot descends 2 bands
-- **THEN** `nextVelocity` SHALL remain 6 (no gravity in vacuum)
+- **WHEN** a space aero at altitude 5 with `nextVelocity = 6` descends 2 bands
+- **THEN** `nextVelocity` SHALL remain 6
 
 ### Requirement: Takeoff and Landing
 
-A grounded aero (altitude 0, `airborneState: 'grounded'`) SHALL transition to airborne via a Takeoff action: 2 thrust spent, altitude set to 1, `currentVelocity` set to `safeThrust`, mandatory control roll. Landing transitions an airborne aero at altitude 1 with `currentVelocity ≤ safeThrust` to grounded: the aero SHALL roll on a runway for N hexes equal to landing velocity, then settle at altitude 0 with velocity 0.
+Takeoff from grounded (altitude 0) SHALL spend 2 thrust, set altitude 1 and `currentVelocity = safeThrust`, and require a control roll. Landing SHALL require altitude 1 and `currentVelocity ≤ safeThrust`; the aero SHALL roll forward hexes equal to landing velocity, then settle at altitude 0, velocity 0.
 
 #### Scenario: Takeoff transition
 
-- **GIVEN** an aero at altitude 0, `airborneState: 'grounded'`, safeThrust = 6
-- **WHEN** the pilot declares Takeoff
-- **THEN** 2 thrust SHALL be deducted
-- **AND** altitude SHALL become 1
-- **AND** `currentVelocity` SHALL become 6
-- **AND** `airborneState` SHALL become `'taking-off'` for the current turn, then `'airborne'` next turn
-- **AND** an `AerospaceTakeoff` event SHALL be emitted
-- **AND** a mandatory control roll SHALL be performed
+- **GIVEN** a grounded aero at altitude 0 with safeThrust 6
+- **WHEN** it declares Takeoff
+- **THEN** 2 thrust SHALL be deducted, altitude SHALL be 1, `currentVelocity` 6
+- **AND** `airborneState` SHALL be `'taking-off'` this turn and `'airborne'` next turn
+- **AND** `AerospaceTakeoff` SHALL be emitted and a mandatory control roll performed
 
 #### Scenario: Landing transition
 
-- **GIVEN** an airborne aero at altitude 1, currentVelocity = 4, safeThrust = 6
-- **WHEN** the pilot declares Landing
-- **THEN** `airborneState` SHALL become `'landing'`
-- **AND** the aero SHALL move 4 hexes forward in facing direction
-- **AND** altitude SHALL become 0
-- **AND** `currentVelocity` SHALL become 0
-- **AND** an `AerospaceLanding` event SHALL be emitted
+- **GIVEN** an airborne aero at altitude 1, currentVelocity 4, safeThrust 6
+- **WHEN** it declares Landing
+- **THEN** `airborneState` SHALL become `'landing'`, it SHALL move 4 hexes forward, then altitude and `currentVelocity` SHALL be 0
+- **AND** `AerospaceLanding` SHALL be emitted
 
 #### Scenario: Landing rejected at high velocity
 
-- **GIVEN** an airborne aero at altitude 1 with currentVelocity = 9, safeThrust = 6
-- **WHEN** the pilot attempts Landing
-- **THEN** the action SHALL be rejected with reason `'Landing velocity exceeds safeThrust'`
-- **AND** the pilot SHALL decelerate first
+- **WHEN** an aero at altitude 1 with currentVelocity 9 and safeThrust 6 attempts Landing
+- **THEN** it SHALL be rejected with `'Landing velocity exceeds safeThrust'` and must decelerate first
 
 ### Requirement: Stall and Crash
 
-A failed control roll while at altitude > 1 SHALL cause the aero to drop altitude by 1 band. A failed control roll at altitude 1 SHALL crash the aero to altitude 0 with crash damage equal to `currentVelocity × 5` applied equally to all armor arcs, and SHALL set `airborneState: 'grounded'`. In atmospheric environment, velocity 0 SHALL auto-fail any control roll (stall).
+A failed control roll SHALL drop altitude by 1 band when altitude > 1. At altitude 1 it SHALL crash to altitude 0 with `currentVelocity × 5` damage split equally across all armor arcs and set `airborneState: 'grounded'`. In atmosphere, velocity 0 SHALL auto-fail any control roll.
 
 #### Scenario: Control roll fail at altitude 5 — drop 1
 
-- **GIVEN** an airborne aero at altitude 5 failing a control roll
-- **WHEN** the failure resolves
-- **THEN** altitude SHALL become 4
-- **AND** an `AerospaceControlRollFailed { newAltitude: 4 }` event SHALL be emitted
+- **WHEN** an aero at altitude 5 fails a control roll
+- **THEN** altitude SHALL be 4 and `AerospaceControlRollFailed { newAltitude: 4 }` emitted
 
 #### Scenario: Control roll fail at altitude 1 — crash
 
-- **GIVEN** an airborne aero at altitude 1, currentVelocity = 4, failing a control roll
-- **WHEN** the failure resolves
-- **THEN** altitude SHALL become 0
-- **AND** crash damage SHALL be `4 × 5 = 20` applied equally to all arcs (5 per arc)
-- **AND** an `AerospaceCrashed { damagePerArc: 5 }` event SHALL be emitted
-- **AND** `airborneState` SHALL become `'grounded'`
+- **WHEN** an aero at altitude 1 with currentVelocity 4 fails a control roll
+- **THEN** altitude SHALL be 0, crash damage 20 (5 per arc), `airborneState` `'grounded'`
+- **AND** `AerospaceCrashed { damagePerArc: 5 }` SHALL be emitted
 
 ### Requirement: Air-to-Air Combat
 
-Two airborne aero units in the same hex AND with altitude difference ≤ 2 SHALL be eligible for air-to-air combat. To-hit modifiers: forward-arc shot +0, left/right-wing-arc shot +1, aft-arc shot +3. Velocity differential SHALL add +1 per 2 hexes of velocity difference between attacker and target. Hit-location + damage SHALL delegate to `aerospaceResolveDamage` per the existing `combat-resolution` capability.
+Two airborne aero in the same hex with altitude difference ≤ 2 SHALL be eligible for air-to-air combat. Arc modifiers: forward +0, wing +1, aft +3; velocity differential SHALL add +1 per 2 points of difference. Hit location and damage SHALL delegate to `aerospaceResolveDamage` (combat-resolution).
 
 #### Scenario: Forward-arc air-to-air shot
 
-- **GIVEN** attacker A at altitude 5, target T at altitude 5, same hex, A's facing places T in forward arc
-- **WHEN** A declares an air-to-air attack
-- **THEN** the to-hit base SHALL be A's pilot gunnery skill
-- **AND** the arc modifier SHALL be +0
+- **GIVEN** A and T at altitude 5 in the same hex, T in A's forward arc
+- **WHEN** A attacks
+- **THEN** the base SHALL be A's gunnery and the arc modifier +0
 
 #### Scenario: Aft-arc shot — +3
 
-- **GIVEN** A at altitude 5, T at altitude 5, same hex, A's facing places T in aft arc
-- **WHEN** A declares an air-to-air attack
+- **WHEN** the same shot is made with T in A's aft arc
 - **THEN** the arc modifier SHALL be +3
 
 #### Scenario: Velocity differential modifier
 
-- **GIVEN** A with currentVelocity = 9, T with currentVelocity = 3 (diff 6)
-- **WHEN** A declares an air-to-air attack
-- **THEN** the velocity-differential modifier SHALL be `floor(6/2) = +3`
+- **WHEN** A (velocity 9) attacks T (velocity 3)
+- **THEN** the modifier SHALL be `floor(6/2) = +3`
 
 #### Scenario: Altitude diff > 2 — ineligible
 
-- **GIVEN** A at altitude 7, T at altitude 3 (diff 4)
-- **WHEN** A attempts an air-to-air attack
-- **THEN** the attack SHALL be rejected with reason `'Altitude difference exceeds engagement window (±2)'`
+- **WHEN** A at altitude 7 attacks T at altitude 3
+- **THEN** it SHALL be rejected with `'Altitude difference exceeds engagement window (±2)'`
 
 ### Requirement: Air-to-Ground Combat
 
-An airborne aero SHALL be able to declare air-to-ground attacks against ground units in hexes the aero passes over during its movement path this turn. To-hit modifier: +2 base (extends the existing `Fly-Over Strafe Movement` rule) + altitude tier (low +0, med +1, high +2). Eligible weapons: Nose-arc + Wing-arc forward-firing weapons.
+An airborne aero SHALL be able to attack ground units in hexes its movement path crosses this turn, using Nose-arc and Wing-arc forward-firing weapons only. To-hit: +2 base (extends Fly-Over Strafe Movement) plus altitude tier (low +0, medium +1, high +2).
 
 #### Scenario: Air-to-ground at low altitude
 
-- **GIVEN** ASF at altitude 2 (low tier) strafing a ground hex containing enemy mech
-- **WHEN** the attack resolves
-- **THEN** the to-hit modifier SHALL be +2 (base strafe) + 0 (low) = +2
+- **WHEN** an ASF at altitude 2 strafes an enemy mech hex
+- **THEN** the modifier SHALL be +2
 
 #### Scenario: Air-to-ground at high altitude
 
-- **GIVEN** ASF at altitude 8 (high tier) strafing a ground hex
-- **WHEN** the attack resolves
-- **THEN** the to-hit modifier SHALL be +2 (base strafe) + 2 (high) = +4
+- **WHEN** an ASF at altitude 8 strafes a ground hex
+- **THEN** the modifier SHALL be +4
 
 #### Scenario: Aft-arc weapon ineligible for air-to-ground
 
-- **GIVEN** ASF with weapon mounted in Aft arc
-- **WHEN** the pilot attempts to fire it air-to-ground
-- **THEN** the attack SHALL be rejected with reason `'Aft-arc weapon cannot fire air-to-ground'`
+- **WHEN** an Aft-arc weapon is fired air-to-ground
+- **THEN** it SHALL be rejected with `'Aft-arc weapon cannot fire air-to-ground'`
 
 ### Requirement: Ground-to-Air Combat
 
-A ground unit SHALL be able to fire at an airborne aero target with a to-hit penalty based on altitude tier: low +1, medium +2, high +3. Eligible weapons: any direct-fire weapon with sufficient range. Indirect-fire weapons (LRM in Indirect mode, Arrow IV indirect, etc.) SHALL NOT engage airborne targets — they SHALL be rejected with reason `'Indirect-fire weapons cannot engage airborne targets'`.
+Ground units SHALL be able to fire any in-range direct-fire weapon at airborne aero with an altitude penalty: low +1, medium +2, high +3. Indirect-fire weapons (LRM Indirect mode, Arrow IV indirect, etc.) SHALL be rejected with `'Indirect-fire weapons cannot engage airborne targets'`.
 
 #### Scenario: AC/20 fires at airborne aero at high altitude
 
-- **GIVEN** a mech with AC/20 within range of airborne ASF at altitude 8
-- **WHEN** the pilot declares the attack
-- **THEN** the to-hit penalty SHALL include +3 (high tier)
+- **WHEN** a mech fires an AC/20 at an ASF at altitude 8
+- **THEN** the to-hit SHALL include +3
 
 #### Scenario: LRM in Indirect mode rejected
 
-- **GIVEN** a mech with LRM-15 in `weapon.mode: 'Indirect'` targeting an airborne aero
-- **WHEN** the pilot attempts the attack
-- **THEN** the attack SHALL be rejected
-- **AND** a warning event SHALL be emitted: `'Indirect-fire weapons cannot engage airborne targets'`
+- **WHEN** an LRM-15 with `weapon.mode: 'Indirect'` targets an airborne aero
+- **THEN** the attack SHALL be rejected and a warning `'Indirect-fire weapons cannot engage airborne targets'` emitted
 
 ### Requirement: Dogfight Resolution
 
-Two opposing airborne aero in the same hex at the same altitude SHALL be eligible for dogfight initiation. Mutual declaration during the movement phase SHALL commit both units to the current hex for the remainder of the turn (no further movement). At end of movement phase, before air-to-air resolution, each dogfighter SHALL receive one forward-arc shot at the other. Disengagement SHALL be available next turn (either side may decline a continued dogfight).
+Opposing airborne aero in the same hex at the same altitude SHALL be able to dogfight. Only mutual declaration in the movement phase SHALL lock both to the hex for the turn; at end of movement, before air-to-air resolution, each SHALL get one forward-arc shot at the other. Either side MAY disengage next turn by not re-declaring.
 
 #### Scenario: Mutual dogfight initiation
 
-- **GIVEN** A and B in the same hex at same altitude
-- **WHEN** A declares Dogfight against B AND B declares Dogfight against A
-- **THEN** both units SHALL set `dogfightWith` to each other's ID
-- **AND** both units SHALL be locked to the current hex for the turn
-- **AND** an `AerospaceDogfightInitiated` event SHALL be emitted
+- **WHEN** A and B in the same hex and altitude each declare Dogfight against the other
+- **THEN** both SHALL set `dogfightWith` to the other's ID, be locked to the hex, and `AerospaceDogfightInitiated` SHALL be emitted
 
 #### Scenario: Dogfight shots resolve at end of movement phase
 
-- **GIVEN** A and B engaged in a dogfight
-- **WHEN** the movement phase ends
-- **THEN** A SHALL receive one forward-arc shot at B
-- **AND** B SHALL receive one forward-arc shot at A
-- **AND** both shots SHALL resolve through `aerospaceResolveDamage`
+- **WHEN** the movement phase ends with A and B dogfighting
+- **THEN** each SHALL get one forward-arc shot at the other, resolved through `aerospaceResolveDamage`
 
 #### Scenario: Unilateral dogfight declaration — not committed
 
-- **GIVEN** A declares Dogfight against B but B does NOT reciprocate
-- **WHEN** the movement phase resolves
-- **THEN** no dogfight SHALL be initiated
-- **AND** A and B may continue moving normally
+- **WHEN** A declares Dogfight against B and B does not reciprocate
+- **THEN** no dogfight SHALL start and both MAY move normally
 
 #### Scenario: Disengagement next turn
 
-- **GIVEN** A and B engaged in a dogfight last turn
-- **WHEN** the new turn begins
-- **THEN** either side MAY decline a continued dogfight by not re-declaring
-- **AND** if declined, both units SHALL be free to move
-- **AND** an `AerospaceDogfightDisengaged` event SHALL be emitted
+- **WHEN** a new turn begins after a dogfight and either side does not re-declare
+- **THEN** both SHALL be free to move and `AerospaceDogfightDisengaged` SHALL be emitted
 
 ### Requirement: Bomb Drop Resolution
 
-An airborne aero with bombs loaded in its bomb bay SHALL be able to declare a bomb-drop attack against a ground hex during the movement phase. Bombs SHALL deviate from the declared target hex per a 2d6 scatter table, with deviation distance scaling by altitude tier: low 0-1 hex, medium 1-2 hex, high 2-3 hex. Bomb damage SHALL apply to the deviated hex per the existing bomb explosives rules.
+An airborne aero with loaded bombs SHALL be able to declare a bomb drop on a ground hex during movement. Bombs SHALL scatter per a 2d6 table with distance by tier (low 0-1, medium 1-2, high 2-3 hexes), and damage SHALL apply at the deviated hex per bomb explosives rules.
 
 #### Scenario: Bomb at low altitude — minimal deviation
 
-- **GIVEN** an aero at altitude 2 dropping an HE bomb at declared hex G
-- **WHEN** the scatter roll is computed
-- **THEN** deviation distance SHALL be 0-1 hex (low-tier scatter)
+- **WHEN** an aero at altitude 2 drops an HE bomb on hex G
+- **THEN** deviation SHALL be 0-1 hex
 
 #### Scenario: Bomb at high altitude — large deviation
 
-- **GIVEN** an aero at altitude 9 dropping an HE bomb at declared hex G
-- **WHEN** the scatter roll is computed
-- **THEN** deviation distance SHALL be 2-3 hexes (high-tier scatter)
+- **WHEN** an aero at altitude 9 drops an HE bomb on hex G
+- **THEN** deviation SHALL be 2-3 hexes
 
 #### Scenario: Bomb-drop event records both hexes
 
-- **GIVEN** a bomb drop with declared = G, deviated = G-southeast, scatter roll = 8
-- **WHEN** the bomb resolves
-- **THEN** an `AerospaceBombDropped { declaredHex: G, deviatedHex: G-SE, scatterRoll: 8, damage, bombType }` event SHALL be emitted
+- **WHEN** a bomb declared at G deviates to G-SE on scatter roll 8
+- **THEN** `AerospaceBombDropped { declaredHex: G, deviatedHex: G-SE, scatterRoll: 8, damage, bombType }` SHALL be emitted
 
 ### Requirement: Off-Map Exit and Re-Entry Tied to Altitude
 
-Existing `AerospaceExited` events SHALL include `exitAltitude` and `exitVelocity` fields. Re-entry SHALL preserve both altitude and velocity from exit. The existing 2-turn re-entry delay rule SHALL remain unchanged.
+`AerospaceExited` SHALL include `exitAltitude` and `exitVelocity`; re-entry SHALL restore both. The 2-turn re-entry delay SHALL be unchanged.
 
 #### Scenario: Exit records altitude + velocity
 
-- **GIVEN** an aero exits the board at altitude 5, currentVelocity 8
-- **WHEN** the `AerospaceExited` event is emitted
-- **THEN** the event SHALL include `exitAltitude: 5, exitVelocity: 8`
+- **WHEN** an aero exits at altitude 5, velocity 8
+- **THEN** `AerospaceExited` SHALL include `exitAltitude: 5, exitVelocity: 8`
 
 #### Scenario: Re-entry preserves altitude + velocity
 
-- **GIVEN** an aero in off-map state with `exitAltitude: 5, exitVelocity: 8`
-- **WHEN** the re-entry timer elapses and the pilot returns at a board edge
-- **THEN** the aero SHALL re-enter at altitude 5 with currentVelocity = 8
+- **WHEN** that aero re-enters at a board edge after the timer
+- **THEN** it SHALL be at altitude 5 with currentVelocity 8
 
 ### Requirement: Grounded Aero Behaves as Ground Unit
 
-A grounded aero (altitude 0, `airborneState: 'grounded'`) SHALL be hit-able by ground-fire weapons normally and SHALL NOT receive any altitude-tier to-hit bonus when targeted. Its hit-location table SHALL be the standard aerospace arc table (Nose, Wings, Aft).
+A grounded aero (altitude 0) SHALL be targetable by ground fire with no altitude-tier modifier and SHALL use the standard aerospace arc hit table (Nose, Wings, Aft).
 
 #### Scenario: Grounded aero hit by ground attacker
 
-- **GIVEN** a grounded ASF (altitude 0)
-- **WHEN** a mech fires at it with a Large Laser
-- **THEN** no altitude-tier penalty SHALL apply
-- **AND** hit-location SHALL roll against the standard aerospace arc table
-
+- **WHEN** a mech fires a Large Laser at a grounded ASF
+- **THEN** no altitude penalty SHALL apply and hit location SHALL use the aerospace arc table

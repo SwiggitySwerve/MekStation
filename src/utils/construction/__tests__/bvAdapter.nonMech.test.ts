@@ -106,3 +106,53 @@ it('preserves errors for invalid serialized construction facts', () => {
     /motionType/,
   );
 });
+
+// BVCalculator.java:103-139,190-194,235-239 at MegaMek 48fcb2f64.
+// Saved designs must not import an invalid or partial value as a force total.
+it.each(['Vehicle', 'SupportVehicle', 'Support Vehicle', 'VTOL'])(
+  'keeps missing armor on a serialized %s out of the domain fallback',
+  (unitType) => {
+    const vehicle = load('vehicles', 'ac-2-carrier');
+    const broken = { ...vehicle, unitType };
+    Reflect.deleteProperty(broken, 'armor');
+    expect(() => calculateUnitBV(broken)).toThrow(
+      /Missing required BV fact: armor/,
+    );
+  },
+);
+
+it.each([
+  UnitType.DROPSHIP,
+  UnitType.WARSHIP,
+  UnitType.JUMPSHIP,
+  UnitType.SPACE_STATION,
+])('reports the cause of a defensive-only %s result', (unitType) => {
+  const ship = {
+    unitType,
+    structuralIntegrity: 10,
+    totalArmorPoints: 45,
+    equipment: [{ equipmentId: 'unknown-part-for-test', location: 'NOSE' }],
+  };
+  expect(() => calculateUnitBV(ship)).toThrow(
+    /incomplete.*unknown-part-for-test.*heat sink count.*heat sink type/i,
+  );
+});
+
+it('distinguishes normalized zero defensive inputs from a missing hull on a stored capital design', () => {
+  const ship = load('capital', 'achilles-2582');
+  expect(() => calculateUnitBV({ ...ship, structuralIntegrity: 0 })).toThrow(
+    /structuralIntegrity|structural integrity/i,
+  );
+  expect(() => calculateUnitBV({ ...ship, tonnage: 0 })).toThrow(/tonnage/i);
+});
+
+it('rejects an empty arc map instead of silently treating it as known unarmored locations', () => {
+  const craft = load('aerospace', 'astrolux-staryacht-lc-100');
+  expect(() =>
+    calculateUnitBV({ ...craft, armor: { ...craft.armor, byArc: {} } }),
+  ).toThrow(/armor.byArc/i);
+  const ship = load('capital', 'achilles-2582');
+  expect(() =>
+    calculateUnitBV({ ...ship, armor: { ...ship.armor, byArc: {} } }),
+  ).toThrow(/armor.byArc/i);
+});

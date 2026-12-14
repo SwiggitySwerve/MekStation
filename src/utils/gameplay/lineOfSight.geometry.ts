@@ -42,6 +42,33 @@ export function terrainBlocksNonDiagramLOS(options: {
   );
 }
 
+/**
+ * Whether a building, fuel tank or grounded DropShip top blocks LOS.
+ * TacOps LOS1 compares against the sightline plus MegaMek's one-level unit
+ * height correction (`LosEffects.java:1564-1580`); standard TW uses the
+ * endpoint rule (`LosEffects.java:1581-1585`).
+ */
+export function structureBlocksLOS(options: {
+  readonly structureTop: number;
+  readonly losHeight: number;
+  readonly tacOpsLosDiagram: boolean;
+  readonly currentDistance: number;
+  readonly shooterHeight: number;
+  readonly targetDistance: number;
+  readonly targetHeight: number;
+}): boolean {
+  if (options.tacOpsLosDiagram) {
+    return options.structureTop >= options.losHeight + 1;
+  }
+  return terrainBlocksNonDiagramLOS({
+    terrainHeight: options.structureTop,
+    currentDistance: options.currentDistance,
+    shooterHeight: options.shooterHeight,
+    targetDistance: options.targetDistance,
+    targetHeight: options.targetHeight,
+  });
+}
+
 export function buildingBlocksNonDiagramLOS(options: {
   readonly buildingHeight: number;
   readonly currentDistance: number;
@@ -155,17 +182,32 @@ export function interveningHexesForLine(
   );
 }
 
-function losSeverity(result: ILOSResult): number {
+export function losSeverity(result: ILOSResult): number {
   if (!result.hasLOS) return Number.POSITIVE_INFINITY;
   return result.interveningTerrainEffects.reduce(
     (sum, effect) => sum + effect.modifier,
-    0,
+    result.targetPartialCover ? 1 : 0,
   );
 }
 
+/**
+ * Keep the divided-LOS side with the larger to-hit modifier, partial cover
+ * included. A tie goes to the counter-clockwise side (MegaMek's left) only
+ * when it gives the attacker cover, otherwise to the clockwise side
+ * (`LosEffects.java:1142-1157,1424-1431`; `Coords.java:585-608`).
+ */
 export function defenderFavorableDividedResult(
-  left: ILOSResult,
-  right: ILOSResult,
+  clockwise: ILOSResult,
+  counterClockwise: ILOSResult,
 ): ILOSResult {
-  return losSeverity(left) >= losSeverity(right) ? left : right;
+  const clockwiseSeverity = losSeverity(clockwise);
+  const counterClockwiseSeverity = losSeverity(counterClockwise);
+  if (
+    counterClockwiseSeverity > clockwiseSeverity ||
+    (counterClockwiseSeverity === clockwiseSeverity &&
+      counterClockwise.attackerPartialCover === true)
+  ) {
+    return counterClockwise;
+  }
+  return clockwise;
 }

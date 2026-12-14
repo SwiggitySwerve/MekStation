@@ -1,3 +1,5 @@
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
+
 import {
   GameEventType,
   GamePhase,
@@ -5,6 +7,7 @@ import {
   IGameState,
 } from '@/types/gameplay';
 import { consumeAmmo } from '@/utils/gameplay/ammoTracking';
+import { usableAMSAmmoState } from '@/utils/gameplay/amsEligibility';
 
 import type { IResolvedAMSInterception } from './weaponAttackAMS';
 
@@ -19,17 +22,48 @@ export function applyAMSInterceptionResult(options: {
   targetId: string;
   incomingWeaponId: string;
   interception: IResolvedAMSInterception | undefined;
+  defenderManifest?: CriticalSlotManifest;
 }): IGameState {
   const {
+    attackerId,
+    defenderManifest,
     events,
     gameId,
-    attackerId,
-    targetId,
     incomingWeaponId,
     interception,
+    targetId,
   } = options;
   let { currentState } = options;
   if (interception === undefined) {
+    return currentState;
+  }
+
+  const defender = currentState.units[targetId];
+  const ammoStateBefore = defender?.ammoState;
+  const requiresAmmoConsumption =
+    interception.ammoConsumed > 0 &&
+    ammoStateBefore !== undefined &&
+    Object.keys(ammoStateBefore).length > 0;
+  const defenderForAmmo =
+    defender &&
+    defenderManifest !== undefined &&
+    defenderManifest !== defender.criticalSlotManifest
+      ? { ...defender, criticalSlotManifest: defenderManifest }
+      : defender;
+  const usableAmmo = requiresAmmoConsumption
+    ? usableAMSAmmoState(ammoStateBefore, defenderForAmmo)
+    : undefined;
+  const ammoResult =
+    requiresAmmoConsumption && usableAmmo
+      ? consumeAmmo(
+          usableAmmo,
+          targetId,
+          interception.ammoWeaponType,
+          interception.ammoConsumed,
+        )
+      : null;
+
+  if (requiresAmmoConsumption && !ammoResult) {
     return currentState;
   }
 
@@ -41,50 +75,40 @@ export function applyAMSInterceptionResult(options: {
 
   let ammoBinId: string | undefined;
   let ammoRemaining: number | undefined;
-  const defender = currentState.units[targetId];
-  const ammoStateBefore = defender?.ammoState;
-  if (
-    interception.ammoConsumed > 0 &&
-    ammoStateBefore &&
-    Object.keys(ammoStateBefore).length > 0
-  ) {
-    const ammoResult = consumeAmmo(
-      ammoStateBefore,
-      targetId,
-      interception.ammoWeaponType,
-      interception.ammoConsumed,
-    );
-    if (ammoResult) {
-      ammoBinId = ammoResult.event.binId;
-      ammoRemaining = ammoResult.event.roundsRemaining;
-      currentState = {
-        ...currentState,
-        units: {
-          ...currentState.units,
-          [targetId]: {
-            ...currentState.units[targetId],
-            ammoState: ammoResult.updatedAmmoState,
+  if (ammoResult && ammoStateBefore) {
+    ammoBinId = ammoResult.event.binId;
+    ammoRemaining = ammoResult.event.roundsRemaining;
+    currentState = {
+      ...currentState,
+      units: {
+        ...currentState.units,
+        [targetId]: {
+          ...currentState.units[targetId],
+          ammoState: {
+            ...ammoStateBefore,
+            [ammoResult.event.binId]:
+              ammoResult.updatedAmmoState[ammoResult.event.binId],
           },
         },
-      };
-      events.push(
-        createGameEvent(
-          gameId,
-          events.length,
-          GameEventType.AmmoConsumed,
-          currentState.turn,
-          GamePhase.WeaponAttack,
-          {
-            unitId: targetId,
-            binId: ammoResult.event.binId,
-            weaponType: ammoResult.event.weaponType,
-            roundsConsumed: ammoResult.event.roundsConsumed,
-            roundsRemaining: ammoResult.event.roundsRemaining,
-          },
-          targetId,
-        ),
-      );
-    }
+      },
+    };
+    events.push(
+      createGameEvent(
+        gameId,
+        events.length,
+        GameEventType.AmmoConsumed,
+        currentState.turn,
+        GamePhase.WeaponAttack,
+        {
+          unitId: targetId,
+          binId: ammoResult.event.binId,
+          weaponType: ammoResult.event.weaponType,
+          roundsConsumed: ammoResult.event.roundsConsumed,
+          roundsRemaining: ammoResult.event.roundsRemaining,
+        },
+        targetId,
+      ),
+    );
   }
 
   events.push(

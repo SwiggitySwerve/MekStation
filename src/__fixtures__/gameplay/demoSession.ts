@@ -3,7 +3,7 @@
  * Factory functions for creating demo game session data.
  * Used for testing and development UI previews.
  *
- * @spec openspec/changes/add-gameplay-ui/specs/gameplay-ui/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import {
@@ -24,7 +24,7 @@ import {
   MovementType,
   ITurnStartedPayload,
 } from '@/types/gameplay';
-import { CURRENT_REPLAY_FIDELITY_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
+import { createGameCreatedEvent } from '@/utils/gameplay/gameEvents/lifecycle';
 
 // =============================================================================
 // Demo Session Factory
@@ -147,9 +147,21 @@ export function createDemoSession(): IGameSession {
     lockState: LockState.Pending,
   };
 
+  const opening = createGameCreatedEvent(
+    gameId,
+    {
+      mapRadius: 5,
+      turnLimit: 0,
+      victoryConditions: ['destroy_all'],
+      optionalRules: [],
+    },
+    [playerUnit, opponentUnit],
+  ).payload as IGameCreatedPayload;
+  const config: IGameConfig = opening.config;
   // Create game state
   const gameState: IGameState = {
     gameId,
+    rangedRules: config.houseRules?.values,
     status: GameStatus.Active,
     turn: 3,
     phase: GamePhase.WeaponAttack,
@@ -161,13 +173,6 @@ export function createDemoSession(): IGameSession {
       [opponentUnit.id]: opponentUnitState,
     },
     turnEvents: [],
-  };
-
-  const config: IGameConfig = {
-    mapRadius: 5,
-    turnLimit: 0,
-    victoryConditions: ['destroy_all'],
-    optionalRules: [],
   };
 
   // Create demo events.
@@ -187,11 +192,7 @@ export function createDemoSession(): IGameSession {
       type: GameEventType.GameCreated,
       turn: 0,
       phase: GamePhase.Initiative,
-      payload: {
-        replayFidelityVersion: CURRENT_REPLAY_FIDELITY_VERSION,
-        config,
-        units: [playerUnit, opponentUnit],
-      } as IGameCreatedPayload,
+      payload: opening,
     },
     {
       id: 'evt-1',

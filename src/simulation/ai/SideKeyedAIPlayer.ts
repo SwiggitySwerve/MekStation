@@ -28,11 +28,14 @@ import type {
 } from '@/types/gameplay';
 
 import type {
+  IAIAdvancedContext,
+  IAILanceContext,
+  IAIPlayer,
   IAttackEvent,
+  IMovementCostContext,
   IMovementEvent,
   IPhysicalAttackEvent,
   IRetreatEvent,
-  IAIPlayer,
 } from './IAIPlayer';
 import type { IAIUnitState } from './types';
 
@@ -63,25 +66,63 @@ export class SideKeyedAIPlayer implements IAIPlayer {
   }
 
   /**
-   * Route movement decision to the correct side-specific AI player.
+   * Route movement decision to the correct side-specific AI player, forwarding
+   * optional positional context parameters without adding trailing `undefined`
+   * arguments when absent.
    */
   playMovementPhase(
     unit: IAIUnitState,
     grid: IHexGrid,
     capability: IMovementCapability,
     allUnits?: readonly IAIUnitState[],
+    lanceContext?: IAILanceContext,
+    advancedContext?: IAIAdvancedContext,
+    movementContext?: IMovementCostContext,
   ): IMovementEvent | null {
-    return this.pick(unit).playMovementPhase(unit, grid, capability, allUnits);
+    const delegate = this.pick(unit);
+    if (movementContext !== undefined) {
+      return delegate.playMovementPhase(
+        unit,
+        grid,
+        capability,
+        allUnits,
+        lanceContext,
+        advancedContext,
+        movementContext,
+      );
+    }
+    if (advancedContext !== undefined) {
+      return delegate.playMovementPhase(
+        unit,
+        grid,
+        capability,
+        allUnits,
+        lanceContext,
+        advancedContext,
+      );
+    }
+    if (lanceContext !== undefined) {
+      return delegate.playMovementPhase(
+        unit,
+        grid,
+        capability,
+        allUnits,
+        lanceContext,
+      );
+    }
+    if (allUnits !== undefined) {
+      return delegate.playMovementPhase(unit, grid, capability, allUnits);
+    }
+    return delegate.playMovementPhase(unit, grid, capability);
   }
 
   /**
    * Route attack decision to the correct side-specific AI player.
    */
   playAttackPhase(
-    attacker: IAIUnitState,
-    allUnits: readonly IAIUnitState[],
+    ...args: Parameters<IAIPlayer['playAttackPhase']>
   ): IAttackEvent | null {
-    return this.pick(attacker).playAttackPhase(attacker, allUnits);
+    return this.pick(args[0]).playAttackPhase(...args);
   }
 
   /**

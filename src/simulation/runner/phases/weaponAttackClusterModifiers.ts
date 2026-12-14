@@ -1,5 +1,8 @@
-import type { IAmmoSlotState } from '@/types/gameplay';
-import type { FiringArc } from '@/types/gameplay';
+import type {
+  FiringArc,
+  IAmmoSlotState,
+  IUnitGameState,
+} from '@/types/gameplay';
 
 import {
   missileHitModifier,
@@ -21,6 +24,7 @@ export interface IMissileClusterModifierContext extends IMissileShotContext {
   readonly incomingAttackArc?: FiringArc;
   readonly targetWeapons?: readonly IWeapon[];
   readonly targetAmmoState?: Record<string, IAmmoSlotState>;
+  readonly targetState?: IUnitGameState;
   readonly unavailableAMSWeaponIds?: readonly string[];
   readonly selectedAMSWeaponId?: string;
   readonly optionalRules?: readonly string[];

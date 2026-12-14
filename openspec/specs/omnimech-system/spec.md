@@ -10,10 +10,6 @@ Defines OmniMech-specific functionality including the distinction between fixed 
 
 The system SHALL track whether a unit is an OmniMech via the `isOmni` flag.
 
-**Rationale**: OmniMechs have different construction and configuration rules than standard BattleMechs.
-
-**Priority**: Critical
-
 #### Scenario: OmniMech detection from flag
 
 - **GIVEN** a unit with `isOmni: true`
@@ -34,15 +30,9 @@ The system SHALL track whether a unit is an OmniMech via the `isOmni` flag.
 - **THEN** the unit SHALL be treated as a standard BattleMech
 - **AND** OmniMech-specific controls SHALL be hidden
 
----
-
 ### Requirement: Fixed vs Pod-Mounted Equipment
 
 OmniMech equipment SHALL be classified as either fixed (base chassis) or pod-mounted.
-
-**Rationale**: Fixed equipment is permanent to the chassis; pod equipment can be swapped between variants.
-
-**Priority**: Critical
 
 #### Scenario: Fixed equipment characteristics
 
@@ -74,15 +64,9 @@ OmniMech equipment SHALL be classified as either fixed (base chassis) or pod-mou
 - **THEN** "(omnipod)" suffix SHALL be appended to equipment name
 - **AND** fixed equipment SHALL NOT have the suffix
 
----
-
 ### Requirement: Base Chassis Heat Sinks
 
 OmniMechs SHALL track base chassis heat sink count separately from total heat sinks.
-
-**Rationale**: Base chassis heat sinks are fixed and not part of pod space calculations.
-
-**Priority**: High
 
 #### Scenario: Base chassis heat sinks field
 
@@ -109,15 +93,9 @@ OmniMechs SHALL track base chassis heat sink count separately from total heat si
 - **WHEN** `baseChassisHeatSinks` is set and not -1
 - **THEN** "Base Chassis Heat Sinks:" line SHALL be output
 
----
-
 ### Requirement: Chassis Reset Functionality
 
 OmniMechs SHALL support resetting to base chassis configuration.
-
-**Rationale**: Enables rapid variant reconfiguration by clearing all pod-mounted equipment.
-
-**Priority**: High
 
 #### Scenario: Reset chassis action
 
@@ -133,15 +111,9 @@ OmniMechs SHALL support resetting to base chassis configuration.
 - **AND** dialog SHALL warn that pod equipment will be removed
 - **AND** reset SHALL only proceed on user confirmation
 
----
-
 ### Requirement: OmniMech UI Controls
 
 The UI SHALL provide OmniMech-specific controls when `isOmni: true`.
-
-**Rationale**: Users need intuitive controls for OmniMech configuration.
-
-**Priority**: High
 
 #### Scenario: OmniMech checkbox
 
@@ -172,15 +144,9 @@ The UI SHALL provide OmniMech-specific controls when `isOmni: true`.
 - **AND** fixed equipment SHALL have reduced opacity (60%)
 - **AND** fixed equipment drag/removal SHALL be prevented
 
----
-
 ### Requirement: Clan Name (Reporting Name)
 
 The system SHALL support optional Clan reporting names for OmniMechs.
-
-**Rationale**: Clan OmniMechs often have Inner Sphere reporting names (e.g., "Mad Cat" for "Timber Wolf").
-
-**Priority**: Medium
 
 #### Scenario: Clan name field
 
@@ -200,15 +166,9 @@ The system SHALL support optional Clan reporting names for OmniMechs.
 - **WHEN** exporting to MTF
 - **THEN** "clanname:" line SHALL be output with the value
 
----
-
 ### Requirement: OmniMech Validation Rules
 
 The system SHALL enforce OmniMech-specific validation rules.
-
-**Rationale**: Ensures OmniMech configurations comply with construction rules.
-
-**Priority**: High
 
 #### Scenario: Base heat sinks validation
 
@@ -224,15 +184,9 @@ The system SHALL enforce OmniMech-specific validation rules.
 - **THEN** WARNING validation result MAY be returned
 - **AND** message SHALL suggest defining fixed equipment
 
----
-
 ### Requirement: Data Persistence
 
 OmniMech-specific fields SHALL be preserved through save/load cycles.
-
-**Rationale**: User configuration must not be lost when saving and loading files.
-
-**Priority**: Critical
 
 #### Scenario: JSON serialization round-trip
 

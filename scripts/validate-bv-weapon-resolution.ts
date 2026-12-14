@@ -1,4 +1,5 @@
 import { EquipmentCategory } from '../src/types/equipment/EquipmentCategory';
+import { loadAmmunitionCatalog } from '../src/utils/construction/equipmentBV/catalogLoader';
 import { applyOneShotBVHeat } from '../src/utils/construction/equipmentBV/weaponHeat';
 import {
   getEquipmentEntry,
@@ -21,7 +22,6 @@ const FALLBACK_WEAPON_BV: Record<string, { bv: number; heat: number }> = {
   'binary-laser-blazer-cannon': { bv: 222, heat: 16 },
   'blazer-cannon': { bv: 222, heat: 16 },
   'silver-bullet-gauss-rifle': { bv: 198, heat: 1 },
-  'risc-hyper-laser': { bv: 596, heat: 24 },
   'medium-vsp': { bv: 56, heat: 7 },
   ismediumvsplaser: { bv: 56, heat: 7 },
   islargevsplaser: { bv: 123, heat: 10 },
@@ -52,7 +52,6 @@ const FALLBACK_WEAPON_BV: Record<string, { bv: number; heat: number }> = {
   'clan-arrow-iv': { bv: 240, heat: 10 },
   sniper: { bv: 85, heat: 10 },
   thumper: { bv: 43, heat: 5 },
-  'long-tom-cannon': { bv: 329, heat: 20 },
   'sniper-cannon': { bv: 77, heat: 10 },
   'thumper-cannon': { bv: 41, heat: 5 },
   'nail-rivet-gun': { bv: 1, heat: 0 },
@@ -87,9 +86,7 @@ const FALLBACK_WEAPON_BV: Record<string, { bv: number; heat: number }> = {
   'srm-2-os': { bv: 21, heat: 2 },
   'srm-6-os': { bv: 59, heat: 4 },
   'narc-i-os': { bv: 30, heat: 0 },
-  // Prototype Rocket Launchers (not in catalog, remain as fallbacks)
-  'prototype-rocket-launcher-20': { bv: 19, heat: 5 },
-  rocketlauncher20prototype: { bv: 19, heat: 5 },
+  // Prototype launchers without a catalog identity.
   'rocket-launcher-10-pp': { bv: 15, heat: 3 },
   clrocketlauncher10prototype: { bv: 15, heat: 3 },
   clrocketlauncher15prototype: { bv: 18, heat: 4 },
@@ -108,8 +105,6 @@ const FALLBACK_WEAPON_BV: Record<string, { bv: number; heat: number }> = {
   // ISRemoteSensorDispenser - not a weapon, 0 BV
   isremotesensordispenser: { bv: 0, heat: 0 },
   'remote-sensor-dispenser': { bv: 0, heat: 0 },
-  // IS SRM-4 One-Shot (missing variant)
-  'issrm4-os': { bv: 39, heat: 3 },
   // Clan Heavy Lasers (alternate IDs)
   clheavymediumlaser: { bv: 76, heat: 7 },
   clheavylargelaser: { bv: 244, heat: 18 },
@@ -290,6 +285,29 @@ const CATALOG_BV_OVERRIDES: Record<string, { bv: number; heat: number }> = {
   cllb20xacprototype: { bv: 237, heat: 6 },
 };
 
+function clanWeaponCandidates(source: string, normalized: string): string[] {
+  const candidates: string[] = [];
+  if (!normalized.startsWith('clan-')) candidates.push('clan-' + normalized);
+  if (!source.startsWith('clan-') && source !== normalized) {
+    candidates.push('clan-' + source);
+  }
+  return candidates;
+}
+
+/** Only an actual source miss should reach the unresolved-equipment log.
+ * A similarly named ammunition record is never a substitute for a mount. */
+function resolveWeaponCandidate(candidate: string, source: string) {
+  const entry = getEquipmentEntry(candidate);
+  if (
+    !entry ||
+    entry.shotsPerTon !== undefined ||
+    loadAmmunitionCatalog().get(entry.id) === entry
+  )
+    return undefined;
+  const result = resolveEquipmentBV(candidate, source);
+  return result.resolved && result.battleValue > 0 ? result : undefined;
+}
+
 export function resolveWeaponForUnit(
   id: string,
   techBase: string,
@@ -308,59 +326,45 @@ export function resolveWeaponForUnit(
       resolved: true,
     };
   const isResult = resolveEquipmentBV(id);
-  if (
+  const preferClan =
     techBase === 'CLAN' ||
     isClanEquip ||
     (techBase === 'MIXED' &&
-      (lo.startsWith('clan-') || lo.startsWith('cl-') || lo.startsWith('cl ')))
-  ) {
+      (lo.startsWith('clan-') || lo.startsWith('cl-') || lo.startsWith('cl ')));
+  const tryClan =
+    (preferClan || techBase === 'MIXED') &&
+    getEquipmentEntry(id)?.techBase !== 'CLAN';
+  if (tryClan && preferClan) {
     // normalizeEquipmentId strips 'cl' prefix and may resolve to IS weapon (e.g., clultraac10 → uac-10).
     // For Clan units, try 'clan-' + normalized IS form to get correct Clan BV/heat values.
-    const normalizedIS = normalizeEquipmentId(lo);
-    const candidates: string[] = [];
-    if (!normalizedIS.startsWith('clan-')) {
-      candidates.push('clan-' + normalizedIS);
-    }
-    if (!lo.startsWith('clan-') && lo !== normalizedIS) {
-      candidates.push('clan-' + lo);
-    }
-    for (const cid of candidates) {
-      const cr = resolveEquipmentBV(cid, id);
-      if (cr.resolved && cr.battleValue > 0) {
-        if (!isResult.resolved || cr.battleValue > isResult.battleValue)
-          return cr;
-        if (isResult.battleValue === cr.battleValue) return cr;
-      }
+    for (const cid of clanWeaponCandidates(lo, normId)) {
+      const cr = resolveWeaponCandidate(cid, id);
+      if (cr && (!isResult.resolved || cr.battleValue >= isResult.battleValue))
+        return cr;
     }
   }
   if (isResult.resolved && isResult.battleValue > 0) return isResult;
   const stripped = id.replace(/^\d+-/, '');
   if (stripped !== id) {
-    const sr = resolveEquipmentBV(stripped, id);
-    if (sr.resolved && sr.battleValue > 0) return sr;
+    const sr = resolveWeaponCandidate(stripped, id);
+    if (sr) return sr;
   }
   // For MIXED units: if IS resolution failed, try Clan resolution as fallback
   // (handles Clan-exclusive weapons like ER Pulse Lasers on mixed-tech units)
   if (
-    techBase === 'MIXED' &&
+    tryClan &&
+    !preferClan &&
     (!isResult.resolved || isResult.battleValue === 0)
   ) {
-    const normalizedMixed = normalizeEquipmentId(lo);
-    const clanCandidates: string[] = [];
-    if (!normalizedMixed.startsWith('clan-'))
-      clanCandidates.push('clan-' + normalizedMixed);
-    if (!lo.startsWith('clan-') && lo !== normalizedMixed)
-      clanCandidates.push('clan-' + lo);
-    for (const cid of clanCandidates) {
-      const cr = resolveEquipmentBV(cid, id);
-      if (cr.resolved && cr.battleValue > 0) return cr;
+    for (const cid of clanWeaponCandidates(lo, normId)) {
+      const cr = resolveWeaponCandidate(cid, id);
+      if (cr) return cr;
     }
   }
   // Fallback: check hardcoded weapon BV map for catalog gaps
-  const norm = normalizeEquipmentId(lo);
   const fb =
     FALLBACK_WEAPON_BV[lo] ||
-    FALLBACK_WEAPON_BV[norm] ||
+    FALLBACK_WEAPON_BV[normId] ||
     FALLBACK_WEAPON_BV[lo.replace(/^(is|cl|clan)/, '')];
   if (fb)
     return {

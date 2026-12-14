@@ -164,7 +164,7 @@ describe('CreateCampaignPage RosterStep', () => {
       70,
       'custom-whm-6r-saved',
       'custom',
-      1,
+      undefined,
     );
     expect(screen.getByText('Stock Templates')).toBeTruthy();
     expect(screen.getByText('1 saved designs unavailable')).toBeTruthy();

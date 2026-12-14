@@ -27,6 +27,7 @@ import {
   loadEquipmentCatalog,
   loadCatalogForEquipmentId,
   loadAmmunitionCatalog,
+  createCatalogIndex,
   getLoggedUnresolvable,
 } from './catalogLoader';
 import { normalizeEquipmentId } from './normalization';
@@ -97,7 +98,14 @@ export function resolveEquipmentBV(
   equipmentId: string,
   sourceEquipmentId: string = equipmentId,
 ): EquipmentBVResult {
-  const entry = getEquipmentEntry(equipmentId);
+  // The converted spelling needs the base price for the single reduction
+  // in mechBV/weaponInputs (ISSRM4OS.java:75 at 48fcb2f64). The standard
+  // mount has a different mass, so never promote this to a general alias.
+  const entry =
+    getEquipmentEntry(equipmentId) ??
+    (equipmentId.trim().toLowerCase() === 'issrm4-os'
+      ? getEquipmentEntry('srm-4')
+      : undefined);
 
   if (!entry) {
     const loggedUnresolvable = getLoggedUnresolvable();
@@ -193,21 +201,8 @@ export function getCatalogSize(): number {
 const normalizeAmmunitionWeightName = (name: string) =>
   name.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-/** The physical-bin alias map is a pure function of the ammunition catalog, so
- * build it once per catalog instance rather than once per lookup (it ran for
- * every ammo mount, over the whole catalog). resetCatalogCache and
- * initializeCatalog install a new Map, which misses here; the size check
- * covers a Map that grew in place.
- */
-const ammunitionWeightAliasCache = new WeakMap<
-  Map<string, EquipmentCatalogEntry>,
-  { size: number; aliases: Map<string, string> }
->();
-function ammunitionWeightAliases(
-  catalog: Map<string, EquipmentCatalogEntry>,
-): Map<string, string> {
-  const cached = ammunitionWeightAliasCache.get(catalog);
-  if (cached && cached.size === catalog.size) return cached.aliases;
+/** Reuse the physical bin alias index until a catalog record changes. */
+const ammunitionWeightAliases = createCatalogIndex((catalog) => {
   const aliases = new Map<string, string>();
   for (const entry of catalog.values())
     if (
@@ -226,9 +221,8 @@ function ammunitionWeightAliases(
         aliases,
         normalizeAmmunitionWeightName,
       );
-  ammunitionWeightAliasCache.set(catalog, { size: catalog.size, aliases });
   return aliases;
-}
+});
 
 /** Physical-bin aliases reuse the registry owner, including its malformed-half-bin guard.
  * Keep legacy BV identity resolution unchanged; physical construction needs bin size.

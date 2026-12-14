@@ -222,7 +222,10 @@ export function mergeMatchMetadata(
   patch: IMatchMetadataUpsert,
   lastActivity: string,
 ): IMatchMetadataRecord {
+  const assignedCatalogUnits =
+    existing?.assignedCatalogUnits ?? patch.assignedCatalogUnits;
   return {
+    ...(assignedCatalogUnits === undefined ? {} : { assignedCatalogUnits }),
     matchId: patch.matchId,
     hostPeerId:
       patch.hostPeerId === undefined

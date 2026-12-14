@@ -5,7 +5,10 @@
  *
  * @spec openspec/specs/
  */
+import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
+
 import { ARMOR_STATUS } from '@/constants/armorStatus';
+import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import {
   IValidationRuleDefinition,
   IValidationRuleResult,
@@ -14,16 +17,24 @@ import {
   ValidationCategory,
   ValidationSeverity,
 } from '@/types/validation/rules/ValidationRuleInterfaces';
+import {
+  getMaxHeadArmor,
+  MAX_HEAD_ARMOR,
+  SUPERHEAVY_MAX_HEAD_ARMOR,
+} from '@/utils/construction/armorCalculations';
 
+import { validateBattleMechArmorLimits } from '../mechArmorValidation';
 import { fail, pass } from './validationHelpers';
 
 /**
- * Armor maximum per location
+ * Armor maximum per location and armor-tonnage over-allocation
+ * Delegates to the single BattleMech armor validation owner (`validateBattleMechArmorLimits`).
  */
 export const ArmorMaximumRule: IValidationRuleDefinition = {
   id: 'construction.armor_max',
   name: 'Maximum Armor',
-  description: 'Validates that armor does not exceed location maximums',
+  description:
+    'Validates that armor does not exceed location maximums or purchased armor tonnage',
   category: ValidationCategory.ARMOR,
   priority: 10,
 
@@ -33,49 +44,76 @@ export const ArmorMaximumRule: IValidationRuleDefinition = {
       | Record<string, number>
       | undefined;
     const structure = unit.structure as Record<string, unknown> | undefined;
-
-    if (!armorAllocation || !structure) {
-      return pass(this.id);
-    }
-
-    const structurePoints = structure.points as
+    const structurePoints = structure?.points as
       | Record<string, number>
       | undefined;
-    if (!structurePoints) {
+    const tonnage =
+      typeof unit.tonnage === 'number' && Number.isFinite(unit.tonnage)
+        ? unit.tonnage
+        : undefined;
+
+    if (!armorAllocation || (!structurePoints && tonnage === undefined)) {
       return pass(this.id);
     }
 
-    const errors: IValidationError[] = [];
+    const armorTonnage =
+      typeof unit.armorTonnage === 'number' &&
+      Number.isFinite(unit.armorTonnage)
+        ? unit.armorTonnage
+        : undefined;
+    const armorType =
+      typeof unit.armorType === 'string' ? unit.armorType : undefined;
+    const sourceArmorType =
+      typeof unit.sourceArmorType === 'string'
+        ? unit.sourceArmorType
+        : undefined;
+    const hasPatchworkArmor = unit.hasPatchworkArmor === true;
+    const configuration = unit.configuration as MechConfiguration | undefined;
+    const frankenStructure = unit.frankenStructure as
+      | Pick<ISerializedStructure, 'locationTonnage'>
+      | undefined;
 
-    // Check each location
-    for (const [location, armor] of Object.entries(armorAllocation)) {
-      // Skip rear armor for now (handled with front)
-      if (location.includes('Rear')) continue;
+    const issues = validateBattleMechArmorLimits({
+      tonnage,
+      configuration,
+      frankenStructure,
+      structurePoints,
+      armorAllocation,
+      armorTonnage,
+      armorType,
+      sourceArmorType,
+      hasPatchworkArmor,
+    });
 
-      // Get max armor (2x structure, head = 9)
-      const isHead = location.toLowerCase().includes('head');
-      const structureValue = structurePoints[location] ?? 0;
-      const maxArmor = isHead ? 9 : structureValue * 2;
-
-      if (armor > maxArmor) {
-        errors.push({
-          ruleId: this.id,
-          ruleName: this.name,
-          severity: ValidationSeverity.ERROR,
-          category: this.category,
-          message: `${location} armor (${armor}) exceeds maximum (${maxArmor})`,
-          path: `armorAllocation.${location}`,
-          expected: `<= ${maxArmor}`,
-          actual: `${armor}`,
-        });
-      }
+    if (issues.length === 0) {
+      return pass(this.id);
     }
 
-    if (errors.length > 0) {
-      return fail(this.id, errors);
-    }
+    const errors: IValidationError[] = issues.map((issue) =>
+      issue.kind === 'location-max'
+        ? {
+            ruleId: this.id,
+            ruleName: this.name,
+            severity: ValidationSeverity.ERROR,
+            category: this.category,
+            message: issue.message,
+            path: `armorAllocation.${issue.locationKey}`,
+            expected: `<= ${issue.max}`,
+            actual: `${issue.actual}`,
+          }
+        : {
+            ruleId: this.id,
+            ruleName: this.name,
+            severity: ValidationSeverity.ERROR,
+            category: this.category,
+            message: issue.message,
+            path: 'armorTonnage',
+            expected: `<= ${issue.availablePoints}`,
+            actual: `${issue.allocatedPoints}`,
+          },
+    );
 
-    return pass(this.id);
+    return fail(this.id, errors);
   },
 };
 
@@ -107,6 +145,10 @@ export const ArmorLevelRule: IValidationRuleDefinition = {
       return pass(this.id);
     }
 
+    const tonnage =
+      typeof unit.tonnage === 'number' && Number.isFinite(unit.tonnage)
+        ? unit.tonnage
+        : undefined;
     const errors: IValidationError[] = [];
     const warnings: IValidationError[] = [];
 
@@ -115,7 +157,13 @@ export const ArmorLevelRule: IValidationRuleDefinition = {
 
       const isHead = location.toLowerCase().includes('head');
       const structureValue = structurePoints[location] ?? 0;
-      const maxArmor = isHead ? 9 : structureValue * 2;
+      const maxArmor = isHead
+        ? tonnage !== undefined && tonnage > 0
+          ? getMaxHeadArmor(tonnage)
+          : structureValue >= 4
+            ? SUPERHEAVY_MAX_HEAD_ARMOR
+            : MAX_HEAD_ARMOR
+        : structureValue * 2;
 
       if (maxArmor === 0) continue;
 

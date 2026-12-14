@@ -1310,3 +1310,31 @@ and total-weight comparisons, guards and diagnostic formatting. The native
 handler result vector (Boolean, errors, warnings and infos) must stay identical
 for all pinned source keys before and after this extraction. This refactor does
 not change crew defaults, turret eligibility, editor validation or any rule.
+
+## Combat-vehicle verifier rounded mass (`TestTank`)
+
+`weightComposition.ts` reports `VehicleWeightBreakdown.verifierRounded: number | null`
+for `TestTank` combat vehicles and combat VTOLs using the single shared
+`roundStandardConstructionMass(exact)` owner (`roundedMass.ts`: nearest kg via
+`Ceil.KILO`, then half-ton ceiling via `Ceil.HALF_TON`). Because
+`computeNativeTankWeight` and `computeNativeVTOLWeight` return the breakdown
+from `weightComposition.ts`, native combat paths publish the same field without
+a second formula copy. Support vehicles (`TestSupportVehicle` uses gram-to-kg
+rounding under 5 t and direct half-ton ceiling at 5 t and above), unsupported
+unit types, and missing, negative, or overflowing exact sums keep
+`verifierRounded: null`.
+
+Local 0.01 t assessment (`assessUnitWeight`), `exact`, component terms,
+`resolveVehicleChargedWeight`, remaining space, and validation rules remain
+unchanged. `VehicleStatusBar` consumes `verifierRounded` through
+`formatVehicleWeightHint` (`VehicleStatusBar.utils.ts`) on the existing
+`Weight Free` tooltip (`title`) in full and compact layouts, appending a
+supplemental `MegaMek verifier` mass only when supported and distinct from the
+local allocated value (and tagging `(overweight)` when a locally passing design
+exceeds the chassis limit in the verifier).
+
+Pinned sources: MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`
+(`TestEntity.java:147-150,339-341,355-357,993-1003,1078-1094,2069-2078`,
+`Tank.java:3122-3123`, `VTOL.java:75,739-740`, `TestSupportVehicle.java:756-775`)
+and MegaMekLab `62bf19360382049e2e6a1e8f24e859e27bdc5878`
+(`StatusBar.java:182-204`).

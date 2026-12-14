@@ -1,3 +1,4 @@
+/** @spec openspec/specs/simulation-system/spec.md */
 import {
   StandStillAIPlayer,
   GameEventType,
@@ -43,7 +44,7 @@ describe('SimulationRunner GameCreated seed event', () => {
             entityId: 'player-1',
             teamId: GameSide.Player,
             role: 'nova',
-            position: { q: -1, r: -8 },
+            position: { q: -2, r: 5 },
             operational: true,
             ecmDisrupted: false,
           },
@@ -51,7 +52,7 @@ describe('SimulationRunner GameCreated seed event', () => {
             entityId: 'player-2',
             teamId: GameSide.Player,
             role: 'nova',
-            position: { q: 0, r: -8 },
+            position: { q: -1, r: 5 },
             operational: true,
             ecmDisrupted: false,
           },
@@ -103,12 +104,12 @@ describe('SimulationRunner GameCreated seed event', () => {
           expect.objectContaining({
             entityId: 'player-1',
             role: 'master',
-            position: { q: -1, r: -8 },
+            position: { q: -2, r: 5 },
           }),
           expect.objectContaining({
             entityId: 'player-2',
             role: 'slave',
-            position: { q: 0, r: -8 },
+            position: { q: -1, r: 5 },
           }),
         ],
       }),

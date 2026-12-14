@@ -18,6 +18,7 @@
 import { describe, it, expect } from '@jest/globals';
 
 import { ProtoChassis, ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
+import { getLoggedUnresolvable } from '@/utils/construction/equipmentBV/catalogLoader';
 import {
   calculateProtoMechBV,
   calculateProtoPointBV,
@@ -26,6 +27,25 @@ import {
 } from '@/utils/construction/protomech/protoMechBV';
 
 import { armor, buildProto, mount } from './protoMechBV.test.helpers';
+
+// MegaMek 48fcb2f64, MiscType.java:1367-1370,9438-9464.
+it.each(['ProtoQuadMeleeSystem', 'ProtoMechQuadMeleeSystem'])(
+  'prices dynamic %s without static catalog misses',
+  (equipmentId) => {
+    getLoggedUnresolvable().clear();
+    const unit = buildProto({
+      tonnage: 9,
+      chassisType: ProtoChassis.QUAD,
+      equipment: [mount(equipmentId, ProtoLocation.TORSO)],
+    });
+    expect(calculateProtoMechBV(unit)).toMatchObject({
+      offensiveEquipmentBV: 5,
+      defensiveEquipmentBV: 0,
+      weaponBV: 0,
+    });
+    expect([...getLoggedUnresolvable()]).toEqual([]);
+  },
+);
 
 // =============================================================================
 // calculateProtoSpeedFactor

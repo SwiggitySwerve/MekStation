@@ -16,7 +16,13 @@
  * to the journal's event at its base, and after the rewind the next
  * command lands on the candidate itself, where the match store has no
  * branch to answer from.
+ *
+ * The path reads take an explicit campaign read handle and default to the
+ * global service, so a copy can be read with the same owner.
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
+
+import type Database from 'better-sqlite3';
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
@@ -34,6 +40,7 @@ import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffect
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
+import { readRecordedCatalogDesigns } from '@/lib/multiplayer/server/coopMissionAssignedDesign';
 import { matchStreamRef } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
 import { matchJournalBranchSegmentReader } from '@/lib/multiplayer/server/history/matchJournalBranchSegmentReader';
 import { isLivePathBranchId } from '@/lib/multiplayer/server/matchAuthorityBaseline';
@@ -84,14 +91,15 @@ const REBUILD_LEASE_OWNER = (): string => `rewind-rebuild:${process.pid}`;
  * in revision order, read from the journal: the parent prefix the
  * candidate inherited, then the candidate's own events. Each segment is
  * verified by the resolver. Asking the match store's getEvents(0) here
- * would fold the superseded tail.
+ * would fold the superseded tail. `db` is the campaign handle to read;
+ * the default is the global service's. Only statements are prepared.
  */
 export async function readActivatedBranchGameEvents(
   matchId: string,
   branchId: string,
   throughRevision: number,
+  db: Database.Database = getSQLiteService().getDatabase(),
 ): Promise<readonly IGameEvent[]> {
-  const db = getSQLiteService().getDatabase();
   const branches = new SQLiteEventHistoryBranchStore(db);
   const path = resolveBranchPath(
     branches,
@@ -115,6 +123,44 @@ export async function readActivatedBranchGameEvents(
     events.push(event.payload);
   }
   return events;
+}
+
+/** The effective rewind path a restart folds, as read from one handle. */
+export interface IActivatedRewindPath {
+  readonly branchId: string;
+  readonly effectiveGeneration: number;
+  /** The effective branch's head revision; the store is cut here. */
+  readonly throughRevision: number;
+  readonly events: readonly IGameEvent[];
+}
+
+/**
+ * The activated path on `db` when the effective head is off the live
+ * path, else null. Reads only. The live-path test is the one below.
+ */
+export async function readActivatedRewindPath(
+  db: Database.Database,
+  matchId: string,
+): Promise<IActivatedRewindPath | null> {
+  const branches = new SQLiteEventHistoryBranchStore(db);
+  const stream = matchStreamRef(matchId);
+  const head = branches.readEffectiveHead(stream);
+  if (head === null || isLivePathBranchId(head.branchId)) {
+    return null;
+  }
+  const streamHead = readEffectiveStreamHead(db, branches, stream);
+  const events = await readActivatedBranchGameEvents(
+    matchId,
+    head.branchId,
+    streamHead.revision,
+    db,
+  );
+  return {
+    branchId: head.branchId,
+    effectiveGeneration: head.effectiveGeneration,
+    throughRevision: streamHead.revision,
+    events,
+  };
 }
 
 /** Boot fold result: the truncated session and the branch it serves. */
@@ -143,33 +189,33 @@ export async function tryFoldActivatedRewindBranch(
 ): Promise<IFoldedActivatedRewind | null> {
   const sqlite = getSQLiteService();
   if (!sqlite.isInitialized()) return null;
-  const db = sqlite.getDatabase();
-  const branches = new SQLiteEventHistoryBranchStore(db);
-  const stream = matchStreamRef(matchId);
-  const head = branches.readEffectiveHead(stream);
-  if (head === null || isLivePathBranchId(head.branchId)) {
-    return null;
-  }
-  const streamHead = readEffectiveStreamHead(db, branches, stream);
-  const events = await readActivatedBranchGameEvents(
+  const activated = await readActivatedRewindPath(
+    sqlite.getDatabase(),
     matchId,
-    head.branchId,
-    streamHead.revision,
   );
+  if (activated === null) return null;
+  const session = foldMatchSession(matchId, activated.events);
+  const { coopMission } = await store.getMatchMeta(matchId);
+  if (coopMission?.assignedCatalogUnits !== undefined) {
+    readRecordedCatalogDesigns(
+      coopMission,
+      new Map(session.units.map((unit) => [unit.id, unit.unitRef])),
+    );
+  }
   // Move the store tail here, not in commit. 15.2 checkpoint law is
   // unchanged: an old-head checkpoint is already unattested by digest
   // against this activated prefix.
-  await supersedeActivatedTail(store, matchId, streamHead.revision);
+  await supersedeActivatedTail(store, matchId, activated.throughRevision);
   return {
-    session: foldMatchSession(matchId, events),
-    branchId: head.branchId,
+    session,
+    branchId: activated.branchId,
   };
 }
 
 /**
  * Rebuild a live host on the activated branch: under the rebuild lease,
- * read the path through `effectiveRevision` from the journal, move the
- * store tail past it aside, fold and replace the session, claim the
+ * read the path through `effectiveRevision` from the journal, fold and recover
+ * it, move the store tail aside, replace the session, claim the
  * branch, then reseed the dice and reset the intent window, broadcast
  * cursor, replay ceiling and viewer deliveries, mark the seats for
  * resync, and replay the rebuilt stream to the sockets attached now.
@@ -180,29 +226,30 @@ export async function rebuildHostFromActivatedBranch(
 ): Promise<void> {
   const held = holdRebuildLease(host.matchId, input);
   try {
+    // Read before the tail moves: bound built-ins rebuild from assigned copies.
+    const { coopMission } = await host.store.getMatchMeta(host.matchId);
     const events = await readActivatedBranchGameEvents(
       host.matchId,
       input.branchId,
       input.effectiveRevision,
     );
+    const folded = foldMatchSession(host.matchId, events);
+    // Inject the host's journal random seed into the recovered RNG without
+    // mutating folded.config, so pre-rewind config (including absent seed)
+    // stays identical across live rewind and post-restart recovery.
+    const session = await recoverServerInteractiveSession(
+      folded,
+      undefined,
+      () => host.d6(),
+      coopMission,
+      { randomSeed: host.journalRandomSeed },
+    );
+    // A refused assignment must leave the persisted and live sessions intact.
     await supersedeActivatedTail(
       host.store,
       host.matchId,
       input.effectiveRevision,
       host.nowIso(),
-    );
-    const folded = foldMatchSession(host.matchId, events);
-    // fromSessionAsync reseeds from config.seed. Stamp the host's
-    // journal random seed so the rebuilt stream is the same provenance
-    // a fresh host with those seeds would have — never Math.random.
-    const seeded: IGameSession = {
-      ...folded,
-      config: { ...folded.config, seed: host.journalRandomSeed },
-    };
-    const session = await recoverServerInteractiveSession(
-      seeded,
-      undefined,
-      () => host.d6(),
     );
     host.replaceSession(session);
     // Claim only after replaceSession returns — a throw above must

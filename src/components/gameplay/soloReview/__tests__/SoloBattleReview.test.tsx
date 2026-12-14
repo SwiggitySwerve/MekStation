@@ -1,0 +1,360 @@
+/**
+ * The review renders a battle the real campaign command path finished and
+ * the player's visible copy of it (no seed, sealed declarations removed).
+ * @spec openspec/specs/campaign-combat-loop/spec.md
+ * @spec openspec/specs/campaign-presets/spec.md
+ */
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import type { SoloSettlementReceipt } from '@/types/campaign/SoloSettlement';
+import type { IGameSession } from '@/types/gameplay';
+
+import {
+  open,
+  playerId,
+} from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
+import { playCampaignBattle } from '@/lib/campaign/battle/campaignAutomation';
+import { soloPlayerView } from '@/lib/campaign/battle/soloPlayerView';
+import { GameStatus } from '@/types/gameplay';
+import { deriveState } from '@/utils/gameplay/gameState';
+import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
+
+import { SoloBattleReview } from '../SoloBattleReview';
+import { reviewUnitRows } from '../soloReviewModel';
+
+const battle = playCampaignBattle(open());
+const finished = soloPlayerView(battle).session;
+const report = derivePostBattleReport(finished);
+/** The same visible history, but opened by the seeded, verified opening. */
+const seeded: IGameSession = {
+  ...finished,
+  events: [battle.session.events[0], ...finished.events.slice(1)],
+};
+
+const receipt: SoloSettlementReceipt = {
+  campaignId: 'company-A',
+  matchId: report.matchId,
+  appliedAt: '2026-12-14T09:30:00.000Z',
+  result: 'victory',
+  payment: 1250000,
+  salvageValue: 340000,
+  repairTickets: 3,
+  pilotIds: ['vault-pilot-091'],
+  unitIds: ['chassis-17'],
+};
+
+function renderReview(
+  overrides: Partial<{
+    session: IGameSession;
+    receipt: SoloSettlementReceipt;
+    busy: boolean;
+  }> = {},
+) {
+  const props = {
+    session: overrides.session ?? finished,
+    report,
+    receipt: overrides.receipt,
+    busy: overrides.busy ?? false,
+    onApply: jest.fn(),
+    onReturn: jest.fn(),
+  };
+  return { ...props, ...render(<SoloBattleReview {...props} />) };
+}
+
+function stateRow(unitId: string): HTMLElement {
+  return screen.getByTestId(`solo-review-replay-unit-${unitId}`);
+}
+
+function cells(row: HTMLElement): string[] {
+  return within(row)
+    .getAllByRole('cell')
+    .map((cell) => cell.textContent ?? '');
+}
+
+describe('SoloBattleReview', () => {
+  it('allows keyboard users to scroll both wide tables with a named focus target', () => {
+    renderReview({ session: seeded });
+    for (const name of ['Unit results table', 'Recorded unit state table']) {
+      const viewport = screen.getByRole('group', { name });
+      expect(viewport).toHaveAttribute('tabindex', '0');
+      expect(within(viewport).getByRole('table')).toBeVisible();
+      viewport.focus();
+      expect(viewport).toHaveFocus();
+    }
+  });
+  it('presents the recorded MVP designation and each top-level review panel under the page title', () => {
+    render(
+      <SoloBattleReview
+        session={seeded}
+        report={{ ...report, mvpUnitId: playerId }}
+        busy={false}
+        onApply={jest.fn()}
+        onReturn={jest.fn()}
+      />,
+    );
+    expect(screen.getByTestId('mvp-display')).not.toHaveTextContent(
+      'Unknown Pilot',
+    );
+    expect(screen.getByTestId('mvp-display')).toHaveTextContent(
+      report.units.find((row) => row.unitId === playerId)!.designation,
+    );
+    for (const name of [
+      'Match MVP',
+      'Unit results',
+      'Rules used in this battle',
+      'Battle replay',
+    ]) {
+      expect(screen.getByRole('heading', { name, level: 2 })).toBeVisible();
+    }
+  });
+  it('counts shared torso structure once and preserves both armor arcs at the cursor', () => {
+    const state = seeded.currentState;
+    const unit = {
+      ...state.units[playerId],
+      structure: { right_torso: 7, right_torso_rear: 7, head: 2 },
+      armor: { right_torso: 3, right_torso_rear: 4, head: 2 },
+    };
+    const roster = seeded.units.map((row) => ({
+      ...row,
+      structureByLocation: { right_torso: 10, head: 3 },
+    }));
+    const folded = { ...state, units: { [playerId]: unit } };
+    expect(reviewUnitRows(folded, roster)).toMatchObject([
+      { structure: 9, armor: 9 },
+    ]);
+    expect(unit.structure.right_torso_rear).toBe(7);
+    expect(
+      reviewUnitRows(
+        folded,
+        roster.map((row) => ({
+          ...row,
+          structureByLocation: {
+            ...row.structureByLocation,
+            right_torso_rear: 10,
+          },
+        })),
+      ),
+    ).toMatchObject([{ structure: 16 }]);
+  });
+  it('uses a finished player copy without the seed', () => {
+    expect(finished.currentState.status).toBe(GameStatus.Completed);
+    expect(Object.hasOwn(finished.config, 'seed')).toBe(false);
+  });
+
+  it('shows completion, the winner and the actual turn count', () => {
+    renderReview();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Battle complete' }),
+    ).toBeInTheDocument();
+    const outcome = screen.getByTestId('solo-review-outcome');
+    const expected =
+      report.winner === 'draw'
+        ? 'Draw'
+        : report.winner === 'player'
+          ? 'Victory'
+          : 'Defeat';
+    expect(outcome).toHaveTextContent(expected);
+    expect(screen.getByTestId('solo-review-turns')).toHaveTextContent(
+      String(report.turnCount),
+    );
+    expect(report.turnCount).toBe(finished.currentState.turn);
+  });
+
+  it('lists every unit with its report effects and final status', () => {
+    renderReview();
+    for (const unit of report.units) {
+      const row = screen.getByTestId(`solo-review-unit-${unit.unitId}`);
+      const values = cells(row);
+      expect(values.slice(1, 6)).toEqual(
+        [
+          unit.damageDealt,
+          unit.damageReceived,
+          unit.kills,
+          unit.heatProblems,
+          unit.physicalAttacks,
+        ].map(String),
+      );
+      const state = finished.currentState.units[unit.unitId];
+      expect(values[6]).toBe(String(state.pilotWounds));
+    }
+  });
+
+  it('applies only through the apply button and returns at any time', () => {
+    const view = renderReview();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Apply battle result' }),
+    );
+    expect(view.onApply).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Return to campaign' }));
+    expect(view.onReturn).toHaveBeenCalledTimes(1);
+    expect(view.onApply).toHaveBeenCalledTimes(1);
+  });
+
+  it('blocks a second apply while busy but still allows return', () => {
+    const view = renderReview({ busy: true });
+    const apply = screen.getByRole('button', { name: 'Apply battle result' });
+    expect(apply).toBeDisabled();
+    fireEvent.click(apply);
+    expect(view.onApply).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Applying battle result',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Return to campaign' }),
+    ).toBeEnabled();
+  });
+
+  it('shows the receipt totals and no apply button once applied', () => {
+    renderReview({ receipt });
+    expect(
+      screen.queryByRole('button', { name: 'Apply battle result' }),
+    ).not.toBeInTheDocument();
+    const panel = screen.getByTestId('solo-review-receipt');
+    expect(
+      within(panel).getByRole('heading', { name: 'Battle result applied' }),
+    ).toBeInTheDocument();
+    const terms = within(panel)
+      .getAllByRole('term')
+      .map((term) => [
+        term.textContent,
+        term.nextElementSibling?.textContent ?? '',
+      ]);
+    expect(terms).toEqual([
+      ['Result', 'Victory'],
+      ['Payment', '1,250,000 C-Bills'],
+      ['Salvage Value', '340,000 C-Bills'],
+      ['Repair Tickets', '3'],
+      ['Pilots Updated', '1'],
+      ['Units Updated', '1'],
+    ]);
+    expect(panel).toHaveTextContent('2026-12-14 09:30 UTC');
+    expect(
+      screen.getByRole('button', { name: 'Return to campaign' }),
+    ).toBeEnabled();
+  });
+
+  it('refuses to show a receipt from another battle and never re-offers apply', () => {
+    renderReview({
+      session: seeded,
+      receipt: { ...receipt, matchId: 'other-match' },
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'belongs to a different battle',
+    );
+    expect(screen.queryByTestId('solo-review-receipt')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Apply battle result' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('does not offer apply for a battle that has not finished', () => {
+    const active = {
+      ...seeded,
+      currentState: { ...seeded.currentState, status: GameStatus.Active },
+    };
+    renderReview({ session: active });
+    expect(
+      screen.queryByRole('button', { name: 'Apply battle result' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('has not finished');
+  });
+
+  it("shows the rules recorded in the player's seedless opening", () => {
+    renderReview();
+    const rules = screen.getByTestId('solo-review-rules');
+    expect(
+      within(rules).getByRole('heading', { name: 'Rules used in this battle' }),
+    ).toBeInTheDocument();
+    expect(within(rules).queryByRole('alert')).not.toBeInTheDocument();
+    expect(
+      within(rules).getByRole('list', { name: 'Changed rules' }),
+    ).toBeInTheDocument();
+  });
+
+  it('reports a replay the shared fold cannot rebuild instead of guessing', () => {
+    renderReview();
+    const replay = screen.getByTestId('solo-review-replay');
+    expect(within(replay).getByRole('alert')).toHaveTextContent(
+      'cannot be rebuilt from the recorded events',
+    );
+    expect(
+      within(replay).queryByRole('button', { name: 'Next event' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('steps through events showing the exact recorded state', () => {
+    renderReview({ session: seeded });
+    const total = finished.events.length;
+    const cursor = screen.getByTestId('solo-review-event-cursor');
+    expect(cursor).toHaveTextContent(`Event 1 of ${total}`);
+    expect(
+      screen.getByRole('button', { name: 'Previous event' }),
+    ).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next event' }));
+    expect(cursor).toHaveTextContent(`Event 2 of ${total}`);
+
+    const moved = seeded.events.findIndex((_, index) => {
+      const at = deriveState(seeded.id, seeded.events.slice(0, index + 1));
+      const start = deriveState(seeded.id, seeded.events.slice(0, 1));
+      const unit = at.units[playerId];
+      const origin = start.units[playerId];
+      return (
+        unit &&
+        origin &&
+        (unit.position.q !== origin.position.q ||
+          unit.position.r !== origin.position.r)
+      );
+    });
+    expect(moved).toBeGreaterThan(1);
+    fireEvent.change(screen.getByLabelText('Event position'), {
+      target: { value: String(moved) },
+    });
+    expect(cursor).toHaveTextContent(`Event ${moved + 1} of ${total}`);
+    const expected = deriveState(seeded.id, seeded.events.slice(0, moved + 1))
+      .units[playerId];
+    const values = cells(stateRow(playerId));
+    expect(values[1]).toBe(`${expected.position.q}, ${expected.position.r}`);
+    expect(values[3]).toBe(String(expected.heat));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Last event' }));
+    expect(cursor).toHaveTextContent(`Event ${total} of ${total}`);
+    const final = finished.currentState.units[playerId];
+    const last = cells(stateRow(playerId));
+    expect(last[1]).toBe(`${final.position.q}, ${final.position.r}`);
+    expect(last[3]).toBe(String(final.heat));
+    expect(last[4]).toBe(
+      String(Object.values(final.armor).reduce((a, b) => a + b, 0)),
+    );
+    expect(last[6]).toBe(String(final.pilotWounds));
+    expect(screen.getByRole('button', { name: 'Next event' })).toBeDisabled();
+  });
+
+  it('jumps to the first event of a chosen turn', () => {
+    renderReview({ session: seeded });
+    const index = finished.events.findIndex((event) => event.turn === 2);
+    expect(index).toBeGreaterThan(0);
+    fireEvent.change(screen.getByLabelText('Jump to turn'), {
+      target: { value: '2' },
+    });
+    expect(screen.getByTestId('solo-review-event-cursor')).toHaveTextContent(
+      `Event ${index + 1} of ${finished.events.length}`,
+    );
+  });
+
+  it('makes no network request', () => {
+    const fetchSpy = jest.fn();
+    const original = global.fetch;
+    global.fetch = fetchSpy;
+    try {
+      renderReview({ session: seeded });
+      fireEvent.click(screen.getByRole('button', { name: 'Next event' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Apply battle result' }),
+      );
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      global.fetch = original;
+    }
+  });
+});

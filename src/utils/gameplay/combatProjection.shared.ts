@@ -78,6 +78,11 @@ function projectionKey(
       withoutInteractionFlags(input.attacker),
       input.tokens.map(withoutInteractionFlags),
       input.weapons,
+      input.primaryTargetId,
+      input.firingFactsByUnit?.[input.attacker.unitId],
+      input.attackingUnitIds,
+      input.optionalRules,
+      input.environmentalConditions,
     ],
     exactReplacer,
   );

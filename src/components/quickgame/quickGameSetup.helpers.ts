@@ -1,15 +1,50 @@
 import type { IQuickGameUnitRequest } from '@/types/quickgame';
 
-export const DEMO_UNITS: IQuickGameUnitRequest[] = [
-  {
-    sourceUnitId: 'atlas-as7-d',
-    name: 'Atlas AS7-D',
-    chassis: 'Atlas',
-    variant: 'AS7-D',
-    bv: 1897,
-    tonnage: 100,
+import { resolveQuickGameDefinitionBV } from '@/stores/quickGameBV';
+
+import locustLct1V from '../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json';
+import shadowHawkShd2H from '../../../public/data/units/battlemechs/1-age-of-war/standard/Shadow Hawk SHD-2H.json';
+import atlasAs7D from '../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
+import hunchbackHbk4G from '../../../public/data/units/battlemechs/2-star-league/standard/Hunchback HBK-4G.json';
+import wolverineWvr6R from '../../../public/data/units/battlemechs/2-star-league/standard/Wolverine WVR-6R.json';
+import marauderMad3R from '../../../public/data/units/battlemechs/3-succession-wars/standard/Marauder MAD-3R.json';
+
+interface DemoUnitDefinition {
+  readonly id: string;
+  readonly chassis: string;
+  readonly model: string;
+  readonly tonnage: number;
+}
+
+interface DemoUnitArmorProfile {
+  readonly maxArmor: Record<string, number>;
+  readonly maxStructure: Record<string, number>;
+}
+
+export function buildQuickGameDemoUnit(
+  definition: DemoUnitDefinition,
+  profile: DemoUnitArmorProfile,
+): IQuickGameUnitRequest {
+  const variant = definition.model ?? '';
+  const name = variant
+    ? `${definition.chassis} ${variant}`
+    : definition.chassis;
+  return {
+    sourceUnitId: definition.id,
+    name,
+    chassis: definition.chassis,
+    variant,
+    bv: resolveQuickGameDefinitionBV(definition),
+    tonnage: definition.tonnage,
     gunnery: 4,
     piloting: 5,
+    maxArmor: { ...profile.maxArmor },
+    maxStructure: { ...profile.maxStructure },
+  };
+}
+
+export const DEMO_UNITS: IQuickGameUnitRequest[] = [
+  buildQuickGameDemoUnit(atlasAs7D, {
     maxArmor: {
       head: 9,
       ct: 47,
@@ -30,16 +65,8 @@ export const DEMO_UNITS: IQuickGameUnitRequest[] = [
       ll: 21,
       rl: 21,
     },
-  },
-  {
-    sourceUnitId: 'marauder-mad-3r',
-    name: 'Marauder MAD-3R',
-    chassis: 'Marauder',
-    variant: 'MAD-3R',
-    bv: 1220,
-    tonnage: 75,
-    gunnery: 4,
-    piloting: 5,
+  }),
+  buildQuickGameDemoUnit(marauderMad3R, {
     maxArmor: {
       head: 9,
       ct: 30,
@@ -60,16 +87,8 @@ export const DEMO_UNITS: IQuickGameUnitRequest[] = [
       ll: 16,
       rl: 16,
     },
-  },
-  {
-    sourceUnitId: 'wolverine-wvr-6r',
-    name: 'Wolverine WVR-6R',
-    chassis: 'Wolverine',
-    variant: 'WVR-6R',
-    bv: 1101,
-    tonnage: 55,
-    gunnery: 4,
-    piloting: 5,
+  }),
+  buildQuickGameDemoUnit(wolverineWvr6R, {
     maxArmor: {
       head: 9,
       ct: 25,
@@ -90,16 +109,8 @@ export const DEMO_UNITS: IQuickGameUnitRequest[] = [
       ll: 13,
       rl: 13,
     },
-  },
-  {
-    sourceUnitId: 'locust-lct-1v',
-    name: 'Locust LCT-1V',
-    chassis: 'Locust',
-    variant: 'LCT-1V',
-    bv: 432,
-    tonnage: 20,
-    gunnery: 4,
-    piloting: 5,
+  }),
+  buildQuickGameDemoUnit(locustLct1V, {
     maxArmor: { head: 4, ct: 8, lt: 6, rt: 6, la: 4, ra: 4, ll: 4, rl: 4 },
     maxStructure: {
       head: 3,
@@ -111,16 +122,8 @@ export const DEMO_UNITS: IQuickGameUnitRequest[] = [
       ll: 4,
       rl: 4,
     },
-  },
-  {
-    sourceUnitId: 'hunchback-hbk-4g',
-    name: 'Hunchback HBK-4G',
-    chassis: 'Hunchback',
-    variant: 'HBK-4G',
-    bv: 1067,
-    tonnage: 50,
-    gunnery: 4,
-    piloting: 5,
+  }),
+  buildQuickGameDemoUnit(hunchbackHbk4G, {
     maxArmor: {
       head: 9,
       ct: 26,
@@ -141,16 +144,8 @@ export const DEMO_UNITS: IQuickGameUnitRequest[] = [
       ll: 12,
       rl: 12,
     },
-  },
-  {
-    sourceUnitId: 'shadow-hawk-shd-2h',
-    name: 'Shadow Hawk SHD-2H',
-    chassis: 'Shadow Hawk',
-    variant: 'SHD-2H',
-    bv: 1064,
-    tonnage: 55,
-    gunnery: 4,
-    piloting: 5,
+  }),
+  buildQuickGameDemoUnit(shadowHawkShd2H, {
     maxArmor: {
       head: 9,
       ct: 23,
@@ -171,5 +166,5 @@ export const DEMO_UNITS: IQuickGameUnitRequest[] = [
       ll: 13,
       rl: 13,
     },
-  },
+  }),
 ];

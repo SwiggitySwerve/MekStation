@@ -13,7 +13,7 @@ import { WeightClass } from '@/types/enums/WeightClass';
 
 import { parseSuccessResponse, parseErrorResponse } from '../helpers';
 
-const mockGetIndexSyncWithBV = jest.fn();
+const mockGetIndexWithBV = jest.fn();
 
 // Mock the canonical unit service
 jest.mock('@/services/units/CanonicalUnitService', () => {
@@ -28,7 +28,7 @@ jest.mock('@/services/units/CanonicalUnitService', () => {
 
 jest.mock('@/services/units/NodeCanonicalUnitService', () => ({
   getNodeCanonicalUnitService: () => ({
-    getIndexSyncWithBV: (...args: unknown[]) => mockGetIndexSyncWithBV(...args),
+    getIndexWithBV: (...args: unknown[]) => mockGetIndexWithBV(...args),
   }),
 }));
 
@@ -38,7 +38,7 @@ const mockQuery = getCanonicalUnitService().query as jest.Mock;
 describe('/api/units', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockGetIndexSyncWithBV.mockReset();
+    mockGetIndexWithBV.mockReset();
   });
 
   describe('GET method validation', () => {
@@ -147,7 +147,7 @@ describe('/api/units', () => {
           bv: 1897,
         },
       ];
-      mockGetIndexSyncWithBV.mockReturnValue(mockUnitsWithBV);
+      mockGetIndexWithBV.mockResolvedValue(mockUnitsWithBV);
 
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'GET',
@@ -161,8 +161,44 @@ describe('/api/units', () => {
       expect(data.success).toBe(true);
       expect(data.data).toEqual(mockUnitsWithBV);
       expect(data.count).toBe(1);
-      expect(mockGetIndexSyncWithBV).toHaveBeenCalledTimes(1);
+      expect(mockGetIndexWithBV).toHaveBeenCalledTimes(1);
+      expect(mockGetIndexWithBV).toHaveBeenCalledWith({
+        family: 'battlemechs',
+      });
       expect(mockQuery).not.toHaveBeenCalled();
+    });
+
+    it('should return BV-enriched non-mech units and apply criteria filters', async () => {
+      const mockVehiclesWithBV = [
+        {
+          id: 'ac-2-carrier',
+          family: 'vehicles',
+          name: 'AC/2 Carrier ',
+          tonnage: 60,
+          bv: 416,
+        },
+        {
+          id: 'savannah-master',
+          family: 'vehicles',
+          name: 'Savannah Master ',
+          tonnage: 5,
+          bv: 215,
+        },
+      ];
+      mockGetIndexWithBV.mockResolvedValue(mockVehiclesWithBV);
+
+      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+        method: 'GET',
+        query: { includeBV: 'true', family: 'vehicles', minTonnage: '50' },
+      });
+
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(200);
+      expect(mockGetIndexWithBV).toHaveBeenCalledWith({ family: 'vehicles' });
+      const data = parseSuccessResponse(res);
+      expect(data.data).toEqual([mockVehiclesWithBV[0]]);
+      expect(data.count).toBe(1);
     });
 
     it('should filter by tech base', async () => {

@@ -4,7 +4,7 @@
  * Business logic layer for force management.
  * Provides high-level operations on forces and assignments.
  *
- * @spec openspec/changes/add-force-management/proposal.md
+ * @spec openspec/specs/force-management/spec.md
  */
 
 import {
@@ -32,6 +32,7 @@ import {
   buildForceHierarchy,
   buildForceSummaries,
   findAssignmentForce,
+  findDuplicatePilotSlot,
 } from './ForceService.utils';
 import {
   validatePilotAvailability,
@@ -55,12 +56,14 @@ export interface IForceService {
     assignmentId: string,
     unitId: string,
     rosterUnitId?: string,
+    campaignId?: string,
   ): IForceOperationResult;
   assignPilotAndUnit(
     assignmentId: string,
     pilotId: string,
     unitId: string,
     rosterUnitId?: string,
+    campaignId?: string,
   ): IForceOperationResult;
   clearAssignment(assignmentId: string): IForceOperationResult;
   swapAssignments(
@@ -166,10 +169,10 @@ export class ForceService implements IForceService {
     return buildForceSummaries();
   };
 
-  assignPilot = (
+  private validatePilotAssignment = (
     assignmentId: string,
     pilotId: string,
-  ): IForceOperationResult => {
+  ): IForceOperationResult | null => {
     const pilotRepo = getPilotRepository();
     const pilot = pilotRepo.getById(pilotId);
     if (!pilot) {
@@ -187,17 +190,31 @@ export class ForceService implements IForceService {
       };
     }
 
-    const force = findAssignmentForce(assignmentId);
-    if (force) {
-      const duplicateAssignment = force.assignments.find(
-        (a) => a.pilotId === pilotId && a.id !== assignmentId,
-      );
-      if (duplicateAssignment) {
-        return {
-          success: false,
-          error: `Pilot is already assigned to slot ${duplicateAssignment.slot} in this force`,
-        };
-      }
+    const duplicateSlot = findDuplicatePilotSlot(
+      assignmentId,
+      pilotId,
+      this.repository,
+    );
+    if (duplicateSlot !== null) {
+      return {
+        success: false,
+        error: `Pilot is already assigned to slot ${duplicateSlot} in this force`,
+      };
+    }
+
+    return null;
+  };
+
+  assignPilot = (
+    assignmentId: string,
+    pilotId: string,
+  ): IForceOperationResult => {
+    const validationFailure = this.validatePilotAssignment(
+      assignmentId,
+      pilotId,
+    );
+    if (validationFailure) {
+      return validationFailure;
     }
 
     return this.repository.updateAssignment(assignmentId, { pilotId });
@@ -207,10 +224,12 @@ export class ForceService implements IForceService {
     assignmentId: string,
     unitId: string,
     rosterUnitId?: string,
+    campaignId?: string,
   ): IForceOperationResult => {
     return this.repository.updateAssignment(assignmentId, {
       unitId,
       rosterUnitId,
+      campaignId,
     });
   };
 
@@ -219,41 +238,21 @@ export class ForceService implements IForceService {
     pilotId: string,
     unitId: string,
     rosterUnitId?: string,
+    campaignId?: string,
   ): IForceOperationResult => {
-    const pilotRepo = getPilotRepository();
-    const pilot = pilotRepo.getById(pilotId);
-    if (!pilot) {
-      return {
-        success: false,
-        error: 'Pilot not found',
-      };
-    }
-
-    const availabilityCheck = validatePilotAvailability(pilot.status);
-    if (!availabilityCheck.available) {
-      return {
-        success: false,
-        error: availabilityCheck.reason,
-      };
-    }
-
-    const force = findAssignmentForce(assignmentId);
-    if (force) {
-      const duplicateAssignment = force.assignments.find(
-        (a) => a.pilotId === pilotId && a.id !== assignmentId,
-      );
-      if (duplicateAssignment) {
-        return {
-          success: false,
-          error: `Pilot is already assigned to slot ${duplicateAssignment.slot} in this force`,
-        };
-      }
+    const validationFailure = this.validatePilotAssignment(
+      assignmentId,
+      pilotId,
+    );
+    if (validationFailure) {
+      return validationFailure;
     }
 
     return this.repository.updateAssignment(assignmentId, {
       pilotId,
       unitId,
       rosterUnitId,
+      campaignId,
     });
   };
 
@@ -272,7 +271,7 @@ export class ForceService implements IForceService {
     assignmentId: string,
     position: ForcePosition,
   ): IForceOperationResult => {
-    const force = findAssignmentForce(assignmentId);
+    const force = findAssignmentForce(assignmentId, this.repository);
     if (!force) {
       return {
         success: false,
@@ -292,7 +291,7 @@ export class ForceService implements IForceService {
   };
 
   promoteToLead = (assignmentId: string): IForceOperationResult => {
-    const force = findAssignmentForce(assignmentId);
+    const force = findAssignmentForce(assignmentId, this.repository);
     if (!force) {
       return {
         success: false,
@@ -365,6 +364,7 @@ export class ForceService implements IForceService {
             // The clone keeps the same unit in the slot, so its roster link
             // (T1) still names the same campaign roster unit.
             rosterUnitId: sourceAssignment.rosterUnitId,
+            campaignId: sourceAssignment.campaignId,
             position: sourceAssignment.position,
             notes: sourceAssignment.notes,
           });

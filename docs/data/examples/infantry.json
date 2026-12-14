@@ -103,6 +103,21 @@
       }
     },
     "unitType": "Infantry",
+    "mountedInstallations": [
+      {
+        "id": "inf-mount-0",
+        "equipmentId": "clothing,-leather-synthetic-hide",
+        "name": "Clothing, Leather/Synthetic Hide",
+        "sourceRow": 0,
+        "location": "TROOPERS",
+        "isRearMounted": false
+      }
+    ],
+    "motiveDeclaration": "Motorized",
+    "specializationMask": 0,
+    "armorKitName": "Clothing, Leather/Synthetic Hide",
+    "customArmorDamageDivisor": 1,
+    "armorFlags": [],
     "umuMP": 0,
     "squadSize": 5,
     "numberOfSquads": 5,
@@ -119,12 +134,11 @@
     "secondaryWeapon": "InfantryStandardSRM",
     "secondaryWeaponId": "infantrystandardsrm",
     "secondaryWeaponCount": 1,
-    "armorKit": "None",
+    "armorKit": "Standard",
     "damageDivisor": 1,
     "specialization": "None",
     "hasAntiMechTraining": false,
     "isAugmented": false,
-    "augmentationType": "",
     "fieldGuns": []
   },
   "org.mekstation:example": {

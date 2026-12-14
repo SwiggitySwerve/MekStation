@@ -30,7 +30,6 @@ import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
 import {
   AerospaceCockpitType,
-  AerospaceEngineType,
   AerospaceSubType,
 } from '@/types/unit/AerospaceInterfaces';
 import {
@@ -52,6 +51,7 @@ import {
   ProtoChassis,
   ProtoWeightClass,
 } from '@/types/unit/ProtoMechInterfaces';
+import { aerospaceEngineTypeForEngine } from '@/utils/construction/aerospace/engineRating';
 import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
 
 // Helper: Create Mock Unit States
@@ -147,7 +147,9 @@ export const createMockAerospaceState = (
   motionType: AerospaceMotionType.AERODYNE,
   isOmni: false,
   engineType: EngineType.STANDARD,
-  aerospaceEngineType: AerospaceEngineType.FUSION,
+  aerospaceEngineType: aerospaceEngineTypeForEngine(
+    overrides?.engineType ?? EngineType.STANDARD,
+  ),
   engineRating: 200,
   safeThrust: 5,
   maxThrust: 8,

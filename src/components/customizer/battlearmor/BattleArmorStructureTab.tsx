@@ -6,18 +6,28 @@
  * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 5.1.2
  */
 
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 
 import { useBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { TechBase } from '@/types/enums/TechBase';
-import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
+import {
+  BAWeightClass,
+  BA_WEIGHT_CLASS_LIMITS,
+} from '@/types/unit/BattleArmorInterfaces';
 import {
   BattleArmorChassisType,
   BattleArmorWeightClass,
   ManipulatorType,
 } from '@/types/unit/PersonnelInterfaces';
+import {
+  getBattleArmorMaxTrooperMassKg,
+  validateTrooperMass,
+} from '@/utils/construction/battlearmor/mass';
+import { deriveBattleArmorSuitMassFromState } from '@/utils/construction/battlearmor/suitMass';
+import { roundWeightToNearestKg } from '@/utils/physical/weightUtils';
 
 import { customizerStyles as cs } from '../styles';
+import { BattleArmorMovementSection } from './BattleArmorStructureTab.parts';
 
 // =============================================================================
 // Constants
@@ -26,12 +36,6 @@ import { customizerStyles as cs } from '../styles';
 const CHASSIS_TYPE_OPTIONS = Object.values(BattleArmorChassisType);
 const WEIGHT_CLASS_OPTIONS = Object.values(BattleArmorWeightClass);
 const MANIPULATOR_OPTIONS = Object.values(ManipulatorType);
-const MOTION_TYPE_OPTIONS = [
-  SquadMotionType.FOOT,
-  SquadMotionType.JUMP,
-  SquadMotionType.VTOL,
-  SquadMotionType.UMU,
-];
 
 // =============================================================================
 // Types
@@ -55,11 +59,10 @@ export function BattleArmorStructureTab({
   const chassisType = useBattleArmorStore((s) => s.chassisType);
   const weightClass = useBattleArmorStore((s) => s.weightClass);
   const weightPerTrooper = useBattleArmorStore((s) => s.weightPerTrooper);
-  const motionType = useBattleArmorStore((s) => s.motionType);
-  const groundMP = useBattleArmorStore((s) => s.groundMP);
-  const jumpMP = useBattleArmorStore((s) => s.jumpMP);
+  const squadSize = useBattleArmorStore((s) => s.squadSize);
   const leftManipulator = useBattleArmorStore((s) => s.leftManipulator);
   const rightManipulator = useBattleArmorStore((s) => s.rightManipulator);
+  const suitMassState = useBattleArmorStore((s) => s);
 
   // Get actions
   const setChassis = useBattleArmorStore((s) => s.setChassis);
@@ -68,11 +71,85 @@ export function BattleArmorStructureTab({
   const setChassisType = useBattleArmorStore((s) => s.setChassisType);
   const setWeightClass = useBattleArmorStore((s) => s.setWeightClass);
   const setWeightPerTrooper = useBattleArmorStore((s) => s.setWeightPerTrooper);
-  const setMotionType = useBattleArmorStore((s) => s.setMotionType);
-  const setGroundMP = useBattleArmorStore((s) => s.setGroundMP);
-  const setJumpMP = useBattleArmorStore((s) => s.setJumpMP);
   const setLeftManipulator = useBattleArmorStore((s) => s.setLeftManipulator);
   const setRightManipulator = useBattleArmorStore((s) => s.setRightManipulator);
+
+  const maxMassKg = getBattleArmorMaxTrooperMassKg(weightClass);
+  const trooperMassValidation = validateTrooperMass(
+    weightPerTrooper,
+    weightClass,
+  );
+  const suitMassReport = deriveBattleArmorSuitMassFromState(suitMassState);
+  const [invalidMassInput, setInvalidMassInput] = useState<{
+    readonly raw: string;
+    readonly error: string;
+  } | null>(null);
+
+  useEffect(() => {
+    setInvalidMassInput(null);
+  }, [weightPerTrooper]);
+
+  const handleWeightPerTrooperChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      if (readOnly) return;
+      const raw = e.target.value;
+      if (raw.trim() === '') {
+        setInvalidMassInput({
+          raw: '',
+          error:
+            validateTrooperMass(Number.NaN, weightClass).errors[0] ??
+            'Trooper mass must be a positive finite number',
+        });
+        return;
+      }
+      const parsed = Number(raw);
+      if (
+        !Number.isFinite(parsed) ||
+        parsed <= 0 ||
+        !Number.isSafeInteger(Math.round(parsed))
+      ) {
+        setInvalidMassInput({
+          raw,
+          error:
+            validateTrooperMass(parsed, weightClass).errors[0] ??
+            'Trooper mass must be a positive finite number',
+        });
+        return;
+      }
+      setInvalidMassInput(null);
+      setWeightPerTrooper(parsed);
+    },
+    [readOnly, setWeightPerTrooper, weightClass],
+  );
+
+  const displayedMassError =
+    invalidMassInput?.error ??
+    (!trooperMassValidation.isValid
+      ? !Number.isFinite(weightPerTrooper) &&
+        !suitMassReport.available &&
+        suitMassReport.unavailableReason
+        ? `${trooperMassValidation.errors[0]} — ${suitMassReport.unavailableReason}`
+        : trooperMassValidation.errors[0]
+      : undefined);
+
+  const massInputInvalid =
+    invalidMassInput !== null || !trooperMassValidation.isValid;
+  const displayedMassValue =
+    invalidMassInput !== null
+      ? invalidMassInput.raw
+      : Number.isFinite(weightPerTrooper)
+        ? weightPerTrooper
+        : '';
+  const squadBudgetTons = Number.isFinite(maxMassKg)
+    ? roundWeightToNearestKg((maxMassKg * squadSize) / 1000)
+    : Number.NaN;
+  const squadActualTons =
+    Number.isFinite(weightPerTrooper) && weightPerTrooper > 0
+      ? suitMassReport.available &&
+        weightPerTrooper === suitMassReport.perSuitMassKg
+        ? suitMassReport.squadActualMassTons
+        : roundWeightToNearestKg((weightPerTrooper * squadSize) / 1000)
+      : Number.NaN;
 
   // Handlers
   const handleChassisChange = useCallback(
@@ -173,70 +250,57 @@ export function BattleArmorStructureTab({
             </select>
           </div>
           <div>
-            <label className={cs.text.label}>Weight/Trooper (kg)</label>
+            <label htmlFor="ba-weight-per-trooper" className={cs.text.label}>
+              Weight/Trooper (kg)
+            </label>
             <input
+              id="ba-weight-per-trooper"
               type="number"
-              value={weightPerTrooper}
-              onChange={(e) =>
-                !readOnly && setWeightPerTrooper(Number(e.target.value))
-              }
+              value={displayedMassValue}
+              onChange={handleWeightPerTrooperChange}
               disabled={readOnly}
-              min={400}
-              max={2000}
-              step={50}
+              min={1}
+              max={BA_WEIGHT_CLASS_LIMITS[BAWeightClass.ASSAULT].maxMassKg}
+              step={1}
+              aria-invalid={massInputInvalid}
               className={cs.input.full}
             />
+            {!massInputInvalid ? (
+              <p
+                data-testid="ba-trooper-mass-summary"
+                className={cs.text.secondary}
+              >
+                {weightPerTrooper} / {maxMassKg} kg max
+              </p>
+            ) : (
+              <p
+                role="alert"
+                data-testid="ba-trooper-mass-error"
+                className="mt-1 text-xs text-red-400"
+              >
+                {displayedMassError}
+              </p>
+            )}
+            <p
+              data-testid="ba-squad-mass-summary"
+              className={cs.text.secondary}
+            >
+              Squad:{' '}
+              {Number.isFinite(squadActualTons)
+                ? `${squadActualTons} t actual`
+                : 'mass unavailable'}{' '}
+              /{' '}
+              {Number.isFinite(squadBudgetTons)
+                ? `${squadBudgetTons} t class budget`
+                : 'budget unknown'}{' '}
+              · {squadSize} t transport
+            </p>
           </div>
         </div>
       </div>
 
       {/* Movement */}
-      <div className={cs.panel.main}>
-        <h3 className={cs.text.sectionTitle}>Movement</h3>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div>
-            <label className={cs.text.label}>Motion Type</label>
-            <select
-              value={motionType}
-              onChange={(e) =>
-                !readOnly && setMotionType(e.target.value as SquadMotionType)
-              }
-              disabled={readOnly}
-              className={cs.select.full}
-            >
-              {MOTION_TYPE_OPTIONS.map((type) => (
-                <option key={type} value={type}>
-                  {type}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className={cs.text.label}>Ground MP</label>
-            <input
-              type="number"
-              value={groundMP}
-              onChange={(e) => !readOnly && setGroundMP(Number(e.target.value))}
-              disabled={readOnly}
-              min={0}
-              max={5}
-              className={cs.input.full}
-            />
-          </div>
-          <div>
-            <label className={cs.text.label}>Jump MP</label>
-            <input
-              type="number"
-              value={jumpMP}
-              onChange={(e) => !readOnly && setJumpMP(Number(e.target.value))}
-              disabled={readOnly}
-              min={0}
-              max={5}
-              className={cs.input.full}
-            />
-          </div>
-        </div>
-      </div>
+      <BattleArmorMovementSection readOnly={readOnly} />
 
       {/* Manipulators */}
       <div className={cs.panel.main}>

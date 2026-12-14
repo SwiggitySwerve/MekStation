@@ -7,6 +7,7 @@ import type {
 } from '@/types/gameplay';
 import type { MovementType } from '@/types/gameplay';
 
+import type { IGroundTurnRules } from './groundTurnRules';
 import type {
   HullDownExitProjection,
   ReservedProjectionApplier,
@@ -53,6 +54,8 @@ export interface IGroundRangeHexInput {
   readonly reservedCost: number;
   readonly reservedNoun: string;
   readonly costContext: IMovementCostContext;
+  readonly turnRules?: IGroundTurnRules;
+  readonly startsAfterStanding?: boolean;
   readonly heatGenerated: number;
   readonly standUpProjection: StandUpProjection;
   readonly hullDownExitProjection: HullDownExitProjection;
@@ -155,7 +158,10 @@ function cheapestGroundPathWithTurns(
   }
   const searches = input.groundSearches?.searchesFor(input);
   const search = searches
-    ? searches.turnAwareSearch(found.kind, input.unit.facing)
+    ? searches.turnAwareSearch(found.kind, input.unit.facing, {
+        turnRules: input.turnRules,
+        startsAfterStanding: input.startsAfterStanding,
+      })
     : createTurnAwareGroundSearch(
         input,
         found.kind,
@@ -308,6 +314,8 @@ function calculateGroundProjectionTurningCost(
     path,
     fromFacing: input.unit.facing,
     toFacing: facingForPathEnd(path, input.unit.facing),
+    startsAfterStanding: input.startsAfterStanding,
+    turnRules: input.turnRules,
   });
 }
 

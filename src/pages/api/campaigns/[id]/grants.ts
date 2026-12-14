@@ -31,7 +31,7 @@
  * the token with its unlocked vault identity and this endpoint only pins
  * the public half at issue time.
  *
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-replication/spec.md
+ * @spec openspec/specs/campaign-replication/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -66,6 +66,7 @@ function statusForRefusal(reason: CampaignShareRefusalReason): number {
   if (reason === 'campaign-not-found') return 404;
   if (reason === 'not-source') return 403;
   if (reason === 'not-campaign-gm') return 403;
+  if (reason === 'solo-workspace') return 403;
   if (reason === 'campaign-unreadable') return 500;
   return 400;
 }

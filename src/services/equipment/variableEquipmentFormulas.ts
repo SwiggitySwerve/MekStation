@@ -38,12 +38,16 @@ export const VARIABLE_EQUIPMENT_FORMULAS: Readonly<
 
   /**
    * Targeting Computer (Inner Sphere)
-   * Weight: ceil(directFireWeaponTonnage / 4)
+   * MegaMek 48fcb2f64: MiscType.java:614-616,12539-12544; RoundWeight.java:59-60,119-121,186-188.
+   * Weight: RoundWeight.nextTon(directFireWeaponTonnage / 4)
    * Slots: = weight
    * Cost: weight × 10,000
    */
   'targeting-computer-is': {
-    weight: ceilDivide('directFireWeaponTonnage', 4),
+    weight: {
+      ...ceilDivide('directFireWeaponTonnage', 4),
+      nativeTonCeiling: true,
+    },
     criticalSlots: equalsWeight(),
     cost: multiply('weight', 10000),
     requiredContext: ['directFireWeaponTonnage'],
@@ -51,12 +55,16 @@ export const VARIABLE_EQUIPMENT_FORMULAS: Readonly<
 
   /**
    * Targeting Computer (Clan)
-   * Weight: ceil(directFireWeaponTonnage / 5)
+   * MegaMek 48fcb2f64: MiscType.java:614-616,12539-12544; RoundWeight.java:59-60,119-121,186-188.
+   * Weight: RoundWeight.nextTon(directFireWeaponTonnage / 5)
    * Slots: = weight
    * Cost: weight × 10,000
    */
   'targeting-computer-clan': {
-    weight: ceilDivide('directFireWeaponTonnage', 5),
+    weight: {
+      ...ceilDivide('directFireWeaponTonnage', 5),
+      nativeTonCeiling: true,
+    },
     criticalSlots: equalsWeight(),
     cost: multiply('weight', 10000),
     requiredContext: ['directFireWeaponTonnage'],

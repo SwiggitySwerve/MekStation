@@ -19,6 +19,7 @@ import {
   AbstractUnitTypeHandler,
   createFailureResult,
 } from './AbstractUnitTypeHandler';
+import { calculateLargeAerospaceHandlerBV } from './capitalShipBVAdapter';
 import {
   EXTENDED_CAPITAL_WEAPON_TERMS,
   parseCapitalArmorByArc,
@@ -32,10 +33,7 @@ import {
   createParseMessages,
   serializeConfigurationWithRulesLevel,
 } from './unitHandlerShared';
-import {
-  validateWarShip,
-  calculateWarShipBV,
-} from './WarShipUnitHandler.calculations';
+import { validateWarShip } from './WarShipUnitHandler.calculations';
 import {
   parseKFDriveType,
   parseGravityDecks,
@@ -182,7 +180,7 @@ export class WarShipUnitHandler extends AbstractUnitTypeHandler<IWarShip> {
   }
 
   protected calculateTypeSpecificBV(unit: IWarShip): number {
-    return calculateWarShipBV(unit);
+    return calculateLargeAerospaceHandlerBV(unit);
   }
 }
 

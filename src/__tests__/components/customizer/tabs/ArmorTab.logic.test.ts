@@ -139,4 +139,39 @@ describe('describeMaximizeGain', () => {
       }),
     ).toBeNull();
   });
+
+  it('ignores sub-0.01 t drift and formats 0.01 t gaps accurately', () => {
+    expect(
+      describeMaximizeGain({
+        ...atlas,
+        armorTonnage: 19.496,
+        availablePoints: 307,
+      }),
+    ).toBeNull();
+    expect(
+      describeMaximizeGain({
+        ...atlas,
+        armorTonnage: 19.49,
+        availablePoints: 306,
+      }),
+    ).toBe('+0.01 t, +1 pts');
+    expect(
+      describeArmorPoints({
+        availablePoints: 306,
+        armorTonnage: 19.496,
+        allocatedPoints: 306,
+        maxTotalArmor: 307,
+        maxUsefulTonnage: 19.5,
+      }),
+    ).toBe('306 pts from 19.5 t');
+    expect(
+      describeArmorPoints({
+        availablePoints: 306,
+        armorTonnage: 19.49,
+        allocatedPoints: 306,
+        maxTotalArmor: 307,
+        maxUsefulTonnage: 19.5,
+      }),
+    ).toBe('306 pts from 19.49 t · 1 more need +0.01 t');
+  });
 });

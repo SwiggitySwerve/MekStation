@@ -15,12 +15,17 @@ BattleMech BV owner. It does not implement CASE, heat, or BV arithmetic.
   component setting. The shared encoders also serve custom-unit serialization.
 - One shared projection input, built by the owner
   (`buildEditableMechProjectionInput`), feeds the status bar, the record sheet
-  (Preview tab, canvas, PDF, print), saved quick-game construction, and
-  serialization. All of them carry the unit's `bvContext`. Preview and print use
+  (Preview tab, canvas, PDF, print), and serialization. All of them carry the unit's `bvContext`. Preview and print use
   it deliberately: without it, 2,609 of 4,263 printed BattleMech BVs were wrong
   (the record sheet and the status bar disagreed; measurement in
   `_scratch/sm-audit-reports/parity-preview-bv/RESULT.md`). `chassisSource`
   remains only as an explicit override for a caller that has no `bvContext`.
+- The projection carries the live uniform armor budget, including zero. If
+  the budget is absent, the matching saved armor can supply it. Otherwise
+  calculate the mass from the current allocation. Patchwork always uses the
+  current allocation. The budget does not buy Battle Value for unplaced
+  points (MegaMek `48fcb2f64`, `TestEntity.java:584-616,1017-1021` and
+  MegaMekLab `62bf1936`, `BMStructureTab.java:1597-1604`).
 - The projection carries FrankenMek donor tonnage (`frankenStructure.locationTonnage`) into the BV
   input's `structure.locationTonnage`, only when the unit has that map.
 - Enforcement: `projectEditableMech` accepts only the owner's branded

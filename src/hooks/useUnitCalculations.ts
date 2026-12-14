@@ -22,9 +22,13 @@ import {
   isLegLocation,
 } from '@/types/construction/MechConfigurationSystem';
 import { getArmorCriticalSlots } from '@/utils/construction/armorCalculations';
-import { getEditorMechWeight } from '@/utils/construction/editorMechWeight';
+import { getEditorMechWeightBreakdown } from '@/utils/construction/editorMechWeight';
 import { calculateRatedWalkMP } from '@/utils/construction/engineCalculations';
 import { getGyroCriticalSlots } from '@/utils/construction/gyroCalculations';
+import {
+  measureMechInstalledMass,
+  type IMechInstalledMass,
+} from '@/utils/construction/mechEquipmentWeightTerms';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
 
 // =============================================================================
@@ -32,6 +36,8 @@ import { calculateRunMP } from '@/utils/construction/movementCalculations';
 // =============================================================================
 
 export interface UnitCalculations extends MechWeightBreakdown {
+  /** Omitted for structural previews without a complete inventory. */
+  readonly installedMass?: IMechInstalledMass;
   // Critical Slots
   engineSlots: number;
   gyroSlots: number;
@@ -84,12 +90,17 @@ export function useUnitCalculations(
     // Weight Calculations
     // =========================================================================
 
-    const { weights, heatSinkSummary, jumpJetSlots } = getEditorMechWeight(
+    const breakdown = getEditorMechWeightBreakdown(
       tonnage,
       selections,
       armorTonnage,
       configuration,
     );
+    const { weights, heatSinkSummary, jumpJetSlots } = breakdown;
+    const installedMass =
+      !selections.techBase || selections.equipment === undefined
+        ? undefined
+        : measureMechInstalledMass(breakdown, selections.equipment);
     const jumpMP = selections.jumpMP ?? 0;
     const integralHeatSinks = heatSinkSummary.integrated;
     const externalHeatSinks = heatSinkSummary.external;
@@ -161,6 +172,7 @@ export function useUnitCalculations(
 
     return {
       ...weights,
+      ...(installedMass !== undefined ? { installedMass } : {}),
 
       // Critical Slots
       engineSlots,

@@ -4,7 +4,7 @@
  * Data access layer for pilots stored in SQLite.
  * Handles CRUD operations for persistent pilots.
  *
- * @spec openspec/changes/add-pilot-system/specs/pilot-system/spec.md
+ * @spec openspec/specs/pilot-system/spec.md
  */
 
 import { v4 as uuidv4 } from 'uuid';
@@ -27,6 +27,7 @@ import { getSQLiteService } from '../persistence/SQLiteService';
 import * as careerOps from './PilotRepository.career';
 import {
   encodeDesignation,
+  readPilot,
   rowToPilot,
   type PilotRow,
 } from './PilotRepository.helpers';
@@ -248,16 +249,8 @@ export class PilotRepository implements IPilotRepository {
   /**
    * Get a pilot by ID
    */
-  getById = (id: string): IPilot | null => {
-    const db = getSQLiteService().getDatabase();
-
-    const row = db.prepare('SELECT * FROM pilots WHERE id = ?').get(id) as
-      | PilotRow
-      | undefined;
-    if (!row) return null;
-
-    return rowToPilot(row);
-  };
+  getById = (id: string): IPilot | null =>
+    readPilot(getSQLiteService().getDatabase(), id);
 
   /**
    * List all pilots

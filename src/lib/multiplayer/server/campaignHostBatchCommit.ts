@@ -161,14 +161,7 @@ export async function commitCampaignEventsInSequence(
   for (const unsequenced of events) {
     // Awaited per event so two events in one call get consecutive numbers.
     const sequence = await host.nextSequence();
-    // The spread of one unsequenced union member plus `sequence` is
-    // exactly the corresponding `ICampaignEvent` variant; TS cannot
-    // correlate the spread across the union, so the assertion makes the
-    // (sound) intent explicit at this single chokepoint.
-    const event = freezeCampaignEvent({
-      ...unsequenced,
-      sequence,
-    } as ICampaignEvent);
+    const event = sequenceCampaignEvent(unsequenced, sequence);
     await append(event);
     // Advance through the SHARED reducer - the same function the guest
     // mirror uses, so host and guest can never drift.
@@ -177,6 +170,26 @@ export async function commitCampaignEventsInSequence(
     committed.push(event);
   }
   return { kind: 'committed', events: committed };
+}
+
+/** A rules-bearing checkpoint has the revision of its own assigned event.
+ * Keep prior snapshots without rules byte-compatible.
+ * @spec openspec/specs/campaign-authority/spec.md */
+function sequenceCampaignEvent(
+  event: UnsequencedCampaignEvent,
+  sequence: number,
+): ICampaignEvent {
+  if (
+    event.type === 'CampaignSnapshotPublished' &&
+    event.payload.state.houseRules !== undefined
+  ) {
+    return freezeCampaignEvent({
+      ...event,
+      sequence,
+      payload: { ...event.payload, revision: sequence },
+    });
+  }
+  return freezeCampaignEvent({ ...event, sequence } as ICampaignEvent);
 }
 
 /**
@@ -194,10 +207,7 @@ export async function commitCampaignEventBatch(
 ): Promise<CampaignCommitOutcome> {
   const base = await host.nextSequence();
   const sequenced = events.map((unsequenced, index) =>
-    freezeCampaignEvent({
-      ...unsequenced,
-      sequence: base + index,
-    } as ICampaignEvent),
+    sequenceCampaignEvent(unsequenced, base + index),
   );
   // Scratch projection - the live state is untouched until the batch is
   // durably committed.

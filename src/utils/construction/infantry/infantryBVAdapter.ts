@@ -21,18 +21,16 @@
  */
 
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { IInfantryFieldGun } from '@/types/unit/InfantryInterfaces';
+import {
+  INFANTRY_ARMOR_FLAG_TAGS,
+  IInfantryFieldGun,
+} from '@/types/unit/InfantryInterfaces';
 import {
   InfantryMotive,
   IPlatoonComposition,
 } from '@/types/unit/InfantryInterfaces';
 import { IInfantry, InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
 
-import registryMisc from '../../../../public/data/equipment/official/miscellaneous/java-registry.json';
-import {
-  loadEquipmentCatalog,
-  loadNameMappings,
-} from '../equipmentBV/catalogLoader';
 import {
   calculateInfantryBV,
   IInfantryBVBreakdown,
@@ -41,6 +39,8 @@ import {
   InfantryWeaponRef,
 } from './infantryBV';
 import { infantryBVArmorFlags } from './infantryBVFactors';
+import { assertValidInfantryStateBVInputs } from './infantryBVInputGuard';
+import { parseInfantryMount } from './infantryMounts';
 import {
   infantryCatalogFacts,
   infantryCatalogState,
@@ -50,6 +50,10 @@ import {
   resolveInfantryWeapon,
   UnresolvedInfantryWeaponError,
 } from './infantryWeaponResolver';
+import {
+  getInfantryKitDivisor,
+  resolveInfantryArmorFlags,
+} from './nativeArmorKits';
 import { totalTroopers } from './platoonComposition';
 
 // Store-shape contract
@@ -198,7 +202,14 @@ export function computeInfantryBVFromState(
   state: InfantryStateLike,
   options: { gunnery?: number; piloting?: number } = {},
 ): IInfantryBVBreakdown {
-  const troopers = totalTroopers(state.platoonComposition);
+  const {
+    squads,
+    troopersPerSquad,
+    secondaryWeaponCount,
+    damageDivisor,
+    fieldGuns,
+  } = assertValidInfantryStateBVInputs(state);
+  const troopers = totalTroopers({ squads, troopersPerSquad });
   const sourced = state.bvOffense !== undefined;
 
   let primary: InfantryWeaponRef;
@@ -214,8 +225,7 @@ export function computeInfantryBVFromState(
     };
   }
 
-  const hasSecondary =
-    !!state.secondaryWeapon && state.secondaryWeaponCount > 0;
+  const hasSecondary = !!state.secondaryWeapon && secondaryWeaponCount > 0;
   let secondary: InfantryWeaponRef | undefined;
   if (hasSecondary && sourced && state.secondaryWeapon)
     secondary = sourceTrooperWeapon(state.secondaryWeapon);
@@ -235,7 +245,7 @@ export function computeInfantryBVFromState(
     armorFlags: state.bvArmorFlags,
     hasArmorKit: state.hasArmorKit,
     sourceOffense: state.bvOffense,
-    damageDivisor: state.damageDivisor,
+    damageDivisor,
     hasPheromoneEffuser: state.hasPheromoneEffuser,
     motive: state.infantryMotive,
     totalTroopers: troopers,
@@ -245,7 +255,7 @@ export function computeInfantryBVFromState(
     hasAntiMechTraining: state.hasAntiMechTraining,
     fieldGuns: state.bvOffense?.fieldGunEquipment
       ? infantrySourceFieldGuns(state.bvOffense.fieldGunEquipment)
-      : adaptFieldGuns(state.fieldGuns),
+      : adaptFieldGuns(fieldGuns),
     gunnery: options.gunnery,
     piloting: options.piloting,
   };
@@ -319,14 +329,19 @@ export function calculateInfantryBVFromUnit(
   // Synthesize handler-level field guns into store-shape guns with one ammo
   // bin each — the BV layer only needs equipmentId + a non-zero ammoRounds
   // flag to emit an ammo entry.
-  const fieldGuns: readonly IInfantryFieldGun[] = unit.fieldGuns.map((gun) => ({
-    weaponId: gun.equipmentId,
-    crewCount: gun.crew,
-    equipmentId: gun.equipmentId,
-    name: gun.name,
-    crew: gun.crew,
-    ammoRounds: 1,
-  }));
+  const fieldGuns: readonly IInfantryFieldGun[] =
+    unit.fieldGuns === undefined
+      ? []
+      : Array.isArray(unit.fieldGuns)
+        ? unit.fieldGuns.map((gun) => ({
+            weaponId: gun.equipmentId,
+            crewCount: gun.crew,
+            equipmentId: gun.equipmentId,
+            name: gun.name,
+            crew: gun.crew,
+            ammoRounds: 1,
+          }))
+        : (unit.fieldGuns as unknown as readonly IInfantryFieldGun[]);
 
   const state: InfantryStateLike = {
     bvArmorFlags: unit.bvArmorFlags,
@@ -356,96 +371,22 @@ export function calculateInfantryBVFromUnit(
  */
 type SourceTags = Readonly<Record<string, string | string[]>>;
 
-// Java kit names (MiscType.create*InfArmor). Python conversion keeps its own
-// offline copy of the names; both take divisors from the generated registry.
-const KIT_NAMES = new Set<string>();
-for (const alias of (
-  'Ablative, Standard|ISAblativeStandard|Ablative, Concealed|ISAblativeConcealed|Ablative/Flak, Standard|' +
-  'ISAblativeFlakStandard|CLAblativeFlakStandard|Ablative/Flak, Concealed|ISAblativeFlakConcealed|' +
-  'CLAblativeFlakConcealed|Ballistic Plate, Concealed|BallisticPlateConcealed|' +
-  'Clothing, Fatigues/Civilian/Non-Armored|Fatigues|Clothing, Leather/Synthetic Hide|ClothingLeather|' +
-  'Engineering Suit|ISEngineeringSuit|CLEngineeringSuit|Environment Suit, Light|ISEnvironmentSuitLight|' +
-  'CLEnvironmentSuitLight|Flak, Standard|ISFlakStandard|Flak, Concealed|ISFlakConcealed|Heat Suit|HeatSuit|' +
-  'MechWarrior Combat Suit|ISMechWarriorCombatSuit|MekWarrior Kit (Advanced)|MekWarriorKitAdvanced|' +
-  'MekWarrior Kit (Clan)|MekWarriorKitClan|Aerospace Fighter Pilot Kit|AerospacePilotKit|' +
-  'MechWarrior Cooling Suit|ISMechWarriorCoolingSuit|Neo-Chainmail|NeoChainmail|Parka|Snowsuit|SnowSuit|' +
-  'Spacesuit|Spacesuit, Combat|SpacesuitCombat|Capellan Confederation Armor Kit (3050)|LiaoKit|' +
-  'Draconis Combine Infantry Kit|KuritaKit|Federated Suns Infantry Kit|DavionKit|' +
-  'Free Rasalhague Republic Infantry Kit|FRRKit|Free Worlds League Infantry Kit|MarikKit|' +
-  'Lyran Commonwealth Infantry Kit|SteinerKit|Magistracy of Canopus Infantry Kit|CanopianKit|' +
-  'Taurian Concordat/Calderon Infantry Kit|TaurianKit|Generic Infantry Kit|GenericKit|' +
-  'DEST Infiltration Suit|DESTSuit|' +
-  'Sneak Suit (Camo)|ISSneakSuitCamo|Sneak Suit (IR)|ISSneakSuitIR|Sneak Suit (ECM)|ISSneakSuitECM|' +
-  'Sneak Suit (Camo/IR)|ISSneakSuitCamoIR|Sneak Suit (Camo/ECM)|ISSneakSuitCamoECM|Sneak Suit (IR/ECM)|' +
-  'ISSneakSuitIRECM|Sneak Suit (Camo/IR/ECM)|ISSneakSuitCamoIRECM'
-).split('|'))
-  KIT_NAMES.add(alias.toLowerCase());
-
-for (const alias of (
-  'Ballistic Plate, Standard|ISBallisticPlateStandard|CLBallisticPlateStandard|Environment Suit, Hostile|' +
-  'ISEnvironmentSuitHostile|CLEnvironmentSuitHostile|Environment Suit, Marine|ISEnvironmentSuitMarine|' +
-  "CLEnvironmentSuitMarine|Tanker's Smock|TankersSmock|Myomer, Suit|MyomerSuit|Myomer, Vest|MyomerVest|" +
-  'Clan Armor Kit (All)|ClanKit|ComStar Infantry Kit|CSInfKit|ComstarKit|' +
-  'Fed Suns/Fed Commonwealth Infantry Kit (3030-3066)|Fed Suns/Fed Commonweath Infantry Kit (3030-3066)|' +
-  'DavionKit3030|EarlyFedComKit|Fed Suns Infantry Kit (3067+)|DavionKit3067|LateDavionKit|' +
-  'Free Worlds League Infantry Kit (3035+)|MarikKit3035|LateMarikKit|' +
-  'Lyran Alliance/Lyran Commonwealth (3060+) Infantry Kit|SteinerKit3060|Marian Hegemony Infantry Kit|' +
-  'MarianKit|SLDF Infantry Kit|SLDFKit|Word of Blake Infantry Kit|WoBKit'
-).split('|'))
-  KIT_NAMES.add(alias.toLowerCase());
-
-for (const alias of (
-  'Clothing, Light (e.g. Summer Wear/None)|ClothingLightNone|MekWarrior Kit (Basic)|MekWarriorKitBasic|' +
-  'MechWarrior Cooling Vest (Only)|MechWarriorCoolingVest'
-).split('|'))
-  KIT_NAMES.add(alias.toLowerCase());
-
-// MiscType.java:3684-3716: deprecated for removal, so not generated.
-const DEPRECATED_KITS = new Set(
-  'vintage bulletproof vest|bulletproofvest|vintage bomb suit|bombsuit'.split(
-    '|',
-  ),
-);
-const KIT_DIVISORS_BY_NAME = new Map(
-  (
-    registryMisc.items as ReadonlyArray<{
-      name: string;
-      damageDivisor?: number;
-    }>
-  )
-    .filter((item) => item.damageDivisor !== undefined)
-    .map((item) => [item.name.toLowerCase(), item.damageDivisor as number]),
-);
-let lowerNameMappings: Map<string, string> | undefined;
-
-/** Generated damageDivisor of a Java kit name; undefined for anything else.
- * A Java alias whose name mapping keeps a legacy record reaches the generated
- * record through that record's name, which is the Java internal name.
- */
-export function getInfantryKitDivisor(name: string): number | undefined {
-  const key = name.toLowerCase();
-  if (DEPRECATED_KITS.has(key)) return 1;
-  if (!KIT_NAMES.has(key)) return undefined;
-  lowerNameMappings ??= new Map(
-    Object.entries(loadNameMappings()).map(([alias, id]) => [
-      alias.toLowerCase(),
-      id,
-    ]),
-  );
-  const mapped = loadEquipmentCatalog().get(lowerNameMappings.get(key) ?? '');
-  const divisor =
-    KIT_DIVISORS_BY_NAME.get(key) ??
-    KIT_DIVISORS_BY_NAME.get(mapped?.name.toLowerCase() ?? '');
-  if (divisor === undefined)
-    throw new Error(`No generated divisor for infantry kit ${name}`);
-  return divisor;
-}
+export { getInfantryKitDivisor } from './nativeArmorKits';
 
 function values(tags: SourceTags, key: string): string[] {
   const raw = tags[key];
   return (
     Array.isArray(raw) ? raw : raw === undefined ? [] : raw.split('\n')
   ).map((value) => value.trim());
+}
+
+// BLKInfantryFile.java:183-191,230,242-246 (48fcb2f64): legacy <armorKit>
+// is equipped before <Troopers Equipment>; the first F_ARMOR_KIT applies.
+export function resolveInfantryArmorKitNames(tags: SourceTags): string[] {
+  return [
+    ...values(tags, 'armorKit'),
+    ...values(tags, 'Troopers Equipment'),
+  ].filter((name) => getInfantryKitDivisor(name) !== undefined);
 }
 
 export function resolveInfantryProtection(tags: SourceTags): {
@@ -459,11 +400,7 @@ export function resolveInfantryProtection(tags: SourceTags): {
   const custom = Number(tags.armordivisor ?? tags.InfantryArmor ?? 1);
   if (!Number.isFinite(custom) || custom <= 0)
     throw new Error('Invalid infantry damage divisor');
-  // BLKInfantryFile equips the legacy kit before Troopers Equipment.
-  const kitNames = [
-    ...values(tags, 'armorKit'),
-    ...values(tags, 'Troopers Equipment'),
-  ].filter((name) => getInfantryKitDivisor(name) !== undefined);
+  const kitNames = resolveInfantryArmorKitNames(tags);
   const kitName = kitNames[0];
   const kit = kitName ? getInfantryKitDivisor(kitName) : undefined;
   let divisor = kit ?? custom;
@@ -472,39 +409,15 @@ export function resolveInfantryProtection(tags: SourceTags): {
     kit !== undefined ||
     custom !== 1 ||
     values(tags, 'armor_name').some(Boolean) ||
-    [
-      'encumberingarmor',
-      'spacesuit',
-      'dest',
-      'sneakcamo',
-      'sneakir',
-      'sneakecm',
-    ].some((flag) => flag in tags);
+    INFANTRY_ARMOR_FLAG_TAGS.some((flag) => flag in tags);
   if (!hasArmor && augmentations.includes('tsm_implant')) divisor = 0.5;
   if (divisor === 0.5 && augmentations.includes('dermal_camo_armor'))
     divisor = 1;
   if (augmentations.includes('dermal_armor')) divisor += 1;
   const motion = values(tags, 'motion_type')[0] ?? '';
   if (motion.startsWith('Beast:')) {
-    const mount = motion.slice(6);
-    const multiplier = mount.startsWith('Custom:')
-      ? Number(mount.slice(7).split(',')[7])
-      : mount === 'Hipposaur'
-        ? 4
-        : ['Elephant', 'Orca'].includes(mount)
-          ? 2
-          : [
-                'Donkey',
-                'Coventry Kangaroo',
-                'Horse',
-                'Camel',
-                'Branth',
-                'Odessan Raxx',
-                'Tabiranth',
-                'Tariq',
-              ].includes(mount)
-            ? 1
-            : NaN;
+    const mount = parseInfantryMount(motion);
+    const multiplier = mount?.damageDivisor ?? NaN;
     if (!Number.isFinite(multiplier) || multiplier <= 0)
       throw new Error('Invalid infantry mount divisor');
     divisor *= multiplier;
@@ -516,19 +429,7 @@ export function resolveInfantryProtection(tags: SourceTags): {
     bvArmorFlags: infantryBVArmorFlags(tags, kitName),
     hasPheromoneEffuser: augmentations.includes('gas_effuser_pheromone'),
     isArmorEncumbering: kitName
-      ? ENCUMBERING_KITS.has(kitName.toLowerCase())
+      ? resolveInfantryArmorFlags(kitName).includes('encumberingarmor')
       : 'encumberingarmor' in tags,
   };
 }
-
-// MiscType.create*InfArmor at 48fcb2f64: kit S_ENCUMBERING flag.
-const ENCUMBERING_KITS = new Set(
-  (
-    'ablative, standard|isablativestandard|ballistic plate, standard|isballisticplatestandard|clballisticplatestandard|engineering suit|' +
-    'isengineeringsuit|clengineeringsuit|environment suit, light|isenvironmentsuitlight|clenvironmentsuitlight|' +
-    'environment suit, hostile|isenvironmentsuithostile|clenvironmentsuithostile|mekwarrior kit (basic)|mekwarriorkitbasic|' +
-    'mekwarrior kit (advanced)|mekwarriorkitadvanced|myomer, suit|myomersuit|snowsuit|snowsuit|spacesuit|spacesuit, combat|' +
-    'spacesuitcombat|fed suns infantry kit (3067+)|davionkit3067|latedavionkit|free worlds league infantry kit (3035+)|marikkit3035|' +
-    'latemarikkit|vintage bomb suit|bombsuit'
-  ).split('|'),
-);

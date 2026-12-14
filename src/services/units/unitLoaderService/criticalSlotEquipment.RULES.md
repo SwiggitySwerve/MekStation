@@ -19,12 +19,34 @@ ordinary gyros retain ordinary engine/gyro occupancy.
 
 ## Mixed-tech identity
 
-`MtfFile.java:1052` builds one mount per critical token, so the token names the
-mount. A token's own Clan/IS marker comes before a neighbour's
-(`ISERMediumLaser` beside `CLERMediumLaser` stays IS). On a mixed-tech unit, a
-list entry with no free entry of its own id takes the free entries of its
-other-tech twin (`er-medium-laser` / `clan-er-medium-laser`) and that twin's
-identity, in physical entries like any other mapped mount.
+The critical cells identify the installed variant. A token's own Clan or
+Inner Sphere designation takes priority over a neighbour's. On a mixed
+design, an unqualified `SRT 6` occupies two Inner Sphere slots and `CLSRT6`
+occupies one Clan slot. The corresponding `LRT 15` and `CLLRT15` groups
+occupy three and two slots. See MegaMek `48fcb2f64`,
+`MtfFile.java:1052,1210–1212`, `ISSRT6.java:55–67`, `CLSRT6.java:62–74`,
+`ISLRT15.java:56–70` and `CLLRT15.java:55–68`.
+
+When a summary resolves to the other variant, the [MTF importer](../../conversion/MTFParser.sourceEquipment.ts)
+uses the complete native group's ID and slots only if the catalog lists
+the two IDs as alternatives for that name. It consumes the summary once.
+When placing an unassigned mixed-tech entry with no free cells of its own
+type, the loader can use its other-tech counterpart's available group and ID.
+The [editor projection](../../construction/editableMechProjection.ts) and
+[save writer](../../../utils/serialization/CustomUnitSerializer.ts) both use
+[`mountedCriticalName`](../../../utils/construction/equipmentBVCatalogData.ts)
+for shared display names. For a distinct Clan variant, qualify the name
+only with an alias that resolves to the placed ID. For example, `Clan LRT 5`
+retains its identity when the design is read again. See `CLLRT5.java:55–59`,
+`CLLightMGA.java:67–69`, `CLHeavyMG.java:58–60` and `CLStreakSRM2OS.java:62–65`.
+
+For an older save that omits the rear flag, [equipment mapping](equipmentMapping.ts)
+recovers it only from an assigned rear cell that matches the mount's type,
+category and tech base. Ammunition and zero-slot entries cannot supply it.
+An unplaced entry gets its facing during placement. Explicit flags stay
+intact. The [BV rules](../../../utils/construction/battleValueWeapons.RULES.md#marked-weapon-identity)
+describe how to handle an older false default beside a marked cell.
+Turret identity stays in the cell. See `MtfFile.java:1014–1021,1132–1134`.
 
 ## Shared source mounting facts
 

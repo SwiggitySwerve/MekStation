@@ -48,13 +48,13 @@ describe('combat vehicle suspension callers', () => {
       expect(unit.engineType).toBe(engineType);
       expect(unit.isTrailer).toBe(isTrailer);
       expect(unit.engineRating).toBe(rating);
-      // The handler cannot return a complete weight without resolved mount facts.
-      expect(() => handler.calculateWeight(unit)).toThrow(
-        /weight is incomplete/,
+      // TestTank.java:87-96,178-271 and Engine.java:396-450 (48fcb2f64).
+      // Structure and controls are 3 t. Only code 8 omits the engine.
+      const expected = engineType === 8 ? 3 : 4;
+      expect(handler.calculateWeight(unit)).toBe(expected);
+      expect(handler.calculateWeight({ ...unit, isTrailer: !isTrailer })).toBe(
+        expected,
       );
-      expect(() =>
-        handler.calculateWeight({ ...unit, isTrailer: !isTrailer }),
-      ).toThrow(/weight is incomplete/);
     },
   );
 

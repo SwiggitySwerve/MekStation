@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 
+import type { IBaseUnit } from '../src/types/unit/BaseUnitInterfaces';
 import type { IReferenceIdentity } from './unit-bv-provenance';
 
 import { BlkParserService } from '../src/services/conversion/BlkParserService';
@@ -13,6 +14,11 @@ import {
   areHandlersInitialized,
   initializeUnitTypeHandlers,
 } from '../src/services/units/handlers/initializeHandlers';
+import { measureSupportVehicle } from '../src/services/units/handlers/supportRegistryMass';
+import {
+  measureVehicleUnitWeight,
+  measureVTOLUnitWeight,
+} from '../src/services/units/handlers/vehicleUnitHandlerWeight';
 import {
   UnitLoaderService,
   type IRawSerializedUnit,
@@ -25,9 +31,24 @@ import {
 } from '../src/types/construction/mechConfigHelpers';
 import { isProtoMech } from '../src/types/unit/PersonnelInterfaces';
 import {
+  isSupportVehicle,
+  isVehicle,
+  isVTOL,
+  type ISupportVehicle,
+  type IVehicle,
+  type IVTOL,
+} from '../src/types/unit/VehicleInterfaces';
+import {
   getProtoArmorPoints,
   PROTO_CRITICAL_SLOT_COUNT,
 } from '../src/utils/construction/protomech';
+import { getProtoOverweightError } from '../src/utils/construction/protomech/validation';
+import {
+  readUnitTechnology,
+  toCompoundTechLevel,
+} from '../src/utils/construction/unitTechnology';
+import { getBlkVerifierCriticalSlots } from '../src/utils/construction/verifierSlotCapacity';
+import { constructionWeightErrors } from '../src/utils/validation/nativeConstructionMass';
 import {
   buildDeltaReport,
   FAMILIES,
@@ -47,7 +68,7 @@ import {
 } from './unit-construction-settings';
 import {
   captureConstructionWeights,
-  compareWeight,
+  compareVerifierNumber,
   type LocalWeightFact,
   WEIGHT_ABS_TOLERANCE,
   WEIGHT_REL_LIMIT,
@@ -62,7 +83,7 @@ export const QUANTITY_KEYS = [
   'criticalSlots',
 ] as const;
 export type QuantityKey = (typeof QUANTITY_KEYS)[number];
-const EXPECTED_UNIT: Record<QuantityKey, string> = {
+export const EXPECTED_UNIT: Record<QuantityKey, 't' | 'points' | 'slots'> = {
   weightExact: 't',
   weightRounded: 't',
   weightDesign: 't',
@@ -76,7 +97,9 @@ export interface ILocalQuantities {
   gaps: Partial<Record<QuantityKey, string>>;
   probes?: IProbes;
 }
-export type LocalQuantityFact = ILocalQuantities | { failure: string };
+export type LocalQuantityFact =
+  | ILocalQuantities
+  | { failure: string; probes?: IProbes };
 
 const QuantityReference = JavaReference.extend({
   construction: z
@@ -232,7 +255,7 @@ function quantityEntry(
       status: 'failed-local',
       reason: fact.failure,
     };
-  const compared = compareWeight(java.value, fact.values[key]);
+  const compared = compareVerifierNumber(java.value, fact.values[key], 'raw');
   return {
     key,
     unit,
@@ -330,7 +353,7 @@ export function buildQuantityReport(
         const same =
           typeof left === 'number' &&
           typeof right === 'number' &&
-          compareWeight(left, right).status === 'exact';
+          compareVerifierNumber(left, right).status === 'exact';
         if (!same) drift.push(`extra-quantity-mismatch: ${path} ${name}`);
       }
     }
@@ -453,7 +476,7 @@ export function buildQuantityReport(
             rounded: javaValue('weightRounded'),
             design: javaValue('weightDesign'),
           },
-          probe: local && !('failure' in local) ? local.probes : undefined,
+          probe: local?.probes,
         };
       }),
     localSettings,
@@ -469,7 +492,7 @@ export function buildQuantityReport(
       absolute: WEIGHT_ABS_TOLERANCE,
       relative: WEIGHT_REL_TOLERANCE,
       relativeLimit: WEIGHT_REL_LIMIT,
-      rule: 'exact within absolute/relative tolerance; otherwise strictly less than 1% of the Java quantity',
+      rule: 'compare raw verifier quantities using the absolute/relative tolerance, requiring exact agreement or strictly less than 1% of the reference',
     },
     settingKeys: SETTING_KEYS,
     extraInput: { rows: rawExtra.length, accepted: acceptedExtra },
@@ -487,20 +510,35 @@ export function buildQuantityReport(
 // absent with its reason, so the comparator reports it as missing-local.
 // ---------------------------------------------------------------------------
 
-const ROUNDED_GAP =
-  'no local owner of the rounded total: the validators compare the unrounded sum (WeightOverflowValidation.ts:54, AbstractUnitTypeHandler.ts:353) and ceilToHalfTon exists per component only';
-const SLOT_GAP =
-  'no local owner of the Java per-location slot table (vehicle slot use is private inside combatVehicleSlotErrors, itemSlots.ts:196-224)';
-const PERSONNEL_GAP: Record<string, string> = {
-  battlearmor:
-    'BattleArmorUnitHandler exposes no tonnage, armor points, slot count or weight total (requiresUnitTonnage is false, BattleArmorUnitHandler.ts:82)',
-  infantry:
-    'InfantryUnitHandler exposes none of the five (requiresUnitTonnage is false, InfantryUnitHandler.ts:98); Java reports armorPoints 0 and a computed weight',
-};
-const allGaps = (reason: string): ILocalQuantities => ({
-  values: {},
-  gaps: Object.fromEntries(QUANTITY_KEYS.map((key) => [key, reason])),
-});
+function massQuantities(weights: LocalWeightFact): ILocalQuantities {
+  if ('failure' in weights) throw new Error(weights.failure);
+  const values: ILocalQuantities['values'] = {};
+  const gaps: ILocalQuantities['gaps'] = {};
+  if (weights.total !== undefined) values.weightExact = weights.total;
+  else
+    gaps.weightExact =
+      weights.personnel?.gaps?.weightExact ??
+      weights.gaps?.weightTotal ??
+      weights.unavailable ??
+      (weights.unresolved?.join(', ') || 'no local weight total');
+  if (weights.roundedTotal !== undefined)
+    values.weightRounded = weights.roundedTotal;
+  else
+    gaps.weightRounded =
+      weights.personnel?.gaps?.weightRounded ??
+      gaps.weightExact ??
+      'no local rounded mass';
+  return { values, gaps };
+}
+
+function captureSlotCount(
+  facts: ILocalQuantities,
+  slots: number | undefined,
+): void {
+  if (slots === undefined)
+    facts.gaps.criticalSlots = 'missing or invalid BLK location layout';
+  else facts.values.criticalSlots = slots;
+}
 
 function captureMechQuantities(
   unit: unknown,
@@ -516,7 +554,9 @@ function captureMechQuantities(
       true,
     );
     stage = 'mtf-quantities';
+    const mass = massQuantities(weights);
     const values: ILocalQuantities['values'] = {
+      ...mass.values,
       weightDesign: state.tonnage,
       armorPoints: getTotalAllocatedArmor(
         state.armorAllocation,
@@ -528,19 +568,81 @@ function captureMechQuantities(
         0,
       ),
     };
-    const gaps: ILocalQuantities['gaps'] = { weightRounded: ROUNDED_GAP };
-    if ('failure' in weights) throw new Error(weights.failure);
-    if (weights.total !== undefined) values.weightExact = weights.total;
-    else gaps.weightExact = weights.unavailable ?? 'no local weight total';
     stage = 'mtf-overweight-probe';
     return {
       values,
-      gaps,
+      gaps: mass.gaps,
       probes: { overweightTolerance: probeMechOverweightTolerance() },
     };
   } catch (error) {
     throw new Error(`${stage}: ${String(error)}`);
   }
+}
+
+/**
+ * Ground support reweighs the installed components independently of totalWeight.
+ * Hold the reported total at capacity and vary only real fuel on a separate
+ * copy. If the dry design is already overweight, remove transport capacity
+ * and reduce cruise MP for the experiment. Keep the original measurement.
+ * MegaMek 48fcb2f64, TestSupportVehicle.java:756-775,798-804.
+ */
+function supportProbeLoad(unit: ISupportVehicle) {
+  let dry = { ...unit, totalWeight: unit.tonnage, fuelTonnage: 0 };
+  let mass = measureSupportVehicle(dry);
+  if (!mass.unresolved.length && mass.exact > unit.tonnage) {
+    dry = {
+      ...dry,
+      transporters: [],
+      movement: { ...dry.movement, cruiseMP: 0 },
+    };
+    mass = measureSupportVehicle(dry);
+  }
+  const spare = unit.tonnage - mass.exact;
+  if (mass.unresolved.length || !Number.isFinite(spare) || spare < 0)
+    throw new Error('Unable to isolate support fuel mass on this chassis');
+  return (overweight: number) => ({ ...dry, fuelTonnage: spare + overweight });
+}
+
+/**
+ * TestTank.java:322 and TestEntity.java:1083,1995-2003 at 48fcb2f64.
+ * Keep the reported mass at capacity and vary only an installed cargo bay.
+ * An already overloaded design needs a separate stripped copy to reach zero
+ * excess. Its original quantities and validity are measured before this probe.
+ */
+function combatVehicleProbeLoad(unit: IVehicle | IVTOL) {
+  function exactMass(copy: IVehicle | IVTOL): number {
+    const result = isVehicle(copy)
+      ? measureVehicleUnitWeight(copy)
+      : measureVTOLUnitWeight(copy);
+    if (!result.ok) throw new Error(result.reason);
+    const exact = result.breakdown.exact;
+    if (exact === null || !Number.isFinite(exact))
+      throw new Error('Unknown combat vehicle mass');
+    return exact;
+  }
+
+  let dry = { ...unit, totalWeight: unit.tonnage, transporters: [] };
+  let spare = unit.tonnage - exactMass(dry);
+  if (spare < 0) {
+    dry = { ...dry, equipment: [] };
+    spare = unit.tonnage - exactMass(dry);
+  }
+  if (!Number.isFinite(spare) || spare < 0)
+    throw new Error('Unable to isolate cargo mass on this chassis');
+  return (overweight: number) => ({
+    ...dry,
+    transporters: [`cargobay:${spare + overweight}:0:1`],
+  });
+}
+
+function handlerProbeLoad(sample: IBaseUnit) {
+  if (isSupportVehicle(sample)) return supportProbeLoad(sample);
+  if (isVehicle(sample) || isVTOL(sample))
+    return combatVehicleProbeLoad(sample);
+  return (overweight: number) => ({
+    ...sample,
+    totalWeight: sample.tonnage + overweight,
+  });
 }
 
 function captureBlkQuantities(
@@ -552,11 +654,51 @@ function captureBlkQuantities(
     const parsed = new BlkParserService().parse(bytes.toString('utf8'));
     if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
     const document = parsed.data.document;
-    const type = document.unitType.toLowerCase().replace(/\s/g, '');
-    const personnel = Object.keys(PERSONNEL_GAP).find((name) =>
-      type.includes(name),
-    );
-    if (personnel) return allGaps(PERSONNEL_GAP[personnel]);
+    const facts = massQuantities(weights);
+    if (
+      document.unitType === 'BattleArmor' ||
+      document.unitType === 'Infantry'
+    ) {
+      captureSlotCount(facts, getBlkVerifierCriticalSlots(document));
+      const design = 'personnel' in weights ? weights.personnel : undefined;
+      for (const key of ['weightDesign', 'armorPoints'] as const) {
+        const value = design?.[key];
+        if (value !== undefined) facts.values[key] = value;
+        else
+          facts.gaps[key] =
+            design?.gaps?.[key] ?? 'no personnel construction result';
+      }
+      // TestBattleArmor.java:1033-1063,1293-1314 at MegaMek 48fcb2f64.
+      // Vary just the complete squad's rounded total. Individual suit limits
+      // are independent strict checks and must not mask the squad boundary.
+      const { weightDesign, weightRounded, weightExact } = facts.values;
+      if (
+        document.unitType === 'BattleArmor' &&
+        !('failure' in weights) &&
+        weightDesign !== undefined &&
+        weightRounded !== undefined &&
+        weightExact !== undefined &&
+        weightDesign > 0 &&
+        [weightDesign, weightRounded, weightExact].every(Number.isFinite)
+      ) {
+        facts.probes = {
+          overweightTolerance: toleranceFromProbe(
+            (over) =>
+              constructionWeightErrors(
+                {
+                  family: 'battleArmor',
+                  weightDesign,
+                  weightRounded: weightDesign + over,
+                  weightExact,
+                  terms: weights.terms,
+                },
+                document.unitType,
+              ).length === 0,
+          ),
+        };
+      }
+      return facts;
+    }
     stage = 'blk-handler-unavailable';
     if (!areHandlersInitialized()) initializeUnitTypeHandlers();
     const handler = getUnitTypeRegistry().getHandlerForDocument(document);
@@ -569,27 +711,24 @@ function captureBlkQuantities(
       totalArmorPoints?: unknown;
     };
     stage = 'blk-quantities';
-    const values: ILocalQuantities['values'] = {};
-    const gaps: ILocalQuantities['gaps'] = {};
-    if ('failure' in weights) throw new Error(weights.failure);
-    if (weights.total !== undefined) values.weightExact = weights.total;
-    else
-      gaps.weightExact =
-        weights.unavailable ??
-        (weights.unresolved?.join(', ') || 'no local weight total');
-    if (weights.roundedTotal !== undefined)
-      values.weightRounded = weights.roundedTotal;
-    else gaps.weightRounded = ROUNDED_GAP;
+    const { values, gaps } = facts;
     if (isProtoMech(unit.data.unit)) {
-      if (gaps.weightRounded)
-        gaps.weightRounded =
-          gaps.weightExact ?? 'missing ProtoMech rounded mass';
       values.weightDesign = unit.data.unit.weightPerUnit;
       values.armorPoints = getProtoArmorPoints(unit.data.unit);
       values.criticalSlots = PROTO_CRITICAL_SLOT_COUNT;
-      return { values, gaps };
+      const design = unit.data.unit.weightPerUnit;
+      return {
+        values,
+        gaps,
+        probes: {
+          overweightTolerance: toleranceFromProbe(
+            (over) =>
+              getProtoOverweightError(design + over, design) === undefined,
+          ),
+        },
+      };
     }
-    gaps.criticalSlots = SLOT_GAP;
+    captureSlotCount(facts, getBlkVerifierCriticalSlots(document));
     if (typeof local.tonnage === 'number') values.weightDesign = local.tonnage;
     else gaps.weightDesign = 'the handler unit exposes no tonnage';
     if (typeof local.totalArmorPoints === 'number')
@@ -598,19 +737,16 @@ function captureBlkQuantities(
     stage = 'blk-overweight-probe';
     let probes: IProbes | undefined;
     try {
-      const sample = unit.data.unit;
+      const load = handlerProbeLoad(unit.data.unit);
       const validate = (overweight: number) =>
         !handler
-          .validate({
-            ...sample,
-            totalWeight: sample.tonnage + overweight,
-          } as typeof sample)
+          .validate(load(overweight))
           .errors.some((message) =>
             /^Total weight \(.*\) exceeds tonnage/.test(message),
           );
       probes = { overweightTolerance: toleranceFromProbe(validate) };
-    } catch {
-      probes = undefined;
+    } catch (error) {
+      probes = { overweightToleranceGap: String(error) };
     }
     return { values, gaps, ...(probes ? { probes } : {}) };
   } catch (error) {
@@ -628,13 +764,31 @@ export function captureConstructionQuantities(
   bytes: Buffer,
   weights?: LocalWeightFact,
 ): LocalQuantityFact {
+  const format = input.path.endsWith('.mtf')
+    ? 'mtf'
+    : input.path.endsWith('.blk')
+      ? 'blk'
+      : undefined;
+  if (!format) return { failure: 'Error: Unsupported source: ' + input.path };
+  let technology: IProbes;
+  try {
+    technology = {
+      ammoTechLevel: toCompoundTechLevel(readUnitTechnology({ format, bytes })),
+    };
+  } catch (error) {
+    technology = { ammoTechLevelGap: String(error) };
+  }
   try {
     const fact = weights ?? captureConstructionWeights(input, bytes);
-    if (input.path.endsWith('.mtf'))
-      return captureMechQuantities(input.unit, fact);
-    if (input.path.endsWith('.blk')) return captureBlkQuantities(bytes, fact);
-    throw new Error(`Unsupported source: ${input.path}`);
+    const result =
+      format === 'mtf'
+        ? captureMechQuantities(input.unit, fact)
+        : captureBlkQuantities(bytes, fact);
+    return { ...result, probes: { ...result.probes, ...technology } };
   } catch (error) {
-    return { failure: String(error) };
+    return {
+      failure: String(error),
+      ...(technology.ammoTechLevel !== undefined ? { probes: technology } : {}),
+    };
   }
 }

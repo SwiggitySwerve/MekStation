@@ -1,3 +1,4 @@
+/** @spec openspec/specs/combat-catalog-rules-parity/spec.md */
 import {
   integrated,
   type ICombatFeatureSourceReference,
@@ -33,7 +34,7 @@ const MEKSTATION_ENVIRONMENTAL_TO_HIT_SOURCE_REFS = [
     'L49-L352',
   ),
   mekstationDeviationSourceRef(
-    'MekStation runAttackPhase passes energy-weapon and missile-weapon classification into environmental to-hit modifier calculation before emitting AttackDeclared.',
+    'MekStation runAttackPhase passes the weapon into buildEnvironmentalAttackModifiers, which derives energy-weapon and missile-weapon classification for environmental to-hit modifier calculation before emitting AttackDeclared.',
     'src/simulation/runner/phases/weaponAttack.ts',
     'L1044-L1062',
   ),

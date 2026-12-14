@@ -221,6 +221,13 @@ export interface IUnitTokenBase {
   readonly lastKnownPosition?: IHexCoordinate;
   /** Current facing */
   readonly facing: Facing;
+  /**
+   * Effective torso/secondary facing when the unit has a twisted upper body
+   * (e.g. standing BattleMech torso twist). Chassis `facing` stays anchored to
+   * legs/body so renderers preserve body orientation while mount-aware arc
+   * resolution distinguishes torso/arm mounts from untwisted legs.
+   */
+  readonly secondaryFacing?: Facing;
   /** Fog display state for redacted or last-known enemy contacts. */
   readonly fogStatus?: UnitFogStatus;
   /** Sensor range in hexes; HexMapDisplay draws a ring when present. */

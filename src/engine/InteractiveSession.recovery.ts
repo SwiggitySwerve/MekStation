@@ -1,19 +1,22 @@
+/** @spec openspec/specs/game-session-management/spec.md */
+import type {
+  AssignedDesignResult,
+  AssignedDesignUnit,
+  IAssignedCatalogUnit,
+} from '@/types/campaign/AssignedDesign';
 import type { CustomCombatSnapshot } from '@/types/contracts/CustomCombatSnapshot';
 import type {
-  IGameCreatedPayload,
   IGameSession,
   IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
-import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 
+import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
 import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
 import {
   recordedCustomCombatSnapshotSchema,
   snapshotRefError,
 } from '@/types/contracts/CustomCombatSnapshot';
-import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
-import { applyTerrainOverridesToGrid } from '@/utils/gameplay/terrainState';
 
 import type {
   CustomUnitDefinitionReader,
@@ -21,8 +24,8 @@ import type {
   IAdaptUnitOptions,
 } from './types';
 
+import { adaptAssignedDesign } from './adapters/adaptAssignedDesign';
 import { adaptUnit } from './adapters/CompendiumAdapter';
-import { createGridFromHexTerrain } from './GameEngine.helpers';
 
 /**
  * Injected construction authority. Server callers pass
@@ -149,28 +152,77 @@ async function attachRecordedCustomCombatSnapshot(
   };
 }
 
-export function createRecoveredGridFromSession(
-  session: IGameSession,
-): IHexGrid {
-  const created = session.events.find(
-    (event) => event.type === GameEventType.GameCreated,
-  );
-  const initialTerrain =
-    (created?.payload as IGameCreatedPayload | undefined)?.hexTerrain ?? [];
+export { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
-  return applyTerrainOverridesToGrid(
-    createGridFromHexTerrain(session.config.mapRadius, initialTerrain),
-    session.currentState.terrainOverrides,
-  );
+/**
+ * Reads one roster unit's assigned copy. The browser default asks the
+ * server (`fetchAssignedDesign`); an offline verifier injects a reader over
+ * the campaign handle it was given.
+ */
+export type ReadAssignedCatalogDesign = (
+  campaignId: string,
+  unit: AssignedDesignUnit,
+) => AssignedDesignResult | Promise<AssignedDesignResult>;
+
+/**
+ * The browser's assigned built-ins, adapted from their copies and keyed by
+ * session slot. Every listed slot must exist once, name the slot's own
+ * catalog ref, and read back as a bound canonical copy with the recorded
+ * digest; anything else throws. Nothing here reads today's catalog.
+ */
+export async function adaptAssignedCatalogUnits(
+  session: IGameSession,
+  assignments: readonly IAssignedCatalogUnit[],
+  readAssigned: ReadAssignedCatalogDesign = fetchAssignedDesign,
+): Promise<ReadonlyMap<string, IAdaptedUnit>> {
+  const assigned = new Map<string, IAdaptedUnit>();
+  const campaignId = session.config.campaignId;
+  if (!campaignId || !Array.isArray(assignments) || assignments.length === 0)
+    throw new Error('Missing campaign identity for assigned design recovery.');
+  for (const { sessionUnitId, unit, digest } of assignments) {
+    const slot = session.units.find((entry) => entry.id === sessionUnitId);
+    if (
+      !slot ||
+      assigned.has(sessionUnitId) ||
+      slot.unitRef !== unit.unitRef ||
+      isCustomCombatUnitRef(slot.unitRef) ||
+      slot.customUnitDefinition !== undefined
+    )
+      throw new Error(`Invalid assigned design for ${sessionUnitId}.`);
+    const copy = await readAssigned(campaignId, unit);
+    if (
+      copy.kind !== 'bound' ||
+      copy.unitSource !== 'canonical' ||
+      copy.digest !== digest
+    )
+      throw new Error(
+        `Cannot verify the assigned design for ${sessionUnitId}.`,
+      );
+    const adapted = await adaptAssignedDesign(slot.unitRef, copy, {
+      side: slot.side,
+    });
+    if (!adapted)
+      throw new Error(`Cannot recover assigned design for ${sessionUnitId}.`);
+    assigned.set(sessionUnitId, { ...adapted, id: sessionUnitId });
+  }
+  return assigned;
 }
 
 export async function deriveAdaptedUnitsFromSession(
   session: IGameSession,
   readCustom?: ReadCustomCombatDefinition,
+  assignments?: readonly IAssignedCatalogUnit[],
+  readAssigned: ReadAssignedCatalogDesign = fetchAssignedDesign,
 ): Promise<IAdaptedUnit[]> {
+  const assigned =
+    assignments === undefined
+      ? new Map<string, IAdaptedUnit>()
+      : await adaptAssignedCatalogUnits(session, assignments, readAssigned);
   const adapted: IAdaptedUnit[] = [];
   for (const gameUnit of session.units) {
-    const adaptedUnit = await adaptRecoveredGameUnit(gameUnit, readCustom);
+    const adaptedUnit =
+      assigned.get(gameUnit.id) ??
+      (await adaptRecoveredGameUnit(gameUnit, readCustom));
     if (adaptedUnit === null) {
       continue;
     }

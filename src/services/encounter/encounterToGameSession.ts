@@ -21,6 +21,7 @@ import {
   type IGameConfig,
   type IGameUnit,
 } from '@/types/gameplay';
+import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
 
 /** Default pilot skills when no pilot is assigned (standard regular pilot). */
 const DEFAULT_GUNNERY = 4;
@@ -200,6 +201,7 @@ function assignmentsToGameUnits(
       pilotRef: assignment.pilotId ?? '',
       gunnery: pilot?.skills.gunnery ?? DEFAULT_GUNNERY,
       piloting: pilot?.skills.piloting ?? DEFAULT_PILOTING,
+      ...projectAssignedPilotAbilities(pilot ?? undefined),
     });
   }
 

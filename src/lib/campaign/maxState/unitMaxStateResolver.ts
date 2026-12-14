@@ -19,13 +19,22 @@
  * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 
-import type { CustomUnitDefinitionReader } from '@/engine/types';
+import type { CustomUnitDefinitionReader, IAdaptedUnit } from '@/engine/types';
+import type {
+  AssignedDesignResult,
+  AssignedDesignUnit,
+} from '@/types/campaign/AssignedDesign';
 import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 
+import { adaptAssignedDesign } from '@/engine/adapters/adaptAssignedDesign';
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
+import { refMatchesRecordedSource } from '@/lib/campaign/readiness/rosterDesignReference';
+import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
+import { customCombatVersionReader } from '@/services/units/customCombatVersionReader';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
-
-const CUSTOM_COMBAT_REF_PREFIX = 'custom-';
+import { ammoCapacityByBin } from '@/types/gameplay/AmmoTypes';
+import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
+import { logger } from '@/utils/logger';
 
 /**
  * The roster fields maxima resolution needs. Structurally satisfied by
@@ -36,23 +45,79 @@ export interface IMaxStateRosterUnit {
   readonly unitId: string;
   readonly unitRef?: string;
   readonly unitSource?: unknown;
+  readonly sourceVersion?: number;
+}
+
+type AssignedCopy = NonNullable<IUnitMaxState['assignedCopy']>;
+
+/** The identity an assigned copy is recorded under, or null when there is none. */
+export function assignedIdentity(
+  unit: IMaxStateRosterUnit,
+): Omit<AssignedCopy, 'digest'> | null {
+  const source = parseRosterUnitSource(unit.unitSource);
+  if (!unit.unitRef || source.kind === 'invalid') return null;
+  return {
+    unitRef: unit.unitRef,
+    unitSource: source.source,
+    // The server keys a canonical assignment by ref alone.
+    ...(source.source === 'custom' && unit.sourceVersion !== undefined
+      ? { sourceVersion: unit.sourceVersion }
+      : {}),
+  };
+}
+
+function matchesAssignedCopy(
+  unit: IMaxStateRosterUnit,
+  copy: AssignedCopy,
+): boolean {
+  const identity = assignedIdentity(unit);
+  return (
+    !!identity &&
+    copy.unitRef === identity.unitRef &&
+    copy.unitSource === identity.unitSource &&
+    copy.sourceVersion === identity.sourceVersion
+  );
+}
+
+/** A roster id alone cannot prove a previous writer read the right version. */
+export function matchesAssignedMaxima(
+  unit: IMaxStateRosterUnit,
+  limits: IUnitMaxState,
+): boolean {
+  if (limits.unitId !== unit.unitId) return false;
+  if (limits.assignedCopy)
+    return matchesAssignedCopy(unit, limits.assignedCopy);
+  const { unitRef, sourceVersion } = unit;
+  if (unitRef && !refMatchesRecordedSource(unitRef, unit.unitSource))
+    return false;
+  if (unit.unitSource !== 'custom' || sourceVersion === undefined)
+    return limits.designRevision === undefined;
+  return (
+    !!unitRef &&
+    isSavedDesignVersion(sourceVersion) &&
+    limits.designRevision?.unitRef === unitRef &&
+    limits.designRevision.version === sourceVersion
+  );
 }
 
 /**
- * True when the ref and the roster's recorded source agree about which
- * authority owns this unit. A canonical-source unit carrying a `custom-`
- * ref (or the reverse) is a recorded mismatch — `admitCanonicalExactReference`
- * already refuses to launch it, and resolving it by prefix alone would
- * quietly hand it the other authority's maxima.
+ * `adaptUnit` / `adaptAssignedDesign` are called without `initialDamage`,
+ * so these are the construction values, not a post-damage snapshot.
  */
-function refMatchesRecordedSource(
-  unitRef: string,
-  unitSource: unknown,
-): boolean {
-  const parsed = parseRosterUnitSource(unitSource);
-  if (parsed.kind === 'invalid') return false;
-  const isCustomRef = unitRef.startsWith(CUSTOM_COMBAT_REF_PREFIX);
-  return parsed.source === 'custom' ? isCustomRef : !isCustomRef;
+export function unitMaxStateFromAdapted(
+  unitId: string,
+  adapted: IAdaptedUnit,
+  provenance: Pick<IUnitMaxState, 'designRevision' | 'assignedCopy'> = {},
+): IUnitMaxState {
+  const maxAmmoPerBin = ammoCapacityByBin(adapted.ammoConstruction);
+  if (!maxAmmoPerBin) throw new Error('Invalid ammunition bin construction');
+  return {
+    unitId,
+    ...provenance,
+    maxArmorPerLocation: { ...adapted.armor },
+    maxStructurePerLocation: { ...adapted.structure },
+    maxAmmoPerBin,
+  };
 }
 
 /**
@@ -70,20 +135,30 @@ export async function resolveUnitMaxState(
 ): Promise<IUnitMaxState | null> {
   const unitRef = unit.unitRef;
   if (!unitRef) return null;
-  if (!refMatchesRecordedSource(unitRef, unit.unitSource)) return null;
-
   try {
-    const adapted = await adaptUnit(unitRef, {}, readCustom);
+    if (!refMatchesRecordedSource(unitRef, unit.unitSource)) return null;
+    const version = unit.sourceVersion;
+    let reader = readCustom;
+    const pinned = version !== undefined && isCustomCombatReference(unitRef);
+    if (pinned) {
+      // A latest-only reader cannot prove it supplied the assigned revision.
+      if (readCustom) return null;
+      reader = customCombatVersionReader(version);
+    }
+    const adapted = await adaptUnit(unitRef, {}, reader);
     if (!adapted) return null;
-    return {
+    return unitMaxStateFromAdapted(
+      unit.unitId,
+      adapted,
+      pinned ? { designRevision: { unitRef, version } } : {},
+    );
+  } catch (error) {
+    logger.warn('Could not resolve campaign repair limits', {
       unitId: unit.unitId,
-      // `adaptUnit` is called without `initialDamage`, so these are the
-      // construction values, not a post-damage snapshot.
-      maxArmorPerLocation: { ...adapted.armor },
-      maxStructurePerLocation: { ...adapted.structure },
-      maxAmmoPerBin: { ...adapted.ammo },
-    };
-  } catch {
+      unitRef,
+      version: unit.sourceVersion,
+      error,
+    });
     return null;
   }
 }
@@ -91,10 +166,8 @@ export async function resolveUnitMaxState(
 /**
  * Resolve maxima for every roster unit that has no entry yet.
  *
- * Returns ONLY the newly resolved entries, so callers merge rather than
- * replace — an existing entry is a pinned construction snapshot and is
- * never re-derived. Units that cannot be resolved are simply absent from
- * the result.
+ * Returns only newly resolved entries. An existing verified snapshot stays
+ * pinned. Units that cannot be resolved are absent from the result.
  */
 export async function resolveMissingUnitMaxStates(
   units: readonly IMaxStateRosterUnit[],
@@ -104,11 +177,144 @@ export async function resolveMissingUnitMaxStates(
   const resolved: Record<string, IUnitMaxState> = {};
 
   for (const unit of units) {
-    if (existing?.[unit.unitId]) continue;
+    const limits = existing?.[unit.unitId];
+    if (limits && matchesAssignedMaxima(unit, limits)) continue;
     if (resolved[unit.unitId]) continue;
     const maxState = await resolveUnitMaxState(unit, readCustom);
     if (maxState) resolved[unit.unitId] = maxState;
   }
 
   return resolved;
+}
+
+/** Reads one persisted roster unit's assigned copy (`fetchAssignedDesign`). */
+export type AssignedDesignLookup = (
+  unit: AssignedDesignUnit,
+) => Promise<AssignedDesignResult>;
+
+const KEEP = Symbol('keep');
+
+function hasRecordedSource(
+  unit: IMaxStateRosterUnit,
+): unit is IMaxStateRosterUnit & AssignedDesignUnit {
+  return parseRosterUnitSource(unit.unitSource).kind !== 'invalid';
+}
+
+async function limitsFromAssignedCopy(
+  unit: IMaxStateRosterUnit,
+  copy: Extract<AssignedDesignResult, { kind: 'bound' }>,
+): Promise<IUnitMaxState | null> {
+  const identity = assignedIdentity(unit);
+  if (!identity || copy.unitSource !== identity.unitSource) return null;
+  try {
+    const adapted = await adaptAssignedDesign(identity.unitRef, copy);
+    if (!adapted) return null;
+    return unitMaxStateFromAdapted(unit.unitId, adapted, {
+      assignedCopy: { ...identity, digest: copy.digest },
+    });
+  } catch (error) {
+    logger.warn('Could not read repair limits from the assigned design', {
+      unitId: unit.unitId,
+      unitRef: identity.unitRef,
+      error,
+    });
+    return null;
+  }
+}
+
+function sameValues(
+  a: Readonly<Record<string, number>>,
+  b: Readonly<Record<string, number>>,
+): boolean {
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => Object.hasOwn(b, key) && a[key] === b[key])
+  );
+}
+
+function sameMaxima(a: IUnitMaxState, b: IUnitMaxState): boolean {
+  return (
+    sameValues(a.maxArmorPerLocation, b.maxArmorPerLocation) &&
+    sameValues(a.maxStructurePerLocation, b.maxStructurePerLocation) &&
+    sameValues(a.maxAmmoPerBin, b.maxAmmoPerBin)
+  );
+}
+
+async function nextAssignedLimits(
+  unit: IMaxStateRosterUnit,
+  limits: IUnitMaxState | undefined,
+  lookup: AssignedDesignLookup,
+): Promise<IUnitMaxState | null | typeof KEEP> {
+  // A client can copy the digest without preserving the associated numbers.
+  let answer: AssignedDesignResult;
+  if (!unit.unitRef) {
+    // An unlinked placeholder is never assigned a copy.
+    answer = { kind: 'unbound' };
+  } else if (!hasRecordedSource(unit)) {
+    answer = { kind: 'refused', message: 'invalid recorded source' };
+  } else {
+    try {
+      answer = await lookup(unit);
+    } catch (error) {
+      answer = { kind: 'refused', message: String(error) };
+    }
+  }
+  if (answer.kind === 'unbound') {
+    if (limits?.assignedCopy) return null;
+    if (limits && matchesAssignedMaxima(unit, limits)) return KEEP;
+    return resolveUnitMaxState(unit);
+  }
+  if (answer.kind === 'bound') {
+    const next = await limitsFromAssignedCopy(unit, answer);
+    // Equal values need no write: a write on load moves the campaign head.
+    return next &&
+      limits &&
+      limits.unitId === unit.unitId &&
+      (!limits.assignedCopy ||
+        (matchesAssignedMaxima(unit, limits) &&
+          limits.assignedCopy.digest === answer.digest)) &&
+      sameMaxima(next, limits)
+      ? KEEP
+      : next;
+  }
+  logger.warn('Assigned design refused; repair limits withheld', {
+    unitId: unit.unitId,
+    unitRef: unit.unitRef,
+    message: answer.message,
+  });
+  return null;
+}
+
+/**
+ * Reconcile a persisted roster's maxima with its assigned design copies.
+ *
+ * The copy is the authority, so a deleted or edited library design and an
+ * edited or removed built-in cannot move a unit's limits. Verify stored
+ * limits on load, even when the client recorded the expected digest. Only an unbound
+ * unit uses the legacy resolution. A refused, unverifiable or failed read
+ * never falls back to the latest design: the unit has no limits.
+ *
+ * Returns only the changes: new limits, or `null` to drop an entry. An
+ * empty map means nothing changed.
+ */
+export async function reconcileAssignedUnitMaxStates(
+  units: readonly IMaxStateRosterUnit[],
+  existing: Readonly<Record<string, IUnitMaxState>> | undefined,
+  lookup: AssignedDesignLookup,
+): Promise<ReadonlyMap<string, IUnitMaxState | null>> {
+  const byId = new Map<string, IMaxStateRosterUnit>();
+  for (const unit of units)
+    if (!byId.has(unit.unitId)) byId.set(unit.unitId, unit);
+  const changes = new Map<string, IUnitMaxState | null>();
+  const answers = await Promise.all(
+    [...byId.values()].map(async (unit) => {
+      const limits = existing?.[unit.unitId];
+      const next = await nextAssignedLimits(unit, limits, lookup);
+      return [unit.unitId, next === null && !limits ? KEEP : next] as const;
+    }),
+  );
+  for (const [unitId, next] of answers)
+    if (next !== KEEP) changes.set(unitId, next);
+  return changes;
 }

@@ -7,6 +7,7 @@ import {
   type CombatLocation,
 } from '@/types/gameplay';
 import { isLegLocation } from '@/utils/gameplay/hitLocation';
+import { resolveLowProfileGlancingHit } from '@/utils/gameplay/quirkModifiers';
 
 import type { IWeapon } from '../../ai/types';
 
@@ -190,7 +191,14 @@ function resolvePartialCoverLegHit(
     attackerId: options.unitId,
     provider: options.damageableCoverProvider,
     grid: options.grid,
-    damage: options.weapon.damage,
+    d6Roller: options.d6Roller,
+    damage: resolveLowProfileGlancingHit({
+      targetQuirks: options.currentState.units[options.targetId]?.unitQuirks,
+      attackRoll: options.attackRoll,
+      toHitNumber: options.toHitNumber,
+      damage: options.weapon.damage,
+      projectileResolved: options.projectileCount !== undefined,
+    }).damage,
   });
 
   return consumeWeaponAmmo({

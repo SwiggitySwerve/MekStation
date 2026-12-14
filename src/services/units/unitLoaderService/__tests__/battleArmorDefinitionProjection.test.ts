@@ -145,7 +145,10 @@ it('projects PA(L), per-trooper armor and ordered native mounts without losing e
     movement: { groundMP: 2, jumpMP: 0, umuMP: 3 },
     armor: { type: 'FIRE_RESISTANT', perTrooper: 4 },
     armorPerTrooper: 4,
-    manipulators: { leftArm: 'Basic', rightArm: 'Salvage Arm' },
+    manipulators: {
+      leftArm: 'BABasicManipulator',
+      rightArm: 'BASalvageArm',
+    },
     hasAntiPersonnelMount: true,
     hasModularWeaponMount: true,
     equipment: [

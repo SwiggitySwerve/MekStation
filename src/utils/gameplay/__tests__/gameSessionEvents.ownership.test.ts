@@ -1,6 +1,8 @@
 import type { IGameSession } from '@/types/gameplay';
 
 import { isAllowListedTestFile } from '@/__tests__/helpers/unownedAppendGuard';
+import { HISTORICAL_RANGED_RULES } from '@/types/gameplay/HouseRules';
+import { HISTORICAL_BATTLE_SOURCE } from '@/utils/gameplay/battleOpening';
 import {
   appendEvent,
   createGameSession,
@@ -17,6 +19,7 @@ import {
 
 import { withStateOutsideEventLog } from './eventLogFault.test-helpers';
 import { makeReconnectHostEvents } from './gameSessionEvents.fixtures';
+import { historicalBattleOpening } from './historicalBattle';
 
 const HOOK = '__MEKSTATION_UNOWNED_APPEND__';
 const hooks = globalThis as Record<string, unknown>;
@@ -98,6 +101,35 @@ describe('event-log ownership (isOwnedGameSession)', () => {
       deriveState('match-1', events.slice(0, 13)),
     );
     expect(isOwnedGameSession(next)).toBe(true);
+  });
+
+  /** @spec openspec/specs/replay-library/spec.md */
+  it('retains verified historical rules across a refold but drops a JSON lookalike', () => {
+    // Producer 3 records its rules, so only a retained producer-2 opening
+    // can reach the verified historical branch.
+    const { houseRules: _rules, seed: _seed, ...config } = hydrated.config;
+    const gameId = 'historical-1';
+    const first = historicalBattleOpening(gameId, config);
+    const prior = hydrateGameSessionFromEvents(gameId, [first], {
+      continuation: true,
+      verifiedSource: HISTORICAL_BATTLE_SOURCE,
+    });
+    const copied = { ...prior, events: [...prior.events] };
+    const appended = { ...events[1], gameId, sequence: 1 };
+    const reported: boolean[] = [];
+    withReporter(
+      (_s, refoldMatches) => reported.push(refoldMatches()),
+      () => {
+        expect(appendEvent(copied, appended).currentState.rangedRules).toBe(
+          HISTORICAL_RANGED_RULES,
+        );
+        expect(
+          appendEvent(JSON.parse(JSON.stringify(prior)), appended).currentState
+            .rangedRules,
+        ).toBeUndefined();
+      },
+    );
+    expect(reported).toEqual([true, false]);
   });
 
   it('tells the collector when an unowned state still equals its fold', () => {

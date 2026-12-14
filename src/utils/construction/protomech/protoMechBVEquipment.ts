@@ -14,6 +14,7 @@ import {
   resolveEquipmentBV,
 } from '../equipmentBVResolver';
 import { isProtoEDPArmorMount } from './armorType';
+import { isProtoMagneticClampMount } from './systemEquipment';
 
 /** Retain the admitted value and original mount identity without resolution. */
 export function protoMechBVMountValue(
@@ -63,17 +64,24 @@ export function resolveProtoZeroEquipmentMountBV(
   };
 }
 
+function isProtoQuadMeleeMount(equipmentId: string): boolean {
+  const id = normalizeEquipmentId(equipmentId).replace(/[^a-z0-9]/g, '');
+  return id === 'protoquadmeleesystem' || id === 'protomechquadmeleesystem';
+}
+
 /** Native misc belongs outside the weapon/ammo-cap pool (BVCalculator:978-1042). */
 export function resolveProtoOffensiveEquipmentBV(
   equipmentId: string,
   tonnage: number,
 ): number | undefined {
-  const id = normalizeEquipmentId(equipmentId).replace(/[^a-z0-9]/g, '');
-  if (id === 'protoquadmeleesystem' || id === 'protomechquadmeleesystem') {
+  if (isProtoQuadMeleeMount(equipmentId)) {
     // MegaMek 48fcb2f6 MiscType.java:1367-1369; dynamic, not catalog BV.
     return 2.5 * Math.ceil(0.2 * tonnage);
   }
-  if (id === 'protomagneticclamp' || isProtoEDPArmorMount(equipmentId)) {
+  if (
+    isProtoMagneticClampMount(normalizeEquipmentId(equipmentId)) ||
+    isProtoEDPArmorMount(equipmentId)
+  ) {
     // Fixed values stay catalog-owned (MiscType:9401, ArmorType:1405).
     return resolveEquipmentBV(equipmentId).battleValue;
   }
@@ -133,6 +141,7 @@ function classifyEquipment(
   const id = mount.equipmentId.toLowerCase();
 
   if (id.includes('ammo')) return 'ammo';
+  if (isProtoQuadMeleeMount(mount.equipmentId)) return 'offensive';
 
   for (const hint of DEFENSIVE_EQUIPMENT_HINTS) {
     if (id.includes(hint)) return 'defensive';

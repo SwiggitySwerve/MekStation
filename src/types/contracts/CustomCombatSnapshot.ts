@@ -86,6 +86,7 @@ export const customCombatSnapshotSchema = mech
     fuel: true,
     fuelType: true,
     isTrailer: true,
+    hasNoControlSystems: true,
     clanEngine: true,
     structuralTechRating: true,
     engineTechRating: true,
@@ -110,6 +111,11 @@ export const customCombatSnapshotSchema = mech
     engine: mech.shape.engine.extend({
       type: mech.shape.engine.shape.type.exclude(['NONE', 'STEAM']),
     }),
+    // C4 inclusion ruling (MegaMek 48fcb2f64 HeatResolver.java:718-720,753+;
+    // MtfFile.java:277-282,313; Mek.java:5326-5330,6619-6625): recorded
+    // BattleMech snapshots carry riscHeatSinkOverrideKit only when true so
+    // absent/legacy records stay byte-identical without a fabricated default.
+    riscHeatSinkOverrideKit: z.literal(true).optional(),
     armor: z
       .object({
         type: z.enum(BATTLEMECH_ARMOR_TYPES),
@@ -124,8 +130,20 @@ export const customCombatSnapshotSchema = mech
   })
   .strict();
 
-// Keep the Mech object above unchanged: callers pin its exact 21-key shape.
+// Keep the Mech object above unchanged: callers pin its exact 22-key shape
+// (original 21 keys plus C4-approved optional riscHeatSinkOverrideKit).
 const native = UnitContract.options[1].def.left;
+const nativeArmor = native.shape.armor.unwrap();
+const mechPaidTonnage = mech.shape.armor.def.left.shape.paidTonnage;
+// Editor paid armor tonnage is a portable library fact, never part of strict
+// recorded combat snapshots (MegaMek 48fcb2f64 TestEntity.java:584-586,
+// TestAero.java:1108, TestSmallCraft.java:844).
+const recordedNativeArmor = nativeArmor
+  .and(z.object({ paidTonnage: z.never().optional() }))
+  .refine(
+    (armor) => !('paidTonnage' in armor),
+    'armor.paidTonnage is not part of recorded combat snapshots',
+  );
 const mp = mech.shape.movement.shape.walk;
 const nativeMovement = native.shape.movement
   .unwrap()
@@ -150,6 +168,8 @@ const nativeSnapshot = native
     // Same R2 OmniMek facts as the BattleMech snapshot above: not part of recorded vehicle or aerospace construction.
     baseChassisHeatSinks: true,
     clanName: true,
+    // BattleMech-only RISC kit (Mek.java:6619-6625): never part of recorded vehicle or aerospace snapshots.
+    riscHeatSinkOverrideKit: true,
     configuration: true,
     gyro: true,
     criticalSlots: true,
@@ -162,6 +182,7 @@ const nativeSnapshot = native
     equipment: true,
   })
   .extend({
+    armor: recordedNativeArmor,
     movement: nativeMovement,
     motionType: z.string().min(1),
     equipment: native.shape.equipment
@@ -183,21 +204,20 @@ const vehicleSnapshot = nativeSnapshot
       UnitContract.safeParse(value).success,
     'Vehicle armor.byLocation required',
   );
-const aerospaceSnapshot = nativeSnapshot
-  .extend({
-    family: z.literal('aerospace'),
-    unitType: z.enum(UNIT_DEFINITION_FAMILIES.aerospace.unitTypes),
-    subType: z.string().optional(),
-    structuralIntegrity: ARMOR_POINTS.optional(),
-    movement: nativeMovement.extend({ safeThrust: mp }),
-    fuel: native.shape.fuel.unwrap(),
-    heatSinks: native.shape.heatSinks.unwrap(),
-  })
-  .refine(
-    (value) =>
-      value.armor.byArc !== undefined && UnitContract.safeParse(value).success,
-    'Aerospace armor.byArc required',
-  );
+const aerospaceSnapshotBase = nativeSnapshot.extend({
+  family: z.literal('aerospace'),
+  unitType: z.enum(UNIT_DEFINITION_FAMILIES.aerospace.unitTypes),
+  subType: z.string().optional(),
+  structuralIntegrity: ARMOR_POINTS.optional(),
+  movement: nativeMovement.extend({ safeThrust: mp }),
+  fuel: native.shape.fuel.unwrap(),
+  heatSinks: native.shape.heatSinks.unwrap(),
+});
+const aerospaceSnapshot = aerospaceSnapshotBase.refine(
+  (value) =>
+    value.armor.byArc !== undefined && UnitContract.safeParse(value).success,
+  'Aerospace armor.byArc required',
+);
 
 const snapshotSchemas = [
   customCombatSnapshotSchema,
@@ -205,6 +225,16 @@ const snapshotSchemas = [
   aerospaceSnapshot,
 ] as const;
 export const recordedCustomCombatSnapshotSchema = z.union(snapshotSchemas);
+// Saved BattleMechs may carry boolean false for the optional RISC heat sink
+// override kit (the recorded protocol carries the key only when true) and
+// optional uniform armor.paidTonnage (projected away before recorded combat)
+// so legacy recorded bytes stay identical.
+const savedMech = customCombatSnapshotSchema.extend({
+  riscHeatSinkOverrideKit: z.boolean().optional(),
+  armor: customCombatSnapshotSchema.shape.armor
+    .extend({ paidTonnage: mechPaidTonnage })
+    .strict(),
+});
 // Saved vehicles can state the combat default explicitly. The recorded
 // protocol has no jumpMP key. Only zero is equivalent to omitting it in
 // contractVehicleToBVUnit. Refuse any value that would change movement.
@@ -213,8 +243,26 @@ const savedVehicle = vehicleSnapshot.safeExtend({
     .extend({ jumpMP: z.literal(0).optional() })
     .transform(({ jumpMP: _default, ...movement }) => movement),
 });
+// Saved uniform fighters and Small Craft may carry portable armor.paidTonnage;
+// project it away before recorded combat while keeping Fixed-Wing Support
+// (TestSupportVehicle.java:773-774,1563-1565) and patchwork out of scope.
+const savedAerospace = aerospaceSnapshotBase
+  .extend({
+    armor: nativeArmor,
+  })
+  .refine(
+    (value) =>
+      value.armor.byArc !== undefined &&
+      UnitContract.safeParse(value).success &&
+      (value.subType !== 'FixedWingSupport' || !('paidTonnage' in value.armor)),
+    'Aerospace armor.byArc required',
+  );
 const librarySchemas = snapshotSchemas.map((schema) =>
-  schema === vehicleSnapshot ? savedVehicle : schema,
+  schema === customCombatSnapshotSchema
+    ? savedMech
+    : schema === vehicleSnapshot
+      ? savedVehicle
+      : savedAerospace,
 );
 export type CustomCombatSnapshot = z.infer<
   typeof recordedCustomCombatSnapshotSchema
@@ -241,6 +289,24 @@ export function snapshotRefError(
     : 'family';
 }
 
+function stripLibrarySnapshotFields(
+  data: Record<string, unknown>,
+): Record<string, unknown> {
+  const withoutRiscFalse =
+    'riscHeatSinkOverrideKit' in data && data.riscHeatSinkOverrideKit !== true
+      ? (({ riscHeatSinkOverrideKit: _absent, ...rest }) => rest)(data)
+      : data;
+  const armor = withoutRiscFalse.armor;
+  if (typeof armor === 'object' && armor !== null && 'paidTonnage' in armor) {
+    const { paidTonnage: _paid, ...recordedArmor } = armor as Record<
+      string,
+      unknown
+    >;
+    return { ...withoutRiscFalse, armor: recordedArmor };
+  }
+  return withoutRiscFalse;
+}
+
 /** Strip unknown/library keys, then accept only the strict recorded snapshot. */
 export function projectCustomCombatSnapshot(
   payload: unknown,
@@ -255,9 +321,10 @@ export function projectCustomCombatSnapshot(
   for (const schema of librarySchemas) {
     const projected = schema.strip().safeParse(payload);
     if (!projected.success) continue;
-    const recorded = recordedCustomCombatSnapshotSchema.safeParse(
-      projected.data,
+    const candidate = stripLibrarySnapshotFields(
+      projected.data as Record<string, unknown>,
     );
+    const recorded = recordedCustomCombatSnapshotSchema.safeParse(candidate);
     if (recorded.success) return recorded.data;
   }
   return null;

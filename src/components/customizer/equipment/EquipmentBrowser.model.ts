@@ -1,11 +1,10 @@
 import type { IEquipmentItem } from '@/types/equipment';
 
 import { formatTons } from '@/utils/formatting';
+import { roundTonnage, tonnageDifference } from '@/utils/physical/tonnage';
 import { getTechBaseLabel } from '@/utils/techBase';
 
 import type { UnitStats } from '../shared/UnitInfoBanner';
-
-import { getWeightStatus } from '../shared/unitStatStatus';
 
 /** Catalog data flags for items whose size is chosen per unit, not fixed. */
 const VARIABLE_SIZE_MARKERS: readonly string[] = [
@@ -30,18 +29,16 @@ export function isVariableSizeEquipment(
   );
 }
 
-/** Free tonnage below this reads as "0.0 t free" (weights come in half tons). */
-const WEIGHT_EPSILON = 0.005;
-
 /**
- * True when the unit has no free tonnage left (or is already overweight), so
- * every weighted item would add to the overweight. The catalog then shows one
- * capacity line instead of marking each row.
+ * True when the unit has no free tonnage left at MekStation's 0.01 t precision
+ * boundary (or is already overweight), so every weighted item would add to the
+ * overweight. The catalog then shows one capacity line instead of marking each
+ * row (local contract).
  */
 export function isCatalogWeightExhausted(
   remainingWeight: number | undefined,
 ): boolean {
-  return remainingWeight !== undefined && remainingWeight <= WEIGHT_EPSILON;
+  return remainingWeight !== undefined && !(roundTonnage(remainingWeight) > 0);
 }
 
 /**
@@ -60,18 +57,18 @@ export function getCatalogWeightExcess(
     isCatalogWeightExhausted(remainingWeight)
   )
     return null;
-  return getWeightStatus(equipment.weight, remainingWeight) === 'error'
-    ? equipment.weight - remainingWeight
-    : null;
+  const excess = tonnageDifference(equipment.weight, remainingWeight);
+  return excess <= 0 ? null : excess;
 }
 
 /** Accessible description for a Tons value that exceeds the free tonnage. */
 export function describeCatalogWeightExcess(excess: number): string {
+  if (!Number.isFinite(excess)) return 'weight unavailable';
   return `exceeds free weight by ${formatTons(excess)}`;
 }
 
 /** Where the unit stands against its tonnage limit. */
-export type CatalogCapacityState = 'free' | 'full' | 'over';
+export type CatalogCapacityState = 'free' | 'full' | 'over' | 'unavailable';
 
 export interface ICatalogCapacityNotice {
   /** Free tonnage, or what to do about running out of it. */
@@ -109,10 +106,19 @@ export function getCatalogCapacityNotice(capacity: {
   /** The unit's tonnage, named in the at-limit reason. */
   tonnage?: number;
 }): ICatalogCapacityNotice {
-  const { remainingWeight, remainingSlots, tonnage } = capacity;
+  const { remainingSlots, tonnage } = capacity;
+  const remaining = roundTonnage(capacity.remainingWeight);
   const slotsText = `${remainingSlots} ${remainingSlots === 1 ? 'slot' : 'slots'} free`;
-  if (remainingWeight < -WEIGHT_EPSILON) {
-    const overText = `Over by ${formatTons(-remainingWeight)}`;
+  if (!Number.isFinite(remaining)) {
+    return {
+      weightText: 'Weight unavailable',
+      compactWeightText: 'Weight unavailable',
+      slotsText,
+      state: 'unavailable',
+    };
+  }
+  if (remaining < 0) {
+    const overText = `Over by ${formatTons(-remaining)}`;
     return {
       weightText: `${overText} \u2014 remove equipment or armor`,
       compactWeightText: overText,
@@ -120,8 +126,8 @@ export function getCatalogCapacityNotice(capacity: {
       state: 'over',
     };
   }
-  const weightText = `${formatTons(remainingWeight > WEIGHT_EPSILON ? remainingWeight : 0)} free`;
-  if (remainingWeight > WEIGHT_EPSILON)
+  const weightText = `${formatTons(remaining > 0 ? remaining : 0)} free`;
+  if (remaining > 0)
     return {
       weightText,
       compactWeightText: weightText,
@@ -135,20 +141,25 @@ export function getCatalogCapacityNotice(capacity: {
     state: 'full',
     // A status sentence, so sentence case.
     limitText: 'At tonnage limit',
-    ...(tonnage !== undefined && {
-      limitReason: `adding equipment will exceed ${formatTons(tonnage)}`,
-    }),
+    ...(tonnage !== undefined &&
+      Number.isFinite(tonnage) && {
+        limitReason: `adding equipment will exceed ${formatTons(tonnage)}`,
+      }),
   };
 }
 export function getCatalogCapacity(
   stats: Pick<
     UnitStats,
     'weightRemaining' | 'criticalSlotsTotal' | 'criticalSlotsUsed' | 'tonnage'
-  >,
+  > &
+    Partial<Pick<UnitStats, 'weightUsed'>>,
 ): { remainingWeight: number; remainingSlots: number; tonnage: number } {
   return {
     tonnage: stats.tonnage,
-    remainingWeight: stats.weightRemaining,
+    remainingWeight:
+      stats.weightUsed === undefined
+        ? roundTonnage(stats.weightRemaining)
+        : tonnageDifference(stats.tonnage, stats.weightUsed),
     remainingSlots: stats.criticalSlotsTotal - stats.criticalSlotsUsed,
   };
 }

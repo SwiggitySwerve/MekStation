@@ -1,0 +1,127 @@
+/**
+ * AI and simulation are action producers. Only resolveCampaignAction may
+ * advance the authoritative state. No persistence or outcome subscribers.
+ * @spec openspec/specs/game-engine-orchestration/spec.md
+ */
+import { chooseAIMovement } from '@/engine/aiMovementPlanning';
+import { toAIUnitState } from '@/engine/GameEngine.helpers';
+import {
+  buildEnemyAIUnits,
+  chooseInteractiveWeaponAttack,
+} from '@/engine/InteractiveSession.ai';
+import { buildInteractiveSessionUnitMaps } from '@/engine/InteractiveSession.setup';
+import { BotPlayer } from '@/simulation/ai/BotPlayer';
+import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { MAX_TURNS } from '@/simulation/runner/SimulationRunnerConstants';
+import { GamePhase, GameStatus } from '@/types/gameplay';
+import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
+import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
+import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
+
+import { deriveBattleSeed } from '../fastForward/deriveBattleSeed';
+import { campaignActivation, type CampaignAction } from './campaignAction';
+import {
+  CampaignActionRefused,
+  type ICampaignBattle,
+  resolveCampaignAction,
+} from './campaignBattle';
+
+export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
+  const { session, deployment } = battle;
+  const unitId = campaignActivation(session);
+  if (!unitId) return { kind: 'AdvancePhase' };
+  const { phase, units } = session.currentState;
+  const unit = units[unitId];
+  const pass = { kind: 'Pass', unitId } as const;
+  const side = unit.side;
+  const { seed } = session.config;
+  if (seed == null || !side) throw new Error('Missing seeded activation');
+  // Choice draws have one substream per accepted boundary. A preview or a
+  // refused proposal cannot advance either the next choice or combat dice.
+  const random = new SeededRandom(
+    deriveBattleSeed(seed, 'choice:' + battle.commands.length),
+  );
+  const botPlayer = new BotPlayer(random);
+  const grid = createRecoveredGridFromSession(session);
+  const maps = buildInteractiveSessionUnitMaps(
+    deployment.playerAdapted,
+    deployment.opponentAdapted,
+    session.units,
+  );
+  const context = { ...maps, side, getSession: () => session, grid, botPlayer };
+  const weapons = maps.weaponsByUnit.get(unitId) ?? [];
+  const gunnery = maps.gunneryByUnit.get(unitId);
+  if (gunnery === undefined) throw new Error('Missing campaign pilot');
+  if (phase === GamePhase.Movement) {
+    const raw = maps.movementByUnit.get(unitId);
+    if (!raw) throw new Error('Missing campaign movement profile');
+    const proposal = chooseAIMovement({
+      session,
+      unitId,
+      unit,
+      weapons,
+      gunnery,
+      botPlayer,
+      grid: gridWithUnitOccupants(grid, units, unit, maps.movementByUnit),
+      capability: resolveRuntimeMovementCapability(unit, raw) ?? raw,
+    });
+    if (!proposal) return pass;
+    const { to, facing, movementType } = proposal.payload;
+    return { kind: 'Move', unitId, to, facing, movementType };
+  }
+  if (phase === GamePhase.WeaponAttack) {
+    const proposal = chooseInteractiveWeaponAttack(context, unit);
+    if (!proposal) return pass;
+    const { targetId, weapons: weaponIds } = proposal.payload;
+    return {
+      kind: 'Attack',
+      attackerId: unitId,
+      targetId,
+      weaponIds: [...weaponIds],
+    };
+  }
+  if (unit.isWithdrawing) return pass;
+  const proposal = botPlayer.playPhysicalAttackPhase(
+    toAIUnitState(unit, weapons, gunnery),
+    buildEnemyAIUnits(context, side),
+  );
+  if (!proposal) return pass;
+  const { targetId, attackType } = proposal.payload;
+  return { kind: 'Physical', attackerId: unitId, targetId, attackType };
+}
+
+export function stepCampaignAutomation(
+  battle: ICampaignBattle,
+): ICampaignBattle {
+  const action = chooseCampaignAction(battle);
+  try {
+    return resolveCampaignAction(battle, action);
+  } catch (error) {
+    const unitId = campaignActivation(battle.session);
+    if (
+      !(error instanceof CampaignActionRefused) ||
+      !unitId ||
+      action.kind === 'Pass'
+    )
+      throw error;
+    // A planner may suggest an illegal shot or route. Passing is itself a
+    // validated command and is what the accepted action history will say.
+    return resolveCampaignAction(battle, { kind: 'Pass', unitId });
+  }
+}
+
+export function playCampaignBattle(battle: ICampaignBattle): ICampaignBattle {
+  // For an open-ended fight the simulation budget is a save point, never
+  // a new victory condition. A stalemate remains active and resumable.
+  const checkpoint =
+    battle.session.config.turnLimit === 0
+      ? battle.session.currentState.turn + MAX_TURNS
+      : Infinity;
+  while (
+    battle.session.currentState.status === GameStatus.Active &&
+    battle.session.currentState.turn < checkpoint
+  ) {
+    battle = stepCampaignAutomation(battle);
+  }
+  return battle;
+}

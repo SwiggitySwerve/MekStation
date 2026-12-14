@@ -1,3 +1,4 @@
+/** @spec openspec/specs/combat-catalog-rules-parity/spec.md */
 import {
   megamekSourceRef as megaMekRef,
   mekstationDeviationSourceRef as damageMekStationRef,
@@ -48,7 +49,7 @@ export const MEKSTATION_DAMAGE_RESOLUTION_SOURCE_REFS = [
   ),
   damageMekStationRef(
     'MekStation applyDamageResultToState persists armor, rear armor, structure, destroyed locations, pilot state, component damage, and destruction cause onto runner unit state.',
-    'src/simulation/runner/SimulationRunnerState.ts#L450-L537',
+    'src/simulation/runner/SimulationRunnerState.ts#L350-L462',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 
@@ -89,7 +90,7 @@ export const MEKSTATION_DESTRUCTION_CAUSE_SOURCE_REFS = [
   ),
   damageMekStationRef(
     'MekStation applyDamageResultToState preserves canonical destructionCause on IUnitGameState snapshots.',
-    'src/simulation/runner/SimulationRunnerState.ts#L500-L516',
+    'src/simulation/runner/SimulationRunnerState.ts#L425-L441',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 

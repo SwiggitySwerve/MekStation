@@ -2,7 +2,8 @@
 
 ## Purpose
 
-Defines Pilot System requirements for Pilot-Facing SPA Browsing Surface, SPA Purchase from Pilot Detail, SPA Flaw XP Grant, and Origin-Only Gating, preserving the source-of-truth scope introduced by archived change add-spa-picker-component.
+Defines pilot rules: SPA purchase, flaws, origin-only gating and removal, SPA designations, match terminal states, and vault status integrity, plus the pilot UI, generation and store contracts.
+
 ## Requirements
 ### Requirement: Pilot-Facing SPA Browsing Surface
 
@@ -30,100 +31,56 @@ catalog (pilot creation, mid-campaign XP spend, designer previews).
 
 ### Requirement: SPA Purchase from Pilot Detail
 
-The pilot system SHALL allow players to purchase SPAs from the pilot
-detail page by spending the pilot's XP.
+The pilot system SHALL let players buy SPAs on the pilot detail page by spending XP, rejecting insufficient XP ("Insufficient XP") and duplicates ("Ability already owned") without changing the pilot.
 
 #### Scenario: Sufficient XP completes purchase
 
-- **GIVEN** a pilot with 150 XP and no ability with id `weapon_specialist`
-- **WHEN** the player selects `weapon_specialist` (xpCost 100) with a
-  `weapon_type` designation of "Medium Laser" and confirms
-- **THEN** `PilotService.purchaseSPA(pilotId, "weapon_specialist",
-{ type: "weapon_type", value: "Medium Laser" })` SHALL be called
-- **AND** the pilot's XP SHALL decrease from 150 to 50
-- **AND** the pilot's `abilities` array SHALL include the new reference
+- **GIVEN** 150 XP and `weapon_specialist` (xpCost 100) designated `weapon_type` "Medium Laser"
+- **THEN** `PilotService.purchaseSPA(pilotId, "weapon_specialist", { type: "weapon_type", value: "Medium Laser" })` leaves 50 XP and adds the ability ref
 
 #### Scenario: Insufficient XP rejects purchase
 
-- **GIVEN** a pilot with 50 XP
-- **WHEN** the player attempts to purchase an SPA with xpCost 100
-- **THEN** the purchase SHALL be rejected with error message
-  "Insufficient XP"
-- **AND** the pilot record SHALL remain unchanged
+- **THEN** 50 XP against cost 100 is rejected with "Insufficient XP" and no change
 
 #### Scenario: Duplicate purchase rejected
 
-- **GIVEN** a pilot that already owns `blood_stalker`
-- **WHEN** the player attempts to purchase `blood_stalker` again
-- **THEN** the SPA picker SHALL show the entry as disabled via
-  `excludedIds`
-- **AND** even if the purchase call bypasses the UI, the service SHALL
-  reject it with error message "Ability already owned"
+- **THEN** an owned SPA (e.g. `blood_stalker`) is disabled in the picker via `excludedIds`, and a direct service call is rejected with "Ability already owned"
 
 ### Requirement: SPA Flaw XP Grant
 
-The pilot system SHALL treat entries with `isFlaw === true` as XP-granting
-during the creation flow and SHALL apply the negative `xpCost` as a credit.
+The pilot system SHALL credit the negative `xpCost` of an `isFlaw === true` entry during creation and SHALL reject flaws outside creation ("Flaws can only be taken during pilot creation").
 
 #### Scenario: Taking a flaw grants XP
 
-- **GIVEN** a pilot in the creation flow with 100 XP
-- **WHEN** the player takes a flaw with `isFlaw === true` and
-  `xpCost = -200`
-- **THEN** the pilot's XP SHALL increase from 100 to 300
-- **AND** the flaw SHALL be recorded in the pilot's `abilities` array
+- **THEN** 100 XP plus a flaw with `xpCost` −200 gives 300 XP and records the flaw in `abilities`
 
 #### Scenario: Flaws outside creation flow are rejected
 
-- **GIVEN** a pilot outside the creation flow
-- **WHEN** the player attempts to take a flaw
-- **THEN** the service SHALL reject the action with message "Flaws can
-  only be taken during pilot creation"
+- **THEN** outside creation the service rejects with "Flaws can only be taken during pilot creation"
 
 ### Requirement: Origin-Only Gating
 
-The pilot system SHALL restrict entries with `isOriginOnly === true` to
-the pilot creation flow.
+The pilot system SHALL offer `isOriginOnly === true` entries only during creation (at their listed `xpCost`, typically 0); afterwards they render disabled and `purchaseSPA` rejects with "Origin-only abilities cannot be acquired after creation".
 
 #### Scenario: Origin-only entry offered during creation
 
-- **GIVEN** a pilot in the creation flow
-- **WHEN** the player opens the SPA picker
-- **THEN** origin-only entries SHALL render enabled and purchasable at
-  their listed `xpCost` (typically 0)
+- **THEN** during creation origin-only entries are enabled and purchasable
 
 #### Scenario: Origin-only entry gated post-creation
 
-- **GIVEN** a pilot outside the creation flow
-- **WHEN** the player opens the SPA picker
-- **THEN** origin-only entries SHALL render disabled
-- **AND** if the `purchaseSPA` service method is called with an
-  origin-only id anyway, it SHALL reject with message "Origin-only
-  abilities cannot be acquired after creation"
+- **THEN** after creation they are disabled and a direct call is rejected with the message above
 
 ### Requirement: SPA Removal Allowed Only in Creation
 
-The pilot system SHALL allow SPA removal during pilot creation and SHALL
-reject removal after creation.
+The pilot system SHALL allow SPA removal with a full XP refund during creation and SHALL reject it afterwards.
 
 #### Scenario: Remove ability during creation
 
-- **GIVEN** a pilot in the creation flow that owns `iron_man` (xpCost 100)
-- **WHEN** the player removes `iron_man`
-- **THEN** `PilotService.removeSPA(pilotId, "iron_man")` SHALL be called
-- **AND** the pilot's XP SHALL increase by 100 (refund)
-- **AND** the ability SHALL be removed from the pilot's `abilities`
-  array
+- **THEN** `PilotService.removeSPA(pilotId, "iron_man")` refunds 100 XP and removes the ability
 
 #### Scenario: Remove ability after creation is rejected
 
-- **GIVEN** a pilot outside the creation flow that owns `iron_man`
-- **WHEN** the player attempts to remove `iron_man`
-- **THEN** the Remove affordance SHALL render disabled
-- **AND** a tooltip SHALL explain "Abilities cannot be removed after
-  creation"
-- **AND** if the service is called anyway, it SHALL reject with message
-  "Abilities are permanent after creation"
+- **THEN** Remove is disabled with tooltip "Abilities cannot be removed after creation", and a direct call is rejected with "Abilities are permanent after creation"
 
 ### Requirement: Abilities Section on Pilot Detail Page
 
@@ -150,127 +107,71 @@ add-ability affordance as a cohesive section.
 
 ### Requirement: SPA Designation Data Shape
 
-The pilot system SHALL define a single `ISPADesignation` discriminated
-union that captures every designation supported by the SPA catalog.
+The pilot system SHALL define one `ISPADesignation` discriminated union with a variant for every catalog `designationType`: weapon_type, weapon_category, target, range_bracket, skill, terrain. No catalog entry SHALL use a type outside the union.
 
 #### Scenario: Weapon-type designation
 
-- **GIVEN** an SPA with `designationType === "weapon_type"`
-- **WHEN** a designation is constructed for it
-- **THEN** the designation SHALL be `{ type: "weapon_type", value:
-string }` where `value` is a weapon type id from the weapon catalog
+- **THEN** `{ type: "weapon_type", value: string }` with a weapon-catalog type id
 
 #### Scenario: Target designation
 
-- **GIVEN** an SPA with `designationType === "target"`
-- **WHEN** a designation is constructed for it
-- **THEN** the designation SHALL be `{ type: "target", value: string }`
-  where `value` is a unit id
+- **THEN** `{ type: "target", value: string }` with a unit id
 
 #### Scenario: Range-bracket designation
 
-- **GIVEN** an SPA with `designationType === "range_bracket"`
-- **WHEN** a designation is constructed for it
-- **THEN** the designation SHALL be `{ type: "range_bracket", value:
-"short" | "medium" | "long" }`
+- **THEN** `{ type: "range_bracket", value: "short" | "medium" | "long" }`
 
 #### Scenario: Union covers every catalog designation type
 
-- **GIVEN** the canonical SPA catalog lists the following
-  `designationType` values: weapon_type, weapon_category, target,
-  range_bracket, skill, terrain
-- **WHEN** `ISPADesignation` is defined
-- **THEN** the union SHALL include a variant for every one of those
-  types
-- **AND** no catalog entry SHALL reference a type absent from the union
+- **THEN** every listed `designationType` has a variant
 
 ### Requirement: Designation Persistence on Pilot Record
 
-The pilot system SHALL persist each ability's designation alongside the
-ability id on the pilot record.
+The pilot system SHALL store each ability's designation on its `IPilotAbilityRef`. Purchases of designating SPAs without a designation SHALL fail ("Designation required for <SPA name>") and wrong-typed designations SHALL fail ("Designation type mismatch"), leaving the pilot unchanged.
 
 #### Scenario: Ability ref carries designation
 
-- **GIVEN** a pilot purchases `weapon_specialist` with designation
-  `{ type: "weapon_type", value: "medium_laser" }`
-- **WHEN** the purchase completes
-- **THEN** the pilot's `abilities` array SHALL contain an
-  `IPilotAbilityRef` whose `abilityId === "weapon_specialist"` and
-  whose `designation === { type: "weapon_type", value: "medium_laser"
-}`
+- **THEN** buying `weapon_specialist` with `{ type: "weapon_type", value: "medium_laser" }` stores that designation on the ref
 
 #### Scenario: Absent designation permitted for non-designating SPAs
 
-- **GIVEN** a pilot purchases `iron_man` (no designation required)
-- **WHEN** the purchase completes
-- **THEN** the stored ability ref SHALL have `designation === undefined`
+- **THEN** `iron_man` is stored with `designation` undefined
 
 #### Scenario: Designation required when catalog says so
 
-- **GIVEN** a pilot attempts to purchase
-  `weapon_specialist` without supplying a designation
-- **WHEN** `PilotService.purchaseSPA` is called
-- **THEN** the service SHALL reject with error "Designation required
-  for Weapon Specialist"
-- **AND** the pilot record SHALL remain unchanged
+- **THEN** `weapon_specialist` without a designation is rejected with "Designation required for Weapon Specialist"
 
 #### Scenario: Designation type must match SPA
 
-- **GIVEN** a pilot attempts to purchase `weapon_specialist` with a
-  designation of type `range_bracket`
-- **WHEN** `PilotService.purchaseSPA` is called
-- **THEN** the service SHALL reject with error "Designation type
-  mismatch"
+- **THEN** `weapon_specialist` with a `range_bracket` designation is rejected with "Designation type mismatch"
 
 ### Requirement: Designation Retrieval Helper
 
-The pilot system SHALL expose a pure `getPilotDesignation(pilot,
-spaId)` helper that the combat layer uses to resolve designations.
+The pilot system SHALL expose a pure `getPilotDesignation(pilot, spaId)` for the combat layer. It SHALL resolve legacy ids through `SPA_LEGACY_ALIASES` first, and return `undefined` when the SPA is not owned or has no designation.
 
 #### Scenario: Helper returns stored designation
 
-- **GIVEN** a pilot that owns `range_master` with designation
-  `{ type: "range_bracket", value: "medium" }`
-- **WHEN** `getPilotDesignation(pilot, "range_master")` is called
-- **THEN** it SHALL return `{ type: "range_bracket", value: "medium" }`
+- **THEN** an owned `range_master` returns `{ type: "range_bracket", value: "medium" }`
 
 #### Scenario: Helper resolves legacy alias ids
 
-- **GIVEN** a pilot that owns `range_master` and the caller passes the
-  legacy alias id registered in `SPA_LEGACY_ALIASES`
-- **WHEN** `getPilotDesignation(pilot, legacyId)` is called
-- **THEN** the helper SHALL resolve the legacy id to the canonical id
-  first, then return the stored designation
+- **THEN** a legacy alias id resolves to the canonical id before lookup
 
 #### Scenario: Helper returns undefined when SPA not owned
 
-- **GIVEN** a pilot that does not own the requested SPA
-- **WHEN** `getPilotDesignation(pilot, spaId)` is called
-- **THEN** the helper SHALL return `undefined`
+- **THEN** an unowned SPA returns `undefined`
 
 #### Scenario: Helper returns undefined when designation absent
 
-- **GIVEN** a pilot that owns the SPA but whose stored ref has
-  `designation === undefined`
-- **WHEN** `getPilotDesignation(pilot, spaId)` is called
-- **THEN** the helper SHALL return `undefined`
+- **THEN** an owned SPA with no designation returns `undefined`
 
 ### Requirement: Backward Compatibility for Stored Pilots
 
-The pilot system SHALL treat existing stored pilots (written before this
-change) as valid, with missing designations interpreted as "not yet
-designated".
+The pilot system SHALL load stored pilots whose ability refs lack `designation`, treating them as not yet designated.
 
 #### Scenario: Legacy pilot loads without error
 
-- **GIVEN** a stored pilot JSON predating this change, where every
-  `IPilotAbilityRef` has no `designation` field
-- **WHEN** the pilot is loaded from persistence
-- **THEN** the load SHALL succeed
-- **AND** `getPilotDesignation(pilot, spaId)` SHALL return `undefined`
-  for each of those abilities
-- **AND** the combat layer SHALL fall back to its existing placeholder
-  behaviour for designation-dependent SPAs until a designation is set
+- **THEN** the load succeeds, `getPilotDesignation` returns `undefined`, and designation-dependent SPAs use the combat layer's placeholder behaviour until designated
 
 ### Requirement: Special Abilities Section on Pilot Detail Sheet
 
@@ -394,114 +295,77 @@ The CLI SHALL accept `--pilot-skill-band <name>` as a shortcut that resolves to 
 
 ### Requirement: Pilot Match Terminal State Closed Enum
 
-When a match ends, every pilot SHALL have a `matchTerminalState` field on their per-match summary record. The field SHALL be a closed snake_case enum with exactly five values: `'unhurt' | 'wounded' | 'unconscious' | 'kia' | 'ejected'`. This is a per-match outcome distinct from the campaign-level `PilotStatus` at `src/types/pilot/PilotInterfaces.ts:30` (which derives from the match-terminal state plus campaign rules).
+At match end every pilot's per-match summary SHALL have exactly one `matchTerminalState` from `'unhurt' | 'wounded' | 'unconscious' | 'kia' | 'ejected'`, distinct from campaign `PilotStatus` (`src/types/pilot/PilotInterfaces.ts`), which derives from it plus campaign rules:
 
-The match-terminal state taxonomy:
-- **`unhurt`** — pilot took zero wounds during the match
-- **`wounded`** — pilot took 1-5 wounds, did NOT fail consciousness, did NOT eject
-- **`unconscious`** — pilot failed a consciousness roll AND did not subsequently regain consciousness before match end
-- **`kia`** — pilot reached 6 wounds OR was killed by head-destruction event
-- **`ejected`** — pilot voluntarily ejected from the mech and (regardless of mech fate) survived the ejection sequence
+- `unhurt` — zero wounds.
+- `wounded` — 1-5 wounds, no failed consciousness, no ejection.
+- `unconscious` — failed a consciousness roll and did not recover before match end.
+- `kia` — 6 wounds or head destroyed.
+- `ejected` — voluntarily ejected and survived, whatever the mech's fate.
 
 #### Scenario: Match ends with no pilot wounds → unhurt
 
-- **GIVEN** a pilot with 0 wounds at match end
-- **WHEN** the per-match summary is recorded
-- **THEN** the pilot's `matchTerminalState` MUST be `'unhurt'`
+- **THEN** 0 wounds MUST be `'unhurt'`
 
 #### Scenario: Match ends with 3 wounds → wounded
 
-- **GIVEN** a pilot with 3 wounds at match end
-- **AND** all consciousness rolls passed
-- **AND** no ejection event
-- **WHEN** the per-match summary is recorded
-- **THEN** the pilot's `matchTerminalState` MUST be `'wounded'`
+- **THEN** 3 wounds, all consciousness rolls passed, no ejection MUST be `'wounded'`
 
 #### Scenario: Pilot reaches 6 wounds → kia
 
-- **GIVEN** a pilot taking head damage that reaches 6 cumulative wounds
-- **WHEN** the per-match summary is recorded
-- **THEN** the pilot's `matchTerminalState` MUST be `'kia'`
-- **AND** the corresponding `UnitDestroyed.cause` MUST be `'pilot_death'` per the closed set in `damage-system`
+- **THEN** 6 wounds MUST be `'kia'` with `UnitDestroyed.cause` `'pilot_death'` (damage-system closed set)
 
 #### Scenario: Head location destroyed → kia regardless of wound count
 
-- **GIVEN** a pilot in a unit whose HEAD location is destroyed (armor + structure both zeroed)
-- **WHEN** the per-match summary is recorded
-- **THEN** the pilot's `matchTerminalState` MUST be `'kia'`
-- **AND** the corresponding `UnitDestroyed.cause` MUST be `'head_destroyed'`
+- **THEN** a destroyed HEAD (armor and structure zero) MUST be `'kia'` with cause `'head_destroyed'`
 
 #### Scenario: Failed consciousness roll without recovery → unconscious
 
-- **GIVEN** a pilot fails a consciousness roll mid-match
-- **AND** the pilot does NOT regain consciousness before match end
-- **AND** the pilot does not reach 6 wounds
-- **WHEN** the per-match summary is recorded
-- **THEN** the pilot's `matchTerminalState` MUST be `'unconscious'`
+- **THEN** a failed, unrecovered consciousness roll under 6 wounds MUST be `'unconscious'`
 
 #### Scenario: Voluntary ejection → ejected
 
-- **GIVEN** a pilot voluntarily ejects from the mech mid-match
-- **AND** the ejection sequence resolves with the pilot alive
-- **WHEN** the per-match summary is recorded
-- **THEN** the pilot's `matchTerminalState` MUST be `'ejected'`
-- **AND** the pilot's wound count carries over per ejection rules
+- **THEN** a surviving voluntary ejection MUST be `'ejected'`, carrying wounds over per ejection rules
 
 #### Scenario: matchTerminalState is mutually exclusive
 
-- **GIVEN** a single pilot's match summary record
-- **WHEN** the engine determines the match-terminal state
-- **THEN** exactly ONE of the 5 enum values MUST be assigned
-- **AND** the values MUST NOT be combined (no `'wounded_and_unconscious'`)
+- **THEN** exactly one value is assigned; values are never combined
 
 ### Requirement: Pilot State Transitions Are Monotonic Within a Match
 
-Within a single match, a pilot's match-terminal state SHALL transition only in the canonical direction `unhurt → wounded → unconscious → kia` (or laterally to `ejected` from any non-kia state). Once a pilot reaches `kia`, no further transitions occur. Once a pilot reaches `ejected`, no further wound damage applies.
+Within a match a pilot's state SHALL only move `unhurt → wounded → unconscious → kia`, or to `ejected` from any non-kia state. `kia` is final; after `ejected` no further wound damage applies.
 
 #### Scenario: Wounded pilot taking more damage stays wounded until KIA threshold
 
-- **GIVEN** a pilot at 3 wounds (currently `'wounded'`)
-- **WHEN** the pilot takes 1 more wound (now 4)
-- **THEN** the running terminal state MUST remain `'wounded'` until the consciousness roll either succeeds (stays `'wounded'`) or fails (transitions to `'unconscious'`)
-- **AND** the state MUST NOT regress to `'unhurt'` even if the wound counter were somehow decremented
+- **THEN** going from 3 to 4 wounds stays `'wounded'` unless the consciousness roll fails (`'unconscious'`), and never regresses to `'unhurt'`
 
 #### Scenario: Ejected pilot's mech destruction does not change pilot terminal state
 
-- **GIVEN** a pilot has ejected (`matchTerminalState: 'ejected'`)
-- **WHEN** the abandoned mech is subsequently destroyed
-- **THEN** the pilot's `matchTerminalState` MUST remain `'ejected'`
-- **AND** the pilot's wound count MUST NOT increase from the mech destruction
+- **THEN** destroying the abandoned mech leaves the pilot `'ejected'` with no added wounds
 
 ### Requirement: Vault Pilot Status Validation
 
-Normal vault pilot updates SHALL accept supplied status only when it exactly matches `PilotStatus`. Invalid supplied status SHALL return HTTP 400 without changing any pilot field. Omitted status SHALL preserve the stored status. The public repository update boundary SHALL also reject invalid supplied status.
+Vault pilot updates SHALL accept a supplied status only if it exactly matches `PilotStatus`; an invalid supplied status SHALL return HTTP 400 with no field changed, at both the API and the repository boundary. Omitted status SHALL keep the stored status.
 
 #### Scenario: Invalid status leaves a mixed update untouched
-- **GIVEN** an existing vault pilot
-- **WHEN** PUT supplies a new name and an invalid, null, or non-string status
-- **THEN** the response is 400 with one short sentence-case error
-- **AND** every persisted field remains unchanged
+
+- **THEN** a PUT with a new name plus an invalid, null, or non-string status returns 400 with one short sentence-case error and changes nothing
 
 #### Scenario: Exact enum and omitted status
-- **GIVEN** an existing non-KIA pilot
-- **WHEN** an update supplies any exact `PilotStatus` value or omits status
-- **THEN** the status is accepted or preserved respectively
-- **AND** campaign-only spellings are rejected
+
+- **THEN** an exact `PilotStatus` value is accepted, omission preserves status, and campaign-only spellings are rejected
 
 ### Requirement: Normal Vault KIA Terminality
 
-Normal vault persistence updates SHALL refuse KIA to non-KIA transitions with HTTP 400 without mutation. They SHALL allow KIA to KIA and status-omitting updates. Existing healing behavior SHALL remain unchanged. An explicit GM revive operation is outside this requirement.
+Normal vault updates SHALL refuse KIA → non-KIA with HTTP 400 and no mutation, while allowing KIA → KIA and status-omitting updates. Healing behaviour is unchanged; explicit GM revive is out of scope.
 
 #### Scenario: Normal PUT cannot revive a pilot
-- **GIVEN** a vault pilot whose status is KIA
-- **WHEN** PUT supplies any other valid pilot status together with other changes
-- **THEN** the response is 400
-- **AND** no field changes
+
+- **THEN** a KIA pilot PUT with another status plus other changes returns 400 and changes nothing
 
 #### Scenario: Idempotent and unrelated edits remain possible
-- **GIVEN** a KIA vault pilot
-- **WHEN** an update retains KIA or omits status
-- **THEN** the update can succeed without reviving the pilot
+
+- **THEN** updates that keep KIA or omit status can succeed
 
 ### Requirement: Pilot Mutation Refresh Outcome
 
@@ -605,4 +469,3 @@ Random pilot creation SHALL accept optional reviewed skills and persist those ex
 - **GIVEN** supplied skills have an invalid shape or values outside the pilot skill contract
 - **WHEN** random creation is requested
 - **THEN** the request SHALL fail before persistence
-

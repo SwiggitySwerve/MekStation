@@ -9,9 +9,12 @@ import {
   FiringArc,
   GameEventType,
   GamePhase,
+  type IGameEvent,
   IGameSession,
   IUnitGameState,
 } from '@/types/gameplay';
+
+import type { ICreateUnitDestroyedEventInput } from './gameEvents/status';
 
 import { type CriticalHitEvent } from './criticalHitResolution';
 import { type IUnitDamageState } from './damage';
@@ -202,7 +205,7 @@ export function emitCriticalEvents(
 // Checks the event log, not currentState.destroyed: a fatal PilotHit marks the
 // unit destroyed before its UnitDestroyed event is appended.
 export function hasUnitDestroyedEvent(
-  session: IGameSession,
+  session: Pick<IGameSession, 'events'>,
   unitId: string,
 ): boolean {
   return session.events.some(
@@ -217,6 +220,15 @@ export function hasUnitDestroyedEvent(
  * damage, but a unit is destroyed, and credited as a kill, exactly once.
  * @spec openspec/specs/combat-analytics/spec.md (Kill Credit Tracking)
  */
+export function buildUnitDestroyedEventOnce(
+  history: readonly IGameEvent[],
+  input: ICreateUnitDestroyedEventInput,
+): IGameEvent | undefined {
+  return hasUnitDestroyedEvent({ events: history }, input.unitId)
+    ? undefined
+    : createUnitDestroyedEvent(input);
+}
+
 export function appendUnitDestroyedEvent(
   session: IGameSession,
   input: {
@@ -226,18 +238,12 @@ export function appendUnitDestroyedEvent(
     readonly cause: IUnitDestroyedPayload['cause'];
   },
 ): IGameSession {
-  if (hasUnitDestroyedEvent(session, input.unitId)) return session;
-  return appendEvent(
-    session,
-    createUnitDestroyedEvent(
-      session.id,
-      session.events.length,
-      input.turn,
-      input.phase,
-      input.unitId,
-      input.cause,
-    ),
-  );
+  const event = buildUnitDestroyedEventOnce(session.events, {
+    gameId: session.id,
+    sequence: session.events.length,
+    ...input,
+  });
+  return event ? appendEvent(session, event) : session;
 }
 
 const DEFAULT_REAR_ARMOR: Record<

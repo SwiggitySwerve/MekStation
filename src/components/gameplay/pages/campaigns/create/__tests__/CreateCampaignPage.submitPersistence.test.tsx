@@ -91,6 +91,7 @@ describe('CreateCampaignPage submit persistence', () => {
           tonnage: 70,
           unitRef: savedId,
           unitSource: 'custom' as const,
+          sourceVersion: 1,
         },
       ],
       setIsSubmitting: jest.fn(),

@@ -35,6 +35,7 @@
  * fix takes effect.
  *
  * @module lib/campaign/fastForward/fastForwardCombatRunner
+ * @spec openspec/specs/campaign-fast-forward-api/spec.md
  */
 
 import fs from 'node:fs';
@@ -74,6 +75,7 @@ import { resolveCampaignSeed } from '@/lib/campaign/utils/campaignRng';
 import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
+import { encounterPath } from '@/services/encounter/encounterApiPath';
 import {
   completeEncounterSession,
   linkEncounterSession,
@@ -92,6 +94,8 @@ import type { FastForwardBridgedScenarioHandoff } from './fastForwardCampaign';
 
 import { assertSessionInflictedDamage } from './assertSessionInflictedDamage';
 import { deriveBattleSeed } from './deriveBattleSeed';
+import { readFastForwardBattleRules } from './fastForwardBattleRules';
+import { prepareFastForwardDesigns } from './fastForwardDesigns';
 import { createInProcessApiFetch } from './inProcessApiRouter';
 
 type FetchImpl = typeof fetch;
@@ -159,9 +163,7 @@ async function readEncounter(
   fetchImpl: FetchImpl,
   encounterId: string,
 ): Promise<IEncounter> {
-  const response = await fetchImpl(
-    `/api/encounters/${encodeURIComponent(encounterId)}`,
-  );
+  const response = await fetchImpl(encounterPath(encounterId));
   const payload = await readJson<EncounterApiGetResponse>(
     response,
     `GET /api/encounters/${encounterId}`,
@@ -371,16 +373,27 @@ export async function runFastForwardBattle(
         ?.message ?? 'Unit cannot deploy.',
     );
   const rosterUnits = readiness.map((unit) => unit.unit);
-  const catalog =
-    options.catalog ?? snapshotFromNodeCatalogIndex(loadBundledCanonicalIndex);
+  const {
+    catalog,
+    assignedDesigns,
+    campaignDefinitionReader,
+    readCampaignDesign,
+  } = prepareFastForwardDesigns(
+    campaign.id,
+    rosterUnits,
+    options.catalog ?? snapshotFromNodeCatalogIndex(loadBundledCanonicalIndex),
+    options.catalog === undefined,
+  );
   const launchGate = admitCampaignLaunch({
-    snapshot: { campaignId: campaign.id, catalog },
+    snapshot: { campaignId: campaign.id, catalog, assignedDesigns },
     expected: { campaignId: campaign.id },
     selectedUnits: rosterUnits,
   });
   if (!launchGate.admitted) {
     throw new Error(launchGate.blocker.message);
   }
+  // Committed rules, read before any pilot, force or encounter write.
+  const houseRules = readFastForwardBattleRules(campaign.id);
   const launchRoster = ensureRealPilotIds(rosterUnits);
 
   // Design D2: synthesize a one-mission `CampaignMissionSource` view
@@ -431,6 +444,7 @@ export async function runFastForwardBattle(
       pilots: useCampaignRosterStore.getState().pilots,
     },
     catalog,
+    assignedDesigns,
     fetchImpl,
     ...(ownedForces === undefined ? {} : { ownedForces }),
   });
@@ -454,12 +468,16 @@ export async function runFastForwardBattle(
   ]);
 
   // Task 3.3(d): real catalog-adapted construction — the same path the
-  // live SP auto-resolve launch uses.
+  // live SP auto-resolve launch uses. Roster-linked slots resolve against
+  // the admitted launch roster, so each fights as its assigned revision.
   const pilots: readonly IPilot[] = usePilotStore.getState().pilots;
   const prepared = await buildPreparedBattleData({
     playerForce,
     opponentForce,
     pilots,
+    campaignRoster: launchRoster,
+    campaignDefinitionReader,
+    readCampaignDesign,
   });
 
   // Design D4: deterministic per-battle seed, keyed on the scenario's
@@ -468,7 +486,9 @@ export async function runFastForwardBattle(
     resolveCampaignSeed(campaign),
     handoff.scenarioId,
   );
-  const engine = new GameEngine({ seed });
+  // Flags from the read-back encounter; map and victory stay default (D2).
+  const { optionalRules } = materializedEncounter;
+  const engine = new GameEngine({ seed, houseRules, optionalRules });
 
   const linkage: IBattleLaunchLinkage = {
     campaignId: bridged.campaignMeta?.campaignId ?? campaign.id,

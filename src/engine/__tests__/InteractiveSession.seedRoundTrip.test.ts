@@ -1,4 +1,5 @@
 /**
+ * @spec openspec/specs/game-session-management/spec.md
  * `add-sp-combat-determinism` task 2.2 — persistence round-trip proof
  * for design D3 / risk R2.
  *
@@ -7,14 +8,8 @@
  * honest if the seed actually survives the real persistence boundary —
  * `GameCreated` event -> `MatchLogStorage` (IndexedDB) -> event-log
  * read-back -> `hydrateGameSessionFromEvents`. R2 calls out the exact
- * failure mode this proves against: if the `GameCreated` payload or the
- * hydrator ever started pruning unknown `IGameConfig` fields, the seed
- * would die silently and recovery would fall back to the legacy
- * `0xc0ffee` path with no test noticing. This suite drives through a
- * real `MatchLogStorage` instance (backed by `fake-indexeddb`, per the
- * existing `InteractiveSession.matchLog.test.ts` convention) rather than
- * a hand-rolled in-memory array, so a pruning regression at the real
- * serialization boundary would actually be caught.
+ * failure this guards against. This suite uses MatchLogStorage backed
+ * by fake-indexeddb, including earlier openings that lack a seed.
  */
 
 import 'fake-indexeddb/auto';
@@ -43,16 +38,24 @@ if (typeof globalThis.structuredClone === 'undefined') {
 import type { IWeapon } from '@/simulation/ai/types';
 
 import { MatchLogStorage } from '@/lib/p2p/matchLogStorage';
+import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameSide,
   LockState,
+  type IGameSession,
   type IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
+import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
+import {
+  hydrateGameSessionFromEvents,
+  startGame,
+} from '@/utils/gameplay/gameSession';
 
 import type { IAdaptedUnit } from '../types';
 
 import { GameEngine } from '../GameEngine';
+import { createMinimalGrid } from '../GameEngine.helpers';
 import { InteractiveSession } from '../InteractiveSession';
 import { hydrateRecoverableSessionFromMatchLog } from '../InteractiveSession.persistence';
 
@@ -151,6 +154,29 @@ function makeGameUnits(): readonly IGameUnit[] {
   ];
 }
 
+function historicalSession(
+  version: 1 | 2 | 'absent',
+  seed?: number,
+): IGameSession {
+  const id = 'historical-seed-roundtrip';
+  const opening = historicalBattleOpening(
+    id,
+    {
+      mapRadius: 6,
+      turnLimit: 4,
+      victoryConditions: ['elimination'],
+      optionalRules: [],
+      ...(seed === undefined ? {} : { seed }),
+    },
+    makeGameUnits(),
+    version,
+  );
+  return startGame(
+    hydrateGameSessionFromEvents(id, [opening]),
+    GameSide.Player,
+  );
+}
+
 describe('InteractiveSession seed persistence round-trip (add-sp-combat-determinism R2)', () => {
   let storage: MatchLogStorage;
 
@@ -176,23 +202,10 @@ describe('InteractiveSession seed persistence round-trip (add-sp-combat-determin
   it.each([undefined, 1, 2] as const)(
     'preserves retained producer stamp %s through real storage and recovery without backfill',
     async (version) => {
-      const source = new GameEngine({ seed: 42, mapRadius: 6, turnLimit: 1 })
-        .createInteractiveSession(
-          [makeAdaptedUnit('player-1', GameSide.Player)],
-          [makeAdaptedUnit('opponent-1', GameSide.Opponent)],
-          makeGameUnits(),
-        )
-        .getSession();
-      expect(source.events[0].payload).toHaveProperty(
-        'replayFidelityVersion',
-        2,
-      );
-      const imported = JSON.parse(
-        JSON.stringify(source.events),
-      ) as typeof source.events;
-      const seed = imported[0].payload as Record<string, unknown>;
-      delete seed.replayFidelityVersion;
-      if (version !== undefined) seed.replayFidelityVersion = version;
+      const source = historicalSession(version ?? 'absent', 42);
+      const imported = source.events;
+      expect(imported[0].payload).not.toHaveProperty('config.houseRules');
+      expect(imported[0].payload).toHaveProperty('config.seed', 42);
       const bytes = JSON.stringify(imported);
       for (const event of imported) await storage.appendEvent(source.id, event);
       const storedBytes = JSON.stringify(
@@ -221,63 +234,53 @@ describe('InteractiveSession seed persistence round-trip (add-sp-combat-determin
     },
   );
 
-  it('a GameEngine-resolved seed survives GameCreated -> IndexedDB -> hydrate -> fromSessionAsync', async () => {
-    const SEED = 918273;
-    const engine = new GameEngine({ seed: SEED, mapRadius: 6, turnLimit: 4 });
+  async function verifyRecordedSeed(
+    session: IGameSession,
+    seed: number,
+  ): Promise<void> {
+    expect(session.events[0].payload).toHaveProperty(
+      'replayFidelityVersion',
+      3,
+    );
+    expect(session.events[0].payload).toHaveProperty('config.seed', seed);
+    expect(session.config.seed).toBe(seed);
+    for (const event of session.events)
+      await storage.appendEvent(session.id, event);
+    const hydrated = await hydrateRecoverableSessionFromMatchLog(
+      session.id,
+      storage,
+    );
+    expect(hydrated.config.seed).toBe(seed);
+    const recovered = await InteractiveSession.fromSessionAsync(hydrated);
+    expect(recovered.getSession().config.seed).toBe(seed);
+  }
+
+  it('preserves the GameEngine seed through IndexedDB, hydration and recovery', async () => {
+    const seed = 918273;
+    const engine = new GameEngine({ seed, mapRadius: 6, turnLimit: 4 });
     const source = engine.createInteractiveSession(
       [makeAdaptedUnit('player-1', GameSide.Player)],
       [makeAdaptedUnit('opponent-1', GameSide.Opponent)],
       makeGameUnits(),
     );
-    const sourceSession = source.getSession();
-    // Sanity precondition — Group 1 (task 1.2/1.3) already covers this
-    // stamping; asserted here only so a round-trip failure downstream is
-    // unambiguously a persistence bug, not a stamping regression.
-    expect(sourceSession.config.seed).toBe(SEED);
-
-    const matchId = sourceSession.id;
-    await Promise.all(
-      sourceSession.events.map((event) => storage.appendEvent(matchId, event)),
-    );
-
-    // Stage 1: the raw event-log round trip through real IndexedDB
-    // storage — proves the `GameCreated` payload and the hydrator do
-    // not prune the new `IGameConfig.seed` field.
-    const hydrated = await hydrateRecoverableSessionFromMatchLog(
-      matchId,
-      storage,
-    );
-    expect(hydrated.config.seed).toBe(SEED);
-
-    // Stage 2: the full live recovery factory chain — proves
-    // `fromSessionAsync`'s adopted `instance.session` (task 2.1) still
-    // carries the seed after the adapted-units derivation step.
-    const recovered = await InteractiveSession.fromSessionAsync(hydrated);
-    expect(recovered.getSession().config.seed).toBe(SEED);
+    await verifyRecordedSeed(source.getSession(), seed);
   });
 
-  it('a direct construction that omits the seed round-trips with config.seed absent (D3 unchanged-behavior case)', async () => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { SeededRandom } = require('@/simulation/core/SeededRandom') as {
-      SeededRandom: new (seed: number) => unknown;
-    };
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { createMinimalGrid } = require('../GameEngine.helpers') as {
-      createMinimalGrid: (radius: number) => unknown;
-    };
-
+  it('records the supplied generator state when a new session omits its explicit seed', async () => {
     const source = new InteractiveSession(
       6,
       4,
-      new SeededRandom(1) as never,
-      createMinimalGrid(6) as never,
+      new SeededRandom(1),
+      createMinimalGrid(6),
       [makeAdaptedUnit('player-1', GameSide.Player)],
       [makeAdaptedUnit('opponent-1', GameSide.Opponent)],
       makeGameUnits(),
-      // linkage, d6Roller, optionalRules, victoryConditions, seed — all
-      // omitted, mirroring MP / most direct test constructions.
     );
-    const sourceSession = source.getSession();
+    await verifyRecordedSeed(source.getSession(), 1);
+  });
+
+  it('round-trips a historical opening without a seed without backfilling it', async () => {
+    const sourceSession = historicalSession(2);
     expect(sourceSession.config.seed).toBeUndefined();
 
     const matchId = sourceSession.id;

@@ -3,11 +3,7 @@ import type { IResolveDamageResult } from '@/utils/gameplay/damage/types';
 
 import { IGameState, type CombatLocation } from '@/types/gameplay';
 import { applyPhysicalEquipmentCriticalEvents } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
-import {
-  applyLowProfileGlancingDamage,
-  getLowProfileGlancingCriticalHitModifier,
-  isLowProfileGlancingBlow,
-} from '@/utils/gameplay/quirkModifiers';
+import { resolveLowProfileGlancingHit } from '@/utils/gameplay/quirkModifiers';
 
 export function applyHitLocationEdgePoints(
   currentState: IGameState,
@@ -49,24 +45,17 @@ export function resolveWeaponHitDamage(options: {
     target,
     toHitNumber,
   } = options;
-  let damage = isINarcExplosiveAmmo ? 6 : baseDamage;
-
-  const lowProfileGlancingBlow = isLowProfileGlancingBlow(
-    target?.unitQuirks,
+  const glancing = resolveLowProfileGlancingHit({
+    targetQuirks: target?.unitQuirks,
     attackRoll,
     toHitNumber,
-  );
-  if (projectileCount === undefined && lowProfileGlancingBlow) {
-    damage = applyLowProfileGlancingDamage(damage);
-  }
+    damage: isINarcExplosiveAmmo ? 6 : baseDamage,
+    projectileResolved: projectileCount !== undefined,
+  });
 
   return {
-    damage,
-    lowProfileCriticalHitModifier: getLowProfileGlancingCriticalHitModifier(
-      target?.unitQuirks,
-      attackRoll,
-      toHitNumber,
-    ),
+    damage: glancing.damage,
+    lowProfileCriticalHitModifier: glancing.criticalHitModifier,
   };
 }
 

@@ -24,6 +24,7 @@ import type {
   IObjectiveLancePlan,
   ObjectiveCostFn,
 } from './AIObjectivePlanner';
+import type { IAITargetEstimateOptions } from './AITargetToHitEstimate';
 import type { IThreatEntry } from './AIThreatMap';
 import type { IAIUnitState } from './types';
 
@@ -177,9 +178,10 @@ export function planTurn(
   friendly: readonly IAIUnitState[],
   enemies: readonly IAIUnitState[],
   objectiveInput?: IObjectivePlanInput,
+  options?: IAITargetEstimateOptions,
 ): ILanceTurnPlan {
-  const threatMap = buildThreatMap(friendly, enemies);
-  const fireAssignment = coordinateFire(friendly, enemies, threatMap);
+  const threatMap = buildThreatMap(friendly, enemies, options);
+  const fireAssignment = coordinateFire(friendly, enemies, threatMap, options);
   const lanceCentroid = computeLanceCentroid(friendly);
 
   // A3b objective layer — built only when the objective context is threaded

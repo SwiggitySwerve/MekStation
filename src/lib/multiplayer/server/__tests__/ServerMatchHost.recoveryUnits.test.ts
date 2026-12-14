@@ -1,7 +1,7 @@
 /**
  * MP-RECOVERY-UNITS-2: the recovered host uses disk units and captures fresh dice.
- * @spec openspec/changes/harden-multiplayer-transport/specs/multiplayer-server/spec.md
- * @spec openspec/changes/add-authoritative-roll-arbitration/specs/multiplayer-server/spec.md
+ * @spec openspec/specs/multiplayer-server/spec.md
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -9,18 +9,30 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { IAdaptedUnit } from '@/engine/types';
-import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
+import type {
+  IGameCreatedPayload,
+  IGameEvent,
+  IGameSession,
+} from '@/types/gameplay/GameSessionInterfaces';
+import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
-import { InteractiveSession } from '@/engine/InteractiveSession';
+import {
+  deriveAdaptedUnitsFromSession,
+  InteractiveSession,
+} from '@/engine/InteractiveSession';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { resetNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { SeededD6Roller } from '@/simulation/core/SeededD6Roller';
+import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
   GamePhase,
+  GameSide,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing } from '@/types/gameplay/HexGridInterfaces';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
+import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 
 import type { IMatchMeta } from '../IMatchStore';
@@ -32,15 +44,32 @@ import { _setCombatJournalAuthorityModeForTests } from '../matchJournalAuthority
 import {
   buildDefaultMatchUnitBootstrap,
   buildMatchHostBootstrapFromMeta,
+  DEFAULT_SERVER_RANDOM_SEED,
   recoverServerInteractiveSession,
 } from '../matchUnitBootstrap';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { buildHostSession } from '../ServerMatchHostBootstrap';
 
 const ID = 'recovery2-host';
 const AT = '2026-10-18T00:00:00.000Z';
 let dir: string;
 let store: DurableMatchStore;
 const realFetch = global.fetch;
+
+/**
+ * `current`: launched as the host does (match ID, recorded seed and rules,
+ * hosted dice). `legacy`: the original bare construction kept as a retained
+ * recording; a `seed` there is a seeded producer 2 opening.
+ */
+type Producer = 'current' | 'legacy';
+
+/** A co-op battle opens only with the campaign's authorized rules. */
+const BOUND_RULES: RecordedHouseRules = {
+  baseId: 'mekstation',
+  baseVersion: 1,
+  sourceRevision: 2,
+  values: { rangedPenaltyPerWound: 0, hullDownCover: 'stack' },
+};
 
 function listeningFetch(): typeof fetch {
   return (async (input: string | URL | Request) => {
@@ -57,7 +86,7 @@ function listeningFetch(): typeof fetch {
   }) as typeof fetch;
 }
 
-function meta(coop: boolean): IMatchMeta {
+function meta(coop: boolean, producer: Producer = 'legacy'): IMatchMeta {
   return {
     matchId: ID,
     hostPlayerId: 'host',
@@ -69,7 +98,11 @@ function meta(coop: boolean): IMatchMeta {
     status: 'active',
     createdAt: AT,
     updatedAt: AT,
-    config: { mapRadius: 4, turnLimit: 8 },
+    config: {
+      mapRadius: 4,
+      turnLimit: 8,
+      ...(coop && producer === 'current' ? { houseRules: BOUND_RULES } : {}),
+    },
     layout: '1v1',
     seats: defaultSeats('1v1').map((seat, i) => ({
       ...seat,
@@ -99,26 +132,52 @@ function meta(coop: boolean): IMatchMeta {
   };
 }
 
+/** A seeded producer 2 opening: the seed is on its recorded GameCreated. */
+function withRecordedSeed(
+  events: readonly IGameEvent[],
+  seed: number | undefined,
+): readonly IGameEvent[] {
+  if (seed === undefined) return events;
+  return events.map((event) => {
+    if (event.type !== GameEventType.GameCreated) return event;
+    const payload = event.payload as IGameCreatedPayload;
+    return {
+      ...event,
+      payload: { ...payload, config: { ...payload.config, seed } },
+    };
+  });
+}
+
 async function persistAndReopen(
   coop: boolean,
   movement: boolean,
+  producer: Producer,
   seed?: number,
 ): Promise<IGameSession> {
   global.fetch = listeningFetch();
-  const m = meta(coop);
+  const m = meta(coop, producer);
   const boot = await buildMatchHostBootstrapFromMeta(m);
   let roll = 0;
-  const engine = new InteractiveSession(
-    boot.mapRadius,
-    boot.turnLimit,
-    boot.random,
-    boot.grid,
-    boot.playerUnits,
-    boot.opponentUnits,
-    boot.gameUnits,
-    {},
-    () => [6, 6, 1, 1][roll++ % 4],
-  );
+  const engine =
+    producer === 'current'
+      ? buildHostSession({
+          ...boot,
+          diceSeed: 6611,
+          ...(seed === undefined
+            ? {}
+            : { random: new SeededRandom(seed), randomSeed: seed }),
+        }).session
+      : new InteractiveSession(
+          boot.mapRadius,
+          boot.turnLimit,
+          boot.random,
+          boot.grid,
+          boot.playerUnits,
+          boot.opponentUnits,
+          boot.gameUnits,
+          {},
+          () => [6, 6, 1, 1][roll++ % 4],
+        );
   if (movement) {
     for (
       let i = 0;
@@ -129,16 +188,42 @@ async function persistAndReopen(
     expect(engine.getState().phase).toBe(GamePhase.Movement);
   }
   await store.createMatch(m);
-  for (const event of engine.getSession().events)
-    await store.appendEvent(ID, event);
+  const log =
+    producer === 'current'
+      ? engine.getSession().events
+      : withRecordedSeed(
+          historicalBattleEvents(engine.getSession().events),
+          seed,
+        );
+  for (const event of log) await store.appendEvent(ID, event);
   store.close();
   store = new DurableMatchStore({ path: path.join(dir, 'matches.db') });
   resetCanonicalUnitService();
   resetNodeCanonicalUnitService();
   const saved = hydrateGameSessionFromEvents(ID, await store.getEvents(ID));
-  return seed === undefined
-    ? saved
-    : { ...saved, config: { ...saved.config, seed } };
+  if (producer === 'current') {
+    expect(saved.config.seed).toBe(seed ?? DEFAULT_SERVER_RANDOM_SEED);
+    expect(Object.hasOwn(saved.config, 'houseRules')).toBe(true);
+  } else if (seed === undefined) {
+    expect(Object.hasOwn(saved.config, 'seed')).toBe(false);
+  } else {
+    expect(saved.config.seed).toBe(seed);
+  }
+  return saved;
+}
+
+/** The saved session on the listening HTTP catalog's units, reseeded. */
+async function reseededOnHttpUnits(
+  saved: IGameSession,
+  seed: number,
+): Promise<InteractiveSession> {
+  const units = await deriveAdaptedUnitsFromSession(saved);
+  return InteractiveSession.fromHydratedSession(saved, {
+    random: new SeededRandom(seed),
+    d6Roller: new SeededD6Roller(seed).asD6Roller(),
+    playerUnits: units.filter((unit) => unit.side === GameSide.Player),
+    opponentUnits: units.filter((unit) => unit.side === GameSide.Opponent),
+  });
 }
 
 beforeEach(async () => {
@@ -159,10 +244,15 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-it.each([false, true])(
-  'hydrates recovered journal units from disk and accepts Move (co-op=%s)',
-  async (coop) => {
-    const saved = await persistAndReopen(coop, true);
+it.each<[boolean, Producer]>([
+  [false, 'current'],
+  [true, 'current'],
+  [false, 'legacy'],
+  [true, 'legacy'],
+])(
+  'hydrates recovered journal units from disk and accepts Move (co-op=%s, %s opening)',
+  async (coop, producer) => {
+    const saved = await persistAndReopen(coop, true, producer);
     const fetch = jest.fn(async () => {
       throw new Error('listener not running');
     });
@@ -229,10 +319,15 @@ it.each([false, true])(
   },
 );
 
-it.each([undefined, 4242])(
-  'records crypto-backed dice after restart across fresh capture buffers (seed=%s)',
-  async (seed) => {
-    const saved = await persistAndReopen(false, false, seed);
+it.each<[number | undefined, Producer]>([
+  [undefined, 'legacy'],
+  [4242, 'legacy'],
+  [undefined, 'current'],
+  [4242, 'current'],
+])(
+  'records crypto-backed dice after restart across fresh capture buffers (seed=%s, %s opening)',
+  async (seed, producer) => {
+    const saved = await persistAndReopen(false, false, producer, seed);
     global.fetch = (async () => {
       throw new Error('listener not running');
     }) as typeof fetch;
@@ -274,27 +369,53 @@ it.each([undefined, 4242])(
   },
 );
 
-it('lets an explicit recovery roller override a persisted seed, while omitted rollers retain parity', async () => {
-  const saved = await persistAndReopen(false, false, 4242);
-  let roll = 0;
-  const roller = jest.fn(() => [6, 6, 1, 1][roll++ % 4]);
-  // The cast lets this behavioral RED compile before the optional argument exists.
-  const recover = recoverServerInteractiveSession as (
-    s: IGameSession,
-    custom?: undefined,
-    dice?: D6Roller,
-  ) => Promise<InteractiveSession>;
-  const overridden = await recover(saved, undefined, roller);
-  overridden.advancePhase();
-  expect(roller).toHaveBeenCalled();
-  const defaulted = await recover(saved),
-    control = await InteractiveSession.fromSessionAsync(saved);
-  defaulted.advancePhase();
-  control.advancePhase();
-  const shape = (s: InteractiveSession) =>
-    s
-      .getSession()
-      .events.slice(saved.events.length)
-      .map(({ type, payload }) => ({ type, payload }));
-  expect(shape(defaulted)).toEqual(shape(control));
-});
+it.each<Producer>(['current', 'legacy'])(
+  'lets an explicit recovery roller override a persisted seed; an omitted roller refuses a current opening and keeps parity for a legacy one (%s opening)',
+  async (producer) => {
+    const saved = await persistAndReopen(false, false, producer, 4242);
+    let roll = 0;
+    const roller = jest.fn(() => [6, 6, 1, 1][roll++ % 4]);
+    // The cast lets this behavioral RED compile before the optional argument exists.
+    const recover = recoverServerInteractiveSession as (
+      s: IGameSession,
+      custom?: undefined,
+      dice?: D6Roller,
+    ) => Promise<InteractiveSession>;
+    const overridden = await recover(saved, undefined, roller);
+    overridden.advancePhase();
+    expect(roller).toHaveBeenCalled();
+    // A current opening's seed is public: without a roller it never rolls,
+    // so the client's recorded-seed dice are an explicit local choice.
+    const seed = saved.config.seed;
+    if (producer === 'current') {
+      const omitted = await recover(saved);
+      expect(() => omitted.advancePhase()).toThrow(
+        'A recovered match rolls only on its trusted host dice',
+      );
+    }
+    const defaulted =
+        producer === 'current' && typeof seed === 'number'
+          ? await recover(
+              saved,
+              undefined,
+              new SeededD6Roller(seed).asD6Roller(),
+            )
+          : await recover(saved),
+      // A legacy opening keeps the browser's reseed rule. A current opening
+      // is hosted, and the browser's local recorder is not its dice owner:
+      // its control adopts the HTTP-resolved units on the recorded seed's
+      // streams, which is what that reseed rule does.
+      control =
+        producer === 'current' && typeof seed === 'number'
+          ? await reseededOnHttpUnits(saved, seed)
+          : await InteractiveSession.fromSessionAsync(saved);
+    defaulted.advancePhase();
+    control.advancePhase();
+    const shape = (s: InteractiveSession) =>
+      s
+        .getSession()
+        .events.slice(saved.events.length)
+        .map(({ type, payload }) => ({ type, payload }));
+    expect(shape(defaulted)).toEqual(shape(control));
+  },
+);

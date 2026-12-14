@@ -7,8 +7,10 @@ import { EngineType } from '@/types/construction/EngineType';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { RulesLevel, TechBase } from '@/types/enums';
 import { EquipmentCategory as C } from '@/types/equipment/EquipmentCategory';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 
+import { computeVehicleMountedWeightFigures } from '../mountedWeight';
 import { computeVehicleWeightBreakdown } from '../weightComposition';
 
 const item = (
@@ -53,6 +55,41 @@ const mount = (
   isRearMounted: false,
   isSponsonMounted: false,
 });
+// MegaMek 48fcb2f64, MiscType.java:714-724, ISAPDS.java:73-74.
+// Twelve tonnes of weapons, nine of which count for advanced fire control.
+it('uses the native weapon class for support editor mounts and the AMS flag for fire control', () => {
+  const definitions = [
+    item('tag', 1, C.ELECTRONICS),
+    item('c3-master', 5, C.ELECTRONICS),
+    item('b-pod', 1, C.MISC_EQUIPMENT),
+    item('m-pod', 1, C.MISC_EQUIPMENT),
+    item('vehicular-grenade-launcher', 1, C.MISC_EQUIPMENT),
+    item('risc-apds', 3, C.MISC_EQUIPMENT),
+    item('coolant-pod', 1, C.MISC_EQUIPMENT),
+    item('advanced-fire-control', 0, C.MISC_EQUIPMENT),
+  ];
+  const figures = computeVehicleMountedWeightFigures(
+    {
+      ...base,
+      unitType: UnitType.SUPPORT_VEHICLE,
+      equipment: definitions.map((def) =>
+        mount(def.id, VehicleLocation.FRONT, false),
+      ),
+    },
+    (id) => definitions.find((def) => def.id === id),
+  );
+  expect(figures.mounts.filter((m) => m.weapon).map((m) => m.id)).toEqual(
+    definitions.slice(0, 6).map((def) => def.id),
+  );
+  expect(figures.mounts.find((m) => m.id === 'coolant-pod')).toMatchObject({
+    isAmmunition: true,
+    weapon: false,
+  });
+  expect(
+    figures.mounts.find((m) => m.id === 'advanced-fire-control')?.weight,
+  ).toBe(1);
+});
+
 const equipment = [
   mount('laser', VehicleLocation.TURRET, true),
   mount('ammo', VehicleLocation.TURRET, true),

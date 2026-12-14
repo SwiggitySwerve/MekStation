@@ -223,21 +223,24 @@ describe('BattleArmorUnitHandler', () => {
       ).toBe(0);
     });
 
-    it('should warn when weight does not match class', () => {
+    it('should fail as an error when overweight trooper mass exceeds class cap', () => {
       const doc = createMockBlkDocument({
         tonnage: 8, // 2000kg per trooper - Assault weight
         trooperCount: 4,
-        weightClass: 1, // Loaded trooper weight is the light class limit.
+        weightClass: 1, // Light (750 kg cap)
       });
       const result = handler.parse(doc);
       expect(result.success).toBe(true);
 
       const validation = handler.validate({
         ...result.data!.unit,
-        weightPerTrooper: 2000, // An invalid edited/imported trooper weight.
+        weightPerTrooper: 2000, // An invalid edited/imported overweight trooper mass.
       });
+      expect(validation.isValid).toBe(false);
       expect(
-        validation.warnings.some((w) => w.includes('Weight per trooper')),
+        validation.errors.some(
+          (e) => e.includes('2000 kg') && e.includes('750 kg'),
+        ),
       ).toBe(true);
     });
   });
@@ -330,9 +333,9 @@ describe('BattleArmorUnitHandler', () => {
       expect(validation.errors.some((e) => e.includes('Armor'))).toBe(true);
     });
 
-    it('should pass for LIGHT with armor <= 5', () => {
+    it('should pass for LIGHT with armor <= 6', () => {
       const doc = createMockBlkDocument({
-        armor: [5],
+        armor: [6],
         weightClass: 1, // Light
         tonnage: 2,
         trooperCount: 4,
@@ -360,9 +363,9 @@ describe('BattleArmorUnitHandler', () => {
       expect(validation.errors.some((e) => e.includes('Armor'))).toBe(true);
     });
 
-    it('should pass for MEDIUM with armor <= 8', () => {
+    it('should pass for MEDIUM with armor <= 10', () => {
       const doc = createMockBlkDocument({
-        armor: [8],
+        armor: [10],
         weightClass: 2, // Medium
         tonnage: 4,
         trooperCount: 4,
@@ -390,9 +393,9 @@ describe('BattleArmorUnitHandler', () => {
       expect(validation.errors.some((e) => e.includes('Armor'))).toBe(true);
     });
 
-    it('should pass for HEAVY with armor <= 10', () => {
+    it('should pass for HEAVY with armor <= 14', () => {
       const doc = createMockBlkDocument({
-        armor: [10],
+        armor: [14],
         weightClass: 3, // Heavy
         tonnage: 5,
         trooperCount: 4,
@@ -420,9 +423,9 @@ describe('BattleArmorUnitHandler', () => {
       expect(validation.errors.some((e) => e.includes('Armor'))).toBe(true);
     });
 
-    it('should pass for ASSAULT with armor <= 14', () => {
+    it('should pass for ASSAULT with armor <= 18', () => {
       const doc = createMockBlkDocument({
-        armor: [14],
+        armor: [18],
         weightClass: 4, // Assault
         tonnage: 8,
         trooperCount: 4,

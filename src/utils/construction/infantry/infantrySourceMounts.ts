@@ -20,91 +20,353 @@ import {
   getEquipmentEntry,
   resolveEquipmentBV,
 } from '../equipmentBVResolver';
-import { FIELD_GUN_CATALOG } from './fieldGuns';
+import {
+  findFieldGunCatalogEntry,
+  resolveFieldGunAssignmentIdentity,
+  resolveFieldGunIdentity,
+} from './fieldGuns';
+import { buildProtectionAndOffenseTags } from './infantrySourceTags';
 import { resolveInfantryOffenseSource } from './platoonComposition';
 
-type Mount = Pick<
-  NonNullable<IUnitContract['equipment']>[number],
-  'id' | 'name' | 'location'
->;
-const FIELD_GUNS = 'FIELD_GUNS';
+export type InfantryMountLocation = 'TROOPERS' | 'FIELD_GUNS';
 
-/** The editor's field gun for a source mount; undefined when it has none. */
-export function fieldGunCatalogEntryFor(
-  mount: Pick<Mount, 'id' | 'name'>,
-): IFieldGunCatalogEntry | undefined {
-  const item = getEquipmentEntry(mount.name ?? mount.id);
-  return FIELD_GUN_CATALOG.find(
-    (g) =>
-      g.name === mount.name ||
-      g.id === mount.id ||
-      (item && getEquipmentEntry(g.name)?.id === item.id),
+export interface IInfantryMountedInstallation {
+  /** Exact assignment identity for this mounted row (distinct across duplicates). */
+  readonly id: string;
+  /** Equipment identifier as installed. */
+  readonly equipmentId: string;
+  /** Equipment name as installed. */
+  readonly name: string;
+  /** Infantry mount location (`TROOPERS` or `FIELD_GUNS`). */
+  readonly location: InfantryMountLocation;
+  /** Preserve a source's explicit facing, including false. */
+  readonly isRearMounted?: boolean;
+  /** 0-based source row index when loaded from a definition, or `null` when added in the editor. */
+  readonly sourceRow?: number | null;
+}
+
+export type InfantryFieldGunAssignmentInput = Pick<
+  IInfantryFieldGun,
+  'weaponId' | 'name'
+> & {
+  readonly assignmentId?: string;
+  readonly sourceRow?: number | null;
+};
+
+export interface InfantryEquipmentSourceInput {
+  readonly equipment?: IUnitContract['equipment'];
+  readonly mountedInstallations?: readonly IInfantryMountedInstallation[];
+}
+
+export type InfantryEquipmentRow = Pick<
+  NonNullable<IUnitContract['equipment']>[number],
+  'id' | 'name' | 'location' | 'isRearMounted'
+>;
+
+const FIELD_GUNS: InfantryMountLocation = 'FIELD_GUNS';
+const TROOPERS: InfantryMountLocation = 'TROOPERS';
+
+// AntiMekGear.java:48-49, EquipmentTypeLookup.java:245 (MegaMek 48fcb2f64).
+const ANTI_MEK_GEAR_RE = /^anti-?mek\s*gear$/i;
+
+export const isAntiMekGearName = (name: string | undefined): boolean =>
+  typeof name === 'string' && ANTI_MEK_GEAR_RE.test(name.trim());
+
+export function hasTroopersAntiMekGear(
+  equipment:
+    | ReadonlyArray<{
+        readonly id?: string;
+        readonly equipmentId?: string;
+        readonly name?: string;
+        readonly location?: string;
+      }>
+    | undefined,
+): boolean {
+  return (equipment ?? []).some(
+    (mount) =>
+      mount.location === TROOPERS &&
+      (isAntiMekGearName(mount.name) ||
+        isAntiMekGearName(mount.id) ||
+        isAntiMekGearName(mount.equipmentId)),
   );
 }
 
-const isSourceAmmo = (mount: Pick<Mount, 'id' | 'name'>) =>
-  getEquipmentEntry((mount.name ?? mount.id).replace(/:Shots\d+#/i, ''))
-    ?.shotsPerTon !== undefined;
-const ammoGroup = (mount: Pick<Mount, 'id' | 'name'>) =>
-  getNativeAmmoBVGroup(mount.name ?? mount.id);
+function isInfantryMountLocation(
+  value: string | undefined,
+): value is InfantryMountLocation {
+  return value === TROOPERS || value === FIELD_GUNS;
+}
 
 /**
- * The source installations with the editor's field-gun edits applied; the
- * one owner for saved equipment and BV. Untouched rows stay as the source
- * wrote them, in order. A gun type the editor removed loses its gun rows and
- * the bins no remaining gun fires. An added gun appends a bare row with no
- * ammunition, reusing the source spelling of its type when there is one.
- * Mounts the editor cannot represent stay untouched.
+ * Project contract `equipment` rows into explicit typed infantry installations
+ * with distinct per-row assignment identities (`id`, `sourceRow`).
+ *
+ * Pinned MegaMek 48fcb2f64: `BLKInfantryFile.java:229-230`.
+ */
+export function mapInfantryMountedInstallations(
+  equipment: IUnitContract['equipment'] | undefined,
+): IInfantryMountedInstallation[] {
+  return (equipment ?? []).map((row, index) => {
+    if (!isInfantryMountLocation(row.location)) {
+      throw new TypeError(
+        `Unknown infantry equipment location "${String(row.location)}" at row ${index}`,
+      );
+    }
+    return {
+      id: `inf-mount-${index}`,
+      equipmentId: row.id,
+      name: row.name ?? row.id,
+      location: row.location,
+      ...(row.isRearMounted !== undefined
+        ? { isRearMounted: row.isRearMounted }
+        : {}),
+      sourceRow: index,
+    };
+  });
+}
+
+/** The editor's field gun for a source mount; undefined when it has none. */
+export function fieldGunCatalogEntryFor(
+  mount: Pick<InfantryEquipmentRow, 'id' | 'name'>,
+): IFieldGunCatalogEntry | undefined {
+  return findFieldGunCatalogEntry(mount);
+}
+
+export const isInfantrySourceAmmo = (
+  mount: Pick<InfantryEquipmentRow, 'id' | 'name'>,
+): boolean =>
+  getEquipmentEntry((mount.name ?? mount.id).replace(/:Shots\d+#/i, ''))
+    ?.shotsPerTon !== undefined;
+
+const ammoGroup = (mount: Pick<InfantryEquipmentRow, 'id' | 'name'>) =>
+  getNativeAmmoBVGroup(mount.name ?? mount.id);
+
+interface InternalMountRow {
+  readonly assignmentId?: string;
+  readonly sourceRow?: number | null;
+  readonly row: InfantryEquipmentRow;
+}
+
+function normalizeBaseRows(
+  source: InfantryEquipmentSourceInput | undefined,
+): InternalMountRow[] {
+  if (source?.mountedInstallations !== undefined) {
+    const seenIds = new Set<string>();
+    const seenSourceRows = new Set<number>();
+    return source.mountedInstallations.map((inst) => {
+      if (!isInfantryMountLocation(inst.location))
+        throw new TypeError(
+          `Unknown infantry equipment location "${String(inst.location)}" on installation "${inst.id}"`,
+        );
+      if (!inst.id)
+        throw new TypeError('Infantry installation is missing assignment id');
+      if (seenIds.has(inst.id))
+        throw new TypeError(
+          `Duplicate infantry installation assignment id "${inst.id}"`,
+        );
+      seenIds.add(inst.id);
+      if (inst.sourceRow !== undefined && inst.sourceRow !== null) {
+        if (!Number.isInteger(inst.sourceRow) || inst.sourceRow < 0)
+          throw new TypeError(
+            `Invalid infantry source equipment row ${String(inst.sourceRow)}`,
+          );
+        if (seenSourceRows.has(inst.sourceRow))
+          throw new TypeError(
+            `Duplicate infantry source equipment row ${inst.sourceRow}`,
+          );
+        seenSourceRows.add(inst.sourceRow);
+      }
+      return {
+        assignmentId: inst.id,
+        sourceRow: inst.sourceRow,
+        row: {
+          id: inst.equipmentId,
+          name: inst.name,
+          location: inst.location,
+          ...(inst.isRearMounted !== undefined
+            ? { isRearMounted: inst.isRearMounted }
+            : {}),
+        },
+      };
+    });
+  }
+  return (source?.equipment ?? []).map((row, index) => ({
+    assignmentId: `inf-mount-${index}`,
+    sourceRow: index,
+    row,
+  }));
+}
+
+/**
+ * The mounted installations with the editor's field-gun edits applied; the
+ * one owner for saved equipment, carrying weight, and BV. Untouched rows stay
+ * in exact order and spelling. Identified assignments (`assignmentId` /
+ * `sourceRow`) match exact rows and throw on duplicates or missing rows. Any
+ * resolved field gun or artillery type the editor removed loses its gun rows
+ * and the bins no remaining gun fires. An added gun (`sourceRow: null` or
+ * excess count) appends a bare row with no ammunition, reusing the existing
+ * spelling of its type when present. Unresolved rows, active ammo bins, and
+ * trooper installations stay untouched unless explicitly removed from
+ * `mountedInstallations`.
  */
 export function infantryEditedEquipment(
-  source: Pick<IUnitContract, 'equipment'> | undefined,
-  fieldGuns: readonly Pick<IInfantryFieldGun, 'weaponId' | 'name'>[],
-): Mount[] {
-  const rows: readonly Mount[] = source?.equipment ?? [];
-  const guns = rows.filter(
-    (row) => row.location === FIELD_GUNS && !isSourceAmmo(row),
+  source: InfantryEquipmentSourceInput | undefined,
+  fieldGuns: readonly InfantryFieldGunAssignmentInput[],
+): InfantryEquipmentRow[] {
+  const baseRows = normalizeBaseRows(source);
+  const gunRows = baseRows.filter(
+    (entry) =>
+      entry.row.location === FIELD_GUNS && !isInfantrySourceAmmo(entry.row),
   );
-  const wanted = new Map<string, number>();
-  for (const gun of fieldGuns)
-    wanted.set(gun.weaponId, (wanted.get(gun.weaponId) ?? 0) + 1);
-  const spelling = new Map<string, Mount>();
-  const removed = new Set<Mount>();
-  for (const row of guns) {
-    const type = fieldGunCatalogEntryFor(row)?.id;
-    if (type === undefined) continue;
-    if (!spelling.has(type)) spelling.set(type, row);
-    const left = wanted.get(type) ?? 0;
-    if (left > 0) wanted.set(type, left - 1);
-    else removed.add(row);
+  const gunByAssignmentId = new Map<string, InternalMountRow>();
+  const gunBySourceRow = new Map<number, InternalMountRow>();
+  const spelling = new Map<string, InfantryEquipmentRow>();
+
+  for (const entry of gunRows) {
+    if (entry.assignmentId !== undefined)
+      gunByAssignmentId.set(entry.assignmentId, entry);
+    if (entry.sourceRow !== undefined && entry.sourceRow !== null)
+      gunBySourceRow.set(entry.sourceRow, entry);
+    const type = resolveFieldGunIdentity(entry.row);
+    if (type !== undefined && !spelling.has(type))
+      spelling.set(type, entry.row);
   }
-  const fired = new Set(guns.filter((row) => !removed.has(row)).map(ammoGroup));
-  const orphaned = new Set(
-    guns
-      .filter((row) => removed.has(row))
-      .map(ammoGroup)
-      .filter((group) => group !== undefined && !fired.has(group)),
-  );
-  const kept = rows.filter(
-    (row) =>
-      !removed.has(row) &&
-      !(
-        row.location === FIELD_GUNS &&
-        isSourceAmmo(row) &&
-        orphaned.has(ammoGroup(row))
-      ),
-  );
+
+  const claimed = new Set<InternalMountRow>();
+  const appended: InfantryFieldGunAssignmentInput[] = [];
+  const untaggedWanted = new Map<string, number>();
+  const untaggedGuns: [InfantryFieldGunAssignmentInput, string][] = [];
+
   for (const gun of fieldGuns) {
-    const left = wanted.get(gun.weaponId) ?? 0;
+    const gunType = resolveFieldGunAssignmentIdentity(gun);
+    const hasId = gun.assignmentId !== undefined;
+    const hasRow = gun.sourceRow !== undefined && gun.sourceRow !== null;
+    if (hasId || hasRow) {
+      const byId = hasId ? gunByAssignmentId.get(gun.assignmentId!) : undefined;
+      const byRow = hasRow ? gunBySourceRow.get(gun.sourceRow!) : undefined;
+      if (hasId && !byId)
+        throw new TypeError(
+          `Missing infantry field gun assignment "${gun.assignmentId}"`,
+        );
+      if (hasRow && !byRow)
+        throw new TypeError(
+          `Missing infantry field gun source row ${gun.sourceRow}`,
+        );
+      if (byId && byRow && byId !== byRow)
+        throw new TypeError(
+          `Mismatched infantry field gun assignment "${gun.assignmentId}" and source row ${gun.sourceRow}`,
+        );
+      const target = (byId ?? byRow)!;
+      if (claimed.has(target))
+        throw new TypeError(
+          `Duplicate infantry field gun assignment "${gun.assignmentId ?? target.sourceRow}"`,
+        );
+      claimed.add(target);
+      const targetIdentity = resolveFieldGunIdentity(target.row);
+      if (targetIdentity !== undefined && targetIdentity !== gunType) {
+        claimed.delete(target);
+        appended.push(gun);
+      }
+    } else if (gun.sourceRow === null) {
+      appended.push(gun);
+    } else {
+      untaggedWanted.set(gunType, (untaggedWanted.get(gunType) ?? 0) + 1);
+      untaggedGuns.push([gun, gunType]);
+    }
+  }
+
+  const removed = new Set<InternalMountRow>();
+  for (const entry of gunRows) {
+    if (claimed.has(entry)) continue;
+    const type = resolveFieldGunIdentity(entry.row);
+    if (type === undefined) continue;
+    const left = untaggedWanted.get(type) ?? 0;
+    if (left > 0) {
+      untaggedWanted.set(type, left - 1);
+      claimed.add(entry);
+    } else removed.add(entry);
+  }
+
+  const fired = new Set(
+    gunRows.filter((e) => !removed.has(e)).map((e) => ammoGroup(e.row)),
+  );
+  const orphaned = new Set(
+    gunRows
+      .filter((e) => removed.has(e))
+      .map((e) => ammoGroup(e.row))
+      .filter((g) => g !== undefined && !fired.has(g)),
+  );
+
+  const kept: InfantryEquipmentRow[] = baseRows
+    .filter(
+      (entry) =>
+        !removed.has(entry) &&
+        !(
+          entry.row.location === FIELD_GUNS &&
+          isInfantrySourceAmmo(entry.row) &&
+          orphaned.has(ammoGroup(entry.row))
+        ),
+    )
+    .map((entry) => entry.row);
+
+  for (const [gun, gunType] of untaggedGuns) {
+    const left = untaggedWanted.get(gunType) ?? 0;
     if (left === 0) continue;
-    wanted.set(gun.weaponId, left - 1);
-    const known = spelling.get(gun.weaponId);
+    untaggedWanted.set(gunType, left - 1);
+    appended.push(gun);
+  }
+
+  for (const gun of appended) {
+    const known = spelling.get(resolveFieldGunAssignmentIdentity(gun));
+    const fallbackId =
+      getEquipmentEntry(gun.name)?.id ?? getEquipmentEntry(gun.weaponId)?.id;
     kept.push({
-      id: known?.id ?? getEquipmentEntry(gun.name)?.id ?? gun.weaponId,
+      id: known?.id ?? fallbackId ?? gun.weaponId,
       name: known?.name ?? gun.name,
       location: FIELD_GUNS,
     });
   }
+
   return kept;
+}
+
+/**
+ * Remove one exact installation by assignment id from `mountedInstallations`.
+ * Removing a `FIELD_GUNS` weapon that leaves no remaining weapon firing its
+ * ammo group also prunes orphaned `FIELD_GUNS` ammo bins for that group.
+ */
+export function removeMountedInstallationRow(
+  installations: readonly IInfantryMountedInstallation[],
+  id: string,
+): IInfantryMountedInstallation[] {
+  const target = installations.find((inst) => inst.id === id);
+  if (!target) {
+    throw new TypeError(`Missing infantry installation assignment "${id}"`);
+  }
+  const remaining = installations.filter((inst) => inst.id !== id);
+  if (
+    target.location !== FIELD_GUNS ||
+    isInfantrySourceAmmo({ id: target.equipmentId, name: target.name })
+  ) {
+    return remaining;
+  }
+  const removedGroup = ammoGroup({ id: target.equipmentId, name: target.name });
+  if (removedGroup === undefined) return remaining;
+  const stillFired = remaining.some(
+    (inst) =>
+      inst.location === FIELD_GUNS &&
+      !isInfantrySourceAmmo({ id: inst.equipmentId, name: inst.name }) &&
+      ammoGroup({ id: inst.equipmentId, name: inst.name }) === removedGroup,
+  );
+  if (stillFired) return remaining;
+  return remaining.filter(
+    (inst) =>
+      !(
+        inst.location === FIELD_GUNS &&
+        isInfantrySourceAmmo({ id: inst.equipmentId, name: inst.name }) &&
+        ammoGroup({ id: inst.equipmentId, name: inst.name }) === removedGroup
+      ),
+  );
 }
 
 // BLKInfantryFile.java:229-230; BLKFile.java:252-365 (48fcb2f64).
@@ -143,34 +405,28 @@ export function infantryCatalogFacts(
 function catalogFacts(unit: Extract<IUnitContract, { unitType: 'Infantry' }>) {
   if (!unit.platoon || !unit.primaryWeapon || !unit.motiveType)
     throw new Error('Missing infantry catalog source facts');
-  const tags: Record<string, string | string[]> = {
-    motion_type: unit.beastMount ?? unit.motiveType,
-    squadn: String(unit.platoon.squadCount),
-    Primary:
-      typeof unit.primaryWeapon === 'string'
-        ? unit.primaryWeapon
-        : unit.primaryWeapon.name,
-    armordivisor: String(unit.customArmorDamageDivisor ?? 1),
-    specialization: String(unit.specializations ?? 0),
-    augmentation: unit.augmentations ?? [],
-    'Field Guns Equipment': (unit.equipment ?? [])
-      .filter((mount) => mount.location === 'FIELD_GUNS')
-      .map((mount) => mount.name ?? mount.id),
-    ...(unit.armorKit ? { 'Troopers Equipment': [unit.armorKit] } : {}),
-    ...(unit.secondaryWeapon
-      ? {
-          Secondary: unit.secondaryWeapon.name,
-          secondn: String(unit.secondaryWeapon.count ?? 0),
-        }
-      : {}),
-  };
-  for (const flag of unit.armorFlags ?? []) tags[flag.toLowerCase()] = '';
-  for (const [key, name] of Object.entries(unit.prostheticEnhancements ?? {}))
-    tags[key] = name;
-  for (const [key, count] of Object.entries(
-    unit.prostheticEnhancementCounts ?? {},
-  ))
-    tags[`${key}Count`] = String(count);
+  const tags = buildProtectionAndOffenseTags(
+    {
+      motionType: unit.beastMount ?? unit.motiveType,
+      primaryWeapon:
+        typeof unit.primaryWeapon === 'string'
+          ? unit.primaryWeapon
+          : unit.primaryWeapon.name,
+      secondaryWeapon: unit.secondaryWeapon?.name,
+      secondaryWeaponCount: unit.secondaryWeapon?.count ?? 0,
+      squadCount: unit.platoon.squadCount,
+      specializationMask: unit.specializations ?? 0,
+      augmentations: unit.augmentations ?? [],
+      prostheticEnhancements: unit.prostheticEnhancements,
+      prostheticEnhancementCounts: unit.prostheticEnhancementCounts,
+      armorKitName: unit.armorKit ?? undefined,
+      customArmorDamageDivisor: unit.customArmorDamageDivisor ?? 1,
+      customArmorName: undefined,
+      armorFlags: unit.armorFlags ?? [],
+      equipment: unit.equipment ?? [],
+    },
+    'catalog',
+  );
   return { unit, tags };
 }
 export function infantryCatalogState(

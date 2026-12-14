@@ -33,6 +33,11 @@ export interface IPhysicalAttackContext {
   readonly hexesMoved?: number;
   readonly weaponsFiredFromArm?: readonly string[];
   /**
+   * Optional runtime weapon-id -> location map supplied by callers when
+   * `IUnitGameState.weaponLocationById` was not seeded onto `GameCreated`.
+   */
+  readonly weaponLocationById?: Readonly<Record<string, string>>;
+  /**
    * Per `implement-physical-attack-phase` task 4.3 / 5.3: target movement
    * modifier (TMM). Threaded into punch / kick / melee / DFA to-hit.
    */

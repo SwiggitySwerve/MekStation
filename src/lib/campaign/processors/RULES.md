@@ -1,70 +1,28 @@
-# Battle outcome application: pilot tallies
+# Battle outcome application
 
-`applyOutcome` in `postBattleProcessor.ts` is the one place an applied battle
-outcome reaches a pilot. The day pipeline, the review page's "Apply outcome"
-and the store's retry all reach it (`applyPostBattle` for the last two).
+@spec openspec/specs/campaign-combat-loop/spec.md
+@spec openspec/specs/awards/spec.md
 
-A battle a pilot fought is counted in two places, by two owners with different
-scopes. Both are written from the same step of `applyOutcome`, for the same
-delta, at the D-5 commit point:
+[planBattleOutcome](planBattleOutcome.ts) owns the calculation for one match. It takes the campaign, outcome, roster, vault pilots, time and vault-write permission as data. It reads no browser store. An applied match produces no effects. A failed calculation throws before any caller commits. The launch manifest maps session units back to campaign instances. The resulting plan contains the campaign, roster patches, career records, events and proposed effects.
 
-- **Per-campaign tally: the roster entry's `campaignKills` and
-  `campaignMissions`** (`ICampaignRosterEntry`, saved with the campaign).
-  Every roster pilot, NPCs included. The auto-award engine thresholds against
-  these (`awards/categoryCheckers.ts`), and the D-8 invariant
-  `assertAwardsMatchParticipation` pins them. Written by `applyPilotDelta`'s
-  patch, committed by `applyPilotPatches`.
-- **Career record: the vault pilot's `battleRecords`** (`IPilot`, saved to
-  SQLite through `/api/pilots`). Vault pilots only, across every campaign. One
-  record per matchId, so a re-apply after a campaign save that never landed
-  adds nothing. Career stats (award progress, the Career Statistics card, the
-  pilot list's missions and kills) derive from it through `derivePilotStats`
-  and are never stored. Written by `commitBattleRecords`.
+## Pilot tallies
 
-A record is written only where the roster patch is (a roster entry resolved
-for the delta), and only for a pilot the vault holds. No other code adds to
-either tally.
+- The roster entry holds campaign kills and missions. Each resolved participating pilot can gain a campaign tally, including a roster-only pilot. Award checks read these tallies.
+- A vault pilot can receive one career record per match. Career statistics derive from that pilot's battle records across campaigns. A campaign casualty affects campaign availability. The career record reports survival and keeps the vault's independent status.
+- The assigned pilot reference determines credit. Session unit IDs identify the after-action report rows for kill attribution. A solo opening also supplies starting wounds so carrying an earlier injury into a new battle cannot award it twice.
 
-The pilot store is not persisted, so after a reload the vault is empty until a
-list load applies. `applyOutcome` refuses an outcome while the vault has never
-loaded (`outcomesAwaitPilotVault` in `pilotVaultReadiness.ts`: no list load
-applied, the vault empty, a delta resolving to a roster entry). The refusal
-throws before the commit point, so nothing moves and the outcome stays queued
-with its error, as any failed apply does. The entry points load the vault
-first (`loadPilotVaultFor`): the day advance (`advanceOneDay`), the review
-page's Apply and the store's retry. A vault that loaded empty is ready; a
-guest loads nothing.
+## Browser and day processing
 
-A co-op guest mirror writes no vault record: its pilots are the host's and it
-cannot save. The guard sits in `applyOutcome` because every apply path goes
-through it; enqueueing an outcome writes no pilot state.
+[applyOutcome](postBattleProcessor.ts) reads the browser stores and commits the plan after all calculations succeed. A pilot vault that has never loaded can block an application. The day advance, review page and retry load the vault first. A loaded empty vault is ready. A co-op guest mirror writes no vault records or awards.
 
-Records are saved through the pilot award save chain (`savePilotAwards`, the
-unsaved mark). In the day pipeline they are saved once the day stands
-(`persistDayAwardGrants`) and rolled back with it (`dayAdvanceSnapshot`);
-`applyPostBattle` saves them at once.
+The wrapper applies roster patches and [career records](postBattleProcessor.battleRecords.ts), publishes contract fulfillment and records any unattributed deltas through the existing quarantine path. The day pipeline saves the pilot changes once the day stands and rolls them back with a failed day. Manual application requests persistence immediately.
 
-# Battle outcome application: award grants
+## Solo settlement
 
-Awards are granted one way, `grantAutoAwards` in `autoAwardsProcessor.ts`:
-the engine evaluates the categories its trigger covers
-(`AUTO_AWARD_TRIGGER_CATEGORIES` beside `AutoAwardTrigger`), the grants are
-written to the vault in memory and marked unsaved. Two callers use it:
+[applySoloBattle](../battle/soloSettlement.ts) reads the local vault and campaign on the same database handle. [The solo planner](../battle/planSoloSettlement.ts) requires every deployed player unit and pilot to match the saved opening. Missing or conflicting credit, an unattributed player delta or an unsupported settlement aborts the entire transaction. The source commits pilot changes with the campaign, journal checkpoint when applicable, review closure and application receipt. An interrupted transaction leaves the battle available to apply. An authorized retry after a committed write returns the original receipt.
 
-- **The monthly tick** (`autoAwardsProcessor`, phase PERSONNEL): every
-  category.
-- **`applyOutcome`**, right after the tallies and records are committed:
-  `post_scenario` for a scenario battle, `post_mission` otherwise. Those
-  triggers cover only the categories a battle can move (kill, scenario,
-  injury, and the stubbed scenario-kill, combat and survival); time, skill and
-  rank wait for the monthly tick. A co-op guest grants nothing.
+## Awards
 
-A post-battle grant evaluates only the battle's roster pilots
-(`pilotsUpdated`, passed as `participantPilotIds`); the monthly tick
-evaluates the whole roster. An empty participant list grants nothing; it
-never falls back to the whole roster.
+[The award planner](../awards/planAutoAwards.ts) owns eligibility and grant stacking. It evaluates the updated campaign and roster for the trigger's categories. A scenario uses `post_scenario` and another battle uses `post_mission`. Only participating pilots are considered. An empty list awards nobody. The monthly browser processor checks the full roster and every category.
 
-Grants are saved like battle records: in the day pipeline once the day stands
-(`persistDayAwardGrants` reads the `award_granted` events) and rolled back with
-it; `applyPostBattle` saves them at once. A held award is never granted again
-(every auto-grant award is non-stackable), so a re-apply earns nothing twice.
+The browser's [award processor](autoAwardsProcessor.ts) updates the in-memory vault and marks changes for saving. Solo settlement folds the grants into the same pilot writes as the career records. An award ID has one vault entry. A permitted repeat increments its count and retains the original date and context.

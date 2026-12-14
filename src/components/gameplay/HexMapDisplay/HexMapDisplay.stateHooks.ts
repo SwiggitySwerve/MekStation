@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 
 import type {
   ICombatRangeHex,
+  IEnvironmentalConditions,
+  IGameEvent,
   IGameState,
   IHex,
   IHexCoordinate,
@@ -12,9 +14,14 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
+import { viewerKnownCombatState } from '@/components/gameplay/fogVisibility';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { GamePhase, GameSide, TerrainType } from '@/types/gameplay';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
+import {
+  combatProjectionStateInputs,
+  combatStateForProjection,
+} from '@/utils/gameplay/combatProjection.state';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
@@ -179,6 +186,9 @@ export function useCombatRangeLookup({
   weapons,
   targetUnitId,
   combatState,
+  events,
+  optionalRules,
+  environmentalConditions,
 }: {
   readonly selectedToken: IUnitToken | null;
   readonly friendlySide: GameSide;
@@ -189,6 +199,9 @@ export function useCombatRangeLookup({
   readonly weapons: readonly IWeaponStatus[];
   readonly targetUnitId?: string | null;
   readonly combatState?: IGameState | null;
+  readonly events?: readonly IGameEvent[];
+  readonly optionalRules?: readonly string[];
+  readonly environmentalConditions?: IEnvironmentalConditions;
 }): ReadonlyMap<string, ICombatRangeHex> {
   return useMemo(() => {
     const map = new Map<string, ICombatRangeHex>();
@@ -209,17 +222,27 @@ export function useCombatRangeLookup({
       grid: hexGrid,
       tokens,
       weapons,
-      combatState,
+      ...combatProjectionStateInputs(combatState, events),
+      // View-only: LOS blockers and units come from what the viewer can see,
+      // the same units as the hover LOS line (`viewerKnownUnits`).
+      combatState: combatStateForProjection(
+        viewerKnownCombatState(combatState, tokens),
+      ),
+      optionalRules,
+      environmentalConditions,
     })) {
       map.set(coordToKey(combatInfo.hex), combatInfo);
     }
     return map;
   }, [
     combatState,
+    events,
+    environmentalConditions,
     friendlySide,
     hasConfiguredWeaponList,
     hexGrid,
     hexes,
+    optionalRules,
     selectedToken,
     targetUnitId,
     tokens,

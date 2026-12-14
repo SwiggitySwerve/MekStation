@@ -1,6 +1,7 @@
 import { EngineType } from '../../types/construction/EngineType';
 import {
   getArmorBVMultiplier,
+  getNativeArmorName,
   getEngineBVMultiplier,
   getGyroBVMultiplier,
   getStructureBVMultiplier,
@@ -104,12 +105,14 @@ export function calculateDefensiveBV(
     config.totalStructurePoints * 1.5 * structureMultiplier * engineMultiplier;
   const gyroBV = config.tonnage * gyroMultiplier;
 
-  const baseDef =
-    armorBV +
-    structureBV +
-    gyroBV +
-    resolvedDefensiveEquipmentBV -
-    explosivePenalties;
+  const defensivePool =
+    armorBV + structureBV + gyroBV + resolvedDefensiveEquipmentBV;
+  // MekBVCalculator.java:269 -> HeatTrackingBVCalculator.java:65-70 (48fcb2f64).
+  const baseDef = applyHeatTrackingMinimumDefensiveBV(
+    defensivePool,
+    explosivePenalties,
+    config.tonnage > 0 && config.totalStructurePoints > 0,
+  );
 
   const movementTMM = calculateTMM(
     config.runMP,
@@ -146,6 +149,35 @@ export function calculateDefensiveBV(
   };
 }
 
+/**
+ * Apply the HeatTrackingBVCalculator minimum defensive value floor of 1 after
+ * explosive penalties and before type/TMM scaling.
+ * MegaMek 48fcb2f64: HeatTrackingBVCalculator.java:65-70, invoked by
+ * MekBVCalculator.java:269 and AeroBVCalculator.java:114 (overridden empty in
+ * LargeAeroBVCalculator.java:145-146).
+ *
+ * Requires finite inputs, a positive pre-explosive pool, and structural
+ * validity (`hasValidStructure`) so corrupt/empty inputs (e.g. tonnage = 0,
+ * structure = 0, SI = 0, or non-finite values) are never silently legitimized
+ * as BV = 1.
+ */
+export function applyHeatTrackingMinimumDefensiveBV(
+  defensivePool: number,
+  explosivePenalties: number,
+  hasValidStructure = true,
+): number {
+  const postExplosive = defensivePool - explosivePenalties;
+  if (
+    !hasValidStructure ||
+    !Number.isFinite(defensivePool) ||
+    !Number.isFinite(explosivePenalties) ||
+    defensivePool <= 0
+  ) {
+    return postExplosive;
+  }
+  return Math.max(1, postExplosive);
+}
+
 export const MODULAR_ARMOR_BV_ID = 'modulararmor';
 /** Undamaged construction mounts. MiscType.java:2524-2543 (48fcb2f64). */
 export function getModularArmorBVPoints(count: number): number {
@@ -153,29 +185,7 @@ export function getModularArmorBVPoints(count: number): number {
 }
 
 /** Native MegaMek codes are not local ArmorType enum ordinals. */
-export function getNativeArmorBVMultiplier(type: string | number): number {
-  return getArmorBVMultiplier(getNativeArmorName(type));
-}
-
-export function getNativeArmorName(type: string | number): string {
-  const names: Readonly<Record<number, string>> = {
-    2: 'reactive',
-    3: 'reflective',
-    4: 'hardened',
-    10: 'commercial',
-    16: 'ferro-lamellor',
-    // T_ARMOR_STEALTH_VEHICLE (EquipmentType.java:107); BLK_ARMOR_CODES STEALTH.
-    22: 'stealth',
-    23: 'anti-penetrative',
-    24: 'heat-dissipating',
-    26: 'ballistic-reinforced',
-  };
-  const name =
-    typeof type === 'number'
-      ? (names[type] ?? 'standard')
-      : type
-          .toLowerCase()
-          .replace(/_/g, '-')
-          .replace(/^anti-penetrative-ablation$/, 'anti-penetrative');
-  return name;
-}
+export {
+  getArmorBVMultiplier as getNativeArmorBVMultiplier,
+  getNativeArmorName,
+};

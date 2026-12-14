@@ -79,6 +79,7 @@ export {
   getSprintMPForCapability,
 } from './movementCapability';
 export {
+  effectiveStepIsFirst,
   movementCostContextForCapability,
   movementCostContextForStep,
 } from './costContext';

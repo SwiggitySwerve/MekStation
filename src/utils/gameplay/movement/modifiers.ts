@@ -4,11 +4,18 @@
 
 import type { MovementHeatProfile, MovementMotiveMode } from '@/types/gameplay';
 
+import {
+  EVADE_HEAT_BONUS,
+  JUMP_HEAT,
+  RUN_HEAT,
+  SPRINT_HEAT,
+  WALK_HEAT,
+} from '@/constants/heat';
 import { MovementType } from '@/types/gameplay';
-import { calculateTMM as calculateTargetMovementModifier } from '@/utils/gameplay/toHit/movementModifiers';
-
-const STANDARD_EVADE_HEAT = 4;
-const STANDARD_SPRINT_HEAT = 3;
+import {
+  calculateAttackerMovementModifier as attackerMovementDetail,
+  calculateTMM as calculateTargetMovementModifier,
+} from '@/utils/gameplay/toHit/movementModifiers';
 
 function motiveModeGeneratesMovementHeat(
   movementMode: MovementMotiveMode | undefined,
@@ -110,15 +117,15 @@ export function calculateMovementHeat(
     case MovementType.Stationary:
       return 0;
     case MovementType.Walk:
-      return 1;
+      return WALK_HEAT;
     case MovementType.Run:
-      return 2;
+      return RUN_HEAT;
     case MovementType.Sprint:
-      return STANDARD_SPRINT_HEAT;
+      return SPRINT_HEAT;
     case MovementType.Evade:
-      return STANDARD_EVADE_HEAT;
+      return RUN_HEAT + EVADE_HEAT_BONUS;
     case MovementType.Jump:
-      return Math.max(hexesMoved - partialWingJumpBonus, 3);
+      return Math.max(hexesMoved - partialWingJumpBonus, JUMP_HEAT);
     default:
       return 0;
   }
@@ -143,18 +150,5 @@ export function calculateTMM(
 export function calculateAttackerMovementModifier(
   movementType: MovementType,
 ): number {
-  switch (movementType) {
-    case MovementType.Stationary:
-      return 0;
-    case MovementType.Walk:
-      return 1;
-    case MovementType.Run:
-    case MovementType.Evade:
-    case MovementType.Sprint:
-      return 2;
-    case MovementType.Jump:
-      return 3;
-    default:
-      return 0;
-  }
+  return attackerMovementDetail(movementType).value ?? 0;
 }

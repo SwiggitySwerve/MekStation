@@ -49,9 +49,10 @@ export interface InfantryUnitObjectInput {
 /**
  * Build the discriminated infantry unit object for the record-sheet service.
  *
- * The full source supplies nominal BV and transport tonnage through their
- * owners. Legacy partial inputs retain zero tonnage. Composition, weapons
- * and field guns pass through by name / id.
+ * The full source supplies nominal BV and carrying/transport tonnage through
+ * their pinned owners. Legacy partial inputs without `source` leave transport
+ * tonnage unavailable (`Number.NaN`) rather than fabricating `0` or an estimate.
+ * Composition, weapons and field guns pass through by name / id.
  *
  * A weapon BV cannot price leaves BV unavailable: the sheet still renders,
  * prints 'BV unavailable' and marks the weapon the extractor cannot resolve.
@@ -65,7 +66,9 @@ export function buildInfantryUnitObject(
     name: input.name,
     chassis: input.chassis || input.name.split(' ')[0] || 'Unknown',
     model: input.model || input.name.split(' ').slice(1).join(' ') || 'Custom',
-    tonnage: input.source ? calculateInfantryTransportWeight(input.source) : 0,
+    tonnage: input.source
+      ? calculateInfantryTransportWeight(input.source)
+      : Number.NaN,
     battleValue: bv?.final,
     techBase: String(input.techBase),
     rulesLevel: String(input.rulesLevel),

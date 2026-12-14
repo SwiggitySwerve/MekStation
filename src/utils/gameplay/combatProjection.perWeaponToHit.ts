@@ -21,6 +21,8 @@ function expectedDamageForWeapon(damage: number, toHitNumber: number): number {
 export function withPerWeaponToHitProjections({
   enabled,
   options,
+  primaryTargetId,
+  firingFacts,
   attacker,
   targetUnitId,
   combatState,
@@ -31,11 +33,17 @@ export function withPerWeaponToHitProjections({
   targetTerrainModifier,
   interveningTerrainEffects,
   indirectFire,
+  grid,
+  optionalRules,
+  losContext,
+  environmentalConditions,
 }: {
   readonly enabled: boolean;
   readonly options: readonly ICombatWeaponRangeOption[];
   readonly attacker: IUnitToken;
   readonly targetUnitId?: string;
+  readonly primaryTargetId?: string;
+  readonly firingFacts?: ToHitProjectionInput['firingFacts'];
   readonly combatState?: IGameState | null;
   readonly distance: number;
   readonly weapons: readonly IWeaponStatus[];
@@ -44,6 +52,10 @@ export function withPerWeaponToHitProjections({
   readonly targetTerrainModifier: ToHitProjectionInput['targetTerrainModifier'];
   readonly interveningTerrainEffects: readonly ILOSInterveningTerrainEffect[];
   readonly indirectFire?: ToHitProjectionInput['indirectFire'];
+  readonly grid?: ToHitProjectionInput['grid'];
+  readonly optionalRules?: ToHitProjectionInput['optionalRules'];
+  readonly losContext?: ToHitProjectionInput['losContext'];
+  readonly environmentalConditions?: ToHitProjectionInput['environmentalConditions'];
 }): readonly ICombatWeaponRangeOption[] {
   if (!enabled) return options;
 
@@ -52,6 +64,8 @@ export function withPerWeaponToHitProjections({
     const projection = deriveToHitProjection({
       attacker,
       targetUnitId,
+      primaryTargetId,
+      firingFacts,
       combatState,
       rangeBracket: weaponBracketAtDistance(weapon, distance),
       distance,
@@ -61,6 +75,10 @@ export function withPerWeaponToHitProjections({
       targetTerrainModifier,
       interveningTerrainEffects,
       indirectFire,
+      grid,
+      optionalRules,
+      losContext,
+      environmentalConditions,
     });
     if (projection) projections.set(weapon.id, projection);
   }
@@ -70,6 +88,7 @@ export function withPerWeaponToHitProjections({
     return projection
       ? {
           ...option,
+          rangeBracket: projection.rangeBracket,
           toHitNumber: projection.toHitNumber,
           toHitModifiers: projection.toHitModifiers,
           toHitReason: projection.toHitReason,

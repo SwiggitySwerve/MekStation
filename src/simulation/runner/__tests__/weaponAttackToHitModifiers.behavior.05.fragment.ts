@@ -84,17 +84,17 @@ describe('runAttackPhase to-hit modifier integration', () => {
       source: 'terrain',
     });
 
-    expect(waterPayload.toHitNumber).toBe(4);
+    // MegaMek 48fcb2f64 Compute.java:3184-3337 & ComputeTerrainMods.java:184-193,240-281:
+    // depth-1 water grants +1 Partial Cover only (no -1 Target Terrain).
+    expect(waterPayload.toHitNumber).toBe(5);
     expectModifier(waterPayload, {
       name: 'Partial Cover',
       value: 1,
       source: 'terrain',
     });
-    expectModifier(waterPayload, {
-      name: 'Target Terrain',
-      value: -1,
-      source: 'terrain',
-    });
+    expect(waterPayload.modifiers).not.toContainEqual(
+      expect.objectContaining({ name: 'Target Terrain' }),
+    );
 
     expect(smokePayload.toHitNumber).toBe(5);
     expect(smokePayload.modifiers).not.toContainEqual(
@@ -110,12 +110,10 @@ describe('runAttackPhase to-hit modifier integration', () => {
     });
   });
 
-  it('grants no partial cover for a swamp target hex (audit 2026-06-09 C-7)', () => {
-    // MegaMek grants no swamp partial cover: LosEffects has no swamp cover
-    // source, so a swamp target hex must not produce the +1 Partial Cover
-    // modifier (nor the downstream leg-hit conversion gated on it). The local
-    // target-in swamp +1 Target Terrain modifier is a separate, documented
-    // MekStation deviation and stays.
+  it('grants no partial cover or target terrain modifier for a non-stuck swamp target hex (audit 2026-06-09 C-7)', () => {
+    // MegaMek 48fcb2f64 Compute.java:3184-3337 & ComputeTerrainMods.java:184-193,240-281:
+    // swamp grants neither +1 Partial Cover nor a +1 Target Terrain modifier
+    // (only -2 if stuck in swamp, handled separately).
     const swampEvents = runModifierScenario({
       grid: createGrid(TerrainType.Swamp),
     });
@@ -125,12 +123,10 @@ describe('runAttackPhase to-hit modifier integration', () => {
     expect(swampPayload.modifiers).not.toContainEqual(
       expect.objectContaining({ name: 'Partial Cover' }),
     );
-    expectModifier(swampPayload, {
-      name: 'Target Terrain',
-      value: 1,
-      source: 'terrain',
-    });
-    expect(swampPayload.toHitNumber).toBe(5);
+    expect(swampPayload.modifiers).not.toContainEqual(
+      expect.objectContaining({ name: 'Target Terrain' }),
+    );
+    expect(swampPayload.toHitNumber).toBe(4);
   });
 
   it('threads environmental light, weather, fog, and missile wind into AttackDeclared', () => {

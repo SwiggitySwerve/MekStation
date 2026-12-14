@@ -4,6 +4,7 @@ import type {
   IHexCoordinate,
 } from '@/types/gameplay';
 
+import type { ITurnAttackLifecycle } from './attackResolutionLifecycle';
 import type { CriticalSlotManifest } from './criticalHitResolution';
 import type { D6Roller, DiceRoller } from './diceTypes';
 
@@ -27,6 +28,8 @@ export interface HeatPhaseUnitContext {
   readonly unit: HeatPhaseUnit;
   readonly unitState: HeatPhaseUnitState;
   readonly turn: number;
+  /** Shared by the phase. Standalone unit calculations can derive it from events. */
+  readonly turnLifecycle?: ITurnAttackLifecycle;
   readonly hotDogTargetNumberModifier: number;
   readonly diceRoller: DiceRoller;
   readonly options?: IResolveHeatPhaseOptions;

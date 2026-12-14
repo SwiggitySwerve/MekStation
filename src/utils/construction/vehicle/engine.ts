@@ -31,6 +31,7 @@ import {
 
 import { getBaseEngineWeight } from '../engineCalculations';
 import supportEngine from './supportEngine.json';
+import { isSmallSupportVehicle } from './supportSize';
 import supportSizeClass from './supportSizeClass.json';
 import suspensionTable from './suspension.json';
 
@@ -200,12 +201,26 @@ const SUPPORT_ENGINE_MULTIPLIERS: Readonly<
   [VehicleOnlyEngineType.BATTERY]: [0, 0, 1.5, 1.2, 1, 0.8],
 };
 
+/** Fixed-wing support motion token for shared TestSupportVehicle tables. */
+export const FIXED_WING_SUPPORT_MOTION = 'FixedWingSupport' as const;
+export type SupportVehicleMotionKind =
+  | GroundMotionType
+  | typeof FIXED_WING_SUPPORT_MOTION;
+
+/** Whether an engine type uses the TestSupportVehicle SV_ENGINE_RATINGS table. */
+export function isSupportedSupportEngineType(
+  engineType: VehicleEngineType,
+): boolean {
+  return Object.hasOwn(SUPPORT_ENGINE_MULTIPLIERS, engineType);
+}
+
 /**
- * Small, medium and large getBaseEngineValue: SupportTank.java:328-389 and
- * SupportVTOL.java:122-131 (not SVType's table, which Engine does not read).
+ * Small, medium and large getBaseEngineValue: SupportTank.java:328-389,
+ * SupportVTOL.java:122-131, and FixedWingSupport.java:326-334
+ * (TestSupportVehicle.java:90-91 at 48fcb2f64a1b3f2d575707ce5653dad64927b587).
  */
 const SUPPORT_BASE_ENGINE_VALUES: Readonly<
-  Partial<Record<GroundMotionType, readonly number[]>>
+  Partial<Record<SupportVehicleMotionKind, readonly number[]>>
 > = {
   [GroundMotionType.HOVER]: [0.0025, 0.004, 0.008],
   [GroundMotionType.NAVAL]: [0.004, 0.007, 0.007],
@@ -217,6 +232,7 @@ const SUPPORT_BASE_ENGINE_VALUES: Readonly<
   [GroundMotionType.RAIL]: [0.003, 0.004, 0.005],
   [GroundMotionType.MAGLEV]: [0.003, 0.004, 0.005],
   [GroundMotionType.VTOL]: [0.002, 0.0025, 0.004],
+  [FIXED_WING_SUPPORT_MOTION]: [0.005, 0.01, 0.015],
 };
 
 /**
@@ -234,16 +250,7 @@ export function hasSupportVehicleSizeTable(motionType: string): boolean {
   return Object.hasOwn(SUPPORT_MEDIUM_MAX_TONS, motionType);
 }
 
-/**
- * The one owner of the support-vehicle size class (3.2-vd 4a-1 found-and-fixed:
- * the support handler and the crew rule read it too). MegaMek 48fcb2f64
- * EntityWeightClass.java: small is under 5 t (LESS_THAN_5, :76) and the medium
- * ceiling is per movement mode (:79-99), selected in getWeightClass(double,
- * Entity) for SupportTank / SupportVTOL (:333-391).
- */
-export function isSmallSupportVehicle(tonnage: number): boolean {
-  return tonnage < supportSizeClass.smallBelowTons;
-}
+export { isSmallSupportVehicle } from './supportSize';
 
 /**
  * Heaviest medium fixed-wing support vehicle; heavier ones are Large Support
@@ -257,13 +264,13 @@ export const FIXED_WING_SUPPORT_MEDIUM_MAX_TONS: number =
 /** EntityWeightClass.java:80-97; shared chassis/engine weight-class selection. */
 export function getSupportVehicleSizeIndex(
   tonnage: number,
-  motionType: GroundMotionType,
+  motionType: SupportVehicleMotionKind,
 ): number {
-  return isSmallSupportVehicle(tonnage)
-    ? 0
-    : tonnage > (SUPPORT_MEDIUM_MAX_TONS[motionType] ?? 300)
-      ? 2
-      : 1;
+  const mediumMax =
+    motionType === FIXED_WING_SUPPORT_MOTION
+      ? FIXED_WING_SUPPORT_MEDIUM_MAX_TONS
+      : (SUPPORT_MEDIUM_MAX_TONS[motionType] ?? 300);
+  return isSmallSupportVehicle(tonnage) ? 0 : tonnage > mediumMax ? 2 : 1;
 }
 
 const SUPPORT_SIZE_CLASSES = [
@@ -316,6 +323,12 @@ export function computeVehicleInstalledEngineWeight(
     : computeVehicleEngineWeight(state.engineRating, state.engineType, state);
 }
 
+export type SupportVehicleEngineInputContext =
+  | SupportVehicleEngineContext
+  | (Omit<SupportVehicleEngineContext, 'motionType'> & {
+      readonly motionType: typeof FIXED_WING_SUPPORT_MOTION;
+    });
+
 /**
  * Support-vehicle engine weight: Engine.getWeightEngine's support branch
  * (Engine.java:396-404, getWeight :453-474), rounded by RoundWeight.SV_ENGINE
@@ -325,11 +338,16 @@ export function computeVehicleInstalledEngineWeight(
 export function computeSupportVehicleEngineWeight(
   rating: number,
   engineType: VehicleEngineType,
-  context: SupportVehicleEngineContext,
+  context: SupportVehicleEngineInputContext,
 ): number {
   const multipliers = SUPPORT_ENGINE_MULTIPLIERS[engineType];
-  if (!multipliers)
-    return computeVehicleEngineWeight(rating, engineType, context);
+  if (!multipliers) {
+    const combatContext: CombatVehicleEngineContext =
+      context.motionType === FIXED_WING_SUPPORT_MOTION
+        ? { tonnage: context.tonnage, motionType: GroundMotionType.TRACKED }
+        : context;
+    return computeVehicleEngineWeight(rating, engineType, combatContext);
+  }
   const { tonnage, motionType } = context;
   const techRating =
     context.engineTechRating ?? DEFAULT_SUPPORT_ENGINE_TECH_RATING;

@@ -110,6 +110,12 @@ const registryNames = new Map<string, string>();
 for (const [name, id] of Object.entries(NAME_MAPPINGS_DATA))
   if (typeof id === 'string' && registryIds.has(id))
     registryNames.set(name.toLowerCase(), id);
+// Saved BLK equipment slugs retain their native type. MegaMek 48fcb2f64
+// AmmoType.java:15410-15423 registers Coolant Pod as a bin, although the
+// generic catalog also has an older miscellaneous entry with that slug.
+const coolantPod = registryNames.get('coolant pod');
+if (coolantPod) registryNames.set('coolant-pod', coolantPod);
+
 export const isRegistryEquipment = (id: string): boolean => registryIds.has(id);
 export const isLegacyEquipmentId = (id: string): boolean =>
   !isRegistryEquipment(id);
@@ -156,6 +162,28 @@ export const techRoute = (
   techRoutes.get(name.trim().toLowerCase());
 export const techRouteId = (name: string, clan: boolean): string | undefined =>
   techRoute(name)?.[clan ? 'CLAN' : 'INNER_SPHERE'];
+
+/** A mixed chassis reads an unqualified LRT 15 or SRT 6 as IS. Keep the
+ * other variant identifiable in edited and saved critical cells even
+ * when its display name is identical (MtfFile.java:1052,1210-1212 at
+ * 48fcb2f64, CLLRT15.java:55-56, ISLRT15.java:56-57).
+ */
+export function mountedCriticalName(
+  name: string,
+  id: string,
+  mixed: boolean,
+): string {
+  const route = mixed && techRoute(name);
+  if (!route || route.CLAN === route.INNER_SPHERE || id !== route.CLAN)
+    return name;
+  // Never emit a local id as a Java equipment name. Accept only an exact
+  // catalog alias, including CLStreakSRM2 (OS) (CLStreakSRM2OS.java:63-65).
+  const qualified = 'Clan ' + name;
+  if (NAME_MAPPINGS_DATA[qualified] === id) return qualified;
+  const native = 'CL' + name.replace(/\s+(?!\()/g, '');
+  return NAME_MAPPINGS_DATA[native] === id ? native : name;
+}
+
 export function preferRegistryEquipment<
   T extends { id: string } | null | undefined,
 >(previous: T, imported: NonNullable<T> | undefined, name: string): T {

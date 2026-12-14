@@ -10,6 +10,7 @@
 import type { UnitState } from '@/stores/unitState';
 import type { IArmorAllocation } from '@/types/construction/ArmorAllocation';
 
+import { calculateArmorTonnage } from '@/services/units/unitLoaderService/armorCalculations';
 import { createEmptyArmorAllocation } from '@/types/construction/ArmorAllocation';
 import { getUniformArmorMassType } from '@/types/construction/ArmorType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
@@ -20,18 +21,53 @@ import {
   getMaxTotalArmor,
   calculateOptimalArmorAllocation,
 } from '@/utils/construction/armorCalculations';
+import { resolveEffectiveBattleMechArmorType } from '@/utils/validation/mechArmorValidation';
 
 import type { UnitSliceGetFn, UnitSliceSetFn } from './unitSliceTypes';
+
+function retainedSourceArmorType(
+  state: Pick<UnitState, 'armorType' | 'bvContext'>,
+): string | undefined {
+  const { armorType, bvContext } = state;
+  return armorType === bvContext?.types.armorType
+    ? bvContext.source.armor?.type
+    : undefined;
+}
 
 export function selectArmorMassType(
   state: Pick<UnitState, 'armorType' | 'bvContext'>,
 ): UnitState['armorType'] {
-  const { armorType, bvContext } = state;
   return getUniformArmorMassType(
-    armorType,
-    armorType === bvContext?.types.armorType
-      ? bvContext.source.armor?.type
-      : undefined,
+    state.armorType,
+    retainedSourceArmorType(state),
+  );
+}
+
+/** Single-owner patchwork check delegated to `resolveEffectiveBattleMechArmorType`. */
+export function isPatchworkMechArmor(
+  state: Pick<UnitState, 'armorType' | 'bvContext'>,
+): boolean {
+  return resolveEffectiveBattleMechArmorType(
+    state.armorType,
+    retainedSourceArmorType(state),
+  ).isPatchwork;
+}
+
+/** Single-owner patchwork tonnage delegated to `calculateArmorTonnage` (`TestEntity.java:600-616`). */
+export function resolvePatchworkMechArmorTonnage(
+  state: Pick<UnitState, 'armorType' | 'configuration' | 'bvContext'>,
+  allocation: IArmorAllocation,
+): number {
+  const retainedSource =
+    state.armorType === state.bvContext?.types.armorType
+      ? state.bvContext.source
+      : undefined;
+  return calculateArmorTonnage(
+    allocation,
+    state.armorType,
+    state.configuration,
+    retainedSource?.armor,
+    retainedSource?.criticalSlots,
   );
 }
 
@@ -60,14 +96,25 @@ export function createArmorSlice(
   _get: UnitSliceGetFn,
 ): UnitArmorActions {
   return {
-    setArmorTonnage: (tonnage) =>
-      set({
-        armorTonnage: Math.max(0, tonnage),
-        isModified: true,
-        lastModifiedAt: Date.now(),
-      }),
+    setArmorTonnage: (tonnage) => {
+      if (!Number.isFinite(tonnage)) return;
+      set((state) => {
+        if (isPatchworkMechArmor(state)) return state;
+        return {
+          armorTonnage: Math.max(0, tonnage) || 0,
+          isModified: true,
+          lastModifiedAt: Date.now(),
+        };
+      });
+    },
 
-    setLocationArmor: (location, front, rear) =>
+    setLocationArmor: (location, front, rear) => {
+      if (
+        !Number.isFinite(front) ||
+        (rear !== undefined && !Number.isFinite(rear))
+      ) {
+        return;
+      }
       set((state) => {
         const newAllocation = { ...state.armorAllocation };
         const maxArmor = getMaxArmorForLocation(state.tonnage, location);
@@ -95,15 +142,28 @@ export function createArmorSlice(
           }
         }
 
+        // BMStructureTab.java:1597-1604 & TestEntity.java:1017-1021:
+        // uniform armor preserves deliberate paid armorTonnage; patchwork
+        // derives armorTonnage from allocated points via calculateArmorTonnage.
         return {
           armorAllocation: newAllocation,
+          ...(isPatchworkMechArmor(state)
+            ? {
+                armorTonnage: resolvePatchworkMechArmorTonnage(
+                  state,
+                  newAllocation,
+                ),
+              }
+            : {}),
           isModified: true,
           lastModifiedAt: Date.now(),
         };
-      }),
+      });
+    },
 
     autoAllocateArmor: () =>
       set((state) => {
+        if (isPatchworkMechArmor(state)) return state;
         const availablePoints = calculateArmorPoints(
           state.armorTonnage,
           selectArmorMassType(state),
@@ -143,6 +203,7 @@ export function createArmorSlice(
 
     maximizeArmor: () =>
       set((state) => {
+        if (isPatchworkMechArmor(state)) return state;
         const maxTotalArmor = getMaxTotalArmor(
           state.tonnage,
           state.configuration,
@@ -160,10 +221,21 @@ export function createArmorSlice(
       }),
 
     clearAllArmor: () =>
-      set({
-        armorAllocation: createEmptyArmorAllocation(),
-        isModified: true,
-        lastModifiedAt: Date.now(),
+      set((state) => {
+        const armorAllocation = createEmptyArmorAllocation();
+        return {
+          armorAllocation,
+          ...(isPatchworkMechArmor(state)
+            ? {
+                armorTonnage: resolvePatchworkMechArmorTonnage(
+                  state,
+                  armorAllocation,
+                ),
+              }
+            : {}),
+          isModified: true,
+          lastModifiedAt: Date.now(),
+        };
       }),
   };
 }

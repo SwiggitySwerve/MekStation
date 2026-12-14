@@ -5,11 +5,18 @@ import {
 
 import {
   BlkExportService as BlkExportServiceCore,
+  type ExportableBlkUnit,
+  type ExportableNativeUnit,
   type ExportableUnitState,
   type IBlkExportResult,
 } from './BlkExportServiceCore';
 
-export { ExportableUnitState, IBlkExportResult };
+export type {
+  ExportableBlkUnit,
+  ExportableNativeUnit,
+  ExportableUnitState,
+  IBlkExportResult,
+};
 
 export class BlkExportService extends BlkExportServiceCore {}
 

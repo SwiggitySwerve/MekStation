@@ -28,9 +28,18 @@ describe('gameValueFormatters', () => {
     [0.5, '0.5 t'],
     [19, '19.0 t'],
     [100, '100.0 t'],
-    [12.25, '12.3 t'],
+    [12.25, '12.25 t'],
+    [12.005, '12.01 t'],
+    [-0.001, '0.0 t'],
+    [0.1 + 0.2, '0.3 t'],
   ])('formats %s tons for the customizer', (tons, expected) => {
     expect(formatTons(tons)).toBe(expected);
+  });
+  it('uses at most two decimals, including before choosing singular or plural', () => {
+    expect(formatTons(0.014, 3)).toBe('0.01 t');
+    expect(formatWeight(1.001)).toBe('1 ton');
+    expect(formatWeight(1.015)).toBe('1.02 tons');
+    expect(formatWeight(2.1455, 3)).toBe('2.15 tons');
   });
   describe('formatBV', () => {
     it('should format Battle Value with thousands separator', () => {

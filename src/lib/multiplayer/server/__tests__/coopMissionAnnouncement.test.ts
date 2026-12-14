@@ -1,3 +1,4 @@
+/** @spec openspec/specs/coop-campaign-sync/spec.md */
 import Database from 'better-sqlite3';
 import assert from 'node:assert/strict';
 import { EventEmitter, once } from 'node:events';
@@ -196,11 +197,25 @@ describe('durable campaign mission announcements', () => {
 
   it('refuses a tampered persisted bootstrap before recovery, announcement or durable writes', async () => {
     const meta = await interruptAppend();
-    await fixture.store.updateMatchMeta(meta.matchId, {
+    const forged = {
       playerIds: ['FORGED'],
       sideAssignments: [],
       unitBootstrap: [],
-    });
+    };
+    await expect(
+      fixture.store.updateMatchMeta(meta.matchId, forged),
+    ).rejects.toThrow(/immutable/);
+    // Simulate damage on disk without weakening the public metadata writer.
+    const raw = new Database(fixture.matchPath);
+    try {
+      expect(
+        raw
+          .prepare('UPDATE mp_matches SET meta_json = ? WHERE match_id = ?')
+          .run(JSON.stringify({ ...meta, ...forged }), meta.matchId).changes,
+      ).toBe(1);
+    } finally {
+      raw.close();
+    }
     const census = countDurableRows(fixture.matchPath);
     const paths = [
       fixture.matchPath,

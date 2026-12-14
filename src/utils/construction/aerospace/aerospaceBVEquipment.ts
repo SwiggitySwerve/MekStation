@@ -24,13 +24,12 @@ export function calculateMountedAerospaceDefensiveBV(
   );
 }
 
-/** AeroBVCalculator.java:78-115; HeatTrackingBVCalculator.java:65-70,229-247. */
+/** AeroBVCalculator.java:79-113; HeatTrackingBVCalculator.java:229-247 (48fcb2f64). */
 export function calculateMountedAerospaceExplosivePenalty(
   input: Pick<
     IAerospaceBVInput,
     'equipment' | 'techBase' | 'sourceTechType' | 'year'
   >,
-  defensivePool: number,
 ): number {
   // Legacy flat inputs cannot decide chassis-wide Clan protection.
   if (input.techBase === undefined && input.sourceTechType === undefined)
@@ -76,10 +75,6 @@ export function calculateMountedAerospaceExplosivePenalty(
   }
   for (const [location, count] of capacitors)
     explosiveMounts += Math.min(count, ppcs.get(location) ?? 0);
-  if ((clan || hasCase) && (ammoTypes.size > 0 || explosiveMounts > 0))
-    return 0;
-  return (
-    defensivePool -
-    Math.max(1, defensivePool - 15 * ammoTypes.size - explosiveMounts)
-  );
+  if (clan || hasCase) return 0;
+  return 15 * ammoTypes.size + explosiveMounts;
 }

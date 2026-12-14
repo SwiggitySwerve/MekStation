@@ -2,125 +2,106 @@
 
 ## Purpose
 
-Defines Simulation System requirements for Replace applySimpleDamage with Full CombatResolver Pipeline, Physical Attack AI Decisions, PSR Resolution in Simulation, and SeededRandom for All Combat Randomness, preserving the source-of-truth scope introduced by archived change full-combat-parity.
+Headless simulation and AI: the full combat pipeline in simulation runs, seeded determinism, bot targeting, heat, weapon and movement scoring, AI difficulty tiers (pathfinding, resource planning, lance coordination, objectives, jump/ECM/vision), engine event and turn contracts, and the batch, swarm and CI tooling built on them.
+
 ## Requirements
 ### Requirement: Replace applySimpleDamage with Full CombatResolver Pipeline
 
-The simulation runner SHALL replace its simplified damage application (`applySimpleDamage()`) with the full `CombatResolver` pipeline used by the interactive game engine.
+The simulation runner SHALL resolve attacks through the same `CombatResolver` pipeline as the interactive engine, not `applySimpleDamage()`.
 
 #### Scenario: Simulation uses CombatResolver for weapon attacks
 
-- **WHEN** the simulation runner resolves a weapon attack
-- **THEN** it SHALL call `CombatResolver.resolveWeaponAttack()` instead of `applySimpleDamage()`
-- **AND** the full damage pipeline (armor → structure → transfer → critical → cascade) SHALL be executed
+- **WHEN** the runner resolves a weapon attack
+- **THEN** it SHALL call `CombatResolver.resolveWeaponAttack()` and run the full pipeline (armor → structure → transfer → critical → cascade)
 
 #### Scenario: Simulation damage matches interactive damage
 
-- **WHEN** identical attack scenarios are processed by both the simulation runner and the interactive game engine
-- **THEN** the damage results SHALL be identical for the same random seed
-- **AND** both paths SHALL produce the same event sequence
+- **WHEN** identical attacks run in the simulation and the interactive engine with one seed
+- **THEN** damage results and event sequences SHALL be identical
 
 #### Scenario: Simulation applies all damage events
 
-- **WHEN** the CombatResolver returns events from a weapon attack
-- **THEN** the simulation SHALL apply all returned events (DamageApplied, CriticalHitRolled, AmmoExplosion, PilotHit, UnitDestroyed)
-- **AND** the simulation state SHALL be updated accordingly
+- **WHEN** `CombatResolver` returns events
+- **THEN** the simulation SHALL apply all of them (DamageApplied, CriticalHitRolled, AmmoExplosion, PilotHit, UnitDestroyed) to its state
 
 ### Requirement: Physical Attack AI Decisions
 
-The simulation runner SHALL include AI logic for deciding and executing physical attacks during the physical attack phase.
+In the physical attack phase the AI SHALL weigh punch, kick, charge, DFA and push by to-hit probability, potential damage and PSR risk, and resolve chosen attacks through `CombatResolver.resolvePhysicalAttack()`, applying all resulting events.
 
 #### Scenario: AI considers physical attacks
 
-- **WHEN** the physical attack phase begins in a simulation
-- **THEN** the AI SHALL evaluate whether to punch, kick, charge, DFA, or push
-- **AND** the decision SHALL be based on to-hit probability, potential damage, and risk (PSR consequences)
+- **WHEN** the physical attack phase begins
+- **THEN** the AI SHALL evaluate each physical attack type on to-hit, damage and PSR risk
 
 #### Scenario: AI executes physical attack
 
-- **WHEN** the AI decides to perform a physical attack
-- **THEN** the attack SHALL be resolved through `CombatResolver.resolvePhysicalAttack()`
-- **AND** all resulting events SHALL be applied to the simulation state
+- **WHEN** the AI chooses a physical attack
+- **THEN** it SHALL resolve through `CombatResolver.resolvePhysicalAttack()` and apply all events
 
 #### Scenario: AI respects physical attack restrictions
 
-- **WHEN** the AI evaluates physical attacks
-- **THEN** the AI SHALL NOT attempt punches with arms that fired weapons
-- **AND** the AI SHALL NOT attempt kicks with legs that have destroyed hip actuators
+- **THEN** the AI SHALL NOT punch with an arm that fired weapons
+- **AND** SHALL NOT kick with a leg whose hip actuator is destroyed
 
 ### Requirement: PSR Resolution in Simulation
 
-The simulation runner SHALL resolve all piloting skill rolls that are triggered during the simulation.
+The runner SHALL resolve every triggered piloting skill roll (20+ damage, critical hit, physical attack, terrain and so on) through the piloting-skill-rolls system, invoking fall mechanics on failure.
 
 #### Scenario: PSR resolved during simulation turn
 
-- **WHEN** a PSR is triggered (20+ damage, critical hit, physical attack, terrain, etc.)
-- **THEN** the simulation SHALL resolve the PSR using the piloting-skill-rolls system
-- **AND** if the PSR fails, the fall-mechanics system SHALL be invoked
+- **WHEN** a PSR is triggered
+- **THEN** it SHALL be resolved, and a failure SHALL invoke fall mechanics
 
 #### Scenario: Multiple PSRs in a phase
 
-- **WHEN** multiple PSRs are queued in a single simulation phase
-- **THEN** they SHALL be resolved in order
-- **AND** the first failure SHALL cause a fall and clear remaining PSRs
+- **WHEN** several PSRs are queued in one phase
+- **THEN** they SHALL resolve in order, and the first failure SHALL cause a fall and clear the rest
 
 ### Requirement: SeededRandom for All Combat Randomness
 
-All combat randomness in the simulation SHALL flow through `SeededRandom` to ensure reproducibility, AND randomness in force generation, pilot synthesis, and AI variant selection SHALL also flow through `SeededRandom` instances seeded deterministically from the per-run seed (e.g., `baseSeed + runIndex`).
+All combat randomness SHALL flow through `SeededRandom`, as SHALL force generation, pilot synthesis and AI variant selection, each seeded from the per-run seed (`baseSeed + runIndex`).
 
 #### Scenario: Simulation uses SeededRandom for combat rolls
 
-- **WHEN** the simulation resolves attacks, critical hits, PSRs, and other random events
-- **THEN** all dice rolls SHALL use `SeededRandom` (or an injectable `DiceRoller` backed by `SeededRandom`)
-- **AND** the same seed SHALL produce identical simulation results
+- **WHEN** attacks, criticals, PSRs and other random events resolve
+- **THEN** every roll SHALL use `SeededRandom` (or an injected `DiceRoller` backed by it), and one seed SHALL give identical results
 
 #### Scenario: Swarm runs are seed-deterministic end to end
 
-- **GIVEN** a swarm run invoked with `--config <path> --seed 42 --runs 10`
-- **WHEN** the run completes
-- **AND** the same invocation is repeated
-- **THEN** the output JSON SHALL be byte-identical across both invocations
-- **AND** the `participants` payload SHALL be byte-identical
-- **AND** all per-run `chassisId` / `pilotId` / `gunnery` / `piloting` values SHALL match
+- **GIVEN** `--config <path> --seed 42 --runs 10` run twice
+- **THEN** the output JSON and the `participants` payload SHALL be byte-identical
+- **AND** every per-run `chassisId`, `pilotId`, `gunnery` and `piloting` SHALL match
 
 #### Scenario: Per-run seed derivation is deterministic
 
-- **GIVEN** a swarm with `baseSeed = 100` and `runs = 5`
-- **WHEN** each run begins
-- **THEN** the per-run seed SHALL be `baseSeed + runIndex` (i.e., 100, 101, 102, 103, 104)
-- **AND** the same seed/index pair SHALL always produce the same force / pilot / map / battle outcome
+- **GIVEN** `baseSeed = 100` and `runs = 5`
+- **THEN** run seeds SHALL be 100-104, and each seed/index pair SHALL always give the same force, pilots, map and outcome
 
 ### Requirement: Turn Loop Phase Expansion
 
-The simulation turn loop SHALL include the physical attack phase in its phase sequence.
+A simulation turn SHALL run Initiative → Movement → WeaponAttack → PhysicalAttack → Heat → End.
 
 #### Scenario: Physical attack phase in simulation turn loop
 
-- **WHEN** executing a simulation turn
-- **THEN** phases SHALL execute in order: Initiative → Movement → WeaponAttack → PhysicalAttack → Heat → End
-- **AND** the PhysicalAttack phase SHALL be processed between WeaponAttack and Heat
+- **THEN** PhysicalAttack SHALL run between WeaponAttack and Heat
 
 ### Requirement: Victory Condition Checks with New Combat Effects
 
-The simulation SHALL check for victory conditions that account for new combat effects.
+Victory SHALL be checked after destruction by critical cascade or ammo explosion, and after pilot death.
 
 #### Scenario: Unit destroyed by critical hit cascade
 
-- **WHEN** a unit is destroyed by an engine critical hit cascade or ammo explosion during simulation
-- **THEN** the simulation SHALL detect the unit's destruction
-- **AND** victory conditions SHALL be checked
+- **WHEN** an engine-critical cascade or ammo explosion destroys a unit
+- **THEN** the destruction SHALL be detected and victory checked
 
 #### Scenario: Pilot killed ends unit participation
 
-- **WHEN** a pilot is killed by cockpit hit or consciousness failure during simulation
-- **THEN** the unit SHALL be marked as inoperable
-- **AND** victory conditions SHALL be checked
+- **WHEN** a pilot dies from a cockpit hit or failed consciousness roll
+- **THEN** the unit SHALL be inoperable and victory checked
 
 ### Requirement: Bot Target Prioritization by Threat and Kill Probability
 
-`BotPlayer` SHALL select its attack target by evaluating each valid target with a composite score combining the target's offensive threat and the attacker's estimated kill probability, rather than picking uniformly at random.
-
-The score for each candidate target SHALL be computed as:
+`BotPlayer` SHALL pick the target with the highest composite score, not at random:
 
 ```
 threatScore = totalWeaponDamagePerTurn * remainingHpFraction / max(gunneryModifier, 1)
@@ -128,189 +109,150 @@ killProbability = clamp(1 - (toHitTN / 12), 0, 1)
 compositeScore = threatScore * killProbability
 ```
 
-Where `toHitTN` is estimated from the attacker's gunnery skill, the range-bracket modifier, and the firing-arc modifier to the target's hex. The highest composite score SHALL win; ties SHALL be broken using the injected `SeededRandom` so the decision remains reproducible.
+`toHitTN` is estimated from attacker gunnery, range bracket and firing-arc modifier to the target hex. Ties SHALL be broken with the injected `SeededRandom`.
 
 #### Scenario: Bot picks high-damage target over crippled light mech
 
-- **GIVEN** a bot attacker with two valid targets: an undamaged Atlas AS7-D (15 damage/turn) and a light mech at 20% armor (4 damage/turn) at equal range
+- **GIVEN** an undamaged Atlas AS7-D (15 damage/turn) and a light mech at 20% armor (4 damage/turn) at equal range
 - **WHEN** `BotPlayer.playAttackPhase` runs
-- **THEN** the emitted `AttackDeclared` event SHALL target the Atlas
-- **AND** the selection SHALL be reproducible across runs with the same seed
+- **THEN** `AttackDeclared` SHALL target the Atlas, reproducibly for a seed
 
 #### Scenario: Bot favors easier kill when threats are comparable
 
-- **GIVEN** two targets with equivalent threat scores, but target A has a to-hit TN of 8 and target B has a to-hit TN of 11
-- **WHEN** target prioritization runs
-- **THEN** the bot SHALL select target A (higher kill probability)
+- **GIVEN** equal threat, target A at TN 8 and target B at TN 11
+- **THEN** the bot SHALL pick A
 
 #### Scenario: Bot handles a single target without divide-by-zero
 
-- **GIVEN** exactly one valid target remains on the map
-- **WHEN** target prioritization runs
-- **THEN** the bot SHALL select that target without evaluating tie-breakers
-- **AND** the score computation SHALL NOT throw for zero-heat energy weapons
+- **GIVEN** exactly one valid target
+- **THEN** the bot SHALL pick it without tie-breaking, and scoring SHALL NOT throw for zero-heat energy weapons
 
 #### Scenario: Bot returns null when no valid targets exist
 
-- **GIVEN** all enemy units are destroyed or out of maximum weapon range
-- **WHEN** `BotPlayer.playAttackPhase` runs
-- **THEN** the method SHALL return `null` without raising an exception
+- **GIVEN** every enemy destroyed or beyond maximum weapon range
+- **THEN** `playAttackPhase` SHALL return `null` without throwing
 
 ### Requirement: Bot Firing-Arc Awareness
 
-`BotPlayer` SHALL exclude weapons that cannot fire into the target's current hex given the attacker's facing and torso-twist state. The arc calculation SHALL use the canonical `calculateFiringArc` helper from `src/utils/gameplay/firingArc.ts` and compare against each weapon's mounted arc.
+`BotPlayer` SHALL exclude weapons that cannot bear on the target hex given facing and torso twist, using `calculateFiringArc` (`src/utils/gameplay/firingArc.ts`) against each weapon's mounted arc.
 
 #### Scenario: Rear-mounted weapon fires when target is behind attacker
 
-- **GIVEN** a bot attacker with a rear-mounted medium laser and a target positioned in the rear arc
-- **WHEN** weapon selection runs
-- **THEN** the rear medium laser SHALL be included in the fire list
-- **AND** forward-mounted weapons in the same unit SHALL NOT be selected for that target
+- **GIVEN** a rear-mounted medium laser and a target in the rear arc
+- **THEN** the rear laser SHALL fire and forward-mounted weapons SHALL NOT be selected for that target
 
 #### Scenario: Torso twist shifts available forward weapons
 
-- **GIVEN** a bot attacker facing north with a target one hex-side to the east, and a pending torso twist to the right
-- **WHEN** firing-arc filtering runs
-- **THEN** forward-arc weapons SHALL be included because the twist brings the target into the forward arc
-- **AND** the emitted attack SHALL record the torso twist state
+- **GIVEN** an attacker facing north, a target one hex-side east and a pending right torso twist
+- **THEN** forward-arc weapons SHALL be included and the attack SHALL record the twist
 
 #### Scenario: Target fully outside all weapon arcs yields empty fire list
 
-- **GIVEN** all of the attacker's weapons mount in the front arc and the target is directly behind the attacker with no torso twist available
-- **WHEN** weapon selection runs
-- **THEN** the candidate weapon list SHALL be empty
-- **AND** `BotPlayer.playAttackPhase` SHALL return `null`
+- **GIVEN** all weapons front-mounted, the target directly behind and no twist available
+- **THEN** the candidate list SHALL be empty and `playAttackPhase` SHALL return `null`
 
 ### Requirement: Bot Heat Management Weapon Culling
 
-`BotPlayer` SHALL project the attacker's post-attack heat (`currentHeat + movementHeat + sum(candidateWeaponHeat)`) and, if that value exceeds `IBotBehavior.safeHeatThreshold` (default 13), SHALL drop weapons one at a time from the candidate list — starting with the lowest damage-per-heat ratio — until the projected heat is at or below threshold or the list is empty.
+`BotPlayer` SHALL project post-attack heat as `currentHeat + movementHeat + sum(candidateWeaponHeat)`. While it exceeds `IBotBehavior.safeHeatThreshold` (default 13), weapons SHALL be dropped one at a time, lowest damage-per-heat first, until it is at or below threshold or the list is empty.
 
 #### Scenario: Bot drops PPC when firing full loadout would shut down
 
-- **GIVEN** an attacker with current heat 10, heat dissipation 10, candidate weapons {PPC: 10 heat / 10 damage, Medium Laser: 3 heat / 5 damage, Small Laser: 1 heat / 3 damage}, and `safeHeatThreshold = 13`
+- **GIVEN** current heat 10, movement heat 0, candidates {PPC: 10 heat / 10 damage, Medium Laser: 3 / 5, Small Laser: 1 / 3}, threshold 13
 - **WHEN** heat management runs
-- **THEN** the PPC SHALL be removed from the candidate list (projected heat without PPC = 10 + 3 + 1 = 14; still over, drop next; final list = {Medium Laser, Small Laser} at projected heat 13)
-- **AND** the remaining weapons SHALL all fire
+- **THEN** projected heat starts at 24. Removing the PPC leaves 14, so the Medium Laser also drops. Only the Small Laser fires, at projected heat 11.
 
 #### Scenario: Bot fires full loadout when cool
 
-- **GIVEN** an attacker at current heat 3 with the same weapon set and threshold
-- **WHEN** heat management runs
-- **THEN** all three weapons SHALL remain in the candidate list (projected heat 3 + 10 + 3 + 1 = 17; well within dissipation-adjusted budget for this scenario with threshold 13 means PPC is dropped in a strict reading, so this scenario uses a higher threshold to illustrate the "fire everything" path)
-- **AND** the emitted attack SHALL fire the complete loadout
+- **GIVEN** the same weapons, current heat 3, movement heat 0 and threshold 17
+- **THEN** all three SHALL fire because `3 + 10 + 3 + 1 = 17` meets the threshold exactly
 
 #### Scenario: Bot fires nothing when no weapon subset fits budget
 
-- **GIVEN** an attacker at current heat 12 whose cheapest weapon generates 5 heat, with `safeHeatThreshold = 13`
-- **WHEN** heat management runs
-- **THEN** every weapon SHALL be culled
-- **AND** `BotPlayer.playAttackPhase` SHALL return `null` for that turn
+- **GIVEN** current heat 12, cheapest weapon 5 heat, threshold 13
+- **THEN** every weapon SHALL be culled and `playAttackPhase` SHALL return `null`
 
 ### Requirement: Bot Weapon Ordering by Damage-per-Heat and Range Bracket
 
-`BotPlayer` SHALL sort its candidate weapon list in descending order of `damage / max(heat, 1)` so that the most efficient weapons are retained first when heat culling trims the list. Within equal ratio buckets, weapons whose current range bracket is Short SHALL be preferred over Medium over Long. Weapons where the target is inside `minRange` SHALL be skipped when at least one other weapon can fire without minimum-range penalty.
+`BotPlayer` SHALL order candidates by `damage / max(heat, 1)` descending, so heat culling keeps the most efficient. Equal ratios SHALL prefer Short over Medium over Long bracket. A weapon with the target inside its `minRange` SHALL be skipped when another weapon can fire without a minimum-range penalty.
 
 #### Scenario: Short-range efficient weapon beats long-range inefficient weapon
 
-- **GIVEN** candidate weapons {Medium Laser: 5 damage / 3 heat = 1.67, LRM-10: 6 damage / 4 heat = 1.5} and target at 5 hexes
-- **WHEN** weapon ordering runs
-- **THEN** the Medium Laser SHALL be placed ahead of the LRM-10 in the fire order
-- **AND** if heat culling removes one weapon, the LRM-10 SHALL be dropped first
+- **GIVEN** {Medium Laser: 5 / 3 = 1.67, LRM-10: 6 / 4 = 1.5} and a target at 5 hexes
+- **THEN** the Medium Laser SHALL come first, and the LRM-10 SHALL be culled first
 
 #### Scenario: LRM skipped at minimum range when alternative exists
 
-- **GIVEN** an attacker 2 hexes from target with candidate weapons {LRM-10 (minRange 6), Medium Laser}
-- **WHEN** weapon ordering runs
-- **THEN** the LRM-10 SHALL be excluded from the fire list
-- **AND** the Medium Laser SHALL fire
+- **GIVEN** a target at 2 hexes and {LRM-10 (minRange 6), Medium Laser}
+- **THEN** the LRM-10 SHALL be excluded and the Medium Laser SHALL fire
 
 #### Scenario: Energy weapon with zero heat does not divide by zero
 
-- **GIVEN** a candidate weapon with `heat = 0` (edge case for certain legacy weapon definitions)
-- **WHEN** the damage-per-heat score is computed
-- **THEN** the score SHALL use `damage / max(heat, 1)` to avoid division by zero
-- **AND** the weapon SHALL receive the same treatment as a 1-heat weapon of equivalent damage
+- **GIVEN** a weapon with `heat = 0` (some legacy definitions)
+- **THEN** it SHALL score `damage / max(heat, 1)`, the same as a 1-heat weapon of equal damage
 
 ### Requirement: Bot Movement Positioning Maintains Line of Sight
 
-`MoveAI` SHALL score candidate movement destinations and pick the highest-scoring hex rather than choosing uniformly at random. The score SHALL favor destinations that maintain line of sight to at least one live enemy and that keep the highest-threat target in the attacker's forward firing arc at the move's resulting facing.
+`MoveAI` SHALL pick the highest-scoring destination, not a random one, with these terms:
 
-Scoring SHALL use these component weights:
+- `+1000` if any non-destroyed enemy has line of sight to the destination (`src/utils/gameplay/lineOfSight.ts`)
+- `+500` if the highest-threat target (Target Prioritization) is in the resulting forward arc
+- `-100 * hexDistance` to the nearest enemy
+- `-1 * heatGenerated`
 
-- `+1000` if at least one non-destroyed enemy has line of sight to the destination hex (per `src/utils/gameplay/lineOfSight.ts`)
-- `+500` if the highest-threat target (per the Target Prioritization requirement) lies in the move's resulting forward arc
-- `-100 * hexDistance` to the nearest enemy (discourages retreating away from the fight)
-- `-1 * heatGenerated` (prefer cooler moves when all else is equal)
-
-Ties SHALL be broken using the injected `SeededRandom`.
+Ties SHALL be broken with the injected `SeededRandom`.
 
 #### Scenario: Bot prefers hex with line of sight over blind hex
 
-- **GIVEN** two candidate moves: move A arrives at a hex with LoS to one enemy; move B arrives at a hex blocked by a building with no LoS to any enemy
-- **WHEN** `MoveAI.selectMove` runs
-- **THEN** move A SHALL be selected
-- **AND** the selection SHALL be reproducible for a given seed
+- **GIVEN** move A ends with LoS to one enemy and move B ends behind a building with none
+- **THEN** `MoveAI.selectMove` SHALL pick A, reproducibly for a seed
 
 #### Scenario: Bot rotates to face highest-threat target
 
-- **GIVEN** two moves reaching the same hex with different ending facings, where facing 0 puts the highest-threat target in the forward arc and facing 3 puts it in the rear
-- **WHEN** move scoring runs
-- **THEN** the move ending at facing 0 SHALL score higher (+500 forward-arc bonus)
-- **AND** the bot SHALL commit that facing
+- **GIVEN** two moves to one hex, facing 0 putting the top threat forward and facing 3 putting it to the rear
+- **THEN** facing 0 SHALL score higher (+500) and be committed
 
 #### Scenario: Bot closes distance when all enemies are far away
 
-- **GIVEN** all enemies are beyond maximum weapon range at the start of movement
-- **WHEN** move scoring runs
-- **THEN** moves that reduce `hexDistance` to the nearest enemy SHALL score higher (smaller `-100 * distance` penalty)
-- **AND** the bot SHALL advance toward the enemy force
+- **GIVEN** every enemy beyond maximum weapon range
+- **THEN** moves that reduce distance to the nearest enemy SHALL score higher and the bot SHALL advance
 
 #### Scenario: Jump move selected when it restores LoS around blocking terrain
 
-- **GIVEN** the bot is behind a hill that blocks LoS to all enemies; a walk move keeps it behind the hill; a jump move clears the hill
-- **WHEN** move scoring runs (jump MP available, movement type selection already chose Jump)
-- **THEN** the jump move SHALL score higher (+1000 LoS bonus offsets the heat penalty)
-- **AND** the bot SHALL commit the jump
+- **GIVEN** a hill blocking LoS, a walk that stays behind it and a jump that clears it (Jump already chosen as movement type)
+- **THEN** the jump SHALL score higher (+1000 outweighs its heat) and be committed
 
 ### Requirement: Bot Behavior Configuration Extension
 
-The `IBotBehavior` interface SHALL be extended with a `safeHeatThreshold: number` field (default `13`) so that scenario presets can tune bot aggression without code changes. Values outside `[0, 30]` SHALL be clamped at load time with a warning logged.
+`IBotBehavior.safeHeatThreshold` SHALL default to `13`, the canonical +2 to-hit heat level. Values outside `[0, 30]` SHALL be clamped at load with a logged warning.
 
 #### Scenario: Default behavior uses canonical threshold
 
-- **GIVEN** a `BotPlayer` instantiated without a behavior override
-- **WHEN** heat management runs
-- **THEN** the threshold SHALL be `13` (matches the canonical +2 to-hit heat level)
+- **THEN** a `BotPlayer` without an override SHALL use `13`
 
 #### Scenario: Custom threshold overrides default
 
-- **GIVEN** a `BotPlayer` instantiated with `{ safeHeatThreshold: 8 }`
-- **WHEN** heat management runs
-- **THEN** the bot SHALL cull weapons aggressively, dropping any weapon that pushes projected heat above 8
+- **GIVEN** `{ safeHeatThreshold: 8 }`
+- **THEN** the bot SHALL drop any weapon that pushes projected heat above 8
 
 #### Scenario: Out-of-range threshold is clamped
 
-- **GIVEN** a behavior override with `safeHeatThreshold: 50`
-- **WHEN** the `BotPlayer` initializes
-- **THEN** the value SHALL be clamped to `30`
-- **AND** a warning SHALL be logged describing the clamp
+- **GIVEN** `safeHeatThreshold: 50`
+- **THEN** it SHALL be clamped to `30` with a warning describing the clamp
 
 ### Requirement: Bot Determinism Under SeededRandom
 
-All new AI decision branches (target tie-breaking, move tie-breaking, exploration fallbacks) SHALL route randomness through the injected `SeededRandom`. Direct calls to `Math.random()` SHALL NOT appear in any AI module.
+All AI randomness (target and move tie-breaks, exploration fallbacks) SHALL use the injected `SeededRandom`; no AI module SHALL call `Math.random()`.
 
 #### Scenario: Same seed produces identical decisions across runs
 
-- **GIVEN** two `BotPlayer` instances seeded identically and given identical inputs
-- **WHEN** `playMovementPhase` and `playAttackPhase` are called in sequence
-- **THEN** both instances SHALL emit byte-identical events
-- **AND** this SHALL hold across 100 consecutive turns of the same scenario
+- **GIVEN** two identically seeded `BotPlayer`s with identical inputs
+- **WHEN** `playMovementPhase` and `playAttackPhase` run in sequence
+- **THEN** they SHALL emit byte-identical events over 100 consecutive turns
 
 #### Scenario: Lint enforcement catches Math.random usage
 
-- **GIVEN** a developer adds `Math.random()` to a file in `src/simulation/ai/`
-- **WHEN** the project lint rules run
-- **THEN** the existing `no-restricted-globals` rule SHALL flag the usage as an error
+- **WHEN** `Math.random()` is added under `src/simulation/ai/`
+- **THEN** the `no-restricted-globals` lint rule SHALL report an error
 
 ### Requirement: Batch Monte Carlo Runner
 
@@ -566,87 +508,64 @@ remain distinct from successful completion.
 
 ### Requirement: Pilot Skills Drive AI Decisions
 
-`toAIUnitState()` and any companion AI-input helpers SHALL read `gunnery` and `piloting` from `IUnitGameState` rather than substituting hardcoded `DEFAULT_GUNNERY` or `DEFAULT_PILOTING` constants. The default constants SHALL be used only as fallbacks when the unit-game-state field is absent (synthetic-unit paths).
-
-`createInitialState()` and `createMinimalUnitState()` SHALL propagate pilot skills end-to-end from `IGameUnit` (which `encounterToGameSession.buildGameUnitsForForce` already populates from `IPilot.skills`) into `IUnitGameState`.
-
-`AttackAI`, `MoveAI`, and `RetreatAI` SHALL NOT read `DEFAULT_GUNNERY` or `DEFAULT_PILOTING` directly outside of `toAIUnitState`'s fallback branch; all skill reads SHALL go through `IAIUnitState`.
+AI inputs SHALL use each unit's real `gunnery` and `piloting`. `createInitialState()` and `createMinimalUnitState()` SHALL carry them from `IGameUnit` (populated from `IPilot.skills` by `encounterToGameSession.buildGameUnitsForForce`) into `IUnitGameState`, and `toAIUnitState()` SHALL read them there. `DEFAULT_GUNNERY` and `DEFAULT_PILOTING` SHALL be used only as `toAIUnitState`'s fallback when the field is absent; `AttackAI`, `MoveAI` and `RetreatAI` SHALL read skills only through `IAIUnitState`.
 
 #### Scenario: AI threat scoring uses real gunnery
 
-- **GIVEN** two simulations on identical map/units, one with `gunnery: 2` and one with `gunnery: 5` for the attacking unit
-- **WHEN** `AttackAI.scoreThreat` is called for the same target
-- **THEN** the score for `gunnery: 2` SHALL exceed the score for `gunnery: 5` (lower gunnery = better, the formula uses `gunnery` as a divisor in threat math)
-- **AND** the delta SHALL exceed any noise floor introduced by tie-breaking
+- **GIVEN** identical setups with attacker `gunnery: 2` and `gunnery: 5`
+- **WHEN** `AttackAI.scoreThreat` scores the same target
+- **THEN** gunnery 2 SHALL score higher (gunnery is a divisor), by more than any tie-break noise
 
 #### Scenario: Pilot skill propagates from encounter to AI
 
-- **GIVEN** an encounter where `IForce.assignments[0].pilotId` resolves to a pilot with `skills.gunnery = 3`
-- **WHEN** `encounterToGameSession.buildGameUnitsForForce` produces `IGameUnit[]`
-- **AND** `createInitialState` constructs `IUnitGameState`
-- **AND** `toAIUnitState` projects `IAIUnitState`
-- **THEN** the resulting `IAIUnitState.gunnery` SHALL equal 3
-- **AND** the `AttackAI` SHALL use 3 in threat scoring, not the default
+- **GIVEN** `assignments[0].pilotId` resolving to a pilot with `skills.gunnery = 3`
+- **WHEN** the unit passes through `buildGameUnitsForForce`, `createInitialState` and `toAIUnitState`
+- **THEN** `IAIUnitState.gunnery` SHALL be 3 and `AttackAI` SHALL use 3
 
 #### Scenario: Default fallback for synthetic units
 
-- **GIVEN** a synthetic unit constructed via `createMinimalUnitState()` without pilot data
-- **WHEN** `toAIUnitState` projects `IAIUnitState`
-- **THEN** `gunnery` SHALL be `DEFAULT_GUNNERY` (4) and `piloting` SHALL be `DEFAULT_PILOTING` (5)
-- **AND** existing test suites that depend on default skills SHALL continue to pass
+- **GIVEN** a `createMinimalUnitState()` unit without pilot data
+- **THEN** `gunnery` SHALL be `DEFAULT_GUNNERY` (4) and `piloting` `DEFAULT_PILOTING` (5)
 
 #### Scenario: Skill delta produces measurable battle outcome
 
-- **GIVEN** a 100-run batch with side A at gunnery 2 vs side B at gunnery 5, identical mechs and seeded RNG
-- **WHEN** the batch completes
-- **THEN** side A's win rate SHALL exceed side B's win rate by at least 10 percentage points
-- **AND** average turns-to-victory for side A SHALL be lower than the symmetric-skill baseline
+- **GIVEN** a 100-run seeded batch, side A gunnery 2 vs side B gunnery 5, identical mechs
+- **THEN** A's win rate SHALL exceed B's by at least 10 percentage points
+- **AND** A's average turns to victory SHALL be below the symmetric-skill baseline
 
 #### Scenario: PR smoke keeps pilot-skill batch proof bounded
 
-- **GIVEN** the pilot-skill batch variance test preserves a default 100-run asymmetric batch and 100-run symmetric baseline
-- **WHEN** PR CI executes the perf-sensitive simulation smoke lane
-- **THEN** the run count MAY be lowered by explicit CI configuration
-- **AND** the smoke lane SHALL keep the same seeded asymmetric-vs-symmetric assertions
-- **AND** local/default execution SHALL remain the larger 100-run proof
+- **GIVEN** the pilot-skill variance test's default 100-run asymmetric batch and 100-run symmetric baseline
+- **WHEN** PR CI runs the perf-sensitive simulation smoke lane
+- **THEN** explicit CI configuration MAY lower the run count, keeping the same seeded asymmetric-vs-symmetric assertions
+- **AND** local/default runs SHALL stay at 100
 
 ### Requirement: Pluggable AI Player
 
-The simulator SHALL accept an injectable AI implementation conforming to the `IAIPlayer` interface, in place of the previously-hardcoded direct `BotPlayer` instantiation. `BotPlayer` SHALL conform to `IAIPlayer` with no runtime behavior change.
-
-`SimulationRunner` SHALL accept an optional `aiPlayerFactory` constructor parameter. When omitted, the factory SHALL default to a `BotPlayer` constructor with the existing `DEFAULT_BEHAVIOR`. When provided, the factory SHALL be called once per run with the per-run `SeededRandom` and an `IBotBehavior` to produce the `IAIPlayer` instance.
-
-When the swarm harness needs different AI variants per side (e.g., `--ai-side-a aggressive --ai-side-b defensive`), `SimulationRunner` SHALL accept a side-keyed factory map: `aiPlayerFactoryBySide: { A: AIPlayerFactory; B: AIPlayerFactory }`. Each side SHALL receive its own `IAIPlayer` instance.
+The simulator SHALL take its AI through the `IAIPlayer` interface; `BotPlayer` SHALL implement it with no behavior change. `SimulationRunner` SHALL accept an optional `aiPlayerFactory`, defaulting to `BotPlayer` with `DEFAULT_BEHAVIOR` and called once per run with the per-run `SeededRandom` and an `IBotBehavior`. For per-side variants (for example `--ai-side-a aggressive --ai-side-b defensive`) it SHALL accept `aiPlayerFactoryBySide: { A: AIPlayerFactory; B: AIPlayerFactory }`, giving each side its own instance.
 
 #### Scenario: Default factory produces BotPlayer
 
-- **GIVEN** a `SimulationRunner` constructed without an `aiPlayerFactory`
-- **WHEN** the runner executes a turn
-- **THEN** the AI driving each side SHALL be a `BotPlayer` instance using `DEFAULT_BEHAVIOR`
-- **AND** existing simulation test suites SHALL pass unchanged
+- **GIVEN** no `aiPlayerFactory`
+- **THEN** each side SHALL be driven by `BotPlayer` with `DEFAULT_BEHAVIOR`, and existing simulation suites SHALL pass unchanged
 
 #### Scenario: Custom factory injects alternative AI
 
-- **GIVEN** a `SimulationRunner` constructed with a factory that returns a `StandStillAIPlayer` (which always returns `null` from movement and physical phases)
-- **WHEN** the runner executes 5 turns
-- **THEN** no unit SHALL move from its starting position
-- **AND** the `playMovementPhase` method of `StandStillAIPlayer` SHALL be the one invoked, proving the factory is wired
+- **GIVEN** a factory returning `StandStillAIPlayer` (null from movement and physical phases)
+- **WHEN** 5 turns run
+- **THEN** no unit SHALL move and `StandStillAIPlayer.playMovementPhase` SHALL be the method invoked
 
 #### Scenario: Side-keyed factory yields different AI per side
 
-- **GIVEN** an `aiPlayerFactoryBySide` mapping `{ A: aggressive-factory, B: defensive-factory }`
-- **WHEN** the runner executes a battle
-- **THEN** side A units SHALL be driven by an `IAIPlayer` configured with the `aggressive` `IBotBehavior`
-- **AND** side B units SHALL be driven by an `IAIPlayer` configured with the `defensive` `IBotBehavior`
-- **AND** comparing `aggressive` vs `defensive` over 200 runs SHALL produce a non-degenerate win-rate (between 10% and 90%, inclusive)
+- **GIVEN** `{ A: aggressive-factory, B: defensive-factory }`
+- **THEN** each side SHALL use its own `IBotBehavior`
+- **AND** over 200 runs the aggressive-vs-defensive win rate SHALL be between 10% and 90% inclusive
 
 #### Scenario: Behavior variant registry exposes named presets
 
-- **GIVEN** the `behaviorVariants.ts` registry
-- **WHEN** `getBehaviorVariant('aggressive')` is called
-- **THEN** the returned `IBotBehavior` SHALL have `retreatThreshold > 0.5` and `safeHeatThreshold > 13`
-- **AND** `getBehaviorVariant('defensive')` SHALL have `retreatThreshold < 0.5` and `safeHeatThreshold < 13`
-- **AND** `getBehaviorVariant('unknown')` SHALL throw an explicit error naming the requested variant
+- **THEN** `getBehaviorVariant('aggressive')` SHALL have `retreatThreshold > 0.5` and `safeHeatThreshold > 13`
+- **AND** `'defensive'` SHALL have `retreatThreshold < 0.5` and `safeHeatThreshold < 13`
+- **AND** `'unknown'` SHALL throw an error naming the requested variant
 
 ### Requirement: Simulation Result Carries Participant Identity
 
@@ -686,48 +605,37 @@ Existing consumers that ignore `schemaVersion` SHALL continue to work because th
 
 ### Requirement: MAX_TURNS Engine Ceiling Set to 100
 
-The simulation engine SHALL enforce a hard turn-count ceiling of 100 turns per simulation run, defined by `MAX_TURNS` in `src/simulation/runner/SimulationRunnerConstants.ts`. The ceiling is applied via `Math.min(config.turnLimit, MAX_TURNS)` in `SimulationRunner.run()`. Lower per-config turn limits MAY override the ceiling downward but MUST NOT raise it above 100.
+The engine SHALL use the smaller of a positive requested limit and 100 turns. A nonpositive limit means 100 turns.
 
 #### Scenario: Config requesting 200-turn limit clamps to 100
 
-- **GIVEN** an `ISimulationConfig` with `turnLimit: 200`
-- **WHEN** `SimulationRunner.run()` executes
-- **THEN** the actual run MUST terminate at or before turn 100 regardless of game state
+- **GIVEN** `turnLimit: 200`
+- **THEN** the run MUST end at or before turn 100
 
 #### Scenario: Zero turn limit defaults to MAX_TURNS
 
-- **GIVEN** an `ISimulationConfig` with `turnLimit: 0` (no explicit limit)
-- **WHEN** the runner executes
-- **THEN** the run MUST terminate at or before turn 100
+- **GIVEN** `turnLimit: 0` (no explicit limit)
+- **THEN** the run MUST end at or before turn 100
 
 #### Scenario: Real catalog 2v2 fights run to natural conclusion
 
-- **GIVEN** a swarm 2v2 encounter with default AI variants and a 50-turn config limit
-- **WHEN** the runner executes
-- **THEN** the run MUST be ABLE to complete within the 100-turn engine ceiling
-- **AND** the run MUST NOT be silently clamped to 10 turns (the prior ceiling that produced 100% Incomplete outcomes for real catalog encounters)
+- **GIVEN** a swarm 2v2 with default AI variants and a 50-turn config limit
+- **THEN** the run MUST be able to finish within 100 turns and MUST NOT be clamped to the old 10-turn ceiling, which left every real-catalog encounter Incomplete
 
 ### Requirement: Engine Determinism Contract With Acknowledged Residual Gap
 
-The simulation engine SHALL produce byte-identical event logs for two runs of the same seed AND the same `ISimulationConfig` AND the same injected `D6Roller` for at least the first 10 turns of any combat. Beyond 10 turns the engine MAY exhibit a residual non-determinism of up to 1 event divergence per 300 events. A future change MUST close this residual gap.
-
-The `it.skip`'d test at `src/simulation/__tests__/integration.test.ts:272` ("should produce identical results for same seed") is the canonical canary for the residual gap. It MUST remain skipped until the residual is closed AND MUST be re-enabled (with `.skip` removed) by the change that closes it.
+Two runs with the same seed, `ISimulationConfig` and injected `D6Roller` SHALL produce byte-identical event logs for at least the first 10 turns. After turn 10 they MAY diverge by up to 1 event per 300; a future change MUST close this gap. The skipped test at `src/simulation/__tests__/integration.test.ts:272` ("should produce identical results for same seed") is its canary: it MUST stay skipped until the gap closes, and the closing change MUST re-enable it.
 
 #### Scenario: 10-turn seeded run produces identical logs
 
-- **GIVEN** two `SimulationRunner` instances seeded with `42`
-- **AND** identical `STANDARD_LANCE` configs with `turnLimit: 10`
-- **AND** identical `SeededD6Roller` rollers
-- **WHEN** each runs
-- **THEN** `result1.events.length === result2.events.length`
-- **AND** `JSON.stringify(result1.events) === JSON.stringify(result2.events)`
+- **GIVEN** two runners seeded `42` with identical `STANDARD_LANCE` configs (`turnLimit: 10`) and identical `SeededD6Roller`s
+- **THEN** `result1.events.length === result2.events.length` and `JSON.stringify(result1.events) === JSON.stringify(result2.events)`
 
 #### Scenario: 20-turn STANDARD_LANCE may diverge by ≤1 event per 300
 
-- **GIVEN** two seeded runs of the same `STANDARD_LANCE` config with `turnLimit: 20`
-- **WHEN** each completes
-- **THEN** `Math.abs(result1.events.length - result2.events.length)` MUST be ≤ Math.ceil(events.length / 300)
-- **AND** the test that asserts strict equality MUST remain `.skip`'d until a follow-on change closes the residual
+- **GIVEN** two seeded `STANDARD_LANCE` runs with `turnLimit: 20`
+- **THEN** `Math.abs(result1.events.length - result2.events.length)` MUST be ≤ `Math.ceil(events.length / 300)`
+- **AND** the strict-equality test MUST stay skipped until a follow-on change closes the gap
 
 ### Requirement: Deterministic D6 Roller Adapter for Test Pyramid
 
@@ -753,37 +661,31 @@ The simulation engine SHALL provide a `SeededD6Roller` class at `src/simulation/
 
 ### Requirement: Catalog-Hydrated Unit State
 
-The simulation engine SHALL hydrate `IUnitGameState` from the catalog `IFullUnit` for every participant in a swarm run. `toAIUnitState()` at `src/simulation/runner/SimulationRunnerSupport.ts` MUST read the participant's real `unitId`, look up the corresponding `IFullUnit` via the catalog service, and map its weapons, armor, and structure into the in-memory game state. The synthetic single-medium-laser fallback path used by the legacy preset mode MAY remain for non-swarm callers but MUST NOT be the default for swarm participants.
+Every swarm participant's `IUnitGameState` SHALL be hydrated from its catalog `IFullUnit`: `toAIUnitState()` (`src/simulation/runner/SimulationRunnerSupport.ts`) MUST look up the real `unitId` through the catalog service and map its weapons, armor and structure. The legacy single-medium-laser fallback MAY remain for non-swarm callers but MUST NOT be the swarm default.
 
 #### Scenario: Atlas AS7-D hydrates with its real loadout
 
-- **GIVEN** an Atlas AS7-D participant with `unitId: 'atlas-as7-d'`
-- **WHEN** the runner hydrates initial unit state
-- **THEN** the resulting `IUnitGameState.weapons` MUST include 1× AC/20, 1× LRM-20, 4× Medium Laser, and 1× SRM-6
-- **AND** the resulting per-location armor map MUST sum to 304 across 11 locations (HD/CT/CTR/LT/LTR/RT/RTR/LA/RA/LL/RL)
+- **GIVEN** participant `unitId: 'atlas-as7-d'`
+- **THEN** weapons MUST include 1× AC/20, 1× LRM-20, 4× Medium Laser and 1× SRM-6
+- **AND** armor MUST total 304 across 11 locations (HD/CT/CTR/LT/LTR/RT/RTR/LA/RA/LL/RL)
 
 #### Scenario: Locust LCT-1V hydrates with its real loadout
 
-- **GIVEN** a Locust LCT-1V participant
-- **WHEN** the runner hydrates initial unit state
-- **THEN** the resulting weapon list MUST match the canonical Locust loadout (1× Medium Laser, 2× Machine Gun)
-- **AND** total armor MUST match the canonical Locust value (64)
+- **THEN** weapons MUST be 1× Medium Laser and 2× Machine Gun, with total armor 64
 
 ### Requirement: Combat Event Causal Ordering
 
-When a weapon attack resolves, the simulation engine SHALL emit events in this declared order: `AttackDeclared` → `AttackResolved` → `DamageApplied` (per location) → `LocationDestroyed` (if location armor + structure both reach zero) → `TransferDamage` (per location transfer) → `CriticalHit` (per crit triggered) → `CriticalHitResolved` (per slot resolved) → `ComponentDestroyed` (per fully-destroyed component) → `UnitDestroyed` (if applicable). Downstream consumers (replay UI, MetricsCollector, swarm aggregation, P2P sync, anomaly detectors) MUST be able to rely on this ordering.
+A resolved weapon attack SHALL emit, in order: `AttackDeclared` → `AttackResolved` → `DamageApplied` (per location) → `LocationDestroyed` (when armor and structure both reach zero) → `TransferDamage` (per transfer) → `CriticalHit` (per crit triggered) → `CriticalHitResolved` (per slot) → `ComponentDestroyed` (per destroyed component) → `UnitDestroyed` (if applicable). Replay, MetricsCollector, swarm aggregation, P2P sync and anomaly detectors MUST be able to rely on this order.
 
 #### Scenario: Atlas hits Locust and destroys CT, ordering verified
 
-- **GIVEN** a seeded Atlas-vs-Locust scenario where the Atlas's AC/20 hits the Locust's CT and destroys it
-- **WHEN** the resulting event log is enumerated
-- **THEN** the events MUST appear in order: `AttackDeclared { weaponId: 'ac20' }`, `AttackResolved { hit: true, hitLocation: 'CT' }`, `DamageApplied`, `LocationDestroyed { location: 'CT' }`, `UnitDestroyed { cause: 'ct_destroyed' }`
+- **GIVEN** a seeded Atlas-vs-Locust where the AC/20 hits and destroys the Locust's CT
+- **THEN** the log MUST read `AttackDeclared { weaponId: 'ac20' }`, `AttackResolved { hit: true, hitLocation: 'CT' }`, `DamageApplied`, `LocationDestroyed { location: 'CT' }`, `UnitDestroyed { cause: 'ct_destroyed' }`
 
 #### Scenario: Crit chain emits in causal order
 
-- **GIVEN** a seeded scenario where a structure hit triggers a critical that destroys the gyro
-- **WHEN** the event log is enumerated
-- **THEN** `CriticalHit { count: 1 }` MUST precede `CriticalHitResolved { component: 'gyro' }` MUST precede `ComponentDestroyed { component: 'gyro' }`
+- **GIVEN** a structure hit whose critical destroys the gyro
+- **THEN** `CriticalHit { count: 1 }` MUST precede `CriticalHitResolved { component: 'gyro' }`, which MUST precede `ComponentDestroyed { component: 'gyro' }`
 
 ### Requirement: Audit of Unseeded Dice in Combat Pipeline
 
@@ -797,19 +699,17 @@ The CI pipeline SHALL include a grep-based guard that fails when `Math.random()`
 
 ### Requirement: SimulationRunner Phase Loop Emits Typed Events
 
-The `SimulationRunner.run()` phase loop SHALL emit typed events for every state transition that downstream consumers depend on. Combat phases (movement, weapon attack, physical attack, post-combat heat / PSR / end-of-turn) MUST each emit at least one event per resolved action. Heat application MUST emit `HeatGenerated` / `HeatDissipated` / `HeatEffectApplied` rather than mutating state silently. Lifecycle events `GameStarted` and `GameEnded` MUST fire at the start and end of each run.
+`SimulationRunner.run()` SHALL emit typed events for every state transition consumers depend on: each combat phase (movement, weapon attack, physical attack, post-combat heat / PSR / end of turn) MUST emit at least one event per resolved action, heat MUST be applied through `HeatGenerated` / `HeatDissipated` / `HeatEffectApplied` rather than silent mutation, and `GameStarted` / `GameEnded` MUST bracket each run.
 
 #### Scenario: 1-turn 1v1 fight emits the expected event types
 
-- **GIVEN** a seeded 1-turn 1v1 fight with both units in range
-- **WHEN** the run completes
-- **THEN** the event log MUST contain at least: `GameStarted`, `MovementDeclared` × 2, `AttackDeclared`, `AttackResolved`, `DamageApplied`, `HeatGenerated`, `HeatDissipated`, `TurnEnded`, `GameEnded`
+- **GIVEN** a seeded 1-turn 1v1 with both units in range
+- **THEN** the log MUST contain at least `GameStarted`, `MovementDeclared` × 2, `AttackDeclared`, `AttackResolved`, `DamageApplied`, `HeatGenerated`, `HeatDissipated`, `TurnEnded`, `GameEnded`
 
 #### Scenario: Heat phase events fire even when heat is zero
 
-- **GIVEN** a unit with no movement or weapon fire on its turn
-- **WHEN** the heat phase resolves
-- **THEN** `HeatGenerated { amount: 0 }` and `HeatDissipated` MUST still fire so consumers can audit per-turn heat tracking
+- **GIVEN** a unit that neither moves nor fires
+- **THEN** `HeatGenerated { amount: 0 }` and `HeatDissipated` MUST still fire
 
 ### Requirement: Event Log Chronological Contract
 
@@ -835,663 +735,521 @@ The `gameId` field on every `IGameEvent` MUST be stable for the duration of a si
 
 ### Requirement: Runner Emits GameCreated as Seed Event
 
-`SimulationRunner.run(config)` SHALL emit a `GameCreated` event as the first entry in the returned `events` array (`sequence: 0`). The payload SHALL include the full unit roster in `payload.units` and the per-game configuration in `payload.config`. This is the seed event that every downstream consumer of the persisted NDJSON event log relies on (replay viewer state-from-events reducer, future fog-aware client filtering, future scenario-test bootstrap helpers).
+`SimulationRunner.run(config)` SHALL emit exactly one `GameCreated` as `events[0]` (`sequence: 0`), before any turn-phase event. It seeds every consumer of the persisted NDJSON log (replay reducer, fog-aware filtering, scenario-test bootstrap). Its `IGameCreatedPayload`:
 
-The payload SHALL conform to `IGameCreatedPayload`:
-- `payload.units` MUST contain one `IGameUnit` entry per slot the runner allocates. The `id` of each entry MUST match the slot id used by `createInitialState` (`player-N` / `opponent-N`). The entry's `side` MUST match the slot's `IUnitGameState.side`.
-- `payload.config.mapRadius` MUST equal the input `ISimulationConfig.mapRadius`.
-- `payload.config.turnLimit` MUST equal the input `ISimulationConfig.turnLimit`.
-- `payload.config.victoryConditions` and `payload.config.optionalRules` MAY be defaulted (`['destruction']` and `[]` respectively) — the runner is single-mode today, so these stay synthetic.
+- `payload.units` MUST hold one `IGameUnit` per allocated slot, with `id` equal to the `createInitialState` slot id (`player-N` / `opponent-N`) and `side` equal to that slot's `IUnitGameState.side`.
+- `payload.config.mapRadius` and `payload.config.turnLimit` MUST equal the input config's.
+- `payload.config.victoryConditions` and `payload.config.optionalRules` MAY default to `['destruction']` and `[]`, since the runner is single-mode.
 
-When the runner is constructed with a `UnitHydrationMap`, each entry's `name`, `unitRef`, `pilotRef`, `gunnery`, and `piloting` SHALL be populated from the hydration data. When no hydration is present (synthetic minimal-unit fallback), `name` MAY equal the slot id, `unitRef` and `pilotRef` MAY be synthetic placeholders, and `gunnery` / `piloting` SHALL fall back to the runner's default skill values.
-
-The runner MUST emit `GameCreated` exactly once per `run(config)` invocation, before any turn-phase events.
+With a `UnitHydrationMap`, each entry's `name`, `unitRef`, `pilotRef`, `gunnery` and `piloting` SHALL come from hydration. Without one, `name` MAY be the slot id, `unitRef` and `pilotRef` MAY be placeholders, and skills SHALL use the runner defaults.
 
 #### Scenario: First event in a swarm run is GameCreated
 
-- **GIVEN** a SimulationRunner constructed with no hydration map
-- **AND** an `ISimulationConfig` with `seed: 42`, `mapRadius: 9`, `turnLimit: 0`, `unitCount: { player: 2, opponent: 2 }`
-- **WHEN** `runner.run(config)` returns
-- **THEN** `result.events[0].type` SHALL equal `GameEventType.GameCreated`
-- **AND** `result.events[0].sequence` SHALL equal `0`
-- **AND** `result.events[0].payload.units` SHALL contain exactly 4 entries
-- **AND** every subsequent event SHALL have `sequence > 0`
+- **GIVEN** no hydration map and `seed: 42`, `mapRadius: 9`, `turnLimit: 0`, `unitCount: { player: 2, opponent: 2 }`
+- **THEN** `events[0].type` SHALL be `GameEventType.GameCreated` with `sequence` 0 and exactly 4 units
+- **AND** every later event SHALL have `sequence > 0`
 
 #### Scenario: GameCreated payload reflects roster from initial state
 
-- **GIVEN** a SimulationRunner with `unitCount: { player: 1, opponent: 3 }` and no hydration
-- **WHEN** `runner.run(config)` returns
-- **THEN** the `GameCreated` payload's `units` array SHALL contain entries with ids `player-1`, `opponent-1`, `opponent-2`, `opponent-3`
-- **AND** the entry with `id: 'player-1'` SHALL have `side: GameSide.Player`
-- **AND** the entries with ids `opponent-N` SHALL have `side: GameSide.Opponent`
-- **AND** the payload's `config.mapRadius` SHALL equal the input `config.mapRadius`
+- **GIVEN** `unitCount: { player: 1, opponent: 3 }` and no hydration
+- **THEN** units SHALL be `player-1` (`GameSide.Player`) and `opponent-1..3` (`GameSide.Opponent`)
+- **AND** `config.mapRadius` SHALL equal the input
 
 #### Scenario: GameCreated payload reads hydrated unit names when hydration is present
 
-- **GIVEN** a SimulationRunner constructed with a `UnitHydrationMap` containing one entry for `player-1` whose `fullUnit.chassis === 'Atlas'` and `fullUnit.model === 'AS7-D'`
-- **AND** an `ISimulationConfig` with `unitCount: { player: 1, opponent: 1 }`
-- **WHEN** `runner.run(config)` returns
-- **THEN** the `GameCreated` payload's entry for `player-1` SHALL have `name === 'Atlas AS7-D'` (or some canonical concatenation)
-- **AND** the entry's `gunnery` and `piloting` SHALL match the hydration data's values when present
+- **GIVEN** hydration for `player-1` with `fullUnit.chassis === 'Atlas'` and `fullUnit.model === 'AS7-D'`, and `unitCount: { player: 1, opponent: 1 }`
+- **THEN** `player-1` SHALL have `name === 'Atlas AS7-D'` (or some canonical concatenation) and the hydrated `gunnery` and `piloting` when present
 
 ### Requirement: Shared Terrain Movement-Cost Utility
 
-The system SHALL expose `getTerrainMovementCost` and `getPrimaryTerrainFeature` from a shared simulation-accessible utility module (`src/utils/gameplay/terrainMovementCost.ts`). The simulation layer (`src/simulation/`) SHALL consult terrain movement cost only through this utility and SHALL NOT import from the rendering layer (`src/components/`). The rendering module SHALL re-export both functions so existing rendering call sites are unchanged.
+`getTerrainMovementCost` and `getPrimaryTerrainFeature` SHALL live in `src/utils/gameplay/terrainMovementCost.ts`. `src/simulation/` SHALL get terrain cost only from there and SHALL NOT import from `src/components/`; the rendering module SHALL re-export both so its call sites are unchanged.
 
 #### Scenario: Open ground costs one movement point
 
 - **GIVEN** a hex with no terrain features
-- **WHEN** `getTerrainMovementCost` is evaluated for that hex
-- **THEN** it SHALL return `1`
+- **THEN** `getTerrainMovementCost` SHALL return `1`
 
 #### Scenario: Heavy terrain costs more than open ground
 
-- **GIVEN** a hex containing a heavy-woods terrain feature
-- **WHEN** `getTerrainMovementCost` is evaluated for that hex
-- **THEN** it SHALL return a value greater than `1`
+- **GIVEN** a heavy-woods hex
+- **THEN** it SHALL return more than `1`
 
 #### Scenario: Simulation layer does not import rendering code
 
-- **GIVEN** the AI pathfinder and move scorer
-- **WHEN** their module imports are resolved
-- **THEN** no import SHALL resolve into `src/components/`
-- **AND** terrain cost SHALL be sourced from `src/utils/gameplay/terrainMovementCost.ts`
+- **THEN** no AI pathfinder or move-scorer import SHALL resolve into `src/components/`, and terrain cost SHALL come from `src/utils/gameplay/terrainMovementCost.ts`
 
 ### Requirement: AI Difficulty Tier Registry
 
-The system SHALL provide an AI Difficulty Tier Registry mapping each tier name — `Green`, `Regular`, `Veteran`, `Elite` — to a frozen `IAITierParameters` record. The registry SHALL expose `getTierParameters(name)` which returns the parameter record for a known tier and throws an explicit error for an unknown name. `IBotBehavior` SHALL carry an optional `tier` field defaulting to `Regular`. The tier is player-selectable per scenario. `IAITierParameters` SHALL be additively extensible: later AI changes register their own parameter blocks without modifying the movement block defined here.
+The registry SHALL map `Green`, `Regular`, `Veteran` and `Elite` to frozen `IAITierParameters`. `getTierParameters(name)` SHALL return the record for a known tier and throw for an unknown one. `IBotBehavior.tier` is optional, player-selectable per scenario, and defaults to `Regular`. Later AI changes SHALL add their own blocks without modifying existing ones.
 
-The movement parameter block SHALL carry `pathfinderEnabled`, `coverWeight`, `losDenialWeight`, and `terrainCostWeight`. The `Green` and `Regular` tiers SHALL set `pathfinderEnabled` to `false` with zeroed scoring weights so they reproduce the pre-change move scorer exactly. The `Veteran` and `Elite` tiers SHALL set `pathfinderEnabled` to `true`.
+The movement block carries `pathfinderEnabled`, `coverWeight`, `losDenialWeight` and `terrainCostWeight`. `Green` and `Regular` SHALL set `pathfinderEnabled: false` with zero weights, reproducing the legacy move scorer exactly; `Veteran` and `Elite` SHALL set it `true`.
 
 #### Scenario: Every tier resolves to a parameter record
 
-- **GIVEN** the tier names `Green`, `Regular`, `Veteran`, and `Elite`
-- **WHEN** `getTierParameters` is called for each
-- **THEN** each call SHALL return an `IAITierParameters` record with a populated movement block
+- **THEN** each of the four tiers SHALL return a record with a populated movement block
 
 #### Scenario: Unknown tier name throws
 
-- **GIVEN** a tier name that is not in the registry
-- **WHEN** `getTierParameters` is called with that name
-- **THEN** an error SHALL be thrown naming the invalid tier and listing the valid tiers
+- **THEN** an unknown name SHALL throw an error naming it and listing the valid tiers
 
 #### Scenario: Default tier is Regular
 
-- **GIVEN** an `IBotBehavior` constructed without an explicit `tier`
-- **WHEN** the bot resolves its tier parameters
-- **THEN** the `Regular` tier SHALL be used
+- **GIVEN** an `IBotBehavior` with no `tier`
+- **THEN** `Regular` SHALL be used
 
 #### Scenario: Lower tiers reproduce the legacy scorer
 
-- **GIVEN** a bot configured with the `Green` or `Regular` tier
-- **WHEN** it scores a candidate move
-- **THEN** the score SHALL be identical to the pre-change `scoreMove` output for the same inputs
+- **GIVEN** a `Green` or `Regular` bot
+- **THEN** its move score SHALL equal the legacy `scoreMove` output for the same inputs
 
 ### Requirement: AI Terrain-Cost Pathfinder
 
-The system SHALL provide `AITerrainPathfinder` exposing `findPath(request)` and `findAllPaths(grid, origin, movementType, capability)` per the frozen API contract. `findPath` SHALL return an `IAIPath` carrying the destination, the ordered hex sequence from origin to destination, the total movement-point cost, and a `reachable` flag. Path cost SHALL be the sum of per-hex `getTerrainMovementCost`. The search SHALL be deterministic — an identical request SHALL always produce an identical `IAIPath` — using canonical hex-neighbor order to break ties between equal-cost paths, without consuming `SeededRandom`.
-
-When a destination exceeds the movement-point budget, `findPath` SHALL return `reachable: false` with a best-effort partial path. `findAllPaths` SHALL return the cheapest path to every reachable destination keyed by the canonical `"q,r"` hex string.
+`AITerrainPathfinder` SHALL expose `findPath(request)` and `findAllPaths(grid, origin, movementType, capability)` per the frozen API. `findPath` returns an `IAIPath` with destination, ordered hexes from origin, total MP cost (sum of per-hex `getTerrainMovementCost`) and `reachable`. The search SHALL be deterministic, breaking equal-cost ties by canonical hex-neighbor order without consuming `SeededRandom`. A destination beyond the MP budget SHALL return `reachable: false` with a best-effort partial path. `findAllPaths` SHALL return the cheapest path to every reachable destination keyed by `"q,r"`.
 
 #### Scenario: Pathfinder routes around costly terrain
 
-- **GIVEN** an origin and a destination where the straight-line path crosses heavy woods and an alternate path of equal hex length crosses only open ground
-- **WHEN** `findPath` runs
-- **THEN** the returned path SHALL be the open-ground route
-- **AND** its `totalMpCost` SHALL be lower than the straight-line route's cost
+- **GIVEN** a straight route through heavy woods and an equal-length open-ground route
+- **THEN** `findPath` SHALL return the open route with the lower `totalMpCost`
 
 #### Scenario: Pathfinding is deterministic
 
-- **GIVEN** two identical `IAIPathfindRequest` values
-- **WHEN** `findPath` is called for each
-- **THEN** both SHALL return identical hex sequences and identical `totalMpCost`
+- **THEN** identical requests SHALL return identical hex sequences and `totalMpCost`
 
 #### Scenario: Unreachable destination is flagged
 
-- **GIVEN** a destination whose cheapest path cost exceeds the unit's movement-point budget
-- **WHEN** `findPath` runs
-- **THEN** the returned `IAIPath` SHALL have `reachable` set to `false`
+- **GIVEN** a destination whose cheapest path exceeds the MP budget
+- **THEN** `reachable` SHALL be `false`
 
 #### Scenario: findAllPaths agrees with per-destination findPath
 
-- **GIVEN** an origin, movement type, and capability
-- **WHEN** `findAllPaths` returns its path map and `findPath` is called separately for one of those destinations
-- **THEN** the path for that destination SHALL be identical in both results
+- **THEN** the path `findAllPaths` gives for a destination SHALL equal `findPath`'s for it
 
 ### Requirement: Terrain-Aware Move Scoring
 
-When the active tier sets `pathfinderEnabled` to `true`, `MoveAI` SHALL extend move scoring with three additive terms, each multiplied by its tier weight: a cover term granting `coverWeight` when the destination hex offers partial cover or better, a line-of-sight-denial term granting `losDenialWeight` when the destination breaks the highest-threat enemy's line of sight, and a terrain-cost term subtracting `terrainCostWeight` scaled by the difference between the path's movement-point cost and the straight-line hex distance. The existing line-of-sight, firing-arc, closing-distance, and heat terms SHALL be unchanged. When `pathfinderEnabled` is `false`, none of the three new terms SHALL apply.
+When `pathfinderEnabled` is true, `MoveAI` SHALL add three weighted terms: `coverWeight` when the destination gives partial cover or better; `losDenialWeight` when it breaks the highest-threat enemy's line of sight; and minus `terrainCostWeight` scaled by (path MP cost − straight-line hex distance). Existing LoS, arc, closing-distance and heat terms SHALL be unchanged. When false, none of the three SHALL apply.
 
 #### Scenario: Veteran bot seeks cover
 
-- **GIVEN** a `Veteran` bot choosing between a partial-cover hex and an open hex with otherwise equal scoring inputs
-- **WHEN** move scoring runs
-- **THEN** the partial-cover hex SHALL score higher
-- **AND** the bot SHALL move to the partial-cover hex
+- **GIVEN** a `Veteran` bot choosing between partial cover and open ground, otherwise equal
+- **THEN** the cover hex SHALL score higher and be chosen
 
 #### Scenario: Veteran bot breaks enemy line of sight
 
-- **GIVEN** a `Veteran` bot with two candidate destinations of equal path cost — one keeps it visible to the highest-threat enemy, one breaks that enemy's line of sight
-- **WHEN** move scoring runs
-- **THEN** the line-of-sight-breaking destination SHALL score higher
+- **GIVEN** two equal-cost destinations, one visible to the top-threat enemy and one breaking its LoS
+- **THEN** the LoS-breaking one SHALL score higher
 
 #### Scenario: Wasteful path scores below an efficient path
 
-- **GIVEN** two destinations of equal tactical value, one reached by a path whose movement-point cost exceeds its hex distance and one reached by a path whose cost equals its hex distance
-- **WHEN** move scoring runs on a `Veteran` bot
-- **THEN** the efficiently-reached destination SHALL score higher
+- **GIVEN** equal tactical value, one path costing more than its hex distance and one costing exactly its distance
+- **THEN** the efficient destination SHALL score higher for a `Veteran` bot
 
 #### Scenario: Regular bot ignores the new terms
 
-- **GIVEN** a `Regular` bot scoring the same candidate moves
-- **WHEN** move scoring runs
-- **THEN** the cover, line-of-sight-denial, and terrain-cost terms SHALL contribute zero
-- **AND** the chosen move SHALL match the pre-change scorer's choice
+- **GIVEN** a `Regular` bot
+- **THEN** the three terms SHALL contribute zero and its choice SHALL match the legacy scorer
 
 ### Requirement: Resource-Planning Tier Parameters
 
-The AI Difficulty Tier Registry SHALL carry a resource parameter block on each tier, exposing `heatLookaheadTurns`, `ammoConservationWeight`, `critSeekingWeight`, and `weaponModeSelection`. The `Green` and `Regular` tiers SHALL set `heatLookaheadTurns` to `0`, zero the conservation and crit-seeking weights, and set `weaponModeSelection` to `false`, leaving all resource-planning behavior inert. The `Veteran` and `Elite` tiers SHALL populate the block with active values. This block SHALL be registered additively and SHALL NOT modify the movement parameter block.
+Each tier SHALL carry a resource block: `heatLookaheadTurns`, `ammoConservationWeight`, `critSeekingWeight`, `weaponModeSelection`. `Green` and `Regular` SHALL set lookahead `0`, zero weights and `weaponModeSelection: false`, making resource planning inert; `Veteran` and `Elite` SHALL set active values. The block SHALL be additive and SHALL NOT modify the movement block.
 
 #### Scenario: Every tier resolves a resource block
 
-- **GIVEN** the tier names `Green`, `Regular`, `Veteran`, and `Elite`
-- **WHEN** the resource parameter block is read for each
-- **THEN** each SHALL return a populated `IAITierResourceParameters` record
+- **THEN** each tier SHALL return a populated `IAITierResourceParameters`
 
 #### Scenario: Lower tiers disable resource planning
 
-- **GIVEN** a bot configured with the `Green` or `Regular` tier
-- **WHEN** it plans heat, ammo, crit-seeking, and weapon modes
-- **THEN** multi-turn heat projection SHALL be skipped, ammo conservation SHALL not alter selection, crit-seeking SHALL contribute zero, and every multi-mode weapon SHALL fire its default mode
+- **GIVEN** a `Green` or `Regular` bot
+- **THEN** heat projection SHALL be skipped, ammo conservation SHALL not affect selection, crit-seeking SHALL add zero, and multi-mode weapons SHALL fire their default mode
 
 ### Requirement: Multi-Turn Heat Projection
 
-When `heatLookaheadTurns` is greater than zero, the system SHALL provide `AIHeatPlanner.projectHeat` that projects the unit's heat across the lookahead window from current heat, dissipation, and the per-turn heat the candidate fire list generates, and reports the first turn at which a shutdown risk is predicted. When a shutdown is predicted inside the window, `AttackAI` SHALL lower the effective heat budget so the projected curve flattens. The single-turn heat-budget trim SHALL still run each turn. Heat projection SHALL be a pure deterministic function and SHALL NOT consume `SeededRandom`.
+When `heatLookaheadTurns > 0`, `AIHeatPlanner.projectHeat` SHALL project heat over the window from current heat, dissipation and the candidate fire list's per-turn heat, and report the first turn with predicted shutdown risk. If shutdown is predicted in the window, `AttackAI` SHALL lower the effective heat budget to flatten the curve. The single-turn heat trim SHALL still run each turn. Projection SHALL be pure and deterministic, with no `SeededRandom`.
 
 #### Scenario: Rising heat curve flags the shutdown turn
 
-- **GIVEN** a unit whose candidate fire list generates more heat per turn than it dissipates
-- **WHEN** `projectHeat` runs over the lookahead window
-- **THEN** `shutdownRiskTurn` SHALL be the first turn the projected heat crosses the shutdown ceiling
+- **GIVEN** per-turn heat above dissipation
+- **THEN** `shutdownRiskTurn` SHALL be the first turn projected heat crosses the shutdown ceiling
 
 #### Scenario: Sustainable fire list reports no risk
 
-- **GIVEN** a unit whose candidate fire list generates no more heat than it dissipates
-- **WHEN** `projectHeat` runs
+- **GIVEN** per-turn heat no higher than dissipation
 - **THEN** `shutdownRiskTurn` SHALL be `-1`
 
 #### Scenario: Veteran bot throttles before shutdown
 
 - **GIVEN** a `Veteran` bot whose alpha strike would shut it down two turns out
-- **WHEN** it selects its fire list
-- **THEN** the effective heat budget SHALL be lowered and lower-efficiency weapons SHALL be culled
-- **AND** the unit SHALL NOT shut down within the lookahead window
+- **THEN** the budget SHALL be lowered, lower-efficiency weapons culled, and the unit SHALL NOT shut down within the window
 
 ### Requirement: Ammo-Runway Projection
 
-When `ammoConservationWeight` is greater than zero, the system SHALL provide `AIAmmoRunway` that estimates, per ammo-dependent weapon, the turns of fire the remaining ammo supports and a conservation multiplier in the range `[0, 1]`. A short runway SHALL lower the weapon's selection priority; a long runway SHALL leave it neutral. Energy weapons SHALL report an infinite runway and a neutral weight. The binary rule that culls a weapon with zero ammo SHALL be unchanged — runway projection SHALL modulate priority only, never eligibility.
+When `ammoConservationWeight > 0`, `AIAmmoRunway` SHALL estimate per ammo weapon the turns of fire left and a conservation multiplier in `[0, 1]`: a short runway lowers selection priority, a long one is neutral, and energy weapons report infinite runway and neutral weight. The zero-ammo cull SHALL be unchanged; runway SHALL modulate priority only, never eligibility.
 
 #### Scenario: Scarce ammo lowers selection priority
 
-- **GIVEN** an ammo-dependent weapon with only a few turns of fire remaining
-- **WHEN** weapon selection runs on a `Veteran` bot
-- **THEN** the weapon's selection priority SHALL be reduced
-- **AND** the weapon SHALL still be eligible to fire
+- **GIVEN** an ammo weapon with only a few turns of fire left on a `Veteran` bot
+- **THEN** its priority SHALL drop but it SHALL remain eligible
 
 #### Scenario: Abundant ammo is neutral
 
-- **GIVEN** an ammo-dependent weapon with a long runway of remaining fire
-- **WHEN** weapon selection runs
-- **THEN** the conservation weight SHALL leave the weapon's priority unchanged
+- **GIVEN** a long runway
+- **THEN** its priority SHALL be unchanged
 
 #### Scenario: Energy weapons are unaffected
 
-- **GIVEN** an energy weapon with no ammo dependency
-- **WHEN** ammo runway is projected
-- **THEN** it SHALL report an infinite runway and a neutral conservation weight
+- **THEN** an energy weapon SHALL report infinite runway and neutral weight
 
 ### Requirement: Crit-Seeking Target Weighting
 
-When `critSeekingWeight` is greater than zero, `AttackAI.scoreTarget` SHALL add a crit-seeking term, multiplied by `critSeekingWeight`, that raises a target's score in proportion to its structural exposure — stripped armor, prior internal damage, or an opened location where a crippling critical hit is reachable. A fully-armored target SHALL receive a zero crit-seeking bonus. The existing threat and kill-probability terms SHALL be unchanged; crit-seeking SHALL be additive.
+When `critSeekingWeight > 0`, `AttackAI.scoreTarget` SHALL add a term, times `critSeekingWeight`, proportional to structural exposure (stripped armor, prior internal damage, or an open location where a crippling critical is reachable). A fully armored target SHALL get zero. Threat and kill-probability terms SHALL be unchanged; the term is additive.
 
 #### Scenario: Exposed target scores higher
 
-- **GIVEN** two targets identical in threat and kill-probability, one with an open side torso and one fully armored
-- **WHEN** `scoreTarget` runs on a `Veteran` bot
-- **THEN** the open-side-torso target SHALL score higher
+- **GIVEN** two targets equal in threat and kill probability, one with an open side torso and one fully armored, on a `Veteran` bot
+- **THEN** the open-torso target SHALL score higher
 
 #### Scenario: Threat still dominates crit-seeking
 
-- **GIVEN** a near-dead light with an open location and a fresh heavy posing a much larger threat
-- **WHEN** `scoreTarget` runs
-- **THEN** the threat and kill-probability terms MAY still place the fresh heavy above the light
+- **GIVEN** a near-dead light with an open location and a fresh heavy with far larger threat
+- **THEN** threat and kill probability MAY still rank the heavy higher
 
 #### Scenario: Crit-seeking disabled yields the legacy score
 
-- **GIVEN** a bot whose `critSeekingWeight` is zero
-- **WHEN** `scoreTarget` runs
-- **THEN** the score SHALL equal the pre-change `scoreTarget` output
+- **GIVEN** `critSeekingWeight` zero
+- **THEN** the score SHALL equal the legacy `scoreTarget` output
 
 ### Requirement: Multi-Mode Weapon Selection
 
-When `weaponModeSelection` is enabled, the system SHALL provide `AIWeaponModeSelector` that picks, for each multi-mode weapon, the firing mode maximizing expected damage given range, the target's armor state, and the remaining heat budget. The selected mode SHALL be recorded on the declared attack. A weapon without firing-mode metadata SHALL be treated as single-mode and SHALL fire its default mode unchanged.
+When `weaponModeSelection` is on, `AIWeaponModeSelector` SHALL choose each multi-mode weapon's mode for maximum expected damage given range, target armor state and remaining heat budget, recording it on the declared attack. A weapon without firing-mode metadata SHALL fire its default mode unchanged.
 
 #### Scenario: LB-X picks cluster against an exposed target
 
-- **GIVEN** an LB-X autocannon and a target with stripped armor or active evasion
-- **WHEN** mode selection runs
-- **THEN** cluster mode SHALL be selected
+- **GIVEN** an LB-X and a target with stripped armor or active evasion
+- **THEN** cluster mode SHALL be chosen
 
 #### Scenario: LB-X picks slug against a fresh target
 
-- **GIVEN** an LB-X autocannon and a fresh, fully-armored target at short range
-- **WHEN** mode selection runs
-- **THEN** slug mode SHALL be selected
+- **GIVEN** an LB-X and a fresh, fully armored target at short range
+- **THEN** slug mode SHALL be chosen
 
 #### Scenario: Rate-of-fire weapon drops to single fire under heat pressure
 
 - **GIVEN** an Ultra autocannon and a heat budget that cannot absorb double fire
-- **WHEN** mode selection runs
-- **THEN** the single-fire mode SHALL be selected
+- **THEN** single fire SHALL be chosen
 
 #### Scenario: Single-mode weapon passes through unchanged
 
-- **GIVEN** a weapon with no firing-mode metadata
-- **WHEN** mode selection runs
-- **THEN** the weapon SHALL fire its default mode
-- **AND** the declared attack SHALL match the pre-change behavior
+- **GIVEN** no firing-mode metadata
+- **THEN** the default mode SHALL fire and the attack SHALL match legacy behavior
 
 ### Requirement: Coordination Tier Parameters
 
-The AI Difficulty Tier Registry SHALL carry a coordination parameter block on each tier, exposing `lanceCoordination`, `cohesionRadius`, `cohesionWeight`, and `focusFireWeight`. The `Green`, `Regular`, and `Veteran` tiers SHALL set `lanceCoordination` to `false` with zeroed weights, leaving all coordination behavior inert so the `Veteran` tier remains exactly the depth of the movement and resource blocks. The `Elite` tier SHALL populate the block with active values. This block SHALL be registered additively and SHALL NOT modify the movement or resource parameter blocks.
+Each tier SHALL carry a coordination block: `lanceCoordination`, `cohesionRadius`, `cohesionWeight`, `focusFireWeight`. `Green`, `Regular` and `Veteran` SHALL set `lanceCoordination: false` with zero weights, so `Veteran` stays exactly movement plus resource planning; `Elite` SHALL set active values. The block SHALL be additive and SHALL NOT modify the movement or resource blocks.
 
 #### Scenario: Every tier resolves a coordination block
 
-- **GIVEN** the tier names `Green`, `Regular`, `Veteran`, and `Elite`
-- **WHEN** the coordination parameter block is read for each
-- **THEN** each SHALL return a populated `IAITierCoordinationParameters` record
+- **THEN** each tier SHALL return a populated `IAITierCoordinationParameters`
 
 #### Scenario: Veteran tier excludes coordination
 
-- **GIVEN** a bot configured with the `Veteran` tier
-- **WHEN** it plans a turn
-- **THEN** the lance planner SHALL NOT be consulted
-- **AND** target selection and movement SHALL match the per-unit behavior of the movement and resource tiers
+- **GIVEN** a `Veteran` bot
+- **THEN** the lance planner SHALL NOT be consulted and targeting and movement SHALL match per-unit movement and resource behavior
 
 ### Requirement: Multi-Unit Threat Aggregation
 
-When `lanceCoordination` is enabled, the system SHALL provide `AIThreatMap.buildThreatMap` that aggregates each enemy's threat across every friendly lance unit into a single ranked list of `IThreatEntry` records. Each entry SHALL carry the enemy identifier, the summed threat the enemy poses across the lance, and the friendly units that can engage that enemy this turn. The aggregation SHALL be a pure deterministic function, independent of the order of the input unit lists.
+With `lanceCoordination` on, `AIThreatMap.buildThreatMap` SHALL rank enemies by threat summed across the lance as `IThreatEntry` records: enemy id, summed threat, and the friendly units that can engage it this turn. It SHALL be pure, deterministic and independent of input order.
 
 #### Scenario: Higher aggregate threat ranks first
 
-- **GIVEN** two enemies, one posing a large summed threat across the lance and one posing a small threat
-- **WHEN** `buildThreatMap` runs
-- **THEN** the high-threat enemy SHALL rank above the low-threat enemy
+- **THEN** an enemy with larger summed threat SHALL rank above one with smaller
 
 #### Scenario: Aggregation is order-independent
 
-- **GIVEN** the same friendly and enemy unit sets supplied in two different orders
-- **WHEN** `buildThreatMap` runs for each
-- **THEN** both threat maps SHALL be identical
+- **THEN** the same unit sets in different orders SHALL give identical maps
 
 #### Scenario: Engageable list excludes out-of-range units
 
-- **GIVEN** an enemy that one friendly unit can reach this turn and another cannot
-- **WHEN** `buildThreatMap` runs
-- **THEN** the enemy's `engageableBy` list SHALL contain only the friendly unit that can reach it
+- **GIVEN** an enemy one friendly can reach this turn and another cannot
+- **THEN** `engageableBy` SHALL list only the one that can
 
 ### Requirement: Focus-Fire Coordination
 
-When `lanceCoordination` is enabled, the system SHALL provide `AIFireCoordinator` that produces an `IFireAssignment` mapping friendly units to targets. The coordinator SHALL prefer assignments whose combined expected damage finishes a target this turn, concentrating fire rather than spreading it. When a target is finishable by fewer units than assigned, the surplus firepower SHALL be released to the next-ranked threat. When no target is finishable, the lance SHALL concentrate on the highest-aggregate-threat target the most units can engage. `playAttackPhase` SHALL bias each unit's target selection toward its assigned target, falling back to the unit's own threat-scored pick when the assigned target is out of arc or range.
+With `lanceCoordination` on, `AIFireCoordinator` SHALL produce an `IFireAssignment` of friendly units to targets, preferring assignments whose combined expected damage finishes a target this turn. Surplus firepower beyond what finishes a target SHALL go to the next-ranked threat. When nothing is finishable, the lance SHALL focus the highest-aggregate-threat target the most units can engage. `playAttackPhase` SHALL bias each unit toward its assignment, falling back to its own threat-scored pick when the assignment is out of arc or range.
 
 #### Scenario: Lance concentrates fire to finish a target
 
-- **GIVEN** a target that one friendly unit cannot destroy alone but two can together
-- **WHEN** fire coordination runs on an `Elite` lance
-- **THEN** both units SHALL be assigned to that target
-- **AND** the target SHALL appear in `finishableTargets`
+- **GIVEN** a target two units can destroy together but not alone, on an `Elite` lance
+- **THEN** both SHALL be assigned to it and it SHALL be in `finishableTargets`
 
 #### Scenario: Surplus firepower is released
 
-- **GIVEN** a target already finishable by two units and a third unit that could also engage it
-- **WHEN** fire coordination runs
-- **THEN** the third unit SHALL be assigned to the next-ranked threat rather than the already-finishable target
+- **GIVEN** a target already finishable by two units and a third that could also engage it
+- **THEN** the third SHALL be assigned to the next-ranked threat
 
 #### Scenario: Unreachable assignment falls back to the unit's own pick
 
-- **GIVEN** a unit assigned a target that is out of its weapons' arc and range
-- **WHEN** `playAttackPhase` runs
-- **THEN** the unit SHALL fall back to its own threat-scored target selection
-- **AND** no error SHALL be raised
+- **GIVEN** an assigned target out of the unit's arc and range
+- **THEN** `playAttackPhase` SHALL use the unit's own pick without error
 
 ### Requirement: Formation Cohesion Movement
 
-When `lanceCoordination` is enabled, `MoveAI` SHALL extend move scoring with a cohesion term, multiplied by `cohesionWeight`, that penalizes a destination lying beyond `cohesionRadius` from the lance centroid and applies an additional penalty when the destination enters enemy line of sight while no lancemate is within `cohesionRadius`. A unit whose destination is inside the cohesion radius SHALL pay no cohesion penalty. The cohesion term SHALL be additive over the terrain-aware scoring terms. When `lanceCoordination` is disabled, the cohesion term SHALL contribute zero.
+With `lanceCoordination` on, `MoveAI` SHALL add a cohesion term, times `cohesionWeight`, penalizing destinations beyond `cohesionRadius` of the lance centroid, plus an extra penalty for entering enemy line of sight with no lancemate within `cohesionRadius`. Destinations inside the radius pay nothing. The term is additive over terrain-aware scoring and is zero when coordination is off.
 
 #### Scenario: Drifting unit is pulled back toward the lance
 
-- **GIVEN** an `Elite` bot choosing between a destination inside `cohesionRadius` of the lance centroid and one beyond it, with otherwise equal scoring
-- **WHEN** move scoring runs
-- **THEN** the in-radius destination SHALL score higher
+- **GIVEN** an `Elite` bot choosing between in-radius and out-of-radius destinations, otherwise equal
+- **THEN** the in-radius one SHALL score higher
 
 #### Scenario: Advancing alone into enemy line of sight is penalized
 
-- **GIVEN** a destination that enters enemy line of sight with no lancemate within `cohesionRadius`
-- **WHEN** move scoring runs on an `Elite` bot
-- **THEN** that destination SHALL receive the additional lone-advance penalty
+- **GIVEN** a destination in enemy LoS with no lancemate within `cohesionRadius`
+- **THEN** it SHALL take the extra lone-advance penalty
 
 #### Scenario: In-formation unit is unaffected
 
-- **GIVEN** a unit whose destination is inside `cohesionRadius` of the lance centroid
-- **WHEN** move scoring runs
-- **THEN** the cohesion term SHALL contribute zero to its score
+- **GIVEN** a destination inside `cohesionRadius`
+- **THEN** the cohesion term SHALL be zero
 
 ### Requirement: Per-Lance Turn Plan
 
-When `lanceCoordination` is enabled, the system SHALL provide `AILancePlanner.planTurn` that runs once per side per turn and returns an immutable `ILanceTurnPlan` carrying the aggregated threat map, the fire assignment, and the lance centroid. Each unit's movement and attack decisions SHALL consume this plan. `BotPlayer` SHALL accept an optional lance-context parameter; when it is omitted, the bot SHALL fall back to per-unit decisions identical to the pre-change behavior. The lance plan SHALL be a pure deterministic function of the unit set and SHALL NOT consume `SeededRandom`.
+With `lanceCoordination` on, `AILancePlanner.planTurn` SHALL run once per side per turn and return an immutable `ILanceTurnPlan` (threat map, fire assignment, centroid) that every unit's move and attack decisions consume. `BotPlayer` SHALL take an optional lance context; without it, decisions SHALL be the legacy per-unit ones. The plan SHALL be a pure deterministic function of the unit set, with no `SeededRandom`.
 
 #### Scenario: One plan drives every unit in the lance
 
-- **GIVEN** an `Elite` lance of four units beginning a turn
-- **WHEN** `planTurn` runs
-- **THEN** a single `ILanceTurnPlan` SHALL be produced
-- **AND** all four units' move and attack decisions SHALL read from that one plan
+- **GIVEN** a four-unit `Elite` lance
+- **THEN** one plan SHALL be produced and all four units SHALL read from it
 
 #### Scenario: Omitting the lance context preserves per-unit behavior
 
-- **GIVEN** a `BotPlayer` call made without the lance-context parameter
-- **WHEN** the movement and attack phases run
-- **THEN** the decisions SHALL be identical to the pre-change per-unit behavior
+- **THEN** without the lance context, decisions SHALL equal the legacy per-unit behavior
 
 #### Scenario: The plan is deterministic
 
-- **GIVEN** the same friendly and enemy unit sets
-- **WHEN** `planTurn` is called twice
-- **THEN** both plans SHALL contain identical threat maps, fire assignments, and centroids
+- **THEN** calling `planTurn` twice on the same unit sets SHALL give identical threat maps, assignments and centroids
 
 ### Requirement: Objective-Awareness Tier Parameters
 
-The AI Difficulty Tier Registry SHALL carry an objective parameter block on each tier, exposing `objectiveAwareness`, `objectiveSeekingWeight`, and `objectiveHoldWeight`. The `Green`, `Regular`, and `Veteran` tiers SHALL set `objectiveAwareness` to `false` with zeroed weights, leaving the bot blind to the objective map so it plays every scenario as `Destroy`. The `Elite` tier SHALL populate the block with active values. This block SHALL be registered additively and SHALL NOT modify the movement, resource, or coordination parameter blocks.
+Each tier SHALL carry an objective block: `objectiveAwareness`, `objectiveSeekingWeight`, `objectiveHoldWeight`. `Green`, `Regular` and `Veteran` SHALL set `objectiveAwareness: false` with zero weights, playing every scenario as `Destroy`; `Elite` SHALL set active values. The block SHALL be additive and SHALL NOT modify the movement, resource or coordination blocks.
 
 #### Scenario: Every tier resolves an objective block
 
-- **GIVEN** the tier names `Green`, `Regular`, `Veteran`, and `Elite`
-- **WHEN** the objective parameter block is read for each
-- **THEN** each SHALL return a populated `IAITierObjectiveParameters` record
+- **THEN** each tier SHALL return a populated `IAITierObjectiveParameters`
 
 #### Scenario: Lower tiers ignore the objective map
 
-- **GIVEN** a bot configured with the `Green`, `Regular`, or `Veteran` tier playing a `Capture` scenario
-- **WHEN** it plans a turn
-- **THEN** the objective planner SHALL NOT be consulted
-- **AND** the bot SHALL play the scenario as pure attrition
+- **GIVEN** a `Green`, `Regular` or `Veteran` bot in a `Capture` scenario
+- **THEN** the objective planner SHALL NOT be consulted and the bot SHALL play pure attrition
 
 ### Requirement: Objective Ingestion and Classification
 
-When `objectiveAwareness` is enabled, the system SHALL provide `AIObjectivePlanner.classifyObjectives` that reads the game session's `objectives` map and scenario objective type and classifies each marker for the bot's side as `take` (a marker the bot must control to win), `hold` (a marker the bot must keep controlling to win), or `deny` (a marker the bot must keep the enemy off). An empty objective map or a `Destroy` scenario type SHALL yield no classified objectives. Classification SHALL be a pure deterministic function and SHALL NOT modify any objective marker.
+With `objectiveAwareness` on, `AIObjectivePlanner.classifyObjectives` SHALL read the session `objectives` map and scenario objective type and classify each marker for the bot's side as `take` (must control to win), `hold` (must keep controlling to win) or `deny` (must keep the enemy off). An empty map or a `Destroy` scenario SHALL yield nothing. Classification SHALL be pure and deterministic and SHALL NOT modify markers.
 
 #### Scenario: Attacker capture marker classifies as take
 
-- **GIVEN** a `Capture` scenario where the bot is the attacking side
-- **WHEN** `classifyObjectives` runs
-- **THEN** each objective marker SHALL be classified `take`
+- **GIVEN** a `Capture` scenario with the bot attacking
+- **THEN** each marker SHALL be `take`
 
 #### Scenario: Defender objective marker classifies as hold
 
-- **GIVEN** a `Defend` scenario where the bot is the defending side
-- **WHEN** `classifyObjectives` runs
-- **THEN** each objective marker SHALL be classified `hold`
+- **GIVEN** a `Defend` scenario with the bot defending
+- **THEN** each marker SHALL be `hold`
 
 #### Scenario: Destroy scenario yields no objectives
 
-- **GIVEN** a scenario whose objective type is `Destroy`, with or without stray markers
-- **WHEN** `classifyObjectives` runs
-- **THEN** it SHALL return an empty list
-- **AND** the bot SHALL fall through to pure coordinated combat
+- **GIVEN** a `Destroy` scenario, with or without stray markers
+- **THEN** the result SHALL be empty and the bot SHALL fall back to coordinated combat
 
 ### Requirement: Objective-Aware Lance Planning
 
-When `objectiveAwareness` is enabled and the scenario objective type is not `Destroy`, the per-lance turn plan SHALL carry an objective plan assigning each unit an objective role — `capture`, `hold`, or `screen`. The capture role SHALL be assigned to the unit(s) closest by terrain-pathfinder cost to a `take` marker; the hold role to the unit(s) on or nearest a `hold` marker; the screen role to every other unit. Each role-bearing unit SHALL carry the hex it is working toward or holding. Role assignment SHALL be a pure deterministic function of the objective map and unit positions.
+With `objectiveAwareness` on and a non-`Destroy` scenario, the lance plan SHALL give each unit a role: `capture` to the unit(s) nearest a `take` marker by pathfinder cost, `hold` to the unit(s) on or nearest a `hold` marker, `screen` to the rest. Capture and hold units carry their target hex. Assignment SHALL be a pure deterministic function of the objective map and unit positions.
 
 #### Scenario: Capture role goes to the nearest unit
 
-- **GIVEN** a `take` marker and two friendly units at different pathfinder distances from it
-- **WHEN** the objective plan is computed
-- **THEN** the closer unit SHALL receive the `capture` role
+- **GIVEN** a `take` marker and two units at different pathfinder distances
+- **THEN** the closer unit SHALL get `capture`
 
 #### Scenario: Hold role goes to the unit on the marker
 
-- **GIVEN** a `hold` marker currently occupied by one friendly unit
-- **WHEN** the objective plan is computed
-- **THEN** that unit SHALL receive the `hold` role with the marker hex as its target hex
+- **GIVEN** a `hold` marker occupied by one friendly unit
+- **THEN** that unit SHALL get `hold` with the marker hex as target
 
 #### Scenario: Remaining units screen
 
-- **GIVEN** a lance with one capture-role unit and one hold-role unit assigned
-- **WHEN** the objective plan is computed
-- **THEN** every other unit SHALL receive the `screen` role with no objective hex
+- **GIVEN** one capture unit and one hold unit assigned
+- **THEN** every other unit SHALL get `screen` with no objective hex
 
 ### Requirement: Objective-Seeking Movement
 
-When `objectiveAwareness` is enabled, `MoveAI` SHALL extend move scoring with an objective term. For a capture-role unit the term SHALL grant `objectiveSeekingWeight` scaled by the reduction in pathfinder distance to its `take` marker, with a large bonus for a destination on the marker hex. For a hold-role unit the term SHALL grant `objectiveHoldWeight` for a destination on its `hold` marker, a reduced value for adjacent hexes, and zero for destinations that abandon the marker. A screen-role unit SHALL receive a zero objective contribution. The objective term SHALL be additive over the terrain-aware and cohesion terms. When `objectiveAwareness` is disabled, the objective term SHALL contribute zero.
+With `objectiveAwareness` on, `MoveAI` SHALL add an objective term. Capture units: `objectiveSeekingWeight` scaled by the reduction in pathfinder distance to their `take` marker, with a large bonus for the marker hex. Hold units: `objectiveHoldWeight` on their marker, a reduced value on adjacent hexes, zero for leaving it. Screen units: zero. The term is additive over terrain-aware and cohesion terms and zero when awareness is off.
 
 #### Scenario: Capture unit moves onto its objective
 
-- **GIVEN** an `Elite` capture-role unit with a candidate destination on its `take` marker and another off it
-- **WHEN** move scoring runs
-- **THEN** the on-marker destination SHALL score higher
-- **AND** the unit SHALL move toward the marker
+- **GIVEN** an `Elite` capture unit with destinations on and off its `take` marker
+- **THEN** the on-marker one SHALL score higher and the unit SHALL move toward the marker
 
 #### Scenario: Hold unit stays on its objective
 
-- **GIVEN** an `Elite` hold-role unit choosing between staying on its `hold` marker and moving off it to chase an enemy
-- **WHEN** move scoring runs
-- **THEN** the on-marker destination SHALL score higher
+- **GIVEN** an `Elite` hold unit choosing between staying on its marker and leaving to chase
+- **THEN** staying SHALL score higher
 
 #### Scenario: Screen unit ignores the objective term
 
-- **GIVEN** an `Elite` screen-role unit
-- **WHEN** move scoring runs
-- **THEN** the objective term SHALL contribute zero to its score
+- **THEN** an `Elite` screen unit's objective term SHALL be zero
 
 ### Requirement: Objective-Aware Target Discipline
 
-When `objectiveAwareness` is enabled, a unit holding a `capture` or `hold` role SHALL have its target selection biased toward targets engageable without leaving its objective hex or its path to it — the unit SHALL fire from the objective rather than pursue an enemy off it. A `screen`-role unit's target selection SHALL be unchanged from the coordinated combat behavior. This discipline SHALL be a bias over the lance fire assignment, not a replacement — an objective-role unit still concentrates fire with the lance on an in-discipline target.
+With `objectiveAwareness` on, capture and hold units SHALL favor targets they can engage without leaving their objective hex or the path to it, firing from the objective rather than chasing off it. Screen units SHALL target exactly as in coordinated combat. This is a bias over the lance fire assignment, not a replacement: objective units still focus fire with the lance on an in-discipline target.
 
 #### Scenario: Hold unit engages from its objective
 
-- **GIVEN** an `Elite` hold-role unit on its marker with an enemy it could only engage by leaving the marker
-- **WHEN** target selection runs
-- **THEN** the unit SHALL NOT abandon the marker to pursue
-- **AND** it SHALL engage the best target reachable from the marker hex
+- **GIVEN** an `Elite` hold unit on its marker and an enemy it could reach only by leaving
+- **THEN** it SHALL NOT leave the marker and SHALL engage the best target reachable from it
 
 #### Scenario: Screen unit selects targets normally
 
-- **GIVEN** an `Elite` screen-role unit
-- **WHEN** target selection runs
-- **THEN** its target choice SHALL match the coordinated combat behavior with no objective bias
+- **THEN** an `Elite` screen unit SHALL target as in coordinated combat with no objective bias
 
 ### Requirement: Advanced-Systems Tier Parameters
 
-The AI Difficulty Tier Registry SHALL carry an advanced parameter block on each tier, exposing `advancedSystems`, `jumpTacticsWeight`, `ecmAvoidanceWeight`, `ecmCoverageWeight`, and `visionWeight`. The `Green`, `Regular`, and `Veteran` tiers SHALL set `advancedSystems` to `false` with zeroed weights, leaving jump tactics, ECM awareness, and vision awareness inert and keeping the flat-probability jump-movement roll. The `Elite` tier SHALL populate the block with active values. This block SHALL be registered additively and SHALL NOT modify the movement, resource, coordination, or objective parameter blocks.
+Each tier SHALL carry an advanced block: `advancedSystems`, `jumpTacticsWeight`, `ecmAvoidanceWeight`, `ecmCoverageWeight`, `visionWeight`. `Green`, `Regular` and `Veteran` SHALL set `advancedSystems: false` with zero weights, keeping jump, ECM and vision awareness inert and the flat-probability jump roll; `Elite` SHALL set active values. The block SHALL be additive and SHALL NOT modify the movement, resource, coordination or objective blocks.
 
 #### Scenario: Every tier resolves an advanced block
 
-- **GIVEN** the tier names `Green`, `Regular`, `Veteran`, and `Elite`
-- **WHEN** the advanced parameter block is read for each
-- **THEN** each SHALL return a populated `IAITierAdvancedParameters` record
+- **THEN** each tier SHALL return a populated `IAITierAdvancedParameters`
 
 #### Scenario: Lower tiers ignore advanced systems
 
-- **GIVEN** a bot configured with the `Green`, `Regular`, or `Veteran` tier
-- **WHEN** it selects movement and scores moves
-- **THEN** jump-movement selection SHALL use the flat-probability roll
-- **AND** the ECM and vision terms SHALL contribute zero
+- **GIVEN** a `Green`, `Regular` or `Veteran` bot
+- **THEN** jump selection SHALL use the flat-probability roll and ECM and vision terms SHALL be zero
 
 ### Requirement: AI Jump-Jet Tactics
 
-When `advancedSystems` is enabled, the system SHALL provide `AIJumpTactics.evaluateJump` that scores a unit's best jump destination for terrain-clearing, elevation gain, and charge or melee escape, and reports whether jumping risks a shutdown inside the heat lookahead window. Jump heat SHALL be weighed through the multi-turn heat projection from the resource-planning change. `BotPlayer.selectMovementType` SHALL choose the Jump movement type only when the best jump destination's tactical score clears a threshold; otherwise it SHALL NOT jump. When `advancedSystems` is disabled, jump selection SHALL keep the flat-probability roll.
+With `advancedSystems` on, `AIJumpTactics.evaluateJump` SHALL score the best jump destination for terrain clearing, elevation gain and charge or melee escape, and report whether jumping risks shutdown within the heat lookahead window (jump heat goes through multi-turn heat projection). `BotPlayer.selectMovementType` SHALL choose Jump only when that score clears a threshold. With it off, jump selection SHALL keep the flat-probability roll.
 
 #### Scenario: Bot jumps to clear costly terrain
 
-- **GIVEN** an `Elite` unit whose jump destination is reachable only by walking through heavy terrain at high movement-point cost
-- **WHEN** `evaluateJump` runs
-- **THEN** the jump SHALL receive a high terrain-clearing score
-- **AND** `selectMovementType` SHALL choose Jump
+- **GIVEN** an `Elite` unit whose destination is walkable only through costly heavy terrain
+- **THEN** the jump SHALL get a high terrain-clearing score and Jump SHALL be chosen
 
 #### Scenario: Heat-unsafe jump is rejected
 
-- **GIVEN** an `Elite` unit whose jump heat would push a shutdown inside the heat lookahead window
-- **WHEN** `evaluateJump` runs
-- **THEN** `heatUnsafe` SHALL be `true`
-- **AND** the jump SHALL NOT be chosen on heat grounds alone
+- **GIVEN** jump heat that would cause shutdown inside the lookahead window
+- **THEN** `heatUnsafe` SHALL be `true` and the jump SHALL NOT be chosen on heat grounds alone
 
 #### Scenario: Bot jumps to escape a charge
 
-- **GIVEN** an `Elite` unit with an enemy adjacent and threatening a physical attack, and a heat-safe jump that breaks adjacency
-- **WHEN** `evaluateJump` runs
-- **THEN** the escape jump SHALL receive a charge-escape bonus
-- **AND** `selectMovementType` SHALL choose Jump
+- **GIVEN** an adjacent enemy threatening a physical attack and a heat-safe jump that breaks adjacency
+- **THEN** the jump SHALL get a charge-escape bonus and Jump SHALL be chosen
 
 #### Scenario: Lower tier keeps the flat jump roll
 
-- **GIVEN** a `Veteran` unit selecting movement
-- **WHEN** `selectMovementType` runs
-- **THEN** jump selection SHALL use the flat-probability roll unchanged from the pre-change behavior
+- **GIVEN** a `Veteran` unit
+- **THEN** jump selection SHALL use the legacy flat-probability roll
 
 ### Requirement: AI Electronic-Warfare Awareness
 
-When `advancedSystems` is enabled, the system SHALL provide `AIElectronicWarfareAdvisor` that consumes the existing electronic-warfare module to advise move scoring. A destination inside a hostile ECM bubble SHALL incur a penalty scaled by `ecmAvoidanceWeight`. A destination that lets an ECM-suite or BAP-probe carrier cover more lancemates, or counter an enemy ECM source, SHALL earn a bonus scaled by `ecmCoverageWeight`. The advisor SHALL only read electronic-warfare state; it SHALL NOT modify the electronic-warfare module and SHALL NOT alter combat to-hit resolution.
+With `advancedSystems` on, `AIElectronicWarfareAdvisor` SHALL read the existing electronic-warfare module to score moves: a destination inside a hostile ECM bubble is penalized by `ecmAvoidanceWeight`; one that lets an ECM-suite or BAP-probe carrier cover more lancemates, or counter an enemy ECM source, earns `ecmCoverageWeight`. It SHALL only read EW state, SHALL NOT modify the EW module and SHALL NOT alter to-hit resolution.
 
 #### Scenario: Bot avoids a hostile ECM bubble
 
-- **GIVEN** an `Elite` unit choosing between a destination inside a hostile ECM bubble and one outside it, with otherwise equal scoring
-- **WHEN** move scoring runs
-- **THEN** the destination outside the bubble SHALL score higher
+- **GIVEN** an `Elite` unit choosing inside or outside a hostile bubble, otherwise equal
+- **THEN** outside SHALL score higher
 
 #### Scenario: ECM carrier is rewarded for covering the lance
 
-- **GIVEN** an `Elite` unit carrying an ECM suite, choosing a destination whose bubble covers two lancemates
-- **WHEN** move scoring runs
-- **THEN** that destination SHALL receive an ECM coverage bonus
+- **GIVEN** an ECM carrier destination whose bubble covers two lancemates
+- **THEN** it SHALL get a coverage bonus
 
 #### Scenario: Awareness does not touch combat resolution
 
-- **GIVEN** the electronic-warfare advisor in use
-- **WHEN** the bot scores moves
-- **THEN** no to-hit number, weapon eligibility, or combat-resolution path SHALL be modified by the advisor
-- **AND** the electronic-warfare module SHALL be unchanged
+- **THEN** no to-hit number, weapon eligibility or combat-resolution path SHALL change, and the EW module SHALL be unchanged
 
 ### Requirement: AI Spotting and Vision Awareness
 
-When `advancedSystems` is enabled, the system SHALL provide `AIVisionAdvisor` that consumes the existing fog-of-war module to advise move scoring. A destination that newly spots a previously-unspotted enemy SHALL earn a scouting bonus scaled by `visionWeight`. A destination that breaks an enemy's spotting line to the moving unit SHALL earn a line-of-sight-break bonus scaled by `visionWeight`. The advisor SHALL only read fog-of-war visibility; it SHALL NOT modify the fog-of-war module and SHALL NOT hide enemy positions from the bot's planner.
+With `advancedSystems` on, `AIVisionAdvisor` SHALL read fog-of-war visibility to score moves: a destination that newly spots an unspotted enemy, or that breaks an enemy's spotting line to the mover, earns a bonus scaled by `visionWeight`. It SHALL only read fog-of-war, SHALL NOT modify it, and SHALL NOT hide enemy positions from the bot's planner.
 
 #### Scenario: Bot repositions to scout an unspotted enemy
 
-- **GIVEN** an `Elite` unit with a destination that newly spots an enemy not previously visible to the bot's side
-- **WHEN** move scoring runs
-- **THEN** that destination SHALL receive a scouting bonus
+- **GIVEN** an `Elite` destination that newly spots a hidden enemy
+- **THEN** it SHALL get a scouting bonus
 
 #### Scenario: Bot values breaking an enemy's spotting line
 
-- **GIVEN** an `Elite` unit choosing between a destination spotted by an enemy and one that breaks that enemy's spotting line, with otherwise equal scoring
-- **WHEN** move scoring runs
-- **THEN** the line-of-sight-breaking destination SHALL score higher
+- **GIVEN** one destination spotted by an enemy and one breaking that line, otherwise equal
+- **THEN** the line-breaking one SHALL score higher
 
 #### Scenario: Vision awareness does not modify fog-of-war
 
-- **GIVEN** the vision advisor in use
-- **WHEN** the bot scores moves
-- **THEN** the fog-of-war module SHALL be unchanged
-- **AND** enemy positions SHALL remain fully available to the bot's planner
+- **THEN** the fog-of-war module SHALL be unchanged and enemy positions SHALL stay fully available to the planner
 
 ### Requirement: BiomeGenerator Always Returns a Valid Biome
 
-The BiomeGenerator SHALL always return a valid biome value drawn from the four canonical variants (`temperate`, `desert`, `mountain`, `urban`). The previous placeholder value `'none'` is removed from the type union and rejected at the scenario-config validator boundary; legacy callers that pass `'none'` receive a deterministic fallback to `'temperate'` with a `console.warn`. This closes playtest gap #5 (the placeholder was excluded from Phase-1 swarm sweeps because no meaningful terrain could be generated for it).
+`BiomeGenerator` SHALL always return one of `temperate`, `desert`, `mountain`, `urban`. `'none'` is not in the `Biome` union and SHALL be rejected at the scenario-config validator; legacy callers passing `'none'` SHALL get `'temperate'` with a `console.warn`. (Playtest gap #5.)
 
 **Priority**: Low
 
 #### Scenario: Biome enum no longer accepts 'none'
 
-**GIVEN** TypeScript code that attempts `const b: Biome = 'none'`
-**WHEN** the compiler runs
-**THEN** the compile SHALL fail with a type error (the `'none'` variant is no longer part of the `Biome` union)
+**GIVEN** `const b: Biome = 'none'`
+**THEN** compilation SHALL fail with a type error
 
 #### Scenario: Legacy config with biome: 'none' falls back to temperate
 
-**GIVEN** a legacy swarm config or scenario JSON that contains `biome: 'none'`
-**WHEN** the BiomeGenerator processes the config
-**THEN** the generator SHALL emit a `console.warn` identifying the offending caller
-**AND** SHALL generate a `temperate`-biome scenario
-**AND** SHALL NOT silently corrupt the run (the warning ensures regressions in legacy data surface in CI)
+**GIVEN** a legacy swarm config or scenario JSON with `biome: 'none'`
+**WHEN** BiomeGenerator processes it
+**THEN** it SHALL `console.warn` naming the caller and generate a `temperate` scenario
 
 #### Scenario: Scenario-config validator rejects 'none'
 
-**GIVEN** an external caller that POSTs a scenario config with `biome: 'none'` to the API boundary
-**WHEN** the validator runs
-**THEN** the validator SHALL reject the config with an error like `biome 'none' is no longer supported — use one of temperate, desert, mountain, urban`
-**AND** the error message SHALL reference this OpenSpec change as the migration path
+**GIVEN** a scenario config with `biome: 'none'` posted to the API boundary
+**THEN** the validator SHALL reject it with an error like `biome 'none' is no longer supported — use one of temperate, desert, mountain, urban`
+**AND** the message SHALL reference this OpenSpec change as the migration path
 
 #### Scenario: Phase-1 swarm matrix runs without 'none' references
 
-**GIVEN** the Phase-1 swarm-config sweep
-**WHEN** the matrix re-runs after migration
-**THEN** zero configs SHALL reference `biome: 'none'`
-**AND** zero `console.warn` calls SHALL fire from the BiomeGenerator legacy-fallback path during the sweep
+**WHEN** the Phase-1 swarm-config sweep re-runs
+**THEN** no config SHALL reference `biome: 'none'` and the legacy-fallback warning SHALL never fire
 
 ### Requirement: StateCycleDetector Includes Unit Positions
 
-The StateCycleDetector SHALL include each unit's `position` field in its snapshot key so positional movement between turns does not register as a false-positive state cycle. The previous snapshot scope (armor / structure / heat only) reported a state cycle on 96% of runs even when units had moved between turns (PT-001).
+The StateCycleDetector snapshot key SHALL include each unit's `position`, so movement between turns is not a false cycle. (PT-001: the armor/structure/heat-only key flagged 96% of runs.)
 
 **Priority**: High
 
 #### Scenario: Same heat at different position is not a cycle
 
-**GIVEN** a unit with `heat = 10`, `armor = 30`, `structure = 50` at position `(3, 4)` on turn N
-**AND** the same unit with `heat = 10`, `armor = 30`, `structure = 50` at position `(4, 5)` on turn N+1
-**WHEN** the StateCycleDetector snapshots both turns
-**THEN** the two snapshot keys SHALL differ (because position differs)
-**AND** the detector SHALL NOT flag a state cycle
+**GIVEN** a unit with `heat = 10`, `armor = 30`, `structure = 50` at `(3, 4)` on turn N and at `(4, 5)` on turn N+1
+**THEN** the keys SHALL differ and no cycle SHALL be flagged
 
 #### Scenario: Same state at same position is still a cycle
 
-**GIVEN** a unit with `heat = 10`, `position = (3, 4)` on turn N
-**AND** the same unit with `heat = 10`, `position = (3, 4)` on turn N+1 (no movement, no damage)
-**WHEN** the StateCycleDetector snapshots both turns
-**THEN** the two snapshot keys SHALL match
-**AND** the detector MAY flag a candidate state cycle (existing behavior preserved)
+**GIVEN** a unit with `heat = 10` at `(3, 4)` on turns N and N+1 (no movement, no damage)
+**THEN** the keys SHALL match and the detector MAY flag a candidate cycle
 
 #### Scenario: PT-001 hit-rate drops below 5% after the fix
 
-**GIVEN** the Phase-1 smoke matrix that previously produced StateCycleDetector hits on 96% of runs
-**WHEN** the matrix re-runs with the position-aware snapshot
-**THEN** the StateCycleDetector hit rate SHALL drop below 5% (the threshold below which the detector is no longer the dominant signal)
+**WHEN** the Phase-1 smoke matrix re-runs with position-aware keys
+**THEN** the detector hit rate SHALL be below 5%
 
 ### Requirement: TurnLimit Scales With Map Radius
 
-`ScenarioGenerator` SHALL default `turnLimit` to `max(50, mapRadius * 4)` so larger maps don't draw out at the 50-turn cap. Previously the static `turnLimit = 50` caused r20 maps to draw at 100% (PT-003).
+The generator SHALL request the caller's explicit `turnLimit`, otherwise `max(50, mapRadius × 4)`. The [engine ceiling](#requirement-max_turns-engine-ceiling-set-to-100) still applies. Radius 26 requests 104 turns and permits at most 100.
 
 **Priority**: Medium
 
 #### Scenario: r12 default is unchanged
 
-**GIVEN** `ScenarioGenerator.generate({ mapRadius: 12, ... })` with no explicit `turnLimit`
-**WHEN** the scenario is generated
-**THEN** `scenario.turnLimit` SHALL be 50 (`max(50, 12 * 4) = max(50, 48) = 50`)
+**GIVEN** `mapRadius: 12`, no `turnLimit`
+**THEN** `turnLimit` SHALL be 50 (`max(50, 48)`)
 
 #### Scenario: r20 default rises to 80
 
-**GIVEN** `ScenarioGenerator.generate({ mapRadius: 20, ... })` with no explicit `turnLimit`
-**WHEN** the scenario is generated
-**THEN** `scenario.turnLimit` SHALL be 80 (`max(50, 20 * 4) = 80`)
-**AND** the Phase-1 r20 draw rate SHALL drop below 50% (PT-003)
+**GIVEN** `mapRadius: 20`, no `turnLimit`
+**THEN** `turnLimit` SHALL be 80 and the Phase-1 r20 draw rate SHALL drop below 50%
 
 #### Scenario: Explicit caller value still wins
 
-**GIVEN** `ScenarioGenerator.generate({ mapRadius: 20, turnLimit: 50, ... })`
-**WHEN** the scenario is generated
-**THEN** `scenario.turnLimit` SHALL be 50 (the caller's explicit value)
-**AND** the auto-scaling SHALL only apply when the caller leaves `turnLimit` undefined
+**GIVEN** `mapRadius: 20, turnLimit: 50`
+**THEN** `turnLimit` SHALL be 50
 
 ### Requirement: Programmatic Exclusion
 
@@ -1648,3 +1406,13 @@ statement does not add a runtime admission fence.
 - **GIVEN** a stand-still log whose transient fields remain cleared
 - **WHEN** its cleared field values agree with runner values
 - **THEN** that observation SHALL NOT establish runner-private unit-state equality, matching key presence or authoritative resume
+
+### Requirement: Shared deployment for new simulations
+
+The simulation and interactive engine SHALL use the common deployment rules for new battles. The opening SHALL retain the seed, effective choices and resolved starting placements. Review SHALL use the recorded positions.
+
+#### Scenario: A proposed starting position is off the board
+
+- **WHEN** the engine can place the unit in a free legal hex in its deployment half
+- **THEN** a repeated launch with the same inputs selects the same position
+- **AND** previously recorded games keep their original events and results

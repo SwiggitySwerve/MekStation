@@ -35,7 +35,7 @@ interface ILOSInterveningTraceOptions {
   readonly toWater: IEndpointWaterStatus;
   readonly initialMinimumWaterDepth: number;
   readonly tacOpsLosDiagram: boolean;
-  readonly occupants: ILOSCalculationOptions['occupants'];
+  readonly entities: ILOSCalculationOptions;
 }
 
 export function calculateLOSForInterveningHexes(
@@ -91,7 +91,7 @@ export function calculateLOSForInterveningHexes(
         targetHeight,
         tacOpsLosDiagram,
         sameBuildingContext,
-        occupants: options.occupants,
+        entities: options.entities,
         fromWater,
         toWater,
       }),

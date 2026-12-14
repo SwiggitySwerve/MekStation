@@ -350,7 +350,7 @@ describe('BattleArmorUnitHandler', () => {
   // ==========================================================================
 
   describe('parse - weight per trooper', () => {
-    it('should calculate weight per trooper correctly for standard squad', () => {
+    it('should derive actual per-suit mass for standard squad instead of class cap', () => {
       const doc = createMockBlkDocument({
         tonnage: 4,
         weightClass: 2,
@@ -359,11 +359,11 @@ describe('BattleArmorUnitHandler', () => {
       const result = handler.parse(doc);
 
       expect(result.success).toBe(true);
-      // 4 tons / 4 troopers = 1 ton = 1000 kg per trooper
-      expect(result.data?.unit?.weightPerTrooper).toBe(1000);
+      // Clan Medium biped Jump 3 (250 + 150 = 400 kg) + 10 pts Clan Standard armor (250 kg) = 650 kg
+      expect(result.data?.unit?.weightPerTrooper).toBe(650);
     });
 
-    it('should calculate weight per trooper for 5-trooper squad', () => {
+    it('should derive actual per-suit mass for 5-trooper squad independent of squad size', () => {
       const doc = createMockBlkDocument({
         tonnage: 5,
         weightClass: 2,
@@ -372,17 +372,16 @@ describe('BattleArmorUnitHandler', () => {
       const result = handler.parse(doc);
 
       expect(result.success).toBe(true);
-      // 5 tons / 5 troopers = 1 ton = 1000 kg per trooper
-      expect(result.data?.unit?.weightPerTrooper).toBe(1000);
+      expect(result.data?.unit?.weightPerTrooper).toBe(650);
     });
 
-    it('should calculate weight per trooper for PA(L)', () => {
+    it('should derive actual per-suit mass for PA(L) below class cap', () => {
       const doc = createPALDocument();
       const result = handler.parse(doc);
 
       expect(result.success).toBe(true);
-      // Java's PA(L) class limit is 400kg, independent of transport tonnage.
-      expect(result.data?.unit?.weightPerTrooper).toBe(400);
+      // IS PA(L) biped cruise 2 / jump 3 (80 + 25 + 75 = 180 kg) + 2 pts IS Standard armor (100 kg) = 280 kg
+      expect(result.data?.unit?.weightPerTrooper).toBe(280);
     });
   });
 

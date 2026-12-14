@@ -16,6 +16,7 @@ import { Card, Badge } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { IAssignment, ForcePosition } from '@/types/force';
 import { IPilot, IPilotSkills } from '@/types/pilot';
+import { toKnownNonNegativeStat } from '@/types/unit/UnitReference';
 
 // =============================================================================
 // Types
@@ -113,6 +114,8 @@ export function AssignmentSlot({
   const hasUnit = !!unitName;
   const isEmpty = !hasPilot && !hasUnit;
   const isComplete = hasPilot && hasUnit;
+  const knownTonnage = toKnownNonNegativeStat(unitTonnage);
+  const knownBV = toKnownNonNegativeStat(unitBV);
 
   const handleClear = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -211,14 +214,16 @@ export function AssignmentSlot({
               <span className="text-text-theme-primary font-medium">
                 {unitName}
               </span>
-              <div className="text-text-theme-secondary flex items-center gap-2 text-sm">
-                {unitTonnage && (
-                  <span className="font-mono">{unitTonnage}t</span>
-                )}
-                {unitBV && (
-                  <span className="text-accent font-mono">{unitBV} BV</span>
-                )}
-              </div>
+              {(knownTonnage !== null || knownBV !== null) && (
+                <div className="text-text-theme-secondary flex items-center gap-2 text-sm">
+                  {knownTonnage !== null && (
+                    <span className="font-mono">{knownTonnage}t</span>
+                  )}
+                  {knownBV !== null && (
+                    <span className="text-accent font-mono">{knownBV} BV</span>
+                  )}
+                </div>
+              )}
             </div>
           ) : (
             <button

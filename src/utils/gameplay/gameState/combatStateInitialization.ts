@@ -1,3 +1,4 @@
+/** @spec openspec/specs/game-session-management/spec.md */
 import type { IGameUnit, IUnitGameState } from '@/types/gameplay';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -12,6 +13,7 @@ type CombatStateEnvelope = Exclude<IUnitGameState['combatState'], undefined>;
 type CombatStateBuilder = (
   unit: IGameUnit,
   unitType: UnitType,
+  condition?: IGameUnit['campaignCondition'],
 ) => CombatStateEnvelope;
 type RequiredField = readonly [name: string, value: unknown];
 
@@ -24,6 +26,7 @@ const COMBAT_STATE_BUILDERS: Readonly<
   [UnitType.AEROSPACE]: buildAerospaceCombatState,
   [UnitType.BATTLE_ARMOR]: buildBattleArmorCombatState,
   [UnitType.CONVENTIONAL_FIGHTER]: buildAerospaceCombatState,
+  [UnitType.DROPSHIP]: buildAerospaceCombatState,
   [UnitType.INFANTRY]: buildInfantryCombatState,
   [UnitType.PROTOMECH]: buildProtoMechCombatState,
   [UnitType.SMALL_CRAFT]: buildAerospaceCombatState,
@@ -34,18 +37,24 @@ const COMBAT_STATE_BUILDERS: Readonly<
 
 export function buildCombatStateForUnit(
   unit: IGameUnit,
+  condition?: IGameUnit['campaignCondition'],
 ): IUnitGameState['combatState'] {
   const unitType = unit.unitType;
-  if (unitType === undefined) {
+  // Historical sight-only DropShips have a footprint but no damage model.
+  if (
+    unitType === undefined ||
+    (unitType === UnitType.DROPSHIP && !unit.aerospaceInit)
+  ) {
     return undefined;
   }
 
-  return COMBAT_STATE_BUILDERS[unitType]?.(unit, unitType);
+  return COMBAT_STATE_BUILDERS[unitType]?.(unit, unitType, condition);
 }
 
 function buildVehicleCombatState(
   unit: IGameUnit,
   unitType: UnitType,
+  condition?: IGameUnit['campaignCondition'],
 ): CombatStateEnvelope {
   const init = requireInit(unit, unitType, 'vehicleInit');
   assertRequiredFields(unit, unitType, [
@@ -62,8 +71,8 @@ function buildVehicleCombatState(
       motionType: init.motionType,
       turretType: init.turretType,
       originalCruiseMP: init.originalCruiseMP,
-      armor: init.armor,
-      structure: init.structure,
+      armor: condition?.armor ?? init.armor,
+      structure: condition?.structure ?? init.structure,
       altitude: init.altitude,
     }),
   };
@@ -72,6 +81,7 @@ function buildVehicleCombatState(
 function buildAerospaceCombatState(
   unit: IGameUnit,
   unitType: UnitType,
+  condition?: IGameUnit['campaignCondition'],
 ): CombatStateEnvelope {
   const init = requireInit(unit, unitType, 'aerospaceInit');
   assertRequiredFields(unit, unitType, [
@@ -83,22 +93,27 @@ function buildAerospaceCombatState(
     ['aerospaceInit.maxThrust', init.maxThrust],
   ]);
 
-  return {
-    kind: 'aero',
-    state: createAerospaceCombatState({
-      maxSI: init.maxSI,
-      armorByArc: init.armorByArc,
-      heatSinks: init.heatSinks,
-      fuelPoints: init.fuelPoints,
-      safeThrust: init.safeThrust,
-      maxThrust: init.maxThrust,
-      altitude: init.altitude ?? 1,
-      currentVelocity: init.currentVelocity,
-      nextVelocity: init.nextVelocity,
-      airborneState: init.airborneState,
-      dogfightWith: init.dogfightWith,
-    }),
-  };
+  const state = createAerospaceCombatState({
+    maxSI: init.maxSI,
+    armorByArc: init.armorByArc,
+    heatSinks: init.heatSinks,
+    fuelPoints: init.fuelPoints,
+    safeThrust: init.safeThrust,
+    maxThrust: init.maxThrust,
+    altitude: init.altitude ?? 1,
+    currentVelocity: init.currentVelocity,
+    nextVelocity: init.nextVelocity,
+    airborneState: init.airborneState,
+    dogfightWith: init.dogfightWith,
+  });
+  // The factory also records the repair ceilings. Keep them independent
+  // of the current damage carried by the campaign.
+  if (condition) {
+    state.armorByArc = { ...state.armorByArc, ...condition.armor };
+    state.currentSI = condition.structure.si;
+    state.heat = condition.heat;
+  }
+  return { kind: 'aero', state };
 }
 
 function buildInfantryCombatState(

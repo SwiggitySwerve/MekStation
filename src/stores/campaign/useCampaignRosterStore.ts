@@ -1,3 +1,4 @@
+/** @spec openspec/specs/campaign-unit-combat-state/spec.md */
 import { create } from 'zustand';
 /**
  * Campaign Roster Store
@@ -56,7 +57,8 @@ import {
 } from './campaignRosterStore.helpers';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
 
-const CAMPAIGN_ROSTER_STORE_VERSION = 3;
+export const CAMPAIGN_ROSTER_STORE_NAME = 'campaign-roster-store';
+export const CAMPAIGN_ROSTER_STORE_VERSION = 3;
 
 // Re-export the public type surface so existing importers
 // (`GameSessionPage.states.tsx`, `CampaignDashboardPage.utils.ts`, etc.)
@@ -305,7 +307,7 @@ export const useCampaignRosterStore = create<CampaignRosterStore>()(
       },
     }),
     {
-      name: 'campaign-roster-store',
+      name: CAMPAIGN_ROSTER_STORE_NAME,
       storage: createJSONStorage(() => clientSafeStorage),
       // Version 3 backfills legacy placeholder roster units with canonical
       // representative refs. Version 2 added required `primaryRole` and

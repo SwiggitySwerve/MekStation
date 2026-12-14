@@ -1,4 +1,5 @@
 /**
+ * @spec openspec/specs/game-engine-orchestration/spec.md
  * Combat command decision seam (adopt-combat-event-journal-authority
  * task 2.2 / design D1).
  *
@@ -26,6 +27,10 @@ import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameStatus } from '@/types/gameplay/GameSessionInterfaces';
+import {
+  copyBattleDecisionEvents,
+  historicalContinuationOf,
+} from '@/utils/gameplay/battleOpening';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 
 import { RollCapture, SeededDiceRoller } from './RollCapture';
@@ -41,6 +46,8 @@ export interface IDecideCommandBatchDeps {
    * When set, the scratch session consumes this roller instead of
    * re-seeding from `diceSeed`. The journal-authority host passes the
    * live capture so decide continues the match dice cursor (L1).
+   * Server-owned commands (the co-op opponent) must pass it too: a
+   * `diceSeed` derived from public facts would make their rolls predictable.
    */
   readonly d6Roller?: D6Roller;
 }
@@ -74,14 +81,18 @@ export function digestCommandPostState(session: IGameSession): string {
 }
 
 export function decideCommandBatch(
-  liveSession: InteractiveSession,
+  liveSession: Pick<InteractiveSession, 'getSession'>,
   intent: IIntent['intent'] | ((session: InteractiveSession) => void),
   deps: IDecideCommandBatchDeps,
 ): ICommandDecision {
   const live = liveSession.getSession();
   const head = live.events.length;
-  const clonedEvents = JSON.parse(JSON.stringify(live.events)) as IGameEvent[];
-  const hydrated = hydrateGameSessionFromEvents(live.id, clonedEvents);
+  const clonedEvents = copyBattleDecisionEvents(live);
+  const hydrated = hydrateGameSessionFromEvents(
+    live.id,
+    clonedEvents,
+    historicalContinuationOf(live),
+  );
 
   const capture = new RollCapture(
     deps.d6Roller != null

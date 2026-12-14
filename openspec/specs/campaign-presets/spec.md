@@ -2,134 +2,138 @@
 
 ## Purpose
 
-Defines Campaign Presets requirements for Preset Definitions, Option Metadata Registry, Preset Application Service, and Preset Export and Import, preserving the source-of-truth scope introduced by archived change add-campaign-presets.
+Defines campaign option presets, option metadata, preset application and sharing, option validation and campaign-type defaults.
+
 ## Requirements
 ### Requirement: Preset Definitions
 
-The system SHALL define 4 built-in presets (CASUAL, STANDARD, FULL, CUSTOM) as IPresetDefinition objects with id, name, description, icon, and option overrides (Partial<ICampaignOptions>). Every built-in preset except CUSTOM SHALL define a positive startingFunds override so a newly created campaign begins with a viable balance.
+The system SHALL define 4 built-in presets (CASUAL, STANDARD, FULL, CUSTOM) as `IPresetDefinition` with id, name, description, icon and `Partial<ICampaignOptions>` overrides. Every built-in preset except CUSTOM SHALL set a positive `startingFunds`.
 
 #### Scenario: Casual preset configuration
 
-- **GIVEN** the CASUAL preset definition
-- **WHEN** its overrides are inspected
-- **THEN** useTurnover is false, useTaxes is false, trackFactionStanding is false, useRandomEvents is false, and healingRateMultiplier is 2.0
-- **AND** startingFunds is greater than 0 C-bills
+- **THEN** `useTurnover`, `useTaxes`, `trackFactionStanding` and `useRandomEvents` are false; `healingRateMultiplier` is 2.0
+- **AND** `startingFunds` > 0
 
 #### Scenario: Standard preset configuration
 
-- **GIVEN** the STANDARD preset definition
-- **WHEN** its overrides are inspected
-- **THEN** useTurnover is true, useRoleBasedSalaries is true, trackFactionStanding is true, useRandomEvents is true, and useTaxes is false
-- **AND** startingFunds is greater than 0 C-bills
+- **THEN** `useTurnover`, `useRoleBasedSalaries`, `trackFactionStanding` and `useRandomEvents` are true; `useTaxes` is false
+- **AND** `startingFunds` > 0
 
 #### Scenario: Full preset configuration
 
-- **GIVEN** the FULL preset definition
-- **WHEN** its overrides are inspected
-- **THEN** useTurnover is true, useRoleBasedSalaries is true, useTaxes is true, trackFactionStanding is true, and useRandomEvents is true
-- **AND** startingFunds is greater than 0 C-bills
+- **THEN** `useTurnover`, `useRoleBasedSalaries`, `useTaxes`, `trackFactionStanding` and `useRandomEvents` are true
+- **AND** `startingFunds` > 0
 
 #### Scenario: Custom preset has no overrides
 
-- **GIVEN** the CUSTOM preset definition
-- **WHEN** its overrides are inspected
-- **THEN** the overrides object is empty (uses createDefaultCampaignOptions defaults)
+- **THEN** overrides are empty (`createDefaultCampaignOptions` defaults apply)
 
 #### Scenario: Preset-created campaign is not born insolvent
 
-- **GIVEN** a campaign created with the STANDARD preset applied
-- **WHEN** the campaign dashboard finance summary is computed at creation time
-- **THEN** the balance SHALL equal the preset's startingFunds
-- **AND** the operations queue SHALL NOT raise a critical zero-runway finance alert solely from the starting state
+- **GIVEN** a campaign created with STANDARD
+- **THEN** its starting balance SHALL equal the preset's `startingFunds`
+- **AND** the operations queue SHALL NOT raise a critical zero-runway finance alert from the starting state alone
 
 ### Requirement: Option Metadata Registry
 
-The system SHALL maintain an OPTION_META registry mapping every ICampaignOptions key to metadata including group (OptionGroupId), label, description, type (boolean/number/string/enum), optional min/max/step for numbers, optional enumValues, and defaultValue.
+The system SHALL keep an `OPTION_META` entry for every `ICampaignOptions` key: group (`OptionGroupId`), label, description, type (boolean/number/string/enum), optional min/max/step, optional `enumValues` and `defaultValue`.
 
 #### Scenario: Every option has metadata
 
-- **GIVEN** the ICampaignOptions interface has N keys
-- **WHEN** OPTION_META is inspected
-- **THEN** exactly N entries exist, one per ICampaignOptions key
+- **THEN** `OPTION_META` has exactly one entry per `ICampaignOptions` key
 
 #### Scenario: Metadata includes valid group assignment
 
-- **GIVEN** OPTION_META entry for 'healingRateMultiplier'
-- **WHEN** the entry is inspected
-- **THEN** group is OptionGroupId.PERSONNEL, type is 'number', min is 0, and a label and description are present
+- **THEN** `healingRateMultiplier` is PERSONNEL, type number, min 0, with label and description
 
 ### Requirement: Preset Application Service
 
-The system SHALL provide an applyPreset function that layers defaults, campaign type adjustments, and preset overrides to produce a complete ICampaignOptions.
+The system SHALL provide `applyPreset`, which layers defaults, then campaign-type adjustments, then preset overrides into a complete `ICampaignOptions`.
 
 #### Scenario: Apply preset layers correctly
 
-- **GIVEN** campaign type MERCENARY and preset CASUAL
-- **WHEN** applyPreset is called
-- **THEN** the result contains all default options with MERCENARY type adjustments and CASUAL overrides applied on top
+- **THEN** MERCENARY + CASUAL yields defaults, then MERCENARY adjustments, then CASUAL overrides
 
 #### Scenario: Apply preset for CLAN type
 
-- **GIVEN** campaign type CLAN and preset STANDARD
-- **WHEN** applyPreset is called
-- **THEN** allowClanEquipment is true (from CLAN type defaults) and useTurnover is true (from STANDARD preset)
+- **THEN** CLAN + STANDARD gives `allowClanEquipment` true (type) and `useTurnover` true (preset)
 
 ### Requirement: Preset Export and Import
 
-The system SHALL provide exportPreset (ICampaignOptions to JSON string) and importPreset (JSON string to Partial<ICampaignOptions>) functions for community sharing.
+The system SHALL provide `exportPreset` (options → JSON string) and `importPreset` (JSON → `Partial<ICampaignOptions>`) for sharing.
 
 #### Scenario: Export roundtrip
 
-- **GIVEN** a set of campaign options
-- **WHEN** exportPreset is called and the result is passed to importPreset
-- **THEN** the imported options match the original options exactly
+- **THEN** importing an export reproduces the original options exactly
 
 #### Scenario: Import invalid JSON
 
-- **GIVEN** an invalid JSON string "not valid json"
-- **WHEN** importPreset is called
-- **THEN** an error is thrown
+- **THEN** `importPreset("not valid json")` throws
 
 ### Requirement: Option Validation
 
-The system SHALL validate campaign options for numeric ranges, type correctness, and logical consistency, returning errors for invalid values and warnings for suboptimal combinations.
+The system SHALL validate options for numeric ranges, types and logical consistency, returning errors for invalid values and warnings for weak combinations.
 
 #### Scenario: Negative salary multiplier
 
-- **GIVEN** options with salaryMultiplier set to -1
-- **WHEN** validateCampaignOptions is called
-- **THEN** the result contains an error for salaryMultiplier being below minimum
+- **THEN** `salaryMultiplier` −1 is an error (below minimum)
 
 #### Scenario: Tax rate out of range
 
-- **GIVEN** options with taxRate set to 150
-- **WHEN** validateCampaignOptions is called
-- **THEN** the result contains an error for taxRate exceeding maximum of 100
+- **THEN** `taxRate` 150 is an error (maximum 100)
 
 #### Scenario: Logical dependency warning
 
-- **GIVEN** options with useTaxes true but useRoleBasedSalaries false
-- **WHEN** validateCampaignOptions is called
-- **THEN** the result contains a warning about taxes requiring salary tracking for meaningful impact
+- **THEN** `useTaxes` without `useRoleBasedSalaries` warns that taxes need salary tracking to matter
 
 ### Requirement: Campaign Type Defaults
 
-The system SHALL provide getCampaignTypeDefaults that returns type-specific option overrides (e.g., CLAN enables allowClanEquipment, HOUSE_COMMAND sets salaryMultiplier to 0, PIRATE adjusts salvage rates).
+The system SHALL provide `getCampaignTypeDefaults` returning per-type overrides. CLAN enables `allowClanEquipment` and `useFactionRules`. HOUSE_COMMAND sets `salaryMultiplier` 0 because the house pays salaries. PIRATE adjusts salvage rates. MERCENARY has no overrides.
 
 #### Scenario: Clan type defaults
 
-- **GIVEN** CampaignType.CLAN
-- **WHEN** getCampaignTypeDefaults is called
-- **THEN** allowClanEquipment is true and useFactionRules is true
+- **THEN** `allowClanEquipment` and `useFactionRules` are true
 
 #### Scenario: House Command type defaults
 
-- **GIVEN** CampaignType.HOUSE_COMMAND
-- **WHEN** getCampaignTypeDefaults is called
-- **THEN** salaryMultiplier is 0 (house pays salaries)
+- **THEN** `salaryMultiplier` is 0
 
 #### Scenario: Mercenary type has no special defaults
 
-- **GIVEN** CampaignType.MERCENARY
-- **WHEN** getCampaignTypeDefaults is called
-- **THEN** an empty overrides object is returned (uses standard defaults)
+- **THEN** overrides are empty
+
+### Requirement: Versioned battle choices
+
+The solo development path SHALL accept only a pinned MekStation v1 selection with sparse overrides. The typed definitions SHALL supply the labels, explanations, allowed choices, defaults and calculation owners. Validation at edit, import and launch SHALL identify invalid fields without changing the draft or saved selection. Battle choices SHALL leave campaign presets and independent scenario flags intact.
+
+#### Scenario: A zero survives normalization
+
+- **WHEN** a draft sets the ranged penalty to zero and cover to its inherited replacement behavior
+- **THEN** only the explicit zero remains and resetting that choice restores the pinned default
+- **AND** unknown fields, numeric strings, fractions and unsupported versions fail without fallback
+
+### Requirement: Local battle rule drafts and presets
+
+The development wizard and solo operations screen SHALL let the owner review and edit battle rules independently of campaign presets. A named local template SHALL carry a format version, a pinned base and validated overrides. Applying it after a comparison SHALL replace only the draft. Saving the campaign SHALL publish the selection for future launches.
+
+#### Scenario: Applying and deleting a template
+
+- **WHEN** the owner applies a template, saves the campaign and later deletes the template
+- **THEN** the saved campaign retains the reviewed values and its campaign options
+- **AND** unreadable local presets cannot supply an unvalidated rule or overwrite a valid draft
+
+#### Scenario: Reset and cancel
+
+- **WHEN** the owner resets one rule or confirms a reset of all rules, then cancels the edit
+- **THEN** the saved selection stays unchanged
+- **AND** labelled keyboard controls, announced errors and restored focus keep the draft usable
+
+### Requirement: Battle rules at review and in play
+
+Read-only summaries SHALL identify the pinned version and differences from its defaults, with access to every effective value. Readiness and deployment SHALL show the proposed launch rules. A started battle and its replay SHALL use the recorded values.
+
+#### Scenario: Reset while a match is active
+
+- **WHEN** the owner saves a reset and reopens the active battle
+- **THEN** the battle and its replay still show the original choice
+- **AND** the next review and launch show the restored default

@@ -152,6 +152,10 @@ export function SpectatorView(): React.ReactElement {
                   radius={session.config.mapRadius}
                   tokens={tokens}
                   hexTerrain={hexTerrain}
+                  optionalRules={session.config.optionalRules}
+                  environmentalConditions={
+                    session.config.environmentalConditions
+                  }
                   selectedHex={null}
                   showCoordinates={false}
                 />

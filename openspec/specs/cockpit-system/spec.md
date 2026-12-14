@@ -3,7 +3,9 @@
 ## Purpose
 
 Defines Cockpit System requirements for Cockpit Types, Head Slot Layout, and Cockpit Compatibility, preserving the source-of-truth scope introduced by archived change implement-phase2-construction.
+
 ## Requirements
+
 ### Requirement: Cockpit Types
 
 The system SHALL support 5 cockpit types.

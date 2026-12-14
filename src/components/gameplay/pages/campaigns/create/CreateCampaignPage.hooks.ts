@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 
 import type { RosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
+import { wizardPilotName } from '@/lib/campaign/wizard/wizardEnrollment';
 import { pinSourceVersion } from '@/lib/kernelPlugin/mekstation/mapRosterInstanceProvenance';
 
 import type {
@@ -16,6 +17,7 @@ import {
   removePilotAssignments,
   removeUnitAssignment,
 } from './CreateCampaignPage.utils';
+import { customEnrollmentRefusal } from './customEnrollmentVersion';
 
 interface UseCampaignWizardNavigationOptions {
   stepCount: number;
@@ -34,6 +36,8 @@ interface UseCampaignRosterDraftResult {
   selectedUnits: SelectedUnit[];
   selectedPilots: SelectedPilot[];
   pilotAssignments: PilotAssignments;
+  /** Why the last custom design could not join the roster, if it could not. */
+  enrollmentRefusal: string | null;
   handleAddTemplateUnit: (
     templateName: string,
     tonnage: number,
@@ -84,6 +88,9 @@ export function useCampaignRosterDraft(): UseCampaignRosterDraftResult {
   const [pilotAssignments, setPilotAssignments] = useState<PilotAssignments>(
     {},
   );
+  const [enrollmentRefusal, setEnrollmentRefusal] = useState<string | null>(
+    null,
+  );
 
   const handleAddTemplateUnit = useCallback(
     (
@@ -93,6 +100,13 @@ export function useCampaignRosterDraft(): UseCampaignRosterDraftResult {
       unitSource?: RosterUnitSource,
       sourceVersion?: number,
     ) => {
+      const refusal = customEnrollmentRefusal({
+        name: templateName,
+        unitSource,
+        sourceVersion,
+      });
+      setEnrollmentRefusal(refusal);
+      if (refusal) return;
       const unitId = createEntityId('unit');
       setSelectedUnits((previous) => {
         return [
@@ -120,10 +134,10 @@ export function useCampaignRosterDraft(): UseCampaignRosterDraftResult {
 
   const handleAddPilot = useCallback(() => {
     const pilotId = createEntityId('pilot');
-    setSelectedPilots((previous) => {
-      const pilotNumber = previous.length + 1;
-      return [...previous, { id: pilotId, name: `MechWarrior ${pilotNumber}` }];
-    });
+    setSelectedPilots((previous) => [
+      ...previous,
+      { id: pilotId, name: wizardPilotName(previous.length) },
+    ]);
   }, []);
 
   const handleRemovePilot = useCallback((pilotId: string) => {
@@ -145,6 +159,7 @@ export function useCampaignRosterDraft(): UseCampaignRosterDraftResult {
     selectedUnits,
     selectedPilots,
     pilotAssignments,
+    enrollmentRefusal,
     handleAddTemplateUnit,
     handleRemoveUnit,
     handleAddPilot,

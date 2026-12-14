@@ -1,6 +1,8 @@
+/** @spec openspec/specs/coop-campaign-sync/spec.md */
 import { createHash } from 'node:crypto';
 
 import type { CreateCoopMissionMatchBody } from '@/lib/api/securitySchemas';
+import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
 
 import { resolveCampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
 import {
@@ -8,6 +10,10 @@ import {
   resolveCampaignLaunchHead,
 } from '@/lib/campaign/authority/campaignLaunchHead';
 import { readCampaignJournalState } from '@/lib/campaign/authority/campaignRecordJournalState';
+import {
+  reviewedSharedRules,
+  SharedRulesForbidden,
+} from '@/lib/campaign/authority/sharedCampaignRules';
 import { selectOpponentUnits } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
 import {
   selectUnitReadiness,
@@ -20,13 +26,23 @@ import {
   activeCampaignSessionMembership,
   listActiveCampaignSessionParticipants,
 } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import { hasSoloBinding } from '@/services/campaignPersistence/SoloCampaignStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { battlePatchError } from '@/utils/gameplay/houseRules';
 
 import type { ICampaignHostRegistryEntry } from './CampaignHostRegistry';
+import type { CoopBoundDesigns } from './coopMissionAssignedDesign';
+import type { CoopPinnedCustomVersions } from './coopMissionCustomRevision';
 import type {
   IMatchCoopMission,
   IMatchUnitBootstrapEntry,
 } from './IMatchStore';
+
+import {
+  assignedCatalogUnitsFor,
+  readCoopAssignedDesigns,
+} from './coopMissionAssignedDesign';
+import { pinCoopCustomRevisions } from './coopMissionCustomRevision';
 
 export class CoopMissionRefusal extends Error {
   constructor(
@@ -61,6 +77,10 @@ export function admitCoopMission(
 ): {
   readonly unitBootstrap: readonly IMatchUnitBootstrapEntry[];
   readonly playerIds: readonly string[];
+  readonly pinnedCustomVersions: CoopPinnedCustomVersions;
+  readonly assignedDesigns: CoopBoundDesigns;
+  readonly houseRules: ReturnType<typeof reviewedSharedRules>;
+  readonly assignedCatalogUnits?: readonly IAssignedCatalogUnit[];
 } {
   const mission = body.coopCampaign;
   requireCoopMissionMember(mission, actorId);
@@ -84,6 +104,20 @@ export function admitCoopMission(
     !campaign.record.body.missions.some(([id]) => id === mission.missionId)
   ) {
     throw new CoopMissionRefusal(400, 'COOP_MISSION_UNKNOWN');
+  }
+  if (
+    battlePatchError(body.config) ||
+    hasSoloBinding(getSQLiteService().getDatabase(), mission.campaignId)
+  ) {
+    throw new CoopMissionRefusal(409, 'COOP_MISSION_HOUSE_RULES_UNSUPPORTED');
+  }
+  let houseRules;
+  try {
+    houseRules = reviewedSharedRules(entry, actorId);
+  } catch (error) {
+    if (error instanceof SharedRulesForbidden)
+      throw new CoopMissionRefusal(403, 'COOP_MISSION_FORBIDDEN');
+    throw new CoopMissionRefusal(409, 'COOP_MISSION_RULES_REVIEW_REQUIRED');
   }
   const records = entry.getParticipationRecords(mission.missionId);
   const claims = listCampaignSessionForceClaims(
@@ -200,6 +234,43 @@ export function admitCoopMission(
   if (playerUnits.length !== owners.size) {
     throw new CoopMissionRefusal(400, 'COOP_MISSION_INCOMPLETE_ROSTER');
   }
+  const storedUnits = storedRoster?.units ?? [];
+  const assigned = readCoopAssignedDesigns(
+    mission.campaignId,
+    playerUnits,
+    storedUnits,
+  );
+  if (assigned.kind === 'refused') {
+    throw assigned.reason === 'unit-ref'
+      ? new CoopMissionRefusal(
+          400,
+          'COOP_MISSION_INVALID_UNIT_REF',
+          assigned.message,
+        )
+      : new CoopMissionRefusal(
+          409,
+          'COOP_MISSION_UNIT_NOT_READY',
+          assigned.message,
+        );
+  }
+  // Only an explicitly unbound unit keeps the legacy library revision read.
+  const pins = pinCoopCustomRevisions(
+    playerUnits.filter((unit) => !assigned.bound.has(unit.unitId)),
+    storedUnits,
+  );
+  if (pins.kind === 'refused') {
+    throw pins.reason === 'unit-ref'
+      ? new CoopMissionRefusal(
+          400,
+          'COOP_MISSION_INVALID_UNIT_REF',
+          pins.message,
+        )
+      : new CoopMissionRefusal(
+          409,
+          'COOP_MISSION_UNIT_NOT_READY',
+          pins.message,
+        );
+  }
   const opponents = selectOpponentUnits({
     count: owners.size,
     seed: `${mission.campaignId}:${mission.missionId}`,
@@ -224,7 +295,14 @@ export function admitCoopMission(
     throw new CoopMissionRefusal(400, 'COOP_MISSION_INVALID_OPFOR');
   }
   assertCoopOpponentRows(body, opponents);
-  return { unitBootstrap, playerIds: Array.from(players) };
+  return {
+    unitBootstrap,
+    houseRules,
+    playerIds: Array.from(players),
+    pinnedCustomVersions: pins.versions,
+    assignedDesigns: assigned.bound,
+    assignedCatalogUnits: assignedCatalogUnitsFor(assigned.bound, storedUnits),
+  };
 }
 
 /** Fixed field order makes persisted rows independent of object key order. */

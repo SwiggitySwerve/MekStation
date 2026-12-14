@@ -6,6 +6,7 @@ import type {
 } from '@/types/gameplay';
 
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { resolveTerrainOverrideElevation } from '@/utils/gameplay/terrainState';
 
 export function applyTerrainChanged(
   state: IGameState,
@@ -13,6 +14,10 @@ export function applyTerrainChanged(
 ): IGameState {
   const key = coordToKey(payload.hex);
   const existing = state.terrainOverrides?.[key];
+  const elevation = resolveTerrainOverrideElevation(
+    payload.elevation,
+    existing?.elevation,
+  );
 
   return {
     ...state,
@@ -21,7 +26,7 @@ export function applyTerrainChanged(
       [key]: {
         hex: payload.hex,
         terrain: payload.terrain,
-        elevation: payload.elevation ?? existing?.elevation ?? 0,
+        ...(elevation !== undefined ? { elevation } : {}),
         reason: payload.reason,
         ...(payload.sourceEventId !== undefined
           ? { sourceEventId: payload.sourceEventId }

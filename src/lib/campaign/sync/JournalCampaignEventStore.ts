@@ -61,6 +61,7 @@ import {
   rejectPreparedThenable,
   SQLiteEventJournalWriter,
 } from '@/lib/events/journal/SQLiteEventJournalWriter';
+import { SOLO_CAMPAIGN_SNAPSHOT_VERSION } from '@/types/campaign/CampaignSync';
 
 import type { JournalCapabilityPortsBinder } from './journalCapabilityPorts';
 
@@ -191,7 +192,11 @@ function toAppendEvent(
     // typed expected-revision conflict instead of an id-uniqueness throw.
     eventId: `${commandId}:${commandIndex}`,
     eventType: event.type,
-    eventVersion: 1,
+    eventVersion:
+      event.type === 'CampaignSnapshotPublished' &&
+      event.payload.state.houseRules !== undefined
+        ? SOLO_CAMPAIGN_SNAPSHOT_VERSION
+        : 1,
     correlationId: commandId,
     causationEventIds: [],
     occurredAt: event.ts,

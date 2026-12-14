@@ -33,6 +33,7 @@ import { Facing } from '@/types/gameplay';
 
 import type { IAttackComposerContext } from './composer.types';
 
+import { projectComposerAssignments } from './AttackIntentComposer.forecast';
 import {
   anyLegalAssignment,
   buildLedgerModel,
@@ -69,24 +70,23 @@ export function AttackIntentComposer({
 
   const { active, unit } = context;
 
-  const paletteRows = useMemo(
-    () => buildWeaponPaletteRows(attackIntent, context),
+  const projection = useMemo(
+    () => projectComposerAssignments(attackIntent, context),
     [attackIntent, context],
   );
+  const paletteRows = useMemo(
+    () => buildWeaponPaletteRows(attackIntent, context, projection),
+    [attackIntent, context, projection],
+  );
   const ledgerModel = useMemo(
-    () => buildLedgerModel(attackIntent, context),
-    [attackIntent, context],
+    () => buildLedgerModel(attackIntent, context, projection),
+    [attackIntent, context, projection],
   );
   const resolverGroups = useMemo(
     () => buildResolverGroupLines(attackIntent, context),
     [attackIntent, context],
   );
-  const fireEnabled = useMemo(
-    () =>
-      attackIntent.assignments.length > 0 &&
-      anyLegalAssignment(attackIntent, context),
-    [attackIntent, context],
-  );
+  const fireEnabled = anyLegalAssignment(attackIntent, context, projection);
   const twistOptions = useMemo(
     () =>
       buildTwistOptions(
@@ -107,7 +107,7 @@ export function AttackIntentComposer({
       ? 'Assign at least one weapon to fire.'
       : fireEnabled
         ? null
-        : 'No legal assignment in the volley — adjust targets or twist.';
+        : 'No legal assignment in the volley — adjust targets, fire mode or twist.';
 
   return (
     // Horizontal band mirroring the movement composer: the dock is

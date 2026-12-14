@@ -9,6 +9,7 @@
 
 import type { IInfantry } from '@/types/unit/PersonnelInterfaces';
 
+import { readBlkFieldLines } from '@/services/conversion/blkConstructionFields';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
   InfantryMotive,
@@ -21,6 +22,11 @@ import {
 } from '@/types/unit/InfantryInterfaces';
 
 import { infantryProstheticDamage } from './infantryBVFactors';
+import {
+  findInfantrySampleMountByName,
+  getInfantryMountMovementTuple,
+  parseInfantryMount,
+} from './infantryMounts';
 import { getInfantryBVWeapon } from './weaponTable';
 
 // ============================================================================
@@ -151,53 +157,53 @@ export function resolveInfantryOffenseSource(
   encumbering: boolean,
 ): NonNullable<IInfantry['bvOffense']> {
   const values = (key: string) => [tags[key] ?? []].flat();
-  const mode = (values('motion_type')[0] ?? 'Leg').toLowerCase();
+  // BLKFile.java:253-256 (48fcb2f64) skips empty equipment entries.
+  const fieldGunEquipment = readBlkFieldLines(tags, 'Field Guns Equipment');
+  const rawMotion = (values('motion_type')[0] ?? 'Leg').trim();
+  const mode = rawMotion.toLowerCase();
+  const mounted = mode.startsWith('beast:');
+  // InfantryMount.java:213-308, ConvInfantry.java:1994-2007,2093-2103 (48fcb2f64).
+  const mount = mounted
+    ? (parseInfantryMount(rawMotion) ??
+      findInfantrySampleMountByName(rawMotion.slice(6)))
+    : undefined;
+  const implicitScuba = mounted
+    ? mount?.movementMode === 'SUBMARINE' || mount?.movementMode === 'INF_UMU'
+    : /\b(scuba|umu|inf_umu|submarine)\b/.test(mode);
   const augmentations = values('augmentation');
   const secondary = values('Secondary')[0];
   const specializations = Number(
     tags.specialization ??
-      (/scuba|submarine|beast:(orca|hipposaur)/.test(mode) ? 4096 : 0) |
+      (implicitScuba ? 4096 : 0) |
         (secondary?.toLowerCase() === 'infantrytag' ? 1024 : 0),
   );
   const count = secondary ? Number(tags.secondn ?? 0) : 0;
   const support = secondary ? getInfantryBVWeapon(secondary).support : false;
   const mot: Record<string, InfantryMotive> = {
     motorized: InfantryMotive.MOTORIZED,
+    inf_motorized: InfantryMotive.MOTORIZED,
     tracked: InfantryMotive.MECHANIZED_TRACKED,
     wheeled: InfantryMotive.MECHANIZED_WHEELED,
     hover: InfantryMotive.MECHANIZED_HOVER,
   };
   let walk = getMotiveMP(mot[mode] ?? InfantryMotive.FOOT).groundMP;
   let jump = 0;
-  if (mode === 'jump') jump = getMotiveMP(InfantryMotive.JUMP).jumpMP;
-  if (mode === 'microcopter' || mode === 'vtol') jump = 5;
+  if (mode === 'jump' || mode === 'inf_jump')
+    jump = getMotiveMP(InfantryMotive.JUMP).jumpMP;
+  if (mode === 'microcopter' || mode === 'micro-copter' || mode === 'vtol')
+    jump = 5;
   if (mode === 'microlite') jump = 6;
   let umu = 0;
-  if (mode === 'scuba') umu = 1;
+  if (mode === 'scuba' || mode === 'umu' || mode === 'inf_umu') umu = 1;
   if (mode === 'motorized scuba') umu = 2;
   if (mode === 'submarine') {
     walk = 0;
     umu = 3;
   }
-  const mounted = mode.startsWith('beast:');
   if (mounted) {
-    // InfantryMount.java:263-305, independent of the armor damage divisor.
-    const mounts: Record<string, readonly [number, number, number]> = {
-      donkey: [2, 0, 0],
-      'coventry kangaroo': [3, 0, 0],
-      horse: [3, 0, 0],
-      camel: [2, 0, 0],
-      branth: [0, 6, 0],
-      'odessan raxx': [2, 0, 0],
-      tabiranth: [2, 0, 0],
-      tariq: [5, 0, 0],
-      elephant: [2, 0, 0],
-      orca: [0, 0, 5],
-      hipposaur: [1, 0, 2],
-    };
-    const mount = mounts[mode.slice(6)];
-    if (!mount) throw new Error(`Unsupported infantry source mount: ${mode}`);
-    [walk, jump, umu] = mount;
+    if (!mount)
+      throw new Error(`Unsupported infantry source mount: ${rawMotion}`);
+    [walk, jump, umu] = getInfantryMountMovementTuple(mount);
   } else {
     if (encumbering) walk = Math.max(walk - 1, 1);
     const burden =
@@ -206,20 +212,23 @@ export function resolveInfantryOffenseSource(
       !augmentations.includes('tsm_implant') &&
       !augmentations.includes('dermal_armor') &&
       !(specializations & 1024);
-    if (burden && mode !== 'tracked' && mode !== 'jump')
+    if (burden && mode !== 'tracked' && mode !== 'jump' && mode !== 'inf_jump')
       walk = Math.max(walk - 1, 0);
     if (burden && mode !== 'submarine') jump = Math.max(jump - 1, 0);
-    else if (['microcopter', 'microlite', 'vtol'].includes(mode) && count > 0)
+    else if (
+      ['microcopter', 'micro-copter', 'microlite', 'vtol'].includes(mode) &&
+      count > 0
+    )
       jump = Math.max(jump - 1, 0);
     if (
-      values('Field Guns Equipment').some((name) =>
+      fieldGunEquipment.some((name) =>
         /arrowiv|longtom|sniper|thumper/i.test(name),
       )
     )
       walk = Math.min(walk, 1);
   }
   return {
-    fieldGunEquipment: values('Field Guns Equipment'),
+    fieldGunEquipment,
     runMP: walk,
     jumpMP: jump,
     umuMP: umu,
@@ -227,7 +236,10 @@ export function resolveInfantryOffenseSource(
     dermalCamoEligible:
       augmentations.includes('dermal_camo_armor') &&
       (mode === 'leg' ||
+        mode === 'foot' ||
+        mode === 'inf_leg' ||
         mode === 'jump' ||
+        mode === 'inf_jump' ||
         (mounted && jump === 0 && umu === 0)),
     prostheticDamage: infantryProstheticDamage(tags, augmentations),
     secondaryShooters: count * Number(tags.squadn ?? 1),
@@ -235,7 +247,7 @@ export function resolveInfantryOffenseSource(
     antiMek:
       !(
         !mounted &&
-        /^(tracked|wheeled|hover|submarine|vtol|microcopter|microlite)$/.test(
+        /^(tracked|wheeled|hover|submarine|vtol|microcopter|micro-copter|microlite)$/.test(
           mode,
         )
       ) && !encumbering,

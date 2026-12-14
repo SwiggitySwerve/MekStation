@@ -5,8 +5,10 @@ import type {
   WeaponFireMode,
 } from '@/types/gameplay';
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
+import type { IToHitForecastOptions } from '@/utils/gameplay/toHit/forecast';
 
 export interface WeaponSelectorProps {
+  readonly forecastOptions?: IToHitForecastOptions;
   /** All weapons mounted on the attacker */
   weapons: readonly IWeapon[];
   /** Distance in hexes from attacker to target */

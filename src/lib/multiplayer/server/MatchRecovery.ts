@@ -20,7 +20,7 @@
  * log cannot be rebuilt (missing `GameCreated`, corrupt blob) is
  * skipped with a warning rather than crashing the whole boot.
  *
- * @spec openspec/changes/harden-multiplayer-transport/specs/multiplayer-server/spec.md
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
@@ -60,7 +60,7 @@ import {
   foldMatchSession,
   matchAuthoritativePipeline,
 } from './MatchSessionProjector';
-import { recoverServerInteractiveSession } from './matchUnitBootstrap';
+import { recoverStoredMatchSession } from './matchUnitBootstrap';
 import { publishDurableCombatOutcome } from './publishDurableCombatOutcome';
 import { ServerMatchHost } from './ServerMatchHost';
 import {
@@ -236,13 +236,18 @@ function assertReadableRecoveryHistory(
     });
 }
 
+/**
+ * Every recovery fold below goes through `recoverStoredMatchSession`, which
+ * owns the stored-match recovery and its producer-3 trusted-host dice guard.
+ */
 export async function rebuildSessionFromEvents(
   matchId: string,
   events: readonly IGameEvent[],
+  meta?: Pick<IMatchMeta, 'coopMission'>,
 ): Promise<InteractiveSession> {
   assertReadableRecoveryHistory(matchId, events);
   const session = hydrateGameSessionFromEvents(matchId, events);
-  return recoverServerInteractiveSession(session);
+  return recoverStoredMatchSession(session, meta);
 }
 
 /**
@@ -257,11 +262,12 @@ export async function rebuildSessionFromEvents(
 async function registerRecoveredHost(
   hosts: Map<string, ServerMatchHost>,
   store: IMatchStore,
-  matchId: string,
+  meta: IMatchMeta,
   state: IGameSession,
 ): Promise<void> {
+  const { matchId } = meta;
   if (await repairCompletedMatch(store, matchId, state)) return;
-  const session = await recoverServerInteractiveSession(state);
+  const session = await recoverStoredMatchSession(state, meta);
   const host = await ServerMatchHost.recover(matchId, store, session);
   await host.restorePersistedViewerDeliveries();
   await host.resumePendingEventPublications();
@@ -343,7 +349,7 @@ export async function recoverActiveMatches(
         );
         if (await repairCompletedMatch(store, meta.matchId, rewound.session))
           continue;
-        const session = await recoverServerInteractiveSession(rewound.session);
+        const session = await recoverStoredMatchSession(rewound.session, meta);
         const host = await ServerMatchHost.recover(
           meta.matchId,
           store,
@@ -557,7 +563,7 @@ export async function recoverActiveMatches(
           deferred.push({ matchId: meta.matchId, write: checkpoint.write });
         }
       }
-      await registerRecoveredHost(hosts, store, meta.matchId, verdict.state);
+      await registerRecoveredHost(hosts, store, meta, verdict.state);
     } catch (e) {
       logger.warn(`[MatchRecovery] failed to rebuild match ${meta.matchId}`, e);
       failed.push(meta.matchId);

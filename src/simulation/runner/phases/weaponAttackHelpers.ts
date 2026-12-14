@@ -1,3 +1,5 @@
+import { weaponTypeFromMountId } from '@/utils/gameplay/ammoTracking/weapons';
+export { weaponTypeFromMountId };
 import type { IToHitModifier } from '@/types/gameplay';
 import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -48,17 +50,6 @@ export function modifiersToPayload(
     value: m.value,
     source: m.source,
   }));
-}
-
-/**
- * Map a runner-side `IWeapon` to a `weaponType` string consumable by
- * `consumeAmmo`. Catalog weapon ids carry an `-{index}` suffix
- * (for example, `lrm-20-2`), while ammo bins are typed by the base weapon
- * family (`lrm-20`, `srm-6`, `ac-20`).
- */
-export function weaponTypeFromMountId(weaponId: string): string {
-  const match = weaponId.match(/^(.+)-(\d+)$/);
-  return match ? match[1] : weaponId;
 }
 
 export function toFiringArc(

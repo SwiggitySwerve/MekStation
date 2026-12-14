@@ -34,6 +34,7 @@ import {
   normalizeWeaponKey,
   projectMechAmmoBVPools,
 } from '../battleValueAmmo';
+import { getOffensiveBVRole } from '../battleValueEquipment';
 import {
   hasBVActuatorEnhancement,
   isDirectFireBVWeapon,
@@ -43,6 +44,10 @@ import {
   isOneShotMissileBVWeapon,
 } from '../equipmentBV/weaponHeat';
 import { getEquipmentEntry } from '../equipmentBVResolver';
+
+function isExplicitlyRear(item: UnitData['equipment'][number]): boolean {
+  return item.isRearMounted === true || isRearLoc(item.location);
+}
 
 /** Builds mounted weapon BV inputs without changing the source critical grid. */
 export function buildMechBVWeapons(
@@ -72,14 +77,21 @@ export function buildMechBVWeapons(
   const torpedoSourceIds = new Map<WeaponEntry, string>();
   const unresolvedWeapons: string[] = [];
   let hasTC = cs.hasTC;
+  // A saved ammo bin can have its launcher's equipment id. It must not
+  // consume a rear-facing slot, add a mount or raise its own ammo cap
+  // (MegaMek 48fcb2f64 BVCalculator.java:936-964,1189-1242).
+  const equipment = unit.equipment.filter((item) => item.isAmmo !== true);
 
-  // Pre-consume rearWeaponCountByLoc for equipment entries with explicit rear locations.
-  // This prevents the secondary crit check from incorrectly marking front weapons as rear
-  // when a matching rear weapon exists at the same location (e.g., ML front + ML (R) both at LT).
-  for (const eq of unit.equipment) {
-    if (eq.category !== undefined && !isWeaponEquip(eq.id, eq.category))
+  // Reserve the exact rear copy before assigning any remaining cell markers
+  // to unplaced copies in the same location (MtfFile.java:1014-1021,1052).
+  for (const eq of equipment) {
+    if (!isExplicitlyRear(eq)) continue;
+    const resolveId = eq.id.replace(/^\d+-/, '');
+    if (
+      (eq.category !== undefined && !isWeaponEquip(eq.id, eq.category)) ||
+      getOffensiveBVRole(resolveId) === 'equipment'
+    )
       continue;
-    if (!isRearLoc(eq.location)) continue;
     // Strip rear marker to get the base location (e.g., "LEFT_TORSO_(R)" → "LEFT_TORSO")
     const rawLoc = eq.location
       .split(',')[0]
@@ -90,11 +102,11 @@ export function buildMechBVWeapons(
       .trim();
     const locRearMap = cs.rearWeaponCountByLoc.get(rawLoc);
     if (!locRearMap) continue;
-    consumeCritWeaponMount(locRearMap, eq.id);
+    consumeCritWeaponMount(locRearMap, eq.mountedId ?? eq.id, unit);
   }
 
   const isMountsLeft = new Map<string, number>();
-  for (const eq of unit.equipment) {
+  for (const eq of equipment) {
     // Strip numeric prefix from equipment ID (e.g., "1-iseherppc" → "iseherppc")
     const qtyMatch = eq.id.match(/^(\d+)-/);
     const qty =
@@ -121,14 +133,28 @@ export function buildMechBVWeapons(
       }
       continue;
     }
-    if (!isWeaponEquip(resolveId, eq.category)) continue;
+    // BVCalculator.java:936-964; HeatTrackingBVCalculator.java:73-103 (48fcb2f64):
+    // non-weapon MiscType mounts (e.g., F_SRCS at MiscType.java:5158-5187)
+    // do not enter offensive weapon processing or weapon.* trace terms.
+    if (
+      !isWeaponEquip(resolveId, eq.category) ||
+      getOffensiveBVRole(resolveId) === 'equipment'
+    )
+      continue;
 
-    let clanDetected =
-      unit.techBase === 'MIXED' &&
-      isClanEquipAtLocation(resolveId, eq.location, unit.criticalSlots);
+    const mounted = eq.mountedId && getEquipmentEntry(eq.mountedId);
+    let clanDetected = mounted
+      ? mounted.techBase === 'CLAN'
+      : unit.techBase === 'MIXED' &&
+        isClanEquipAtLocation(resolveId, eq.location, unit.criticalSlots);
     // Fallback: if crit data is missing for this location (e.g., quad leg weapons),
     // scan ALL crit locations for a matching CL-prefixed entry of this weapon.
-    if (!clanDetected && unit.techBase === 'MIXED' && unit.criticalSlots) {
+    if (
+      !mounted &&
+      !clanDetected &&
+      unit.techBase === 'MIXED' &&
+      unit.criticalSlots
+    ) {
       const locKey = eq.location.split(',')[0].toUpperCase();
       const hasLocCrits =
         !!unit.criticalSlots[locKey] || !!unit.criticalSlots[eq.location];
@@ -145,7 +171,7 @@ export function buildMechBVWeapons(
     // MtfFile.java:1052 (48fcb2f6) builds one mount per crit token, so a location
     // that also names the IS side (ISERMediumLaser beside CLERMediumLaser) keeps
     // that many of its list entries IS.
-    if (clanDetected) {
+    if (!mounted && clanDetected) {
       const key = `${eq.location}|${normalizeEquipId(resolveId)}`;
       const isMounts =
         isMountsLeft.get(key) ??
@@ -174,21 +200,23 @@ export function buildMechBVWeapons(
       ? Math.round(res.battleValue / 5.0)
       : res.battleValue;
 
-    const isRear = isRearLoc(eq.location);
+    const isRear = isExplicitlyRear(eq);
+    const marker = { techBase: unit.techBase, clanDetected };
+    const markerId = eq.mountedId ?? eq.id;
 
     for (let i = 0; i < qty; i++) {
       let thisRear = isRear;
       if (!thisRear && unit.criticalSlots) {
         const rawLoc = eq.location.split(',')[0].toUpperCase();
         const locRearMap = cs.rearWeaponCountByLoc.get(rawLoc);
-        thisRear = consumeCritWeaponMount(locRearMap, eq.id);
+        thisRear = consumeCritWeaponMount(locRearMap, markerId, marker);
       }
       // Turret-mounted detection: (T) suffix in crits — excluded from determineFront
       let thisTurret = false;
       if (unit.criticalSlots) {
         const rawLoc = eq.location.split(',')[0].toUpperCase();
         const locTurretMap = cs.turretWeaponCountByLoc.get(rawLoc);
-        if (consumeCritWeaponMount(locTurretMap, eq.id)) {
+        if (consumeCritWeaponMount(locTurretMap, markerId, marker)) {
           thisTurret = true;
           thisRear = false;
         }

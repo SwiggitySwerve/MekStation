@@ -45,6 +45,9 @@ export interface IAttackEvent {
      * fire lists — byte-identical to pre-A2 behavior.
      */
     weaponModes?: Readonly<Record<string, string>>;
+    /** Planned trajectory is independent of ammunition and rate-of-fire modes.
+     * The session still validates the mount, sight line and spotter. */
+    indirectWeaponIds?: readonly string[];
     /**
      * Optional defender-selected AMS mount id keyed by incoming weapon id.
      * When absent, the runner keeps automatic target-side AMS assignment.

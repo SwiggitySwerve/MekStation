@@ -1,6 +1,7 @@
 /**
  * Row 2.1.7: the stored-log reader capability. The GET twin of
  * `SessionJoin.replayFidelityReaderMaxVersion`: absent or invalid means 1.
+ * @spec openspec/specs/replay-library/spec.md
  */
 import {
   isReplayLogAboveReaderMax,
@@ -19,7 +20,7 @@ const stamped = (version: unknown) => [
 
 describe('stored-log reader maximum', () => {
   it('this build declares its reader maximum on the wire', () => {
-    expect(REPLAY_FIDELITY_READER_MAX_QUERY).toBe('replayFidelityReaderMax=2');
+    expect(REPLAY_FIDELITY_READER_MAX_QUERY).toBe('replayFidelityReaderMax=3');
   });
 
   it.each([
@@ -56,7 +57,11 @@ describe('log version accessor', () => {
 
   it('reads a stamp up to the maximum and refuses above it', () => {
     expect(readLogReplayFidelityVersion(stamped(2))).toBe(2);
-    expect(() => readLogReplayFidelityVersion(stamped(3))).toThrow(
+    expect(readLogReplayFidelityVersion(stamped(3))).toBe(3);
+    expect(() => readLogReplayFidelityVersion(stamped(3), 2)).toThrow(
+      expect.objectContaining({ code: 'reload-required' }),
+    );
+    expect(() => readLogReplayFidelityVersion(stamped(4))).toThrow(
       expect.objectContaining({ code: 'reload-required' }),
     );
     expect(() => readLogReplayFidelityVersion(stamped(2), 1)).toThrow(
@@ -66,7 +71,7 @@ describe('log version accessor', () => {
 
   it('checks every GameCreated, not only the first', () => {
     expect(() =>
-      readLogReplayFidelityVersion([...unstamped, ...stamped(3)]),
+      readLogReplayFidelityVersion([...unstamped, ...stamped(4)]),
     ).toThrow(expect.objectContaining({ code: 'reload-required' }));
   });
 });
@@ -79,11 +84,11 @@ describe('route gate predicate', () => {
     expect(isReplayLogAboveReaderMax(unstamped, 1)).toBe(false);
   });
 
-  it.each([1, 2])(
+  it.each([1, 2, 3])(
     'refuses a stamp above max %i whatever malformed stamp precedes or follows it',
     (max) => {
       const malformed = stamped('x');
-      const future = stamped(3);
+      const future = stamped(4);
       expect(isReplayLogAboveReaderMax([...malformed, ...future], max)).toBe(
         true,
       );

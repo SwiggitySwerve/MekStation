@@ -20,9 +20,13 @@
 
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 
+import type { IBudgetProjectionContext } from '@/stores/useGameplayStore.movementIntent';
+
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import {
   Facing,
+  type IEnvironmentalConditions,
+  type IGameSession,
   type IHexCoordinate,
   type IHexGrid,
   type ILocomotionLeg,
@@ -30,7 +34,7 @@ import {
   type IMovementRangeHex,
   type IUnitGameState,
 } from '@/types/gameplay';
-import { type IEnvironmentalConditions } from '@/types/gameplay';
+import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 
 import {
   buildIntentEnvelopeHexes,
@@ -51,6 +55,8 @@ export interface IntentComposerMapParams {
   readonly grid: IHexGrid | null;
   readonly environmentalConditions: IEnvironmentalConditions | undefined;
   readonly optionalRules: readonly string[];
+  readonly hasJustStood?: boolean;
+  readonly session?: IGameSession | null;
 }
 
 export interface IntentComposerMap {
@@ -70,6 +76,22 @@ export interface IntentComposerMap {
   readonly handleComposerHexClick: (hex: IHexCoordinate) => boolean;
 }
 
+function environmentalConditionsCacheKey(
+  conditions: IEnvironmentalConditions | undefined,
+): string {
+  if (!conditions) return '';
+  return [
+    conditions.light,
+    conditions.precipitation,
+    conditions.fog,
+    conditions.blowingSand ? '1' : '0',
+    conditions.wind,
+    conditions.gravity,
+    conditions.atmosphere,
+    conditions.temperature,
+  ].join('|');
+}
+
 export function useIntentComposerMap({
   active,
   unitId,
@@ -78,29 +100,78 @@ export function useIntentComposerMap({
   grid,
   environmentalConditions,
   optionalRules,
+  hasJustStood = false,
+  session,
 }: IntentComposerMapParams): IntentComposerMap {
   const movementIntent = useGameplaySelector((state) => state.movementIntent);
   const appendWaypoint = useGameplaySelector((state) => state.appendWaypoint);
   const popWaypoint = useGameplaySelector((state) => state.popWaypoint);
   const setFinalFacing = useGameplaySelector((state) => state.setFinalFacing);
 
-  // Caller-owned route memo (design D2). Reset when the unit / grid changes so a
-  // stale route never leaks across units or turns.
-  const routeCacheRef = useRef<Map<string, ILocomotionLeg | null>>(new Map());
-  useEffect(() => {
-    routeCacheRef.current = new Map();
-  }, [unitId, grid]);
+  const effectiveEnvironmentalConditions =
+    environmentalConditions ?? session?.config.environmentalConditions;
+  const effectiveHasJustStood = useMemo(
+    () =>
+      session && unitId
+        ? hasPendingStandaloneStandUp(session, unitId)
+        : hasJustStood,
+    [session, unitId, hasJustStood],
+  );
+
+  const envCacheKey = environmentalConditionsCacheKey(
+    effectiveEnvironmentalConditions,
+  );
+  const optionalRulesCacheKey = optionalRules.join('\0');
+
+  // Caller-owned route memo (design D2). Reset synchronously during render when
+  // the unit, grid, environment, or optional rules change so render-time hover
+  // consumers never read stale routes before a post-commit effect runs.
+  const routeCacheStateRef = useRef<{
+    readonly unitId: string | null;
+    readonly grid: IHexGrid | null;
+    readonly envCacheKey: string;
+    readonly optionalRulesCacheKey: string;
+    readonly cache: Map<string, ILocomotionLeg | null>;
+  } | null>(null);
+  if (
+    !routeCacheStateRef.current ||
+    routeCacheStateRef.current.unitId !== unitId ||
+    routeCacheStateRef.current.grid !== grid ||
+    routeCacheStateRef.current.envCacheKey !== envCacheKey ||
+    routeCacheStateRef.current.optionalRulesCacheKey !== optionalRulesCacheKey
+  ) {
+    routeCacheStateRef.current = {
+      unitId,
+      grid,
+      envCacheKey,
+      optionalRulesCacheKey,
+      cache: new Map(),
+    };
+  }
+  const routeCache = routeCacheStateRef.current.cache;
 
   const ready = Boolean(active && unit && capability && grid && unitId);
 
-  const budgetContext = useMemo(() => {
+  const budgetContext = useMemo<IBudgetProjectionContext | null>(() => {
     if (!capability || !unit) return null;
     return {
       capability,
       currentHeat: unit.heat,
       movementHeatProfile: capability.movementHeatProfile,
+      environmentalConditions: effectiveEnvironmentalConditions,
+      unit,
+      unitId: unitId ?? unit.id,
+      session,
+      hasJustStood: effectiveHasJustStood,
     };
-  }, [capability, unit]);
+  }, [
+    capability,
+    unit,
+    effectiveEnvironmentalConditions,
+    unitId,
+    session,
+    effectiveHasJustStood,
+  ]);
 
   const envelopeHexes = useMemo(() => {
     if (!ready || !unit || !capability || !grid || !budgetContext) {
@@ -112,8 +183,9 @@ export function useIntentComposerMap({
       capability,
       grid,
       budgetContext,
-      environmentalConditions,
+      environmentalConditions: effectiveEnvironmentalConditions,
       optionalRules,
+      hasJustStood: effectiveHasJustStood,
     });
   }, [
     ready,
@@ -122,8 +194,9 @@ export function useIntentComposerMap({
     grid,
     budgetContext,
     movementIntent,
-    environmentalConditions,
+    effectiveEnvironmentalConditions,
     optionalRules,
+    effectiveHasJustStood,
   ]);
 
   const resolveHoverPreview = useCallback(
@@ -145,11 +218,26 @@ export function useIntentComposerMap({
         grid,
         budgetContext,
         hoveredHex,
-        routeCache: routeCacheRef.current,
+        routeCache,
         unitId,
+        environmentalConditions: effectiveEnvironmentalConditions,
+        optionalRules,
+        hasJustStood: effectiveHasJustStood,
       });
     },
-    [ready, unit, capability, grid, budgetContext, unitId, movementIntent],
+    [
+      ready,
+      unit,
+      capability,
+      grid,
+      budgetContext,
+      unitId,
+      movementIntent,
+      routeCache,
+      effectiveEnvironmentalConditions,
+      optionalRules,
+      effectiveHasJustStood,
+    ],
   );
 
   const composedLegs = useMemo(() => {
@@ -172,10 +260,16 @@ export function useIntentComposerMap({
       if (!unit) return;
       setFinalFacing(
         facing,
-        finalFacingTurningMpCost(movementIntent, unit, capability, facing),
+        finalFacingTurningMpCost(
+          movementIntent,
+          unit,
+          capability,
+          facing,
+          effectiveHasJustStood,
+        ),
       );
     },
-    [unit, capability, movementIntent, setFinalFacing],
+    [unit, capability, movementIntent, effectiveHasJustStood, setFinalFacing],
   );
 
   const handleBackspace = useCallback(() => {
@@ -226,7 +320,10 @@ export function useIntentComposerMap({
         grid,
         budgetContext,
         clickedHex: hex,
-        routeCache: routeCacheRef.current,
+        routeCache,
+        environmentalConditions: effectiveEnvironmentalConditions,
+        optionalRules,
+        hasJustStood: effectiveHasJustStood,
       });
       if (result.kind === 'append') {
         appendWaypoint(result.leg, result.finalFacing);
@@ -247,6 +344,10 @@ export function useIntentComposerMap({
       budgetContext,
       unitId,
       movementIntent,
+      routeCache,
+      effectiveEnvironmentalConditions,
+      optionalRules,
+      effectiveHasJustStood,
       appendWaypoint,
       popWaypoint,
     ],

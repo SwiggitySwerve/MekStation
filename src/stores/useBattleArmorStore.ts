@@ -11,226 +11,33 @@ import { create, StoreApi, useStore } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import {
-  addGeneratedMountedEquipment,
-  clearMountedEquipment,
-  removeMountedEquipment,
-  updateMountedEquipment,
-} from '@/stores/equipmentStoreActions';
-import {
   createUnitStorePersistOptions,
   createUnitIdentityActions,
   modificationPatch,
-  modifiedPatch,
 } from '@/stores/unitStoreIdentityActions';
-import { IEquipmentItem } from '@/types/equipment';
 import { calculateBattleArmorBVFromState } from '@/utils/construction/battlearmor/battleArmorBVAdapter';
+import {
+  battleArmorPatchAffectsSuitMass,
+  deriveBattleArmorSuitMassFromState,
+} from '@/utils/construction/battlearmor/suitMass';
 
 import {
   BattleArmorState,
   BattleArmorStore,
   CreateBattleArmorOptions,
   createDefaultBattleArmorState,
-  createBattleArmorMountedEquipment,
 } from './battleArmorState';
 import {
   pickPersistedBattleArmorState,
   withUnitLibraryReceipt,
 } from './unitDraftPersistence';
+import {
+  createBattleArmorCoreActions,
+  createBattleArmorEquipmentActions,
+} from './useBattleArmorStore.actions';
 
 // Re-export types for convenience
 export type { BattleArmorStore } from './battleArmorState';
-
-type BattleArmorStoreSet = (
-  partial:
-    | Partial<BattleArmorStore>
-    | ((state: BattleArmorStore) => Partial<BattleArmorStore>),
-) => void;
-
-function createBattleArmorProtectionActions(
-  set: BattleArmorStoreSet,
-): Pick<BattleArmorStore, 'setBaArmorType' | 'setArmorPerTrooper'> {
-  return {
-    setBaArmorType: (baArmorType) => set(modifiedPatch({ baArmorType })),
-    setArmorPerTrooper: (armorPerTrooper) =>
-      set(modifiedPatch({ armorPerTrooper: Math.max(0, armorPerTrooper) })),
-  };
-}
-
-function createBattleArmorMountActions(
-  set: BattleArmorStoreSet,
-): Pick<BattleArmorStore, 'setAPMount' | 'setModularMount' | 'setTurretMount'> {
-  return {
-    setAPMount: (hasAPMount) => set(modifiedPatch({ hasAPMount })),
-    setModularMount: (hasModularMount) =>
-      set(modifiedPatch({ hasModularMount })),
-    setTurretMount: (hasTurretMount) => set(modifiedPatch({ hasTurretMount })),
-  };
-}
-
-function createBattleArmorSpecialActions(
-  set: BattleArmorStoreSet,
-): Pick<
-  BattleArmorStore,
-  'setStealthSystem' | 'setMimeticArmor' | 'setFireResistantArmor'
-> {
-  return {
-    setStealthSystem: (hasStealthSystem, stealthType) =>
-      set(
-        modifiedPatch({
-          hasStealthSystem,
-          stealthType: hasStealthSystem ? stealthType : undefined,
-        }),
-      ),
-    setMimeticArmor: (hasMimeticArmor) =>
-      set(modifiedPatch({ hasMimeticArmor })),
-    setFireResistantArmor: (hasFireResistantArmor) =>
-      set(modifiedPatch({ hasFireResistantArmor })),
-  };
-}
-
-function createBattleArmorMovementActions(
-  set: BattleArmorStoreSet,
-): Pick<
-  BattleArmorStore,
-  'setGroundMP' | 'setJumpMP' | 'setMechanicalJumpBoosters' | 'setUmuMP'
-> {
-  return {
-    setGroundMP: (groundMP) =>
-      set(modifiedPatch({ groundMP: Math.max(0, groundMP) })),
-    setJumpMP: (jumpMP) => set(modifiedPatch({ jumpMP: Math.max(0, jumpMP) })),
-    setMechanicalJumpBoosters: (hasMechanicalJumpBoosters) =>
-      set(modifiedPatch({ hasMechanicalJumpBoosters })),
-    setUmuMP: (umuMP) => set(modifiedPatch({ umuMP: Math.max(0, umuMP) })),
-  };
-}
-
-function createBattleArmorSquadActions(
-  set: BattleArmorStoreSet,
-): Pick<BattleArmorStore, 'setSquadSize' | 'setMotionType'> {
-  return {
-    setSquadSize: (squadSize) =>
-      set(modifiedPatch({ squadSize: Math.max(1, Math.min(6, squadSize)) })),
-    setMotionType: (motionType) => set(modifiedPatch({ motionType })),
-  };
-}
-
-function createBattleArmorClassificationActions(
-  set: BattleArmorStoreSet,
-): Pick<
-  BattleArmorStore,
-  'setTechBase' | 'setChassisType' | 'setWeightClass' | 'setWeightPerTrooper'
-> {
-  return {
-    setTechBase: (techBase) => set(modifiedPatch({ techBase })),
-    setChassisType: (chassisType) => set(modifiedPatch({ chassisType })),
-    setWeightClass: (weightClass) => set(modifiedPatch({ weightClass })),
-    setWeightPerTrooper: (weightPerTrooper) =>
-      set(modifiedPatch({ weightPerTrooper: Math.max(0, weightPerTrooper) })),
-  };
-}
-
-function createBattleArmorManipulatorActions(
-  set: BattleArmorStoreSet,
-): Pick<BattleArmorStore, 'setLeftManipulator' | 'setRightManipulator'> {
-  return {
-    setLeftManipulator: (leftManipulator) =>
-      set(modifiedPatch({ leftManipulator })),
-    setRightManipulator: (rightManipulator) =>
-      set(modifiedPatch({ rightManipulator })),
-  };
-}
-
-function createBattleArmorArmorActions(
-  set: BattleArmorStoreSet,
-): Pick<BattleArmorStore, 'setArmorType'> {
-  return {
-    setArmorType: (armorType) => set(modifiedPatch({ armorType })),
-  };
-}
-
-function createBattleArmorCoreActions(set: BattleArmorStoreSet) {
-  return {
-    ...createBattleArmorClassificationActions(set),
-    ...createBattleArmorSquadActions(set),
-    ...createBattleArmorMovementActions(set),
-    ...createBattleArmorManipulatorActions(set),
-    ...createBattleArmorArmorActions(set),
-    ...createBattleArmorProtectionActions(set),
-    ...createBattleArmorMountActions(set),
-    ...createBattleArmorSpecialActions(set),
-  };
-}
-
-function createBattleArmorEquipmentActions(
-  set: BattleArmorStoreSet,
-): Pick<
-  BattleArmorStore,
-  | 'addEquipment'
-  | 'removeEquipment'
-  | 'updateEquipmentLocation'
-  | 'setEquipmentAPMount'
-  | 'setEquipmentTurretMount'
-  | 'setEquipmentModular'
-  | 'clearAllEquipment'
-> {
-  return {
-    addEquipment: (item: IEquipmentItem, location?) =>
-      addGeneratedMountedEquipment(set, (instanceId) =>
-        createBattleArmorMountedEquipment(item, instanceId, location),
-      ),
-    removeEquipment: (instanceId: string) =>
-      set((state) => removeMountedEquipment(state, instanceId, (e) => e.id)),
-    updateEquipmentLocation: (instanceId: string, location) =>
-      set((state) =>
-        updateMountedEquipment(
-          state,
-          instanceId,
-          (e) => e.id,
-          (e) => ({
-            ...e,
-            location,
-          }),
-        ),
-      ),
-    setEquipmentAPMount: (instanceId: string, isAPMount) =>
-      set((state) =>
-        updateMountedEquipment(
-          state,
-          instanceId,
-          (e) => e.id,
-          (e) => ({
-            ...e,
-            isAPMount,
-          }),
-        ),
-      ),
-    setEquipmentTurretMount: (instanceId: string, isTurretMounted) =>
-      set((state) =>
-        updateMountedEquipment(
-          state,
-          instanceId,
-          (e) => e.id,
-          (e) => ({
-            ...e,
-            isTurretMounted,
-          }),
-        ),
-      ),
-    setEquipmentModular: (instanceId: string, isModular) =>
-      set((state) =>
-        updateMountedEquipment(
-          state,
-          instanceId,
-          (e) => e.id,
-          (e) => ({
-            ...e,
-            isModular,
-          }),
-        ),
-      ),
-    clearAllEquipment: () => set(clearMountedEquipment()),
-  };
-}
 
 // =============================================================================
 // Store Factory
@@ -253,11 +60,9 @@ export function createBattleArmorStore(
   return create<BattleArmorStore>()(
     persist(
       (rawSet, _get) => {
-        // Every mutation re-derives `bvBreakdown` from the resulting state
-        // so consumers never see stale BV after editing any input (armor,
-        // weapons, manipulators, squad size, etc.). Actions that don't
-        // touch BV inputs still pay a cheap pure recomputation — acceptable
-        // given how small the BA calculator is.
+        // Every mutation re-derives `bvBreakdown` (and live per-suit mass when
+        // construction inputs change) so consumers never see stale BV or stale
+        // suit mass after editing armor, weapons, manipulators, class, etc.
         const set: typeof rawSet = (partial, replace) => {
           const applyAndDerive = (
             state: BattleArmorStore,
@@ -271,8 +76,12 @@ export function createBattleArmorStore(
                   )(state)
                 : partial;
             const merged = { ...state, ...patch } as BattleArmorStore;
+            const weightPerTrooper = battleArmorPatchAffectsSuitMass(patch)
+              ? deriveBattleArmorSuitMassFromState(merged).perSuitMassKg
+              : merged.weightPerTrooper;
             return {
               ...merged,
+              weightPerTrooper,
               bvBreakdown: calculateBattleArmorBVFromState(merged),
             };
           };

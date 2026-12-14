@@ -7,6 +7,7 @@ import {
 import { isSuperHeavyTank } from '@/services/conversion/blkVehicleArmorLayout';
 import { resolveVehicleContractLocation } from '@/services/conversion/vehicleContractLocations';
 import { mapVehicleTurretContext } from '@/services/conversion/vehicleTurretContext';
+import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { setTurretTypeLogic } from '@/stores/useVehicleStore.actions';
 import { withDerivedVehicleCrew } from '@/stores/vehicleCrewDerivation';
 import {
@@ -15,9 +16,11 @@ import {
   type VehicleState,
 } from '@/stores/vehicleState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
+import { resolveBarMaterialRating } from '@/types/construction/SupportArmorCodes';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
+import { EquipmentCategory } from '@/types/equipment';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
@@ -26,8 +29,7 @@ import {
 } from '@/types/unit/VehicleInterfaces';
 import { parseVehicleEditor } from '@/types/unit/VehicleSerialization';
 import {
-  computeVehicleArmorWeight,
-  getSupportVehicleBarArmorWeight,
+  computeAllocatedVehicleArmorWeight,
   resolveSupportVehicleArmorTechRating,
 } from '@/utils/construction/vehicle/armor';
 import {
@@ -41,11 +43,15 @@ import {
   getVehicleMountFlags,
 } from '@/utils/construction/vehicle/equipmentMounts';
 import { smallSupportEquipmentId } from '@/utils/construction/vehicle/smallSupportWeapons';
+import {
+  mapVehicleInternalType,
+  resolveSavedVehicleEquipmentId,
+} from '@/utils/construction/vehicle/vehicleContractProjection';
 import { generateUnitId } from '@/utils/uuid';
 
 import {
-  mapArmorType,
-  mapRulesLevel,
+  resolveBlkArmorIdentity,
+  mapUnitPublication,
   mapTechBase,
   mapTechBaseMode,
   mapUnitTechBaseIdentity,
@@ -200,26 +206,31 @@ export function normalizeVehicleConfiguration(
   const sourceArmorLocations = Object.keys(armorAllocation).filter((location) =>
     stated.has(location),
   );
-  const armorType = mapArmorType(
-    armor.type,
-    resolveVehicleArmorTechBase(definition, armor.type, techBase),
-  );
+  const armorType =
+    resolveBlkArmorIdentity(
+      armor.type,
+      resolveVehicleArmorTechBase(definition, armor.type, techBase),
+    ) ?? ArmorTypeEnum.STANDARD;
   if (
     armorType === ArmorTypeEnum.STANDARD &&
     !['STANDARD', 'BAR'].includes(armor.type)
   ) {
     throw new UnsupportedVehicleConfigurationError('armor.type', armor.type);
   }
-  const totalArmor = Object.values(armor.byLocation).reduce(
-    (sum, points) => sum + points,
-    0,
-  );
   const armorTechRating = resolveSupportVehicleArmorTechRating(
     definition.armorTechRating,
     definition.structuralTechRating,
   );
   const barRating =
     unitType === UnitType.SUPPORT_VEHICLE ? (armor.barRating ?? null) : null;
+  const usesBarArmor =
+    unitType === UnitType.SUPPORT_VEHICLE && armor.type === 'BAR';
+  const materialBar = usesBarArmor
+    ? resolveBarMaterialRating(armor)
+    : undefined;
+  if (usesBarArmor && materialBar === undefined) {
+    throw new TypeError('Support vehicle BAR material is missing its rating');
+  }
   const occupiedTurrets = (definition.equipment ?? [])
     .filter((item) => getVehicleMountFlags(item.location).isTurretMounted)
     .map((item) => resolveVehicleContractLocation(item.location));
@@ -251,15 +262,16 @@ export function normalizeVehicleConfiguration(
     createdAt: _created,
     lastModifiedAt: _modified,
     isModified: _dirty,
+    hasNoControlSystems: _defaultControls,
     ...configuration
   } = defaults;
   return {
     ...configuration,
+    structureType: mapVehicleInternalType(definition.internalType),
     chassis,
     model,
     mulId: String(definition.mulId ?? -1),
-    year: definition.year ?? defaults.year,
-    rulesLevel: mapRulesLevel(definition.rulesLevel ?? 'STANDARD'),
+    ...mapUnitPublication(definition, defaults.year),
     engineType,
     // Entity.getEngineTechRating falls back to structure (Entity.java:17870-17875).
     engineTechRating:
@@ -285,19 +297,25 @@ export function normalizeVehicleConfiguration(
     sourceArmorLocations,
     armorType,
     armorTonnage:
-      armor.type === 'BAR' && barRating !== null
-        ? getSupportVehicleBarArmorWeight(
-            totalArmor,
-            barRating,
-            // Same fallback as SupportVehicleUnitHandler: armor, then
-            // structural tech rating, then F (index 5).
-            armorTechRating,
-            isSmallSupportVehicle(tonnage), // RoundWeight.usesKilogramStandard
-          )
-        : computeVehicleArmorWeight(totalArmor, armorType),
+      computeAllocatedVehicleArmorWeight({
+        unitType,
+        tonnage,
+        armorType,
+        usesBarArmor,
+        barRating,
+        barMaterialRating: usesBarArmor ? armor.barMaterialRating : undefined,
+        armorTechRating,
+        structuralTechRating: definition.structuralTechRating,
+        armorAllocation,
+        turret: configuredTurret,
+        secondaryTurret,
+      }) ?? 0,
     barRating,
+    ...(usesBarArmor && armor.barMaterialRating !== undefined
+      ? { barMaterialRating: armor.barMaterialRating }
+      : {}),
     usesBarArmor:
-      unitType === UnitType.SUPPORT_VEHICLE ? armor.type === 'BAR' : undefined,
+      unitType === UnitType.SUPPORT_VEHICLE ? usesBarArmor : undefined,
     armorTechRating:
       unitType === UnitType.SUPPORT_VEHICLE ? armorTechRating : undefined,
     turret: configuredTurret,
@@ -308,11 +326,27 @@ export function normalizeVehicleConfiguration(
         : unitType === UnitType.VEHICLE &&
           isSuperHeavyTank(motionType, tonnage),
     isTrailer: definition.isTrailer ?? false,
-    transporters: definition.transporters,
+    // BLKTankFile.java:268-270, BLKLargeSupportTankFile.java:188-190,
+    // BLKSupportVTOLFile.java:189-191 (MegaMek 48fcb2f64a1b); BLKVTOLFile never
+    // reads hasNoControlSystems. Preserve explicit true/false and leave absence
+    // undefined without guessing from isTrailer.
+    ...(unitType !== UnitType.VTOL &&
+    definition.hasNoControlSystems !== undefined
+      ? { hasNoControlSystems: definition.hasNoControlSystems }
+      : {}),
+    // BLKSupportTankFile/BLKSupportVTOLFile/BLKLargeSupportTankFile.java:96-98
+    // (MegaMek 48fcb2f64a1b): only support vehicles load authored <fuel>.
+    ...(unitType === UnitType.SUPPORT_VEHICLE && definition.fuel !== undefined
+      ? { fuelTonnage: definition.fuel }
+      : {}),
+    ...(definition.transporters === undefined
+      ? {}
+      : { transporters: [...definition.transporters] }),
     ...mapVehicleTurretContext(
       definition.isOmni,
-      unitType === UnitType.VTOL,
+      unitType === UnitType.VTOL || motionType === GroundMotionType.VTOL,
       (tag) => definition[tag],
+      unitType === UnitType.SUPPORT_VEHICLE,
     ),
     equipment: mapVehicleEquipment(
       definition.equipment,
@@ -336,12 +370,19 @@ export function mapToVehicleState(input: unknown): VehicleState {
   if (savedEditor) {
     // The class is derived (3.2.7); a saved weightClass is never read back.
     const { mounts, weightClass: _derived, ...editor } = savedEditor;
+    if (configuration.unitType === UnitType.VTOL) {
+      delete editor.hasNoControlSystems;
+    }
     Object.assign(configuration, editor);
     configuration.equipment = configuration.equipment.map((item, index) => ({
       ...item,
       // Saved canonical identities are already resolved; resolving them again
       // can change technology or ammunition identity in mixed-tech designs.
-      equipmentId: definition.equipment?.[index].id ?? item.equipmentId,
+      equipmentId: resolveSavedVehicleEquipmentId(
+        definition.equipment?.[index].id,
+        mounts[index],
+        item.equipmentId,
+      ),
       isRearMounted: definition.equipment?.[index].isRearMounted ?? false,
       isOmniPodMounted: definition.equipment?.[index].isOmniPodMounted,
       resolutionWarning: undefined,
@@ -386,13 +427,32 @@ export function mapVehicleEquipment(
       item.name ?? item.id,
       chinTurret,
     );
-    const { equipmentDef, resolvedId } = resolveEquipmentId(
-      smallSupport ? smallSupportEquipmentId(item.id) : item.id,
-      techBase,
-      techBaseMode,
-      undefined,
-      item.name,
-    );
+    const explicitCategoryDef =
+      item.isAmmo !== undefined
+        ? (() => {
+            const candidate = getEquipmentLookupService().getMountedById(
+              item.id,
+              item.isAmmo,
+            );
+            return candidate &&
+              (candidate.category === EquipmentCategory.AMMUNITION) ===
+                item.isAmmo
+              ? candidate
+              : undefined;
+          })()
+        : undefined;
+    const { equipmentDef, resolvedId } = explicitCategoryDef
+      ? {
+          equipmentDef: explicitCategoryDef,
+          resolvedId: explicitCategoryDef.id,
+        }
+      : resolveEquipmentId(
+          smallSupport ? smallSupportEquipmentId(item.id) : item.id,
+          techBase,
+          techBaseMode,
+          undefined,
+          item.name,
+        );
     const identity = equipmentDef
       ? createVehicleMountedEquipment(equipmentDef, `mount-${index}`)
       : {
@@ -412,7 +472,7 @@ export function mapVehicleEquipment(
           }),
       location,
       ...flags,
-      isRearMounted: item.isRearMounted || flags.isRearMounted,
+      isRearMounted: item.isRearMounted ?? flags.isRearMounted,
       isOmniPodMounted: item.isOmniPodMounted ?? flags.isOmniPodMounted,
       linkedAmmoId: item.linkedAmmo,
       ...(equipmentDef

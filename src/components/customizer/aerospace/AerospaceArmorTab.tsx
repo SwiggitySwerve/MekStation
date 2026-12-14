@@ -7,7 +7,7 @@
  * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 4.2.2
  */
 
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useId, useMemo } from 'react';
 
 import { getTotalAerospaceArmor } from '@/stores/aerospaceState';
 import { useAerospaceStore } from '@/stores/useAerospaceStore';
@@ -19,16 +19,24 @@ import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { smallCraftArmor } from '@/utils/construction/aerospace/armor';
 import {
+  fighterArmor,
   maxArcArmorPointsForLocation,
   maxTotalArmorPoints,
 } from '@/utils/construction/aerospace/armorArcCalculations';
-import { formatTons } from '@/utils/formatting';
-import { ceilToHalfTon } from '@/utils/physical/weightUtils';
+import { getFwsArmorEditorFigures } from '@/utils/construction/aerospace/fwsEditorArmor';
+import { ceilToHalfTon, isValidWeight } from '@/utils/physical/weightUtils';
 
+import { useArmorTonnageInput } from '../shared/useArmorTonnageInput';
 import { customizerStyles as cs } from '../styles';
-import { SelectOptions } from '../tabs/SelectOptions';
-import { AerospaceArmorDiagram } from './AerospaceArmorDiagram';
-import { getAerospaceArmorArcs } from './aerospaceLocationLabels';
+import {
+  AerospaceArcAllocationSection,
+  AerospaceArmorConfigFields,
+  AerospaceArmorSummary,
+} from './AerospaceArmorTabSections';
+import {
+  buildFwsArmorTabViewModel,
+  parseFwsArmorTypeSelection,
+} from './fwsArmorTabPresentation';
 
 // =============================================================================
 // Constants
@@ -73,13 +81,28 @@ export function AerospaceArmorTab({
   readOnly = false,
   className = '',
 }: AerospaceArmorTabProps): React.ReactElement {
+  const idPrefix = useId();
+  const armorTypeId = `${idPrefix}-armor-type`;
+  const armorTechRatingId = `${idPrefix}-armor-tech-rating`;
+  const armorTonnageId = `${idPrefix}-armor-tonnage`;
+  const barNoteId = `${idPrefix}-bar-note`;
+  const unavailableId = `${idPrefix}-unavailable`;
+
   // Get state from store
   const tonnage = useAerospaceStore((s) => s.tonnage);
   const armorType = useAerospaceStore((s) => s.armorType);
   const armorTonnage = useAerospaceStore((s) => s.armorTonnage);
   const armorAllocation = useAerospaceStore((s) => s.armorAllocation);
   const subType = useAerospaceStore((s) => s.aerospaceSubType);
+  const isFixedWingSupport = useAerospaceStore((s) => s.isFixedWingSupport);
+  const fwsState = useAerospaceStore((s) =>
+    s.isFixedWingSupport ? s : undefined,
+  );
+  const armorTechRating = useAerospaceStore((s) => s.armorTechRating);
   const smallCraftArmorType = useAerospaceStore((s) => s.smallCraftArmorType);
+  const smallCraftArmorTechBase = useAerospaceStore(
+    (s) => s.smallCraftArmorTechBase,
+  );
   const structuralIntegrity = useAerospaceStore((s) => s.structuralIntegrity);
   const motionType = useAerospaceStore((s) => s.motionType);
   const techBase = useAerospaceStore((s) => s.techBase);
@@ -91,6 +114,7 @@ export function AerospaceArmorTab({
             armorType,
             armorTonnage,
             smallCraftArmorType,
+            smallCraftArmorTechBase,
             structuralIntegrity,
             motionType,
             techBase,
@@ -102,63 +126,144 @@ export function AerospaceArmorTab({
       armorType,
       armorTonnage,
       smallCraftArmorType,
+      smallCraftArmorTechBase,
       structuralIntegrity,
       motionType,
       techBase,
     ],
   );
+  const fighterLimits = useMemo(
+    () =>
+      subType !== AerospaceSubType.SMALL_CRAFT && !isFixedWingSupport
+        ? fighterArmor({
+            tonnage,
+            conventional: subType === AerospaceSubType.CONVENTIONAL_FIGHTER,
+            armorType,
+            armorTonnage,
+          })
+        : undefined,
+    [subType, isFixedWingSupport, tonnage, armorType, armorTonnage],
+  );
+  const fwsFigures = useMemo(
+    () => (fwsState ? getFwsArmorEditorFigures(fwsState) : undefined),
+    [fwsState],
+  );
 
   // Get actions
   const setArmorType = useAerospaceStore((s) => s.setArmorType);
+  const setSupportRating = useAerospaceStore((s) => s.setSupportRating);
   const setArmorTonnage = useAerospaceStore((s) => s.setArmorTonnage);
   const setArcArmor = useAerospaceStore((s) => s.setArcArmor);
   const autoAllocateArmor = useAerospaceStore((s) => s.autoAllocateArmor);
   const clearAllArmor = useAerospaceStore((s) => s.clearAllArmor);
 
   // Calculate derived values
-  const armorDef = useMemo(() => getArmorDefinition(armorType), [armorType]);
-  const pointsPerTon = craftArmor?.pointsPerTon ?? armorDef?.pointsPerTon ?? 16;
-  const availablePoints = useMemo(
-    () =>
-      craftArmor?.availablePoints ??
-      calculateArmorPoints(armorTonnage, armorType),
-    [craftArmor, armorTonnage, armorType],
-  );
   const allocatedPoints = useMemo(
     () => getTotalAerospaceArmor(armorAllocation),
     [armorAllocation],
   );
-  const maxTotalArmor = useMemo(
+  const fwsView = useMemo(
     () =>
-      craftArmor?.maximumPoints ?? maxTotalArmorPoints(tonnage, subType) ?? 0,
-    [craftArmor, tonnage, subType],
-  );
-  const maxUsefulTonnage = useMemo(
-    () =>
-      craftArmor?.maximumTonnage ?? ceilToHalfTon(maxTotalArmor / pointsPerTon),
-    [craftArmor, maxTotalArmor, pointsPerTon],
+      fwsState && fwsFigures
+        ? buildFwsArmorTabViewModel(fwsState, fwsFigures, allocatedPoints)
+        : undefined,
+    [fwsState, fwsFigures, allocatedPoints],
   );
 
-  const unallocatedPoints = availablePoints - allocatedPoints;
+  const armorDef = useMemo(() => getArmorDefinition(armorType), [armorType]);
+  const pointsPerTon =
+    craftArmor?.pointsPerTon ??
+    fighterLimits?.pointsPerTon ??
+    armorDef?.pointsPerTon ??
+    16;
+  const availablePoints = useMemo(() => {
+    if (fwsView) {
+      return fwsView.availablePoints ?? Number.NaN;
+    }
+    return (
+      craftArmor?.availablePoints ??
+      fighterLimits?.availablePoints ??
+      calculateArmorPoints(armorTonnage, armorType)
+    );
+  }, [fwsView, craftArmor, fighterLimits, armorTonnage, armorType]);
+  const maxTotalArmor = useMemo(() => {
+    if (fwsView) {
+      return fwsView.maximumPoints ?? Number.NaN;
+    }
+    return (
+      craftArmor?.maximumPoints ??
+      fighterLimits?.maximumPoints ??
+      maxTotalArmorPoints(tonnage, subType) ??
+      0
+    );
+  }, [fwsView, craftArmor, fighterLimits, tonnage, subType]);
+  const maxUsefulTonnage = useMemo(() => {
+    if (fwsView) {
+      return fwsView.canEditTonnage && fwsFigures?.maximumTonnage !== undefined
+        ? fwsFigures.maximumTonnage
+        : Number.NaN;
+    }
+    return (
+      craftArmor?.maximumTonnage ??
+      fighterLimits?.maximumTonnage ??
+      ceilToHalfTon(maxTotalArmor / pointsPerTon)
+    );
+  }, [
+    fwsView,
+    fwsFigures,
+    craftArmor,
+    fighterLimits,
+    maxTotalArmor,
+    pointsPerTon,
+  ]);
+
+  const unallocatedPoints = fwsView
+    ? fwsView.unallocatedPoints
+    : availablePoints - allocatedPoints;
+
+  const hasPoints = fwsView
+    ? fwsView.hasAvailablePoints
+    : Number.isFinite(availablePoints);
+  const canEditTonnage = fwsView ? fwsView.canEditTonnage : true;
+  const canMaximize = fwsView
+    ? fwsView.canMaximize
+    : isValidWeight(maxUsefulTonnage);
+  const canAutoAllocate = fwsView
+    ? fwsView.canAutoAllocate
+    : hasPoints && availablePoints > 0;
 
   // Handlers
   const handleArmorTypeChange = useCallback(
     (e: React.ChangeEvent<HTMLSelectElement>) => {
+      if (isFixedWingSupport) {
+        const parsed = parseFwsArmorTypeSelection(e.target.value);
+        if (parsed.kind === 'preserve') return;
+        if (parsed.kind === 'bar') {
+          setSupportRating('barMaterialRating', parsed.rating);
+          setSupportRating('barRating', parsed.rating);
+          return;
+        }
+        setArmorType(parsed.armorType);
+        return;
+      }
       setArmorType(e.target.value as ArmorTypeEnum);
     },
-    [setArmorType],
+    [isFixedWingSupport, setArmorType, setSupportRating],
   );
 
-  const handleArmorTonnageChange = useCallback(
-    (newTonnage: number) => {
-      const clamped = Math.max(0, Math.min(maxUsefulTonnage, newTonnage));
-      setArmorTonnage(clamped);
+  const handleArmorTechRatingChange = useCallback(
+    (e: React.ChangeEvent<HTMLSelectElement>) => {
+      setSupportRating(
+        'armorTechRating',
+        e.target.value === '' ? undefined : Number(e.target.value),
+      );
     },
-    [setArmorTonnage, maxUsefulTonnage],
+    [setSupportRating],
   );
 
   const handleArcArmorChange = useCallback(
     (arc: AerospaceLocation, points: number) => {
+      if (!Number.isFinite(points)) return;
       const max = maxArcArmorPointsForLocation(arc, tonnage, subType);
       const clamped = Math.max(
         0,
@@ -169,9 +274,31 @@ export function AerospaceArmorTab({
     [setArcArmor, tonnage, subType],
   );
 
+  const armorInput = useArmorTonnageInput(
+    armorTonnage,
+    setArmorTonnage,
+    canEditTonnage ? maxUsefulTonnage : Number.NaN,
+    fwsView?.isSmallFws ? { unit: 'kg' } : undefined,
+  );
+
+  const handleAutoAllocate = useCallback(() => {
+    if (readOnly || !canAutoAllocate) return;
+    autoAllocateArmor();
+  }, [readOnly, canAutoAllocate, autoAllocateArmor]);
+
   const handleMaximizeArmor = useCallback(() => {
+    if (readOnly || !canMaximize || !Number.isFinite(maxUsefulTonnage)) return;
     setArmorTonnage(maxUsefulTonnage);
-  }, [setArmorTonnage, maxUsefulTonnage]);
+  }, [readOnly, canMaximize, setArmorTonnage, maxUsefulTonnage]);
+
+  const tonnageInputMax = fwsView
+    ? fwsView.inputMax
+    : Number.isFinite(maxUsefulTonnage)
+      ? maxUsefulTonnage
+      : undefined;
+  const allocatedIsNegative =
+    (hasPoints && allocatedPoints > availablePoints) ||
+    (fwsView !== undefined && fwsView.overLimitPoints > 0);
 
   return (
     <div
@@ -183,128 +310,60 @@ export function AerospaceArmorTab({
         <section data-testid="aerospace-armor-config-section">
           <h3 className={cs.text.sectionTitle}>Armor Configuration</h3>
 
-          {/* Armor Type */}
-          <div className="mb-4">
-            <label className={cs.text.label}>Armor Type</label>
-            <select
-              value={smallCraftArmorType ?? armorType}
-              onChange={handleArmorTypeChange}
-              disabled={readOnly}
-              className={`${cs.select.full} mt-1`}
-              data-testid="aerospace-armor-type-select"
-            >
-              {smallCraftArmorType && (
-                <option value={smallCraftArmorType}>
-                  {smallCraftArmorType
-                    .toLowerCase()
-                    .replaceAll('_', ' ')
-                    .replace(/\b\w/g, (letter) => letter.toUpperCase())}
-                </option>
-              )}
-              <SelectOptions options={ARMOR_TYPE_OPTIONS} />
-            </select>
-          </div>
-
-          {/* Armor Tonnage */}
-          <div className="mb-4">
-            <label className={cs.text.label}>Armor Tonnage</label>
-            <div className="mt-1 flex items-center gap-2">
-              <input
-                type="number"
-                value={armorTonnage}
-                onChange={(e) =>
-                  handleArmorTonnageChange(Number(e.target.value))
-                }
-                min={0}
-                max={maxUsefulTonnage}
-                step={0.5}
-                disabled={readOnly}
-                className={`${cs.input.number} w-20`}
-                data-testid="aerospace-armor-tonnage-input"
-              />
-              <span
-                className={cs.text.secondary}
-                data-testid="aerospace-armor-max-tonnage"
-              >
-                / {formatTons(maxUsefulTonnage)} max
-              </span>
-            </div>
-          </div>
+          <AerospaceArmorConfigFields
+            armorTypeId={armorTypeId}
+            armorTechRatingId={armorTechRatingId}
+            armorTonnageId={armorTonnageId}
+            barNoteId={barNoteId}
+            unavailableId={unavailableId}
+            readOnly={readOnly}
+            armorType={armorType}
+            smallCraftArmorType={smallCraftArmorType}
+            armorTechRating={armorTechRating}
+            defaultArmorTypeOptions={ARMOR_TYPE_OPTIONS}
+            fwsView={fwsView}
+            armorInput={armorInput}
+            tonnageInputMax={tonnageInputMax}
+            maxUsefulTonnage={maxUsefulTonnage}
+            canEditTonnage={canEditTonnage}
+            onArmorTypeChange={handleArmorTypeChange}
+            onArmorTechRatingChange={handleArmorTechRatingChange}
+          />
 
           {/* Points Summary */}
-          <div
-            className={`${cs.panel.summary} mb-4`}
-            data-testid="aerospace-armor-summary"
-          >
-            <div className="grid grid-cols-2 gap-2 text-sm">
-              <div>
-                <span className={cs.text.label}>Available Points:</span>
-                <span
-                  className={`${cs.text.value} ml-2`}
-                  data-testid="aerospace-armor-available"
-                >
-                  {availablePoints}
-                </span>
-              </div>
-              <div>
-                <span className={cs.text.label}>Allocated:</span>
-                <span
-                  className={`ml-2 ${
-                    allocatedPoints > availablePoints
-                      ? cs.text.valueNegative
-                      : cs.text.value
-                  }`}
-                  data-testid="aerospace-armor-allocated"
-                >
-                  {allocatedPoints}
-                </span>
-              </div>
-              <div>
-                <span className={cs.text.label}>Unallocated:</span>
-                <span
-                  className={`ml-2 ${
-                    unallocatedPoints < 0
-                      ? cs.text.valueNegative
-                      : unallocatedPoints > 0
-                        ? cs.text.valueWarning
-                        : cs.text.value
-                  }`}
-                  data-testid="aerospace-armor-unallocated"
-                >
-                  {unallocatedPoints}
-                </span>
-              </div>
-              <div>
-                <span className={cs.text.label}>Points/Ton:</span>
-                <span
-                  className={`${cs.text.value} ml-2`}
-                  data-testid="aerospace-armor-points-per-ton"
-                >
-                  {pointsPerTon}
-                </span>
-              </div>
-            </div>
-          </div>
+          <AerospaceArmorSummary
+            fwsView={fwsView}
+            hasPoints={hasPoints}
+            availablePoints={availablePoints}
+            allocatedPoints={allocatedPoints}
+            unallocatedPoints={unallocatedPoints}
+            pointsPerTon={pointsPerTon}
+            allocatedIsNegative={allocatedIsNegative}
+            unavailableId={unavailableId}
+          />
 
           {/* Action Buttons */}
           <div className="flex gap-2">
             <button
-              onClick={autoAllocateArmor}
-              disabled={readOnly || availablePoints === 0}
+              type="button"
+              onClick={handleAutoAllocate}
+              disabled={readOnly || !canAutoAllocate}
               className={cs.button.action}
               data-testid="aerospace-armor-auto-allocate"
             >
               Auto-Allocate
             </button>
             <button
+              type="button"
               onClick={handleMaximizeArmor}
-              disabled={readOnly}
+              disabled={readOnly || !canMaximize}
               className={cs.button.action}
               data-testid="aerospace-armor-maximize"
             >
               Maximize
             </button>
             <button
+              type="button"
               onClick={clearAllArmor}
               disabled={readOnly}
               className={`${cs.button.action} bg-red-600 hover:bg-red-500`}
@@ -316,66 +375,14 @@ export function AerospaceArmorTab({
         </section>
 
         {/* Arc Allocation Section */}
-        <section data-testid="aerospace-arc-allocation-section">
-          <h3 className={cs.text.sectionTitle}>Arc Allocation</h3>
-
-          <div className="space-y-3">
-            {getAerospaceArmorArcs(subType).map(({ arc, label }) => {
-              const currentValue = armorAllocation[arc] ?? 0;
-              const maxValue = maxArcArmorPointsForLocation(
-                arc,
-                tonnage,
-                subType,
-              );
-
-              return (
-                <div
-                  key={arc}
-                  className="flex items-center gap-3"
-                  data-testid={`aerospace-arc-row-${arc}`}
-                >
-                  <span className={`${cs.text.label} w-24`}>{label}</span>
-                  {maxValue !== null && (
-                    <input
-                      type="range"
-                      value={currentValue}
-                      onChange={(e) =>
-                        handleArcArmorChange(arc, Number(e.target.value))
-                      }
-                      min={0}
-                      max={maxValue}
-                      disabled={readOnly || maxValue === 0}
-                      className="flex-1"
-                      data-testid={`aerospace-arc-slider-${arc}`}
-                    />
-                  )}
-                  <div className="flex w-20 items-center gap-1">
-                    <input
-                      type="number"
-                      value={currentValue}
-                      onChange={(e) =>
-                        handleArcArmorChange(arc, Number(e.target.value))
-                      }
-                      min={0}
-                      max={maxValue ?? undefined}
-                      disabled={readOnly || maxValue === 0}
-                      className={`${cs.input.number} ${maxValue === null ? 'w-20' : 'w-12'}`}
-                      data-testid={`aerospace-arc-input-${arc}`}
-                    />
-                    {maxValue !== null && (
-                      <span className={cs.text.secondary}>/{maxValue}</span>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Aerospace Armor Diagram */}
-          <div className="mt-6">
-            <AerospaceArmorDiagram />
-          </div>
-        </section>
+        <AerospaceArcAllocationSection
+          idPrefix={idPrefix}
+          subType={subType}
+          tonnage={tonnage}
+          armorAllocation={armorAllocation}
+          readOnly={readOnly}
+          onArcArmorChange={handleArcArmorChange}
+        />
       </div>
     </div>
   );

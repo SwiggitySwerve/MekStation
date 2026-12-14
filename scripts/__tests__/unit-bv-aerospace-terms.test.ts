@@ -294,6 +294,19 @@ test('intrinsic one-shot launchers do not invent an excessive-ammo cap', () => {
   ).toEqual({});
 });
 
+test.each(['coolant-pod:omni', 'coolant-pod', 'coolant-pod-registry:1'])(
+  'records physical zero-BV availability for %s even outside the firing pool',
+  (id) => {
+    const equipment = [{ id, location: Arc.FUSELAGE }];
+    const diagnostic = aircraft({ equipment, ammo: [] });
+    expect(ammoTerms(diagnostic)).toEqual({
+      'ammo.available.COOLANT_POD:1': 0,
+    });
+    expect(diagnostic.final).toBe(aircraft({ equipment: [], ammo: [] }).final);
+    expect(ammoTerms(aircraft({ equipment }))).toEqual({});
+  },
+);
+
 test('catalog-backed usable zero bins survive native miscellaneous classification', () => {
   const equipment = [
     { id: 'coolant-pod:omni', location: Arc.FUSELAGE },

@@ -2,13 +2,16 @@
  * Room-code guest path: grant resolve-or-issue, genesis-seeded
  * snapshot-plus-tail, replica backing, rejoin cursor, and scope filter
  * (task 3.5). Intent/veto/arbitration still uses CampaignProposal.
+ * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
 import type { ICampaignSessionMembershipPort } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
+import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { campaignEventFromMessage } from '@/lib/campaign/coop/campaignSyncTransport';
+import { foldRoomCodeGuestReplica } from '@/lib/campaign/coop/roomCodeGuestHydration';
 import {
   EVENT_TS,
   ISSUER_PUBLIC_KEY,
@@ -45,6 +48,13 @@ const GUEST_ID = 'pid_guest';
 const ROOM_CODE = 'ABC234';
 const GM_MARKER = 'WITHHELD-GM-ROOM-CODE';
 const VISIBLE_REASON = 'VISIBLE-PRE-JOIN-SPEND';
+const SAVE_SECRET_PILOT = 'pilot-withheld-save-secret';
+const COMMITTED_RULES: CampaignHouseRules = {
+  baseId: 'mekstation',
+  baseVersion: 1,
+  revision: 4,
+  overrides: { hullDownCover: 'stack' },
+};
 const ISSUER = {
   publicKey: ISSUER_PUBLIC_KEY,
   privateKey: 'unused-room-code-issuer',
@@ -312,6 +322,52 @@ describe('room-code guest grant path', () => {
     await expect(guestMirrorAgreesWithReplica(socket, grantId)).resolves.toBe(
       true,
     );
+  });
+
+  it('carries committed rules hidden behind a GM fact into join and rejoin', async () => {
+    // The save that commits the rules follows a GM-only fact, so the
+    // baseline law withholds it from this campaign-scope guest. Only its
+    // validated rules may cross, on first join and on a replica rejoin.
+    const entry = registry.get(MATCH_ID);
+    expect(entry).not.toBeNull();
+    await appendGmFunds(entry!.host, GM_MARKER, 42);
+    await appendWithheldRulesSave(entry!.host);
+    await entry!.host.applyHostIntent({
+      kind: 'AdvanceDay',
+      campaignId: CAMPAIGN_ID,
+      intentId: 'after-rules-day',
+      payload: { days: 2 },
+    });
+
+    const first = await joinGuest();
+    const joined = guestSnapshotState(first);
+    expect(joined.houseRules).toEqual(COMMITTED_RULES);
+    expect(joined.day).toBe(2);
+    expect(joined.balance).toBe(1_000_000);
+    expect(joined.pilots[SAVE_SECRET_PILOT]).toBeUndefined();
+    expect(JSON.stringify(first.sent)).not.toContain(GM_MARKER);
+    expect(JSON.stringify(first.sent)).not.toContain(SAVE_SECRET_PILOT);
+    // The replica re-folds the admitted genesis after its hydration row;
+    // the room-code reader keeps the rules that row carries.
+    const read = await replica.readReplicaState(
+      CAMPAIGN_ID,
+      activeGuestGrantId(),
+      foldRoomCodeGuestReplica,
+    );
+    expect(read.state).toEqual(joined);
+    first.close();
+
+    const second = new MockWireSocket();
+    await bindGuest(second);
+    second.inbound(joinEnvelope());
+    await drain(function () {
+      return framesOf(second, 'CampaignSnapshot').length > 0;
+    });
+    const rejoined = guestSnapshotState(second);
+    expect(rejoined.houseRules).toEqual(COMMITTED_RULES);
+    expect(rejoined).toEqual(joined);
+    expect(JSON.stringify(second.sent)).not.toContain(GM_MARKER);
+    expect(JSON.stringify(second.sent)).not.toContain(SAVE_SECRET_PILOT);
   });
 
   it('does not issue a grant for an unknown room code', async () => {
@@ -606,6 +662,37 @@ function isCommittedDecision(message: IServerMessage): boolean {
   const result = message.result;
   if (typeof result !== 'object' || result === null) return false;
   return Reflect.get(result, 'status') === 'committed';
+}
+
+/**
+ * Appends a campaign-scope SetHouseRules save. Its whole state carries a
+ * GM-only pilot and balance, so only its committed rules may reach a guest.
+ */
+async function appendWithheldRulesSave(
+  host: NonNullable<ReturnType<CampaignHostRegistry['get']>>['host'],
+): Promise<void> {
+  const sequence = await host.getEventLog().nextSequence();
+  await host.getEventLog().append(
+    freezeCampaignEvent({
+      type: 'CampaignSnapshotPublished',
+      sequence,
+      campaignId: CAMPAIGN_ID,
+      ts: EVENT_TS,
+      authorPlayerId: HOST_ID,
+      scope: 'campaign',
+      payload: {
+        state: {
+          ...createEmptyCampaignState(CAMPAIGN_ID),
+          balance: 42,
+          pilots: {
+            [SAVE_SECRET_PILOT]: { pilotId: SAVE_SECRET_PILOT, name: 'Ghost' },
+          },
+          houseRules: COMMITTED_RULES,
+        },
+        revision: sequence,
+      },
+    }),
+  );
 }
 
 /** Appends a gm-scope funds marker that must never reach the guest. */

@@ -8,13 +8,35 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import { GameEventType, GamePhase } from '@/types/gameplay';
+import { GameEventType, GamePhase, MovementType } from '@/types/gameplay';
 import { projectPsrTriggerTarget } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
 
 import { createPSRTriggeredEvent, createUnitStuckEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
-import { decomposeMovementSteps } from './movement/eventPathDecomposition';
+import {
+  hasPendingConversionMovementCost,
+  pendingConversionMovementCost,
+} from './movement/conversionAccounting';
+import {
+  movementCostContextForCapability,
+  movementCostContextForStep,
+  type IMovementCostContext,
+} from './movement/costContext';
+import {
+  decomposeMovementSteps,
+  resolveDecompositionMpUsedForLateralShift,
+} from './movement/eventPathDecomposition';
+import { groundTurnRulesForUnit } from './movement/groundTurnRules';
+import {
+  lateralShiftUnitContextForUnit,
+  resolveMovementCapabilityWithUnitLegProfile,
+  type IDeclaredConversionEvidence,
+} from './movement/lateralShift';
 import { planRunningWithDamagePSR } from './movement/runningDamagePsr';
+import {
+  hasPendingStandaloneStandUp,
+  resolveStandingPostureAccounting,
+} from './movement/standaloneStandUp';
 import {
   planMovementTerrainEffects,
   type MovementTerrainEffect,
@@ -46,37 +68,85 @@ export function buildInteractiveMovementTerrainEvents(
   startSequence: number,
 ): readonly IGameEvent[] {
   const { capability, declared, fromFacing, grid, mover } = input;
+  const sessionUnit = session.units.find((unit) => unit.id === declared.unitId);
+  const effectiveMover = resolveTerrainMover(mover, sessionUnit);
+  const declaredConversion: IDeclaredConversionEvidence = {
+    conversionStepCount: declared.conversionStepCount,
+    conversionMpCost: declared.conversionMpCost,
+  };
+  const effectiveCapability = resolveEffectiveMovementCapability(
+    effectiveMover,
+    capability,
+    declaredConversion,
+  );
+  const turnRules = groundTurnRulesForUnit(effectiveMover, effectiveCapability);
+  const standingAccounting = resolveDeclaredStandingAccounting(
+    session,
+    declared,
+    effectiveCapability,
+    startSequence,
+  );
+  const movementContext = buildDecompositionMovementContext(
+    session,
+    declared,
+    effectiveMover,
+    effectiveCapability,
+  );
+  const decompositionMpUsed = resolveDecompositionMpUsed({
+    declared,
+    fromFacing,
+    effectiveCapability,
+    turnRules,
+    standingAccounting,
+    movementContext,
+  });
+
   const { steps } = decomposeMovementSteps({
     from: declared.from,
     to: declared.to,
     fromFacing,
     toFacing: declared.facing,
     movementType: declared.movementType,
-    mpUsed: declared.mpUsed,
+    mpUsed: decompositionMpUsed,
     path: declared.path,
     grid,
-    movementCapability: capability,
+    movementCapability: effectiveCapability,
+    turnRules,
+    startsAfterStanding: standingAccounting.startsAfterStanding,
+    movementContext,
   });
+  const declaredConvertingNow = hasPendingConversionMovementCost(
+    pendingConversionMovementCost({
+      pendingConversionStepCount: declared.conversionStepCount,
+      pendingConversionMpCost: declared.conversionMpCost,
+    }),
+  );
   const runningDamage = planRunningWithDamagePSR({
     unitId: declared.unitId,
-    unit: mover,
+    unit: effectiveMover,
     movementType: declared.movementType,
     steps,
+    movementMode: effectiveCapability?.movementMode,
+    unitHeightProfile: effectiveCapability?.unitHeightProfile,
+    mekLegProfile: effectiveCapability?.mekLegProfile,
+    standUpLegProfile:
+      effectiveCapability?.standUpCapability?.standUpLegProfile,
+    ...(declaredConvertingNow ? { convertingNow: true } : {}),
   });
   const effects: readonly MovementTerrainEffect[] = [
     ...(runningDamage ? [{ kind: 'psr' as const, psr: runningDamage }] : []),
     ...planMovementTerrainEffects({
       grid,
       unitId: declared.unitId,
-      unit: mover,
+      unit: effectiveMover,
       movementType: declared.movementType,
-      movementMode: capability?.movementMode,
+      movementMode: effectiveCapability?.movementMode,
+      unitHeightProfile: effectiveCapability?.unitHeightProfile,
+      ...(declaredConvertingNow ? { convertingNow: true } : {}),
       steps,
     }),
   ];
-  const piloting = session.units.find(
-    (unit) => unit.id === declared.unitId,
-  )?.piloting;
+  const piloting = sessionUnit?.piloting;
   const { turn } = session.currentState;
 
   return effects.map((effect, offset) => {
@@ -106,6 +176,191 @@ export function buildInteractiveMovementTerrainEvents(
       reasonCode: psr.reasonCode,
       ...projectPsrTriggerTarget(psr),
     });
+  });
+}
+
+function resolveTerrainMover(
+  mover: IUnitGameState,
+  sessionUnit: IGameSession['units'][number] | undefined,
+): IUnitGameState {
+  const needsUnitType =
+    mover.unitType === undefined && sessionUnit?.unitType !== undefined;
+  const needsTonnage =
+    mover.tonnage === undefined && sessionUnit?.tonnage !== undefined;
+  const needsAbilities =
+    mover.abilities === undefined && sessionUnit?.abilities !== undefined;
+  const needsIsQuad =
+    mover.isQuad === undefined && sessionUnit?.isQuad !== undefined;
+  const needsIsTripod =
+    mover.isTripod === undefined && sessionUnit?.isTripod !== undefined;
+  if (
+    !needsUnitType &&
+    !needsTonnage &&
+    !needsAbilities &&
+    !needsIsQuad &&
+    !needsIsTripod
+  ) {
+    return mover;
+  }
+  return {
+    ...mover,
+    ...(needsUnitType ? { unitType: sessionUnit.unitType } : {}),
+    ...(needsTonnage ? { tonnage: sessionUnit.tonnage } : {}),
+    ...(needsAbilities ? { abilities: sessionUnit.abilities } : {}),
+    ...(needsIsQuad ? { isQuad: sessionUnit.isQuad } : {}),
+    ...(needsIsTripod ? { isTripod: sessionUnit.isTripod } : {}),
+  };
+}
+
+function resolveEffectiveMovementCapability(
+  mover: IUnitGameState,
+  capability: IMovementCapability | undefined,
+  declaredConversion?: IDeclaredConversionEvidence,
+): IMovementCapability | undefined {
+  return resolveMovementCapabilityWithUnitLegProfile(
+    mover,
+    capability,
+    declaredConversion,
+  );
+}
+
+function hadPendingStandaloneStandUpBeforeDeclared(
+  session: IGameSession,
+  declared: IMovementDeclaredPayload,
+  startSequence: number,
+): boolean {
+  const boundedLength = Math.min(startSequence, session.events.length);
+  const lastIndex = boundedLength - 1;
+  const lastEvent = lastIndex >= 0 ? session.events[lastIndex] : undefined;
+  const lastPayload = lastEvent?.payload as
+    | IMovementDeclaredPayload
+    | undefined;
+  const endExclusive =
+    lastEvent?.type === GameEventType.MovementDeclared &&
+    lastPayload?.unitId === declared.unitId
+      ? lastIndex
+      : boundedLength;
+  return hasPendingStandaloneStandUp(session, declared.unitId, endExclusive);
+}
+
+function resolveDeclaredStandingAccounting(
+  session: IGameSession,
+  declared: IMovementDeclaredPayload,
+  effectiveCapability: IMovementCapability | undefined,
+  startSequence: number,
+): {
+  readonly standingCost: number;
+  readonly startsAfterStanding: boolean;
+} {
+  const startedProne =
+    declared.standUpAttempt === true && declared.standUpSucceeded !== false;
+  const startedHullDown =
+    declared.hullDownExitAttempt === true && !startedProne;
+  const hasJustStood =
+    !startedProne &&
+    !startedHullDown &&
+    hadPendingStandaloneStandUpBeforeDeclared(session, declared, startSequence);
+
+  if (!effectiveCapability) {
+    const isGroundMove =
+      declared.movementType !== MovementType.Jump &&
+      declared.movementType !== MovementType.Stationary;
+    return {
+      standingCost: 0,
+      startsAfterStanding: isGroundMove && (startedProne || hasJustStood),
+    };
+  }
+
+  const accounting = resolveStandingPostureAccounting({
+    unit: { prone: startedProne, hullDown: startedHullDown },
+    capability: effectiveCapability,
+    movementType: declared.movementType,
+    standUpMode: declared.standUpMode,
+    hasJustStood,
+  });
+  return {
+    standingCost: accounting.standingCost,
+    startsAfterStanding: accounting.startsAfterStanding,
+  };
+}
+
+function buildDecompositionMovementContext(
+  session: IGameSession,
+  declared: IMovementDeclaredPayload,
+  mover: IUnitGameState,
+  effectiveCapability: IMovementCapability | undefined,
+): IMovementCostContext {
+  const lateralShiftUnit = lateralShiftUnitContextForUnit(
+    mover,
+    effectiveCapability,
+    {
+      conversionStepCount: declared.conversionStepCount,
+      conversionMpCost: declared.conversionMpCost,
+    },
+  );
+  const stepDefaults = {
+    environmentalConditions: session.config.environmentalConditions,
+    optionalRules: session.config.optionalRules,
+    pilotAbilities: mover.abilities,
+    lateralShiftUnit,
+  };
+  const baseContext: IMovementCostContext = effectiveCapability
+    ? movementCostContextForCapability(
+        declared.movementType,
+        effectiveCapability,
+        stepDefaults,
+      )
+    : {
+        declaredMovementType: declared.movementType,
+        ...(stepDefaults.environmentalConditions !== undefined
+          ? { environmentalConditions: stepDefaults.environmentalConditions }
+          : {}),
+        ...(stepDefaults.optionalRules !== undefined
+          ? { optionalRules: stepDefaults.optionalRules }
+          : {}),
+        ...(stepDefaults.pilotAbilities !== undefined
+          ? { pilotAbilities: stepDefaults.pilotAbilities }
+          : {}),
+        ...(lateralShiftUnit !== undefined ? { lateralShiftUnit } : {}),
+      };
+  return movementCostContextForStep(baseContext, true);
+}
+
+function resolveDecompositionMpUsed(input: {
+  readonly declared: IMovementDeclaredPayload;
+  readonly fromFacing: Facing;
+  readonly effectiveCapability: IMovementCapability | undefined;
+  readonly turnRules: ReturnType<typeof groundTurnRulesForUnit>;
+  readonly standingAccounting: {
+    readonly standingCost: number;
+    readonly startsAfterStanding: boolean;
+  };
+  readonly movementContext: IMovementCostContext;
+}): number {
+  const {
+    declared,
+    effectiveCapability,
+    fromFacing,
+    movementContext,
+    standingAccounting,
+    turnRules,
+  } = input;
+  return resolveDecompositionMpUsedForLateralShift({
+    from: declared.from,
+    to: declared.to,
+    fromFacing,
+    toFacing: declared.facing,
+    movementType: declared.movementType,
+    mpUsed: declared.mpUsed,
+    path: declared.path,
+    movementCapability: effectiveCapability,
+    turnRules,
+    startsAfterStanding: standingAccounting.startsAfterStanding,
+    movementContext,
+    reservedCost:
+      standingAccounting.standingCost +
+      (declared.conversionMpCost ?? 0) +
+      (declared.altitudeControlMpCost ?? 0),
   });
 }
 

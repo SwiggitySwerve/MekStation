@@ -8,34 +8,116 @@ import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 
 import {
   GameSide,
+  type IGameSession,
   type IGameState,
+  type IGameUnit,
   type IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 
 import { hexDistance } from './hexMath';
-import { calculateLOS } from './lineOfSight';
+import {
+  calculateOccupiedLOS,
+  resolveOccupiedLineOfSightContext,
+  type IOccupiedLineOfSightContext,
+} from './lineOfSight.occupied';
+import { combatStateWithRosterUnitTypes } from './unitRosterTypes';
 
 // IUnitGameState has no canonical sensor-range field today, so use the
 // fog-of-war spec baseline until a state field is introduced.
 const DEFAULT_SENSOR_RANGE = 10;
 
-const EMPTY_CLEAR_GRID: IHexGrid = {
-  config: { radius: 0 },
-  hexes: new Map(),
-};
-
-interface IVisibilitySideAssignment {
+export interface IVisibilitySideAssignment {
   readonly playerId: string;
   readonly side: string;
 }
 
-interface IVisibilityStateAugments {
+export interface IVisibilityStateAugments {
   readonly grid?: IHexGrid;
   readonly sideOwners?: Partial<Record<GameSide, string>> | null;
   readonly sideAssignments?: readonly IVisibilitySideAssignment[] | null;
+  readonly optionalRules?: readonly string[];
+  readonly rosterUnits?: readonly Pick<IGameUnit, 'id' | 'unitType'>[];
 }
 
-type VisibilityState = IGameState & IVisibilityStateAugments;
+export type VisibilityState = IGameState & IVisibilityStateAugments;
+
+export type VisibilitySessionSource = Pick<
+  IGameSession,
+  'currentState' | 'sideOwners' | 'config'
+> & {
+  readonly units?: IGameSession['units'];
+};
+
+export function optionalRulesEqual(
+  left: readonly string[] | undefined,
+  right: readonly string[] | undefined,
+): boolean {
+  if (left === right) return true;
+  if (left === undefined || right === undefined) return false;
+  return (
+    left.length === right.length &&
+    left.every((rule, index) => rule === right[index])
+  );
+}
+
+export function resolveVisibilityStateWithOptionalRules(
+  state: IGameState,
+  optionalRules: readonly string[] | undefined,
+): {
+  readonly visibilityState: IGameState;
+  readonly optionalRules?: readonly string[];
+} {
+  const stateOptionalRules = (state as VisibilityState).optionalRules;
+  if (stateOptionalRules !== undefined) {
+    return { visibilityState: state, optionalRules: stateOptionalRules };
+  }
+  if (optionalRules === undefined) {
+    return { visibilityState: state };
+  }
+  return {
+    visibilityState: buildVisibilityState(state, { optionalRules }),
+    optionalRules,
+  };
+}
+
+export function buildVisibilityState(
+  state: IGameState,
+  augments: IVisibilityStateAugments,
+): VisibilityState {
+  return {
+    ...state,
+    ...(augments.grid !== undefined ? { grid: augments.grid } : {}),
+    ...(augments.sideOwners !== undefined
+      ? { sideOwners: augments.sideOwners }
+      : {}),
+    ...(augments.sideAssignments !== undefined
+      ? { sideAssignments: augments.sideAssignments }
+      : {}),
+    ...(augments.optionalRules !== undefined
+      ? { optionalRules: augments.optionalRules }
+      : {}),
+    ...(augments.rosterUnits !== undefined
+      ? { rosterUnits: augments.rosterUnits }
+      : {}),
+  };
+}
+
+export function buildSessionVisibilityState(
+  session: VisibilitySessionSource,
+  grid?: IHexGrid | null,
+): VisibilityState {
+  const baseState = combatStateWithRosterUnitTypes(
+    session.currentState,
+    session.units,
+  );
+  return buildVisibilityState(baseState, {
+    sideOwners: session.sideOwners ?? null,
+    ...(grid ? { grid } : {}),
+    ...(session.config.optionalRules !== undefined
+      ? { optionalRules: session.config.optionalRules }
+      : {}),
+  });
+}
 
 type UnitWithSensorRange = IUnitGameState & {
   readonly sensorRange?: number;
@@ -50,6 +132,39 @@ type UnitWithSensorRange = IUnitGameState & {
     | 'vehicle-radar'
     | 'none';
 };
+
+function resolveVisibilityLineOfSightContext(
+  state: VisibilityState,
+): IOccupiedLineOfSightContext {
+  return resolveOccupiedLineOfSightContext({
+    grid: state.grid,
+    units: state.units,
+    rosterUnits: state.rosterUnits,
+    optionalRules: state.optionalRules,
+  });
+}
+
+/**
+ * Spotter-to-target LOS with both endpoint ids threaded, so neither unit's own
+ * grounded DropShip footprint blocks the line; every other ship still does.
+ * Pinned MegaMek 48fcb2f64: `TWGameManager.java:25882-25885` calls
+ * `LosEffects.calculateLOS(game, spotter, entity)`, which sets
+ * `ai.attackerId`/`ai.targetId` (`LosEffects.java:714-719`) and skips only
+ * those ids per hex (`LosEffects.java:1536-1541`).
+ */
+function observerHasLineOfSight(
+  observer: IUnitGameState,
+  target: IUnitGameState,
+  losContext: IOccupiedLineOfSightContext,
+): boolean {
+  return calculateOccupiedLOS(
+    losContext,
+    observer.position,
+    target.position,
+    observer.id,
+    target.id,
+  ).hasLOS;
+}
 
 /**
  * Return true when the player owns the target unit or any owned unit has
@@ -71,17 +186,25 @@ export function canPlayerSeeUnit(
     return true;
   }
 
-  const grid = visibilityState.grid ?? EMPTY_CLEAR_GRID;
+  let losContext: IOccupiedLineOfSightContext | undefined;
 
-  return getUnitsOwnedByPlayer(playerId, visibilityState).some((observer) => {
+  for (const observer of Object.values(visibilityState.units)) {
+    if (!isUnitOwnedByPlayer(playerId, observer, visibilityState)) {
+      continue;
+    }
     if (
       hexDistance(observer.position, target.position) > getSensorRange(observer)
     ) {
-      return false;
+      continue;
     }
 
-    return calculateLOS(observer.position, target.position, grid).hasLOS;
-  });
+    losContext ??= resolveVisibilityLineOfSightContext(visibilityState);
+    if (observerHasLineOfSight(observer, target, losContext)) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 /**
@@ -92,24 +215,46 @@ export function visibleUnitsForPlayer(
   playerId: string,
   state: IGameState,
 ): string[] {
-  const visibleIds = new Set<string>();
+  const visibilityState = state as VisibilityState;
+  const visibleIds: string[] = [];
+  const ownedUnits: IUnitGameState[] = [];
+  const enemies: Array<readonly [string, IUnitGameState]> = [];
 
-  for (const unitId of Object.keys(state.units)) {
-    if (canPlayerSeeUnit(playerId, unitId, state)) {
-      visibleIds.add(unitId);
+  for (const [unitId, unit] of Object.entries(visibilityState.units)) {
+    if (isUnitOwnedByPlayer(playerId, unit, visibilityState)) {
+      visibleIds.push(unitId);
+      ownedUnits.push(unit);
+    } else {
+      enemies.push([unitId, unit]);
     }
   }
 
-  return Array.from(visibleIds).sort((a, b) => a.localeCompare(b));
-}
+  if (ownedUnits.length > 0 && enemies.length > 0) {
+    const observers = ownedUnits.map((unit) => ({
+      unit,
+      sensorRange: getSensorRange(unit),
+    }));
+    let losContext: IOccupiedLineOfSightContext | undefined;
 
-function getUnitsOwnedByPlayer(
-  playerId: string,
-  state: VisibilityState,
-): readonly IUnitGameState[] {
-  return Object.values(state.units).filter((unit) =>
-    isUnitOwnedByPlayer(playerId, unit, state),
-  );
+    for (const [enemyId, enemy] of enemies) {
+      for (const observer of observers) {
+        if (
+          hexDistance(observer.unit.position, enemy.position) >
+          observer.sensorRange
+        ) {
+          continue;
+        }
+
+        losContext ??= resolveVisibilityLineOfSightContext(visibilityState);
+        if (observerHasLineOfSight(observer.unit, enemy, losContext)) {
+          visibleIds.push(enemyId);
+          break;
+        }
+      }
+    }
+  }
+
+  return visibleIds.sort((a, b) => a.localeCompare(b));
 }
 
 function isUnitOwnedByPlayer(

@@ -8,6 +8,8 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks } from 'node-mocks-http';
 
+import type { UnitFamily } from '@/types/unit/UnitIndex';
+
 import handler from '@/pages/api/units/import';
 import {
   BLK_ARMOR_CASES,
@@ -20,7 +22,21 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
+import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
+import {
+  isDefinitionForFamily,
+  type UnitDefinitionForFamily,
+} from '@/services/units/unitLoaderService/definitionTypes';
+import { loadUnitDefinition } from '@/services/units/unitLoaderService/loadUnitDefinition';
+import { mapProtoMechDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
+import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import { getUnitRepository } from '@/services/units/UnitRepository';
+import {
+  AerospaceLocation,
+  ProtoMechLocation,
+  VehicleLocation,
+} from '@/types/construction/UnitLocation';
+import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 
 import { parseImportResponse } from '../../helpers';
 
@@ -43,9 +59,29 @@ async function importCase(family: string, lines: readonly string[]) {
   if (!record) throw new Error('Expected saved record');
   const data = JSON.parse(record.data) as Record<string, unknown>;
   return {
+    id,
+    data,
     armor: { armor: data.armor, armorPerTrooper: data.armorPerTrooper },
     warnings: (body.data as { warnings?: string[] }).warnings ?? [],
   };
+}
+
+async function reopenSaved<F extends UnitFamily>(
+  family: F,
+  id: string,
+  data: unknown,
+): Promise<UnitDefinitionForFamily<F>> {
+  const loaded = await loadUnitDefinition(
+    { read: async () => data },
+    { source: 'custom', family, id },
+  );
+  if (!loaded.success) throw new Error(loaded.error);
+  if (!isDefinitionForFamily(family, loaded.definition)) {
+    throw new Error(
+      `Expected ${family} definition, got ${loaded.definition.unitType}`,
+    );
+  }
+  return loaded.definition;
 }
 
 function caseLines(family: string, name: string): readonly string[] {
@@ -111,39 +147,81 @@ it('imports infantry with negative armor, as MegaMek ignores the block', async (
   if (!id) throw new Error('Expected saved custom identity');
   const record = getUnitRepository().getById(id);
   if (!record) throw new Error('Expected saved record');
-  expect(JSON.parse(record.data)).toMatchObject({ armorPerTrooper: -12 });
+  const data = JSON.parse(record.data) as Record<string, unknown>;
+  expect(data.armorPerTrooper).toBeUndefined();
+  expect(data).toMatchObject({
+    family: 'infantry',
+    blkSource: {
+      document: { armor: [-12] },
+      handlerUnit: { armorPerTrooper: -12 },
+    },
+  });
+  const reopened = await reopenSaved('infantry', id, data);
+  expect(mapInfantryDefinition(reopened)).toMatchObject({
+    squadSize: 10,
+    numberOfSquads: 2,
+    primaryWeapon: 'Rifle (Bolt-Action)',
+  });
 });
 
 it('keeps the later tank locations in place after a non-numeric token', async () => {
-  const { armor, warnings } = await importCase(
+  const { id, data, armor, warnings } = await importCase(
     'tank',
     caseLines('tank', 'nonnum_mid'),
   );
   expect(armor.armor).toMatchObject({
-    byLocation: { Front: 0, Right: 13, Left: 14, Rear: 15, Turret: 0 },
+    byLocation: { FRONT: 0, RIGHT: 13, LEFT: 14, REAR: 15, TURRET: 0 },
   });
   expect(warnings).toContainEqual(
     expect.stringMatching(/^line \d+ "abc": armor is not an integer; /),
   );
+  const reopened = mapToVehicleState(await reopenSaved('vehicles', id, data));
+  expect(reopened.armorAllocation).toMatchObject({
+    [VehicleLocation.FRONT]: 0,
+    [VehicleLocation.RIGHT]: 13,
+    [VehicleLocation.LEFT]: 14,
+    [VehicleLocation.REAR]: 15,
+    [VehicleLocation.TURRET]: 0,
+  });
 });
 
 it('keeps the tank locations in place after a value with a trailing no-break space', async () => {
-  const { armor, warnings } = await importCase(
+  const { id, data, armor, warnings } = await importCase(
     'tank',
     caseLines('tank', 'nbsp_trail_mid'),
   );
   expect(armor.armor).toMatchObject({
-    byLocation: { Front: 0, Right: 13, Left: 14, Rear: 15, Turret: 0 },
+    byLocation: { FRONT: 0, RIGHT: 13, LEFT: 14, REAR: 15, TURRET: 0 },
   });
   expect(warnings).toContainEqual(
     expect.stringMatching(/^line \d+ "12\\u00a0": armor is not an integer; /),
   );
+  const reopened = mapToVehicleState(await reopenSaved('vehicles', id, data));
+  expect(reopened.armorAllocation).toMatchObject({
+    [VehicleLocation.FRONT]: 0,
+    [VehicleLocation.RIGHT]: 13,
+    [VehicleLocation.LEFT]: 14,
+    [VehicleLocation.REAR]: 15,
+    [VehicleLocation.TURRET]: 0,
+  });
 });
 
 it('reads a decimal fighter token as MegaMek does instead of refusing', async () => {
-  const { armor } = await importCase('asf', caseLines('asf', 'decimal_mid'));
+  const { id, data, armor } = await importCase(
+    'asf',
+    caseLines('asf', 'decimal_mid'),
+  );
   expect(armor.armor).toMatchObject({
-    byArc: { nose: 0, rightWing: 13, leftWing: 14, aft: 0 },
+    byArc: { NOSE: 0, RIGHT_WING: 13, LEFT_WING: 14, AFT: 0 },
+  });
+  const reopened = mapAerospaceDefinitionToState(
+    await reopenSaved('aerospace', id, data),
+  );
+  expect(reopened.armorAllocation).toMatchObject({
+    [AerospaceLocation.NOSE]: 0,
+    [AerospaceLocation.RIGHT_WING]: 13,
+    [AerospaceLocation.LEFT_WING]: 14,
+    [AerospaceLocation.AFT]: 0,
   });
 });
 
@@ -153,15 +231,29 @@ it('reads a prefixed battle armor token as zero', async () => {
 });
 
 it('loads a native ProtoMek with a non-numeric armor token', async () => {
-  const { armor } = await importCase('proto', caseLines('proto', 'nonnum_mid'));
+  const { id, data, armor } = await importCase(
+    'proto',
+    caseLines('proto', 'nonnum_mid'),
+  );
   expect(armor.armor).toMatchObject({
     byLocation: {
-      Head: 0,
-      Torso: 13,
-      'Right Arm': 14,
-      'Left Arm': 15,
-      Legs: 16,
-      'Main Gun': 0,
+      HEAD: 0,
+      TORSO: 13,
+      RIGHT_ARM: 14,
+      LEFT_ARM: 15,
+      LEGS: 16,
+      MAIN_GUN: 0,
     },
+  });
+  const reopened = mapProtoMechDefinitionToState(
+    await reopenSaved('protomechs', id, data),
+  );
+  expect(reopened.armorByLocation).toMatchObject({
+    [ProtoMechLocation.HEAD]: 0,
+    [ProtoMechLocation.TORSO]: 13,
+    [ProtoMechLocation.RIGHT_ARM]: 14,
+    [ProtoMechLocation.LEFT_ARM]: 15,
+    [ProtoMechLocation.LEGS]: 16,
+    [ProtoMechLocation.MAIN_GUN]: 0,
   });
 });

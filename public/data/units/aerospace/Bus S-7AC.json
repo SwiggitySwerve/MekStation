@@ -4,6 +4,9 @@
   "model": "S-7AC",
   "unitType": "Small Craft",
   "subType": "SmallCraft",
+  "componentTechBases": {
+    "armor": "INNER_SPHERE"
+  },
   "techBase": "CLAN",
   "rulesLevel": "STANDARD",
   "era": "SUCCESSION_WARS",

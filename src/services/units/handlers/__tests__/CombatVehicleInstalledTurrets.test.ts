@@ -181,18 +181,21 @@ describe('installed combat turret source facts', () => {
       },
     );
 
-    it('retains the incomplete combat total rejection after carrying source facts', () => {
+    it('charges the installed equipment when a zero turret allowance is supplied', () => {
       const unit = handler.parse(
         document({ rawTags: { omni: '', baseChassisTurretWeight: '0' } }),
       ).data!.unit;
       // Each handler receives its own discriminated unit from the matching factory.
       if (unit.unitType === UnitType.VEHICLE)
-        expect(() => new VehicleUnitHandler().calculateWeight(unit)).toThrow(
-          /incomplete|unavailable/i,
+        // Fusion 200, standard structure and controls, no points or mounts.
+        expect(new VehicleUnitHandler().calculateWeight(unit)).toBe(
+          13 + 5 + 2.5,
         );
       else
-        expect(() => new VTOLUnitHandler().calculateWeight(unit)).toThrow(
-          /incomplete|unavailable/i,
+        // MegaMek 48fcb2f64 TestTank.java:132-151,178-232. This hull
+        // pays for its engine, structure, controls and lift, with no mounts.
+        expect(new VTOLUnitHandler().calculateWeight(unit)).toBe(
+          3 + 2.5 + 1.5 + 2.5,
         );
     });
   });

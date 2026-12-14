@@ -3,7 +3,9 @@
 ## Purpose
 
 Defines Unit Validation Framework requirements for Validation Hierarchy, Unit Type Registry, Rule Inheritance, and Universal Validation Rules, preserving the source-of-truth scope introduced by archived change add-comprehensive-unit-validation-framework.
+
 ## Requirements
+
 ### Requirement: Validation Hierarchy
 
 The system SHALL implement a three-level validation hierarchy for unit validation.
@@ -33,8 +35,6 @@ The system SHALL implement a three-level validation hierarchy for unit validatio
 - **AND** within each level, resolved entries SHALL execute by priority (ascending)
 - **AND** an inheritance chain SHALL be treated as one resolved entry at the extended parent's level and priority
 
----
-
 ### Requirement: Unit Type Registry
 
 The system SHALL maintain a registry mapping unit types to their validation rule sets.
@@ -42,9 +42,7 @@ The system SHALL maintain a registry mapping unit types to their validation rule
 #### Scenario: Registry provides rules for unit type
 
 - **WHEN** requesting validation rules for UnitType.BATTLEMECH
-- **THEN** registry SHALL return universal rules
-- **AND** registry SHALL return Mech category rules
-- **AND** registry SHALL return BattleMech-specific rules
+- **THEN** registry SHALL return universal, Mech category and BattleMech-specific rules
 
 #### Scenario: Registry handles unknown unit types
 
@@ -57,8 +55,6 @@ The system SHALL maintain a registry mapping unit types to their validation rule
 - **WHEN** requesting rules for the same unit type multiple times
 - **THEN** registry SHOULD return cached result
 - **AND** cache SHALL invalidate when rules are registered/unregistered
-
----
 
 ### Requirement: Rule Inheritance
 
@@ -100,8 +96,6 @@ The system SHALL support rule inheritance with override and extend capabilities.
 - **AND** validation SHALL execute VAL-MECH-S, then VAL-MECH-P, then VAL-BM-C, then VAL-BM-U
 - **AND** the parent rule SHALL execute before its extension within the combined entry
 
----
-
 ### Requirement: Universal Validation Rules
 
 The system SHALL provide validation rules that apply to ALL unit types.
@@ -110,71 +104,61 @@ The system SHALL provide validation rules that apply to ALL unit types.
 
 - **WHEN** validating any unit
 - **THEN** unit SHALL have non-empty id
-- **AND** empty or whitespace-only id SHALL produce ERROR
-- **AND** error message SHALL be "Entity must have non-empty id"
+- **AND** empty or whitespace-only id SHALL produce ERROR "Entity must have non-empty id"
 
 #### Scenario: VAL-UNIV-002 Entity Name Required
 
 - **WHEN** validating any unit
 - **THEN** unit SHALL have non-empty name
-- **AND** empty or whitespace-only name SHALL produce ERROR
-- **AND** error message SHALL be "Entity must have non-empty name"
+- **AND** empty or whitespace-only name SHALL produce ERROR "Entity must have non-empty name"
 
 #### Scenario: VAL-UNIV-003 Valid Unit Type
 
 - **WHEN** validating any unit
 - **THEN** unit type SHALL be valid UnitType enum value
-- **AND** invalid unit type SHALL produce ERROR
-- **AND** error message SHALL be "Unit type must be valid UnitType enum value"
+- **AND** invalid unit type SHALL produce ERROR "Unit type must be valid UnitType enum value"
 
 #### Scenario: VAL-UNIV-004 Tech Base Required
 
 - **WHEN** validating any unit
 - **THEN** unit SHALL have tech base (INNER_SPHERE, CLAN, or MIXED)
-- **AND** missing tech base SHALL produce ERROR
-- **AND** error message SHALL be "Unit must have a valid tech base"
+- **AND** missing tech base SHALL produce ERROR "Unit must have a valid tech base"
 
 #### Scenario: VAL-UNIV-005 Rules Level Required
 
 - **WHEN** validating any unit
 - **THEN** unit SHALL have valid rules level
-- **AND** invalid rules level SHALL produce ERROR
-- **AND** error message SHALL be "Unit must have a valid rules level"
+- **AND** invalid rules level SHALL produce ERROR "Unit must have a valid rules level"
 
 #### Scenario: VAL-UNIV-006 Introduction Year Valid
 
 - **WHEN** validating any unit
 - **THEN** introduction year SHALL be within BattleTech timeline (2005-3250)
-- **AND** year outside range SHALL produce ERROR
-- **AND** error message SHALL be "Introduction year must be between 2005 and 3250"
+- **AND** year outside range SHALL produce ERROR "Introduction year must be between 2005 and 3250"
 
 #### Scenario: VAL-UNIV-007 Temporal Consistency
 
 - **WHEN** validating any unit with extinction year
 - **THEN** extinction year SHALL be after introduction year
-- **AND** temporal inconsistency SHALL produce ERROR
-- **AND** error message SHALL be "Extinction year must be after introduction year"
+- **AND** temporal inconsistency SHALL produce ERROR "Extinction year must be after introduction year"
 
 #### Scenario: VAL-UNIV-008 Weight Non-Negative
 
 - **WHEN** validating any unit
 - **THEN** weight SHALL be finite and non-negative
-- **AND** negative or non-finite weight SHALL produce ERROR
-- **AND** error message SHALL be "Unit weight must be a non-negative finite number"
+- **AND** negative or non-finite weight SHALL produce ERROR "Unit weight must be a non-negative finite number"
 
 #### Scenario: VAL-UNIV-009 Cost Non-Negative
 
 - **WHEN** validating any unit
 - **THEN** cost SHALL be finite and non-negative
-- **AND** negative or non-finite cost SHALL produce ERROR
-- **AND** error message SHALL be "Unit cost must be a non-negative finite number"
+- **AND** negative or non-finite cost SHALL produce ERROR "Unit cost must be a non-negative finite number"
 
 #### Scenario: VAL-UNIV-010 Battle Value Non-Negative
 
 - **WHEN** validating any unit
 - **THEN** battle value SHALL be finite and non-negative
-- **AND** negative or non-finite BV SHALL produce ERROR
-- **AND** error message SHALL be "Battle value must be a non-negative finite number"
+- **AND** negative or non-finite BV SHALL produce ERROR "Battle value must be a non-negative finite number"
 
 #### Scenario: VAL-UNIV-011 Era Availability
 
@@ -182,16 +166,14 @@ The system SHALL provide validation rules that apply to ALL unit types.
 - **WHEN** validating any unit
 - **THEN** unit introduction year SHALL be <= campaign year
 - **AND** unit extinction year (if present) SHALL be > campaign year
-- **AND** unavailable unit SHALL produce ERROR
-- **AND** error message SHALL be "{Unit} not available in year {campaignYear}"
+- **AND** unavailable unit SHALL produce ERROR "{Unit} not available in year {campaignYear}"
 
 #### Scenario: VAL-UNIV-012 Rules Level Compliance
 
 - **GIVEN** a rules level filter is specified in validation context
 - **WHEN** validating any unit
 - **THEN** unit rules level SHALL not exceed filter
-- **AND** non-compliant unit SHALL produce ERROR
-- **AND** error message SHALL be "Unit rules level {level} exceeds allowed level {filter}"
+- **AND** non-compliant unit SHALL produce ERROR "Unit rules level {level} exceeds allowed level {filter}"
 
 #### Scenario: VAL-UNIV-013 Armor Allocation Validation
 
@@ -205,15 +187,13 @@ The system SHALL provide validation rules that apply to ALL unit types.
 #### Scenario: VAL-UNIV-014 Weight Overflow
 
 - **WHEN** validating unit weight
-- **THEN** allocated weight exceeding max tonnage SHALL produce CRITICAL_ERROR
-- **AND** error message SHALL be "Unit exceeds maximum tonnage by {overage} tons"
+- **THEN** allocated weight exceeding max tonnage SHALL produce CRITICAL_ERROR "Unit exceeds maximum tonnage by {overage} tons"
 - **AND** validation SHALL be skipped if weight data unavailable
 
 #### Scenario: VAL-UNIV-015 Critical Slot Overflow
 
 - **WHEN** validating critical slot allocation
-- **THEN** any location exceeding slot capacity SHALL produce CRITICAL_ERROR
-- **AND** error message SHALL be "{Location} exceeds slot capacity by {overage}"
+- **THEN** any location exceeding slot capacity SHALL produce CRITICAL_ERROR "{Location} exceeds slot capacity by {overage}"
 - **AND** multiple overflowing locations SHALL produce separate errors
 
 #### Scenario: Unplaced equipment makes a unit not legal
@@ -226,8 +206,6 @@ The system SHALL provide validation rules that apply to ALL unit types.
 - **AND** assigning all required critical slots to a valid location SHALL clear the placement error
 - **AND** validation SHALL be skipped if slot data unavailable
 
----
-
 ### Requirement: Mech Category Validation Rules
 
 The system SHALL provide validation rules for Mech category units (BattleMech, OmniMech, IndustrialMech, ProtoMech).
@@ -236,44 +214,40 @@ The system SHALL provide validation rules for Mech category units (BattleMech, O
 
 - **WHEN** validating any Mech category unit
 - **THEN** unit SHALL have an engine configured
-- **AND** missing engine SHALL produce CRITICAL_ERROR
-- **AND** error message SHALL be "Engine required"
+- **AND** missing engine SHALL produce CRITICAL_ERROR "Engine required"
 
 #### Scenario: VAL-MECH-002 Gyro Required
 
 - **WHEN** validating BattleMech, OmniMech, or IndustrialMech
 - **THEN** unit SHALL have a gyro configured
-- **AND** missing gyro SHALL produce CRITICAL_ERROR
-- **AND** error message SHALL be "Gyro required"
+- **AND** missing gyro SHALL produce CRITICAL_ERROR "Gyro required"
 - **AND** rule SHALL NOT apply to ProtoMech
 
 #### Scenario: VAL-MECH-003 Cockpit Required
 
 - **WHEN** validating any Mech category unit
 - **THEN** unit SHALL have a cockpit configured
-- **AND** missing cockpit SHALL produce CRITICAL_ERROR
-- **AND** error message SHALL be "Cockpit required"
+- **AND** missing cockpit SHALL produce CRITICAL_ERROR "Cockpit required"
 
 #### Scenario: VAL-MECH-004 Internal Structure Required
 
 - **WHEN** validating any Mech category unit
 - **THEN** unit SHALL have internal structure type selected
-- **AND** missing structure SHALL produce CRITICAL_ERROR
-- **AND** error message SHALL be "Internal structure required"
+- **AND** missing structure SHALL produce CRITICAL_ERROR "Internal structure required"
 
 #### Scenario: VAL-MECH-005 Minimum Heat Sinks
 
 - **WHEN** validating BattleMech or OmniMech
 - **THEN** unit SHALL have at least 10 heat sinks
-- **AND** insufficient heat sinks SHALL produce CRITICAL_ERROR
-- **AND** error message SHALL be "Unit must have at least 10 heat sinks (current: {count})"
+- **AND** insufficient heat sinks SHALL produce CRITICAL_ERROR "Unit must have at least 10 heat sinks (current: {count})"
 - **AND** rule SHALL NOT apply to IndustrialMech or ProtoMech
 
 #### Scenario: VAL-MECH-006 Exact Weight Match
 
-- **WHEN** validating any Mech category unit
-- **THEN** total component weight SHALL equal declared tonnage
-- **AND** weight mismatch SHALL produce CRITICAL_ERROR
+- **WHEN** validating a Mech category unit
+- **THEN** an overweight design SHALL produce CRITICAL_ERROR
+- **AND** a BattleMech with unused tonnage SHALL follow the [weight budget warning](../construction-rules-core/spec.md#requirement-weight-budget)
+- **AND** other Mech category units retain the exact weight check and CRITICAL_ERROR for a mismatch
 - **AND** overweight message SHALL be "Design is overweight by {diff} tons"
 - **AND** underweight message SHALL be "Design is underweight by {diff} tons"
 
@@ -282,10 +256,7 @@ The system SHALL provide validation rules for Mech category units (BattleMech, O
 - **WHEN** validating any Mech category unit
 - **THEN** per-location slot usage SHALL not exceed limits
 - **AND** total slot usage SHALL not exceed maximum
-- **AND** slot overflow SHALL produce ERROR
-- **AND** error message SHALL be "Insufficient slots in {location}"
-
----
+- **AND** slot overflow SHALL produce ERROR "Insufficient slots in {location}"
 
 ### Requirement: Vehicle Category Validation Rules
 
@@ -295,40 +266,32 @@ The system SHALL provide validation rules for Vehicle category units (Vehicle, V
 
 - **WHEN** validating any Vehicle category unit
 - **THEN** unit SHALL have an engine configured
-- **AND** missing engine SHALL produce CRITICAL_ERROR
-- **AND** error message SHALL be "Engine required"
+- **AND** missing engine SHALL produce CRITICAL_ERROR "Engine required"
 
 #### Scenario: VAL-VEH-002 Motive System Required
 
 - **WHEN** validating any Vehicle category unit
 - **THEN** unit SHALL have a motive system type (Wheeled, Tracked, Hover, WiGE, Naval, VTOL)
-- **AND** missing motive system SHALL produce CRITICAL_ERROR
-- **AND** error message SHALL be "Motive system type required"
+- **AND** missing motive system SHALL produce CRITICAL_ERROR "Motive system type required"
 
 #### Scenario: VAL-VEH-003 Turret Capacity Limits
 
 - **WHEN** validating a Vehicle with turret
 - **THEN** turret equipment weight SHALL not exceed turret capacity
-- **AND** turret overflow SHALL produce ERROR
-- **AND** error message SHALL be "Turret capacity exceeded by {diff} tons"
+- **AND** turret overflow SHALL produce ERROR "Turret capacity exceeded by {diff} tons"
 
 #### Scenario: VAL-VEH-004 VTOL Rotor Required
 
 - **WHEN** validating a VTOL unit
 - **THEN** unit SHALL have a rotor system
-- **AND** missing rotor SHALL produce CRITICAL_ERROR
-- **AND** error message SHALL be "VTOL requires rotor system"
+- **AND** missing rotor SHALL produce CRITICAL_ERROR "VTOL requires rotor system"
 
 #### Scenario: VAL-VEH-005 Vehicle Tonnage Range
 
 - **WHEN** validating any Vehicle category unit
 - **THEN** tonnage SHALL be within valid range for vehicle type
-- **AND** Vehicle: 1-100 tons
-- **AND** VTOL: 1-30 tons
-- **AND** SupportVehicle: 1-300 tons
+- **AND** ranges SHALL be Vehicle 1-100 t, VTOL 1-30 t, SupportVehicle 1-300 t
 - **AND** invalid tonnage SHALL produce CRITICAL_ERROR
-
----
 
 ### Requirement: Aerospace Category Validation Rules
 
@@ -338,31 +301,25 @@ The system SHALL provide validation rules for Aerospace category units.
 
 - **WHEN** validating any Aerospace category unit
 - **THEN** unit SHALL have an engine configured
-- **AND** missing engine SHALL produce CRITICAL_ERROR
-- **AND** error message SHALL be "Engine required"
+- **AND** missing engine SHALL produce CRITICAL_ERROR "Engine required"
 
 #### Scenario: VAL-AERO-002 Thrust Rating Valid
 
 - **WHEN** validating Aerospace or ConventionalFighter
-- **THEN** thrust rating SHALL be positive integer
-- **AND** invalid thrust SHALL produce CRITICAL_ERROR
-- **AND** error message SHALL be "Thrust rating must be positive integer"
+- **THEN** thrust rating SHALL be present and a positive integer
+- **AND** invalid thrust SHALL produce CRITICAL_ERROR "Thrust rating must be positive integer"
 
 #### Scenario: VAL-AERO-003 Structural Integrity Required
 
 - **WHEN** validating any Aerospace category unit
 - **THEN** structural integrity value SHALL be positive
-- **AND** zero or negative SI SHALL produce ERROR
-- **AND** error message SHALL be "Structural integrity must be positive"
+- **AND** missing, zero or negative SI SHALL produce ERROR "Structural integrity must be positive"
 
 #### Scenario: VAL-AERO-004 Fuel Capacity Valid
 
 - **WHEN** validating any Aerospace category unit
-- **THEN** fuel capacity SHALL be non-negative
-- **AND** negative fuel SHALL produce ERROR
-- **AND** error message SHALL be "Fuel capacity must be non-negative"
-
----
+- **THEN** fuel capacity, if present, SHALL be non-negative
+- **AND** negative fuel SHALL produce ERROR "Fuel capacity must be non-negative"
 
 ### Requirement: Personnel Category Validation Rules
 
@@ -372,24 +329,19 @@ The system SHALL provide validation rules for Personnel category units (Infantry
 
 - **WHEN** validating any Personnel category unit
 - **THEN** squad/platoon size SHALL be positive integer
-- **AND** invalid size SHALL produce ERROR
-- **AND** error message SHALL be "Squad/platoon size must be positive integer"
+- **AND** invalid size SHALL produce ERROR "Squad/platoon size must be positive integer"
 
 #### Scenario: VAL-PERS-002 Battle Armor Weight Range
 
 - **WHEN** validating BattleArmor unit
 - **THEN** per-trooper weight SHALL be 0.4-2.0 tons
-- **AND** invalid weight SHALL produce CRITICAL_ERROR
-- **AND** error message SHALL be "Battle armor weight must be 0.4-2.0 tons per trooper"
+- **AND** invalid weight SHALL produce CRITICAL_ERROR "Battle armor weight must be 0.4-2.0 tons per trooper"
 
 #### Scenario: VAL-PERS-003 Infantry Primary Weapon Required
 
 - **WHEN** validating Infantry unit
 - **THEN** unit SHOULD have primary weapon type defined
-- **AND** missing weapon SHALL produce WARNING
-- **AND** error message SHALL be "Infantry unit has no primary weapon defined"
-
----
+- **AND** missing weapon SHALL produce WARNING "Infantry unit has no primary weapon defined"
 
 ### Requirement: Validation Context
 
@@ -422,8 +374,6 @@ The system SHALL accept validation context to customize rule execution.
 - **THEN** validation SHALL stop after 5 errors
 - **AND** result SHALL indicate truncation
 
----
-
 ### Requirement: Validation Result Format
 
 The system SHALL return structured validation results.
@@ -431,19 +381,12 @@ The system SHALL return structured validation results.
 #### Scenario: Result structure
 
 - **WHEN** validation completes
-- **THEN** result SHALL include isValid boolean
-- **AND** result SHALL include array of errors
-- **AND** result SHALL include array of warnings
-- **AND** result SHALL include execution metadata
+- **THEN** result SHALL include `isValid`, an errors array, a warnings array and execution metadata
 
 #### Scenario: Error structure
 
 - **WHEN** a validation error occurs
-- **THEN** error SHALL include ruleId
-- **AND** error SHALL include severity (CRITICAL_ERROR, ERROR, WARNING, INFO)
-- **AND** error SHALL include message
-- **AND** error SHALL include optional field reference
-- **AND** error SHALL include optional details object
+- **THEN** error SHALL include `ruleId`, severity (CRITICAL_ERROR, ERROR, WARNING, INFO), message, and optional field reference and details object
 
 #### Scenario: Aggregated results
 
@@ -451,8 +394,6 @@ The system SHALL return structured validation results.
 - **THEN** errors SHALL be aggregated by severity
 - **AND** critical errors SHALL prevent unit save
 - **AND** warnings SHALL allow unit save with notice
-
----
 
 ### Requirement: Unit Category Mapping
 
@@ -478,8 +419,6 @@ The system SHALL map unit types to categories.
 - **WHEN** determining category for Infantry or BattleArmor
 - **THEN** system SHALL return PERSONNEL category
 
----
-
 ### Requirement: UI Integration
 
 The system SHALL provide React hooks for integrating validation into the customizer UI.
@@ -487,11 +426,7 @@ The system SHALL provide React hooks for integrating validation into the customi
 #### Scenario: useUnitValidation hook provides validation state
 
 - **WHEN** the useUnitValidation hook is called within a UnitStoreProvider
-- **THEN** hook SHALL return validation status ('valid', 'warning', 'error', 'info')
-- **AND** hook SHALL return errorCount (number of errors)
-- **AND** hook SHALL return warningCount (number of warnings)
-- **AND** hook SHALL return isValid boolean
-- **AND** hook SHALL return hasCriticalErrors boolean
+- **THEN** hook SHALL return status ('valid', 'warning', 'error', 'info'), `errorCount`, `warningCount`, `isValid` and `hasCriticalErrors`
 
 #### Scenario: Hook reads from Zustand store
 

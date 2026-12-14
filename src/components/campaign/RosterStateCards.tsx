@@ -22,6 +22,7 @@ import type {
   IUnitMaxState,
 } from '@/types/campaign/UnitCombatState';
 
+import { PILOT_STATUS_LABEL } from '@/components/campaign/campaignStatusLabels';
 import { Badge } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { selectUnitReadiness } from '@/lib/campaign/readiness/selectUnitReadiness';
@@ -63,15 +64,30 @@ export function getPilotStatusStyles(status: CampaignPilotStatus): {
 } {
   switch (status) {
     case CampaignPilotStatus.Active:
-      return { badge: 'success', label: 'Active' };
+      return {
+        badge: 'success',
+        label: PILOT_STATUS_LABEL[CampaignPilotStatus.Active],
+      };
     case CampaignPilotStatus.Wounded:
-      return { badge: 'warning', label: 'Wounded' };
+      return {
+        badge: 'warning',
+        label: PILOT_STATUS_LABEL[CampaignPilotStatus.Wounded],
+      };
     case CampaignPilotStatus.Critical:
-      return { badge: 'red', label: 'Critical' };
+      return {
+        badge: 'red',
+        label: PILOT_STATUS_LABEL[CampaignPilotStatus.Critical],
+      };
     case CampaignPilotStatus.MIA:
-      return { badge: 'info', label: 'MIA' };
+      return {
+        badge: 'info',
+        label: PILOT_STATUS_LABEL[CampaignPilotStatus.MIA],
+      };
     case CampaignPilotStatus.KIA:
-      return { badge: 'red', label: 'KIA' };
+      return {
+        badge: 'red',
+        label: PILOT_STATUS_LABEL[CampaignPilotStatus.KIA],
+      };
     default:
       return { badge: 'muted', label: status };
   }
@@ -256,6 +272,10 @@ export function RosterUnitCard({
   const statusStyles = getReadinessStyles(unit);
   const isDestroyed = unit.readiness === 'Destroyed';
   const damageBar = useDamageBarData(unit.unitId);
+  const missingRevision =
+    unit.unitSource === 'custom' &&
+    unit.sourceVersion !== undefined &&
+    !campaign?.unitMaxStates?.[unit.unitId];
 
   return (
     <div
@@ -305,14 +325,16 @@ export function RosterUnitCard({
             substitute or a 0% placeholder would both read as "undamaged",
             which is the exact failure the destroyed-count heuristic had.
           */}
-          {damageBar.maximaUnavailable && (
+          {(damageBar.maximaUnavailable || missingRevision) && (
             <div className="flex items-center gap-2">
               <span className="text-text-theme-muted w-16 text-xs">Damage</span>
               <span
                 className="text-text-theme-muted text-xs italic"
                 data-testid="roster-unit-damage-unavailable"
               >
-                Maxima unavailable
+                {missingRevision
+                  ? `Repair limits unavailable for version ${unit.sourceVersion}`
+                  : 'Maxima unavailable'}
               </span>
             </div>
           )}

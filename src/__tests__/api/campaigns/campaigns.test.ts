@@ -6,7 +6,7 @@
  * no mocked store. Covers every success and error path including the
  * stale-write `409`.
  *
- * @spec openspec/changes/add-campaign-persistence/specs/campaign-persistence/spec.md
+ * @spec openspec/specs/campaign-persistence/spec.md
  *   - Requirement: Server-Side Campaign Persistence Contract
  *   - Requirement: Stale-Write Conflict Detection
  *   - Requirement: Campaign List Summaries
@@ -402,7 +402,16 @@ describe('Campaign persistence API', () => {
     // local envelope reference — the server record is the only source.
     const { res } = await callId('GET', 'survivor');
     const reloaded = res._getJSONData() as SerializedCampaign;
-    expect(reloaded.body).toEqual(envelope.body);
+    // A new campaign also gains its server-owned battle rules.
+    expect(reloaded.body).toEqual({
+      ...envelope.body,
+      houseRules: {
+        baseId: 'mekstation',
+        baseVersion: 1,
+        revision: 1,
+        overrides: {},
+      },
+    });
   });
 
   // ---------------------------------------------------------------------------

@@ -16,7 +16,6 @@ import {
   type IQuickGameScenarioConfig,
   QuickGameStep,
   QUICK_GAME_FORCE_READINESS_ERROR,
-  createQuickGameUnit,
   hasReadyQuickGameForces,
 } from '@/types/quickgame';
 import {
@@ -28,6 +27,10 @@ import { Era } from '@/types/temporal/Era';
 
 import type { QuickGameStore } from './useQuickGameStore.types';
 
+import {
+  computeQuickGameForceTotals,
+  createQuickGameUnitRecord,
+} from './quickGameBV';
 import {
   adaptUnits,
   completeQuickGame,
@@ -172,7 +175,7 @@ export function createScenarioActions(
           });
 
           const opponentUnits = scenario.opFor.units.map((unit) =>
-            createQuickGameUnit({
+            createQuickGameUnitRecord({
               sourceUnitId: unit.sourceUnitId,
               name: unit.designation,
               chassis: unit.chassis,
@@ -187,11 +190,12 @@ export function createScenarioActions(
             }),
           );
 
+          const opponentTotals = computeQuickGameForceTotals(opponentUnits);
           const opponentForce: IQuickGameForce = {
             name: `${faction} Force`,
             units: opponentUnits,
-            totalBV: scenario.opFor.totalBV,
-            totalTonnage: opponentUnits.reduce((sum, u) => sum + u.tonnage, 0),
+            totalBV: opponentTotals.totalBV,
+            totalTonnage: opponentTotals.totalTonnage,
           };
 
           const generatedGame = { ...game, scenario, opponentForce };

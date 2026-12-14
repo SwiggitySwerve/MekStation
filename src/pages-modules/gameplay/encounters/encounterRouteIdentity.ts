@@ -1,3 +1,4 @@
+/** @spec openspec/specs/encounter-system/spec.md */
 import type { NextRouter } from 'next/router';
 
 type RouteValue = string | string[] | undefined;
@@ -16,18 +17,73 @@ export interface EncounterRouteIdentity {
 
 export type EncounterForceSelectionSide = 'player' | 'opponent';
 
-type EncounterRouteLinkage = Pick<
-  EncounterRouteIdentity,
-  'campaignId' | 'missionId'
->;
+/**
+ * The campaign and mission an encounter route carries. Links between the
+ * encounter pages pass on exactly these values; a blank or placeholder
+ * value carries nothing.
+ */
+export interface EncounterRouteLinkage {
+  readonly campaignId?: RouteValue | null;
+  readonly missionId?: RouteValue | null;
+}
+
+type EncounterSubpage = 'pre-battle' | 'sim' | 'select-force';
+
+export interface EncounterBreadcrumb {
+  readonly label: string;
+  readonly href?: string;
+}
+
+/**
+ * Breadcrumbs ending at the encounter, or, given a child page, at that
+ * page with the encounter linking back through `encounterHref`.
+ */
+export function buildEncounterBreadcrumbs(
+  encounterName: string,
+  childPage?: { readonly label: string; readonly encounterHref: string },
+): EncounterBreadcrumb[] {
+  const trail: EncounterBreadcrumb[] = [
+    { label: 'Home', href: '/' },
+    { label: 'Gameplay', href: '/gameplay' },
+    { label: 'Encounters', href: '/gameplay/encounters' },
+  ];
+  if (!childPage) {
+    return [...trail, { label: encounterName }];
+  }
+  return [
+    ...trail,
+    { label: encounterName, href: childPage.encounterHref },
+    { label: childPage.label },
+  ];
+}
 
 export function buildEncounterDetailHref(
   encounterId: string,
   linkage: EncounterRouteLinkage,
 ): string {
-  return appendEncounterLinkage(
-    `/gameplay/encounters/${encodeURIComponent(encounterId)}`,
-    linkage,
+  return buildEncounterHref(encounterId, null, encounterLinkageParams(linkage));
+}
+
+export function buildEncounterPreBattleHref(
+  encounterId: string,
+  linkage: EncounterRouteLinkage,
+): string {
+  return buildEncounterHref(
+    encounterId,
+    'pre-battle',
+    encounterLinkageParams(linkage),
+  );
+}
+
+/** The full Quick Sim page for the same route campaign and mission. */
+export function buildEncounterQuickSimHref(
+  encounterId: string,
+  linkage: EncounterRouteLinkage,
+): string {
+  return buildEncounterHref(
+    encounterId,
+    'sim',
+    encounterLinkageParams(linkage),
   );
 }
 
@@ -38,9 +94,7 @@ export function buildEncounterForceSelectionHref(
 ): string {
   const params = encounterLinkageParams(linkage);
   params.set('type', side);
-  return `/gameplay/encounters/${encodeURIComponent(
-    encounterId,
-  )}/select-force?${params.toString()}`;
+  return buildEncounterHref(encounterId, 'select-force', params);
 }
 
 export function encounterRouteIdentityFromRouter(
@@ -75,7 +129,7 @@ export function encounterForceSelectionSideFromRouter(
   return candidate === 'player' || candidate === 'opponent' ? candidate : null;
 }
 
-function routeValue(value: RouteValue): string | null {
+function routeValue(value: RouteValue | null): string | null {
   const candidate = Array.isArray(value) ? (value[0] ?? null) : (value ?? null);
   const normalized = candidate?.trim() ?? '';
   return normalized.length > 0 && !/^\[[^\]]+\]$/.test(normalized)
@@ -102,11 +156,15 @@ function searchValue(pathOrSearch: string, key: string): string | null {
   return routeValue(new URLSearchParams(search).get(key) ?? undefined);
 }
 
-function appendEncounterLinkage(
-  path: string,
-  linkage: EncounterRouteLinkage,
+function buildEncounterHref(
+  encounterId: string,
+  subpage: EncounterSubpage | null,
+  params: URLSearchParams,
 ): string {
-  const suffix = encounterLinkageParams(linkage).toString();
+  const path = `/gameplay/encounters/${encodeURIComponent(encounterId)}${
+    subpage ? `/${subpage}` : ''
+  }`;
+  const suffix = params.toString();
   return suffix ? `${path}?${suffix}` : path;
 }
 
@@ -114,11 +172,13 @@ function encounterLinkageParams(
   linkage: EncounterRouteLinkage,
 ): URLSearchParams {
   const params = new URLSearchParams();
-  if (linkage.campaignId) {
-    params.set('campaignId', linkage.campaignId);
+  const campaignId = routeValue(linkage.campaignId);
+  const missionId = routeValue(linkage.missionId);
+  if (campaignId) {
+    params.set('campaignId', campaignId);
   }
-  if (linkage.missionId) {
-    params.set('missionId', linkage.missionId);
+  if (missionId) {
+    params.set('missionId', missionId);
   }
   return params;
 }

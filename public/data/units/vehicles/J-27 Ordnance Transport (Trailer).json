@@ -3,6 +3,7 @@
   "chassis": "J-27 Ordnance Transport",
   "model": "(Trailer)",
   "unitType": "Vehicle",
+  "hasNoControlSystems": true,
   "techBase": "INNER_SPHERE",
   "rulesLevel": "INTRODUCTORY",
   "era": "STAR_LEAGUE",

@@ -4,6 +4,7 @@
   "model": "D",
   "unitType": "Conventional Fighter",
   "subType": "ConventionalFighter",
+  "vstol": true,
   "techBase": "INNER_SPHERE",
   "rulesLevel": "STANDARD",
   "era": "CLAN_INVASION",

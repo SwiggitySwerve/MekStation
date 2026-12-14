@@ -1,3 +1,4 @@
+/** @spec openspec/specs/unit-services/spec.md */
 import { render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 
@@ -28,8 +29,8 @@ describe('HomePage onboarding entry', () => {
   beforeEach(() => {
     (globalThis as unknown as { fetch: jest.Mock }).fetch = jest.fn(
       async (url: string) => {
-        if (url === '/api/catalog') {
-          return { json: async () => ({ count: 3025 }) };
+        if (url === '/api/catalog?countOnly=true') {
+          return { json: async () => ({ success: true, count: 3025 }) };
         }
         if (url === '/api/equipment/catalog') {
           return { json: async () => ({ count: 812 }) };
@@ -59,5 +60,19 @@ describe('HomePage onboarding entry', () => {
     await waitFor(() => {
       expect(screen.getByText('3,025')).toBeInTheDocument();
     });
+  });
+
+  it('requests minimal countOnly catalog stats instead of the full catalog payload', async () => {
+    render(<HomePage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('3,025')).toBeInTheDocument();
+      expect(screen.getByText('812')).toBeInTheDocument();
+    });
+
+    const fetchMock = (globalThis as unknown as { fetch: jest.Mock }).fetch;
+    const requestedUrls = fetchMock.mock.calls.map(([url]) => url);
+    expect(requestedUrls).toContain('/api/catalog?countOnly=true');
+    expect(requestedUrls).not.toContain('/api/catalog');
   });
 });

@@ -1,8 +1,12 @@
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
+import { formulaEvaluator } from '@/services/equipment/FormulaEvaluator';
+import { VARIABLE_EQUIPMENT_FORMULAS } from '@/services/equipment/variableEquipmentFormulas';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory as C } from '@/types/equipment/EquipmentCategory';
+import { ceilDivide } from '@/types/equipment/VariableEquipment';
 import {
+  calculateTargetingComputerCost,
   calculateTargetingComputerSlots,
   calculateTargetingComputerWeight,
 } from '@/utils/equipment/targetingComputerUtils';
@@ -10,6 +14,7 @@ import {
 import {
   countsTowardTargetingComputer,
   targetingComputerBasis,
+  targetingComputerTonnage,
 } from '../targetingComputerMass';
 
 function mount(
@@ -94,5 +99,63 @@ describe('targeting computer mass', () => {
       expect(calculateTargetingComputerWeight(tons, base)).toBe(weight);
       expect(calculateTargetingComputerSlots(tons, base)).toBe(weight);
     }
+  });
+
+  // MegaMek 48fcb2f64: MiscType.java:614-616,12539-12544; RoundWeight.java:59-60,119-121,186-188.
+  it('truncates sub-gram binary64 weapon-sum noise before whole-ton ceiling while preserving real excess', () => {
+    let clanSum = 0;
+    for (let i = 0; i < 25; i++) clanSum += 0.2; // 5.000000000000002
+    let isSum = 0;
+    for (let i = 0; i < 20; i++) isSum += 0.2; // 4.000000000000001
+
+    expect(
+      formulaEvaluator.evaluate(
+        VARIABLE_EQUIPMENT_FORMULAS['targeting-computer-clan'].weight,
+        { directFireWeaponTonnage: clanSum },
+      ),
+    ).toBe(1);
+    expect(
+      formulaEvaluator.evaluate(
+        VARIABLE_EQUIPMENT_FORMULAS['targeting-computer-is'].weight,
+        { directFireWeaponTonnage: isSum },
+      ),
+    ).toBe(1);
+
+    expect(calculateTargetingComputerWeight(clanSum, TechBase.CLAN)).toBe(1);
+    expect(calculateTargetingComputerSlots(clanSum, TechBase.CLAN)).toBe(1);
+    expect(calculateTargetingComputerCost(clanSum, TechBase.CLAN)).toBe(10000);
+
+    expect(calculateTargetingComputerWeight(isSum, TechBase.INNER_SPHERE)).toBe(
+      1,
+    );
+    expect(calculateTargetingComputerSlots(isSum, TechBase.INNER_SPHERE)).toBe(
+      1,
+    );
+    expect(calculateTargetingComputerCost(isSum, TechBase.INNER_SPHERE)).toBe(
+      10000,
+    );
+
+    // Real positive excess (>= 1 gram in quotient) and genuine steps still step up
+    expect(calculateTargetingComputerWeight(5.000005, TechBase.CLAN)).toBe(2);
+    expect(calculateTargetingComputerWeight(5.005, TechBase.CLAN)).toBe(2);
+    expect(
+      calculateTargetingComputerWeight(4.000004, TechBase.INNER_SPHERE),
+    ).toBe(2);
+    expect(calculateTargetingComputerWeight(4.005, TechBase.INNER_SPHERE)).toBe(
+      2,
+    );
+
+    // Non-mass generic CEIL_DIVIDE without opt-in keeps exact raw Math.ceil behavior
+    expect(
+      formulaEvaluator.evaluate(ceilDivide('count', 5), { count: clanSum }),
+    ).toBe(2);
+
+    // Shared pure owner agrees across exact, noisy, positive-excess, and zero inputs
+    expect(targetingComputerTonnage(clanSum, true)).toBe(1);
+    expect(targetingComputerTonnage(isSum, false)).toBe(1);
+    expect(targetingComputerTonnage(5.000005, true)).toBe(2);
+    expect(targetingComputerTonnage(4.000004, false)).toBe(2);
+    expect(targetingComputerTonnage(0, true)).toBe(0);
+    expect(targetingComputerTonnage(-1, false)).toBe(0);
   });
 });

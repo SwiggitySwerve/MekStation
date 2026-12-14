@@ -8,6 +8,21 @@ import type {
 
 import { MovementType } from '@/types/gameplay';
 
+/**
+ * Explicit typed unit/chassis facts for single-step forward lateral shift
+ * legality (`MovePath.java:271-292`, `SideStepStep.java:47-58`). Omitted when
+ * a caller has no unit-level facts so legacy callers never fabricate state.
+ */
+export interface ILateralShiftUnitContext {
+  readonly unitType?: string;
+  readonly combatStateKind?: 'vehicle' | 'proto' | 'squad' | 'platoon' | 'aero';
+  readonly isQuad?: boolean;
+  readonly isTripod?: boolean;
+  readonly hasBadTripodLeg?: boolean;
+  readonly isQuadVeeVehicleMode?: boolean;
+  readonly isQuadVeeConverting?: boolean;
+}
+
 export interface IMovementCostContext {
   readonly declaredMovementType?: MovementType;
   readonly isFirstStep?: boolean;
@@ -18,28 +33,32 @@ export interface IMovementCostContext {
   readonly pilotAbilities?: readonly string[] | undefined;
   readonly unitHeight?: number;
   readonly waterCapability?: IMovementWaterCapability;
+  readonly lateralShiftUnit?: ILateralShiftUnitContext;
 }
+
+export type MovementStepContextDefaults = Pick<
+  IMovementCostContext,
+  | 'environmentalConditions'
+  | 'isFirstStep'
+  | 'lateralShiftUnit'
+  | 'optionalRules'
+  | 'pilotAbilities'
+>;
 
 export function movementCostContextForCapability(
   movementType: MovementType,
   capability: IMovementCapability,
-  stepContext: Pick<
-    IMovementCostContext,
-    | 'environmentalConditions'
-    | 'isFirstStep'
-    | 'optionalRules'
-    | 'pilotAbilities'
-  > = {},
+  stepContext: MovementStepContextDefaults = {},
 ): IMovementCostContext {
   return {
     declaredMovementType: movementType,
     ...(stepContext.isFirstStep !== undefined
       ? { isFirstStep: stepContext.isFirstStep }
       : {}),
-    ...(capability.movementTerrainProfile
+    ...(capability.movementTerrainProfile !== undefined
       ? { movementTerrainProfile: capability.movementTerrainProfile }
       : {}),
-    ...(capability.pavementRoadBonusProfile
+    ...(capability.pavementRoadBonusProfile !== undefined
       ? { pavementRoadBonusProfile: capability.pavementRoadBonusProfile }
       : {}),
     ...(stepContext.environmentalConditions !== undefined
@@ -51,6 +70,9 @@ export function movementCostContextForCapability(
     ...(stepContext.pilotAbilities !== undefined
       ? { pilotAbilities: stepContext.pilotAbilities }
       : {}),
+    ...(stepContext.lateralShiftUnit !== undefined
+      ? { lateralShiftUnit: stepContext.lateralShiftUnit }
+      : {}),
     ...(capability.unitHeight !== undefined
       ? { unitHeight: capability.unitHeight }
       : {}),
@@ -58,10 +80,76 @@ export function movementCostContextForCapability(
   };
 }
 
+/**
+ * Single owner for capability + caller movement cost-context overlay.
+ * Reuses `movementCostContextForCapability` for capability defaults and
+ * fallback step context, then applies explicitly defined overrides from
+ * `movementContext` (preserving meaningful falsy values such as `false`, `0`,
+ * empty arrays, and empty objects while ignoring explicit `undefined` keys).
+ */
+export function resolveMovementCostContextForCapability(
+  movementType: MovementType,
+  capability: IMovementCapability,
+  movementContext?: IMovementCostContext,
+  fallbackStepContext?: MovementStepContextDefaults,
+): IMovementCostContext {
+  const base = movementCostContextForCapability(movementType, capability, {
+    environmentalConditions:
+      movementContext?.environmentalConditions ??
+      fallbackStepContext?.environmentalConditions,
+    isFirstStep:
+      movementContext?.isFirstStep ?? fallbackStepContext?.isFirstStep,
+    optionalRules:
+      movementContext?.optionalRules ?? fallbackStepContext?.optionalRules,
+    pilotAbilities:
+      movementContext?.pilotAbilities ?? fallbackStepContext?.pilotAbilities,
+    lateralShiftUnit:
+      movementContext?.lateralShiftUnit ??
+      fallbackStepContext?.lateralShiftUnit,
+  });
+  if (!movementContext) {
+    return base;
+  }
+  return {
+    ...base,
+    ...(movementContext.declaredMovementType !== undefined
+      ? { declaredMovementType: movementContext.declaredMovementType }
+      : {}),
+    ...(movementContext.movementTerrainProfile !== undefined
+      ? { movementTerrainProfile: movementContext.movementTerrainProfile }
+      : {}),
+    ...(movementContext.pavementRoadBonusProfile !== undefined
+      ? {
+          pavementRoadBonusProfile: movementContext.pavementRoadBonusProfile,
+        }
+      : {}),
+    ...(movementContext.unitHeight !== undefined
+      ? { unitHeight: movementContext.unitHeight }
+      : {}),
+    ...(movementContext.waterCapability !== undefined
+      ? { waterCapability: movementContext.waterCapability }
+      : {}),
+  };
+}
+
+/**
+ * Effective first-step flag for a movement step (MegaMek 48fcb2f64
+ * `MoveStep.java:938-943` `evaluateFirstStep`). An explicit later-step
+ * caller context (`context.isFirstStep === false`) remains `false` even on
+ * the first step of a suffix path; otherwise `stepIsFirst` decides.
+ */
+export function effectiveStepIsFirst(
+  context: IMovementCostContext | undefined,
+  stepIsFirst: boolean,
+): boolean {
+  return stepIsFirst && context?.isFirstStep !== false;
+}
+
 export function movementCostContextForStep(
   context: IMovementCostContext,
   isFirstStep: boolean,
 ): IMovementCostContext {
-  if (context.isFirstStep === isFirstStep) return context;
-  return { ...context, isFirstStep };
+  const effectiveFirstStep = effectiveStepIsFirst(context, isFirstStep);
+  if (context.isFirstStep === effectiveFirstStep) return context;
+  return { ...context, isFirstStep: effectiveFirstStep };
 }

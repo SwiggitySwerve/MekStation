@@ -720,7 +720,7 @@ describe('Infantry store construction state', () => {
     expect(persisted.state?.fieldGuns?.[0]?.ammoRounds).toBe(12);
   });
 
-  it('transport weight includes armor kit mass but excludes field-gun tonnage', () => {
+  it('carrying weight follows TestInfantry.getWeight (includes field guns, adds zero armor kit mass)', () => {
     const state = createDefaultInfantryState({
       id: storeId,
       platoonComposition: { squads: 7, troopersPerSquad: 4 },
@@ -731,9 +731,7 @@ describe('Infantry store construction state', () => {
       fieldGuns: [buildFieldGun(requiredFieldGunEntry('ac5'))],
     };
 
-    expect(calculateInfantryTransportWeight(armoredState)).toBeCloseTo(
-      28 * 0.08 + 28 * 0.012,
-      5,
-    );
+    // TestInfantry.java:550-553,628,657: ceil(28 * 0.085 + 8, HALF_TON) = ceil(10.38, 0.5) = 10.5
+    expect(calculateInfantryTransportWeight(armoredState)).toBe(10.5);
   });
 });

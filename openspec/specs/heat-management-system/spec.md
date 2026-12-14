@@ -2,199 +2,178 @@
 
 ## Purpose
 
-Defines terrain-based heat effects for BattleMech combat, specifically water cooling bonuses and terrain heat modifiers.
+Defines BattleMech heat management: terrain and water cooling, per-turn heat generation from movement, firing and engine damage, dissipation from real heat sinks, non-negative heat, and TSM walk MP combined with the heat penalty.
 
-**Scope**: This spec covers only the terrain-based heat utilities in `src/utils/gameplay/heat.ts`. For complete heat system behavior including generation, dissipation, shutdown checks, and engine critical hits, see related specs and implementation in `gameSession.ts`, `movement.ts`, and `constants/heat.ts`.
+Terrain utilities live in `src/utils/gameplay/heat.ts`; related behavior is in `gameSession.ts`, `movement.ts` and `constants/heat.ts`.
+
 ## Requirements
+
 ### Requirement: Water Cooling Bonus
 
-Heat dissipation SHALL include water cooling bonuses when a unit is standing in water.
+Standing in water SHALL add dissipation: depth 1 +2, depth 2+ +4, depth ≤ 0 none.
 
 #### Scenario: Standing in water depth 1
 
-- **WHEN** a unit is standing in water at depth 1
-- **THEN** heat dissipation SHALL be increased by 2 points
+- **WHEN** a unit stands in depth-1 water
+- **THEN** dissipation SHALL rise by 2
 
 #### Scenario: Standing in water depth 2+
 
-- **WHEN** a unit is standing in water at depth 2 or greater
-- **THEN** heat dissipation SHALL be increased by 4 points
+- **WHEN** a unit stands in depth-2+ water
+- **THEN** dissipation SHALL rise by 4
 
 #### Scenario: No water
 
 - **WHEN** water depth is 0 or negative
-- **THEN** water cooling bonus SHALL be 0
+- **THEN** the bonus SHALL be 0
 
 ### Requirement: Terrain Heat Effects
 
-The system SHALL calculate net heat effects from terrain features.
+Net terrain heat SHALL be the sum of each feature's effect from `TERRAIN_PROPERTIES`; water contributes `−(water cooling bonus)`; no features gives 0.
 
 #### Scenario: Water terrain cooling
 
-- **WHEN** terrain includes water feature
-- **THEN** heat effect SHALL be negative (cooling)
-- **AND** cooling amount SHALL equal water cooling bonus × -1
+- **WHEN** terrain includes water
+- **THEN** its heat effect SHALL be the water cooling bonus × −1
 
 #### Scenario: Multiple terrain features
 
-- **WHEN** hex contains multiple terrain features
-- **THEN** heat effects SHALL be summed
-- **AND** each feature's heat effect SHALL be looked up from `TERRAIN_PROPERTIES`
+- **WHEN** a hex has several features
+- **THEN** their `TERRAIN_PROPERTIES` heat effects SHALL be summed
 
 #### Scenario: No terrain features
 
-- **WHEN** terrain features array is empty
-- **THEN** net heat effect SHALL be 0
+- **WHEN** the features array is empty
+- **THEN** net heat SHALL be 0
 
 ### Requirement: Total Heat Dissipation Calculation
 
-The system SHALL calculate total heat dissipation including terrain bonuses.
+Total dissipation SHALL be base heat sinks plus the water bonus taken from the water feature's level.
 
 #### Scenario: Heat dissipation with water
 
-- **WHEN** calculating total dissipation
-- **THEN** total SHALL equal base heat sinks plus water cooling bonus
-- **AND** water bonus SHALL be extracted from water terrain feature level
+- **WHEN** a water feature is present
+- **THEN** total SHALL be base sinks plus the bonus from its level
 
 #### Scenario: Heat dissipation without water
 
-- **WHEN** no water terrain feature is present
-- **THEN** total dissipation SHALL equal base heat sinks only
+- **WHEN** no water feature is present
+- **THEN** total SHALL be base sinks only
 
 ### Requirement: Per-Turn Heat Generation
 
-The heat management system SHALL accumulate unit heat from all canonical sources each turn: movement, firing, engine damage, and environmental heat (e.g., fire/lava hexes).
+The heat phase SHALL accumulate movement, firing, engine damage (+5 per hit) and environmental heat, emitting `HeatGenerated` per source. Standard BattleMech movement adds 0 when stationary, 1 walking, 2 running and `max(3, hexes jumped)` for a jump.
+
+For jump jets, subtract the Partial Wing bonus before applying the engine minimum. Improved jets halve the adjusted distance rounded up. Prototype improved jets double it and require at least 6 heat. An XXL engine doubles its input with a minimum of 6. Add 1 for damaged coolant. Disposable jets generate only that extra heat. Mechanical jump boosters skip this jump calculation.
+
+MegaMek `48fcb2f64`, `HeatResolver.java:101–104`, `Mek.java:2036–2057` and `Engine.java:747–752`.
 
 #### Scenario: Movement heat applied
 
-- **GIVEN** a unit that walked this turn
-- **WHEN** the heat phase runs
-- **THEN** the unit SHALL accumulate +1 heat from movement
-- **AND** a `HeatGenerated` event SHALL include source = `Movement`, amount = 1
+- **WHEN** the heat phase runs for a unit that walked
+- **THEN** it SHALL gain +1 and `HeatGenerated` SHALL have source `Movement`, amount 1
 
 #### Scenario: Running heat
 
-- **GIVEN** a unit that ran this turn
-- **WHEN** the heat phase runs
-- **THEN** the unit SHALL accumulate +2 heat
+- **WHEN** the unit ran
+- **THEN** it SHALL gain +2
 
-#### Scenario: Jump heat uses max(3, jumpMP)
+#### Scenario: Standard jump heat uses distance traveled
 
-- **GIVEN** a unit with 5 jump MP that jumped 5 hexes
-- **WHEN** the heat phase runs
-- **THEN** the unit SHALL accumulate +5 heat from jump
+- **WHEN** a standard unit with 7 jump MP jumps 5 hexes
+- **THEN** it SHALL gain +5
 
 #### Scenario: Short jump still costs 3
 
-- **GIVEN** a unit with 2 jump MP that jumped 2 hexes
-- **WHEN** the heat phase runs
-- **THEN** the unit SHALL accumulate +3 heat (floor at 3)
+- **WHEN** a 2-jump-MP unit jumped 2 hexes
+- **THEN** it SHALL gain +3
 
 #### Scenario: Engine-hit contribution
 
-- **GIVEN** a unit with 2 engine hits
-- **WHEN** the heat phase runs
-- **THEN** the unit SHALL accumulate +10 heat from engine damage (5 × 2)
+- **WHEN** a unit has 2 engine hits
+- **THEN** it SHALL gain +10
 
 ### Requirement: Dissipation From Real Heat Sinks
 
-Dissipation SHALL be computed from the unit's actual heat-sink count (engine-integrated + external, minus destroyed sinks), not a fixed constant.
+Dissipation SHALL come from the actual sink count (engine-integrated + external − destroyed), not a constant.
 
 #### Scenario: Standard mech with 10 single sinks
 
-- **GIVEN** a mech with 10 single heat sinks, none destroyed
-- **WHEN** dissipation is computed
+- **WHEN** a mech has 10 intact single sinks
 - **THEN** dissipation SHALL be 10
 
 #### Scenario: Double heat sinks
 
-- **GIVEN** a mech with 10 double heat sinks (IS), none destroyed
-- **WHEN** dissipation is computed
+- **WHEN** a mech has 10 intact IS double sinks
 - **THEN** dissipation SHALL be 20
 
 #### Scenario: Destroyed sinks excluded
 
-- **GIVEN** a mech with 10 single sinks, 3 destroyed by crits
-- **WHEN** dissipation is computed
+- **WHEN** 3 of 10 single sinks are destroyed
 - **THEN** dissipation SHALL be 7
 
 ### Requirement: Water Cooling Bonus Applied
 
-When a unit stands in water terrain, the water-cooling bonus SHALL be added to dissipation.
+Standing in water SHALL add the water bonus to dissipation: depth 1 +2, depth 2+ +4.
 
 #### Scenario: Water depth 1
 
-- **GIVEN** a mech standing in water depth 1
-- **WHEN** dissipation is computed
-- **THEN** +2 SHALL be added to dissipation
+- **WHEN** a mech in depth-1 water dissipates
+- **THEN** +2 SHALL be added
 
 #### Scenario: Water depth 2+
 
-- **GIVEN** a mech standing in water depth 2 or greater
-- **WHEN** dissipation is computed
-- **THEN** +4 SHALL be added to dissipation
+- **WHEN** a mech in depth-2+ water dissipates
+- **THEN** +4 SHALL be added
 
 ### Requirement: Heat Level Non-Negative
 
-The unit's heat level SHALL never be negative; dissipation that would reduce heat below 0 SHALL clamp to 0.
+Heat SHALL never go below 0; excess dissipation clamps to 0.
 
 #### Scenario: Overdissipation clamps
 
-- **GIVEN** a unit at heat 3 with dissipation 10
-- **WHEN** the heat phase ends
-- **THEN** the unit's heat SHALL be 0 (not -7)
+- **WHEN** a unit at heat 3 dissipates 10
+- **THEN** heat SHALL be 0, not −7
 
 ### Requirement: Real Weapon Heat Accumulation
 
-The heat-management system SHALL accumulate heat from fired weapons using each weapon's catalog `heat` value. The `weapons.length * 10` approximation SHALL be removed.
+Firing heat SHALL sum each fired weapon's catalog `heat`. The `weapons.length * 10` approximation SHALL NOT remain in production code.
 
 #### Scenario: Firing multiple weapons sums real heats
 
-- **GIVEN** a unit that fires 1 PPC (heat 10) and 2 Medium Lasers (heat 3 each)
-- **WHEN** the firing heat is computed
-- **THEN** the firing heat SHALL be 10 + 3 + 3 = 16
+- **WHEN** a unit fires a PPC (10) and two Medium Lasers (3 each)
+- **THEN** firing heat SHALL be 16
 
 #### Scenario: No firing produces no heat
 
-- **GIVEN** a unit that fires no weapons this turn
-- **WHEN** the firing heat is computed
-- **THEN** the firing heat contribution SHALL be 0
+- **WHEN** a unit fires nothing
+- **THEN** firing heat SHALL be 0
 
 #### Scenario: Legacy approximation removed
 
-- **GIVEN** the heat generation code path
-- **WHEN** the path is statically searched for `weapons.length * 10`
-- **THEN** no occurrences SHALL remain in production code
+- **WHEN** production heat code is searched for `weapons.length * 10`
+- **THEN** no occurrence SHALL remain
 
 ### Requirement: TSM Walk-MP Combined With Heat Penalty
 
-The system SHALL preserve canonical Total Warfare walk-MP arithmetic when Triple Strength Myomer (TSM) is active and the unit is at or above heat 9. The TSM bonus (+2 walk MP) and the heat-based movement penalty (`floor(heat / 5)` MP, applied at heat 5+) SHALL be combined additively against the unit's base walk MP, with the result floored at 0.
-
-This requirement closes the verifier PARTIAL on archived `wire-heat-generation-and-effects` task 7.2.
-
-The pure utility `getEffectiveWalkMP(baseWalkMP, currentHeat, hasTSM)` lives in `src/utils/gameplay/movement/calculations.ts` and is the single combined integration point for the TSM bonus (`isTSMActive`) and heat penalty (`getHeatMovementPenalty`) primitives.
+With TSM active (heat ≥ 9), walk MP SHALL follow Total Warfare: base + 2 (TSM) − `floor(heat / 5)` (heat penalty, from heat 5+), floored at 0. `getEffectiveWalkMP(baseWalkMP, currentHeat, hasTSM)` in `src/utils/gameplay/movement/calculations.ts` SHALL be the single integration point for `isTSMActive` and `getHeatMovementPenalty`.
 
 #### Scenario: TSM-active mech at heat 9 walks base + 2 − heat penalty
 
-- **WHEN** a BattleMech with TSM equipment installed has current heat = 9 (TSM activation threshold)
-- **AND** the mech's base walk MP is 4
-- **THEN** `getEffectiveWalkMP(4, 9, true)` returns `4 + 2 (TSM bonus) − 1 (floor(9/5) heat penalty) = 5`
+- **WHEN** a TSM mech with base walk 4 is at heat 9
+- **THEN** `getEffectiveWalkMP(4, 9, true)` SHALL return `4 + 2 − 1 = 5`
 
-#### Scenario: TSM-active mech at heat 0 receives only TSM bonus
+#### Scenario: TSM is dormant at heat 0
 
-- **WHEN** a BattleMech with TSM equipment installed has current heat = 0 (TSM dormant)
-- **AND** base walk MP is 4
-- **THEN** `getEffectiveWalkMP(4, 0, true)` returns base walk MP unchanged at `4` (TSM bonus does not apply below heat 9)
+- **WHEN** the same mech is at heat 0
+- **THEN** `getEffectiveWalkMP(4, 0, true)` SHALL return 4 (TSM dormant below heat 9)
 
 #### Scenario: Non-TSM mech at heat 9 receives only heat penalty
 
-- **WHEN** a BattleMech without TSM has current heat = 9
-- **AND** base walk MP is 4
-- **THEN** `getEffectiveWalkMP(4, 9, false)` returns `4 − 1 (floor(9/5) heat penalty) = 3`
+- **WHEN** a non-TSM mech with base walk 4 is at heat 9
+- **THEN** `getEffectiveWalkMP(4, 9, false)` SHALL return 3
 
 #### Scenario: Effective walk MP floors at 0 for severe overheat
 
-- **WHEN** a BattleMech without TSM has current heat = 30 (auto-shutdown territory)
-- **AND** base walk MP is 4
-- **THEN** `getEffectiveWalkMP(4, 30, false)` returns `0` (heat penalty `floor(30/5) = 6` exceeds base MP, but result clamps to 0)
-
+- **WHEN** a non-TSM mech with base walk 4 is at heat 30
+- **THEN** `getEffectiveWalkMP(4, 30, false)` SHALL return 0 (penalty 6 clamps)

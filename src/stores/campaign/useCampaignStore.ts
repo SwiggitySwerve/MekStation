@@ -5,6 +5,7 @@
  * roster concern. Standalone deployment / force-builder state remains owned by
  * `src/stores/useForceStore.ts`; this store references campaign forces through
  * its nested forces store rather than duplicating that UI concern.
+ * @spec openspec/specs/campaign-system/spec.md
  */
 
 import { create, StoreApi } from 'zustand';
@@ -17,7 +18,10 @@ import {
   type ICombatOutcomeReadyEvent,
 } from '@/engine/combatOutcomeBus';
 import { parsePendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
-import { lifecycleAwareStorage } from '@/stores/utils/lifecycleAwareStorage';
+import {
+  CAMPAIGN_STORE_PERSIST_NAME,
+  lifecycleAwareStorage,
+} from '@/stores/utils/lifecycleAwareStorage';
 import {
   isActivityLogEntry,
   type IActivityLogEntry,
@@ -57,6 +61,8 @@ function readCampaignCacheKey(value: unknown): ICampaignCacheKey | null {
   }
   return { instanceId: key.instanceId ?? null, revision: key.revision };
 }
+
+export { CAMPAIGN_STORE_PERSIST_NAME };
 
 export function createCampaignStore(): StoreApi<CampaignStore> {
   return create<CampaignStore>()(
@@ -105,7 +111,7 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
         getActivityLog: () => get().activityLog,
       }),
       {
-        name: 'campaign-store',
+        name: CAMPAIGN_STORE_PERSIST_NAME,
         storage: createJSONStorage(() => lifecycleAwareStorage),
         partialize: (state) => {
           if (!state.campaign) {

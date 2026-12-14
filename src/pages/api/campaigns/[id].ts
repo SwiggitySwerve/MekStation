@@ -8,6 +8,10 @@
  *          record at its incremented `version`. A journal-native save or
  *          a create under journal authority commits the row with a journal
  *          snapshot in one transaction (`campaignRecordJournalSave`).
+ *          The first PUT of a new ordinary campaign (no prior row or
+ *          history) commits the pinned v1 battle rules at revision 1 by
+ *          SetHouseRules in that same create; every PUT keeps the server's
+ *          selection and ignores the one in the body (`newCampaignRules`).
  *          While a live co-op host holds the campaign (an entry of the
  *          shared `CampaignHostRegistry` whose host is not closed), only
  *          the host's own save is taken. "Own" is decided from the verified
@@ -34,9 +38,9 @@
  *  - "Delete a server record"
  *  - "Clean write increments the version", "Stale write is rejected"
  *
- * @spec openspec/changes/add-campaign-persistence/specs/campaign-persistence/spec.md
- * @spec openspec/changes/add-campaign-persistence/design.md (D5, D8)
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D2)
+ * @spec openspec/specs/campaign-persistence/spec.md
+ * @see openspec/changes/archive/2026-05-19-add-campaign-persistence/design.md (D5, D8)
+ * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md (D2)
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -49,6 +53,7 @@ import {
 } from '@/lib/campaign/authority/campaignAuthority';
 import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
 import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
+import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules';
 import { resolveCampaignAuthorityFromStores } from '@/lib/campaign/authority/resolveCampaignAuthorityFromStores';
 import { isCampaignJournalAuthorityEnabled } from '@/lib/campaign/sync/campaignJournalAuthorityEnabled';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
@@ -74,8 +79,9 @@ import { readCampaignMigrationMarker } from '@/services/campaignPersistence/Camp
 import {
   deleteCampaign,
   readCampaign,
-  saveCampaign,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
+import { CampaignAssignmentError } from '@/services/campaignPersistence/captureAssignedConstructions';
+import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 /**
@@ -280,6 +286,10 @@ export default async function handler(
 
   const id = readCampaignId(req, res, 'id', 'missing or invalid campaign id');
   if (!id) return;
+  if (findSoloWorkspace(getSQLiteService().getDatabase(), id)) {
+    res.status(403).json({ error: 'Open this campaign in solo operations.' });
+    return;
+  }
 
   switch (req.method) {
     case 'GET': {
@@ -413,7 +423,7 @@ export default async function handler(
             throw sessionChanged;
           }
           return purpose === null
-            ? saveCampaign(body.envelope, body.baseVersion)
+            ? saveOrdinaryCampaign(body.envelope, body.baseVersion)
             : saveCampaignRecordThroughJournal(
                 new SQLiteEventJournal(getSQLiteService().getDatabase(), () =>
                   new Date().toISOString(),
@@ -424,6 +434,7 @@ export default async function handler(
                   baseVersion: body.baseVersion,
                   hostInstanceId: getOrCreateHostInstanceId(),
                   occurredAt: new Date().toISOString(),
+                  origin: 'ordinary-put',
                 },
               );
         };
@@ -444,6 +455,13 @@ export default async function handler(
           return;
         }
         if (result.kind === 'conflict') {
+          // A solo enrollment can win the race while this PUT awaits its lock.
+          if (findSoloWorkspace(getSQLiteService().getDatabase(), id)) {
+            res
+              .status(403)
+              .json({ error: 'Open this campaign in solo operations.' });
+            return;
+          }
           // A stale whole-envelope write, refused in the same typed shape
           // the command boundary uses (umbrella 8.3/8.4): why, what to do
           // next, and the current record so the one safe recovery has
@@ -507,6 +525,10 @@ export default async function handler(
           refuseLiveWrite(res, live.matchId, 403, 'live-session-changed');
           return;
         }
+        if (error instanceof CampaignAssignmentError) {
+          res.status(422).json({ error: error.message });
+          return;
+        }
         sendCampaignError(res, error, 'failed to persist campaign');
       }
       return;
@@ -527,6 +549,14 @@ export default async function handler(
       }
       try {
         const result = deleteCampaign(id);
+        if (result.kind === 'blocked') {
+          res.status(409).json({
+            ...result,
+            error:
+              'Finish the active campaign battle before deleting this campaign.',
+          });
+          return;
+        }
         if (result.kind === 'refused') {
           res.status(403).json({
             error: 'replica instance cannot accept local mutation',

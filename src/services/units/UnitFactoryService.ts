@@ -7,10 +7,12 @@
  * @module services/units/UnitFactoryService
  */
 
+import { validatePaidArmorOverAllocation } from '@/services/construction/paidArmorOverAllocation';
 import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
+import { getTotalAllocatedArmor } from '@/types/construction/ArmorAllocation';
 import {
   IBattleMech,
   IUnitMetadata,
@@ -22,16 +24,13 @@ import {
   UnitType,
 } from '@/types/unit/BattleMechInterfaces';
 import { ISerializedUnit } from '@/types/unit/UnitSerialization';
+import { validateEngineRating } from '@/utils/construction/engineCalculations';
 import { calculateGyroWeight } from '@/utils/construction/gyroCalculations';
+import { getHeatSinkSummary } from '@/utils/construction/heatSinkCalculations';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
+import { assessUnitWeight } from '@/utils/validation/unitWeight';
 
 import {
-  parseEngineType,
-  parseGyroType,
-  parseCockpitType,
-  parseStructureType,
-  parseArmorType,
-  parseHeatSinkType,
   parseTechBase,
   parseRulesLevel,
   parseEra,
@@ -42,12 +41,23 @@ import {
   buildEquipmentList,
   buildCriticalSlots,
 } from './UnitFactoryService.builders';
+import { computeSerializedUnitBV } from './UnitFactoryService.bv';
 import {
   buildStructurePoints,
   buildArmorAllocation,
   calculateTotalArmor,
   calculateTotalWeight,
 } from './UnitFactoryService.calculations';
+import {
+  mapArmorAllocation,
+  mapArmorType,
+  mapCockpitType,
+  mapEngineType,
+  mapGyroType,
+  mapHeatSinkType,
+  mapStructureType,
+  resolveDefinitionComponentTechBase,
+} from './unitLoaderService/componentMappers';
 
 /**
  * Factory result
@@ -92,31 +102,42 @@ export class UnitFactoryService {
         primaryFactory: data.fluff?.primaryFactory,
       };
 
+      const engineType = mapEngineType(data.engine.type, techBase);
+      const gyroType = mapGyroType(data.gyro.type);
+      const heatSinkType = mapHeatSinkType(data.heatSinks.type);
+      const armorType = mapArmorType(data.armor.type, techBase);
+      const cockpitType = mapCockpitType(data.cockpit);
+      const heatSinkSummary = getHeatSinkSummary(
+        data.heatSinks.count,
+        heatSinkType,
+        data.engine.rating,
+        engineType,
+      );
+
       const engine: IEngineConfiguration = {
-        type: parseEngineType(data.engine.type),
+        type: engineType,
         rating: data.engine.rating,
-        integralHeatSinks: Math.floor(data.engine.rating / 25),
+        integralHeatSinks: heatSinkSummary.integrated,
       };
 
       const gyro: IGyroConfiguration = {
-        type: parseGyroType(data.gyro.type),
-        weight: calculateGyroWeight(
-          data.engine.rating,
-          parseGyroType(data.gyro.type),
-        ),
+        type: gyroType,
+        weight: validateEngineRating(data.engine.rating).isValid
+          ? calculateGyroWeight(data.engine.rating, gyroType)
+          : Number.NaN,
       };
 
       const structurePoints = buildStructurePoints(data.tonnage);
       const structure: IStructureConfiguration = {
-        type: parseStructureType(data.structure.type),
+        type: mapStructureType(data.structure.type, techBase),
         points: structurePoints,
       };
 
       const heatSinks: IHeatSinkConfiguration = {
-        type: parseHeatSinkType(data.heatSinks.type),
+        type: heatSinkType,
         total: data.heatSinks.count,
-        integrated: engine.integralHeatSinks,
-        external: Math.max(0, data.heatSinks.count - engine.integralHeatSinks),
+        integrated: heatSinkSummary.integrated,
+        external: heatSinkSummary.external,
       };
 
       const movement: IMovementConfiguration = {
@@ -137,14 +158,54 @@ export class UnitFactoryService {
 
       const criticalSlots = buildCriticalSlots(data.criticalSlots);
 
-      const totalWeight = calculateTotalWeight(
+      const rawTotalWeight = calculateTotalWeight(
         data,
         engine,
         gyro,
         heatSinks,
-        parseArmorType(data.armor.type),
+        armorType,
       );
-      const remainingTonnage = data.tonnage - totalWeight;
+      const weight = assessUnitWeight(rawTotalWeight, data.tonnage, {
+        unitType: UnitType.BATTLEMECH,
+      });
+      const totalWeight = weight.allocated;
+      const remainingTonnage = weight.remaining;
+
+      if (data.armor.paidTonnage !== undefined) {
+        const armorTechBase =
+          resolveDefinitionComponentTechBase(data, 'armor') ?? techBase;
+        const activeArmorPoints = getTotalAllocatedArmor(
+          mapArmorAllocation(data.armor.allocation),
+          configuration,
+        );
+        for (const issue of validatePaidArmorOverAllocation({
+          tonnage: data.tonnage,
+          configuration,
+          frankenStructure: data.structure,
+          totalArmorPoints: activeArmorPoints,
+          armorType: data.armor.type,
+          techBase: armorTechBase,
+          sourceArmor: data.armor,
+        })) {
+          errors.push(issue.message);
+        }
+      }
+
+      // IBattleMech extends IValuedComponent (readonly battleValue: number);
+      // compute via the verified BV owner and fail closed to NaN (never 0) on
+      // incomplete/unresolvable data so isValuedComponent stays false.
+      const battleValue = computeSerializedUnitBV(
+        data,
+        engine,
+        gyro,
+        heatSinks,
+        armorType,
+      );
+      if (!Number.isFinite(battleValue)) {
+        warnings.push(
+          'Battle Value unavailable: incomplete or invalid unit data',
+        );
+      }
 
       // Build the mech
       const mech: IBattleMech = {
@@ -161,9 +222,9 @@ export class UnitFactoryService {
         metadata,
         engine,
         gyro,
-        cockpitType: parseCockpitType(data.cockpit),
+        cockpitType,
         structure,
-        armorType: parseArmorType(data.armor.type),
+        armorType,
         armorAllocation,
         totalArmorPoints,
         heatSinks,
@@ -173,10 +234,10 @@ export class UnitFactoryService {
         quirks: data.quirks,
         totalWeight,
         remainingTonnage,
-        isValid: errors.length === 0 && remainingTonnage >= 0,
+        isValid: errors.length === 0 && !weight.overweight,
         validationErrors: errors,
         cost: 0, // Would need full cost calculation
-        battleValue: 0, // Would need full BV calculation
+        battleValue,
       };
 
       return {

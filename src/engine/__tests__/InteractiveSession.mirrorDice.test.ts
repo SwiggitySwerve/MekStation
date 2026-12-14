@@ -1,5 +1,6 @@
 /**
  * An adopted session must name its dice (C-1c PR 0, Option A).
+ * @spec openspec/specs/multiplayer-server/spec.md
  *
  * `InteractiveSession.fromSession` used to build a session with no
  * roller. The End-phase PSR drain then fell back to `resolvePendingPSRs`'
@@ -119,6 +120,26 @@ describe('InteractiveSession.fromSession dice', () => {
 });
 
 describe('a session that was given no roller', () => {
+  it('cannot roll initiative from ambient randomness, the opening seed or the AI stream', () => {
+    const snapshot = makePsrFixtureHost().getSession();
+    expect(snapshot.currentState.phase).toBe(GamePhase.Initiative);
+    expect(snapshot.config.seed).toBe(42);
+    const random = new SeededRandom(1);
+    const rollerless = InteractiveSession.fromHydratedSession(snapshot, {
+      random,
+    });
+    const before = random.drawCount();
+    const { thrown, ambientReads } = observeAmbientRandom(() =>
+      rollerless.advancePhase(),
+    );
+
+    expect(ambientReads).toBe(0);
+    expect(thrown).toBeInstanceOf(SessionHasNoDiceRollerError);
+    expect(random.drawCount()).toBe(before);
+    expect(rollerless.getSession()).toBe(snapshot);
+    expect(count(snapshot, GameEventType.InitiativeRolled)).toBe(0);
+  });
+
   it('cannot resolve the End-phase PSR: it throws a named error and never reads Math.random', () => {
     const snapshot = endPhaseSnapshot();
     const rollerless = InteractiveSession.fromHydratedSession(snapshot, {

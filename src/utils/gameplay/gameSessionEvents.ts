@@ -1,14 +1,18 @@
+import type { ILocalRandomStamp } from '@/lib/events/replay/LocalRandomStamp';
 import type { IGameEvent, IGameSession, IGameState } from '@/types/gameplay';
 
 import { toCanonicalJson } from '@/utils/events/hashUtils';
 import { logger } from '@/utils/logger';
 
-import { applyEvent, deriveFoldedState, deriveState } from './gameState';
+import { applyEvent, deriveFoldedState } from './gameState';
 import {
   describeEventLog,
   describeFoldRevision,
   foldRevisionMatches,
+  type IEventPrefix,
   NOT_FOLDED,
+  readEventPrefix,
+  trackEventPrefix,
   readFoldRevision,
   stampFoldRevision,
 } from './gameState/foldRevision';
@@ -45,9 +49,10 @@ export class GameStateRevisionError extends Error {
 
 /**
  * This module, with createGameSession and hydrateGameSessionFromEvents in
- * gameSessionCore.ts, owns event-log mutation. Every session they return
- * carries a `currentState` stamped (gameState/foldRevision.ts) as the fold of
- * that session's very `events` array.
+ * gameSessionCore.ts, owns event-log mutation. Each playable session carries
+ * a `currentState` stamped (gameState/foldRevision.ts) as the fold of that
+ * session's very `events` array. A filtered display keeps the fold of the
+ * verified opening while serving a seedless copy, so it is never owned.
  *
  * Owned: the stamp matches. A session respread with other fields
  * (`{ ...session, updatedAt }`) stays owned; one whose `events` or
@@ -77,8 +82,13 @@ function reportUnownedAppend(session: IGameSession): void {
     hook(
       session,
       () =>
-        toCanonicalJson(deriveState(session.id, session.events)) ===
-        toCanonicalJson(session.currentState),
+        toCanonicalJson(
+          deriveFoldedState(
+            session.id,
+            session.events,
+            session.currentState.rangedRules,
+          ),
+        ) === toCanonicalJson(session.currentState),
     );
     return;
   }
@@ -99,7 +109,8 @@ function reportUnownedAppend(session: IGameSession): void {
  * produce is reported, then refolded from its full event log. A state
  * marked as set outside the fold (markNotFolded) is refused, in every build:
  * refolding its events would silently drop whatever set it.
- * @spec openspec/changes/fix-p2p-guest-reconnect-baseline/specs/multiplayer-sync/spec.md
+ * @spec openspec/specs/multiplayer-sync/spec.md
+ * @spec openspec/specs/game-session-management/spec.md
  */
 export function appendEvent(
   session: IGameSession,
@@ -133,10 +144,14 @@ export function appendEvent(
     if (currentState === session.currentState) {
       currentState = { ...currentState };
     }
-    stampFoldRevision(currentState, events);
+    stampFoldRevision(currentState, events, session.events);
   } else {
     reportUnownedAppend(session);
-    currentState = deriveFoldedState(session.id, events);
+    currentState = deriveFoldedState(
+      session.id,
+      events,
+      session.currentState.rangedRules,
+    );
   }
 
   return {
@@ -153,4 +168,146 @@ export function assertGameEventBatchAdmissible(
   events: readonly IGameEvent[],
 ): void {
   events.reduce(appendEvent, session);
+}
+
+export type TakeLocalDraws = () => Omit<ILocalRandomStamp, 'localBatchSize'>;
+
+/**
+ * The event-log owner may annotate a local batch with draw evidence. Only
+ * those fields can change. Keep phase events and the fold revision in sync
+ * without handing a caller the power to stamp an arbitrary replacement log.
+ * @spec openspec/specs/game-session-management/spec.md
+ */
+export class LocalEventBatchLog {
+  /** Each stamped event, keyed by the unstamped event it replaced. */
+  private readonly stamped = new WeakMap<IGameEvent, IGameEvent>();
+  /** Strictly increasing indices stamped by this recorder while monotonic. */
+  private readonly stampedAt: number[] = [];
+  /** Stamps proved present when a log was adopted, inherited only on append. */
+  private readonly adoptedLogs = new WeakMap<IEventPrefix, number>();
+  private monotonic = true;
+
+  private knownStamps(events: readonly IGameEvent[]): number {
+    const prefix = readEventPrefix(events);
+    return prefix ? (this.adoptedLogs.get(prefix) ?? 0) : 0;
+  }
+
+  /**
+   * The session to hold after `next` replaces `previous`. A caller that kept
+   * an earlier copy gets the stamps back. With `takeDraws`, the random consumed
+   * since the last stamp goes on the first event of the new batch.
+   */
+  adoptLocalBatch(
+    previous: IGameSession,
+    next: IGameSession,
+    takeDraws?: TakeLocalDraws,
+  ): IGameSession {
+    const held = previous.events;
+    if (next.events === held) return next;
+    const prefix = Math.min(held.length, next.events.length);
+    let copy: IGameEvent[] | undefined;
+    let prefixAligned = false;
+
+    if (this.stampedAt.length === 0) {
+      prefixAligned = true;
+    } else if (
+      this.monotonic &&
+      this.knownStamps(held) === this.stampedAt.length
+    ) {
+      prefixAligned = true;
+      for (
+        let slot = this.knownStamps(next.events);
+        slot < this.stampedAt.length;
+        slot++
+      ) {
+        const index = this.stampedAt[slot];
+        if (index >= prefix) break;
+        const event = next.events[index];
+        if (event === held[index]) continue;
+        if (this.stamped.get(event) === held[index]) {
+          copy ??= next.events.slice();
+          copy[index] = held[index];
+        } else {
+          prefixAligned = false;
+        }
+      }
+    } else {
+      for (let index = 0; index < prefix; index++) {
+        const event = next.events[index];
+        if (event !== held[index] && this.stamped.get(event) === held[index]) {
+          copy ??= next.events.slice();
+          copy[index] = held[index];
+        }
+      }
+    }
+
+    let events: readonly IGameEvent[] = copy ?? next.events;
+    if (takeDraws) {
+      events = this.stampBatch(
+        held.length,
+        events,
+        copy,
+        prefixAligned,
+        takeDraws,
+      );
+    }
+    if (prefixAligned && this.monotonic && events.length >= held.length) {
+      this.adoptedLogs.set(trackEventPrefix(events), this.stampedAt.length);
+    }
+    if (events === next.events) return next;
+    if (!isOwnedGameSession(next)) return { ...next, events };
+    // Stamps are not game facts, but the state keeps its phase events: swap
+    // in their stamped copies so the held fold is the fold of these events.
+    const phaseEvents = next.currentState.turnEvents;
+    let turnEvents: IGameEvent[] | undefined;
+    for (let index = 0; index < phaseEvents.length; index++) {
+      const stampedEvent = this.stamped.get(phaseEvents[index]);
+      if (stampedEvent !== undefined) {
+        turnEvents ??= phaseEvents.slice();
+        turnEvents[index] = stampedEvent;
+      }
+    }
+    const currentState = turnEvents
+      ? { ...next.currentState, turnEvents }
+      : { ...next.currentState };
+    stampFoldRevision(currentState, events);
+    return { ...next, events, currentState };
+  }
+
+  private stampBatch(
+    from: number,
+    events: readonly IGameEvent[],
+    mutableCopy: IGameEvent[] | undefined,
+    prefixAligned: boolean,
+    takeDraws: TakeLocalDraws,
+  ): readonly IGameEvent[] {
+    const event = events[from];
+    if (!event) return events;
+    // Vehicle motive damage carries intrinsic rolls after AttackResolved.
+    // Never overwrite dice already owned by a game event.
+    if ((event.payload as { rolls?: unknown }).rolls !== undefined)
+      return events;
+    const { aiDraws, diceDraws, rolls } = takeDraws();
+    const stamp: ILocalRandomStamp = {
+      aiDraws,
+      diceDraws,
+      localBatchSize: events.length - from,
+      ...(rolls?.length ? { rolls: [...rolls] } : {}),
+    };
+    const payload: Record<string, unknown> = {
+      ...(event.payload as unknown as Record<string, unknown>),
+      ...stamp,
+    };
+    const stamped = { ...event, payload } as unknown as IGameEvent;
+    this.stamped.set(event, stamped);
+    const lastStamped = this.stampedAt[this.stampedAt.length - 1] ?? -1;
+    if (prefixAligned && from > lastStamped) {
+      this.stampedAt.push(from);
+    } else {
+      this.monotonic = false;
+    }
+    const copy = mutableCopy ?? events.slice();
+    copy[from] = stamped;
+    return copy;
+  }
 }

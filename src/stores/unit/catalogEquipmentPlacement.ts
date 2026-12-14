@@ -13,6 +13,7 @@ import {
   type IEquipmentPlacementOption,
 } from '@/utils/construction/slotOperations/placementOptions';
 import { getAvailableSlotIndices } from '@/utils/construction/slotOperations/queries';
+import { tonnageDifference } from '@/utils/physical/tonnage';
 
 import {
   createCalculatedEquipment,
@@ -67,9 +68,10 @@ export function previewCatalogEquipmentPlacement(
     ...state.equipment,
     equipment,
   ]);
-  const weightChange =
-    nextEquipment.reduce((sum, mounted) => sum + mounted.weight, 0) -
-    state.equipment.reduce((sum, mounted) => sum + mounted.weight, 0);
+  const weightChange = tonnageDifference(
+    nextEquipment.reduce((sum, mounted) => sum + mounted.weight, 0),
+    state.equipment.reduce((sum, mounted) => sum + mounted.weight, 0),
+  );
   if (getSplitEquipmentRule(item.id) || getPlacementRule(item.id)?.canSplit) {
     return {
       equipment,

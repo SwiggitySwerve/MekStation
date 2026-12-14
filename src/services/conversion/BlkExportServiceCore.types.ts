@@ -8,6 +8,21 @@ import type { BattleArmorState } from '@/stores/battleArmorState';
 import type { InfantryState } from '@/stores/infantryState';
 import type { ProtoMechState } from '@/stores/protoMechState';
 import type { VehicleState } from '@/stores/vehicleState';
+import type {
+  IAerospace,
+  IConventionalFighter,
+  ISmallCraft,
+} from '@/types/unit/AerospaceInterfaces';
+import type {
+  IBattleArmor,
+  IInfantry,
+  IProtoMech,
+} from '@/types/unit/PersonnelInterfaces';
+import type {
+  ISupportVehicle,
+  IVehicle,
+  IVTOL,
+} from '@/types/unit/VehicleInterfaces';
 
 /**
  * Result of exporting to BLK format
@@ -19,7 +34,7 @@ export interface IBlkExportResult {
 }
 
 /**
- * Union type for all exportable unit states
+ * Union type for all exportable editor unit states (legacy contract preserved)
  */
 export type ExportableUnitState =
   | VehicleState
@@ -27,3 +42,22 @@ export type ExportableUnitState =
   | BattleArmorState
   | InfantryState
   | ProtoMechState;
+
+/**
+ * Union type for native BLK handler-parsed unit objects
+ */
+export type ExportableNativeUnit =
+  | IVehicle
+  | IVTOL
+  | ISupportVehicle
+  | IAerospace
+  | IConventionalFighter
+  | ISmallCraft
+  | IBattleArmor
+  | IInfantry
+  | IProtoMech;
+
+/**
+ * Union of all supported BLK export inputs (editor states and native parsed units)
+ */
+export type ExportableBlkUnit = ExportableUnitState | ExportableNativeUnit;

@@ -1,3 +1,4 @@
+/** @spec openspec/specs/game-session-management/spec.md */
 import type {
   IGameEvent,
   IGameSession,
@@ -11,6 +12,7 @@ import {
 } from '@/utils/gameplay/battlefieldWreckTerrain';
 import { createTerrainChangedEvent } from '@/utils/gameplay/gameEvents';
 import { appendEvent } from '@/utils/gameplay/gameSession';
+import { applyChangedSessionTerrain } from '@/utils/gameplay/sessionTerrain';
 
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
 
@@ -22,7 +24,11 @@ export function appendAndPersistInteractiveSessionEvent(
   event: IGameEvent,
 ): void {
   const sessionBeforeEvent = context.getSession();
-  context.setSession(appendEvent(sessionBeforeEvent, event));
+  const updated = appendEvent(sessionBeforeEvent, event);
+  context.setSession(updated);
+  // A reconnect may append committed events without resolving a phase.
+  // Project the folded override, including any earlier explicit elevation.
+  applyChangedSessionTerrain(context.grid, sessionBeforeEvent, updated);
   applyBattlefieldWreckTerrainForNewInteractiveSessionEvents(
     context,
     sessionBeforeEvent,

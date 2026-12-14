@@ -1,8 +1,10 @@
 import Link from 'next/link';
 
 import { ReplaySpeedSelector } from '@/components/audit/replay';
+import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 
 import type { ReplayProjection } from './GameReplayPage.types';
+import type { IReplayBattleRules } from './replayBattleRules';
 
 import { BackIcon, HelpIcon } from './GameReplayPage.icons';
 
@@ -12,9 +14,51 @@ interface ReplayHeaderProps {
   readonly replay: ReplayProjection;
   readonly showKeyboardHelp: boolean;
   readonly onToggleKeyboardHelp: () => void;
+  /** Rules frozen in the opening. Omitted for battles outside a campaign. */
+  readonly battleRules?: IReplayBattleRules;
 }
 
-export function ReplayHeader({
+const BATTLE_RULES_TITLE = 'Rules used in this battle';
+
+function ReplayBattleRules({
+  battleRules,
+}: {
+  readonly battleRules: IReplayBattleRules;
+}): React.ReactElement {
+  return (
+    <div
+      className="border-border-theme-subtle bg-surface-base border-b px-4 py-2"
+      data-testid="replay-battle-rules"
+    >
+      {battleRules.kind === 'unreadable' ? (
+        <p role="alert" className="text-sm text-red-400">
+          The battle rules in this replay could not be read. Nothing was assumed
+          in their place.
+        </p>
+      ) : (
+        <BattleRulesSummary
+          title={BATTLE_RULES_TITLE}
+          rules={
+            battleRules.kind === 'recorded' ? battleRules.rules : undefined
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+export function ReplayHeader(props: ReplayHeaderProps): React.ReactElement {
+  return (
+    <div className="flex-shrink-0">
+      <ReplayHeaderBar {...props} />
+      {props.battleRules && (
+        <ReplayBattleRules battleRules={props.battleRules} />
+      )}
+    </div>
+  );
+}
+
+function ReplayHeaderBar({
   gameId,
   replaySourceLabel,
   replay,

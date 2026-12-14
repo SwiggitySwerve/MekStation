@@ -340,7 +340,7 @@ export function ArmorTab({
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-1">
                   <button
                     onClick={handleMaximize}
-                    disabled={readOnly || armorTonnage >= maxUsefulTonnage}
+                    disabled={readOnly || maximizeGain === null}
                     className={`${SECONDARY_ACTION} font-medium ${cs.button.disabledVisible}`}
                   >
                     {maximizeGain

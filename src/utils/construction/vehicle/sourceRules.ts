@@ -9,21 +9,27 @@ import { VTOLLocation } from '@/types/construction/UnitLocation';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { SupportVehicleSizeClass } from '@/types/unit/VehicleInterfaces';
-import { pushTonnageRangeErrors } from '@/utils/validation/unitTonnage';
+import {
+  nonPositiveTonnageErrors,
+  pushTonnageRangeErrors,
+} from '@/utils/validation/unitTonnage';
 
 import type { VehicleSlotUnit } from './itemSlots';
 
-import { getSupportVehicleBarArmorPoints } from './armor';
-import { isSmallSupportVehicle, validateVehicleEngine } from './engine';
+import { validateVehicleEngine } from './engine';
 import {
   validateCombatVehicleEquipment,
   validateSupportVehicleEquipment,
 } from './equipmentValidation';
 import {
-  vehicleArmorIntroYearErrors,
-  vehicleEngineIntroYearErrors,
-  vehicleEquipmentIntroYearErrors,
+  vehicleIntroYearErrors,
+  type VehicleSourceTechnologySlice,
 } from './introYear';
+import {
+  validateSupportVehicleArmorRules,
+  type SupportPatchworkArmorSlice,
+} from './supportArmorRules';
+import { validateSupportVehicleFuelRules } from './supportFuelRules';
 export interface VehicleSourceRuleResult {
   errors: string[];
   warnings: string[];
@@ -35,11 +41,15 @@ interface CommonVehicleRuleInput extends VehicleSlotUnit {
     readonly cruiseMP: number;
   };
   readonly techBase: string;
+  readonly sourceTechnology?: VehicleSourceTechnologySlice;
   readonly metadata: { readonly year: number };
   readonly originalBuildYear?: number;
+  readonly isOmni?: boolean;
+  readonly patchworkArmors?: readonly SupportPatchworkArmorSlice[];
   readonly totalArmorPoints: number;
   readonly maxArmorPoints: number;
   readonly armorLayoutError?: string;
+  readonly armorSourceError?: string;
   readonly armorByLocation: Readonly<Partial<Record<string, number>>>;
   readonly isTrailer?: boolean;
 }
@@ -50,24 +60,31 @@ export type VehicleSourceRuleInput = CommonVehicleRuleInput &
     | {
         readonly unitType: UnitType.SUPPORT_VEHICLE;
         readonly sizeClass: SupportVehicleSizeClass;
-        readonly barRating: number;
-        readonly armorTechRating: number;
+        readonly engineTechRating?: number;
+        readonly fuelTonnage?: number;
+        readonly barRating?: number | null;
+        readonly usesBarArmor?: boolean;
+        readonly armorTechRating?: number;
       }
   );
 export function validateVehicleSourceRules(
   unit: VehicleSourceRuleInput,
+  validationYear?: number,
 ): VehicleSourceRuleResult {
+  const errors = nonPositiveTonnageErrors(unit.tonnage);
+  if (errors.length > 0) return { errors, warnings: [], infos: [] };
   switch (unit.unitType) {
     case UnitType.VEHICLE:
-      return combatRules(unit);
+      return combatRules(unit, validationYear);
     case UnitType.VTOL:
-      return vtolRules(unit);
+      return vtolRules(unit, validationYear);
     case UnitType.SUPPORT_VEHICLE:
-      return supportRules(unit);
+      return supportRules(unit, validationYear);
   }
 }
 function combatRules(
-  unit: CommonVehicleRuleInput & { readonly isSuperheavy: boolean },
+  unit: VehicleSourceRuleInput & { readonly unitType: UnitType.VEHICLE },
+  validationYear?: number,
 ): VehicleSourceRuleResult {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -106,24 +123,7 @@ function combatRules(
     );
   }
 
-  errors.push(
-    ...vehicleEquipmentIntroYearErrors(unit),
-    ...vehicleArmorIntroYearErrors({
-      year: unit.metadata.year,
-      armorCode: unit.armorType,
-      armorTechLevel: unit.armorTechLevel,
-      clan: /clan/i.test(String(unit.techBase)),
-      mixed: /mixed/i.test(String(unit.techBase)),
-    }),
-    ...vehicleEngineIntroYearErrors({
-      year: unit.metadata.year,
-      engineCode: unit.engineType,
-      engineRating: unit.engineRating,
-      clanEngine: unit.clanEngine === true,
-      clan: /clan/i.test(String(unit.techBase)),
-      mixed: /mixed/i.test(String(unit.techBase)),
-    }),
-  );
+  errors.push(...vehicleIntroYearErrors(unit, validationYear));
 
   // Motion type specific validations
   if (unit.motionType === GroundMotionType.HOVER && unit.tonnage > 50) {
@@ -133,7 +133,10 @@ function combatRules(
   return { errors, warnings, infos };
 }
 
-function vtolRules(unit: CommonVehicleRuleInput): VehicleSourceRuleResult {
+function vtolRules(
+  unit: VehicleSourceRuleInput & { readonly unitType: UnitType.VTOL },
+  validationYear?: number,
+): VehicleSourceRuleResult {
   const errors: string[] = [];
   const warnings: string[] = [];
   const infos: string[] = [];
@@ -158,6 +161,8 @@ function vtolRules(unit: CommonVehicleRuleInput): VehicleSourceRuleResult {
     );
   }
 
+  errors.push(...vehicleIntroYearErrors(unit, validationYear));
+
   // Rotor cannot be armored beyond 2 points
   const rotorArmor = unit.armorByLocation?.[VTOLLocation.ROTOR] || 0;
   if (rotorArmor > 2) {
@@ -171,12 +176,14 @@ function supportRules(
   unit: VehicleSourceRuleInput & {
     readonly unitType: UnitType.SUPPORT_VEHICLE;
   },
+  validationYear?: number,
 ): VehicleSourceRuleResult {
   const errors: string[] = [];
   const warnings: string[] = [];
   const infos: string[] = [];
+  errors.push(...validateSupportVehicleFuelRules(unit));
   errors.push(...validateSupportVehicleEquipment(unit));
-  errors.push(...vehicleEquipmentIntroYearErrors(unit));
+  errors.push(...vehicleIntroYearErrors(unit, validationYear));
 
   // The size class comes from the one owner (engine.ts), so it always agrees
   // with the tonnage; only the movement-mode ceiling is checked here.
@@ -187,11 +194,6 @@ function supportRules(
     );
   }
 
-  // BAR rating validation
-  if (unit.barRating < 1 || unit.barRating > 10) {
-    errors.push('BAR rating must be between 1 and 10');
-  }
-
   // Armor validation
   if (unit.armorLayoutError) errors.push(unit.armorLayoutError);
   if (unit.totalArmorPoints > unit.maxArmorPoints) {
@@ -199,27 +201,8 @@ function supportRules(
       `Total armor (${unit.totalArmorPoints}) exceeds maximum (${unit.maxArmorPoints})`,
     );
   }
-  // TestEntity.correctArmorOverAllocation: the points must fit the armor
-  // tonnage they weigh (BAR armor types 43-51 are BAR 2-10); points over the
-  // limit are already reported above
-  if (
-    unit.armorType >= 43 &&
-    unit.armorType <= 51 &&
-    unit.totalArmorPoints <= unit.maxArmorPoints
-  ) {
-    const available = getSupportVehicleBarArmorPoints(
-      unit.totalArmorPoints,
-      unit.barRating,
-      unit.armorTechRating,
-      isSmallSupportVehicle(unit.tonnage), // RoundWeight.usesKilogramStandard
-      unit.maxArmorPoints,
-    );
-    if (unit.totalArmorPoints > available) {
-      errors.push(
-        `Armor allocated (${unit.totalArmorPoints}) exceeds the ${available} points its armor tonnage provides`,
-      );
-    }
-  }
+  if (unit.armorSourceError) errors.push(unit.armorSourceError);
+  else errors.push(...validateSupportVehicleArmorRules(unit));
 
   return { errors, warnings, infos };
 }

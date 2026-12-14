@@ -11,9 +11,13 @@
  * @spec openspec/changes/full-combat-parity/specs/heat-management-system/spec.md
  */
 
-// =============================================================================
-// Heat Thresholds — Canonical Values
-// =============================================================================
+// Standard Mek engine, MegaMek 48fcb2f64 Engine.java:699-755 and
+// Mek.java:1791-1795. Motive and equipment modifiers belong to calculateMovementHeat.
+export const WALK_HEAT = 1;
+export const RUN_HEAT = 2;
+export const EVADE_HEAT_BONUS = 2;
+export const SPRINT_HEAT = 3;
+export const JUMP_HEAT = 3;
 
 /**
  * Heat thresholds that trigger negative effects on a BattleMech.

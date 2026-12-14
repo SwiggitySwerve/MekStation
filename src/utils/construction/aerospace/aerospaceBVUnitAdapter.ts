@@ -15,7 +15,7 @@ import type {
 import { mapHeatSinkType } from '../../../services/conversion/ValueMappings';
 import {
   AerospaceCockpitType,
-  type AerospaceArc,
+  AerospaceArc,
   AerospaceSubType,
 } from '../../../types/unit/AerospaceInterfaces';
 import { UnitType } from '../../../types/unit/BattleMechInterfaces';
@@ -31,6 +31,7 @@ import { getAmmunitionEntry } from '../equipmentBVResolver';
 import { calculateHeatDissipation } from '../heatSinkCalculations';
 import { normalizeArcLocation } from './aerospaceBVArcs';
 import { calculateAerospaceBV } from './aerospaceBVCalculator';
+import { assertAerospaceBVUnitInputs } from './aerospaceBVInputGuards';
 
 // ============================================================================
 // Unit → BV Adapter (used by `calculateBattleValueForUnit` dispatch)
@@ -197,6 +198,15 @@ export function buildAerospaceBVInputFromUnit(
   // FU57/61's persisted family marker covers every FWS weight class.
   const supportVehicle =
     unit.isSupportVehicle || unit.isFixedWingSupport === true;
+  const subType = unitTypeToAerospaceSubType(unit.unitType);
+  const armorByArc = unit.armorTypeByArc
+    ? normalizeArmorArcs(unit.armorByArc ?? unit.armorAllocation, subType)
+    : undefined;
+  const { barRating } = assertAerospaceBVUnitInputs(
+    unit,
+    supportVehicle,
+    armorByArc?.[AerospaceArc.FUSELAGE],
+  );
   for (const raw of rawEquipment) {
     if (!raw || typeof raw !== 'object') continue;
     const item = raw as {
@@ -218,7 +228,6 @@ export function buildAerospaceBVInputFromUnit(
     });
   }
 
-  const subType = unitTypeToAerospaceSubType(unit.unitType);
   return {
     subType,
     isSupportVehicle: supportVehicle,
@@ -228,11 +237,7 @@ export function buildAerospaceBVInputFromUnit(
     hasSmallCockpit:
       unit.cockpit?.toUpperCase() === 'SMALL' ||
       unit.cockpitType === AerospaceCockpitType.SMALL,
-    barRating:
-      unit.barRating ??
-      (supportVehicle && unit.nativeAerospaceConstruction
-        ? Number(unit.nativeAerospaceConstruction.rawTags.barrating ?? 10)
-        : undefined),
+    barRating,
     techBase: unit.techBase,
     sourceTechType: unit.sourceTechType,
     year: unit.year ?? unit.metadata?.year,
@@ -254,9 +259,7 @@ export function buildAerospaceBVInputFromUnit(
           (unit as { readonly armorType?: string | number }).armorType,
         ),
     totalArmorPoints: unit.totalArmorPoints,
-    armorByArc: unit.armorTypeByArc
-      ? normalizeArmorArcs(unit.armorByArc ?? unit.armorAllocation, subType)
-      : undefined,
+    armorByArc,
     armorTypeByArc: normalizeArmorArcs(unit.armorTypeByArc, subType),
     equipment,
     // BVCalculator.java:1190-1247: each bin contributes its own catalog value.

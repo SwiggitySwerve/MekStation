@@ -3,10 +3,14 @@ import path from 'node:path';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { GameEngine, InteractiveSession } from '@/engine/GameEngine';
-import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
+import {
+  getCanonicalUnitService,
+  resetCanonicalUnitService,
+} from '@/services/units/CanonicalUnitService';
 import { GameSide, type IGameSession, type IGameUnit } from '@/types/gameplay';
+import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 
-import { DEMO_UNITS } from '../quickGameSetup.helpers';
+import { buildQuickGameDemoUnit, DEMO_UNITS } from '../quickGameSetup.helpers';
 
 describe('Quick Play catalog identity and recovery', () => {
   beforeEach(() => {
@@ -29,8 +33,14 @@ describe('Quick Play catalog identity and recovery', () => {
   });
 
   it.each(DEMO_UNITS)(
-    '$name resolves through the real canonical catalog',
+    '$name resolves through the real canonical catalog with live calculateUnitBV',
     async (unit) => {
+      const definition = await getCanonicalUnitService().getById(
+        unit.sourceUnitId,
+      );
+      expect(definition).not.toBeNull();
+      expect(unit.bv).toBe(calculateUnitBV(definition));
+
       const adapted = await adaptUnit(unit.sourceUnitId, {
         side: GameSide.Player,
       });
@@ -39,6 +49,30 @@ describe('Quick Play catalog identity and recovery', () => {
       expect(adapted?.walkMP).toBeGreaterThan(0);
     },
   );
+
+  it('derives Marauder MAD-3R (1363) and Hunchback HBK-4G (1041) live rather than stale placeholders', () => {
+    const byId = new Map(DEMO_UNITS.map((unit) => [unit.sourceUnitId, unit]));
+    expect(byId.get('marauder-mad-3r')?.bv).toBe(1363);
+    expect(byId.get('hunchback-hbk-4g')?.bv).toBe(1041);
+    expect(byId.get('atlas-as7-d')?.bv).toBe(1897);
+    expect(byId.get('wolverine-wvr-6r')?.bv).toBe(1101);
+    expect(byId.get('locust-lct-1v')?.bv).toBe(432);
+    expect(byId.get('shadow-hawk-shd-2h')?.bv).toBe(1064);
+  });
+
+  it('refuses to build a demo unit with missing BV facts rather than making it free', () => {
+    expect(() =>
+      buildQuickGameDemoUnit(
+        {
+          id: 'broken-demo',
+          chassis: 'Broken',
+          model: 'BRK-1',
+          tonnage: 50,
+        },
+        { maxArmor: {}, maxStructure: {} },
+      ),
+    ).toThrow(/BV|unitType/i);
+  });
 
   it('preserves the Locust combat capabilities after serialized session recovery', async () => {
     const locust = DEMO_UNITS.find((unit) => unit.variant === 'LCT-1V');

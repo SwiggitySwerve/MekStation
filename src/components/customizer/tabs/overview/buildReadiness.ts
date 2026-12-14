@@ -47,6 +47,7 @@ import {
 import { calculateArmorPercentage } from '@/services/pilot-mech-card/PilotMechCardDataService';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import { formatTons } from '@/utils/formatting';
+import { tonnageDifference } from '@/utils/physical/tonnage';
 
 import { formatValidationMessage } from '../../shared/validationMessageFormatting';
 
@@ -227,15 +228,15 @@ function weightSentence(
   titled: boolean,
 ): string {
   const max = formatTons(input.tonnage);
+  const remaining = tonnageDifference(input.tonnage, input.weightUsed);
+  if (!Number.isFinite(remaining)) return 'Weight unavailable.';
   if (status === 'error') {
     // "Overweight by 7.0 t" already states the amount.
-    const over = titled
-      ? 'Over the'
-      : `${formatTons(-input.weightRemaining)} over the`;
+    const over = titled ? 'Over the' : `${formatTons(-remaining)} over the`;
     return `${over} ${max} limit. ${OVERWEIGHT_FIX}`;
   }
-  if (input.weightRemaining === 0) return `All ${max} used.`;
-  return `${formatTons(input.weightRemaining)} free of ${max}.`;
+  if (remaining === 0) return `All ${max} used.`;
+  return `${formatTons(remaining)} free of ${max}.`;
 }
 
 function slotFillOf(input: ReadinessInput) {

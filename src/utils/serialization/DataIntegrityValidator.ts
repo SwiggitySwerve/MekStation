@@ -7,6 +7,16 @@
  */
 
 import {
+  evaluateUnitWeightInputs,
+  unitOverweightContextFromRecord,
+} from '@/utils/validation/unitWeight';
+import {
+  formatIntegrityOverweightDiagnostic,
+  formatWeightExpectedLimit,
+  isKilogramWeightDiagnostic,
+} from '@/utils/validation/weightDiagnostics';
+
+import {
   IIntegrityCheckResult,
   IIntegrityIssue,
   IntegritySeverity,
@@ -73,17 +83,73 @@ export function checkWeightConsistency(unitData: unknown): IIntegrityIssue[] {
   }
 
   const data = unitData as Record<string, unknown>;
-  const tonnage = data.tonnage as number | undefined;
-  const totalWeight = data.totalWeight as number | undefined;
+  const overweightContext = unitOverweightContextFromRecord(data);
+  const evaluation = evaluateUnitWeightInputs(
+    data.totalWeight,
+    data.tonnage,
+    overweightContext,
+  );
 
-  if (tonnage && totalWeight && totalWeight > tonnage) {
+  if (evaluation.kind === 'skipped') {
+    return issues;
+  }
+
+  const kilogramStandard = isKilogramWeightDiagnostic(
+    data.tonnage,
+    overweightContext,
+  );
+  const { limit } = evaluation.assessment;
+
+  if (evaluation.kind === 'invalid') {
+    if (evaluation.capacityIssue) {
+      const { reason, actual } = evaluation.capacityIssue;
+      issues.push({
+        severity: IntegritySeverity.ERROR,
+        code: IntegrityIssueCodes.WEIGHT_MISMATCH,
+        message:
+          reason === 'non-positive'
+            ? `Tonnage (${actual}t) must be a positive finite number`
+            : 'Tonnage is unavailable',
+        path: 'tonnage',
+        expected: reason === 'non-positive' ? '> 0' : 'positive finite tonnage',
+        actual,
+        canAutoRepair: false,
+      });
+    }
+    if (evaluation.usedIssue) {
+      const { reason, actual } = evaluation.usedIssue;
+      issues.push({
+        severity: IntegritySeverity.ERROR,
+        code: IntegrityIssueCodes.WEIGHT_MISMATCH,
+        message:
+          reason === 'negative'
+            ? `Total weight (${actual}t) cannot be negative`
+            : 'Total weight is unavailable',
+        path: 'totalWeight',
+        expected: Number.isFinite(limit)
+          ? formatWeightExpectedLimit(limit, { kilogramStandard })
+          : reason === 'negative'
+            ? '>= 0'
+            : 'non-negative finite weight',
+        actual,
+        canAutoRepair: false,
+      });
+    }
+    return issues;
+  }
+
+  if (evaluation.kind === 'overweight') {
+    const diagnostic = formatIntegrityOverweightDiagnostic(
+      evaluation.assessment,
+      kilogramStandard,
+    );
     issues.push({
       severity: IntegritySeverity.ERROR,
       code: IntegrityIssueCodes.WEIGHT_MISMATCH,
-      message: `Total weight (${totalWeight}t) exceeds tonnage (${tonnage}t)`,
+      message: diagnostic.message,
       path: 'totalWeight',
-      expected: `<= ${tonnage}`,
-      actual: `${totalWeight}`,
+      expected: diagnostic.expected,
+      actual: diagnostic.actual,
       canAutoRepair: false,
     });
   }

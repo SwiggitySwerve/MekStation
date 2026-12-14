@@ -418,7 +418,7 @@ The system SHALL provide a tabbed customizer interface for vehicles.
 #### Scenario: Status bar
 
 - **WHEN** the vehicle customizer is open
-- **THEN** a status bar SHALL display: tonnage, weight free, movement (cruise/flank), armor allocated, turret-mounted equipment mass (if applicable), equipment count
+- **THEN** a status bar SHALL display: tonnage, weight free, movement (cruise/flank), armor allocated, turret-mounted equipment weight (if applicable), equipment count
 - **AND** turret mass SHALL NOT use a capacity denominator
 - **AND** weight overages SHALL show in red
 - **AND** unallocated armor SHALL show in amber
@@ -593,7 +593,7 @@ Source: MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`,
 `TestEntity.java:1487-1512,1611-1618`, `TestTank.java:426-428` and
 `TestSupportVehicle.java:1221-1223`.
 
-### Requirement: Shared variable vehicle equipment mass
+### Requirement: Shared variable vehicle equipment weight
 
 The combat editor SHALL call the existing shared support variable-mass owner.
 The status total and turret figures SHALL supply the same engine and weapon
@@ -675,13 +675,13 @@ equipment identities nor locations and establishes no equipment/BV parity claim.
 
 ### Requirement: Ordinary combat turret mechanism mass
 
-The existing turret owner SHALL charge 10% of resolved qualifying equipment mass
+The existing turret owner SHALL charge 10% of resolved qualifying equipment weight
 for combat vehicles using default half-ton construction rounding and no assigned
 Omni base-chassis mechanism allowance. It SHALL round upward to a half ton,
 independently for each installed ordinary or VTOL chin turret. Chin SHALL use
 the same coefficient as Single and Dual. Validation and weight composition
 SHALL consume this rule, and the status bar SHALL display its resulting weight
-budget. Ammunition SHALL remain in total equipment mass and SHALL NOT increase
+budget. Ammunition SHALL remain in total equipment weight and SHALL NOT increase
 the mechanism basis.
 
 Source: MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`,
@@ -845,7 +845,7 @@ presence (even a zero payload); Tank.java:268 defaults it to false.
 - **WHEN** composed using real catalog equipment and standard controls
 - **THEN** engine SHALL weigh 8.5, controls 1, lift 2, structure 2, armor 3,
   weapons 3 and turret 0.5 tons, totaling 20 with zero free
-- **AND** the fixture's additional heat sinks are zero, without claiming a
+- **AND** the fixture's external heat sinks are zero, without claiming a
   general vehicle heat-sink implementation or BV parity
 
 ### Requirement: Base vehicle flank movement consistency
@@ -896,7 +896,7 @@ Source: MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`, `TestTank.java:178-2
 
 - **GIVEN** an ammunition definition whose mass is invalid
 - **WHEN** grouped quantities are computed
-- **THEN** its mounted and total equipment mass SHALL be unavailable without poisoning the non-ammunition mechanism basis
+- **THEN** its mounted and total equipment weight SHALL be unavailable without poisoning the non-ammunition mechanism basis
 - **AND** a known non-energy classification SHALL NOT make amplifier basis unknown merely because its mass is invalid
 - **AND** an unresolved definition SHALL keep its possible amplifier contribution unknown
 
@@ -934,7 +934,7 @@ Source: MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`, `TestTank.java:178-2
 
 ### Requirement: Environmental sealing mounted mass identity
 
-The vehicle mounted-equipment mass owner SHALL apply the same environmental
+The vehicle mounted-equipment weight owner SHALL apply the same environmental
 sealing rule to the legacy catalog identity and its generated registry identity.
 Non-support mounted sealing SHALL weigh one tenth of declared tonnage using
 standard upward half-ton rounding. Support sealing SHALL add zero mounted mass
@@ -1236,7 +1236,7 @@ verifier weapon and ammunition terms.
 - **WHEN** the construction handler weighs it
 - **THEN** they SHALL weigh 4, 5 and 20 tons and the torpedo ammunition bin SHALL weigh 1 ton
 
-### Requirement: Small support vehicle weapon mass
+### Requirement: Small support vehicle weapon weight
 
 A support vehicle under 5 tons SHALL weigh its weapons at their pinned type
 tonnage, SHALL take an Omni chassis's fixed fire-control mass when positive, and

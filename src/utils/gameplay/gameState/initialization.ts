@@ -1,3 +1,4 @@
+/** @spec openspec/specs/game-session-management/spec.md */
 import {
   Facing,
   GamePhase,
@@ -37,6 +38,7 @@ export function createInitialUnitState(
   startPosition: IHexCoordinate,
   startFacing: Facing = Facing.North,
   neuralInterfaceMode?: IGameConfig['neuralInterfaceMode'],
+  condition?: IGameUnit['campaignCondition'],
 ): IUnitGameState {
   // Seed ammo bins from the unit's construction data (per
   // `wire-ammo-consumption`). One bin per ton; each starts full. When
@@ -49,7 +51,7 @@ export function createInitialUnitState(
         binId: bin.binId,
         weaponType: bin.weaponType,
         location: bin.location,
-        remainingRounds: bin.maxRounds,
+        remainingRounds: condition?.ammo[bin.binId] ?? bin.maxRounds,
         maxRounds: bin.maxRounds,
         damagePerRound: bin.damagePerRound,
         isExplosive: bin.isExplosive,
@@ -61,7 +63,7 @@ export function createInitialUnitState(
   // `unit.unitType` to seed the per-type combat-behavior envelope. Throws
   // when one of the four supported per-type discriminants is missing its
   // construction-input block (Decision: "throw, do not warn").
-  const combatState = buildCombatStateForUnit(unit);
+  const combatState = buildCombatStateForUnit(unit, condition);
 
   return {
     id: unit.id,
@@ -89,7 +91,7 @@ export function createInitialUnitState(
     position: startPosition,
     facing: startFacing,
     secondaryFacing: startFacing,
-    heat: 0,
+    heat: condition?.heat ?? 0,
     movementThisTurn: MovementType.Stationary,
     hexesMovedThisTurn: 0,
     // Per `add-encounter-swarm-harness` Phase 1: copy pilot skills from
@@ -140,8 +142,8 @@ export function createInitialUnitState(
     // spliced from the adapted catalog unit by
     // `gameUnitsWithAdaptedCombatSeeds`). Legacy synthetic fixtures omit
     // both and keep the empty-map behavior.
-    armor: unit.armorByLocation ? { ...unit.armorByLocation } : {},
-    structure: unit.structureByLocation ? { ...unit.structureByLocation } : {},
+    armor: { ...(condition?.armor ?? unit.armorByLocation) },
+    structure: { ...(condition?.structure ?? unit.structureByLocation) },
     // Per `add-bot-retreat-behavior` § 2 (Trigger A): the retreat trigger
     // needs the points-of-internal-structure ratio
     // `sum(starting - current) / sum(starting)`. Seeded with the full
@@ -155,7 +157,7 @@ export function createInitialUnitState(
     destroyedLocations: [],
     destroyedEquipment: [],
     ammo: {},
-    pilotWounds: 0,
+    pilotWounds: condition?.pilotWounds ?? 0,
     pilotToughness: unit.pilotToughness,
     pilotConscious: true,
     destroyed: false,

@@ -67,6 +67,24 @@ export function calculateAerospaceAmmoBV(
   return calculateAerospaceAmmoBVPools(equipment, ammo, nativeGroups).total;
 }
 
+function recordZeroBVBin(
+  available: Record<string, number>,
+  id: string,
+  entry: ReturnType<typeof getEquipmentEntry>,
+): void {
+  // Some native zero-BV bins arrive as miscellaneous equipment. Retain only
+  // a usable physical bin confirmed by its existing ammunition catalog entry.
+  const binEntry = entry ? getAmmunitionEntry(entry.name) : undefined;
+  const bin = binEntry
+    ? resolveNativeAmmoBin(id.replace(/^[^:]+/, binEntry.id))
+    : undefined;
+  const binGroup = binEntry
+    ? getMechDiagnosticAmmoBVGroup(binEntry.id)
+    : undefined;
+  if (binGroup && binEntry?.battleValue === 0 && bin && bin.shots > 0)
+    addBVToAmmoCapGroup(available, binGroup, binEntry.battleValue);
+}
+
 /** Existing capped total and source-backed native diagnostics before FCS/speed.
  * Supplemental native identities affect diagnostics only, never ammo arithmetic.
  * @spec establish-all-unit-data-parity: Aerospace ammunition diagnostics
@@ -75,6 +93,7 @@ export function calculateAerospaceAmmoBVPools(
   equipment: readonly IAerospaceBVEquipment[],
   ammo: readonly IAerospaceBVAmmo[],
   nativeGroups = false,
+  sourceEquipment: readonly IAerospaceBVEquipment[] = equipment,
 ): IAerospaceAmmoBVPools {
   // Bucket weapon BV by normalized equipment id so ammo entries can match.
 
@@ -82,6 +101,18 @@ export function calculateAerospaceAmmoBVPools(
   const available: Record<string, number> = {};
   const cap: Record<string, number> = {};
   const supplementalAvailable: Record<string, number> = {};
+
+  // The firing pool excludes physical bins. Read availability from the
+  // source mounts without including them in the launcher caps or arithmetic.
+  if (nativeGroups) {
+    for (const item of sourceEquipment) {
+      recordZeroBVBin(
+        supplementalAvailable,
+        item.id,
+        getEquipmentEntry(item.id),
+      );
+    }
+  }
 
   for (const item of equipment) {
     if (nativeGroups && (item.isAmmo ?? isAmmunitionEquipmentId(item.id)))
@@ -92,21 +123,6 @@ export function calculateAerospaceAmmoBVPools(
 
     // BVCalculator.java:1190-1240: native ammo type/rack crosses tech bases.
     const entry = nativeGroups ? getEquipmentEntry(item.id) : undefined;
-    // Some native zero-BV bins arrive as miscellaneous equipment. Retain only
-    // a usable physical bin confirmed by its existing ammunition catalog entry.
-    const binEntry = entry ? getAmmunitionEntry(entry.name) : undefined;
-    const bin = binEntry
-      ? resolveNativeAmmoBin(item.id.replace(/^[^:]+/, binEntry.id))
-      : undefined;
-    const binGroup = binEntry
-      ? getMechDiagnosticAmmoBVGroup(binEntry.id)
-      : undefined;
-    if (binGroup && binEntry?.battleValue === 0 && bin && bin.shots > 0)
-      addBVToAmmoCapGroup(
-        supplementalAvailable,
-        binGroup,
-        binEntry.battleValue,
-      );
     // Reuse the shared diagnostic identities, including primitive AC and AMS;
     // they must not expand the compatibility groups used by the numeric API.
     const nativeGroup = nativeGroups

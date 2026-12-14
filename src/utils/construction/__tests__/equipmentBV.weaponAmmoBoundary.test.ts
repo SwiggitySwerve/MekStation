@@ -62,6 +62,24 @@ beforeAll(async () => {
   await getEquipmentLookupService().initialize();
   await getEquipmentRegistry().initialize();
 });
+// An explicit saved slug is a stable editor ID. Native AmmoType lookup
+// still prices the bin (48fcb2f64, AmmoType.java:15410-15423).
+it.each(['coolant-pod', 'coolant-pod:omni'])(
+  'keeps saved %s distinct from typed ammunition lookup',
+  (id) => {
+    expect(getEquipmentEntry(id)?.id).toBe('coolant-pod');
+    expect(getAmmunitionEntry(id)?.id).toBe('coolant-pod-registry');
+    for (const [tech, mode, slots] of [
+      [TechBase.INNER_SPHERE, TechBaseMode.INNER_SPHERE, undefined],
+      [TechBase.CLAN, TechBaseMode.CLAN, undefined],
+      [TechBase.INNER_SPHERE, TechBaseMode.MIXED, []],
+    ] as const) {
+      expect(resolveEquipmentId(id, tech, mode, slots).equipmentDef?.id).toBe(
+        'coolant-pod',
+      );
+    }
+  },
+);
 // ISMRM1..5.java:57-63; ISBAMRM1..5.java:67-70; AmmoType.java:15093-15236.
 it.each([1, 2, 3, 4, 5])(
   'keeps MRM-%d source names distinct from canonical ammo IDs',

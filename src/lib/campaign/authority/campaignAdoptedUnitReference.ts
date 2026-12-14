@@ -22,20 +22,40 @@
  *
  * The custom record is the durable one (`custom_units`, written through
  * `UnitRepository`), so a reference adopted here resolves to the same
- * definition after a server restart.
+ * definition after a server restart. A pinned `sourceVersion` reads the
+ * construction from that saved version (`unit_versions`), so a later
+ * library save cannot change a unit the campaign already holds.
+ *
+ * A campaign that recorded the construction a roster unit received
+ * (`campaign_unit_construction`) answers first, through the server-only
+ * `readAssignedDesign` port. A bound custom design adopts from those
+ * stored bytes, so library edits, pruning and deletion cannot reach it;
+ * a bound canonical reference adopts only once its assignment verifies;
+ * a refusal is final. Only an unbound unit reads the library as before.
  *
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-management/spec.md
  *   ("Customized Units Adopt Canonically")
  */
 
+import type {
+  AssignedDesignResult,
+  AssignedDesignUnit,
+} from '@/types/campaign/AssignedDesign';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { RosterUnitSource } from '@/types/campaign/RosterUnitSource';
-import type { ICustomUnitRecord } from '@/types/persistence/UnitPersistence';
+import type {
+  ICustomUnitRecord,
+  IVersionRecord,
+} from '@/types/persistence/UnitPersistence';
 import type {
   ISerializedCriticalSlots,
   ISerializedEquipment,
 } from '@/types/unit/UnitSerialization';
 
+import {
+  matchesCustomRevision,
+  readCustomRevisionData,
+} from '@/services/units/customCombatRevision';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
 /** The two tactical seats a co-op campaign admits (design D2). */
@@ -100,7 +120,10 @@ export type AdoptUnitUnresolvedReason =
   | 'invalid-unit-source'
   | 'missing-unit-reference'
   | 'custom-unit-record-absent'
-  | 'custom-unit-payload-unreadable';
+  | 'custom-unit-version-absent'
+  | 'custom-unit-version-mismatch'
+  | 'custom-unit-payload-unreadable'
+  | 'assigned-design-refused';
 
 export type AdoptUnitReferenceResult =
   | { readonly kind: 'adopted'; readonly reference: IAdoptedUnitReference }
@@ -108,6 +131,8 @@ export type AdoptUnitReferenceResult =
       readonly kind: 'unresolved';
       readonly unitId: string;
       readonly reason: AdoptUnitUnresolvedReason;
+      /** The assignment reader's own words, for `assigned-design-refused`. */
+      readonly message?: string;
     };
 
 /** Narrow an unknown JSON value to a plain object without widening to `any`. */
@@ -252,6 +277,19 @@ export function adoptRosterUnitReference(input: {
   readonly projection: IRosterUnitProjection;
   readonly adoptedAt: string;
   readonly resolveCustomUnit: (unitRef: string) => ICustomUnitRecord | null;
+  /** Reads one saved version, e.g. `VersionRepository.getVersion`. */
+  readonly resolveCustomUnitVersion: (
+    unitRef: string,
+    version: number,
+  ) => IVersionRecord | null;
+  /**
+   * The campaign's recorded assignment for this unit, bound to its
+   * campaign by the caller. Server only. Absent where no campaign
+   * assignment exists to consult, which leaves the library path.
+   */
+  readonly readAssignedDesign?: (
+    unit: AssignedDesignUnit,
+  ) => AssignedDesignResult;
 }): AdoptUnitReferenceResult {
   const { projection } = input;
   const parsed = parseRosterUnitSource(projection.unitSource);
@@ -281,8 +319,31 @@ export function adoptRosterUnitReference(input: {
       : { sourceVersion: projection.sourceVersion }),
   };
 
+  const assigned: AssignedDesignResult = input.readAssignedDesign?.(
+    projection,
+  ) ?? { kind: 'unbound' };
+  if (assigned.kind === 'refused') {
+    return {
+      kind: 'unresolved',
+      unitId: projection.unitId,
+      reason: 'assigned-design-refused',
+      message: assigned.message,
+    };
+  }
+  if (assigned.kind === 'bound' && assigned.unitSource !== parsed.source) {
+    return {
+      kind: 'unresolved',
+      unitId: projection.unitId,
+      reason: 'assigned-design-refused',
+      message: `Assigned design for ${projection.unitId} is ${assigned.unitSource}, not ${parsed.source}.`,
+    };
+  }
+
   if (parsed.source === 'canonical') {
     return { kind: 'adopted', reference: base };
+  }
+  if (assigned.kind === 'bound' && assigned.unitSource === 'custom') {
+    return adoptAssignedCustom(input, base, assigned.design);
   }
 
   const record = input.resolveCustomUnit(projection.unitRef);
@@ -294,15 +355,47 @@ export function adoptRosterUnitReference(input: {
     };
   }
 
+  // A pinned unit reads its pinned version, never the latest save. An
+  // unpinned unit keeps the earlier behaviour and reads the current record.
   let payload: unknown;
-  try {
-    payload = JSON.parse(record.data);
-  } catch {
-    return {
-      kind: 'unresolved',
-      unitId: projection.unitId,
-      reason: 'custom-unit-payload-unreadable',
-    };
+  let updatedAt = record.updatedAt;
+  if (projection.sourceVersion !== undefined) {
+    const pinned = input.resolveCustomUnitVersion(
+      projection.unitRef,
+      projection.sourceVersion,
+    );
+    if (pinned === null) {
+      return {
+        kind: 'unresolved',
+        unitId: projection.unitId,
+        reason: 'custom-unit-version-absent',
+      };
+    }
+    if (
+      !matchesCustomRevision(
+        pinned,
+        projection.unitRef,
+        projection.sourceVersion,
+      )
+    ) {
+      return {
+        kind: 'unresolved',
+        unitId: projection.unitId,
+        reason: 'custom-unit-version-mismatch',
+      };
+    }
+    payload = readCustomRevisionData(
+      pinned,
+      projection.unitRef,
+      projection.sourceVersion,
+    );
+    if (pinned.version !== record.currentVersion) updatedAt = pinned.savedAt;
+  } else {
+    try {
+      payload = JSON.parse(record.data);
+    } catch {
+      payload = null;
+    }
   }
   const customization = readCustomization(payload);
   if (customization === null) {
@@ -318,9 +411,61 @@ export function adoptRosterUnitReference(input: {
     reference: {
       ...base,
       sourceCreatedAt: record.createdAt,
-      sourceUpdatedAt: record.updatedAt,
-      sourceRecordVersion: record.currentVersion,
+      sourceUpdatedAt: updatedAt,
+      sourceRecordVersion: projection.sourceVersion ?? record.currentVersion,
       customization,
     },
+  };
+}
+
+/**
+ * Adopt a custom unit from the construction its campaign recorded. The
+ * stored bytes are the design; the library only lends timestamps, and
+ * only while the pinned version it saved is still there to prove them.
+ */
+function adoptAssignedCustom(
+  input: Parameters<typeof adoptRosterUnitReference>[0],
+  base: IAdoptedUnitReference,
+  design: Record<string, unknown>,
+): AdoptUnitReferenceResult {
+  const { projection } = input;
+  const customization = readCustomization(design);
+  if (customization === null) {
+    return {
+      kind: 'unresolved',
+      unitId: projection.unitId,
+      reason: 'custom-unit-payload-unreadable',
+    };
+  }
+  const version = projection.sourceVersion;
+  return {
+    kind: 'adopted',
+    reference: {
+      ...base,
+      ...provenLibraryTimestamps(input, base.unitRef, version),
+      ...(version === undefined ? {} : { sourceRecordVersion: version }),
+      customization,
+    },
+  };
+}
+
+/** The library's timestamps for the pinned version, or none if unproven. */
+function provenLibraryTimestamps(
+  input: Parameters<typeof adoptRosterUnitReference>[0],
+  unitRef: string,
+  version: number | undefined,
+): Pick<IAdoptedUnitReference, 'sourceCreatedAt' | 'sourceUpdatedAt'> {
+  if (version === undefined) return {};
+  const record = input.resolveCustomUnit(unitRef);
+  const saved = record && input.resolveCustomUnitVersion(unitRef, version);
+  if (!record || !saved || !matchesCustomRevision(saved, unitRef, version)) {
+    return {};
+  }
+  return {
+    sourceCreatedAt: record.createdAt,
+    sourceUpdatedAt:
+      saved.version === record.currentVersion
+        ? record.updatedAt
+        : saved.savedAt,
   };
 }

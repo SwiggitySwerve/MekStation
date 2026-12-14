@@ -1,3 +1,4 @@
+/** @spec openspec/specs/encounter-system/spec.md */
 import type { NextRouter } from 'next/router';
 
 import { useCallback, useRef, useState } from 'react';
@@ -17,7 +18,12 @@ import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession
 import { linkEncounterSession } from '@/services/encounter/encounterLifecycleClient';
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
-import { buildFromSkirmishConfig } from '@/utils/gameplay/preBattleSessionBuilder';
+import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
+import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
+import {
+  buildFromSkirmishConfig,
+  resolveSkirmishLaunchSeed,
+} from '@/utils/gameplay/preBattleSessionBuilder';
 import { logger } from '@/utils/logger';
 
 interface UsePreBattleSkirmishOptions {
@@ -28,8 +34,8 @@ interface UsePreBattleSkirmishOptions {
   /**
    * Debug `?seed=N` override parsed by the pre-battle page (design D5).
    * When present it replaces `Date.now()` as the skirmish engine's dice
-   * seed; absent/invalid values fall back to `Date.now()` (unchanged
-   * pre-change behavior).
+   * seed; absent/invalid values fall back to `Date.now()`. Either way the
+   * recorded seed is the uint32 `SeededRandom` uses.
    */
   seedOverride?: number;
 }
@@ -59,13 +65,17 @@ function stripPilotFromSelections(
   );
 }
 
+function matchesSkirmishUnitId(left: string, right: string): boolean {
+  return left === right || sameNormalizedUnitIdentity(left, right);
+}
+
 function applyPilotToSelection(
   list: readonly ISkirmishUnitSelection[],
   unitId: string,
   pilot: IPilot | null,
 ): readonly ISkirmishUnitSelection[] {
   return list.map((unit) =>
-    unit.unitId === unitId
+    matchesSkirmishUnitId(unit.unitId, unitId)
       ? {
           ...unit,
           pilot: pilot
@@ -75,6 +85,7 @@ function applyPilotToSelection(
                 gunnery: pilot.skills.gunnery,
                 piloting: pilot.skills.piloting,
                 rpgToughness: pilot.rpgToughness,
+                ...projectAssignedPilotAbilities(pilot),
               }
             : null,
         }
@@ -100,7 +111,10 @@ function addUniqueSkirmishUnit(
   selection: ISkirmishUnitSelection,
 ): readonly ISkirmishUnitSelection[] {
   if (units.length >= 2) return units;
-  if (units.some((unit) => unit.unitId === selection.unitId)) return units;
+  if (
+    units.some((unit) => matchesSkirmishUnitId(unit.unitId, selection.unitId))
+  )
+    return units;
   return [...units, selection];
 }
 
@@ -153,6 +167,22 @@ function buildGameUnits(
     gunnery: unit.gunnery,
     piloting: unit.piloting,
     pilotToughness: unit.pilotToughness,
+    ...(unit.abilities !== undefined ? { abilities: unit.abilities } : {}),
+    ...(unit.designatedWeaponType !== undefined
+      ? { designatedWeaponType: unit.designatedWeaponType }
+      : {}),
+    ...(unit.designatedWeaponCategory !== undefined
+      ? { designatedWeaponCategory: unit.designatedWeaponCategory }
+      : {}),
+    ...(unit.designatedTargetId !== undefined
+      ? { designatedTargetId: unit.designatedTargetId }
+      : {}),
+    ...(unit.designatedRangeBracket !== undefined
+      ? { designatedRangeBracket: unit.designatedRangeBracket }
+      : {}),
+    ...(unit.designatedEnvironment !== undefined
+      ? { designatedEnvironment: unit.designatedEnvironment }
+      : {}),
   }));
 }
 
@@ -161,7 +191,18 @@ async function createInteractiveSkirmishSession(
   encounter: IEncounter,
   seedOverride?: number,
 ): Promise<InteractiveSession> {
-  const session = buildFromSkirmishConfig(config);
+  // One set of launch inputs: the scaffold and the real session must
+  // record the same seed, terrain, flags and victory conditions.
+  const launchConfig: ISkirmishLaunchConfig = {
+    ...config,
+    optionalRules: config.optionalRules ?? encounter.optionalRules,
+  };
+  const grid = createGridFromTerrainPreset(
+    launchConfig.mapRadius,
+    launchConfig.terrainPreset,
+  );
+  const seed = resolveSkirmishLaunchSeed(seedOverride);
+  const session = buildFromSkirmishConfig(launchConfig, { seed, grid });
   const [playerAdapted, opponentAdapted] = await Promise.all([
     Promise.all(
       config.player.units.map((unit) => adaptSelection(unit, GameSide.Player)),
@@ -179,10 +220,13 @@ async function createInteractiveSkirmishSession(
   ).map((unit, index) => ({ ...unit, id: session.units[index].id }));
 
   const engine = new GameEngine({
-    seed: seedOverride ?? Date.now(),
-    mapRadius: config.mapRadius,
-    turnLimit: config.turnLimit,
-    grid: createGridFromTerrainPreset(config.mapRadius, config.terrainPreset),
+    seed,
+    mapRadius: session.config.mapRadius,
+    turnLimit: session.config.turnLimit,
+    victoryConditions: session.config.victoryConditions,
+    optionalRules: session.config.optionalRules,
+    minefields: launchConfig.minefields,
+    grid,
   });
   return engine.createInteractiveSession(
     adaptedUnits.slice(0, config.player.units.length),
@@ -225,7 +269,9 @@ export function usePreBattleSkirmish({
   }, []);
 
   const removePlayerUnit = useCallback((unitId: string) => {
-    setPlayerUnits((prev) => prev.filter((unit) => unit.unitId !== unitId));
+    setPlayerUnits((prev) =>
+      prev.filter((unit) => !matchesSkirmishUnitId(unit.unitId, unitId)),
+    );
   }, []);
 
   const addOpponentUnit = useCallback((selection: ISkirmishUnitSelection) => {
@@ -233,7 +279,9 @@ export function usePreBattleSkirmish({
   }, []);
 
   const removeOpponentUnit = useCallback((unitId: string) => {
-    setOpponentUnits((prev) => prev.filter((unit) => unit.unitId !== unitId));
+    setOpponentUnits((prev) =>
+      prev.filter((unit) => !matchesSkirmishUnitId(unit.unitId, unitId)),
+    );
   }, []);
 
   const assignPlayerPilot = useCallback(

@@ -398,6 +398,16 @@ Black Lanner F LA and Linebacker I LA/RA now link three guns to each array:
 20.1; totals alone cannot establish mount parity. Repartitioning may change
 binary floating-point addition at the last bit; no rounding/clamp is added.
 
+Saved Mech critical grids write exact catalog weapon display names (such as
+`Machine Gun (Clan)` and `Light Machine Gun (Clan)`), optionally followed by
+`(R)`, `(T)`, `(OMNIPOD)`, or `(ARMORED)` mount markers (`MtfFile.java:952-957,1010-1021`
+at 48fcb2f64). After stripping those mount markers, `machineGunArrays.ts` checks
+the closed source-token groups first and otherwise resolves exact non-ammunition
+catalog weapon names/IDs through `criticalWeaponId`, `getEquipmentEntry`, and
+`catalogMachineGunKey` so Black Lanner F and Linebacker I keep their 10.05/10.05
+per-array partition across save/reopen and non-MG/ammo/variant slots remain
+blockers (`MekFileParser.java:895-948`).
+
 ## One-shot BV heat
 
 `weaponHeat.ts` owns one-shot identity projection and heat /4. The shared
@@ -547,3 +557,35 @@ checks alone do not attest compiled binaries. `--facts` accepts retained raw
 extractor output for deterministic generator tests, not as a runtime pin proof.
 The node tests also verify that generating/checking a module leaves the existing
 native weapon flag file byte-unchanged. Missing admission context remains an explicit diagnostic gap, not a zero-shot fact.
+
+## Source spellings and diagnostic lookups
+
+The primary source lookup still reports unknown equipment. When the comparison
+tries another technology's spelling it first checks for a real non-ammunition
+entry. It never tries to qualify a Clan entry a second time. System actuators,
+empty field-gun blocks and the dynamically priced ProtoMech quad melee system
+do not require a catalog price. See MegaMek `48fcb2f64a1b`,
+`MtfFile.java:962–999`, `BLKFile.java:253–256` and
+`MiscType.java:1367–1370,9438–9464`.
+
+[Source aliases](sourceLookupAliases.ts) preserve the prototype rocket launcher,
+Long Tom Cannon, chemical laser, RISC laser and wire-guided launcher identities.
+The wire-guided launcher has a valid zero BV. See `PrototypeRL20.java:55–67`,
+`LongTomCannon.java:60–73`, `CLChemicalLaserMedium.java:56–74`,
+`ISRISCHyperLaser.java:70–83` and `InfantrySupportWireGuidedMissileWeapon.java:57–64`.
+
+The converted `issrm4-os` spelling uses the base price only inside the BV
+resolver. The BattleMech owner applies the one-shot reduction once. General
+mass lookups keep the separate mount identity. [Heat](weaponHeat.ts) retains
+the original spelling through a technology lookup and applies the one-shot
+adjustment once. See `ISSRM4OS.java:75`, `ISTSEMPOneShot.java:56` and
+`HeatTrackingBVCalculator.java:170–180` at the same pin.
+
+## Live score invalidation
+
+@spec openspec/specs/unit-services/spec.md
+@spec openspec/specs/force-management/spec.md
+
+[The catalog loader](catalogLoader.ts) owns the equipment dependency revision. A revision read loads no catalogs. Starting a bundled lazy load keeps the revision stable. Replacing, resetting or mutating live equipment, ammunition or aliases invalidates dependent scores. [Tracked maps](catalogTracking.ts) copy incoming entries and protect their read-only nested fields. Changes to name mappings also invalidate the derived lowercase lookup.
+
+[Live family enrichment](../../../services/units/nodeCatalogBV.ts) separates in-flight calculations and completed scores by generation. Old work cannot repopulate a new generation. Historical reports keep their own lookup. [Force scoring](../../../services/forces/ForceRepository.bvCache.server.ts) checks the design contents and relevant source identity as well as the equipment revision. A calculation spanning a revision change cannot populate the next cache.

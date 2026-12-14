@@ -1,5 +1,5 @@
 import type { VehicleEngineType } from '@/types/construction/EngineType';
-import type { IVehicleTurretSourceContext } from '@/types/unit/VehicleInterfaces';
+import type { IVehicleAllowanceSourceContext } from '@/types/unit/VehicleInterfaces';
 /**
  * Vehicle Construction Validation Pipeline
  *
@@ -7,18 +7,23 @@ import type { IVehicleTurretSourceContext } from '@/types/unit/VehicleInterfaces
  * Rule IDs registered here:
  *   VAL-VEHICLE-ENGINE    — engine rating legal, motion-type exclusions
  *   VAL-VEHICLE-TURRET    — turret mass rule + motion-type eligibility
- *   VAL-VEHICLE-ARMOR-LOC - rotor and unavailable location limits
- *   VAL-VEHICLE-POWER-AMP — power amps present when required
- *   VAL-VEHICLE-SOURCE    — the shared source rules (validateVehicleSourceRules)
- *   VAL-VEHICLE-WEIGHT    — total mass within tonnage (unitOverweightErrors)
+ *   VAL-VEHICLE-ARMOR-LOC    - rotor and unavailable location limits
+ *   VAL-VEHICLE-POWER-AMP    — power amps present when required
+ *   VAL-VEHICLE-FIRE-CONTROL — Omni support base-chassis fire-control capacity
+ *   VAL-VEHICLE-SOURCE       — the shared source rules (validateVehicleSourceRules)
+ *   VAL-VEHICLE-WEIGHT       — total mass within tonnage (unitOverweightErrors)
  */
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { VehicleOnlyEngineType } from '@/types/construction/EngineType';
+import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
-import { isValidWeight } from '@/utils/physical/weightUtils';
+import {
+  isValidWeight,
+  roundWeightToGrams,
+} from '@/utils/physical/weightUtils';
 import { nonPositiveTonnageErrors } from '@/utils/validation/unitTonnage';
 import { unitOverweightErrors } from '@/utils/validation/unitWeight';
 
@@ -27,7 +32,8 @@ import {
   computeVehicleControlsLiftWeights,
   type VehicleControlsLiftContext,
 } from './controlsLift';
-import { validateVehicleEngine } from './engine';
+import { isSmallSupportVehicle, validateVehicleEngine } from './engine';
+import { evaluateSupportFireControlAllowance } from './mountedWeight';
 import { validatePowerAmplifiers } from './powerAmplifier';
 import {
   validateVehicleSourceRules,
@@ -38,11 +44,19 @@ import {
   hasSixSideVehicleHull,
   VehicleStructureType,
 } from './structure';
+import { computeSupportTransportWeights } from './supportTransport';
 import {
+  computeSupportStructureWeight,
+  type SupportStructureContext,
+} from './supportWeight';
+import {
+  computeTurretWeight,
   computeVehicleTurretMechanismWeight,
   validateTurretEligibility,
   validateTurretWeight,
+  type VehicleTurretMechanismContext,
 } from './turret';
+import { resolveVehicleChargedWeight } from './weightComposition';
 
 // =============================================================================
 // Registered Rule IDs
@@ -54,6 +68,7 @@ export const VEHICLE_VALIDATION_RULE_IDS = [
   'VAL-VEHICLE-TURRET',
   'VAL-VEHICLE-ARMOR-LOC',
   'VAL-VEHICLE-POWER-AMP',
+  'VAL-VEHICLE-FIRE-CONTROL',
   'VAL-VEHICLE-SOURCE',
   'VAL-VEHICLE-WEIGHT',
 ] as const;
@@ -66,13 +81,21 @@ export type VehicleValidationRuleId =
 // =============================================================================
 
 export interface VehicleValidationInput
-  extends VehicleControlsLiftContext, IVehicleTurretSourceContext {
+  extends VehicleControlsLiftContext, IVehicleAllowanceSourceContext {
   /** Completeness transported from the full weight composition, when supplied. */
   weightCalculationComplete?: boolean;
   /** Engine type */
   engineType: VehicleEngineType;
   /** Support engine TechRating index A-F; omitted retains the owner default D. */
   engineTechRating?: number;
+  /** Support structural TechRating index A-F; omitted retains the owner default D. */
+  structuralTechRating?: number;
+  /** Mounted equipment IDs for support chassis-mod structure multipliers; falls back to sourceRules.equipment. */
+  equipment?: SupportStructureContext['equipment'];
+  /** Mounted transporters for support controls (quarters/seats); falls back to sourceRules.transporters. */
+  transporters?: readonly string[];
+  /** Unit tech base for shared support transport resolution. */
+  techBase?: TechBase;
   /** Cruise MP */
   cruiseMP: number;
   /** Turret configuration */
@@ -95,6 +118,12 @@ export interface VehicleValidationInput
   energyWeaponWeight: number | null;
   /** Declared power amplifier weight */
   powerAmpWeight: number | null;
+  /** Whether Basic or Advanced Fire Control is mounted; null while unresolved. */
+  hasFireControl?: boolean | null;
+  /** Total mounted weapon tonnage (`supportVee.getWeaponList()`); null while unresolved. */
+  weaponWeight?: number | null;
+  /** Precomputed Omni support fire-control allowance overload from mountedWeight, when supplied. */
+  fireControlAllowanceOverloaded?: boolean | null;
   /** Structure type */
   structureType: VehicleStructureType;
   /**
@@ -134,6 +163,139 @@ export interface VehicleValidationResult {
 // Validation Pipeline
 // =============================================================================
 
+type TurretValidationContext = Omit<
+  VehicleTurretMechanismContext,
+  'type' | 'equipmentWeight'
+>;
+
+function resolveTurretMechanism(
+  type: TurretType,
+  equipmentWeight: number | null,
+  context: TurretValidationContext,
+  kilograms: boolean,
+) {
+  const result = computeVehicleTurretMechanismWeight({
+    ...context,
+    type,
+    equipmentWeight,
+  });
+  if (
+    !kilograms ||
+    context.isOmni ||
+    type === TurretType.NONE ||
+    equipmentWeight === null ||
+    result.issues.length > 0
+  )
+    return result;
+  // TestTank.java:198-203,858-865 (MegaMek 48fcb2f64a1b): small support
+  // turrets (< 5 t) round up to the kilogram via the shared turret owner.
+  const weight = computeTurretWeight(type, equipmentWeight, true);
+  return Number.isFinite(weight)
+    ? { ...result, weight }
+    : {
+        weight: null,
+        allowanceOverloaded: null,
+        issues: ['Rounded mechanism mass is nonfinite'],
+      };
+}
+
+const formatKilogramMass = (tons: number): string =>
+  `${roundWeightToGrams(tons) / 1000 || 0} kg`;
+
+function validateTurretMechanismWeight(
+  type: TurretType,
+  equipmentWeight: number | null,
+  currentTurretWeight: number | null,
+  context: TurretValidationContext,
+  kilograms: boolean,
+  result: ReturnType<typeof resolveTurretMechanism>,
+): VehicleValidationError[] {
+  if (!kilograms)
+    return validateTurretWeight(
+      type,
+      equipmentWeight,
+      currentTurretWeight,
+      context,
+    );
+  if (
+    result.issues.length ||
+    (type !== TurretType.NONE &&
+      currentTurretWeight !== null &&
+      !isValidWeight(currentTurretWeight))
+  ) {
+    return [
+      {
+        ruleId: 'VAL-VEHICLE-TURRET',
+        message: `Turret mass is incomplete or invalid${result.issues.length ? `: ${result.issues.join('; ')}` : ''}`,
+      },
+    ];
+  }
+  // TestTank.java:198-203,858-865, TestSupportVehicle.java:841-855, Ceil.java:42,
+  // RoundWeight.java:58,62-68,92-96,118-121 (MegaMek 48fcb2f64a1b): small support
+  // (< 5 t) turret components use the native kg rule with gram truncation before
+  // any two-decimal overall allocation balance.
+  if (
+    type !== TurretType.NONE &&
+    result.weight !== null &&
+    currentTurretWeight !== null &&
+    roundWeightToGrams(currentTurretWeight) !==
+      roundWeightToGrams(result.weight)
+  ) {
+    return [
+      {
+        ruleId: 'VAL-VEHICLE-TURRET',
+        message: `Turret mechanism weight should be ${formatKilogramMass(result.weight)} — found ${formatKilogramMass(currentTurretWeight)}`,
+      },
+    ];
+  }
+  return [];
+}
+
+function computeVehicleMetadataWeights(
+  input: VehicleValidationInput,
+  engineWeight: number,
+  isSupport: boolean,
+): VehicleValidationResult['computedWeights'] {
+  const controlsLift = computeVehicleControlsLiftWeights(input);
+  if (!isSupport) {
+    return {
+      ...controlsLift,
+      structure: computeVehicleStructureWeight(
+        input.tonnage,
+        input.structureType,
+        input.motionType,
+      ),
+      engine: engineWeight,
+    };
+  }
+  // TestSupportVehicle.java:90-121,258-294,539-545,756-796,818-839 &
+  // TestEntity.java:1995-2003 (MegaMek 48fcb2f64a1b): support structure and
+  // controls (quarters/seats) come from the shared support owners (lift stays 0).
+  const transporters =
+    input.transporters ?? input.sourceRules?.transporters ?? [];
+  const isClan =
+    input.techBase === TechBase.CLAN ||
+    /^clan$/i.test(input.sourceRules?.techBase ?? '');
+  let controls = Number.NaN;
+  try {
+    const transport = computeSupportTransportWeights(transporters, isClan);
+    if (transport.unresolved.length === 0) controls = transport.controls;
+  } catch {
+    controls = Number.NaN;
+  }
+  return {
+    controls,
+    lift: controlsLift.lift,
+    structure: computeSupportStructureWeight({
+      tonnage: input.tonnage,
+      motionType: input.motionType,
+      structuralTechRating: input.structuralTechRating,
+      equipment: input.equipment ?? input.sourceRules?.equipment ?? [],
+    }),
+    engine: engineWeight,
+  };
+}
+
 /**
  * Run the full VAL-VEHICLE-* validation suite against a vehicle configuration.
  *
@@ -144,10 +306,12 @@ export function validateVehicleConstruction(
 ): VehicleValidationResult {
   const errors: VehicleValidationError[] = [];
   const warnings: string[] = [];
+  const isSupport = input.unitType === UnitType.SUPPORT_VEHICLE;
+  const isSmallSupport = isSupport && isSmallSupportVehicle(input.tonnage);
   const primaryContext = {
     isOmni: input.isOmni,
     baseChassisWeight: input.baseChassisTurretWeight,
-    isSupportVehicle: input.unitType === UnitType.SUPPORT_VEHICLE,
+    isSupportVehicle: isSupport,
   };
   const secondaryContext = {
     ...primaryContext,
@@ -158,102 +322,138 @@ export function validateVehicleConstruction(
   // owner, 3.2-vd 4a-1); see `sourceRules` below.
 
   // ── VAL-VEHICLE-ENGINE ─────────────────────────────────────────────────
+  const { tonnage, motionType, turretType, engineType } = input;
   const engineResult = validateVehicleEngine(
-    input.tonnage,
+    tonnage,
     input.cruiseMP,
-    input.engineType,
-    input.motionType,
+    engineType,
+    motionType,
     { unitType: input.unitType, engineTechRating: input.engineTechRating },
   );
   // A combat vehicle's NONE engine is checked by the shared source rule.
   const sourceChecksEngine =
     input.sourceRules?.unitType === UnitType.VEHICLE &&
-    input.engineType === VehicleOnlyEngineType.NONE;
-  if (!sourceChecksEngine) for (const e of engineResult.errors) errors.push(e);
+    engineType === VehicleOnlyEngineType.NONE;
+  if (!sourceChecksEngine) errors.push(...engineResult.errors);
   warnings.push(...engineResult.warnings);
 
-  // ── VAL-VEHICLE-TURRET (eligibility) ──────────────────────────────────
-  const turretEligibility = validateTurretEligibility(
-    input.turretType,
-    input.motionType,
-    input.tonnage,
+  // ── VAL-VEHICLE-TURRET (eligibility & weight rule) ────────────────────
+  errors.push(
+    ...validateTurretEligibility(turretType, motionType, tonnage).errors,
   );
-  for (const e of turretEligibility.errors) {
-    errors.push(e);
-  }
-
-  // ── VAL-VEHICLE-TURRET (weight rule) ──────────────────────────────────
-  const turretWeightErrors = validateTurretWeight(
-    input.turretType,
+  const primaryMechanism = resolveTurretMechanism(
+    turretType,
     input.turretEquipmentWeight,
-    input.turretStructureWeight,
     primaryContext,
+    isSmallSupport,
   );
-  for (const e of turretWeightErrors) {
-    errors.push(e);
-  }
-
+  errors.push(
+    ...validateTurretMechanismWeight(
+      turretType,
+      input.turretEquipmentWeight,
+      input.turretStructureWeight,
+      primaryContext,
+      isSmallSupport,
+      primaryMechanism,
+    ),
+  );
   const secondaryTurretType =
     input.secondaryTurretType ??
-    (input.turretType === TurretType.DUAL ? TurretType.DUAL : TurretType.NONE);
-  const secondaryErrors = validateTurretWeight(
+    (turretType === TurretType.DUAL ? TurretType.DUAL : TurretType.NONE);
+  const secondaryMechanism = resolveTurretMechanism(
     secondaryTurretType,
     input.secondaryTurretEquipmentWeight,
-    input.secondaryTurretStructureWeight,
     secondaryContext,
+    isSmallSupport,
   );
-  for (const error of secondaryErrors) {
-    errors.push({ ...error, message: `Secondary: ${error.message}` });
-  }
+  errors.push(
+    ...validateTurretMechanismWeight(
+      secondaryTurretType,
+      input.secondaryTurretEquipmentWeight,
+      input.secondaryTurretStructureWeight,
+      secondaryContext,
+      isSmallSupport,
+      secondaryMechanism,
+    ).map((error) => ({ ...error, message: `Secondary: ${error.message}` })),
+  );
 
   // ── VAL-VEHICLE-ARMOR-LOC ──────────────────────────────────────────────
-  const hasTurret = input.turretType !== TurretType.NONE;
-  const isVTOL = input.motionType === GroundMotionType.VTOL;
-  const armorLocErrors = validateVehicleArmorLocations(
-    input.tonnage,
-    input.armorAllocation,
-    hasTurret,
-    isVTOL,
-    {
+  const hasTurret = turretType !== TurretType.NONE;
+  const isVTOL = motionType === GroundMotionType.VTOL;
+  errors.push(
+    ...validateVehicleArmorLocations(
+      tonnage,
+      input.armorAllocation,
       hasTurret,
       isVTOL,
-      hasSecondaryTurret: secondaryTurretType !== TurretType.NONE,
-      isSupport: input.unitType === UnitType.SUPPORT_VEHICLE,
-      motionType: input.motionType,
-      isSuperheavy: hasSixSideVehicleHull({
-        tonnage: input.tonnage,
-        motionType: input.motionType,
-        isSupportVehicle: input.unitType === UnitType.SUPPORT_VEHICLE,
-      }),
-    },
+      {
+        hasTurret,
+        isVTOL,
+        hasSecondaryTurret: secondaryTurretType !== TurretType.NONE,
+        isSupport,
+        motionType,
+        isSuperheavy: hasSixSideVehicleHull({
+          tonnage,
+          motionType,
+          isSupportVehicle: isSupport,
+        }),
+      },
+    ),
   );
-  for (const e of armorLocErrors) {
-    errors.push(e);
-  }
 
   // ── VAL-VEHICLE-POWER-AMP ─────────────────────────────────────────────
-  const amplifierMassesComplete = [
-    input.energyWeaponWeight,
-    input.powerAmpWeight,
-  ].every((mass) => mass !== null && isValidWeight(mass));
+  const { energyWeaponWeight, powerAmpWeight } = input;
+  const amplifierMassesComplete =
+    energyWeaponWeight !== null &&
+    isValidWeight(energyWeaponWeight) &&
+    powerAmpWeight !== null &&
+    isValidWeight(powerAmpWeight);
+  // TestSupportVehicle.java:871-875 & TestTank.java:740-742 (MegaMek 48fcb2f64a1b):
+  // small support vehicles (< 5 t) require 0 t power amplifiers.
   if (
-    amplifierMassesComplete &&
-    input.energyWeaponWeight !== null &&
-    input.powerAmpWeight !== null
+    !isSmallSupport &&
+    energyWeaponWeight !== null &&
+    powerAmpWeight !== null &&
+    amplifierMassesComplete
   ) {
     errors.push(
       ...validatePowerAmplifiers(
         input.engineType,
-        input.energyWeaponWeight,
-        input.powerAmpWeight,
+        energyWeaponWeight,
+        powerAmpWeight,
       ).errors,
     );
   }
+  // ── VAL-VEHICLE-FIRE-CONTROL ──────────────────────────────────────────
+  // TestSupportVehicle.java:1144-1161 (MegaMek 48fcb2f64a1b): Omni support
+  // vehicles with Basic or Advanced Fire Control check weaponWeight / 10.0 <= baseChassisFireConWeight.
+  const fireControlAllowance = evaluateSupportFireControlAllowance({
+    isSupportVehicle: isSupport,
+    isOmni: input.isOmni,
+    hasFireControl: input.hasFireControl,
+    weaponWeight: input.weaponWeight,
+    baseChassisFireConWeight: input.baseChassisFireConWeight,
+    precomputedOverloaded: input.fireControlAllowanceOverloaded,
+  });
+  if (fireControlAllowance.issues.length > 0)
+    errors.push({
+      ruleId: 'VAL-VEHICLE-FIRE-CONTROL',
+      message: `Fire control allowance is incomplete or invalid: ${fireControlAllowance.issues.join('; ')}`,
+    });
+  else if (fireControlAllowance.overloaded)
+    errors.push({
+      ruleId: 'VAL-VEHICLE-FIRE-CONTROL',
+      message:
+        'Omni configuration exceeds weapon capacity of base chassis fire control system.',
+    });
+
   // The shared source rules (the Tank, VTOL and support handlers' owner) and
   // the shared total-mass rule, read from the same facts.
-  if (input.sourceRules) {
-    for (const message of nonPositiveTonnageErrors(input.tonnage))
+  const tonnageErrors = nonPositiveTonnageErrors(tonnage);
+  if (tonnageErrors.length > 0) {
+    for (const message of tonnageErrors)
       errors.push({ ruleId: 'VAL-VEHICLE-SOURCE', message });
+  } else if (input.sourceRules) {
     const source = validateVehicleSourceRules(input.sourceRules);
     for (const message of source.errors)
       errors.push({ ruleId: 'VAL-VEHICLE-SOURCE', message });
@@ -261,45 +461,40 @@ export function validateVehicleConstruction(
   }
   if (input.totalWeight !== undefined && input.totalWeight !== null)
     for (const message of unitOverweightErrors(
-      input.totalWeight,
-      input.tonnage,
+      resolveVehicleChargedWeight(input.totalWeight, tonnage, input.unitType),
+      tonnage,
+      {
+        unitType: input.unitType,
+        isSupportVehicle: isSupport,
+      },
     ))
       errors.push({ ruleId: 'VAL-VEHICLE-WEIGHT', message });
 
-  const primaryMechanism = computeVehicleTurretMechanismWeight({
-    ...primaryContext,
-    type: input.turretType,
-    equipmentWeight: input.turretEquipmentWeight,
-  });
-  const secondaryMechanism = computeVehicleTurretMechanismWeight({
-    ...secondaryContext,
-    type: secondaryTurretType,
-    equipmentWeight: input.secondaryTurretEquipmentWeight,
-  });
+  // Computed weights for status bar display
+  const computedWeights = computeVehicleMetadataWeights(
+    input,
+    engineResult.engineWeight,
+    isSupport,
+  );
+  const turretMassValid = (type: TurretType, weight: number | null) =>
+    type === TurretType.NONE || (weight !== null && isValidWeight(weight));
   const isComplete =
     input.weightCalculationComplete !== false &&
+    input.totalWeight !== null &&
+    (!isSupport ||
+      (isValidWeight(computedWeights.structure) &&
+        isValidWeight(computedWeights.controls))) &&
     primaryMechanism.weight !== null &&
     primaryMechanism.allowanceOverloaded !== null &&
     secondaryMechanism.weight !== null &&
     secondaryMechanism.allowanceOverloaded !== null &&
-    (input.turretType === TurretType.NONE ||
-      (input.turretStructureWeight !== null &&
-        isValidWeight(input.turretStructureWeight))) &&
-    (secondaryTurretType === TurretType.NONE ||
-      (input.secondaryTurretStructureWeight !== null &&
-        isValidWeight(input.secondaryTurretStructureWeight))) &&
+    fireControlAllowance.overloaded !== null &&
+    turretMassValid(turretType, input.turretStructureWeight) &&
+    turretMassValid(
+      secondaryTurretType,
+      input.secondaryTurretStructureWeight,
+    ) &&
     amplifierMassesComplete;
-
-  // Computed weights for status bar display
-  const computedWeights = {
-    ...computeVehicleControlsLiftWeights(input),
-    structure: computeVehicleStructureWeight(
-      input.tonnage,
-      input.structureType,
-      input.motionType,
-    ),
-    engine: engineResult.engineWeight,
-  };
 
   return {
     isValid: isComplete && errors.length === 0,

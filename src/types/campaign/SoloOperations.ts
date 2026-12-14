@@ -1,0 +1,104 @@
+/**
+ * The browser proposes roster selections and actions. Money, pilots, design
+ * data, authority and battle results always come from the server.
+ * @spec openspec/specs/campaign-combat-loop/spec.md
+ */
+import { z } from 'zod';
+
+import type { IUnitReadiness } from '@/lib/campaign/readiness/selectUnitReadiness';
+import type { IHouseRuleReview } from '@/utils/gameplay/houseRules';
+
+import { TerrainPreset } from '@/types/encounter';
+import {
+  battleRadiusSchema,
+  battleTurnLimitSchema,
+} from '@/types/gameplay/BattleLimits';
+
+import type { IRepairTicket } from './RepairTicket';
+import type { ISalvageReport } from './Salvage';
+import type {
+  SerializedCampaignRosterEntry,
+  SerializedCampaignRosterMissionRecord,
+  SerializedTransaction,
+} from './SerializedCampaign';
+import type { SoloLaunch } from './SoloEncounter';
+import type { SoloSettlementReceipt } from './SoloSettlement';
+import type { IUnitCombatState, IUnitMaxState } from './UnitCombatState';
+
+import {
+  soloHeadSchema,
+  soloRequestIdSchema,
+  type SoloHead,
+} from './SoloCampaign';
+
+export const soloOperationSchema = z.strictObject({
+  commandId: soloRequestIdSchema,
+  expected: soloHeadSchema,
+  offerId: soloRequestIdSchema,
+  forceId: soloRequestIdSchema,
+  rosterUnitIds: z.array(soloRequestIdSchema).min(1),
+  terrain: z.enum(TerrainPreset),
+  radius: battleRadiusSchema,
+  turnLimit: battleTurnLimitSchema(1),
+  opponentRef: soloRequestIdSchema.optional(),
+});
+export type SoloOperation = z.infer<typeof soloOperationSchema>;
+export interface ISoloOffer {
+  readonly id: string;
+  readonly name: string;
+  readonly employer: string;
+  readonly target: string;
+  readonly system: string;
+  readonly victory: number;
+  readonly draw: number;
+  readonly defeat: number;
+  readonly salvagePercent: number;
+}
+export type SoloOperationStatus =
+  | {
+      readonly kind: 'review';
+      readonly request: SoloLaunch;
+      readonly offer: ISoloOffer;
+      readonly settings: SoloOperation;
+      readonly opponents: readonly string[];
+    }
+  | {
+      readonly kind: 'unavailable';
+      readonly launchId: string;
+      readonly reason: string;
+    }
+  | {
+      readonly kind: 'playing' | 'ended';
+      readonly matchId: string;
+      readonly turn: number;
+      readonly name: string;
+    };
+export interface ISoloRosterUnit extends IUnitReadiness {
+  readonly condition?: IUnitCombatState;
+  readonly limits?: IUnitMaxState;
+}
+export interface ISoloOperationDesk {
+  readonly campaignId: string;
+  readonly name: string;
+  readonly currentDate: string;
+  readonly balance: number;
+  readonly head: SoloHead;
+  /** null keeps existing matches accessible when future rules cannot be read. */
+  readonly rules: IHouseRuleReview | null;
+  /** Present only for a verified older campaign awaiting a choice or pinned to v1. */
+  readonly ruleMigration?: 'unknown' | 'different' | 'equivalent';
+  readonly offers: readonly ISoloOffer[];
+  readonly operation: SoloOperationStatus | null;
+  readonly units: readonly ISoloRosterUnit[];
+  readonly pilots: readonly SerializedCampaignRosterEntry[];
+  readonly forces: readonly {
+    id: string;
+    name: string;
+    unitIds: readonly string[];
+  }[];
+  readonly missions: readonly SerializedCampaignRosterMissionRecord[];
+  readonly repairs: readonly IRepairTicket[];
+  readonly transactions: readonly SerializedTransaction[];
+  readonly salvage: Readonly<Record<string, ISalvageReport>>;
+  readonly receipts: readonly SoloSettlementReceipt[];
+}

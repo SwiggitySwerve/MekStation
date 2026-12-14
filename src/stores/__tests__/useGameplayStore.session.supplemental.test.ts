@@ -7,14 +7,29 @@
  * demo-fixture-only maps empty (re-audit UXF-06/DC-01: the tactical unit
  * card rendered 0/0 armor+structure and 'Unknown Pilot' for every live
  * unit).
+ *
+ * Pilot names: `IGameUnit.name` holds the pilot's display name only for
+ * encounter launches, and those are exactly the sessions whose GameCreated
+ * records `encounterMeta`. Quick game, skirmish, multiplayer and generated
+ * scenarios record the unit's own name there, so their sheet and inspector
+ * read "Unknown Pilot" rather than the mech name.
+ * @spec openspec/specs/game-session-management/spec.md
  */
 import type { IAdaptedUnit } from '@/engine/types';
+import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 
+import { createDemoPilotNames } from '@/__fixtures__/gameplay';
+import { pilotDisplayName } from '@/components/gameplay/pilotDisplayName';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { InteractivePhase } from '@/stores/useGameplayStore.helpers';
-import { setInteractiveSessionLogic } from '@/stores/useGameplayStore.session';
+import {
+  createDemoSessionLogic,
+  loadSessionLogic,
+  setInteractiveSessionLogic,
+  setSpectatorModeLogic,
+} from '@/stores/useGameplayStore.session';
 import {
   Facing,
   GameSide,
@@ -83,37 +98,71 @@ function gameUnit(
   };
 }
 
+/** What every encounter launch records on GameCreated. */
+const ENCOUNTER_LINKAGE: IBattleLaunchLinkage = {
+  encounterId: 'encounter-1',
+  encounterMeta: {
+    encounterId: 'encounter-1',
+    encounterName: 'Probe Encounter',
+    templateType: null,
+    playerForceSummary: 'Probe Lance (100 BV, 1 units)',
+    opponentSummary: 'Probe OpFor (100 BV, 1 units)',
+  },
+};
+
+function sessionOf(
+  player: IGameUnit,
+  opponent: IGameUnit,
+  linkage: IBattleLaunchLinkage = {},
+): InteractiveSession {
+  return new InteractiveSession(
+    8,
+    12,
+    new SeededRandom(42),
+    createMinimalGrid(8),
+    [adaptedMech(player.id, GameSide.Player)],
+    [adaptedMech(opponent.id, GameSide.Opponent)],
+    [player, opponent],
+    linkage,
+  );
+}
+
+type SetArg = Parameters<typeof setInteractiveSessionLogic>[1];
+
+function collect(): { set: SetArg; applied: () => Record<string, unknown> } {
+  const updates: Record<string, unknown>[] = [];
+  const set = (partial: unknown): void => {
+    updates.push(partial as Record<string, unknown>);
+  };
+  return {
+    set: set as SetArg,
+    applied: () => Object.assign({}, ...updates) as Record<string, unknown>,
+  };
+}
+
+function adoptedPilotNames(
+  interactiveSession: InteractiveSession,
+): Record<string, string> {
+  const { set, applied } = collect();
+  setInteractiveSessionLogic(interactiveSession, set);
+  return applied().pilotNames as Record<string, string>;
+}
+
 describe('setInteractiveSessionLogic supplemental display derivation', () => {
   it('derives max armor/structure, pilot names, and heat sinks from the session', () => {
-    const player = adaptedMech('unit-p1', GameSide.Player);
-    const opponent = adaptedMech('unit-o1', GameSide.Opponent);
-    const interactiveSession = new InteractiveSession(
-      8,
-      12,
-      new SeededRandom(42),
-      createMinimalGrid(8),
-      [player],
-      [opponent],
-      [
-        gameUnit('unit-p1', GameSide.Player, 'Natasha Kerensky'),
-        // The quick-game builder stamps 'Unknown' when no pilot exists —
-        // the derivation must skip it so the record sheet's own fallback
-        // ('Unknown Pilot') stays the single voice.
-        gameUnit('unit-o1', GameSide.Opponent, 'Unknown'),
-      ],
+    const interactiveSession = sessionOf(
+      gameUnit('unit-p1', GameSide.Player, 'Natasha Kerensky'),
+      // The quick-game builder stamps 'Unknown' when no pilot exists —
+      // the derivation must skip it so the record sheet's own fallback
+      // ('Unknown Pilot') stays the single voice.
+      gameUnit('unit-o1', GameSide.Opponent, 'Unknown'),
+      ENCOUNTER_LINKAGE,
     );
 
-    const updates: Record<string, unknown>[] = [];
-    const set = (partial: unknown): void => {
-      updates.push(partial as Record<string, unknown>);
-    };
+    const { set, applied: read } = collect();
+    setInteractiveSessionLogic(interactiveSession, set);
 
-    setInteractiveSessionLogic(
-      interactiveSession,
-      set as Parameters<typeof setInteractiveSessionLogic>[1],
-    );
-
-    const applied = Object.assign({}, ...updates) as {
+    const applied = read() as {
       maxArmor: Record<string, Record<string, number>>;
       maxStructure: Record<string, Record<string, number>>;
       pilotNames: Record<string, string>;
@@ -171,16 +220,8 @@ describe('setInteractiveSessionLogic supplemental display derivation', () => {
   });
 
   it('uses the resolved game-unit name instead of a raw campaign pilot id', () => {
-    const player = adaptedMech('unit-p1', GameSide.Player);
-    const opponent = adaptedMech('unit-o1', GameSide.Opponent);
-    const interactiveSession = new InteractiveSession(
-      8,
-      12,
-      new SeededRandom(42),
-      createMinimalGrid(8),
-      [player],
-      [opponent],
-      [
+    const pilotNames = adoptedPilotNames(
+      sessionOf(
         gameUnit(
           'unit-p1',
           GameSide.Player,
@@ -188,27 +229,180 @@ describe('setInteractiveSessionLogic supplemental display derivation', () => {
           'Vera "Glitch" Holloway',
         ),
         gameUnit('unit-o1', GameSide.Opponent, 'Unknown'),
-      ],
+        ENCOUNTER_LINKAGE,
+      ),
     );
 
-    const updates: Record<string, unknown>[] = [];
-    const set = (partial: unknown): void => {
-      updates.push(partial as Record<string, unknown>);
-    };
+    expect(pilotNames['unit-p1']).toBe('Vera "Glitch" Holloway');
+    expect(pilotNames['unit-p1']).not.toBe('pilot-ab355cd3-raw-vault-id');
+    expect(pilotNames['unit-o1']).toBeUndefined();
+  });
 
-    setInteractiveSessionLogic(
-      interactiveSession,
-      set as Parameters<typeof setInteractiveSessionLogic>[1],
+  it('never reports the unit identity as its pilot name', () => {
+    // The campaign builder falls back to the unit id for the session unit's
+    // name when the assigned pilot is not in the vault
+    // (`preBattleSessionBuilder.ts`), so that name is not a pilot name.
+    const pilotNames = adoptedPilotNames(
+      sessionOf(
+        gameUnit(
+          'unit-p1',
+          GameSide.Player,
+          'pilot-missing-from-vault',
+          'probe-mech',
+        ),
+        gameUnit('unit-o1', GameSide.Opponent, 'pilot-o1', 'unit-o1'),
+        ENCOUNTER_LINKAGE,
+      ),
     );
 
-    const applied = Object.assign({}, ...updates) as {
-      pilotNames: Record<string, string>;
-    };
+    expect(pilotNames['unit-p1']).toBeUndefined();
+    expect(pilotNames['unit-o1']).toBeUndefined();
+  });
 
-    expect(applied.pilotNames['unit-p1']).toBe('Vera "Glitch" Holloway');
-    expect(applied.pilotNames['unit-p1']).not.toBe(
-      'pilot-ab355cd3-raw-vault-id',
+  it('skips an encounter slot that recorded no pilot', () => {
+    // `encounterToGameSession` writes an empty pilotRef and the slot id as
+    // the name when the assignment has no pilot.
+    const pilotNames = adoptedPilotNames(
+      sessionOf(
+        gameUnit('force-1:slot-1', GameSide.Player, '', 'slot-1'),
+        gameUnit('unit-o1', GameSide.Opponent, 'pilot-o1', 'Raven'),
+        ENCOUNTER_LINKAGE,
+      ),
     );
-    expect(applied.pilotNames['unit-o1']).toBeUndefined();
+
+    expect(pilotNames['force-1:slot-1']).toBeUndefined();
+    expect(pilotNames['unit-o1']).toBe('Raven');
+  });
+});
+
+describe('sessions whose unit name is the unit, not the pilot', () => {
+  it('quick game: the mech name is not the pilot', () => {
+    // `useQuickGameStore.actions.ts`: name = mech, pilotRef = pilot name.
+    const pilotNames = adoptedPilotNames(
+      sessionOf(
+        gameUnit('qg-p1', GameSide.Player, 'Kai Allard-Liao', 'Atlas AS7-D'),
+        gameUnit('qg-o1', GameSide.Opponent, 'Unknown', 'Marauder MAD-3R'),
+      ),
+    );
+
+    expect(pilotNames).toEqual({});
+    expect(pilotDisplayName(pilotNames, 'qg-p1')).toBe('Unknown Pilot');
+    // The pilotRef is a ref, never read back as a name.
+    expect(Object.values(pilotNames)).not.toContain('Kai Allard-Liao');
+  });
+
+  it('skirmish: the designation is not the pilot, even with an encounter id', () => {
+    // `usePreBattleSkirmish` links only `{ encounterId }`, no encounterMeta.
+    const pilotNames = adoptedPilotNames(
+      sessionOf(
+        gameUnit(
+          'player-0-atlas-as7-d',
+          GameSide.Player,
+          'pilot-ab355cd3-raw-vault-id',
+          'Atlas AS7-D',
+        ),
+        gameUnit(
+          'opponent-0-hunchback-hbk-4g',
+          GameSide.Opponent,
+          'pilot-opponent-vault-id',
+          'Hunchback HBK-4G',
+        ),
+        { encounterId: 'encounter-1' },
+      ),
+    );
+
+    expect(pilotNames).toEqual({});
+    expect(JSON.stringify(pilotNames)).not.toContain('vault-id');
+  });
+
+  it('multiplayer: the preset unit label is not the pilot', () => {
+    // `matchRosterPresets.ts`: name = "<unit> <seat>", pilotRef = pilot name.
+    const pilotNames = adoptedPilotNames(
+      sessionOf(
+        gameUnit('slot-a-atlas', GameSide.Player, 'Seat Pilot', 'Atlas 1'),
+        gameUnit(
+          'slot-b-locust',
+          GameSide.Opponent,
+          'slot-b-pilot',
+          'Locust 1',
+        ),
+        { campaignId: null, encounterId: null },
+      ),
+    );
+
+    expect(pilotNames).toEqual({});
+  });
+
+  it('spectator adoption applies the same rule', () => {
+    const quick = collect();
+    setSpectatorModeLogic(
+      sessionOf(
+        gameUnit('qg-p1', GameSide.Player, 'Kai Allard-Liao', 'Atlas AS7-D'),
+        gameUnit('qg-o1', GameSide.Opponent, 'Unknown', 'Marauder MAD-3R'),
+      ),
+      { enabled: true, playing: true, speed: 1 },
+      quick.set,
+    );
+    expect(quick.applied().pilotNames).toEqual({});
+
+    const encounter = collect();
+    setSpectatorModeLogic(
+      sessionOf(
+        gameUnit('unit-p1', GameSide.Player, 'pilot-p1', 'Glitch'),
+        gameUnit('unit-o1', GameSide.Opponent, 'pilot-o1', 'Raven'),
+        ENCOUNTER_LINKAGE,
+      ),
+      { enabled: true, playing: true, speed: 1 },
+      encounter.set,
+    );
+    expect(encounter.applied().pilotNames).toEqual({
+      'unit-p1': 'Glitch',
+      'unit-o1': 'Raven',
+    });
+  });
+});
+
+describe('session load', () => {
+  async function loadedPilotNames(
+    interactiveSession: InteractiveSession,
+  ): Promise<Record<string, string>> {
+    const { set, applied } = collect();
+    await loadSessionLogic(
+      interactiveSession.getSession().id,
+      () => ({ session: null }) as never,
+      set,
+      () => {
+        throw new Error('demo must not load');
+      },
+      async () => interactiveSession,
+    );
+    return applied().pilotNames as Record<string, string>;
+  }
+
+  it('a recovered quick game reads Unknown Pilot, not the mech name', async () => {
+    const pilotNames = await loadedPilotNames(
+      sessionOf(
+        gameUnit('qg-p1', GameSide.Player, 'Kai Allard-Liao', 'Atlas AS7-D'),
+        gameUnit('qg-o1', GameSide.Opponent, 'Unknown', 'Marauder MAD-3R'),
+      ),
+    );
+    expect(pilotNames).toEqual({});
+  });
+
+  it('a recovered encounter keeps the pilot name it recorded at launch', async () => {
+    const pilotNames = await loadedPilotNames(
+      sessionOf(
+        gameUnit('unit-p1', GameSide.Player, 'pilot-p1', 'Glitch'),
+        gameUnit('unit-o1', GameSide.Opponent, 'Unknown', 'unit-o1'),
+        ENCOUNTER_LINKAGE,
+      ),
+    );
+    expect(pilotNames).toEqual({ 'unit-p1': 'Glitch' });
+  });
+
+  it('the demo keeps its fixture pilot names', () => {
+    const { set, applied } = collect();
+    createDemoSessionLogic(set);
+    expect(applied().pilotNames).toEqual(createDemoPilotNames());
   });
 });

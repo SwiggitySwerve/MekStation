@@ -15,7 +15,7 @@ export function SavedDesignPicker({
     name: string,
     tonnage: number,
     unitRef: string,
-    sourceVersion: number,
+    sourceVersion: number | undefined,
   ) => void;
 }): React.ReactElement {
   const [tick, setTick] = useState(0);

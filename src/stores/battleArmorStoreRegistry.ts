@@ -117,6 +117,12 @@ export function duplicateBattleArmor(
     hasAPMount: sourceState.hasAPMount,
     hasModularMount: sourceState.hasModularMount,
     hasTurretMount: sourceState.hasTurretMount,
+    ...(sourceState.turretSize !== undefined
+      ? { turretSize: sourceState.turretSize }
+      : {}),
+    ...(sourceState.hasModularTurret !== undefined
+      ? { hasModularTurret: sourceState.hasModularTurret }
+      : {}),
     hasStealthSystem: sourceState.hasStealthSystem,
     stealthType: sourceState.stealthType,
   };

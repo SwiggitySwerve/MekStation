@@ -82,7 +82,7 @@ export function createMediumSupportVehicleDocument(): IBlkDocument {
     motionType: 'Tracked',
     armor: [20, 15, 15, 10],
     equipmentByLocation: {
-      'Body Equipment': ['Communications Equipment (5 tons)'],
+      'Body Equipment': ['Communications Equipment:SIZE:5'],
     },
     rawTags: {
       bar: '7',
@@ -106,7 +106,7 @@ export function createLargeSupportVehicleDocument(): IBlkDocument {
     motionType: 'Tracked',
     armor: [40, 30, 30, 20],
     equipmentByLocation: {
-      'Body Equipment': ['Cargo (80 tons)'],
+      'Body Equipment': ['Cargo:SIZE:80'],
     },
     rawTags: {
       bar: '8',

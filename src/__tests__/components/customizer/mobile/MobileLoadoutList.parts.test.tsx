@@ -64,4 +64,27 @@ describe('StatsSummary BV readout', () => {
       screen.getByText(getBattleValueReadout(1500, false).text),
     ).toBeInTheDocument();
   });
+
+  it('uses 0.01 t precision for weight status and display without -0.0', () => {
+    const { rerender } = render(
+      <StatsSummary stats={stats({ weightUsed: 75.004, weightMax: 75 })} />,
+    );
+    const weightEl = screen.getByText('Weight').nextElementSibling!;
+    expect(weightEl).toHaveTextContent('75.0 / 75.0 t');
+    expect(weightEl).not.toHaveClass('text-red-400');
+
+    rerender(
+      <StatsSummary stats={stats({ weightUsed: 75.01, weightMax: 75 })} />,
+    );
+    const overEl = screen.getByText('Weight').nextElementSibling!;
+    expect(overEl).toHaveTextContent('75.01 / 75.0 t');
+    expect(overEl).toHaveClass('text-red-400');
+
+    rerender(
+      <StatsSummary stats={stats({ weightUsed: -0.001, weightMax: 75 })} />,
+    );
+    expect(screen.getByText('Weight').nextElementSibling!).toHaveTextContent(
+      '0.0 / 75.0 t',
+    );
+  });
 });

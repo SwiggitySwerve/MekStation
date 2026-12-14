@@ -11,6 +11,7 @@ import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfigu
  */
 import type { IUnitContract } from '@/types/contracts';
 import type { IInfantryBVBreakdown } from '@/utils/construction/infantry/infantryBV';
+import type { IInfantryMountedInstallation } from '@/utils/construction/infantry/infantrySourceMounts';
 
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
@@ -28,15 +29,23 @@ import {
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
 import {
-  calculatePersonnelArmorKitMassTons,
+  computeInfantryCarryingWeightFromState,
   normalizeInfantryFieldGun,
   squadMotionTypeForMotive,
+  type InfantrySourceConstructionResult,
 } from '@/utils/construction/infantry';
 import { computeInfantryBVFromState } from '@/utils/construction/infantry/infantryBVAdapter';
 import { infantryLibraryBVInput } from '@/utils/construction/infantry/libraryMapping';
 import { generateUnitId as generateUUID } from '@/utils/uuid';
 
 import type { IUnitSaveMetadata } from './unitSaveState';
+
+export type InfantryFieldGunAssignment = IInfantryFieldGun & {
+  /** Exact assignment identity matching a mounted installation row. */
+  readonly assignmentId?: string;
+  /** 0-based source row index, or `null` when explicitly added in the editor. */
+  readonly sourceRow?: number | null;
+};
 
 // =============================================================================
 // Infantry State Interface
@@ -49,6 +58,30 @@ export interface InfantryState
   extends IUnitSaveMetadata, IUnitTechBaseIdentity {
   /** Original catalog facts not expressible by the legacy editor enums. */
   librarySource?: IUnitContract;
+  /** Explicit mounted installations (`TROOPERS` and `FIELD_GUNS`) with per-row assignment identities. */
+  mountedInstallations?: IInfantryMountedInstallation[];
+  /** Exact non-beast BLK motive declaration (`Leg`, `Microcopter`, `Microlite`, `SCUBA`, `Motorized SCUBA`, `Submarine`). */
+  motiveDeclaration?: string;
+  /** Exact MegaMek specialization bitmask (`0..8191`, `ConvInfantry.java:106-125`). */
+  specializationMask?: number;
+  /** Exact MegaMek `F_ARMOR_KIT` name when a named kit is worn (`BLKInfantryFile.java:183-191,243-246`). */
+  armorKitName?: string;
+  /** Custom armor damage divisor (`BLKInfantryFile.java:197-203`, `ConvInfantry.java:1309`). */
+  customArmorDamageDivisor?: number;
+  /** Custom armor display name (`BLKInfantryFile.java:193-195`). */
+  customArmorName?: string;
+  /** Explicit MegaMek armor flags (`encumberingarmor`, `spacesuit`, `dest`, `sneakcamo`, `sneakir`, `sneakecm`). */
+  armorFlags?: readonly string[];
+  /** Prosthetic enhancement slot assignments (`BLKInfantryFile.java:277-339`). */
+  prostheticEnhancements?: Readonly<Record<string, string>>;
+  /** Prosthetic enhancement slot counts (`BLKInfantryFile.java:285-320`). */
+  prostheticEnhancementCounts?: Readonly<Record<string, number>>;
+  /** One-shot disposable trooper weapon (`BLKInfantryFile.java:357-375`). */
+  disposableWeapon?: string;
+  /** Pre-battle SRM munition declaration (`BLKInfantryFile.java:383-388`). */
+  srmMunition?: string;
+  /** True when the user explicitly overrode MP via `setGroundMP`/`setJumpMP`. */
+  manualMPOverride?: boolean;
   umuMP?: number;
   // =========================================================================
   // Identity
@@ -103,6 +136,9 @@ export interface InfantryState
    * Drives default composition, MP derivation, and VAL-INF-* rules.
    */
   infantryMotive: InfantryMotive;
+
+  /** Native beast mount spec (`Beast:*`, BLKInfantryFile.java:98-99). */
+  beastMount?: string;
 
   /**
    * Platoon composition: squads × troopersPerSquad.
@@ -166,7 +202,7 @@ export interface InfantryState
   // =========================================================================
 
   /** Field guns (if any) */
-  fieldGuns: IInfantryFieldGun[];
+  fieldGuns: InfantryFieldGunAssignment[];
 
   // =========================================================================
   // Computed Battle Value
@@ -217,6 +253,7 @@ export interface InfantryStoreActions extends UnitIdentityActions<InfantryState>
   setSquadSize: (size: number) => void;
   setNumberOfSquads: (count: number) => void;
   setMotionType: (type: SquadMotionType) => void;
+  setBeastMount: (beastMount: string | undefined) => void;
   setGroundMP: (mp: number) => void;
   setJumpMP: (mp: number) => void;
 
@@ -258,6 +295,8 @@ export interface InfantryStoreActions extends UnitIdentityActions<InfantryState>
   // Field Gun Actions
   addFieldGun: (gun: IInfantryFieldGun) => void;
   removeFieldGun: (equipmentId: string) => void;
+  removeFieldGunAssignment: (assignmentId: string) => void;
+  removeMountedInstallation: (id: string) => void;
   clearFieldGuns: () => void;
 
   // Metadata Actions
@@ -386,17 +425,28 @@ export function calculatePlatoonStrength(state: InfantryState): number {
 }
 
 /**
- * Transport weight for the platoon, including per-trooper armor kit mass.
- * Field-gun tonnage is intentionally excluded; field guns are deployed
- * equipment and do not consume unit construction tonnage.
+ * Compute pinned-MegaMek carrying/transport weight details (`TestInfantry.getWeight`)
+ * for the platoon, returning `{ available: false, reason, unresolved? }` when
+ * required inputs are incomplete or unresolved.
+ *
+ * Pinned authority (`megamek@48fcb2f64a1b`): `ConvInfantry.java:2153-2155`,
+ * `TestInfantry.java:550-553,565-674`.
+ */
+export function computeInfantryStateCarryingWeight(
+  state: InfantryState,
+): InfantrySourceConstructionResult {
+  return computeInfantryCarryingWeightFromState(state);
+}
+
+/**
+ * Carrying/transport weight for the platoon in tons, rounded up to the nearest
+ * half-ton per pinned MegaMek (`ConvInfantry.java:2153`, `TestInfantry.java:550-553`).
+ * Returns `Number.NaN` when carrying weight cannot be computed; never fabricates
+ * a fallback weight or adds armor-kit mass.
  */
 export function calculateInfantryTransportWeight(state: InfantryState): number {
-  const troopers = calculatePlatoonStrength(state);
-  const soldierWeightTons = 0.08;
-  return (
-    troopers * soldierWeightTons +
-    calculatePersonnelArmorKitMassTons(state.armorKit, troopers)
-  );
+  const result = computeInfantryCarryingWeightFromState(state);
+  return result.available ? result.carryingTons : Number.NaN;
 }
 
 /**
@@ -417,6 +467,9 @@ export function computeInfantryStateBV(
 ): IInfantryBVBreakdown {
   return computeInfantryBVFromState(
     infantryLibraryBVInput(state) ?? {
+      ...(state.beastMount !== undefined
+        ? { damageDivisor: state.damageDivisor }
+        : {}),
       infantryMotive: state.infantryMotive,
       platoonComposition: state.platoonComposition,
       armorKit: state.armorKit,
@@ -452,16 +505,14 @@ export function infantryStateBVForDisplay(
   }
 }
 
-/**
- * Get damage divisor for armor kit
- */
-export function getArmorKitDivisor(kit: InfantryArmorKit): number {
-  return ARMOR_KIT_DAMAGE_DIVISORS[kit] ?? 1;
-}
-
-const ARMOR_KIT_DAMAGE_DIVISORS: Readonly<
-  Partial<Record<InfantryArmorKit, number>>
-> = {
-  [InfantryArmorKit.ABLATIVE]: 1.5,
-  [InfantryArmorKit.CLAN]: 2,
-};
+export {
+  buildInfantryAntiMechPatch,
+  buildInfantryArmorKitPatch,
+  buildInfantryAugmentedPatch,
+  buildInfantryBeastMountPatch,
+  buildInfantryDamageDivisorPatch,
+  buildInfantryMotionTypePatch,
+  buildInfantryMotivePatch,
+  buildInfantrySpecializationPatch,
+  getArmorKitDivisor,
+} from './infantryStatePatches';

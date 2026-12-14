@@ -49,6 +49,25 @@ mass check therefore covers the selected components, including conversion
 gear and jets, and cannot certify equipment absent from that configuration.
 Weight alone does not establish legal installation or slot placement.
 
+## Installed mass in the editor
+
+[Installed mass](mechEquipmentWeightTerms.ts) groups the current inventory
+into weapons, ammunition, miscellaneous equipment, power amplifiers, carrying
+space and armored components. Jets and retained systems already count toward
+the structural subtotal. The six groups describe mounted mass a second way
+and must never be added on top of that subtotal. The complete design uses
+the structural subtotal plus the original, unrounded payload in mount order.
+The editor omits this breakdown for missing inventory, missing technology
+or invalid measurements. A supplied empty inventory is measurable.
+
+The Overview reads these groups and the verifier total from
+`useUnitCalculations`. Local capacity still rounds the complete sum once
+to 0.01 t. The verifier rounds that same sum to kilograms before applying a
+half-ton ceiling. MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`,
+`verifier/TestEntity.java:339-357,631-668,716-725,753-770,993-1033,1995-2003,2069-2078`
+and `verifier/TestMek.java:204-222,816-833` define the corresponding terms
+and verifier arithmetic.
+
 ## Pinned MegaMek sources
 
 At `48fcb2f64a1b3f2d575707ce5653dad64927b587`, under

@@ -1,0 +1,57 @@
+/**
+ * Canonical cell encoding and hashing for SQLite inventories.
+ *
+ * Each cell keeps its storage class: `n` null, `i:` integer (read as
+ * BigInt so 64-bit values stay exact), `r:` real, `s:` text and `b:` blob
+ * as lowercase hex. A row is the JSON array of its encoded cells.
+ * @spec openspec/specs/campaign-persistence/spec.md
+ */
+import { Buffer } from 'node:buffer';
+import { createHash } from 'node:crypto';
+
+export function sha256Hex(data: string | Uint8Array): string {
+  return createHash('sha256').update(data).digest('hex');
+}
+
+export function encodeSqliteValue(value: unknown): string {
+  if (value === null || value === undefined) return 'n';
+  if (typeof value === 'bigint') return `i:${value.toString()}`;
+  if (typeof value === 'number') {
+    return `r:${Object.is(value, -0) ? '-0' : value.toString()}`;
+  }
+  if (typeof value === 'string') return `s:${value}`;
+  if (ArrayBuffer.isView(value)) {
+    return `b:${Buffer.from(value.buffer, value.byteOffset, value.byteLength).toString('hex')}`;
+  }
+  throw new TypeError(`Unsupported SQLite value of type ${typeof value}`);
+}
+
+export function encodeSqliteTuple(values: readonly unknown[]): string {
+  return JSON.stringify(values.map(encodeSqliteValue));
+}
+
+/** Order-independent digest: hash a header plus the sorted lines. */
+export function hashSortedLines(header: string, lines: string[]): string {
+  lines.sort();
+  const hash = createHash('sha256');
+  hash.update(header);
+  for (const line of lines) {
+    hash.update('\n');
+    hash.update(line);
+  }
+  return hash.digest('hex');
+}
+
+/** JSON with object keys sorted at every depth. */
+export function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (_key, inner: unknown) => {
+    if (inner && typeof inner === 'object' && !Array.isArray(inner)) {
+      return Object.fromEntries(
+        Object.entries(inner as Record<string, unknown>).sort(([a], [b]) =>
+          a < b ? -1 : a > b ? 1 : 0,
+        ),
+      );
+    }
+    return inner;
+  });
+}

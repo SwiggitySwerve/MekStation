@@ -3,11 +3,15 @@
  *
  * POST /api/forces/assignments/swap - Swap two assignments
  *
- * @spec openspec/changes/add-force-management/proposal.md
+ * @spec openspec/specs/force-management/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import {
+  assignmentsHoldSoloLink,
+  SOLO_WORKSPACE_REFUSAL,
+} from '@/pages-modules/api/legacySoloWorkspaceGuard';
 import {
   initializeApiDatabase,
   rejectUnexpectedMethod,
@@ -17,6 +21,7 @@ import {
 } from '@/pages-modules/api/routeHelpers';
 import { IForceOperationResult } from '@/services/forces/ForceRepository';
 import { getForceService } from '@/services/forces/ForceService';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 const FORCES_ASSIGNMENTS_SWAP_TS_FAILED_TO_SWAP_ASSIGNMENTS_1 =
   'Failed to swap assignments';
@@ -58,6 +63,15 @@ export default async function handler(
   const forceService = getForceService();
 
   try {
+    // A swap would move an enrolled workspace's roster link.
+    if (
+      assignmentsHoldSoloLink(getSQLiteService().getDatabase(), [
+        body.assignmentId1,
+        body.assignmentId2,
+      ])
+    ) {
+      return res.status(403).json({ error: SOLO_WORKSPACE_REFUSAL });
+    }
     const result = forceService.swapAssignments(
       body.assignmentId1,
       body.assignmentId2,

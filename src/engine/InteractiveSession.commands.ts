@@ -10,7 +10,13 @@ import type {
 } from '@/types/gameplay/HexGridInterfaces';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
-import { GamePhase, GameStatus } from '@/types/gameplay/GameSessionInterfaces';
+import { getHeatMovementPenalty } from '@/constants/heat';
+import {
+  GamePhase,
+  GameStatus,
+  LockState,
+} from '@/types/gameplay/GameSessionInterfaces';
+import { MovementType as MovementTypeEnum } from '@/types/gameplay/HexGridInterfaces';
 import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
 import {
   activateMovementEnhancement as activateMovementEnhancementAction,
@@ -18,6 +24,7 @@ import {
   declarePhysicalAttack,
   goProne as goProneAction,
   requestSpot as requestSpotAction,
+  pivotVehicleTurret,
   torsoTwist as torsoTwistAction,
   type IPhysicalAttackContext,
 } from '@/utils/gameplay/gameSession';
@@ -27,11 +34,17 @@ import {
 } from '@/utils/gameplay/gameSessionCore';
 import { declarePlayerWithdrawal } from '@/utils/gameplay/morale';
 import {
+  getMaxMP,
+  getStandingCost,
+  resolveRuntimeMovementCapability,
+} from '@/utils/gameplay/movement';
+import {
   getAllowedPhysicalAttackCount,
   physicalAttackDeclarationsForTurn,
   type PhysicalAttackLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
+import { representedUnitImmobileReason } from '@/utils/gameplay/unitImmobility';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
@@ -121,12 +134,41 @@ export function attemptInteractiveSessionStandUp(
   if (session.currentState.status !== GameStatus.Active) return;
   if (session.currentState.phase !== GamePhase.Movement) return;
 
+  const unit = session.currentState.units[unitId];
+  if (
+    !unit ||
+    !unit.prone ||
+    unit.destroyed ||
+    unit.isStuck === true ||
+    unit.lockState === LockState.Locked ||
+    unit.lockState === LockState.Revealed ||
+    representedUnitImmobileReason(unit) !== null
+  ) {
+    return;
+  }
+
+  const rawCapability = context.movementByUnit.get(unitId);
+  const movementCapability = rawCapability
+    ? (resolveRuntimeMovementCapability(unit, rawCapability) ?? rawCapability)
+    : undefined;
+  if (movementCapability) {
+    const heatPenalty = getHeatMovementPenalty(unit.heat);
+    const maxGroundMp = Math.max(
+      getMaxMP(movementCapability, MovementTypeEnum.Walk, heatPenalty),
+      getMaxMP(movementCapability, MovementTypeEnum.Run, heatPenalty),
+    );
+    if (maxGroundMp < getStandingCost(movementCapability, mode ?? 'normal')) {
+      return;
+    }
+  }
+
   context.setSession(
     attemptStandUpAction(
       session,
       unitId,
       diceRollerForInteractiveSessionResolvers(context),
       mode,
+      movementCapability,
     ),
   );
   tryFinalizeAndPublishInteractiveSession(context);
@@ -152,6 +194,18 @@ export function activateInteractiveSessionMovementEnhancement(
       enhancement,
     ),
   );
+  tryFinalizeAndPublishInteractiveSession(context);
+}
+
+export function pivotInteractiveSessionTurret(
+  context: IInteractiveSessionRuntimeContext,
+  unitId: string,
+  secondaryFacing: Facing,
+): void {
+  const session = context.getSession();
+  const next = pivotVehicleTurret(session, unitId, secondaryFacing);
+  if (next === session) return;
+  context.setSession(next);
   tryFinalizeAndPublishInteractiveSession(context);
 }
 

@@ -3,14 +3,13 @@ import type {
   IHexGrid,
   IToHitModifierDetail,
 } from '@/types/gameplay';
-import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 import type { ILOSResult } from '@/utils/gameplay/lineOfSight';
 
 import { coordToKey } from '@/utils/gameplay/hexMath';
-import { parseTerrainFeatures } from '@/utils/gameplay/lineOfSight';
+export { terrainFeaturesAt as targetTerrainFeatures } from '@/utils/gameplay/sessionTerrain';
 import {
   calculateInterveningTerrainModifier,
-  getTerrainToHitModifier,
+  calculateTargetTerrainModifierFromHex,
 } from '@/utils/gameplay/toHit';
 
 export function calculateInterveningTerrainToHitModifier(
@@ -27,28 +26,12 @@ export function calculateInterveningTerrainToHitModifier(
 export function calculateTargetTerrainToHitModifier(
   grid: IHexGrid | undefined,
   targetPosition: IHexCoordinate,
+  target?: Parameters<typeof calculateTargetTerrainModifierFromHex>[1],
 ): IToHitModifierDetail | null {
   if (!grid) return null;
 
-  const targetTerrain = targetTerrainFeatures(grid, targetPosition);
-  const value = getTerrainToHitModifier(targetTerrain, []);
-
-  if (value === 0) return null;
-
-  return {
-    name: 'Target Terrain',
-    value,
-    source: 'terrain',
-    description: `Target terrain features: ${value > 0 ? '+' : ''}${value}`,
-  };
-}
-
-export function targetTerrainFeatures(
-  grid: IHexGrid | undefined,
-  targetPosition: IHexCoordinate,
-): readonly ITerrainFeature[] {
-  if (!grid) return [];
-
-  const targetHex = grid.hexes.get(coordToKey(targetPosition));
-  return targetHex ? parseTerrainFeatures(targetHex.terrain) : [];
+  return calculateTargetTerrainModifierFromHex(
+    grid.hexes.get(coordToKey(targetPosition)),
+    target,
+  );
 }

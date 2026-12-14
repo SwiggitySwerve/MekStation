@@ -1,6 +1,7 @@
 import type { WeaponEntry } from '../../../../scripts/validate-bv-calculator-weapons';
 import type { UnitData } from '../../../../scripts/validate-bv-types';
 
+import { criticalWeaponId } from '../../../../scripts/validate-bv-crit-weapon-mounts';
 import {
   normalizeCritName,
   toMechLoc,
@@ -9,7 +10,9 @@ import {
   catalogMachineGunKey,
   getMachineGunArrayBVGroup,
   getNativeAmmoBVGroup,
+  normalizeMechBVSourceName,
 } from '../battleValueAmmo';
+import { isAmmunitionEquipmentId } from '../equipmentBV/catalogLoader';
 import {
   linkMachineGunArrayBVWeapons,
   type IMachineGunArrayBVWeapon,
@@ -80,9 +83,36 @@ interface IMechArrayMount extends IMachineGunArrayBVWeapon<string> {
   sourceLocation: string;
 }
 
+function criticalSlotGunGroup(slot: string): string | undefined {
+  const clean = normalizeMechBVSourceName(slot)
+    .replace(/\s*\((?:T|OMNIPOD)\)/gi, '')
+    .trim();
+  const name = normalizeCritName(clean);
+  const policy = COMPATIBILITY_GROUPS.find((p) =>
+    p.guns.some((alias) => normalizeCritName(alias) === name),
+  );
+  if (policy) return getMachineGunArrayBVGroup(policy.typeId);
+  // Saved critical grids write exact catalog weapon display names
+  // (`Machine Gun (Clan)`, `Light Machine Gun (Clan)`), mirroring how `guns`
+  // and `arrays` accept exact catalog identities above. Exclude ammunition and
+  // non-catalog variants so they remain blockers (MekFileParser.java:904-926).
+  if (isAmmunitionEquipmentId(clean)) return undefined;
+  const record = getEquipmentEntry(criticalWeaponId(clean));
+  if (
+    !record ||
+    isAmmunitionEquipmentId(record.id) ||
+    (record.id !== clean.toLowerCase() &&
+      record.name.trim().toLowerCase() !== clean.toLowerCase())
+  ) {
+    return undefined;
+  }
+  const gun = catalogMachineGunKey(record.id);
+  return gun ? getNativeAmmoBVGroup(gun) : undefined;
+}
+
 /** Projects the established Mech policy into the shared MGA value owner. */
 export function applyMechMachineGunArrays(
-  unit: UnitData,
+  unit: Pick<UnitData, 'equipment' | 'criticalSlots'>,
   weapons: WeaponEntry[],
 ): void {
   const guns: IMachineGunArrayBVWeapon<string>[] = weapons.map((w) => {
@@ -149,12 +179,8 @@ export function applyMechMachineGunArrays(
       array.location,
       slots.map((slot) => {
         if (!slot) return undefined;
-        const name = normalizeCritName(slot);
-        const policy = COMPATIBILITY_GROUPS.find((p) =>
-          p.guns.some((alias) => normalizeCritName(alias) === name),
-        );
-        if (!policy) return undefined;
-        const group = getMachineGunArrayBVGroup(policy.typeId);
+        const group = criticalSlotGunGroup(slot);
+        if (!group) return undefined;
         const gun = guns.find(
           (mount) =>
             mount.location === array.location &&

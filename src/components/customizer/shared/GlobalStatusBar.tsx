@@ -11,8 +11,9 @@ import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { formatTons } from '@/utils/formatting';
+import { formatTonnage, tonnageDifference } from '@/utils/physical/tonnage';
 
-import { getHeatReadout } from './unitStatStatus';
+import { getHeatReadout, getWeightStatus } from './unitStatStatus';
 
 // =============================================================================
 // Types
@@ -53,7 +54,9 @@ export function GlobalStatusBar({
   stats,
   className = '',
 }: GlobalStatusBarProps): React.ReactElement {
-  const isOverWeight = stats.weightRemaining < 0;
+  const weightRemaining = tonnageDifference(stats.weightMax, stats.weightUsed);
+  const weightError =
+    getWeightStatus(stats.weightUsed, stats.weightMax) === 'error';
   const isOverSlots = stats.slotsUsed > stats.slotsTotal;
   const heat = getHeatReadout(stats.heatGenerated, stats.heatDissipation);
   const isOverHeat =
@@ -70,18 +73,18 @@ export function GlobalStatusBar({
           <span className="text-text-theme-secondary">Weight:</span>
           <span
             className={
-              isOverWeight
+              weightError
                 ? 'font-medium text-red-400'
                 : 'text-text-theme-primary'
             }
           >
-            {stats.weightUsed.toFixed(1)} / {formatTons(stats.weightMax)}
+            {formatTonnage(stats.weightUsed, 1)} / {formatTons(stats.weightMax)}
           </span>
           <span
-            className={`text-xs ${isOverWeight ? 'text-red-400' : 'text-green-400'}`}
+            className={`text-xs ${weightError ? 'text-red-400' : 'text-green-400'}`}
           >
-            ({isOverWeight ? '' : '+'}
-            {formatTons(stats.weightRemaining)} rem)
+            ({weightError ? '' : '+'}
+            {formatTons(weightRemaining)} rem)
           </span>
         </div>
 
@@ -133,12 +136,15 @@ export function GlobalStatusBar({
         <div className="flex-1" />
 
         {/* Capacity warnings */}
-        {(isOverWeight || isOverSlots) && (
+        {(weightError || isOverSlots) && (
           <div className="flex items-center gap-2 text-xs">
             <AppIcon name="warning" size="inline" aria-hidden="true" />
             <span className="text-red-400">
-              {isOverWeight && 'Over Weight'}
-              {isOverWeight && isOverSlots && ' • '}
+              {weightError &&
+                (Number.isFinite(weightRemaining)
+                  ? 'Over Weight'
+                  : 'Weight Unavailable')}
+              {weightError && isOverSlots && ' • '}
               {isOverSlots && 'Over Slots'}
             </span>
           </div>

@@ -1,3 +1,4 @@
+/** @spec openspec/specs/combat-catalog-rules-parity/spec.md */
 import {
   TerrainType,
   TERRAIN_TYPE_ATTACK_MODIFIER_COMBAT_SUPPORT,
@@ -67,11 +68,11 @@ describe('BattleMech terrain and environment combat support catalog', () => {
             }),
             expect.objectContaining({
               kind: 'mekstation-deviation',
-              url: 'src/simulation/runner/phases/weaponAttackTerrainModifiers.ts#L13-L55',
+              url: 'src/simulation/runner/phases/weaponAttackTerrainModifiers.ts#L15-L37',
             }),
             expect.objectContaining({
               kind: 'mekstation-deviation',
-              url: 'src/simulation/runner/phases/weaponAttackModifierPayload.ts#L97-L118',
+              url: 'src/simulation/runner/phases/weaponAttackModifierPayload.ts#L75-L99',
             }),
           ]),
         );

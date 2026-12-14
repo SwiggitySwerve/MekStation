@@ -1,3 +1,4 @@
+/** @spec openspec/specs/game-state-management/spec.md */
 import {
   IAttackDeclaredPayload,
   IAttacksRevealedPayload,
@@ -20,10 +21,7 @@ import {
   accumulatedConversionMovementPatch,
   clearPendingConversionMovementCost,
 } from '@/utils/gameplay/movement/conversionAccounting';
-import {
-  movementStepsUseBackwardMovement,
-  movementStepsUseMechanicalJumpBooster,
-} from '@/utils/gameplay/movement/stepPredicates';
+import { declaredMovementState } from '@/utils/gameplay/movement/declaredMovementState';
 import { applyJumpUnstick } from '@/utils/gameplay/movement/stuckState';
 
 export function applyMovementDeclared(
@@ -37,8 +35,6 @@ export function applyMovementDeclared(
   const wentProne =
     payload.steps?.some((step) => step.kind === 'goProne') ?? false;
   const goProneMovement = payload.goProneAttempt === true || wentProne;
-  const isEvadeMovement = payload.movementType === MovementType.Evade;
-  const isSprintMovement = payload.movementType === MovementType.Sprint;
   const prone =
     payload.hullDownEntryAttempt === true
       ? false
@@ -58,7 +54,11 @@ export function applyMovementDeclared(
           ? false
           : payload.standUpAttempt === true && payload.standUpSucceeded === true
             ? false
-            : unit.hullDown;
+            : unit.hullDown &&
+                payload.movementType !== MovementType.Stationary &&
+                payload.standUpAttempt !== true
+              ? false
+              : unit.hullDown;
   const hullDownEnteredBackwards =
     payload.hullDownEntryAttempt === true
       ? pathContainsBackwardStep(payload.steps)
@@ -69,19 +69,7 @@ export function applyMovementDeclared(
   const updatedUnit: IUnitGameState = clearPendingAltitudeControlMovementCost(
     clearPendingConversionMovementCost({
       ...applyJumpUnstick(unit, payload.movementType),
-      position: payload.to,
-      facing: payload.facing,
-      secondaryFacing: payload.facing,
-      torsoTwist: undefined,
-      movementThisTurn: payload.movementType,
-      hexesMovedThisTurn: payload.hexesMoved ?? payload.mpUsed,
-      movedBackwardThisTurn: movementStepsUseBackwardMovement(payload.steps),
-      usedMechanicalJumpBoosterThisTurn: movementStepsUseMechanicalJumpBooster(
-        payload.steps,
-      ),
-      isEvading: isEvadeMovement,
-      evasionBonus: isEvadeMovement ? 1 : undefined,
-      sprintedThisTurn: isSprintMovement,
+      ...declaredMovementState(payload),
       heat: unit.heat + payload.heatGenerated,
       prone,
       hullDown,

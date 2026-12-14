@@ -35,7 +35,7 @@
  *    demonstration) — one clean contract closure (income) + daily salary
  *    expenses (`useRoleBasedSalaries: false`) yields ≥1 contract paid,
  *    mixed transaction types.
- *  - **maintenance**: `combatTeamCount: 8` with a manually-driven
+ *  - **maintenance**: `combatTeamCount: 11` with a manually-driven
  *    bridge/fight/drain loop (NOT the all-in-one `fastForwardCampaign()`
  *    helper) so `campaign.unitMaxStates` can be injected BETWEEN the fight
  *    day and the drain day (verified empirically during authoring:
@@ -57,8 +57,8 @@
  *    ("removing the post-load action makes the repair-bay assertion
  *    fail") is therefore real, not simulated.
  *
- * @spec openspec/changes/add-scenario-packs/specs/scenario-packs/spec.md
- * @spec openspec/changes/add-scenario-packs/design.md (D7 layer 1, D11)
+ * @spec openspec/specs/scenario-packs/spec.md
+ * @see openspec/changes/archive/2026-07-11-add-scenario-packs/design.md (D7 layer 1, D11)
  */
 
 import { execSync } from 'node:child_process';
@@ -82,6 +82,7 @@ import {
   battleUnitManifestFor,
   resolveDeltaRosterUnit,
 } from '@/lib/campaign/battleUnitManifest';
+import { establishFastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardBattleRules';
 import { fastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardCampaign';
 import { buildFastForwardFixture } from '@/lib/campaign/fastForward/fastForwardFixture';
 import { initializeInProcessApiDatabase } from '@/lib/campaign/fastForward/inProcessApiRouter';
@@ -102,6 +103,7 @@ import {
 } from '@/stores/campaign/campaignBaySelectors';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { usePilotStore } from '@/stores/usePilotStore';
 import { Money } from '@/types/campaign/Money';
 import { GameSide } from '@/types/gameplay';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
@@ -209,6 +211,7 @@ interface EconomyMintResult {
 /** Runs the economy fixture through the ALL-IN-ONE `fastForwardCampaign()` helper — no mid-run injection needed for this shape. */
 async function runEconomyFastForward(): Promise<EconomyMintResult> {
   const { campaign } = buildPaidEconomyFixtureCampaign();
+  establishFastForwardCampaign(campaign);
   const store = useCampaignStore();
   const startingBalanceCents = campaign.finances.balance.centsValue;
   const captured: CapturedBattleOutcome[] = [];
@@ -257,22 +260,31 @@ function unitRefFromSessionUnitId(sessionUnitId: string): string {
   return sessionUnitId.replace(/^[a-z]+-\d+-/, '');
 }
 
+interface MaintenanceDrainResult {
+  readonly afterDrain: ICampaign;
+  readonly startingBalanceCents: number;
+  readonly captured: readonly CapturedBattleOutcome[];
+}
+
 /**
- * Drives the maintenance fixture through a manual bridge -> inject
- * `unitMaxStates` -> drain loop (module doc's "load-bearing finding") so
- * `repairQueueBuilderProcessor` builds real tickets during minting, then
- * stitches a matching `partsInventory` onto the (already-drained,
- * already-ticketed) campaign — never consumed at mint time, present only
- * so the loader's post-load `advance-day` action has something to work
- * with on first use.
+ * The maintenance fixture's manual bridge -> fight -> inject
+ * `unitMaxStates` -> drain loop (module doc's "load-bearing finding"), up
+ * to the drained, ticketed campaign.
  */
-async function runMaintenanceFastForward(): Promise<MaintenanceMintResult> {
+async function fightAndDrainMaintenanceFixture(
+  combatTeamCount: number,
+): Promise<MaintenanceDrainResult> {
   const fixture = buildFastForwardFixture({
     useRoleBasedSalaries: false,
-    combatTeamCount: 8,
+    combatTeamCount,
   });
+  establishFastForwardCampaign(fixture.campaign);
   const store = useCampaignStore();
   store.getState().switchCampaign(fixture.campaign);
+  // This loop stands in for fastForwardCampaign(), so it takes the same
+  // headless vault start (fastForwardCampaign.ts): no pilot API exists here,
+  // and the in-memory vault is the whole vault.
+  usePilotStore.setState({ vaultLoaded: true });
   const startingBalanceCents = fixture.campaign.finances.balance.centsValue;
 
   const captured: CapturedBattleOutcome[] = [];
@@ -376,6 +388,25 @@ async function runMaintenanceFastForward(): Promise<MaintenanceMintResult> {
       'runMaintenanceFastForward: no campaign in the store after the drain',
     );
   }
+  return { afterDrain, startingBalanceCents, captured };
+}
+
+/**
+ * Drives the maintenance fixture through the bridge/fight/drain loop so
+ * `repairQueueBuilderProcessor` builds real tickets during minting, then
+ * stitches a matching `partsInventory` onto the (already-drained,
+ * already-ticketed) campaign — never consumed at mint time, present only
+ * so the loader's post-load `advance-day` action has something to work
+ * with on first use.
+ */
+async function runMaintenanceFastForward(): Promise<MaintenanceMintResult> {
+  // The live AI now uses actual range. Eight teams produce 6.4 hours of
+  // repairs, so no ordering can leave partial work after an eight-hour day.
+  // Eleven teams produce 11.4 hours at the same seed. The real queue,
+  // Move Up action and day processor still decide which job spans days.
+  const { afterDrain, startingBalanceCents, captured } =
+    await fightAndDrainMaintenanceFixture(11);
+  const store = useCampaignStore();
   const mintedRepairQueue = afterDrain.repairQueue ?? [];
   if (mintedRepairQueue.length === 0) {
     throw new Error(
@@ -631,6 +662,22 @@ describe('mint-from-fast-forward — maintenance fixture (task 5.1/5.3 acceptanc
   afterEach(() => {
     resetWorld();
     adaptUnitMock.mockReset();
+  });
+
+  // resetWorld leaves the pilot store alone, so an earlier economy run's
+  // vault state used to leak in and decide whether this drain could apply.
+  it('drains every battle outcome from a pilot vault that starts unloaded, whatever ran before', async () => {
+    usePilotStore.setState({ pilots: [], vaultLoaded: false, error: null });
+
+    // Keep the original eight-team run as the isolated drain control.
+    const { afterDrain, captured } = await fightAndDrainMaintenanceFixture(8);
+
+    expect(captured.length).toBeGreaterThan(0);
+    expect(useCampaignStore().getState().getPendingOutcomeCount()).toBe(0);
+    expect(
+      (afterDrain as { readonly processedBattleIds?: readonly string[] })
+        .processedBattleIds,
+    ).toEqual(expect.arrayContaining(captured.map((c) => c.outcome.matchId)));
   });
 
   it('mints a payload that round-trips campaignPackSchema, carries no cross-store references, and queues untouched (parts-needed) tickets', async () => {

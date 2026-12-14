@@ -245,8 +245,66 @@ describe('Protocol envelope schemas', () => {
           movementType: 'walk',
         },
       };
-      expect(IntentSchema.safeParse(env).success).toBe(true);
+      const parsed = IntentSchema.parse(env);
+      expect(parsed.intent).toEqual(env.intent);
+      expect('hullDownEntryAttempt' in parsed.intent).toBe(false);
     });
+
+    it('parses a Move intent with optional boolean hullDownEntryAttempt and strips forged state keys', () => {
+      for (const hullDownEntryAttempt of [true, false] as const) {
+        const env = {
+          kind: 'Intent' as const,
+          matchId: 'm',
+          ts: nowIso(),
+          playerId: 'p',
+          intent: {
+            kind: 'Move' as const,
+            unitId: 'u1',
+            to: { q: 2, r: 0 },
+            facing: 4,
+            movementType: 'walk',
+            hullDownEntryAttempt,
+            hullDown: true,
+            mpCost: 0,
+          },
+        };
+        const parsed = ClientMessageSchema.parse(env);
+        expect(parsed.kind).toBe('Intent');
+        if (parsed.kind !== 'Intent') throw new Error('Expected Intent');
+        expect(parsed.intent).toEqual({
+          kind: 'Move',
+          unitId: 'u1',
+          to: { q: 2, r: 0 },
+          facing: 4,
+          movementType: 'walk',
+          hullDownEntryAttempt,
+        });
+        expect('hullDown' in parsed.intent).toBe(false);
+        expect('mpCost' in parsed.intent).toBe(false);
+      }
+    });
+
+    it.each(['true', 'false', 1, 0, null, {}, []])(
+      'rejects Move with non-boolean hullDownEntryAttempt: %j',
+      (invalidFlag) => {
+        const env = {
+          kind: 'Intent',
+          matchId: 'm',
+          ts: nowIso(),
+          playerId: 'p',
+          intent: {
+            kind: 'Move',
+            unitId: 'u1',
+            to: { q: 2, r: 0 },
+            facing: 4,
+            movementType: 'walk',
+            hullDownEntryAttempt: invalidFlag,
+          },
+        };
+        expect(IntentSchema.safeParse(env).success).toBe(false);
+        expect(ClientMessageSchema.safeParse(env).success).toBe(false);
+      },
+    );
 
     it('parses an Attack intent', () => {
       const env = {

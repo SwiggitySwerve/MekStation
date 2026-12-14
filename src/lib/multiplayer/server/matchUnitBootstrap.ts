@@ -1,5 +1,7 @@
+/** @spec openspec/specs/multiplayer-server/spec.md */
 import type { ReadCustomCombatDefinition } from '@/engine/InteractiveSession.recovery';
 import type { IAdaptedUnit } from '@/engine/types';
+import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 import type {
   IGameSession,
   IGameUnit,
@@ -8,6 +10,7 @@ import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
+import { adaptAssignedDesign } from '@/engine/adapters/adaptAssignedDesign';
 import {
   adaptUnit,
   adaptUnitFromData,
@@ -16,22 +19,66 @@ import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import {
   deriveAdaptedUnitsFromSession,
-  detachCustomCombatSnapshot,
   isCustomCombatUnitRef,
 } from '@/engine/InteractiveSession.recovery';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
-import { readServerCustomCombatDefinition } from '@/services/units/serverCustomCombatDefinition';
+import {
+  readServerCustomCombatDefinition,
+  readServerCustomCombatDefinitionVersion,
+} from '@/services/units/serverCustomCombatDefinition';
 import { SeededD6Roller, SeededRandom } from '@/simulation/core';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing } from '@/types/gameplay/HexGridInterfaces';
+import {
+  recordedHouseRulesSchema,
+  type RecordedHouseRules,
+} from '@/types/gameplay/HouseRules';
+import {
+  readLogReplayFidelityVersion,
+  RECORDED_BATTLE_RELEASE,
+} from '@/types/gameplay/ReplayFidelityVersion';
 import { seatLayoutSpec } from '@/types/multiplayer/Lobby';
+import { validateBattleFlags } from '@/utils/gameplay/houseRules';
 import { logger } from '@/utils/logger';
 
-import type { IMatchMeta, IMatchUnitBootstrapEntry } from './IMatchStore';
+import type { BoundAssignedDesign } from './coopMissionAssignedDesign';
+import type {
+  IMatchCoopMission,
+  IMatchMeta,
+  IMatchUnitBootstrapEntry,
+} from './IMatchStore';
 import type { IMatchHostBootstrap } from './ServerMatchHostBootstrap';
+
+import { readRecordedCatalogDesigns } from './coopMissionAssignedDesign';
+import {
+  buildHostGameUnitFromAdapted,
+  parseBootstrapEnvironmentalConditions,
+} from './matchHostBootstrapSeeds';
 
 const DEFAULT_PLAYER_UNIT_REF = 'atlas-as7-d';
 const DEFAULT_OPPONENT_UNIT_REF = 'marauder-mad-3r';
+export const DEFAULT_SERVER_RANDOM_SEED = 0xc0ffee;
+
+/**
+ * Resolve the deterministic RNG seed for server session recovery without
+ * mutating `session.config.seed`. Explicit override wins when finite;
+ * otherwise a persisted finite `config.seed` is used, else legacy `0xc0ffee`.
+ */
+export function resolveRecoveredRandomSeed(
+  configSeed: IGameSession['config']['seed'],
+  explicitRandomSeed?: number,
+): number {
+  if (
+    typeof explicitRandomSeed === 'number' &&
+    Number.isFinite(explicitRandomSeed)
+  ) {
+    return explicitRandomSeed;
+  }
+  if (typeof configSeed === 'number' && Number.isFinite(configSeed)) {
+    return configSeed;
+  }
+  return DEFAULT_SERVER_RANDOM_SEED;
+}
 
 function sideForSeatSide(sideIndex: number): GameSide {
   return sideIndex === 0 ? GameSide.Player : GameSide.Opponent;
@@ -110,29 +157,7 @@ function gameUnitFromAdapted(
   side: GameSide,
   adapted: IAdaptedUnit,
 ): IGameUnit {
-  return {
-    id: entry.unitId,
-    name: entry.name ?? adapted.id,
-    side,
-    unitRef: entry.unitRef,
-    pilotRef: entry.pilotRef ?? `${entry.unitId}-pilot`,
-    gunnery: entry.gunnery ?? 4,
-    piloting: entry.piloting ?? 5,
-    heatSinks: adapted.heatSinks,
-    heatSinkType: adapted.heatSinkType,
-    movementMode: adapted.movementMode,
-    gyroType: adapted.gyroType,
-    tonnage: adapted.tonnage,
-    initiativeEquipment: adapted.initiativeEquipment,
-    c3Equipment: adapted.c3Equipment,
-    ...(adapted.customUnitDefinition
-      ? {
-          customUnitDefinition: detachCustomCombatSnapshot(
-            adapted.customUnitDefinition,
-          ),
-        }
-      : {}),
-  };
+  return buildHostGameUnitFromAdapted(entry, side, adapted);
 }
 
 export class MatchUnitReferenceError extends Error {
@@ -144,19 +169,24 @@ export class MatchUnitReferenceError extends Error {
 
 async function adaptBootstrapUnit(
   entry: IMatchUnitBootstrapEntry,
+  pinnedVersion: number | undefined,
+  assigned: BoundAssignedDesign | undefined,
 ): Promise<{ readonly adapted: IAdaptedUnit; readonly gameUnit: IGameUnit }> {
   const side = gameSideFromBootstrap(entry.side);
-  const adapted = await adaptUnit(
-    entry.unitRef,
-    {
-      side,
-      position: entry.startHex,
-      facing: side === GameSide.Player ? Facing.North : Facing.South,
-      gunnery: entry.gunnery,
-      piloting: entry.piloting,
-    },
-    readServerCustomCombatDefinition,
-  );
+  const readCustom: ReadCustomCombatDefinition =
+    pinnedVersion === undefined
+      ? readServerCustomCombatDefinition
+      : (id) => readServerCustomCombatDefinitionVersion(id, pinnedVersion);
+  const options = {
+    side,
+    position: entry.startHex,
+    facing: side === GameSide.Player ? Facing.North : Facing.South,
+    gunnery: entry.gunnery,
+    piloting: entry.piloting,
+  };
+  const adapted = assigned
+    ? await adaptAssignedDesign(entry.unitRef, assigned, options)
+    : await adaptUnit(entry.unitRef, options, readCustom);
   if (!adapted) {
     throw new MatchUnitReferenceError(entry.unitRef);
   }
@@ -173,12 +203,74 @@ async function adaptBootstrapUnit(
   };
 }
 
+function buildHostBootstrapLinkage(meta: IMatchMeta): IBattleLaunchLinkage {
+  const campaignId =
+    meta.coopMission?.campaignId ?? meta.coopCampaign?.campaignId ?? null;
+  return {
+    campaignId,
+    contractId: meta.config.contractId ?? null,
+    scenarioId: meta.config.scenarioId ?? null,
+    encounterId: meta.config.encounterId ?? null,
+  };
+}
+
+function copyAuthorizedOptionalRules(
+  rules: readonly string[] | undefined,
+): readonly string[] {
+  return Array.isArray(rules)
+    ? rules.filter((rule): rule is string => typeof rule === 'string')
+    : [];
+}
+
+/**
+ * Re-validate the frozen settings bound at creation as a detached, frozen
+ * copy. Bound flags cannot shadow a typed choice. Absent stays absent.
+ */
+function parseBoundHouseRules(
+  config: IMatchMeta['config'],
+  optionalRules: readonly string[],
+): RecordedHouseRules | undefined {
+  if (config.houseRules === undefined) return undefined;
+  const parsed = recordedHouseRulesSchema.safeParse(config.houseRules);
+  if (!parsed.success) {
+    const details = parsed.error.issues
+      .map((issue) => `${issue.path.join('.') || '<root>'}: ${issue.message}`)
+      .join('; ');
+    throw new TypeError(`Invalid bootstrap houseRules: ${details}`);
+  }
+  validateBattleFlags(optionalRules);
+  return parsed.data;
+}
+
+/**
+ * `pinnedCustomVersions` (unit id -> library version) and `assignedDesigns`
+ * (unit id -> verified stored copy) come only from server admission; a
+ * pinned unit reads that exact revision or fails, and an assigned unit
+ * adapts its copy without reading the library or catalog.
+ */
 export async function buildMatchHostBootstrapFromMeta(
   meta: IMatchMeta,
-  options: { readonly diceSeed?: number } = {},
+  options: {
+    readonly diceSeed?: number;
+    readonly pinnedCustomVersions?: ReadonlyMap<string, number>;
+    readonly assignedDesigns?: ReadonlyMap<string, BoundAssignedDesign>;
+  } = {},
 ): Promise<IMatchHostBootstrap> {
+  const environmentalConditions = parseBootstrapEnvironmentalConditions(
+    meta.config.environmentalConditions,
+  );
+  const optionalRules = copyAuthorizedOptionalRules(meta.config.optionalRules);
+  const houseRules = parseBoundHouseRules(meta.config, optionalRules);
   const entries = meta.unitBootstrap ?? [];
-  const adapted = await Promise.all(entries.map(adaptBootstrapUnit));
+  const adapted = await Promise.all(
+    entries.map((entry) =>
+      adaptBootstrapUnit(
+        entry,
+        options.pinnedCustomVersions?.get(entry.unitId),
+        options.assignedDesigns?.get(entry.unitId),
+      ),
+    ),
+  );
   const playerUnits = adapted
     .filter((entry) => entry.gameUnit.side === GameSide.Player)
     .map((entry) => entry.adapted);
@@ -189,11 +281,18 @@ export async function buildMatchHostBootstrapFromMeta(
   return {
     mapRadius: meta.config.mapRadius,
     turnLimit: meta.config.turnLimit,
-    random: new SeededRandom(0xc0ffee),
+    random: new SeededRandom(DEFAULT_SERVER_RANDOM_SEED),
     grid: createMinimalGrid(meta.config.mapRadius),
     playerUnits,
     opponentUnits,
     gameUnits: adapted.map((entry) => entry.gameUnit),
+    linkage: buildHostBootstrapLinkage(meta),
+    optionalRules,
+    ...(environmentalConditions !== undefined
+      ? { environmentalConditions }
+      : {}),
+    matchId: meta.matchId,
+    ...(houseRules !== undefined ? { houseRules } : {}),
     diceSeed: options.diceSeed,
   };
 }
@@ -210,17 +309,47 @@ function isEngineRecoveredUnit(gameUnit: IGameUnit): boolean {
   );
 }
 
+/** The co-op metadata that locates each bound built-in's assigned copy. */
+export type RecoveredCoopAssignments = Pick<
+  IMatchCoopMission,
+  'campaignId' | 'assignedCatalogUnits'
+>;
+
+/**
+ * Reads one bound built-in's assigned copy. The default
+ * (`readAssignedDesign`) reads the server's campaign database; a caller
+ * holding another handle (a verified copy) passes its own reader.
+ */
+export type ReadAssignedDesign = NonNullable<
+  Parameters<typeof readRecordedCatalogDesigns>[2]
+>;
+
 /**
  * WHAT: per-unit adapted state for a recovered session, in session order,
- * with canonical units read from the bundled catalog files on disk.
+ * with canonical units read from the bundled catalog files on disk, except
+ * a built-in `mission` lists, which adapts its verified assigned copy.
  * WHY: boot recovery runs before server.js listens, so the fetch catalog
  * (HTTP to this same server) cannot answer and every unit was skipped
- * (FINDING-A1-REV-1). Same adapter and skip rule as the engine path.
+ * (FINDING-A1-REV-1). Same adapter and skip rule as the engine path. A
+ * listed copy that is missing or changed throws; it never reads the catalog.
  */
 export async function deriveServerAdaptedUnits(
   session: IGameSession,
   readCustom: ReadCustomCombatDefinition = readServerCustomCombatDefinition,
+  mission?: RecoveredCoopAssignments,
+  readAssigned?: ReadAssignedDesign,
 ): Promise<IAdaptedUnit[]> {
+  const catalogUnits = session.units.filter(
+    (unit) => !isEngineRecoveredUnit(unit),
+  );
+  const assigned =
+    mission === undefined
+      ? new Map<string, BoundAssignedDesign>()
+      : readRecordedCatalogDesigns(
+          mission,
+          new Map(catalogUnits.map((unit) => [unit.id, unit.unitRef])),
+          readAssigned,
+        );
   const engineUnits = await deriveAdaptedUnitsFromSession(
     { ...session, units: session.units.filter(isEngineRecoveredUnit) },
     readCustom,
@@ -232,6 +361,15 @@ export async function deriveServerAdaptedUnits(
     if (isEngineRecoveredUnit(gameUnit)) {
       const unit = engineById.get(gameUnit.id);
       if (unit) adapted.push(unit);
+      continue;
+    }
+    const copy = assigned.get(gameUnit.id);
+    if (copy) {
+      const unit = await adaptAssignedDesign(gameUnit.unitRef, copy, {
+        side: gameUnit.side,
+      });
+      if (!unit) throw new MatchUnitReferenceError(gameUnit.unitRef);
+      adapted.push({ ...unit, id: gameUnit.id });
       continue;
     }
     const fullUnit = catalog.getByIdSync(gameUnit.unitRef);
@@ -251,24 +389,109 @@ export async function deriveServerAdaptedUnits(
 }
 
 /**
+ * A producer-3 opening records its `config.seed`, which is public while
+ * hosted dice are private, so a session recovered without a roller refuses;
+ * the host rebuilds it on its own capture. Older producers keep their
+ * recorded reseed rule.
+ */
+const refuseUntrustedRecoveryRoll: D6Roller = () => {
+  throw new Error('A recovered match rolls only on its trusted host dice');
+};
+
+function defaultRecoveryRoller(session: IGameSession): D6Roller | undefined {
+  if (
+    readLogReplayFidelityVersion(session.events) >=
+    RECORDED_BATTLE_RELEASE.writer
+  )
+    return refuseUntrustedRecoveryRoll;
+  const seed = session.config.seed;
+  return typeof seed === 'number' && Number.isFinite(seed)
+    ? new SeededD6Roller(seed).asD6Roller()
+    : undefined;
+}
+
+/** Optional overrides for server session recovery without mutating config. */
+export interface IRecoverServerInteractiveSessionOptions {
+  readonly randomSeed?: number;
+  /** The assigned-copy reader for `mission`'s bound built-ins. */
+  readonly readAssigned?: ReadAssignedDesign;
+}
+
+/**
  * WHAT: the recovered InteractiveSession for a replayed match session.
  * WHY: InteractiveSession.fromSessionAsync reads catalog units over HTTP;
  * this adopts the same session with disk-read units and the same reseed
- * rule (config.seed when finite, else the legacy 0xc0ffee stream).
+ * rule (explicit randomSeed, else config.seed when finite, else legacy 0xc0ffee).
+ * An explicit `d6Roller` is used as given; without one, a producer-3
+ * session never rolls on its public seed.
  */
 export async function recoverServerInteractiveSession(
   session: IGameSession,
   readCustom: ReadCustomCombatDefinition = readServerCustomCombatDefinition,
   d6Roller?: D6Roller,
+  mission?: RecoveredCoopAssignments,
+  options?: IRecoverServerInteractiveSessionOptions,
 ): Promise<InteractiveSession> {
-  const adapted = await deriveServerAdaptedUnits(session, readCustom);
-  const seed = session.config.seed;
-  const seeded = typeof seed === 'number' && Number.isFinite(seed);
-  return InteractiveSession.fromHydratedSession(session, {
-    random: new SeededRandom(seeded ? seed : 0xc0ffee),
-    d6Roller:
-      d6Roller ?? (seeded ? new SeededD6Roller(seed).asD6Roller() : undefined),
+  const validatedEnvironmentalConditions =
+    parseBootstrapEnvironmentalConditions(
+      session.config.environmentalConditions,
+    );
+  const validatedSession: IGameSession =
+    validatedEnvironmentalConditions === undefined
+      ? session
+      : {
+          ...session,
+          config: {
+            ...session.config,
+            environmentalConditions: validatedEnvironmentalConditions,
+          },
+        };
+  const adapted = await deriveServerAdaptedUnits(
+    validatedSession,
+    readCustom,
+    mission,
+    options?.readAssigned,
+  );
+  return InteractiveSession.fromHydratedSession(validatedSession, {
+    random: new SeededRandom(
+      resolveRecoveredRandomSeed(
+        validatedSession.config.seed,
+        options?.randomSeed,
+      ),
+    ),
+    d6Roller: d6Roller ?? defaultRecoveryRoller(validatedSession),
     playerUnits: adapted.filter((unit) => unit.side === GameSide.Player),
     opponentUnits: adapted.filter((unit) => unit.side === GameSide.Opponent),
   });
+}
+
+/**
+ * The readers a stored-match recovery may take explicitly. Each absent one
+ * is the live server's: the custom library, the campaign database, and no
+ * roller (a producer-3 session then refuses to roll).
+ */
+export interface IStoredMatchRecoveryReaders {
+  readonly readCustom?: ReadCustomCombatDefinition;
+  readonly readAssigned?: ReadAssignedDesign;
+  /** Explicit trusted-host or local dice, used as given. */
+  readonly d6Roller?: D6Roller;
+}
+
+/**
+ * A stored match's recovery, the one owner for every server recovery fold:
+ * co-op bound built-ins read their assigned copies, and a producer-3 session
+ * rolls only on its trusted host's dice.
+ */
+export function recoverStoredMatchSession(
+  session: IGameSession,
+  meta?: Pick<IMatchMeta, 'coopMission'>,
+  readers: IStoredMatchRecoveryReaders = {},
+): Promise<InteractiveSession> {
+  return recoverServerInteractiveSession(
+    session,
+    readers.readCustom,
+    readers.d6Roller,
+    meta?.coopMission,
+    { readAssigned: readers.readAssigned },
+  );
 }

@@ -15,6 +15,9 @@ describe('catalog capacity annotations', () => {
   it.each([
     [3, 4, null],
     [4, 4, null],
+    [1.004, 1, null],
+    [1.005, 1, 0.01],
+    [1.01, 1, 0.01],
     [7, 4, 3],
     [4.5, 4, 0.5],
     // With nothing free (or already overweight) the capacity notice covers
@@ -49,6 +52,11 @@ describe('catalog capacity annotations', () => {
   it.each([
     [0, true],
     [0.001, true],
+    [0.0049, true],
+    [0.005, false],
+    [0.01, false],
+    [-0.004, true],
+    [-0.005, true],
     [-2, true],
     [0.5, false],
     [4, false],
@@ -133,6 +141,27 @@ describe('catalog capacity annotations', () => {
       getCatalogCapacityNotice({ remainingWeight: -0.5, remainingSlots: 3 })
         .weightText,
     ).toBe('Over by 0.5 t \u2014 remove equipment or armor');
+    expect(
+      getCatalogCapacityNotice({ remainingWeight: -0.005, remainingSlots: 3 }),
+    ).toMatchObject({
+      state: 'over',
+      weightText: 'Over by 0.01 t \u2014 remove equipment or armor',
+      compactWeightText: 'Over by 0.01 t',
+    });
+    expect(
+      getCatalogCapacityNotice({ remainingWeight: 0.005, remainingSlots: 3 }),
+    ).toMatchObject({
+      state: 'free',
+      weightText: '0.01 t free',
+      compactWeightText: '0.01 t free',
+    });
+    expect(
+      getCatalogCapacityNotice({ remainingWeight: -0.001, remainingSlots: 3 }),
+    ).toMatchObject({
+      state: 'full',
+      weightText: '0.0 t free',
+      compactWeightText: '0.0 t free',
+    });
   });
   it('projects existing totals without hiding deficits', () => {
     expect(
@@ -143,6 +172,64 @@ describe('catalog capacity annotations', () => {
         tonnage: 100,
       }),
     ).toEqual({ remainingWeight: -2, remainingSlots: 16, tonnage: 100 });
+  });
+
+  it('fails closed for non-finite equipment or unit remaining weights', () => {
+    expect(isCatalogWeightExhausted(Number.NaN)).toBe(true);
+    expect(isCatalogWeightExhausted(Number.POSITIVE_INFINITY)).toBe(true);
+    expect(isCatalogWeightExhausted(Number.NEGATIVE_INFINITY)).toBe(true);
+
+    expect(
+      Number.isNaN(getCatalogWeightExcess({ weight: Number.NaN }, 4)),
+    ).toBe(true);
+    expect(
+      Number.isNaN(
+        getCatalogWeightExcess({ weight: Number.POSITIVE_INFINITY }, 4),
+      ),
+    ).toBe(true);
+    expect(describeCatalogWeightExcess(Number.NaN)).toBe('weight unavailable');
+    // Exhausted/unavailable unit capacity is reported once on the notice line.
+    expect(getCatalogWeightExcess({ weight: 5 }, Number.NaN)).toBeNull();
+  });
+
+  it('distinguishes unavailable weight from full 0.0 t in the capacity notice', () => {
+    for (const bad of [
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+    ]) {
+      expect(
+        getCatalogCapacityNotice({
+          remainingWeight: bad,
+          remainingSlots: 10,
+          tonnage: 50,
+        }),
+      ).toEqual({
+        weightText: 'Weight unavailable',
+        compactWeightText: 'Weight unavailable',
+        slotsText: '10 slots free',
+        state: 'unavailable',
+      });
+    }
+    expect(
+      getCatalogCapacityNotice({
+        remainingWeight: 0,
+        remainingSlots: 10,
+        tonnage: Number.NaN,
+      }).limitReason,
+    ).toBeUndefined();
+  });
+
+  it('derives remainingWeight from weightUsed and tonnage when provided so stale weightRemaining cannot leak', () => {
+    expect(
+      getCatalogCapacity({
+        weightUsed: 49.995,
+        weightRemaining: 50 - 49.995,
+        criticalSlotsTotal: 78,
+        criticalSlotsUsed: 62,
+        tonnage: 50,
+      }),
+    ).toEqual({ remainingWeight: 0, remainingSlots: 16, tonnage: 50 });
   });
 
   it('counts loadout instances by exact equipment identity, including unassigned items', () => {

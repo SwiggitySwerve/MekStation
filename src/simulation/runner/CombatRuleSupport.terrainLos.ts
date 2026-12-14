@@ -1,3 +1,4 @@
+/** @spec openspec/specs/combat-catalog-rules-parity/spec.md */
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
 import {
@@ -33,14 +34,14 @@ const MEKSTATION_TACOPS_LOS_CALLER_OPTION_SOURCE_REFS = [
     'L1-L1346',
   ),
   mekstationDeviationSourceRef(
-    'MekStation interactive attack declarations and indirect spotter terrain effects thread session optionalRules into calculateLOS through lineOfSightOptionsFromOptionalRules.',
+    'MekStation interactive attack declarations calculate indirect spotter terrain effects with calculateOccupiedLOS and the session rules supplied by resolveSessionCombatLineOfSightContext.',
     'src/engine/InteractiveSession.actions.ts',
     'L1-L1634',
   ),
   mekstationDeviationSourceRef(
     'MekStation indirect-fire context and spotter election carry LOS calculation options from session or runner optional rules into the pure indirect-fire helper.',
     'src/engine/InteractiveSession.indirectFire.ts',
-    'L1-L207',
+    'L28-L105',
   ),
 ] as const;
 

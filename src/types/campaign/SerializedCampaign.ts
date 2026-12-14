@@ -7,10 +7,12 @@
  * monotonic write `version` used for optimistic-concurrency conflict
  * detection.
  *
- * @spec openspec/changes/add-campaign-persistence/specs/campaign-persistence/spec.md
- * @spec openspec/changes/add-campaign-persistence/design.md (D2, D5, D7)
+ * @spec openspec/specs/campaign-persistence/spec.md
+ * @see openspec/changes/archive/2026-05-19-add-campaign-persistence/design.md (D2, D5, D7)
  */
 
+import type { BattleResult } from '@/types/gameplay/BattleResult';
+import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
 import type {
@@ -139,7 +141,7 @@ export interface SerializedCampaignRosterMissionRecord {
   readonly id: string;
   readonly missionNumber: number;
   readonly name: string;
-  readonly result: 'victory' | 'defeat' | 'draw' | 'pending';
+  readonly result: BattleResult | 'pending';
   readonly encounterId?: string;
   readonly gameSessionId?: string;
   readonly campaignId: string;
@@ -174,6 +176,8 @@ export interface SerializedCampaignRosterState {
  * on drift.
  */
 export interface SerializedCampaignBody {
+  /** Server-owned. Whole-envelope writes cannot supply a selection. */
+  readonly houseRules?: CampaignHouseRules;
   readonly id: string;
   readonly name: string;
   /** `ICampaign.currentDate` as an ISO 8601 string. */
@@ -379,6 +383,12 @@ export interface ICampaignSourceReplayFence {
  * only the fields a campaign-list view needs — never the full body.
  */
 export interface ICampaignSummary {
+  /** Source-owned local campaigns open through the verified operations page. */
+  readonly solo?: {
+    readonly personnel: number;
+    readonly forces: number;
+    readonly missions: number;
+  };
   readonly id: string;
   readonly name: string;
   readonly factionId: string;

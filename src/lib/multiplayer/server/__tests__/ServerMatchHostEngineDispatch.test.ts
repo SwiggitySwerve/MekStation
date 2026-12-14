@@ -46,6 +46,88 @@ describe('dispatchToEngine', () => {
     },
   );
 
+  it('forwards hullDownEntryAttempt: true to InteractiveSession.applyMovement options while preserving 4-arg omission/false dispatch', () => {
+    const applyMovement = jest.fn();
+    const session = {
+      applyMovement,
+    } as unknown as InteractiveSession;
+
+    dispatchToEngine(session, {
+      kind: 'Move',
+      unitId: 'opp-1',
+      to: { q: 2, r: 0 },
+      facing: 4,
+      movementType: 'walk',
+      hullDownEntryAttempt: true,
+    });
+
+    expect(applyMovement).toHaveBeenCalledTimes(1);
+    expect(applyMovement).toHaveBeenLastCalledWith(
+      'opp-1',
+      { q: 2, r: 0 },
+      4,
+      MovementType.Walk,
+      undefined,
+      undefined,
+      { hullDownEntryAttempt: true },
+    );
+
+    dispatchToEngine(session, {
+      kind: 'Move',
+      unitId: 'opp-1',
+      to: { q: 2, r: 0 },
+      facing: 4,
+      movementType: 'walk',
+      hullDownEntryAttempt: false,
+    });
+
+    expect(applyMovement).toHaveBeenCalledTimes(2);
+    expect(applyMovement).toHaveBeenLastCalledWith(
+      'opp-1',
+      { q: 2, r: 0 },
+      4,
+      MovementType.Walk,
+    );
+
+    dispatchToEngine(session, {
+      kind: 'Move',
+      unitId: 'opp-1',
+      to: { q: 2, r: 0 },
+      facing: 4,
+      movementType: 'walk',
+    });
+
+    expect(applyMovement).toHaveBeenCalledTimes(3);
+    expect(applyMovement).toHaveBeenLastCalledWith(
+      'opp-1',
+      { q: 2, r: 0 },
+      4,
+      MovementType.Walk,
+    );
+  });
+
+  it.each(['true', 1, 0, null, {}])(
+    'rejects forged non-boolean hullDownEntryAttempt (%j) before calling InteractiveSession.applyMovement',
+    (invalidFlag) => {
+      const applyMovement = jest.fn();
+      const session = {
+        applyMovement,
+      } as unknown as InteractiveSession;
+
+      expect(() =>
+        dispatchToEngine(session, {
+          kind: 'Move',
+          unitId: 'opp-1',
+          to: { q: 2, r: 0 },
+          facing: 4,
+          movementType: 'walk',
+          hullDownEntryAttempt: invalidFlag as unknown as boolean,
+        }),
+      ).toThrow('Invalid hullDownEntryAttempt flag');
+      expect(applyMovement).not.toHaveBeenCalled();
+    },
+  );
+
   it('routes Physical wire intents to InteractiveSession.applyPhysicalAttack', () => {
     const physicalCalls: Array<readonly [string, string, string]> = [];
     const session = {

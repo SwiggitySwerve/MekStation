@@ -2,7 +2,7 @@
  * Gameplay Layout Component
  * Main split-view layout for the gameplay interface.
  *
- * @spec openspec/changes/add-gameplay-ui/specs/gameplay-ui/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import React, { useCallback, useMemo, useRef, useState } from 'react';
@@ -16,9 +16,9 @@ import {
   selectPrimaryTargetId,
   selectSecondaryTargetIds,
 } from '@/stores/useGameplayStore.attackIntent';
-import { deriveWeaponLegalityForTarget } from '@/stores/useGameplayStore.attackIntent.derive';
 import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
 import { Facing, GamePhase, GameSide } from '@/types/gameplay';
+import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import { filterEventsForMovementAnimations } from '@/utils/gameplay/movement/eventLogSync';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
@@ -26,9 +26,11 @@ import type { IAttackComposerContext } from './AttackIntentComposer';
 import type { GameplayFogContactMemory } from './GameplayLayout.tokens';
 import type { GameplayLayoutProps } from './GameplayLayout.types';
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
+import type { IMovementComposerContext } from './MovementIntentComposer';
 
 import { fogContactFromToken } from './fogVisibility';
 import { buildTacticalActionContext } from './GameplayLayout.actionContext';
+import { deriveAttackInfeasibleReasons } from './GameplayLayout.attackFeasibility';
 import { buildCommandPreviewInputs } from './GameplayLayout.commandPreview';
 import { useGameplayLayoutControls } from './GameplayLayout.controls';
 import { useFogRedactedEvents } from './GameplayLayout.fogEvents';
@@ -60,6 +62,7 @@ import {
   buildUnitInfoLookup,
   isUnitHiddenFromViewer,
 } from './GameplayLayout.viewModel';
+import { recordSheetHeatDissipation } from './recordSheetLiveFacts';
 
 export type { GameplayLayoutProps } from './GameplayLayout.types';
 
@@ -156,11 +159,15 @@ export function GameplayLayout({
   const visibilityState = useMemo(
     () =>
       buildGameplayVisibilityState(
-        currentState,
-        session.sideOwners,
+        {
+          currentState,
+          sideOwners: session.sideOwners,
+          config,
+          units,
+        },
         combatGrid,
       ),
-    [combatGrid, currentState, session.sideOwners],
+    [combatGrid, config, currentState, session.sideOwners, units],
   );
   const localFogPlayerId = resolveLocalFogPlayerId(
     session.sideOwners,
@@ -212,8 +219,18 @@ export function GameplayLayout({
         selectedUnitId: actingUnitId,
         optionalRules: config.optionalRules,
         combatGrid,
+        unitWeapons,
+        events: session.events,
       }),
-    [actingUnitId, combatGrid, config.optionalRules, currentState, units],
+    [
+      actingUnitId,
+      combatGrid,
+      config.optionalRules,
+      currentState,
+      units,
+      unitWeapons,
+      session.events,
+    ],
   );
   const validPhysicalTargetIds = useMemo(
     () => deriveValidPhysicalTargetIds(physicalAttackOptionsByTargetId),
@@ -237,45 +254,34 @@ export function GameplayLayout({
     [attackComposerActive, attackIntent],
   );
   // At-source feasibility visuals (twist-aware): unit id → reason when NO
-  // weapon of the composing unit can engage. Consumed verbatim from the
-  // phase-1 legality derivation; recomputes live on twist change.
-  const attackInfeasibleReasonByUnitId = useMemo(() => {
-    if (!attackComposerActive || !combatGrid || !actingUnitId) return {};
-    const attackerState = currentState.units[actingUnitId];
-    const weapons = unitWeapons[actingUnitId] ?? [];
-    if (!attackerState || weapons.length === 0) return {};
-    const reasons: Record<string, string> = {};
-    for (const [unitId, state] of Object.entries(currentState.units)) {
-      const info = unitInfoLookup[unitId];
-      if (!info || info.side === playerSide || state.destroyed) continue;
-      const options = deriveWeaponLegalityForTarget({
-        weapons,
-        attacker: {
-          position: attackerState.position,
-          facing: attackerState.facing,
-        },
-        composedTwist: attackIntent.composedTwist,
-        targetPosition: state.position,
-        grid: combatGrid,
-        minimumRangeApplies: true,
-      });
-      if (!options.some((option) => option.available)) {
-        reasons[unitId] =
-          options.find((option) => option.blockedReason)?.blockedReason ??
-          'No weapon can engage';
-      }
-    }
-    return reasons;
-  }, [
-    attackComposerActive,
-    combatGrid,
-    actingUnitId,
-    currentState.units,
-    unitWeapons,
-    unitInfoLookup,
-    playerSide,
-    attackIntent.composedTwist,
-  ]);
+  // weapon of the composing unit can engage. Same legality inputs as the
+  // composer palette; recomputes live on twist change.
+  const attackInfeasibleReasonByUnitId = useMemo(
+    () =>
+      attackComposerActive && actingUnitId
+        ? deriveAttackInfeasibleReasons({
+            attackerId: actingUnitId,
+            currentState,
+            roster: units,
+            weapons: unitWeapons[actingUnitId] ?? [],
+            grid: combatGrid,
+            playerSide,
+            composedTwist: attackIntent.composedTwist,
+            isVisibleToViewer: (unitId) => !isHiddenFromViewer(unitId),
+          })
+        : {},
+    [
+      attackComposerActive,
+      combatGrid,
+      actingUnitId,
+      currentState,
+      units,
+      unitWeapons,
+      playerSide,
+      attackIntent.composedTwist,
+      isHiddenFromViewer,
+    ],
+  );
 
   const tokens = useMemo(
     () =>
@@ -335,6 +341,7 @@ export function GameplayLayout({
   const { tacticalProjectionFrame, movementProjectionByHex } =
     useGameplayTacticalProjection({
       sessionId: session.id,
+      events: session.events,
       mapRadius: config.mapRadius,
       currentState,
       selectedUnitId,
@@ -347,11 +354,15 @@ export function GameplayLayout({
       grid: combatGrid,
       unitWeapons,
       selectedWeaponIds,
+      optionalRules: config.optionalRules,
+      environmentalConditions: config.environmentalConditions,
     });
   const commandPreviewInputs = useMemo(
     () =>
       buildCommandPreviewInputs({
         currentState,
+        events: session.events,
+        physicalAttackOptionsByTargetId,
         selectedUnitId: actingUnitId,
         activeTargetId,
         tokens,
@@ -365,6 +376,7 @@ export function GameplayLayout({
         physicalAttackType: physicalAttackPlan.attackType,
         physicalAttackLimb: physicalAttackPlan.limb,
         optionalRules: config.optionalRules,
+        environmentalConditions: config.environmentalConditions,
         hoveredHex,
         movementInfo: hoverMovementInfo,
         highlightPath,
@@ -376,6 +388,7 @@ export function GameplayLayout({
       actingUnitId,
       activeTargetId,
       combatGrid,
+      config.environmentalConditions,
       config.mapRadius,
       config.optionalRules,
       currentState,
@@ -385,6 +398,8 @@ export function GameplayLayout({
       hoverMovementInfo,
       hoverMpCost,
       hoverUnreachable,
+      physicalAttackOptionsByTargetId,
+      session.events,
       physicalAttackPlan.attackType,
       physicalAttackPlan.limb,
       physicalAttackPlan.targetUnitId,
@@ -496,7 +511,11 @@ export function GameplayLayout({
   // composerActive`) so the dock-hosted composer and the map's envelopes /
   // waypoints are the SAME session. Sources the command context (posture
   // legality), runtime capability, and start hex/facing already computed here.
-  const composerDockContext = useMemo(
+  const selectedUnitHasJustStood = useMemo(
+    () => hasPendingStandaloneStandUp(session, actingUnitId),
+    [session, actingUnitId],
+  );
+  const composerDockContext = useMemo<IMovementComposerContext>(
     () => ({
       active: Boolean(
         intentComposer?.composerActive && actionContext.activeUnitId,
@@ -507,12 +526,18 @@ export function GameplayLayout({
       startHex: selectedUnitModel.selectedUnit?.position ?? null,
       startFacing: selectedUnitModel.selectedUnit?.facing ?? Facing.North,
       movementHeatProfile: selectedMovementCapability?.movementHeatProfile,
+      environmentalConditions: config.environmentalConditions,
+      session,
+      hasJustStood: selectedUnitHasJustStood,
     }),
     [
       intentComposer?.composerActive,
       selectedMovementCapability,
       selectedUnitModel.selectedUnit,
       actionContext,
+      config.environmentalConditions,
+      session,
+      selectedUnitHasJustStood,
     ],
   );
 
@@ -524,6 +549,7 @@ export function GameplayLayout({
   const attackComposerContext = useMemo<IAttackComposerContext>(() => {
     const unit = selectedUnitModel.selectedUnit;
     const attackerId = selectedUnitId ?? null;
+    const sessionUnit = selectedUnitModel.selectedUnitFromSession;
     return {
       active: Boolean(
         currentState.phase === GamePhase.WeaponAttack &&
@@ -538,8 +564,13 @@ export function GameplayLayout({
       grid: combatGrid,
       gunnery:
         units.find((candidate) => candidate.id === attackerId)?.gunnery ?? 4,
-      heatDissipation: attackerId ? (heatSinks[attackerId] ?? 0) : 0,
+      // Same working dissipation the record sheet and heat phase use.
+      heatDissipation:
+        attackerId && unit && sessionUnit
+          ? recordSheetHeatDissipation(heatSinks[attackerId], sessionUnit, unit)
+          : 0,
       movementHeat: unit ? computeMovementHeat(unit) : 0,
+      viewerTokens: tokens,
     };
   }, [
     actionContext.activeUnitId,
@@ -547,11 +578,13 @@ export function GameplayLayout({
     isPlayerTurn,
     selectedUnitId,
     selectedUnitModel.selectedUnit,
+    selectedUnitModel.selectedUnitFromSession,
     unitWeapons,
     session,
     combatGrid,
     units,
     heatSinks,
+    tokens,
   ]);
 
   const projectedToHit = commandPreviewInputs.combatInfo?.toHitNumber;

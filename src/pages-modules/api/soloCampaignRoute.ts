@@ -1,0 +1,204 @@
+/**
+ * An HttpOnly cookie is issued before creation, so a lost creation reply
+ * cannot strand a committed campaign. A subsequent Begin never takes over
+ * an existing workspace. No browser bearer, campaign body or action names
+ * its own authority.
+ * @spec openspec/specs/campaign-authority/spec.md
+ * @spec openspec/specs/campaign-combat-loop/spec.md
+ */
+import type { NextApiRequest, NextApiResponse } from 'next';
+
+import { z } from 'zod';
+
+import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
+import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
+import { StaleHouseRulesError } from '@/lib/campaign/authority/soloCampaign';
+import { SoloEnrollmentError } from '@/lib/campaign/authority/soloEnrollment';
+import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';
+import { assertSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
+import { CampaignActionRefused } from '@/lib/campaign/battle/campaignAction';
+import { soloBattleView } from '@/lib/campaign/battle/soloBattleView';
+import { SoloDeploymentCapacityError } from '@/lib/campaign/battle/soloDeploymentCapacity';
+import { StaleBattleReviewError } from '@/lib/campaign/battle/soloEncounter';
+import { soloOperationDesk } from '@/lib/campaign/battle/soloOperations';
+import { soloApiPath } from '@/lib/campaign/soloRoutes';
+import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
+import {
+  hasSoloBinding,
+  isSoloCredential,
+  newSoloCredential,
+} from '@/services/campaignPersistence/SoloCampaignStore';
+import { soloRequestIdSchema } from '@/types/campaign/SoloCampaign';
+import { logger } from '@/utils/logger';
+
+import { initializeApiDatabase, rejectUnexpectedMethod } from './routeHelpers';
+import { executeSoloRequest, soloCommandSchema } from './soloCampaignCommands';
+
+const COOKIE = 'mekstation-solo';
+const querySchema = z.strictObject({
+  id: soloRequestIdSchema,
+  matchId: soloRequestIdSchema.optional(),
+});
+const ownerRefusal = {
+  error: 'Open this solo campaign in the browser that created it.',
+  code: 'OWNER_REQUIRED',
+};
+
+function reportFailure(res: NextApiResponse, error: unknown) {
+  if (error instanceof StaleHouseRulesError) {
+    const { saved, current, conflictingFields } = error;
+    return res.status(409).json({
+      code: 'RULES_CONFLICT',
+      error: error.message,
+      saved,
+      current,
+      conflictingFields,
+    });
+  }
+  if (error instanceof StaleBattleReviewError)
+    return res.status(409).json({ code: 'STALE_REVIEW', error: error.message });
+  if (error instanceof SoloOperationConflict)
+    return res
+      .status(409)
+      .json({ code: 'CAMPAIGN_CHANGED', error: error.message });
+  if (error instanceof CampaignActionRefused) {
+    // Invalid engine events can contain the rejected command and private rolls.
+    const message = /^[A-Za-z][A-Za-z .'-]{1,120}$/.test(error.message)
+      ? error.message
+      : 'That action is unavailable. Check your selection and try again.';
+    return res.status(422).json({ code: 'ACTION_REFUSED', error: message });
+  }
+  if (error instanceof SoloEnrollmentError)
+    return res
+      .status(422)
+      .json({ code: 'ENROLLMENT_REFUSED', error: error.message });
+  if (error instanceof SoloDeploymentCapacityError)
+    return res
+      .status(422)
+      .json({ code: 'DEPLOYMENT_REFUSED', error: error.message });
+  if (error instanceof Error) {
+    if (
+      error.message === 'Verified solo owner required' ||
+      error.message === 'Verified solo workspace required'
+    )
+      return res.status(403).json(ownerRefusal);
+    if (error.message === 'Solo battle unavailable')
+      return res.status(404).json({ error: 'This battle is unavailable.' });
+    if (
+      error.message === 'Stale battle action' ||
+      error.message === 'Battle is not active' ||
+      error.message === 'No opponent activation'
+    )
+      return res.status(409).json({
+        code: 'STALE_ACTION',
+        error: 'The battle changed. Reload it before choosing another action.',
+      });
+    if (error.message === 'Campaign battle is not complete')
+      return res
+        .status(409)
+        .json({ error: 'Finish this battle before applying its result.' });
+    if (error.message === 'Campaign ID already used with different enrollment')
+      return res.status(409).json({
+        error: 'This campaign was already created. Reopen it from Campaigns.',
+      });
+    if (
+      !('code' in error) &&
+      !(error instanceof z.ZodError) &&
+      error.name === 'Error'
+    )
+      return res.status(409).json({
+        code: 'CAMPAIGN_CHANGED',
+        error:
+          'This operation is unavailable. Reload the campaign and check the deployment.',
+      });
+  }
+  logger.error('[solo campaign] Unable to complete the requested operation.');
+  return res.status(500).json({
+    error:
+      'The operation could not be saved. Reload to check what was saved, then retry.',
+  });
+}
+
+export default async function handler(
+  req: NextApiRequest,
+  res: NextApiResponse,
+): Promise<void> {
+  res.setHeader('Cache-Control', 'private, no-store');
+  if (rejectUnlessSameHost(req, res)) return;
+  if (rejectUnexpectedMethod(req, res, ['GET', 'POST'])) return;
+  const query = querySchema.safeParse(req.query);
+  if (
+    !query.success ||
+    (req.method === 'POST' && query.data.matchId !== undefined)
+  ) {
+    res.status(400).json({ error: 'Invalid campaign or battle identifier.' });
+    return;
+  }
+  if (
+    req.method === 'POST' &&
+    req.headers['content-type']?.split(';')[0].trim().toLowerCase() !==
+      'application/json'
+  ) {
+    res.status(415).json({ error: 'Use a JSON request.' });
+    return;
+  }
+  const post =
+    req.method === 'POST' ? soloCommandSchema.safeParse(req.body) : undefined;
+  if (post && !post.success) {
+    res.status(400).json({ error: 'Invalid solo campaign request.' });
+    return;
+  }
+  if (
+    !initializeApiDatabase(res, () => ({
+      error: 'Campaign storage is unavailable.',
+    }))
+  )
+    return;
+  try {
+    const { id: campaignId, matchId } = query.data;
+    const credential = req.cookies[COOKIE];
+    const command = post?.data;
+    const bound = hasSoloBinding(soloDatabase(), campaignId);
+    if (command?.kind === 'Begin' && !bound) {
+      if (readCampaign(campaignId).kind !== 'not_found') {
+        res.status(409).json({ error: 'That campaign ID is already in use.' });
+        return;
+      }
+      const path = soloApiPath(campaignId);
+      const secure =
+        'encrypted' in req.socket && req.socket.encrypted ? '; Secure' : '';
+      res.setHeader(
+        'Set-Cookie',
+        COOKIE +
+          '=' +
+          newSoloCredential() +
+          '; Path=' +
+          path +
+          '; HttpOnly; SameSite=Strict; Max-Age=31536000' +
+          secure,
+      );
+      res.status(200).json({ campaignId });
+      return;
+    }
+    if (!isSoloCredential(credential)) {
+      res.status(403).json(ownerRefusal);
+      return;
+    }
+    const access = { campaignId, credential };
+    if (bound || command?.kind !== 'Create') assertSoloWorkspace(access);
+    if (command?.kind === 'Begin') {
+      res.status(200).json({ campaignId });
+      return;
+    }
+    if (command) {
+      res.status(200).json(await executeSoloRequest(access, command));
+      return;
+    }
+    const data = matchId
+      ? { battle: soloBattleView(access, matchId) }
+      : { desk: soloOperationDesk(access) };
+    res.status(200).json(data);
+  } catch (error) {
+    reportFailure(res, error);
+  }
+}

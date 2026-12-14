@@ -12,6 +12,7 @@ import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { formatTons } from '@/utils/formatting';
+import { formatTonnage } from '@/utils/physical/tonnage';
 
 import {
   BUILD_STATUS_KIND_TEXT_CLASS,
@@ -150,7 +151,7 @@ export function MobileLoadoutHeader({
           <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
             <StatDisplay
               label="Weight"
-              value={stats.weightUsed.toFixed(1)}
+              value={formatTonnage(stats.weightUsed, 1)}
               max={formatTons(stats.weightMax)}
               status={weightStatus}
             />

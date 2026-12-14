@@ -122,7 +122,7 @@ The Standard silhouette style (`clean-tech`, the default) SHALL draw biped armor
 #### Scenario: Record-sheet front view and rear inset
 
 - **WHEN** the Standard biped silhouette renders
-- **THEN** a FRONT view shows the eight locations using the record sheet's biped outline (`armor_diagram_biped`) mirrored about its centre line, with the centre torso cut around the head's chin, and a REAR view shows the sheet's own rear-torso inset with the three torso plates
+- **THEN** the FRONT view shows all eight locations on the mirrored record sheet outline (`armor_diagram_biped`), with the Center Torso cut around the chin. The REAR view shows the sheet's three-plate rear inset.
 - **AND** every plate is inset about 1.6px from the sheet outline so neighbours stay apart, and the fists are faint detail lines inside the arm's button (part of its hit area), never a separate floating shape
 - **AND** a faint drafting grid (half the concept's opacity) and a dash-dot centre line sit behind the plates as texture
 - **AND** FRONT and REAR are small uppercase tracked section headers with a hairline rule; on cards at least 37.75rem wide inside, a 15rem column beside the 21.5rem front view holds, in order, the REAR inset (12rem, the same scale as the front view), the selection caption, the location list and the key at the column's foot
@@ -352,7 +352,7 @@ The system SHALL display a quad mech-specific armor diagram.
 
 - **WHEN** armor pips are displayed on quad diagram
 - **THEN** pip positions SHALL match quad location geometry
-- **AND** leg locations SHALL accommodate higher armor values (12 slots vs 6)
+- **AND** each leg SHALL display its armor points independently of its critical slot count
 
 ### Requirement: Tripod Armor Diagram
 

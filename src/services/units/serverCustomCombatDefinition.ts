@@ -9,6 +9,7 @@
  */
 
 import type { CustomCombatSnapshot } from '@/types/contracts/CustomCombatSnapshot';
+import type { ICustomUnitRecord } from '@/types/persistence/UnitPersistence';
 
 import { customCombatSnapshotFamily } from '@/types/contracts/CustomCombatSnapshot';
 import {
@@ -20,35 +21,70 @@ import {
   parseCustomCombatDefinition,
   isCustomCombatReference as isCustomCombatId,
 } from './customCombatDefinition';
+import { readCustomRevisionData } from './customCombatRevision';
 import { getUnitRepository } from './UnitRepository';
+import { getVersionRepository } from './VersionRepository';
 
 export function readServerCustomCombatDefinition(
   id: string,
 ): CustomCombatSnapshot | null {
-  if (!isCustomCombatId(id)) return null;
-  const record = getUnitRepository().getById(parseUnitReference(id).id);
-  if (
-    !record ||
-    record.id !== parseUnitReference(id).id ||
-    !isCustomCombatId(record.id)
-  ) {
-    return null;
-  }
+  const record = readLibraryRecord(id);
+  if (!record) return null;
   try {
     const data: unknown = JSON.parse(record.data);
     if (!isRecord(data)) return null;
-    return parseCustomCombatDefinition(
-      {
-        ...data,
-        id: record.id,
-        chassis: record.chassis,
-        variant: record.variant,
-      },
-      id,
-    );
+    return parseLibraryPayload(record, data, id);
   } catch {
     return null;
   }
+}
+
+/**
+ * The exact saved revision a campaign unit was assigned. Never falls back
+ * to the latest save: a missing, mismatched or unreadable revision is null.
+ */
+export function readServerCustomCombatDefinitionVersion(
+  id: string,
+  version: number,
+): CustomCombatSnapshot | null {
+  const record = readLibraryRecord(id);
+  if (!record) return null;
+  const data = readCustomRevisionData(
+    getVersionRepository().getVersion(record.id, version),
+    record.id,
+    version,
+  );
+  if (!data) return null;
+  try {
+    return parseLibraryPayload(record, data, id);
+  } catch {
+    return null;
+  }
+}
+
+function readLibraryRecord(id: string): ICustomUnitRecord | null {
+  if (!isCustomCombatId(id)) return null;
+  const libraryId = parseUnitReference(id).id;
+  const record = getUnitRepository().getById(libraryId);
+  return record && record.id === libraryId && isCustomCombatId(record.id)
+    ? record
+    : null;
+}
+
+function parseLibraryPayload(
+  record: ICustomUnitRecord,
+  data: Record<string, unknown>,
+  id: string,
+): CustomCombatSnapshot | null {
+  return parseCustomCombatDefinition(
+    {
+      ...data,
+      id: record.id,
+      chassis: record.chassis,
+      variant: record.variant,
+    },
+    id,
+  );
 }
 
 export function listServerCustomCombatRefs(): string[] {

@@ -4,8 +4,8 @@
   "model": "(3048)",
   "unitType": "DropShip",
   "subType": "DropShip",
-  "techBase": "INNER_SPHERE",
-  "rulesLevel": "STANDARD",
+  "techBase": "MIXED",
+  "rulesLevel": "ADVANCED",
   "era": "SUCCESSION_WARS",
   "year": 3048,
   "tonnage": 1900,
@@ -232,5 +232,10 @@
     "history": "<p>The Confederate entered SLDF service in 2602 as the standard BattleMech lance transport, with a mixed configuration carrying both BattleMechs and aerospace fighters introduced in 2703. The class served with distinction throughout the Star League era, and a sizable number of Confederates accompanied Aleksandr Kerensky's forces during the Exodus. Many others remained behind with Inner Sphere militaries that chose not to depart.</p><p>The technological decline of the Succession Wars proved devastating for the Confederate fleet. The vessel's advanced drive system and sophisticated internal systems required maintenance capabilities that the Successor States increasingly could not provide. A steady attrition of hulls to mechanical failure and combat losses reduced the Inner Sphere's Confederate fleet to a mere two operational vessels by 3057, both serving as prized relics of a more technologically advanced age.</p><p>The Confederates that accompanied the Exodus fared better. Initially mothballed upon arrival at the Pentagon Worlds, several were reactivated by the Clans beginning around 2850 to bolster transport capacity. These Clan Confederates were modified to carry a Star of OmniMechs rather than the original BattleMech and fighter complement. Few received significant technological upgrades, though the all-energy arsenal remained effective for extended operations without resupply.</p>",
     "manufacturer": "Field Refit",
     "primaryFactory": "Various"
+  },
+  "sourceTechType": "Mixed (Clan Chassis) Advanced",
+  "componentTechBases": {
+    "chassis": "CLAN",
+    "armor": "INNER_SPHERE"
   }
 }

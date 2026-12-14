@@ -19,6 +19,10 @@ import {
   BattleArmorStoreContext,
   BattleArmorStore,
 } from '@/stores/useBattleArmorStore';
+import {
+  getBattleArmorMaxTrooperMassKg,
+  validateTrooperMass,
+} from '@/utils/construction/battlearmor/mass';
 
 import { StatusItem } from '../tabs/StatusItem';
 import { BattleArmorDiagram } from './BattleArmorDiagram';
@@ -70,11 +74,19 @@ export function BattleArmorCustomizer({
   className = '',
 }: BattleArmorCustomizerProps): React.ReactElement {
   const squadSize = useStore(store, (s) => s.squadSize);
+  const weightClass = useStore(store, (s) => s.weightClass);
+  const weightPerTrooper = useStore(store, (s) => s.weightPerTrooper);
   const armor = useStore(store, (s) => s.armorPerTrooper);
   const groundMP = useStore(store, (s) => s.groundMP);
   const jumpMP = useStore(store, (s) => s.jumpMP);
   const umuMP = useStore(store, (s) => s.umuMP);
   const bv = useStore(store, (s) => s.bvBreakdown?.final);
+  const maxMassKg = getBattleArmorMaxTrooperMassKg(weightClass);
+  const trooperMassValidation = validateTrooperMass(
+    weightPerTrooper,
+    weightClass,
+  );
+  const weightFinite = Number.isFinite(weightPerTrooper);
   const { tabBarProps, activeTab, TabComponent } = useCustomizerTabShell({
     specs: BATTLE_ARMOR_TABS,
     state: {},
@@ -90,6 +102,14 @@ export function BattleArmorCustomizer({
       >
         <div className="bg-surface-base border-border-theme-subtle flex flex-wrap justify-between border-b">
           <StatusItem label="Troopers" value={squadSize} />
+          <StatusItem
+            label="Weight/Trooper"
+            value={weightFinite ? `${weightPerTrooper} kg` : 'Unavailable'}
+            subValue={
+              Number.isFinite(maxMassKg) ? `max ${maxMassKg} kg` : undefined
+            }
+            status={!trooperMassValidation.isValid ? 'error' : 'normal'}
+          />
           <StatusItem label="Armor/Trooper" value={armor} />
           <StatusItem
             label="Movement"

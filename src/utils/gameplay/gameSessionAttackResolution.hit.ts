@@ -2,19 +2,23 @@ import {
   CombatLocation,
   IAttackDeclaredPayload,
   IGameSession,
+  type IHexGrid,
   IWeaponAttackData,
 } from '@/types/gameplay';
 
-import { isMissileClusterWeapon } from './clusterWeapons';
+import type { ILiveWeaponCandidate } from './attackLegality';
+
+import { isExplicitIndirectWeapon } from './attackResolutionLifecycle';
+import { isMissileClusterWeapon, missileRackSize } from './clusterWeapons';
 import { resolveDamage as resolveDamagePipeline } from './damage';
 import { type D6Roller, type DiceRoller } from './diceTypes';
 import { calculateFiringArc } from './firingArc';
 import { createAttackResolvedEvent } from './gameEvents';
-import { tryResolveAerospaceAttackHit } from './gameSessionAerospaceAttackResolution';
 import {
   resolveMissileClusterDamage,
   resolveSelectedAMSCluster,
 } from './gameSessionAttackResolution.ams';
+import { appendAbsorbedCoverDamage } from './gameSessionAttackResolution.cover';
 import {
   emitDamageCriticalEvents,
   emitDamagePsrEvents,
@@ -22,22 +26,25 @@ import {
   emitPilotAndDestructionEvents,
 } from './gameSessionAttackResolution.damageEvents';
 import {
+  buildAttackResolvedEdgePayload,
+  resolveBattleMechHitLocation,
+} from './gameSessionAttackResolution.hitLocation';
+import {
   buildDamageStateFromUnit,
   firingArcToString,
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
-import { tryResolveVehicleAttackHit } from './gameSessionVehicleAttackResolution';
-import { determineHitLocationFromRoll } from './hitLocation';
+import { isDropShipUnit } from './lineOfSight.terrain';
 import { missileHitModifier, missileShotContext } from './missileGuidance';
+import { resolveNativeAttackHitEvents } from './nativeAttackHitEvents';
 import {
-  applyLowProfileGlancingDamage,
-  getLowProfileGlancingCriticalHitModifier,
   getPrototypeCriticalHitModifier,
-  isLowProfileGlancingBlow,
+  resolveLowProfileGlancingHit,
 } from './quirkModifiers';
 
 export interface IResolveWeaponHitInput {
   readonly session: IGameSession;
+  readonly grid?: IHexGrid;
   readonly payload: IAttackDeclaredPayload;
   readonly attackerId: string;
   readonly targetId: string;
@@ -53,12 +60,20 @@ export interface IResolveWeaponHitInput {
   readonly turn: number;
   readonly diceRoller: DiceRoller;
   readonly criticalD6Roller?: D6Roller;
+  readonly targetRoster?: readonly ILiveWeaponCandidate[];
 }
 
 export function resolveWeaponHit(input: IResolveWeaponHitInput): IGameSession {
   let currentSession = input.session;
   let resolvedWeaponData = input.weaponData;
   const guidance = input.weaponData.guidance;
+  const isIndirectFire = isExplicitIndirectWeapon(
+    input.payload,
+    input.weaponData,
+    input.weaponId,
+  );
+  const isMissileRack =
+    missileRackSize(input.weaponId, input.weaponName) !== undefined;
   const clusterModifier = isMissileClusterWeapon(
     input.weaponId,
     input.weaponName,
@@ -79,9 +94,7 @@ export function resolveWeaponHit(input: IResolveWeaponHitInput): IGameSession {
             input.weaponToHitNumber,
           ),
           ammoBinId: input.ammoBinIdForResolved ?? undefined,
-          isIndirectFire:
-            input.weaponData.mode === 'Indirect' ||
-            input.payload.weaponModes?.[input.weaponId] === 'Indirect',
+          isIndirectFire,
         },
       )
     : 0;
@@ -95,6 +108,7 @@ export function resolveWeaponHit(input: IResolveWeaponHitInput): IGameSession {
     attackerId: input.attackerId,
     targetId: input.targetId,
     incomingArc: input.firingArc,
+    targetRoster: input.targetRoster,
     diceRoller: input.diceRoller,
   });
 
@@ -117,15 +131,15 @@ export function resolveWeaponHit(input: IResolveWeaponHitInput): IGameSession {
     }
   }
 
-  const aerospaceResolved = tryResolveAerospaceAttackHit({
-    ...input,
-    session: currentSession,
-    weaponData: resolvedWeaponData,
-  });
-  if (aerospaceResolved) return aerospaceResolved;
-  const vehicleResolved = tryResolveVehicleAttackHit({
-    session: currentSession,
+  const nativeEvents = resolveNativeAttackHitEvents({
+    gameId: currentSession.id,
+    history: currentSession.events,
+    turn: input.turn,
+    phase: currentSession.currentState.phase,
+    roster: currentSession.units,
     attackerId: input.attackerId,
+    attackerPosition:
+      currentSession.currentState.units[input.attackerId]?.position,
     targetId: input.targetId,
     weaponId: input.weaponId,
     weaponData: resolvedWeaponData,
@@ -135,53 +149,69 @@ export function resolveWeaponHit(input: IResolveWeaponHitInput): IGameSession {
     ammoBinId: input.ammoBinIdForResolved,
     targetState: input.targetState,
     diceRoller: input.diceRoller,
+    // Preserve the draw sequence of established vehicle and aircraft paths.
     d6Roller:
       input.criticalD6Roller ??
-      (() => {
-        const roll = input.diceRoller();
-        return roll.dice[0] ?? 1;
-      }),
+      (input.targetState.combatState?.kind === 'proto' ||
+      isDropShipUnit(input.targetState)
+        ? input.diceRoller.d6
+        : undefined) ??
+      (() => input.diceRoller().dice[0] ?? 1),
   });
-  if (vehicleResolved) return vehicleResolved;
+  if (nativeEvents) return nativeEvents.reduce(appendEvent, currentSession);
 
-  const locationRoll = input.diceRoller();
-  const hitLocationResult = determineHitLocationFromRoll(
-    input.firingArc,
-    locationRoll,
-    {
-      isTripod: input.targetState.isTripod,
-      tripodLegRoll:
-        input.criticalD6Roller ??
-        (() => {
-          const roll = input.diceRoller();
-          return roll.dice[0] ?? 1;
-        }),
-      edge: {
-        edgePointsRemaining: input.targetState.edgePointsRemaining,
-        pilotAbilities: input.targetState.abilities ?? [],
-        turn: input.turn,
-        unitId: input.targetId,
-        reroll: input.diceRoller,
-      },
-    },
-  );
-  const location = hitLocationResult.location;
-  let damage = resolvedWeaponData.damage;
-
-  const lowProfileGlancingBlow = isLowProfileGlancingBlow(
-    input.targetState.unitQuirks,
-    input.attackRollTotal,
-    input.weaponToHitNumber,
-  );
-  if (lowProfileGlancingBlow) {
-    damage = applyLowProfileGlancingDamage(damage);
-  }
-  const lowProfileCriticalHitModifier =
-    getLowProfileGlancingCriticalHitModifier(
-      input.targetState.unitQuirks,
-      input.attackRollTotal,
-      input.weaponToHitNumber,
+  const { hitLocationResult, absorbedByPartialCover } =
+    resolveBattleMechHitLocation({
+      session: currentSession,
+      payload: input.payload,
+      targetId: input.targetId,
+      weaponData: resolvedWeaponData,
+      firingArc: input.firingArc,
+      targetState: input.targetState,
+      turn: input.turn,
+      diceRoller: input.diceRoller,
+      criticalD6Roller: input.criticalD6Roller,
+    });
+  const edgePayload = buildAttackResolvedEdgePayload(hitLocationResult);
+  // Missile racks resolve damage from a missile count (cluster, Streak, AMS).
+  const glancing = resolveLowProfileGlancingHit({
+    targetQuirks: input.targetState.unitQuirks,
+    attackRoll: input.attackRollTotal,
+    toHitNumber: input.weaponToHitNumber,
+    damage: resolvedWeaponData.damage,
+    projectileResolved: isMissileRack,
+  });
+  if (absorbedByPartialCover) {
+    const absorbed = appendEvent(
+      currentSession,
+      createAttackResolvedEvent(
+        currentSession.id,
+        currentSession.events.length,
+        input.turn,
+        input.attackerId,
+        input.targetId,
+        input.weaponId,
+        input.attackRollTotal,
+        input.weaponToHitNumber,
+        false,
+        undefined,
+        undefined,
+        input.weaponData.heat,
+        input.arcString,
+        input.ammoBinIdForResolved,
+        edgePayload,
+      ),
     );
+    return appendAbsorbedCoverDamage(
+      absorbed,
+      input,
+      glancing.damage,
+      isIndirectFire,
+    );
+  }
+  const location = hitLocationResult.location;
+  const { damage, criticalHitModifier: lowProfileCriticalHitModifier } =
+    glancing;
 
   currentSession = appendEvent(
     currentSession,
@@ -200,14 +230,7 @@ export function resolveWeaponHit(input: IResolveWeaponHitInput): IGameSession {
       input.weaponData.heat,
       input.arcString,
       input.ammoBinIdForResolved,
-      {
-        edgeReroll: hitLocationResult.edgeReroll,
-        edgeSuperseded: hitLocationResult.edgeSuperseded,
-        edgeTrigger: hitLocationResult.edgeTrigger,
-        edgePointsRemaining: hitLocationResult.edgePointsRemaining,
-        edgeSupersededLocation: hitLocationResult.supersededLocation,
-        edgeSupersededRoll: hitLocationResult.supersededRoll?.total,
-      },
+      edgePayload,
     ),
   );
 

@@ -15,6 +15,8 @@
 
 import type {
   Facing,
+  IEnvironmentalConditions,
+  IGameSession,
   IHexCoordinate,
   IMovementCapability,
   ITacticalCommandContext,
@@ -49,6 +51,12 @@ export interface IMovementComposerContext {
   readonly startFacing: Facing;
   /** Heat profile for jump-heat projection (feeds `selectBudgetOptions`). */
   readonly movementHeatProfile: MovementHeatProfile | undefined;
+  /** Active scenario environmental conditions (gravity, wind, light) for budget projection. */
+  readonly environmentalConditions?: IEnvironmentalConditions;
+  /** Live game session for authoritative standalone stand-up and config reads. */
+  readonly session?: IGameSession | null;
+  /** Whether the selected unit has an unconsumed standalone `UnitStood` earlier in this phase. */
+  readonly hasJustStood?: boolean;
 }
 
 /**

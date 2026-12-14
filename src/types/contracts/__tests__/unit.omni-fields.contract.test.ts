@@ -134,8 +134,9 @@ describe('recorded combat snapshots stay byte-identical', () => {
     const keys = Object.keys(customCombatSnapshotSchema.shape);
     expect(keys).not.toContain('baseChassisHeatSinks');
     expect(keys).not.toContain('clanName');
-    // The guard in nonMechRunner.integration.test.ts pins the exact shape at 21 keys.
-    expect(keys).toHaveLength(21);
+    // The guard in nonMechRunner.integration.test.ts pins the exact shape at
+    // 22 keys (original 21 plus C4-approved optional riscHeatSinkOverrideKit).
+    expect(keys).toHaveLength(22);
   });
 
   it('projects a catalog BattleMech to the same bytes with and without the fields', () => {

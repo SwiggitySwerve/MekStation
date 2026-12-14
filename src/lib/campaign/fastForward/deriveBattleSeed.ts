@@ -33,27 +33,10 @@
  * engine-side roll.
  *
  * @module lib/campaign/fastForward/deriveBattleSeed
+ * @spec openspec/specs/campaign-fast-forward-api/spec.md
  */
 
-/**
- * FNV-1a 32-bit hash — the same well-known, dependency-free string→uint32
- * mix `campaignRng.ts`'s `createDailyRandom` uses to fold a stream key
- * into the campaign seed (`(resolveCampaignSeed(campaign) ^
- * fnv1a(...)) >>> 0`). Not exported from `campaignRng.ts`, so this module
- * carries its own copy rather than reaching into that module's private
- * internals — the algorithm is generic (not fast-forward business logic),
- * so duplication here costs nothing and keeps this module's only
- * dependency on `campaignRng.ts` at the public `resolveCampaignSeed`
- * function (call site owns which campaign seed to pass).
- */
-function fnv1a(text: string): number {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return hash >>> 0;
-}
+import { identitySeed } from '@/utils/gameplay/identitySeed';
 
 /**
  * Derive a deterministic `GameEngine` seed from the campaign's resolved
@@ -77,5 +60,5 @@ export function deriveBattleSeed(
   campaignSeed: number,
   scenarioId: string,
 ): number {
-  return (campaignSeed ^ fnv1a(scenarioId)) >>> 0;
+  return (campaignSeed ^ identitySeed(scenarioId)) >>> 0;
 }

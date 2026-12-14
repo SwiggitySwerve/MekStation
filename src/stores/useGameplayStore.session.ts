@@ -1,3 +1,5 @@
+/** @spec openspec/specs/game-session-management/spec.md */
+import type { InteractiveSession } from '@/engine/GameEngine';
 /**
  * Session lifecycle helpers for `useGameplayStore`.
  *
@@ -9,8 +11,6 @@
  * Behavior is byte-for-byte identical to the original inline
  * implementation.
  */
-
-import type { InteractiveSession } from '@/engine/GameEngine';
 import type { IWeapon } from '@/simulation/ai/types';
 
 import {
@@ -28,14 +28,20 @@ import {
   InteractiveSessionRecoveryCorruptError,
   InteractiveSessionRecoveryNotFoundError,
 } from '@/engine/InteractiveSession.persistence';
+import { UNKNOWN_PILOT_REF } from '@/lib/campaign/pilotRefPlaceholder';
 import { MatchLogStorageUnavailableError } from '@/lib/p2p/matchLogStorage';
 import {
+  GameEventType,
   GamePhase,
+  IGameCreatedPayload,
   IGameSession,
+  IGameUnit,
   IGameplayUIState,
   IPilotSpaSummary,
   IWeaponStatus,
 } from '@/types/gameplay';
+import { weaponRangeProfile } from '@/utils/gameplay/range';
+import { inferWeaponCategory } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { InteractivePhase } from './useGameplayStore.helpers';
 
@@ -153,6 +159,32 @@ function getLoadSessionErrorMessage(error: unknown): string {
 }
 
 /**
+ * `IGameUnit.name` is the pilot's display name only for encounter launches
+ * (`encounterToGameSession`, and `buildPreparedBattleData` for encounter
+ * pre-battle and solo campaign launches). Every one of those records
+ * `encounterMeta` on GameCreated. Quick game, skirmish, multiplayer and the
+ * scenario generator record the unit's own name there and never stamp
+ * `encounterMeta`, so their pilots stay unnamed.
+ */
+function recordsEncounterPilotNames(session: IGameSession): boolean {
+  const created = session.events.find(
+    (event) => event.type === GameEventType.GameCreated,
+  );
+  const payload = created?.payload as IGameCreatedPayload | undefined;
+  return payload?.encounterMeta != null;
+}
+
+/**
+ * Within an encounter launch, the builders fall back to a unit identity
+ * for the name when no pilot was assigned (`pilotRef` empty or
+ * `UNKNOWN_PILOT_REF`) or the assigned pilot was missing from the vault.
+ */
+function recordsResolvedPilotName(unit: IGameUnit): boolean {
+  if (!unit.pilotRef || unit.pilotRef === UNKNOWN_PILOT_REF) return false;
+  return unit.name !== unit.unitRef && unit.name !== unit.id;
+}
+
+/**
  * Derive the record-sheet supplemental display maps (max armor /
  * structure, pilot names, heat-sink capacity) from a live session.
  *
@@ -165,6 +197,10 @@ function getLoadSessionErrorMessage(error: unknown): string {
  * `gameUnitsWithAdaptedCombatSeeds`), which double as the display maxima —
  * construction values are the per-location caps regardless of current
  * damage, so this also holds for sessions recovered mid-battle.
+ *
+ * Pilot names come only from what the session recorded at launch (see
+ * `recordsEncounterPilotNames`); nothing is read from the pilot vault, so a
+ * recovered battle shows the names it started with.
  */
 function deriveSupplementalDisplayData(
   interactiveSession: InteractiveSession,
@@ -178,6 +214,7 @@ function deriveSupplementalDisplayData(
   const pilotNames: Record<string, string> = {};
   const heatSinks: Record<string, number> = {};
   const unitWeapons: Record<string, readonly IWeaponStatus[]> = {};
+  const namesArePilots = recordsEncounterPilotNames(session);
 
   for (const unit of session.units) {
     if (unit.armorByLocation) {
@@ -186,9 +223,7 @@ function deriveSupplementalDisplayData(
     if (unit.structureByLocation) {
       maxStructure[unit.id] = { ...unit.structureByLocation };
     }
-    // The quick-game builder stamps 'Unknown' when no pilot exists; skip it
-    // so the record sheet's own 'Unknown Pilot' fallback stays the one voice.
-    if (unit.pilotRef && unit.pilotRef !== 'Unknown') {
+    if (namesArePilots && recordsResolvedPilotName(unit)) {
       pilotNames[unit.id] = unit.name;
     }
     const unitHeatSinks =
@@ -229,6 +264,7 @@ function weaponStatusFromEngineWeapon(weapon: IWeapon): IWeaponStatus {
   return {
     id: weapon.id,
     name: weapon.name,
+    category: inferWeaponCategory(weapon),
     location: normalizeWeaponLocation(weapon.location),
     ...(weapon.mountingArc !== undefined
       ? { mountingArc: weapon.mountingArc }
@@ -246,15 +282,7 @@ function weaponStatusFromEngineWeapon(weapon: IWeapon): IWeaponStatus {
     firedThisTurn: false,
     heat: weapon.heat,
     damage: weapon.damage,
-    ranges: {
-      short: weapon.shortRange,
-      medium: weapon.mediumRange,
-      long: weapon.longRange,
-      ...(weapon.extremeRange !== undefined
-        ? { extreme: weapon.extremeRange }
-        : {}),
-      ...(weapon.minRange > 0 ? { minimum: weapon.minRange } : {}),
-    },
+    ranges: weaponRangeProfile(weapon),
   };
 }
 

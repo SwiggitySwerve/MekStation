@@ -2,7 +2,7 @@
  * API-SAME-HOST-1: the same-host guard covers every API route and the
  * WebSocket upgrade, proven three ways.
  *
- *  1. A route census pins the 99 route files under src/pages/api, so a new
+ *  1. A route census pins the 104 route files under src/pages/api, so a new
  *     route fails here until a reviewer has looked at it against the guard.
  *  2. Credential and encounter-session handlers refuse a bad Host, Origin
  *     or fetch site before body parsing or KDF work (direct-handler rows).
@@ -14,6 +14,7 @@
  * Not covered here (needs a build): the hydrated standalone layout, where
  * server.js loads the guard from the copied src tree. The packaged-socket
  * validator row and the installer rehearsal own that.
+ * @spec openspec/specs/api-layer/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -42,6 +43,10 @@ jest.mock('@/services/vault/IdentityService', () => ({
 
 import { derivePlayerId } from '@/lib/multiplayer/server/playerIdFromPublicKey';
 import { credentialProtocols } from '@/lib/multiplayer/socketCredentialProtocol';
+import sharedBattleRulesHandler from '@/pages/api/campaigns/[id]/battle-rules';
+import soloCampaignHandler from '@/pages/api/campaigns/[id]/solo';
+import encounterRulesHandler from '@/pages/api/encounters/[id]/battle-rules';
+import hostedLinkHandler from '@/pages/api/encounters/[id]/hosted-link';
 import encounterSessionHandler from '@/pages/api/encounters/[id]/session';
 import localSeatsHandler from '@/pages/api/multiplayer/auth/local-seats';
 import tokenHandler from '@/pages/api/multiplayer/auth/token';
@@ -63,12 +68,15 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/campaigns/[id]',
   '/api/campaigns/[id]/activity',
   '/api/campaigns/[id]/adopt',
+  '/api/campaigns/[id]/assigned-design',
+  '/api/campaigns/[id]/battle-rules',
   '/api/campaigns/[id]/commands',
   '/api/campaigns/[id]/grants',
   '/api/campaigns/[id]/head',
   '/api/campaigns/[id]/launch-authority',
   '/api/campaigns/[id]/replica-sync',
   '/api/campaigns/[id]/rewind-preview',
+  '/api/campaigns/[id]/solo',
   '/api/campaigns/redeem',
   '/api/catalog',
   '/api/chassis',
@@ -78,7 +86,9 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/e2e/vault-identity',
   '/api/encounters',
   '/api/encounters/[id]',
+  '/api/encounters/[id]/battle-rules',
   '/api/encounters/[id]/clone',
+  '/api/encounters/[id]/hosted-link',
   '/api/encounters/[id]/launch',
   '/api/encounters/[id]/opponent-force',
   '/api/encounters/[id]/player-force',
@@ -189,7 +199,7 @@ function concreteTarget(url: string): string {
 describe('API route census', () => {
   it('pins every route file so a new route is reviewed against the guard', () => {
     const found = listRouteUrls();
-    expect(found).toHaveLength(99);
+    expect(found).toHaveLength(104);
     expect(found).toEqual([...PINNED_ROUTE_URLS].sort());
   });
 });
@@ -206,6 +216,10 @@ type Handler = (
 const DIRECT_GUARDED_ROUTES: ReadonlyArray<readonly [string, Handler, string]> =
   [
     ['encounter/session', encounterSessionHandler, REFUSAL],
+    ['encounter/battle-rules', encounterRulesHandler, REFUSAL],
+    ['encounter/hosted-link', hostedLinkHandler, REFUSAL],
+    ['campaigns/battle-rules', sharedBattleRulesHandler, REFUSAL],
+    ['campaigns/solo', soloCampaignHandler, REFUSAL],
     ['auth/token', tokenHandler as Handler, REFUSAL],
     ['identity/unlock', unlockHandler as Handler, REFUSAL],
     [

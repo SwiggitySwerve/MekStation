@@ -40,6 +40,7 @@ import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { sha256Sync } from '@/utils/events/hashUtils';
 
 import { applyCampaignEvent } from './applyCampaignEvent';
+import { withCampaignPublicHouseRules } from './campaignPublicHouseRules';
 
 /**
  * One surface's audience policy, reduced to the only question this
@@ -52,7 +53,9 @@ export interface ICampaignViewerProjection {
   /** The visibility SET - the events this viewer may see, in order. */
   readonly visible: readonly ICampaignEvent[];
   /** The fold of exactly that set. Withheld effects are absent because
-   * they never entered the fold, not because a filter redacted them. */
+   * they never entered the fold, not because a filter redacted them. The
+   * one addition is the committed battle rules from the latest admitted
+   * snapshot (`withCampaignPublicHouseRules`), which are public. */
   readonly state: ICampaignAuthoritativeState;
   /** Digest over the ordered viewer-visible facts. */
   readonly factsDigest: string;
@@ -224,6 +227,7 @@ export function projectCampaignForViewer(
   for (const event of visible) {
     state = applyCampaignEvent(state, event);
   }
+  state = withCampaignPublicHouseRules(state, events, admits);
   const factsDigest = campaignViewerFactsDigest(visible);
   const stateDigest = campaignViewerStateDigest(state);
   return Object.freeze({

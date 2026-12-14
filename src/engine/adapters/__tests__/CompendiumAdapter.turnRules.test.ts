@@ -4,25 +4,32 @@
  * except infantry carrying field artillery (`ConvInfantry.java:2148`).
  */
 import { describe, expect, it } from '@jest/globals';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import path from 'node:path';
-
-import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
 import { toMovementCapability } from '../../GameEngine.helpers';
 import { adaptUnitFromData } from '../CompendiumAdapter';
-
-const UNITS = path.resolve('public/data/units');
-
-function catalogUnit(rel: string): IFullUnit {
-  return JSON.parse(readFileSync(path.join(UNITS, rel), 'utf8')) as IFullUnit;
-}
+import {
+  catalogTurnUnit,
+  catalogUnit,
+  UNITS,
+} from './catalogTurnUnit.test-support';
 
 function turnsAreFree(rel: string): boolean | undefined {
-  return toMovementCapability(adaptUnitFromData(catalogUnit(rel))).turnsAreFree;
+  return toMovementCapability(catalogTurnUnit(rel)).turnsAreFree;
 }
 
 describe('adapted turnsAreFree', () => {
+  it.each([
+    'battlearmor/Achileus Light Battle Armor (WoB)(Sqd4).json',
+    'protomechs/Basilisk 2.json',
+    'infantry/clan-field-gun-point-motorized-ac5-basic.json',
+  ])('refuses unsupported full combat construction for %s', (rel) => {
+    expect(() => adaptUnitFromData(catalogUnit(rel))).toThrow(
+      /unsupported combat unit family/i,
+    );
+  });
+
   it('BattleArmor turn free', () => {
     expect(
       turnsAreFree('battlearmor/Achileus Light Battle Armor (WoB)(Sqd4).json'),

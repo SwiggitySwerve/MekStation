@@ -1,4 +1,7 @@
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { createAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
+import { SAMPLE_VEHICLE_INIT } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
+import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 
 import {
   ActuatorType,
@@ -109,22 +112,93 @@ describe('runAttackPhase to-hit modifier integration', () => {
       }),
     );
 
-    expect(groundToAirPayload.toHitNumber).toBe(5);
+    const representedAirToAirPayload = attackDeclaredPayload(
+      runModifierScenario({
+        state: createWeaponAttackState({
+          attacker: { isAirborne: true, combatState: nativeAero(1) },
+          target: {
+            abilities: ['shaky_stick'],
+            isAirborne: true,
+            combatState: nativeAero(1),
+          },
+        }),
+      }),
+    );
+    const groundToVtolPayload = attackDeclaredPayload(
+      runModifierScenario({
+        state: createWeaponAttackState({
+          target: {
+            abilities: ['shaky_stick'],
+            unitType: UnitType.VEHICLE,
+            motionType: GroundMotionType.VTOL,
+            isAirborne: true,
+            combatState: {
+              kind: 'vehicle' as const,
+              state: createVehicleCombatState({
+                ...SAMPLE_VEHICLE_INIT,
+                unitId: 'opponent-1',
+                motionType: GroundMotionType.VTOL,
+                altitude: 1,
+              }),
+            },
+          },
+        }),
+      }),
+    );
+
+    // OpenSpec aerospace-deployment: low altitude (1) adds +1 Ground-to-air altitude
+    // alongside +1 Shaky Stick (4 base + 1 Shaky Stick + 1 Ground-to-air altitude = 6).
+    expect(groundToAirPayload.toHitNumber).toBe(6);
     expectModifier(groundToAirPayload, {
       name: 'Shaky Stick',
       value: 1,
       source: 'spa',
     });
+    expectModifier(groundToAirPayload, {
+      name: 'Ground-to-air altitude',
+      value: 1,
+      source: 'other',
+    });
     expect(airToAirPayload.toHitNumber).toBe(4);
+    expect(representedAirToAirPayload.toHitNumber).toBe(4);
+    // Shaky Stick and VTOL hover each add one. MegaMek 48fcb2f64,
+    // Compute.java:3049-3053,3139-3145. No aerospace altitude penalty.
+    expect(groundToVtolPayload.toHitNumber).toBe(6);
+    expectModifier(groundToVtolPayload, {
+      name: 'Target Movement (TMM)',
+      value: 1,
+      source: 'target_movement',
+    });
+    expectModifier(groundToVtolPayload, {
+      name: 'Shaky Stick',
+      value: 1,
+      source: 'spa',
+    });
+    expect(
+      groundToVtolPayload.modifiers.some(
+        (modifier) => modifier.name === 'Ground-to-air altitude',
+      ),
+    ).toBe(false);
     expect(groundedTargetPayload.toHitNumber).toBe(4);
     expect(
       airToAirPayload.modifiers.some(
-        (modifier) => modifier.name === 'Shaky Stick',
+        (modifier) =>
+          modifier.name === 'Shaky Stick' ||
+          modifier.name === 'Ground-to-air altitude',
+      ),
+    ).toBe(false);
+    expect(
+      representedAirToAirPayload.modifiers.some(
+        (modifier) =>
+          modifier.name === 'Shaky Stick' ||
+          modifier.name === 'Ground-to-air altitude',
       ),
     ).toBe(false);
     expect(
       groundedTargetPayload.modifiers.some(
-        (modifier) => modifier.name === 'Shaky Stick',
+        (modifier) =>
+          modifier.name === 'Shaky Stick' ||
+          modifier.name === 'Ground-to-air altitude',
       ),
     ).toBe(false);
     expect(SPA_COMBAT_SUPPORT.shaky_stick).toMatchObject({

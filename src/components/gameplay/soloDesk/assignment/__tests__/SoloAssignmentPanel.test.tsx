@@ -1,0 +1,119 @@
+/**
+ * The assignment control offers only deployable reserves, sends one
+ * proposal, and stays locked while an operation is pending or a send runs.
+ * @spec openspec/specs/campaign-combat-loop/spec.md
+ */
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import '@testing-library/jest-dom';
+import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
+
+import { fullDesk, pilot } from '../../roster/__tests__/soloRosterFixture';
+import { SoloAssignmentPanel } from '../SoloAssignmentPanel';
+
+// Ana flies the Atlas and Kai the Wasp. Ivo is wounded, Sol retired.
+const desk: ISoloOperationDesk = {
+  ...fullDesk,
+  pilots: [...fullDesk.pilots, pilot('p-rio', 'Rio Tan')],
+};
+
+function setup(overrides: Partial<ISoloOperationDesk> = {}, busy = false) {
+  const onAssign = jest.fn();
+  const view = render(
+    <SoloAssignmentPanel
+      desk={{ ...desk, ...overrides }}
+      busy={busy}
+      onAssign={onAssign}
+    />,
+  );
+  return { onAssign, ...view };
+}
+
+const unitSelect = () => screen.getByLabelText('Unit');
+const pilotSelect = () => screen.getByLabelText('Reserve Pilot');
+const assignButton = () => screen.getByRole('button', { name: 'Assign Pilot' });
+const optionLabels = (select: HTMLElement) =>
+  Array.from(select.querySelectorAll('option')).map((o) => o.textContent);
+
+describe('SoloAssignmentPanel', () => {
+  it('offers each unit with its pilot and only deployable reserves, then sends one proposal', async () => {
+    const user = userEvent.setup();
+    const { onAssign } = setup();
+    expect(optionLabels(unitSelect())).toEqual([
+      'Choose a unit',
+      'Atlas · Ana Ruiz',
+      'Locust · No pilot',
+      'Wasp · Kai Moreno',
+    ]);
+    expect(optionLabels(pilotSelect())).toEqual([
+      'Choose a reserve pilot',
+      'Rio Tan',
+    ]);
+    expect(assignButton()).toBeDisabled();
+    await user.selectOptions(unitSelect(), 'u-atlas');
+    expect(assignButton()).toBeDisabled();
+    await user.selectOptions(pilotSelect(), 'p-rio');
+    await user.click(assignButton());
+    expect(onAssign).toHaveBeenCalledTimes(1);
+    expect(onAssign).toHaveBeenCalledWith('u-atlas', 'p-rio');
+    expect(
+      screen.getByText('The replaced pilot stays on the roster as a reserve.'),
+    ).toBeInTheDocument();
+  });
+
+  it('locks every control while a send is running', () => {
+    setup({}, true);
+    expect(unitSelect()).toBeDisabled();
+    expect(pilotSelect()).toBeDisabled();
+    expect(assignButton()).toBeDisabled();
+  });
+
+  it('explains why it is locked during an operation or without reserves', () => {
+    const pending = setup({
+      operation: { kind: 'unavailable', launchId: 'l-1', reason: 'gone' },
+    });
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Finish the current operation before changing pilots.',
+    );
+    expect(unitSelect()).toBeDisabled();
+    expect(assignButton()).toBeDisabled();
+    pending.unmount();
+    setup({ pilots: fullDesk.pilots });
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'No deployable reserve pilots.',
+    );
+    expect(pilotSelect()).toBeDisabled();
+  });
+
+  it('drops a choice the reloaded desk no longer offers', async () => {
+    const user = userEvent.setup();
+    const onAssign = jest.fn();
+    const { rerender } = render(
+      <SoloAssignmentPanel desk={desk} busy={false} onAssign={onAssign} />,
+    );
+    await user.selectOptions(unitSelect(), 'u-locust');
+    await user.selectOptions(pilotSelect(), 'p-rio');
+    // Rio was seated elsewhere; another reserve keeps the form open.
+    const reloaded = {
+      ...desk,
+      pilots: [
+        ...desk.pilots.map((p) =>
+          p.pilotId === 'p-rio' ? { ...p, assignedUnitId: 'u-locust' } : p,
+        ),
+        pilot('p-ned', 'Ned Hale'),
+      ],
+    };
+    rerender(
+      <SoloAssignmentPanel desk={reloaded} busy={false} onAssign={onAssign} />,
+    );
+    expect(optionLabels(pilotSelect())).toEqual([
+      'Choose a reserve pilot',
+      'Ned Hale',
+    ]);
+    expect(pilotSelect()).toHaveValue('');
+    expect(pilotSelect()).toBeEnabled();
+    expect(assignButton()).toBeDisabled();
+    await user.click(assignButton());
+    expect(onAssign).not.toHaveBeenCalled();
+  });
+});

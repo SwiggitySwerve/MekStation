@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useMemo } from 'react';
 
 import type { IGameEvent, IUnitToken } from '@/types/gameplay';
 
@@ -20,6 +20,7 @@ import {
   type SupportedAttackEvent,
 } from './AttackEffectsLayer.helpers';
 import { AttackEffectDefs, AttackEffectStyles } from './primitives';
+import { useEventEffects, type ScheduleEffect } from './useEventEffects';
 
 export interface AttackEffectsLayerProps {
   readonly events: readonly IGameEvent[];
@@ -37,11 +38,6 @@ export function AttackEffectsLayer({
   const reducedMotion = usePrefersReducedMotion();
   const enqueueAnimation = useAnimationQueue((state) => state.enqueue);
   const completeAnimation = useAnimationQueue((state) => state.complete);
-  const queuedEventIdsRef = useRef<Set<string>>(new Set());
-  const queuedAnimationIdsRef = useRef<Set<string>>(new Set());
-  const completionTimersRef = useRef<
-    Map<string, ReturnType<typeof setTimeout>>
-  >(new Map());
   const tokenById = useMemo(() => {
     const byId = new Map<string, IUnitToken>();
     for (const token of tokens) byId.set(token.unitId, token);
@@ -64,40 +60,26 @@ export function AttackEffectsLayer({
   // ...and only while both ends are still visible: geometry reads each end's
   // current token hex on every render, so an attack whose end drops into fog
   // mid-animation stops drawing instead of following that unit's live hex.
-  const effectEvents = useMemo(
-    () =>
-      witnessedEvents
-        .map(toSupportedAttackEvent)
-        .filter(
-          (event): event is SupportedAttackEvent =>
-            event !== null &&
-            isAttackVisibleToViewer(event.payload, viewerUnitIds),
-        ),
-    [witnessedEvents, viewerUnitIds],
-  );
+  const effectEvents = useMemo(() => {
+    const visible = new Map<IGameEvent, SupportedAttackEvent>();
+    for (const event of witnessedEvents) {
+      const entry = toSupportedAttackEvent(event);
+      if (entry && isAttackVisibleToViewer(entry.payload, viewerUnitIds)) {
+        visible.set(event, entry);
+      }
+    }
+    return visible;
+  }, [witnessedEvents, viewerUnitIds]);
 
-  useEffect(
-    () => () => {
-      completionTimersRef.current.forEach((timer) => clearTimeout(timer));
-      completionTimersRef.current.clear();
-
-      queuedAnimationIdsRef.current.forEach((animationId) =>
-        completeAnimation(animationId),
-      );
-      queuedAnimationIdsRef.current.clear();
-    },
-    [completeAnimation],
-  );
-
-  useEffect(() => {
-    for (const entry of effectEvents) {
-      if (queuedEventIdsRef.current.has(entry.event.id)) continue;
-
-      const effect = resolveAttackEventEffect(entry.event);
-      if (!effect) continue;
+  const startAttack = useCallback(
+    (event: IGameEvent, schedule: ScheduleEffect) => {
+      const entry = effectEvents.get(event);
+      if (!entry) return;
+      const effect = resolveAttackEventEffect(event);
+      if (!effect) return;
 
       const geometry = resolveGeometry(entry.payload, tokenById);
-      if (!geometry) continue;
+      if (!geometry) return;
 
       const breakdown = projectileBreakdown(
         entry.payload,
@@ -110,8 +92,6 @@ export function AttackEffectsLayer({
       );
       const animationId = `attack-effect:${mapId}:${entry.event.id}`;
 
-      queuedEventIdsRef.current.add(entry.event.id);
-      queuedAnimationIdsRef.current.add(animationId);
       enqueueAnimation({
         id: animationId,
         mapId,
@@ -119,21 +99,20 @@ export function AttackEffectsLayer({
         eventSequence: entry.event.sequence,
       });
 
-      const timer = setTimeout(() => {
-        completionTimersRef.current.delete(animationId);
-        queuedAnimationIdsRef.current.delete(animationId);
-        completeAnimation(animationId);
-      }, durationMs);
-      completionTimersRef.current.set(animationId, timer);
-    }
-  }, [
-    completeAnimation,
-    effectEvents,
-    enqueueAnimation,
-    mapId,
-    reducedMotion,
-    tokenById,
-  ]);
+      const complete = () => completeAnimation(animationId);
+      schedule(complete, durationMs);
+      return complete;
+    },
+    [
+      completeAnimation,
+      effectEvents,
+      enqueueAnimation,
+      mapId,
+      reducedMotion,
+      tokenById,
+    ],
+  );
+  useEventEffects(mapId, events, startAttack);
 
   return (
     <g
@@ -144,7 +123,7 @@ export function AttackEffectsLayer({
     >
       <AttackEffectStyles />
       <AttackEffectDefs />
-      {effectEvents.map((entry) =>
+      {Array.from(effectEvents.values(), (entry) =>
         renderAttackEvent(
           entry,
           tokenById,

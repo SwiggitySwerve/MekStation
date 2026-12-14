@@ -1,3 +1,4 @@
+/** @spec openspec/specs/combat-catalog-rules-parity/spec.md */
 import { combatFeatureSourceRef as pilotModifierApplicationSourceRef } from './CombatFeatureSourceReference';
 import { type ICombatFeatureSourceReference } from './CombatFeatureSupport';
 import { MEGAMEK_TRIPLE_CORE_PROCESSOR_SOURCE_REFS } from './CombatPilotModifierSourceRefs';
@@ -20,8 +21,8 @@ export const MEKSTATION_EAGLE_EYES_ACTIVE_PROBE_RANGE_SOURCE_REFS = [
   ),
   pilotModifierApplicationSourceRef(
     'mekstation-deviation',
-    'MekStation createInitialState seeds eagleEyesRangeBonus from hydrated fullUnit ability ids for represented active-probe state.',
-    'src/simulation/runner/SimulationRunnerState.ts#L136-L147',
+    'MekStation buildElectronicWarfareState, called by createInitialState, seeds eagleEyesRangeBonus from hydrated fullUnit ability ids for represented active-probe state.',
+    'src/simulation/runner/SimulationRunnerState.ts#L100-L114',
     'MekStation working-tree',
   ),
   pilotModifierApplicationSourceRef(

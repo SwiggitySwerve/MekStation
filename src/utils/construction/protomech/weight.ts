@@ -5,10 +5,12 @@ import { readBlkProtoEquipmentEntry } from '@/services/conversion/BlkProtoEquipm
 import { EngineType } from '@/types/construction/EngineType';
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import { isFireWeaponCategory } from '@/utils/equipment/ammunitionCompatibility';
+import { roundWeightToNearestKg } from '@/utils/physical/weightUtils';
 
 import type { IHeatLoadMount } from '../vehicle/vehicleHeatLoad';
 
 import { getNativeAmmoBVGroup } from '../battleValueAmmo';
+import { isVariableCatalogWeight } from '../catalogWeight';
 import { getEquipmentEntry } from '../equipmentBVResolver';
 import { getCatalogHeatNeutralWeaponHeat } from '../vehicle/supportPayload';
 import {
@@ -16,10 +18,24 @@ import {
   sumVehicleHeatLoad,
 } from '../vehicle/vehicleHeatLoad';
 import { getProtoArmorDefinition, isProtoEDPArmorMount } from './armorType';
+import {
+  accumulateProtoMountedTerms,
+  classifyProtoCatalogMount,
+  createUnavailableProtoMountedTerms,
+  type ProtoMountedWeightTerms,
+  type ProtoMountWeightCategory,
+} from './mountWeightClass';
 import { computeProtoEngineWeight } from './movementCaps';
 import { isProtoExtendedJumpJet, isProtoUmu } from './movementRules';
 import { getProtoAmmo } from './protoMechAmmo';
+import {
+  isProtoMagneticClampMount,
+  isProtoMyomerBoosterMount,
+  isProtoStandardJumpJet,
+} from './systemEquipment';
 import { PROTO_MAX_STANDARD_TONNAGE } from './weightClass';
+
+export type { ProtoMountedWeightTerms, ProtoMountWeightCategory };
 
 export type ProtoMinimumWeightInput = Pick<
   IProtoMech,
@@ -28,13 +44,13 @@ export type ProtoMinimumWeightInput = Pick<
   | 'armorType'
   | 'hasMainGun'
   | 'armorByLocation'
-> &
-  Partial<Pick<IProtoMech, 'metadata'>> & {
-    equipment: readonly Pick<
-      IProtoMech['equipment'][number],
-      'equipmentId' | 'location'
-    >[];
-  };
+> & {
+  readonly metadata?: Pick<IProtoMech['metadata'], 'year'>;
+  equipment: readonly Pick<
+    IProtoMech['equipment'][number],
+    'equipmentId' | 'location'
+  >[];
+};
 
 export interface ProtoWeightBreakdown {
   core: {
@@ -43,7 +59,18 @@ export interface ProtoWeightBreakdown {
     controls: number;
     armor: number | null;
   };
-  mounts: { equipmentId: string; weight: number | null }[];
+  mounts: {
+    equipmentId: string;
+    weight: number | null;
+    /** Pinned Java weight bucket, or `null` when missing or ambiguous. */
+    category: ProtoMountWeightCategory | null;
+  }[];
+  /**
+   * Independently measured Java mounted-equipment and inherited-zero terms
+   * (`TestEntity.java:631-668,716-725,1011-1033,2065-2067`;
+   * `TestProtoMek.java:149-152,240-243,492-507`, MegaMek `48fcb2f64a1b`).
+   */
+  mounted: ProtoMountedWeightTerms;
   heatSinks: number | null;
   minimum: number | undefined;
   /** Complete mass before TestProtoMek's final nearest-kilogram rounding. */
@@ -62,8 +89,6 @@ const LAUNCHER_TONS_PER_TUBE: Readonly<Record<string, number>> = {
   LRM_STREAK: 0.4,
 };
 
-const roundKg = (tons: number): number => Math.round(tons * 1000) / 1000;
-
 /** A context-free catalog mass cannot certify a variable-weight zero. */
 export function getProtoMountWeight(equipmentId: string): number | undefined {
   const entry = getEquipmentEntry(equipmentId);
@@ -72,11 +97,7 @@ export function getProtoMountWeight(equipmentId: string): number | undefined {
     entry.weight === undefined ||
     !Number.isFinite(entry.weight) ||
     entry.weight < 0 ||
-    entry.special?.some(
-      (value) =>
-        value === 'Variable weight' ||
-        value.startsWith('Java variable weight:'),
-    )
+    isVariableCatalogWeight(entry)
   )
     return undefined;
   return entry.weight;
@@ -88,43 +109,130 @@ function propulsionMass(tonnage: number, improved: boolean): number {
   return standard * (improved ? 2 : 1);
 }
 
-function resolveProtoMountWeight(
+interface ResolvedProtoMount {
+  readonly lookupName: string;
+  readonly entry: ReturnType<typeof getEquipmentEntry>;
+  readonly ammo: ReturnType<typeof getProtoAmmo>;
+  readonly weight: number | undefined;
+  readonly category: ProtoMountWeightCategory | null;
+}
+
+function resolveProtoMount(
   equipmentId: string,
   tonnage: number,
-): number | undefined {
+): ResolvedProtoMount {
   const syntax = readBlkProtoEquipmentEntry(equipmentId);
-  if (!syntax.lookupName || syntax.errors.length) return undefined;
+  const lookupName = syntax.lookupName ?? equipmentId;
+  if (!syntax.lookupName || syntax.errors.length) {
+    return {
+      lookupName,
+      entry: undefined,
+      ammo: undefined,
+      weight: undefined,
+      category: null,
+    };
+  }
   const ammo = getProtoAmmo(syntax.lookupName);
-  if (ammo)
-    return syntax.shots === undefined
-      ? undefined
-      : Math.ceil(ammo.kgPerShot * syntax.shots) / 1000;
-  // A shot declaration belongs to ammunition, never a whole launcher/bin.
-  if (syntax.shots !== undefined) return undefined;
   const entry = getEquipmentEntry(syntax.lookupName);
-  const id = (entry?.id ?? syntax.lookupName)
+  if (ammo) {
+    return {
+      lookupName,
+      entry,
+      ammo,
+      weight:
+        syntax.shots === undefined
+          ? undefined
+          : Math.ceil(ammo.kgPerShot * syntax.shots) / 1000,
+      category: 'ammo',
+    };
+  }
+  // A shot declaration belongs to ammunition, never a whole launcher/bin.
+  if (syntax.shots !== undefined) {
+    return { lookupName, entry, ammo, weight: undefined, category: null };
+  }
+  const candidateId = entry?.id ?? syntax.lookupName;
+  const id = candidateId
     .replace(/-registry$/, '')
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '');
-  if (isProtoEDPArmorMount(syntax.lookupName) || id === 'eiinterface') return 0;
-  if (id === 'protoquadmeleesystem' || id === 'protomechquadmeleesystem')
-    return 1;
-  if (id === 'clmyomerbooster' || id === 'protomekmyomerbooster')
-    return roundKg(tonnage * 0.025);
-  if (id === 'protomechjumpjet' || isProtoUmu(id))
-    return propulsionMass(tonnage, false);
-  if (isProtoExtendedJumpJet(id)) return propulsionMass(tonnage, true);
+  // ArmorType extends MiscType (ArmorType.java:59); TestEntity.java:659 excludes
+  // F_ELECTRIC_DISCHARGE_ARMOR from getWeightMiscEquip (mass stays in core.armor).
+  if (isProtoEDPArmorMount(syntax.lookupName)) {
+    return { lookupName, entry, ammo, weight: 0, category: 'armor' };
+  }
+  if (id === 'eiinterface') {
+    return { lookupName, entry, ammo, weight: 0, category: 'miscEquipment' };
+  }
+  if (id === 'protoquadmeleesystem' || id === 'protomechquadmeleesystem') {
+    return { lookupName, entry, ammo, weight: 1, category: 'miscEquipment' };
+  }
+  if (isProtoMyomerBoosterMount(candidateId)) {
+    return {
+      lookupName,
+      entry,
+      ammo,
+      weight: roundWeightToNearestKg(tonnage * 0.025),
+      category: 'miscEquipment',
+    };
+  }
+  if (isProtoStandardJumpJet(candidateId) || isProtoUmu(id)) {
+    return {
+      lookupName,
+      entry,
+      ammo,
+      weight: propulsionMass(tonnage, false),
+      category: 'miscEquipment',
+    };
+  }
+  if (isProtoExtendedJumpJet(id)) {
+    return {
+      lookupName,
+      entry,
+      ammo,
+      weight: propulsionMass(tonnage, true),
+      category: 'miscEquipment',
+    };
+  }
   // These are distinct ProtoMech rules, not the BattleMech wing/clamp formulas.
-  if (id === 'protomagneticclamp')
-    return tonnage < 6 ? 0.25 : tonnage < 10 ? 0.5 : 1;
-  if (id === 'protomechpartialwing') return roundKg(tonnage / 5);
+  if (isProtoMagneticClampMount(candidateId)) {
+    return {
+      lookupName,
+      entry,
+      ammo,
+      weight: tonnage < 6 ? 0.25 : tonnage < 10 ? 0.5 : 1,
+      category: 'miscEquipment',
+    };
+  }
+  if (id === 'protomechpartialwing') {
+    return {
+      lookupName,
+      entry,
+      ammo,
+      weight: roundWeightToNearestKg(tonnage / 5),
+      category: 'miscEquipment',
+    };
+  }
   const group = entry ? getNativeAmmoBVGroup(syntax.lookupName) : undefined;
   if (group) {
     const [family, rack] = group.split(':');
     const multiplier = LAUNCHER_TONS_PER_TUBE[family];
-    if (multiplier !== undefined) return Number(rack) * multiplier;
+    if (multiplier !== undefined) {
+      return {
+        lookupName,
+        entry,
+        ammo,
+        weight: Number(rack) * multiplier,
+        category: classifyProtoCatalogMount(syntax.lookupName, entry),
+      };
+    }
   }
-  return getProtoMountWeight(syntax.lookupName);
+  return {
+    lookupName,
+    entry,
+    ammo,
+    weight: getProtoMountWeight(syntax.lookupName),
+    category: classifyProtoCatalogMount(syntax.lookupName, entry),
+  };
 }
 
 export function getProtoArmorPoints(
@@ -155,7 +263,7 @@ export function computeProtoWeightBreakdown(
 ): ProtoWeightBreakdown {
   const core = {
     engine: computeProtoEngineWeight(unit.engineRating),
-    structure: roundKg(unit.weightPerUnit * 0.1),
+    structure: roundWeightToNearestKg(unit.weightPerUnit * 0.1),
     controls: unit.weightPerUnit > PROTO_MAX_STANDARD_TONNAGE ? 0.75 : 0.5,
     armor: computeProtoArmorWeight(getProtoArmorPoints(unit), unit.armorType),
   };
@@ -163,6 +271,7 @@ export function computeProtoWeightBreakdown(
     return {
       core,
       mounts: [],
+      mounted: createUnavailableProtoMountedTerms(),
       heatSinks: null,
       minimum: undefined,
       exact: null,
@@ -176,20 +285,17 @@ export function computeProtoWeightBreakdown(
   unit.equipment.forEach((mount, order) => {
     if (mount.location === ProtoMechLocation.MAIN_GUN && !unit.hasMainGun)
       return;
-    const syntax = readBlkProtoEquipmentEntry(mount.equipmentId);
-    const lookupName = syntax.lookupName ?? mount.equipmentId;
-    const entry =
-      syntax.errors.length || !syntax.lookupName
-        ? undefined
-        : getEquipmentEntry(lookupName);
-    const ammo = getProtoAmmo(lookupName);
-    const weapon =
-      !ammo && entry !== undefined && isFireWeaponCategory(entry.category);
-    const weight = resolveProtoMountWeight(
+    const { lookupName, entry, ammo, weight, category } = resolveProtoMount(
       mount.equipmentId,
       unit.weightPerUnit,
     );
-    mounts.push({ equipmentId: mount.equipmentId, weight: weight ?? null });
+    const weapon =
+      !ammo && entry !== undefined && isFireWeaponCategory(entry.category);
+    mounts.push({
+      equipmentId: mount.equipmentId,
+      weight: weight ?? null,
+      category,
+    });
     if (weight === undefined) missingEquipment.push(mount.equipmentId);
     else exact += weight;
     heatLoad.push({
@@ -219,10 +325,11 @@ export function computeProtoWeightBreakdown(
     if (!missingEquipment.length)
       missingEquipment.push('Unsupported heat requirement');
   } else exact += heatSinks;
-  const minimum = roundKg(exact);
+  const minimum = roundWeightToNearestKg(exact);
   return {
     core,
     mounts,
+    mounted: accumulateProtoMountedTerms(mounts),
     heatSinks,
     minimum,
     exact: missingEquipment.length ? null : exact,

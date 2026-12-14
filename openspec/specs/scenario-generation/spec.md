@@ -2,11 +2,12 @@
 
 ## Purpose
 
-Defines Scenario Generation requirements for Scenario Template System, OpFor Generation, Battle Modifiers, and Terrain Selection, preserving the source-of-truth scope introduced by archived change add-scenario-generators.
+Generated battles: scenario templates, BV-scaled OpFor, battle modifiers, terrain and planetary conditions, AtB combat roles and weekly generation, contract linkage into sessions, and the seeded random force and pilot generators used by swarm runs.
+
 ## Requirements
 ### Requirement: Scenario Template System
 
-The system SHALL support scenario templates that define battle objectives and conditions.
+Scenario templates SHALL define battle objectives and conditions.
 
 #### Scenario: Select scenario template
 
@@ -17,117 +18,80 @@ The system SHALL support scenario templates that define battle objectives and co
 
 #### Scenario: Template properties
 
-- **GIVEN** a scenario template
-- **WHEN** accessing its properties
-- **THEN** template MUST have: id, name, objectiveType, victoryConditions, deploymentZones
-- **AND** template MAY have: turnLimit, specialRules, description
+- **THEN** a template MUST have `id`, `name`, `objectiveType`, `victoryConditions` and `deploymentZones`, and MAY have `turnLimit`, `specialRules` and `description`
 
 #### Scenario: Objective types
 
-- **GIVEN** the scenario template system
-- **WHEN** listing available objective types
-- **THEN** types SHALL include: destroy, capture, defend, escort, recon, breakthrough
+- **THEN** objective types SHALL include destroy, capture, defend, escort, recon and breakthrough
 
 ### Requirement: OpFor Generation
 
-The system SHALL generate enemy forces scaled to player force strength with BV-based matching and random variation.
+The opposing force target SHALL be `round(playerBV × difficulty × variation / 100)`. Draw an integer from 0 through 7 with equal probability. The percentage is `100 + (roll − 3) × 5`.
 
 #### Scenario: OpFor BV calculation with variation
 
-- **GIVEN** a player force with 10000 BV and difficulty multiplier 1.0
-- **WHEN** generating OpFor
-- **THEN** target BV = playerBV × difficulty × (75-125% random variation)
-- **AND** variation is calculated as: 100 + ((rand(8) - 3) × 5) percent
-- **AND** minimum variation is 75% (roll 0)
-- **AND** maximum variation is 125% (roll 7)
+- **GIVEN** a 10000 BV player force and difficulty 1.0
+- **THEN** roll 0 gives 8,500 BV (85%) and roll 7 gives 12,000 BV (120%)
 
 #### Scenario: Lance size by faction
 
-- **GIVEN** OpFor generation for a faction
-- **WHEN** determining force size
-- **THEN** Inner Sphere uses lance size 4
-- **AND** Clan uses star size 5
-- **AND** ComStar uses Level II size 6
+- **THEN** Inner Sphere SHALL use lance size 4, Clan star size 5 and ComStar Level II size 6
 
 #### Scenario: Generate OpFor with default settings
 
-- **GIVEN** a player force with calculated BV
-- **WHEN** generating OpFor with difficulty "Regular" (100%)
-- **THEN** enemy force BV is within 75-125% of player BV (with random variation)
-- **AND** enemy units are selected from appropriate faction RAT
-- **AND** enemy skills match the difficulty level
+- **WHEN** generating at difficulty "Regular" (100%)
+- **THEN** the target ranges from 85% to 120% of player BV, units come from the faction RAT and skills match the difficulty
 
 #### Scenario: Generate OpFor with difficulty scaling
 
-- **GIVEN** a player force with 10000 BV
-- **WHEN** generating OpFor with difficulty "Veteran" (110%)
-- **THEN** target enemy BV is 11000 × (75-125% variation)
-- **AND** enemy skills are in the 3/4 to 2/3 range
+- **GIVEN** a 10000 BV player force
+- **WHEN** generating at "Veteran" (110%)
+- **THEN** the target is `round(11000 × variation / 100)` and enemy skills are in the 3/4 to 2/3 range
 
 #### Scenario: OpFor lance selection
 
-- **GIVEN** a target BV for OpFor
-- **WHEN** selecting units
-- **THEN** units are chosen to approximate target BV
-- **AND** force composition respects scenario conditions (e.g., no tanks in low gravity)
+- **THEN** units SHALL approximate the target BV and respect scenario conditions (for example no tanks in low gravity)
 
 ### Requirement: Battle Modifiers
 
-The system SHALL support battle modifiers that affect encounter conditions.
+Encounters SHALL roll battle modifiers. A modifier MUST have `id`, `name`, `description` and `effect` (positive/negative/neutral) and MAY have requirements, exclusions and implementation details.
 
 #### Scenario: Roll random modifiers
 
-- **GIVEN** an encounter being generated
-- **AND** maximum modifier count is 3
-- **WHEN** modifiers are rolled
-- **THEN** 0-3 modifiers are selected
-- **AND** modifiers are chosen from the available pool
+- **GIVEN** a maximum of 3
+- **THEN** 0-3 modifiers SHALL be chosen from the available pool
 
 #### Scenario: Modifier properties
 
-- **GIVEN** a battle modifier
-- **WHEN** accessing its properties
-- **THEN** modifier MUST have: id, name, description, effect (positive/negative/neutral)
-- **AND** modifier MAY have: requirements, exclusions, implementation details
+- **THEN** each modifier SHALL carry the required fields above
 
 #### Scenario: Facility-forced modifiers
 
-- **GIVEN** an enemy facility is nearby
-- **WHEN** generating the encounter
-- **THEN** facility-specific modifiers are automatically included
-- **AND** they count toward the modifier limit
+- **GIVEN** an enemy facility nearby
+- **THEN** its facility modifiers SHALL be included and SHALL count toward the limit
 
 #### Scenario: Modifier stacking
 
-- **GIVEN** multiple modifiers are rolled
-- **WHEN** checking compatibility
-- **THEN** conflicting modifiers are replaced with alternatives
-- **AND** the same modifier cannot appear twice
+- **THEN** conflicting modifiers SHALL be replaced with alternatives, and no modifier SHALL appear twice
 
 ### Requirement: Terrain Selection
 
-The system SHALL select appropriate terrain based on conditions.
+Terrain SHALL follow conditions.
 
 #### Scenario: Biome-based terrain
 
-- **GIVEN** a campaign track with "jungle" biome
-- **WHEN** generating a scenario
-- **THEN** map presets appropriate for jungle are selected
-- **AND** terrain features match the biome
+- **GIVEN** a track with "jungle" biome
+- **THEN** jungle map presets SHALL be selected and terrain features SHALL match the biome
 
 #### Scenario: Temperature effects
 
 - **GIVEN** a track with extreme temperature
-- **WHEN** generating a scenario
-- **THEN** appropriate temperature modifier is applied
-- **AND** heat-affected units are impacted accordingly
+- **THEN** the temperature modifier SHALL apply and heat-affected units SHALL be affected
 
 #### Scenario: Facility terrain
 
 - **GIVEN** an encounter at an enemy base
-- **WHEN** generating terrain
-- **THEN** reinforced buildings are included
-- **AND** defensive positions are placed
+- **THEN** reinforced buildings and defensive positions SHALL be placed
 
 ### Requirement: Generator Configuration
 
@@ -182,280 +146,205 @@ The system SHALL preview generated content before confirmation.
 
 ### Requirement: Combat Role System
 
-The system SHALL support 7 combat roles for force assignment with role-specific battle chances.
+A force in an active campaign SHALL take one of 7 combat roles, each with a base weekly battle chance.
 
 #### Scenario: Combat role assignment
 
-- **GIVEN** a force in an active campaign
-- **WHEN** assigning the force to a combat role
-- **THEN** the role SHALL be one of: Maneuver, Frontline, Patrol, Training, Cadre, Auxiliary, Reserve
-- **AND** each role has a defined base battle chance percentage
+- **THEN** the role SHALL be one of Maneuver, Frontline, Patrol, Training, Cadre, Auxiliary, Reserve
 
 #### Scenario: Battle chance per role
 
-- **GIVEN** a combat team with role Maneuver
-- **WHEN** checking for weekly battle
-- **THEN** the base battle chance is 40%
-- **AND** Patrol role has 60% chance
-- **AND** Frontline role has 20% chance
-- **AND** Training and Cadre roles have 10% chance
-- **AND** Auxiliary and Reserve roles have 0% chance (never generate battles)
+- **THEN** base chances SHALL be Patrol 60%, Maneuver 40%, Frontline 20%, Training and Cadre 10%, and Auxiliary and Reserve 0% (never generate battles)
 
 ### Requirement: AtB Scenario Type Selection
 
-The system SHALL select scenario types from role-specific tables using dice rolls.
+A triggered battle SHALL roll the role's die and add MekStation's fixed +1 before table lookup. Contract morale does not change this offset.
 
 #### Scenario: Maneuver role scenario selection
 
-- **GIVEN** a combat team with Maneuver role
-- **WHEN** a battle is triggered
-- **THEN** roll d40 to select from Maneuver scenario table
-- **AND** roll 1 = Base Attack (enemy attacks)
-- **AND** roll 2-8 = Breakthrough
-- **AND** roll 9-16 = Standup (player attacks)
-- **AND** roll 17-24 = Standup (enemy attacks)
-- **AND** roll 25-32 = Chase or Hold the Line
-- **AND** roll 33-40 = Hold the Line (player defends)
-- **AND** roll 41+ = Base Attack (player attacks)
+- **THEN** use d40 + 1 on the Maneuver table. A natural 40 reaches 41.
+  - 1: Base Attack (enemy attacks, unreachable with the fixed offset)
+  - 2-8: Breakthrough
+  - 9-16: Standup (player attacks)
+  - 17-24: Standup (enemy attacks)
+  - 25–32: Chase on odd results, Hold the Line on even results (player attacks)
+  - 33–40: Hold the Line (player attacks)
+  - 41+: Base Attack (player attacks)
 
 #### Scenario: Patrol role scenario selection
 
-- **GIVEN** a combat team with Patrol role
-- **WHEN** a battle is triggered
-- **THEN** roll d60 to select from Patrol scenario table
-- **AND** scenarios include: Base Attack, Chase, Hide & Seek, Probe, Extraction, Recon Raid
+- **THEN** roll d60 on the Patrol table: Base Attack, Chase, Hide & Seek, Probe, Extraction, Recon Raid
 
 #### Scenario: Frontline role scenario selection
 
-- **GIVEN** a combat team with Frontline role
-- **WHEN** a battle is triggered
-- **THEN** roll d20 to select from Frontline scenario table
-- **AND** scenarios emphasize defensive and extraction missions
+- **THEN** roll d20 on the Frontline table, which emphasizes defensive and extraction missions
 
 #### Scenario: Training role scenario selection
 
-- **GIVEN** a combat team with Training or Cadre role
-- **WHEN** a battle is triggered
-- **THEN** roll d10 to select from Training scenario table
-- **AND** scenarios are lower intensity
+- **GIVEN** a Training or Cadre team
+- **THEN** roll d10 on the lower-intensity Training table
 
 ### Requirement: Scenario Conditions System
 
-The system SHALL generate planetary conditions that affect force composition.
+Generated scenarios SHALL carry planetary conditions that restrict force composition.
 
 #### Scenario: Random condition generation
 
-- **GIVEN** a generated scenario
-- **WHEN** applying planetary conditions
-- **THEN** conditions SHALL include: light level, weather, gravity, temperature, atmosphere
-- **AND** light levels: daylight, dusk, full_moon, moonless, pitch_black
-- **AND** weather types: clear, light_rain, heavy_rain, sleet, snow, fog, sandstorm
+- **THEN** conditions SHALL include light, weather, gravity, temperature and atmosphere
+- **AND** light SHALL be one of daylight, dusk, full_moon, moonless, pitch_black
+- **AND** weather SHALL be one of clear, light_rain, heavy_rain, sleet, snow, fog, sandstorm
 
 #### Scenario: Low gravity force restrictions
 
-- **GIVEN** a scenario with gravity ≤ 0.2
-- **WHEN** determining allowed unit types
-- **THEN** tanks are banned from the scenario
-- **AND** mechs and aerospace are allowed
+- **GIVEN** gravity ≤ 0.2
+- **THEN** tanks SHALL be banned; mechs and aerospace SHALL be allowed
 
 #### Scenario: Toxic atmosphere force restrictions
 
-- **GIVEN** a scenario with toxic or tainted atmosphere
-- **WHEN** determining allowed unit types
-- **THEN** conventional infantry are banned
-- **AND** tanks are banned
-- **AND** battle armor and mechs are allowed
+- **GIVEN** a toxic or tainted atmosphere
+- **THEN** conventional infantry and tanks SHALL be banned; battle armor and mechs SHALL be allowed
 
 ### Requirement: Weekly Scenario Generation Processor
 
-The system SHALL generate scenarios weekly for active contracts with combat teams.
+Scenarios SHALL be generated weekly, on Monday only, for active contracts with combat teams, when `useAtBScenarios` is on.
 
 #### Scenario: Monday scenario generation
 
-- **GIVEN** a campaign with active contracts and combat teams
-- **WHEN** advancing to Monday
-- **THEN** the scenario generation processor runs
-- **AND** each combat team gets a battle chance check
-- **AND** successful checks generate a scenario with type, OpFor, and conditions
+- **WHEN** a campaign with active contracts and combat teams advances to Monday
+- **THEN** each team SHALL get a battle-chance check, and each success SHALL generate a scenario with type, OpFor and conditions
 
 #### Scenario: Skip non-Monday days
 
-- **GIVEN** a campaign advancing to Tuesday
-- **WHEN** the scenario generation processor runs
-- **THEN** no scenarios are generated
-- **AND** the processor returns immediately
+- **WHEN** the processor runs on Tuesday
+- **THEN** it SHALL return immediately with no scenarios
 
 #### Scenario: Opt-in via campaign option
 
-- **GIVEN** a campaign with useAtBScenarios = false
-- **WHEN** the scenario generation processor runs
-- **THEN** no scenarios are generated
-- **AND** existing manual scenario creation still works
+- **GIVEN** `useAtBScenarios = false`
+- **THEN** no scenarios SHALL be generated and manual scenario creation SHALL still work
 
 ### Requirement: Contract-Generated Scenarios Preserve Linkage
 
-Every encounter produced by `scenarioGenerationProcessor` from a contract SHALL be tagged with both `contractId` and `scenarioId` so the linkage flows through to the `IGameSession` launched by `EncounterService`.
+Every encounter `scenarioGenerationProcessor` produces from a contract SHALL carry `contractId` and `scenarioId` so linkage reaches the `IGameSession` that `EncounterService` launches.
 
 #### Scenario: Encounter is tagged with contract id
 
-- **GIVEN** a contract C with combat role `MANEUVER` and a scheduled
-  weekly scenario
-- **WHEN** `scenarioGenerationProcessor` runs on a Monday and generates
-  scenario S and encounter E
-- **THEN** the persisted encounter E SHALL have `contractId = C.id`
-- **AND** E SHALL have `scenarioId = S.id`
+- **GIVEN** contract C (role `MANEUVER`) with a scheduled weekly scenario
+- **WHEN** the processor generates scenario S and encounter E on Monday
+- **THEN** E SHALL have `contractId = C.id` and `scenarioId = S.id`
 
 #### Scenario: Standalone scenarios have null contract id
 
-- **GIVEN** a manually-created scenario not attached to any contract
-- **WHEN** an encounter is created from it
-- **THEN** the encounter's `contractId` SHALL be `null`
-- **AND** the encounter's `scenarioId` SHALL reference the scenario
+- **GIVEN** a manual scenario not on any contract
+- **THEN** its encounter SHALL have `contractId = null` and `scenarioId` referencing the scenario
 
 ### Requirement: Session Launch Forwards Linkage
 
-`EncounterService.launchEncounter(E)` SHALL forward any `contractId` and
-`scenarioId` on the encounter into the `IGameSession` config so the
-session inherits full linkage.
+`EncounterService.launchEncounter(E)` SHALL copy the encounter's `contractId` and `scenarioId` into the session config.
 
 #### Scenario: Launched session carries linkage
 
-- **GIVEN** an encounter E with `contractId = C` and `scenarioId = S`
-- **WHEN** `EncounterService.launchEncounter(E)` is called
-- **THEN** the returned session's config SHALL contain `contractId = C`
-- **AND** the session's config SHALL contain `scenarioId = S`
+- **GIVEN** E with `contractId = C` and `scenarioId = S`
+- **THEN** the session config SHALL contain `contractId = C` and `scenarioId = S`
 
 #### Scenario: No linkage does not fail launch
 
-- **GIVEN** an encounter E with `contractId = null` and `scenarioId =
-null`
-- **WHEN** `EncounterService.launchEncounter(E)` is called
-- **THEN** the session SHALL launch successfully
-- **AND** the session's config SHALL carry `contractId = null` and
-  `scenarioId = null`
+- **GIVEN** E with both ids `null`
+- **THEN** the session SHALL launch with `contractId = null` and `scenarioId = null`
 
 ### Requirement: Random Force Generator from Real Catalog
 
-The scenario-generation system SHALL provide a `generateRandomForce` service that produces an `IForce` with `assignments[]` populated from the real 4,196-unit canonical catalog (`public/data/units/battlemechs/index.json`), filtered by configurable BV budget, tonnage range, era, and tech-base constraints.
+`generateRandomForce` SHALL build an `IForce` whose `assignments[]` come from the 4,196-unit canonical catalog (`public/data/units/battlemechs/index.json`), filtered by BV budget, tonnage range, era and tech base. It SHALL:
 
-The generator SHALL:
-
-1. Filter the catalog index by all provided filters (BV bucket implied by budget, tonnage min/max, era, tech-base).
-2. Use a `WeightedTable` weighted by inverse-BV (lower-BV chassis weighted higher within the filtered set, so a tight budget naturally prefers lighter mechs).
-3. Use a `SeededRandom` instance derived from the per-run seed so the same seed produces the same force.
-4. Greedy-fill — pick a unit, subtract its BV from the remaining budget, recompute the weighted table over remaining candidates that fit, repeat until force size reached or remaining budget is within ±5% tolerance.
-5. Enforce a duplicate-chassis cap (`Math.ceil(count / 4)` by default) — when the cap is reached for a chassis, exclude it from the candidate set for the rest of the assembly.
-6. Throw a `BudgetUnsatisfiableError` carrying the achievable BV range when greedy fill cannot satisfy the budget within tolerance — do NOT retry-loop.
+1. Filter the index by every filter given (BV bucket implied by budget, tonnage min/max, era, tech base).
+2. Draw from a `WeightedTable` weighted by inverse BV, so tight budgets favor lighter mechs.
+3. Use a `SeededRandom` from the per-run seed, so one seed gives one force.
+4. Greedy-fill: pick, subtract BV, re-weight the remaining candidates that fit, until the force size is reached or the remaining budget is within ±5%.
+5. Cap duplicate chassis (default `Math.ceil(count / 4)`), excluding a capped chassis for the rest of the assembly.
+6. Throw `BudgetUnsatisfiableError` with the achievable BV range when greedy fill cannot meet the budget within tolerance, without retrying.
 
 #### Scenario: Generate force within BV tolerance
 
 - **GIVEN** `bvBudget = 5000`, `count = 3`, `era = 3050`, `techBase = 'IS'`, `seed = 42`
-- **WHEN** `generateRandomForce` is called
-- **THEN** the returned `IForce.assignments[]` SHALL have exactly 3 entries
-- **AND** the sum of BVs of the chosen units SHALL fall within [4750, 5250] (5000 ± 5%)
-- **AND** every chosen unit SHALL be tagged with era `3050` (or earlier) and tech base `IS` per the catalog index
+- **THEN** there SHALL be exactly 3 assignments with summed BV in [4750, 5250]
+- **AND** every unit SHALL be era `3050` or earlier and tech base `IS` in the index
 
 #### Scenario: Same seed produces same force
 
-- **GIVEN** identical filter inputs and `seed = 42`
-- **WHEN** `generateRandomForce` is called twice
-- **THEN** both invocations SHALL return byte-identical `IForce.assignments[]` arrays
-- **AND** the order of assignments SHALL be identical
+- **WHEN** called twice with identical filters and `seed = 42`
+- **THEN** both `assignments[]` SHALL be byte-identical, in the same order
 
 #### Scenario: Duplicate chassis cap enforced
 
-- **GIVEN** `count = 8`, default duplicate cap = `Math.ceil(8/4) = 2`
-- **WHEN** force assembly proceeds
-- **THEN** no chassis SHALL appear more than 2 times in the resulting `assignments[]`
+- **GIVEN** `count = 8` (default cap `Math.ceil(8/4) = 2`)
+- **THEN** no chassis SHALL appear more than twice
 
 #### Scenario: Unsatisfiable budget throws explicit error
 
-- **GIVEN** `bvBudget = 1500`, `count = 2`, filters that yield only candidates in [800, 1200] BV
-- **WHEN** `generateRandomForce` is called (no two-unit roster fits within ±5% of 1500)
-- **THEN** `BudgetUnsatisfiableError` SHALL be thrown
-- **AND** the error payload SHALL include the achievable BV range
-- **AND** no retry SHALL be attempted
+- **GIVEN** `bvBudget = 1500`, `count = 2`, and candidates only in [800, 1200] BV (no pair fits within ±5% of 1500)
+- **THEN** `BudgetUnsatisfiableError` SHALL be thrown with the achievable range, and no retry attempted
 
 #### Scenario: Filter narrows candidate pool
 
-- **GIVEN** `tonnageMin = 80`, `tonnageMax = 100`, era and tech-base unrestricted
-- **WHEN** `generateRandomForce` is called
-- **THEN** every chosen unit's tonnage SHALL fall in [80, 100]
-- **AND** units outside that range SHALL NOT appear in the result
+- **GIVEN** `tonnageMin = 80`, `tonnageMax = 100`
+- **THEN** every chosen unit SHALL weigh 80-100 tons
 
 ### Requirement: Pilot Synthesis from Skill Template
 
-The scenario-generation system SHALL provide a pilot synthesis path that produces fresh `IPilot` instances from an `IPilotSkillTemplate` (the existing template type used by `IOpForConfig.pilotSkillTemplate`).
+Pilot synthesis SHALL build fresh `IPilot`s from an `IPilotSkillTemplate` (the type of `IOpForConfig.pilotSkillTemplate`). Synthesized pilots SHALL:
 
-Synthesized pilots SHALL:
-
-1. Have unique IDs (UUIDs) generated from the per-run `SeededRandom` so the same seed produces the same pilot IDs.
-2. Have `skills.gunnery` drawn uniformly from the template's `gunneryRange` (inclusive both ends).
-3. Have `skills.piloting` drawn uniformly from the template's `pilotingRange` (inclusive both ends).
-4. NOT be persisted to the canonical pilot vault (`usePilotStore`); they live only for the swarm-run lifetime.
+1. Have UUIDs from the per-run `SeededRandom`, so one seed gives the same ids.
+2. Draw `skills.gunnery` uniformly from `gunneryRange`, inclusive.
+3. Draw `skills.piloting` uniformly from `pilotingRange`, inclusive.
+4. Never be persisted to the pilot vault (`usePilotStore`); they live only for the swarm run.
 
 #### Scenario: Synthesized skills land in template band
 
 - **GIVEN** `gunneryRange = [3, 5]`, `pilotingRange = [4, 6]`, `count = 100`, `seed = 42`
 - **WHEN** `generateRandomPilots({ strategy: 'template', skillTemplate, count, random, … })` is called
-- **THEN** every returned pilot's `skills.gunnery` SHALL fall in [3, 5]
-- **AND** every returned pilot's `skills.piloting` SHALL fall in [4, 6]
-- **AND** the distribution SHALL not be degenerate (every value in the range SHALL appear at least once for `count = 100` over the full range)
+- **THEN** every gunnery SHALL be in [3, 5] and every piloting in [4, 6]
+- **AND** every value in each range SHALL appear at least once
 
 #### Scenario: Synthesized pilots have unique IDs
 
-- **GIVEN** `count = 50` with template synthesis
-- **WHEN** the generator returns
-- **THEN** all 50 returned `IPilot.id` values SHALL be unique within the run
+- **GIVEN** `count = 50`
+- **THEN** all 50 ids SHALL be unique within the run
 
 #### Scenario: Synthesized pilots not persisted to vault
 
-- **GIVEN** the swarm harness has just synthesized 10 pilots for a run
-- **WHEN** `usePilotStore.getState().pilots` is read after the run completes
-- **THEN** none of the synthesized pilot IDs SHALL appear in the store
-- **AND** the vault state SHALL be unchanged from before the run
+- **WHEN** `usePilotStore.getState().pilots` is read after a run that synthesized 10 pilots
+- **THEN** none of their ids SHALL appear and the vault SHALL be unchanged
 
 ### Requirement: Force/Pilot Pairing for Swarm Runs
 
-The scenario-generation system SHALL pair generated forces with generated pilots in a deterministic 1:1 mapping (assignment[i] ↔ pilot[i]) and write `pilotId` on each `IForce.assignments[i]`.
-
-The paired output SHALL flow through the existing `encounterToGameSession.buildGameUnitsForForce` function unchanged — random-generated `IForce` + synthesized or sampled `IPilot[]` are valid encounter inputs.
+Generated forces and pilots SHALL pair 1:1 by index (assignment[i] ↔ pilot[i]), writing `pilotId` on each assignment. The output SHALL pass through `encounterToGameSession.buildGameUnitsForForce` unchanged.
 
 #### Scenario: Pairing is sequential and complete
 
-- **GIVEN** a generated force with 4 assignments and 4 generated pilots
-- **WHEN** pairing is applied
-- **THEN** `assignments[0].pilotId` SHALL equal `pilots[0].id`
-- **AND** `assignments[1].pilotId` SHALL equal `pilots[1].id`
-- **AND** every assignment SHALL have a non-null `pilotId`
+- **GIVEN** 4 assignments and 4 pilots
+- **THEN** `assignments[i].pilotId` SHALL equal `pilots[i].id` for each i, and none SHALL be null
 
 #### Scenario: Paired output drives existing encounter pipeline
 
-- **GIVEN** a paired `IForce` from the random generator
-- **WHEN** `encounterToGameSession.buildGameUnitsForForce(force, side, getPilotById)` is called
-- **AND** `getPilotById` is wired to look up the synthesized pilots
-- **THEN** the resulting `IGameUnit[]` SHALL carry the synthesized pilot's `gunnery` and `piloting` (not defaults)
-- **AND** the existing encounter flow SHALL run end-to-end without code changes to `encounterToGameSession`
+- **WHEN** `buildGameUnitsForForce(force, side, getPilotById)` runs with `getPilotById` over the synthesized pilots
+- **THEN** each `IGameUnit` SHALL carry its pilot's `gunnery` and `piloting`, not defaults
+- **AND** the encounter flow SHALL run end to end with no change to `encounterToGameSession`
 
 ### Requirement: Routed Enemy Generates No Scenarios
 
-The system SHALL generate no scenario for an ACTIVE contract whose enemy morale level is ROUTED, whatever the battle-chance roll. Every other level SHALL generate scenarios as before. This is the pinned MekHQ rule that scenario odds against a routed enemy are -1 (StratConRulesManager.java:4492-4495, e7adc2c). It is partial ROUTED behaviour: the early end, payout and rout end date that accompany a rout are not implemented, so a routed contract has no battles until a monthly morale check rallies it or it expires.
+An ACTIVE contract whose enemy morale is ROUTED SHALL generate no scenario, whatever the battle-chance roll; every other level generates as before. This is MekHQ's pinned rule that scenario odds against a routed enemy are -1 (StratConRulesManager.java:4492-4495, e7adc2c). ROUTED support is partial: the early end, payout and rout end date are not implemented, so a routed contract has no battles until a monthly morale check rallies it or it expires.
 
 #### Scenario: A routed contract is skipped
 
-- **GIVEN** a Monday, the AtB scenarios option on, and an ACTIVE contract at ROUTED with a combat team whose battle roll hits
-- **WHEN** scenario generation runs
-- **THEN** no scenario SHALL be generated for that contract
+- **GIVEN** Monday, AtB scenarios on, and an ACTIVE ROUTED contract with a team whose battle roll hits
+- **THEN** no scenario SHALL be generated for it
 
 #### Scenario: Other levels still generate
 
 - **GIVEN** the same setup at CRITICAL, WEAKENED, STALEMATE, ADVANCING, DOMINATING or OVERWHELMING
-- **WHEN** scenario generation runs
 - **THEN** a scenario SHALL be generated
 
 #### Scenario: Only the routed contract is skipped
 
-- **GIVEN** a routed contract and a STALEMATE contract, both ACTIVE
-- **WHEN** scenario generation runs
+- **GIVEN** a ROUTED and a STALEMATE contract, both ACTIVE
 - **THEN** a scenario SHALL be generated for the STALEMATE contract only
-

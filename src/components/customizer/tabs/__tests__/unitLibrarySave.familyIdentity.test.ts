@@ -397,7 +397,7 @@ it('refuses a capital ship before any library write', async () => {
   expect(getLibrarySaveStore(tab.id, tab.unitType)).toBeUndefined();
   await expect(save(tab.id, 'capital')).resolves.toEqual({
     kind: 'refused',
-    reason: `Library save is not available for ${tab.unitType} units yet. Your browser draft remains open.`,
+    reason: `Library save is not available for ${tab.unitType} units. This view is read-only.`,
   });
   expect(writes).toEqual([]);
   expect(await customUnitApiService.list()).toEqual([]);

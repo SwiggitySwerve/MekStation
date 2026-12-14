@@ -78,6 +78,7 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
+import { getUnitRepository } from '@/services/units/UnitRepository';
 
 jest.mock('@/lib/campaign/encounter/campaignOwnedForceMaterialization', () => {
   const actual = jest.requireActual<
@@ -444,6 +445,93 @@ describe('POST /api/campaigns/:id/launch-authority', () => {
     expect(body.slots.map((slot) => slot.slot)).toEqual([1, 2]);
     expect(body.slots[0]?.forceId).toBe(world.forceIds[0]);
     expect(body.slots[1]?.forceId).toBe(world.forceIds[1]);
+  });
+
+  it('fields the assigned construction after library deletion and refuses a corrupt copy', async () => {
+    const created = getUnitRepository().create({
+      chassis: 'Atlas',
+      variant: 'AS7-CUSTOM',
+      data: {
+        chassis: 'Atlas',
+        model: 'AS7-CUSTOM',
+        unitType: 'BattleMech',
+        configuration: 'Biped',
+        techBase: 'Inner Sphere',
+        rulesLevel: 'Standard',
+        era: 'Clan Invasion',
+        year: 3051,
+        tonnage: 95,
+        engine: { type: 'XL', rating: 285 },
+        gyro: { type: 'Compact' },
+        structure: { type: 'Endo Steel' },
+        armor: { type: 'Ferro-Fibrous', allocation: { Head: 9 } },
+        equipment: [],
+        criticalSlots: { Head: ['Cockpit'] },
+      },
+    });
+    if (!created.success) throw new Error('fixture create failed');
+    const world = await buildWorld();
+    const read = readCampaign(world.campaign.id);
+    if (read.kind !== 'ok') throw new Error(`campaign read was ${read.kind}`);
+    const roster = read.record.body.rosterProjection;
+    if (!roster) throw new Error('roster projection is missing');
+    const resaved = saveCampaign(
+      buildSerializedCampaign(world.campaign, 'device-1', 1, {
+        ...roster,
+        units: roster.units.map((unit) => ({
+          ...unit,
+          unitSource: 'custom' as const,
+          unitRef: created.data.id,
+          sourceVersion: 1,
+        })),
+      }),
+      1,
+    );
+    expect(resaved.kind).toBe('ok');
+    expect(getUnitRepository().delete(created.data.id).success).toBe(true);
+
+    const launched = post(
+      world.campaign.id,
+      bodyFor(world, { sessionId: SESSION_ID }),
+    );
+    await handler(launched.req, launched.res);
+
+    expect(launched.result.statusCode).toBe(200);
+    const body = launched.result.body as {
+      kind: string;
+      slots: {
+        units: {
+          reference: { customization?: { engine: { rating: number } } };
+        }[];
+      }[];
+    };
+    expect(body.kind).toBe('materialized');
+    expect(
+      body.slots.flatMap((slot) =>
+        slot.units.map((unit) => unit.reference.customization?.engine.rating),
+      ),
+    ).toEqual([285, 285]);
+
+    const db = getSQLiteService().getDatabase();
+    // Bypass the write-once trigger to simulate on-disk tampering.
+    db.exec('DROP TRIGGER campaign_unit_construction_no_update');
+    const changed = db
+      .prepare(
+        `UPDATE campaign_unit_construction SET data = data || ' '
+          WHERE campaign_id = ? AND unit_id = ?`,
+      )
+      .run(world.campaign.id, roster.units[0]?.unitId);
+    expect(changed.changes).toBe(1);
+    const tampered = post(
+      world.campaign.id,
+      bodyFor(world, { sessionId: SESSION_ID }),
+    );
+    await handler(tampered.req, tampered.res);
+
+    expect(tampered.result.statusCode).toBe(409);
+    expect(tampered.result.body).toMatchObject({
+      code: 'UNRESOLVED_SLOT_UNIT',
+    });
   });
 
   it('refuses a co-op launch whose force another participant holds', async () => {

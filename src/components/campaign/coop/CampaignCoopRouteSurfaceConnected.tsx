@@ -1,3 +1,4 @@
+/** @spec openspec/specs/coop-campaign-sync/spec.md */
 import React, {
   useCallback,
   useEffect,
@@ -50,6 +51,7 @@ import {
   upsertPendingProposal,
 } from './campaignCoopSurfaceHelpers';
 import { pendingProposalFromWire } from './pendingProposalFromWire';
+import { SharedBattleRulesPanelConnected } from './SharedBattleRulesPanelConnected';
 import { useCampaignApplicationConsumer } from './useCampaignApplicationConsumer';
 
 export interface CampaignCoopRouteSurfaceConnectedProps {
@@ -98,6 +100,20 @@ export function CampaignCoopRouteSurfaceConnected({
     null,
   );
   const [runtimeReady, setRuntimeReady] = useState(false);
+  // Counts saved campaign frames and this match's rules-change notices so
+  // the shared battle rules re-read. A notice is only a prompt to re-read:
+  // it is never applied, acknowledged or trusted for the rules themselves.
+  const [savedFrames, setSavedFrames] = useState(0);
+  const countSavedFrame = useCallback(
+    (message: IServerMessage): void => {
+      if (
+        campaignEventFromMessage(message) ||
+        (message.kind === 'CampaignRulesChanged' && message.matchId === matchId)
+      )
+        setSavedFrames((n) => n + 1);
+    },
+    [matchId],
+  );
   const latestCampaignRef = useRef<ICampaign | null>(campaign);
   latestCampaignRef.current = campaign;
   // Receipt-mode application (P2CF2): idle unless a transport is bound to
@@ -214,6 +230,7 @@ export function CampaignCoopRouteSurfaceConnected({
       // Holding the last refusal lets the GM surface gate the control the
       // server would refuse instead of letting the host press it.
       applyRefusal(message);
+      countSavedFrame(message);
       // Task 3.6: keep the GM's received stream so the scope audit panel
       // can show how each event was classified at emission. Host-only -
       // this accumulation never runs on a guest surface.
@@ -274,6 +291,7 @@ export function CampaignCoopRouteSurfaceConnected({
     bindApplication,
     campaignId,
     coopMode,
+    countSavedFrame,
     matchId,
     rejoins,
     roomCode,
@@ -317,6 +335,7 @@ export function CampaignCoopRouteSurfaceConnected({
       // guest's replica reads "up to date" because it IS, and "up to date"
       // is precisely what reads as permission.
       applyRefusal(message);
+      countSavedFrame(message);
       const event = campaignEventFromMessage(message);
       if (!event || applied) return;
       const mirrorStore = useCampaignMirrorStore.getState();
@@ -345,6 +364,7 @@ export function CampaignCoopRouteSurfaceConnected({
     bindApplication,
     campaignId,
     coopMode,
+    countSavedFrame,
     matchId,
     rejoins,
     roomCode,
@@ -428,6 +448,13 @@ export function CampaignCoopRouteSurfaceConnected({
         {recoveryError}
       </p>
       {surface}
+      {dashboardMount && campaignId && matchId ? (
+        <SharedBattleRulesPanelConnected
+          campaignId={campaignId}
+          sessionId={matchId}
+          refreshKey={savedFrames}
+        />
+      ) : null}
     </>
   );
 }

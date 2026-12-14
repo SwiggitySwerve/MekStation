@@ -9,17 +9,30 @@
  * sink (`CampaignSyncSession.attachLiveParticipant`), the same path
  * the host and member arms use, so projection state can never decide
  * whether a committed event reaches a connected client.
+ *
+ * Each projected page's public committed rules reach the replica as a
+ * replica-owned rules fact in the same serialized chain, after that page's
+ * items. A page whose rules commit was withheld delivers no item, so this is
+ * how an active guest's replica follows a later change or clear; the first
+ * page of a rejoin refreshes a replica written before these facts existed.
+ * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
 import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';
 import type { IDeliveryCursor } from '@/lib/campaign/delivery/campaignDeliveryTypes';
-import type { ICampaignGrantLiveSource } from '@/lib/campaign/delivery/campaignGrantChannelSession';
+import type {
+  ICampaignGrantCommittedRules,
+  ICampaignGrantLiveSource,
+} from '@/lib/campaign/delivery/campaignGrantChannelSession';
 import type { IProjectCampaignStreamDeps } from '@/lib/campaign/delivery/projectCampaignStreamForGrant';
 import type { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
 import type { IVerifiedPrincipal } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import type { IErrorCode, IServerMessage } from '@/types/multiplayer/Protocol';
 
-import { offsetProjectorItemsForReplica } from '@/lib/campaign/coop/roomCodeGuestHydration';
+import {
+  offsetProjectorItemsForReplica,
+  ROOM_CODE_GUEST_REPLICA_SEQUENCE_OFFSET,
+} from '@/lib/campaign/coop/roomCodeGuestHydration';
 import { startCampaignGrantChannelSession } from '@/lib/campaign/delivery/campaignGrantChannelSession';
 import {
   CAMPAIGN_EVENT_TYPES,
@@ -42,6 +55,8 @@ export interface IRoomCodeGuestLiveFanoutDeps {
 /**
  * Starts the per-grant live session from an already-hydrated cursor.
  * Ingest is serialized so two wakeups cannot interleave replica writes.
+ * Resolves once the join's own pages are written, so a rejoin reads a
+ * replica that already holds the current rules.
  */
 export async function attachRoomCodeGuestLiveSession(
   deps: IRoomCodeGuestLiveFanoutDeps,
@@ -72,9 +87,32 @@ export async function attachRoomCodeGuestLiveSession(
       cleanupFns: deps.cleanupFns,
       nowIso: deps.nowIso,
       nullCursorBackfill: 'snapshot-plus-tail',
+      onCommittedRules: function (rules) {
+        enqueue(function () {
+          return recordCommittedRules(deps, rules);
+        });
+      },
     },
     cursor,
   );
+  await ingestChain;
+}
+
+/**
+ * Records a page's committed rules at the replica row its cursor maps to.
+ * A fact that no longer names the stored head (a failed ingest already
+ * closed the socket, or another socket moved on) is simply not written.
+ */
+async function recordCommittedRules(
+  deps: IRoomCodeGuestLiveFanoutDeps,
+  rules: ICampaignGrantCommittedRules,
+): Promise<void> {
+  await deps.replica.recordCommittedRules(deps.campaignId, deps.grantId, {
+    deliveryEpochId: rules.deliveryEpochId,
+    throughDeliverySequence:
+      rules.afterSequence + ROOM_CODE_GUEST_REPLICA_SEQUENCE_OFFSET,
+    houseRules: rules.houseRules,
+  });
 }
 
 /**

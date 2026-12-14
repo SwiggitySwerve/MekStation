@@ -234,6 +234,7 @@ export function WeaponAttackPlanningSection({
           weapons={weapons}
           rangeToTarget={rangeToTarget}
           activeRangeBracket={combatProjectionRangeBracket ?? null}
+          forecastOptions={forecastOptions}
           selectedWeaponIds={attackPlan.selectedWeapons}
           weaponModesByWeaponId={selectedWeaponModes}
           weaponModeError={weaponModeError}

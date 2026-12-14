@@ -15,8 +15,8 @@
  *   - sim.tsx route mounts and renders without crashing for an
  *     encounter with both forces configured.
  *
- * @spec openspec/changes/add-quick-sim-result-display/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/add-quick-sim-result-display/tasks.md § 12
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ * @see openspec/changes/archive/2026-04-24-add-quick-sim-result-display/tasks.md § 12
  */
 
 import '@testing-library/jest-dom';
@@ -209,6 +209,28 @@ describe('QuickSimResultSummary', () => {
     expect(headline).toContain('Player Victory');
     const link = screen.getByTestId('quick-sim-summary-view-link');
     expect(link.getAttribute('href')).toBe('/gameplay/encounters/enc-1/sim');
+  });
+
+  it('keeps a supplied full-results href', () => {
+    render(
+      <QuickSimResultSummary
+        encounterId="enc-1"
+        fullResultsHref="/gameplay/encounters/enc-1/sim?campaignId=c-1&missionId=m-1"
+        result={buildResult()}
+      />,
+    );
+    expect(
+      screen.getByTestId('quick-sim-summary-view-link').getAttribute('href'),
+    ).toBe('/gameplay/encounters/enc-1/sim?campaignId=c-1&missionId=m-1');
+  });
+
+  it('escapes an encounter id with path and query characters in the default deep-link', () => {
+    render(
+      <QuickSimResultSummary encounterId="enc/1 #a?b" result={buildResult()} />,
+    );
+    expect(
+      screen.getByTestId('quick-sim-summary-view-link').getAttribute('href'),
+    ).toBe('/gameplay/encounters/enc%2F1%20%23a%3Fb/sim');
   });
 
   it('renders the empty-state row with the Run Batch CTA when no result', () => {

@@ -16,7 +16,7 @@
  * PR-4 independent schema review), so validating a payload needs no
  * catalog, clock, or RNG access (task 4.3).
  *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
+ * @spec openspec/specs/event-store/spec.md
  */
 
 import { z } from 'zod';
@@ -34,8 +34,14 @@ import {
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
+import {
+  battleRadiusSchema,
+  battleSeedSchema,
+  battleTurnLimitSchema,
+} from '@/types/gameplay/BattleLimits';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
+import { recordedHouseRulesSchema } from '@/types/gameplay/HouseRules';
 import { TerrainType } from '@/types/gameplay/TerrainTypeDefinitions';
 import { Era } from '@/types/temporal/Era';
 import {
@@ -252,6 +258,14 @@ export const gameConfigSchema = z
   .strict();
 
 // =============================================================================
+// Producer 3 extends the published strict config without widening its parser.
+export const recordedGameConfigSchema = gameConfigSchema.extend({
+  mapRadius: battleRadiusSchema,
+  turnLimit: battleTurnLimitSchema(0),
+  seed: battleSeedSchema,
+  houseRules: recordedHouseRulesSchema,
+});
+
 // Unit nested blocks
 // =============================================================================
 

@@ -1,3 +1,4 @@
+/** @spec openspec/specs/game-session-management/spec.md */
 import type { IGameEvent, IGameState } from '@/types/gameplay';
 
 /**
@@ -26,6 +27,63 @@ type FoldStamp = IFoldRevision | typeof NOT_FOLDED;
 const foldRevisions = new WeakMap<IGameState, FoldStamp>();
 
 /**
+ * An opaque marker for a prefix preserved verbatim by an append or suffix edit.
+ * A replacement array or a fresh fold alone carries no such proof, even if
+ * its final event has the same object identity.
+ * The marker holds no references to earlier versions of the log.
+ */
+export interface IEventPrefix {
+  readonly length: number;
+}
+
+const eventPrefixes = new WeakMap<readonly IGameEvent[], IEventPrefix>();
+
+export function trackEventPrefix(events: readonly IGameEvent[]): IEventPrefix {
+  const prefix = { length: events.length };
+  eventPrefixes.set(events, prefix);
+  return prefix;
+}
+
+export function readEventPrefix(
+  events: readonly IGameEvent[],
+): IEventPrefix | undefined {
+  return eventPrefixes.get(events);
+}
+
+/** Carry a proof only if every event it covers was copied unchanged. */
+function inheritEventPrefix(
+  source: readonly IGameEvent[],
+  result: readonly IGameEvent[],
+  unchangedLength: number,
+): void {
+  const prefix = eventPrefixes.get(source);
+  if (
+    prefix &&
+    prefix.length <= unchangedLength &&
+    prefix.length <= source.length &&
+    prefix.length <= result.length
+  ) {
+    eventPrefixes.set(result, prefix);
+  }
+}
+
+/** Copy the log and edit only its suffix, so no earlier stamp can be lost. */
+export function mapEventSuffix(
+  source: readonly IGameEvent[],
+  from: number,
+  update: (event: IGameEvent, index: number) => IGameEvent,
+): readonly IGameEvent[] {
+  if (!Number.isSafeInteger(from) || from < 0 || from > source.length)
+    throw new RangeError('Invalid event suffix boundary');
+  const result = source.slice();
+  for (let index = from; index < source.length; index++) {
+    result[index] = update(source[index], index);
+  }
+  inheritEventPrefix(source, result, from);
+  return result;
+}
+
+/**
  * Set by the Jest setup only (jest.setup.js). When set, folded states are
  * deep-frozen, and the events array they are stamped with is frozen, so an
  * in-place edit or push throws where it happens instead of riding along under
@@ -46,8 +104,11 @@ function deepFreeze(value: unknown): void {
 export function stampFoldRevision(
   state: IGameState,
   events: readonly IGameEvent[],
+  /** Supply only when the new log includes this exact, unmodified prefix. */
+  preserved?: readonly IGameEvent[],
 ): void {
   foldRevisions.set(state, { events, length: events.length });
+  if (preserved) inheritEventPrefix(preserved, events, preserved.length);
   if ((globalThis as Record<string, unknown>)[FREEZE_FLAG] === true) {
     deepFreeze(state);
     Object.freeze(events);

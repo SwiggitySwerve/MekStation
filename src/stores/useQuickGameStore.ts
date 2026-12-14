@@ -16,12 +16,15 @@ import {
   IQuickGameForce,
   QuickGameStep,
   createQuickGameInstance,
-  createQuickGameUnit,
-  calculateForceTotals,
   canStartGame,
   QUICK_GAME_STORAGE_KEY,
 } from '@/types/quickgame';
 
+import {
+  applyQuickGameUnitSkills,
+  computeQuickGameForceTotals,
+  createQuickGameUnitRecord,
+} from './quickGameBV';
 import {
   createScenarioActions,
   createBattleActions,
@@ -78,21 +81,30 @@ export const useQuickGameStore = create<QuickGameStore>()(
           return;
         }
 
-        const unit = createQuickGameUnit(request);
-        const units = [...game.playerForce.units, unit];
-        const totals = calculateForceTotals(units);
+        try {
+          const unit = createQuickGameUnitRecord(request);
+          const units = [...game.playerForce.units, unit];
+          const totals = computeQuickGameForceTotals(units);
 
-        const playerForce: IQuickGameForce = {
-          ...game.playerForce,
-          units,
-          totalBV: totals.totalBV,
-          totalTonnage: totals.totalTonnage,
-        };
+          const playerForce: IQuickGameForce = {
+            ...game.playerForce,
+            units,
+            totalBV: totals.totalBV,
+            totalTonnage: totals.totalTonnage,
+          };
 
-        set({
-          game: { ...game, playerForce },
-          isDirty: true,
-        });
+          set({
+            game: { ...game, playerForce },
+            isDirty: true,
+          });
+        } catch (error) {
+          set({
+            error:
+              error instanceof Error
+                ? error.message
+                : 'Invalid Battle Value for unit',
+          });
+        }
       },
 
       removeUnit: (instanceId: string) => {
@@ -105,7 +117,7 @@ export const useQuickGameStore = create<QuickGameStore>()(
         const units = game.playerForce.units.filter(
           (u) => u.instanceId !== instanceId,
         );
-        const totals = calculateForceTotals(units);
+        const totals = computeQuickGameForceTotals(units);
 
         const playerForce: IQuickGameForce = {
           ...game.playerForce,
@@ -131,21 +143,33 @@ export const useQuickGameStore = create<QuickGameStore>()(
           return;
         }
 
-        const units = game.playerForce.units.map((u) =>
-          u.instanceId === instanceId ? { ...u, gunnery, piloting } : u,
-        );
+        try {
+          const units = game.playerForce.units.map((u) =>
+            u.instanceId === instanceId
+              ? applyQuickGameUnitSkills(u, gunnery, piloting)
+              : u,
+          );
+          const totals = computeQuickGameForceTotals(units);
 
-        // Recalculate BV with new skills
-        // Note: In a full implementation, BV would be recalculated based on skills
-        const playerForce: IQuickGameForce = {
-          ...game.playerForce,
-          units,
-        };
+          const playerForce: IQuickGameForce = {
+            ...game.playerForce,
+            units,
+            totalBV: totals.totalBV,
+            totalTonnage: totals.totalTonnage,
+          };
 
-        set({
-          game: { ...game, playerForce },
-          isDirty: true,
-        });
+          set({
+            game: { ...game, playerForce },
+            isDirty: true,
+          });
+        } catch (error) {
+          set({
+            error:
+              error instanceof Error
+                ? error.message
+                : 'Invalid Battle Value for unit',
+          });
+        }
       },
 
       // =========================================================================
@@ -331,9 +355,12 @@ export const useQuickGameStore = create<QuickGameStore>()(
             structure: { ...unit.maxStructure },
           }));
 
+          const totals = computeQuickGameForceTotals(resetPlayerUnits);
           newGame.playerForce = {
             ...game.playerForce,
             units: resetPlayerUnits,
+            totalBV: totals.totalBV,
+            totalTonnage: totals.totalTonnage,
           };
           newGame.scenarioConfig = { ...game.scenarioConfig };
         }

@@ -9,29 +9,48 @@
  * Requirement: Construction Validation Rule Set
  */
 
-import { BattleArmorLocation } from '@/types/construction/UnitLocation';
-import { isClanTechLevel } from '@/types/formats/ArmorTechSide';
 import {
   BA_VALIDATION_RULES,
-  BA_WEIGHT_CLASS_LIMITS,
   IBattleArmorUnit,
 } from '@/types/unit/BattleArmorInterfaces';
-import {
-  type IBattleArmor,
-  BattleArmorWeightClass,
-} from '@/types/unit/PersonnelInterfaces';
 
 import { validateAntiMechEquipment } from './antiMech';
 import { camoBodySlots, validateArmor } from './armor';
 import { isArmLocation, isLegLocation } from './chassis';
 import { validateAllManipulatorCompatibility } from './manipulators';
-import { computeTrooperMass } from './mass';
+import { computeTrooperMass, validateTrooperMass } from './mass';
 import { validateMovement } from './movement';
+import {
+  getBattleArmorMountSlotCapacities,
+  validateBattleArmorSourceCriticals,
+  validateBattleArmorUnitCriticals,
+  type BattleArmorCriticalIssue,
+  type BattleArmorCriticalRuleCode,
+  type BattleArmorLocationCapacities,
+  type BattleArmorSourceCriticalResult,
+} from './sourceCritical';
+import {
+  battleArmorIntroductionErrors,
+  type BattleArmorIntroUnit,
+} from './sourceIntroduction';
 import { assertSquadHomogeneous, validateSquadSize } from './squad';
 import {
   validateAPWeaponSlot,
   validateAllHeavyWeaponClasses,
 } from './weaponGates';
+import { getBattleArmorMaxArmorPoints } from './weightClass';
+
+export {
+  battleArmorIntroductionErrors,
+  getBattleArmorMountSlotCapacities,
+  validateBattleArmorSourceCriticals,
+  validateBattleArmorUnitCriticals,
+  type BattleArmorCriticalIssue,
+  type BattleArmorCriticalRuleCode,
+  type BattleArmorIntroUnit,
+  type BattleArmorLocationCapacities,
+  type BattleArmorSourceCriticalResult,
+};
 
 // ============================================================================
 // Result types
@@ -273,12 +292,9 @@ export function validateBattleArmorConstruction(
     },
   });
 
-  const classLimits = BA_WEIGHT_CLASS_LIMITS[unit.weightClass];
-  if (massBreakdown.totalMass > classLimits.maxMassKg) {
-    errors.push(
-      `${BA_VALIDATION_RULES.VAL_BA_CLASS}: ${unit.weightClass} class trooper mass ${massBreakdown.totalMass} kg exceeds maximum ${classLimits.maxMassKg} kg`,
-    );
-  }
+  errors.push(
+    ...validateTrooperMass(massBreakdown.totalMass, unit.weightClass).errors,
+  );
 
   const issues: BAConstructionIssue[] = [
     ...toIssues(errors, 'error'),
@@ -302,45 +318,26 @@ export function registeredBARules(): readonly string[] {
   return Object.values(BA_VALIDATION_RULES);
 }
 
-/** Source verifier rules at MegaMek 48fcb2f64: BattleArmor:1592 and
- * TestEntity:1528-1554; TestBattleArmor:931-962. Editor policy above is separate.
- * Basic Clan armor's approximate 2868 introduction becomes 2863; verifier margin is 5.
- * Other equipment tech dates and critical-slot requirements need catalog metadata.
+/** Source verifier rules at MegaMek 48fcb2f64: BattleArmor:1592-1600 and
+ * TestBattleArmor:576-588 (via shared `BA_WEIGHT_CLASS_LIMITS` /
+ * `getBattleArmorMaxArmorPoints`); TestBattleArmor:1090-1092 and
+ * TestEntity:1471-1554,1612-1622 via `sourceIntroduction.ts`;
+ * TestBattleArmor:662-1030,1412-1441 via `sourceCritical.ts`.
+ * Editor policy above is separate. Callers with a parsed `IBlkDocument`
+ * should also wire `validateBattleArmorSourceCriticals` for full `<Turret>`
+ * slot capacity and Quad turret body-slot deduction checks.
  */
-export function validateBattleArmorSource(unit: IBattleArmor): string[] {
-  const caps: Record<BattleArmorWeightClass, number> = {
-    'PA(L)': 2,
-    Light: 6,
-    Medium: 10,
-    Heavy: 14,
-    Assault: 18,
-  };
+export function validateBattleArmorSource(
+  unit: BattleArmorIntroUnit,
+  validationYear?: number,
+): string[] {
   const errors: string[] = [];
-  const max = caps[unit.baWeightClass];
-  if (unit.armorPerTrooper > max)
+  const max = getBattleArmorMaxArmorPoints(unit.baWeightClass);
+  if (max !== undefined && unit.armorPerTrooper > max)
     errors.push(
       `Armor per trooper (${unit.armorPerTrooper}) exceeds maximum (${max}) for ${unit.baWeightClass}`,
     );
-  if (
-    unit.armorType === 28 &&
-    isClanTechLevel(unit.sourceArmorTech ?? -1) &&
-    unit.metadata.year + 5 < 2863
-  )
-    errors.push('BA Standard (Basic) armor has intro date of 2863');
-  for (const mount of unit.equipment) {
-    if (
-      /^(BABattleMechNIU|BattleMech Neural Interface Unit)$/i.test(
-        mount.equipmentId.split(':')[0],
-      ) &&
-      !/:(Body|LA|RA|TU)(:|$)/i.test(mount.equipmentId) &&
-      ![
-        BattleArmorLocation.BODY,
-        BattleArmorLocation.LEFT_ARM,
-        BattleArmorLocation.RIGHT_ARM,
-        BattleArmorLocation.TURRET,
-      ].includes(mount.location)
-    )
-      errors.push('Unallocated Equipment:\n- BattleMech Neural Interface Unit');
-  }
+  errors.push(...battleArmorIntroductionErrors(unit, validationYear));
+  errors.push(...validateBattleArmorUnitCriticals(unit).errors);
   return errors;
 }

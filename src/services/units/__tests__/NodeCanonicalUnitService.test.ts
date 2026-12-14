@@ -10,7 +10,7 @@
  * constructor argument is left undefined so it resolves against the actual
  * project root, where `public/data/units/battlemechs/` lives.
  *
- * @spec openspec/changes/add-encounter-swarm-harness/tasks.md § "Phase 2 — Node-Side Catalog Loader"
+ * @spec openspec/specs/unit-services/spec.md
  */
 
 import * as fs from 'fs';
@@ -346,8 +346,50 @@ describe('NodeCanonicalUnitService - BV report merge', () => {
     ).toBe(9999);
   });
 
-  it('enriches the clean catalog from the authoritative MegaMek cache', () => {
-    const service = new NodeCanonicalUnitService(PROJECT_ROOT);
+  it('computes live BV for starter BattleMechs without relying on scripts/data-migration/megamek-bv-cache.json', () => {
+    const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mek-bv-starter-'));
+    tempDir = baseDir;
+    const starterUnitRefs = [
+      'locust-lct-1v',
+      'hunchback-hbk-4g',
+      'marauder-mad-3r',
+      'atlas-as7-d',
+    ];
+    const shippedIndex = JSON.parse(
+      fs.readFileSync(
+        path.join(PROJECT_ROOT, 'public/data/units/battlemechs/index.json'),
+        'utf-8',
+      ),
+    ) as { units: Array<{ id: string; path: string }> };
+    const starterRows = starterUnitRefs.map((unitRef) => {
+      const row = shippedIndex.units.find((entry) => entry.id === unitRef);
+      if (!row) throw new Error(`Missing shipped starter row: ${unitRef}`);
+      const dst = path.join(baseDir, 'public/data/units/battlemechs', row.path);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.copyFileSync(
+        path.join(PROJECT_ROOT, 'public/data/units/battlemechs', row.path),
+        dst,
+      );
+      return row;
+    });
+    fs.writeFileSync(
+      path.join(baseDir, 'public/data/units/battlemechs/index.json'),
+      JSON.stringify({
+        version: 'starter-live-bv',
+        generatedAt: '2026-12-12T00:00:00.000Z',
+        totalUnits: starterRows.length,
+        units: starterRows,
+      }),
+    );
+
+    // Plant an intentionally stale cache to verify automatic cache reads are retired.
+    writeMegaMekBVCache(baseDir, {
+      entries: {
+        'atlas-as7-d': { megamekBV: 1111 },
+      },
+    });
+
+    const service = new NodeCanonicalUnitService(baseDir);
     const indexWithBV = service.getIndexSyncWithBV();
 
     expect(indexWithBV.find((entry) => entry.id === 'atlas-as7-d')?.bv).toBe(
@@ -357,12 +399,6 @@ describe('NodeCanonicalUnitService - BV report merge', () => {
       indexWithBV.find((entry) => entry.id === 'atlas-as7-d')?.tonnage,
     ).toBe(100);
 
-    const starterUnitRefs = [
-      'locust-lct-1v',
-      'hunchback-hbk-4g',
-      'marauder-mad-3r',
-      'atlas-as7-d',
-    ];
     const starterBV = starterUnitRefs.reduce(
       (total, unitRef) =>
         total + (indexWithBV.find((entry) => entry.id === unitRef)?.bv ?? 0),
@@ -372,7 +408,7 @@ describe('NodeCanonicalUnitService - BV report merge', () => {
     expect(starterBV).toBe(4733);
   });
 
-  it('keeps report and MegaMek parsing caches separate for the same path', () => {
+  it('retires automatic megamek-bv-cache.json reads and keeps explicit report caches isolated from live BV', () => {
     const fixture = makeTempCatalogWithBVReport();
     tempDir = fixture.baseDir;
     const cachePath = writeMegaMekBVCache(fixture.baseDir, {
@@ -381,36 +417,32 @@ describe('NodeCanonicalUnitService - BV report merge', () => {
       },
     });
 
-    const reportFirstService = new NodeCanonicalUnitService(fixture.baseDir);
-    const parsedAsReport = reportFirstService.getIndexSyncWithBV({
+    const service = new NodeCanonicalUnitService(fixture.baseDir);
+    // Automatic cache reads are retired: missing unit JSON yields undefined, not 1897 from cache.
+    const liveMissing = service.getIndexSyncWithBV();
+    expect(
+      liveMissing.find((entry) => entry.id === 'atlas-as7-d')?.bv,
+    ).toBeUndefined();
+
+    // Explicit report path still works and stays isolated from the live cache.
+    const fromReport = service.getIndexSyncWithBV({
+      bvReportPath: fixture.bvReportPath,
+    });
+    expect(fromReport.find((entry) => entry.id === 'atlas-as7-d')?.bv).toBe(
+      1897,
+    );
+    expect(fromReport).not.toBe(liveMissing);
+
+    // Passing the cache file as an explicit report fails schema match and yields undefined.
+    const parsedAsReport = service.getIndexSyncWithBV({
       bvReportPath: cachePath,
     });
-    const parsedAsMegaMekCache = reportFirstService.getIndexSyncWithBV();
-
     expect(
       parsedAsReport.find((entry) => entry.id === 'atlas-as7-d')?.bv,
     ).toBeUndefined();
-    expect(
-      parsedAsMegaMekCache.find((entry) => entry.id === 'atlas-as7-d')?.bv,
-    ).toBe(1897);
-    expect(parsedAsMegaMekCache).not.toBe(parsedAsReport);
-
-    const cacheFirstService = new NodeCanonicalUnitService(fixture.baseDir);
-    const cacheFirst = cacheFirstService.getIndexSyncWithBV();
-    const reportSecond = cacheFirstService.getIndexSyncWithBV({
-      bvReportPath: cachePath,
-    });
-
-    expect(cacheFirst.find((entry) => entry.id === 'atlas-as7-d')?.bv).toBe(
-      1897,
-    );
-    expect(
-      reportSecond.find((entry) => entry.id === 'atlas-as7-d')?.bv,
-    ).toBeUndefined();
-    expect(reportSecond).not.toBe(cacheFirst);
   });
 
-  it('recovers from a missing or malformed cache after clearCache()', () => {
+  it('recovers from missing unit JSON after clearCache() once the real definition appears', () => {
     const fixture = makeTempCatalogWithBVReport();
     tempDir = fixture.baseDir;
     const service = new NodeCanonicalUnitService(fixture.baseDir);
@@ -420,22 +452,151 @@ describe('NodeCanonicalUnitService - BV report merge', () => {
         ?.bv,
     ).toBeUndefined();
 
-    const cachePath = writeMegaMekBVCache(fixture.baseDir, {
-      entries: {
-        'atlas-as7-d': { megamekBV: 1897 },
-      },
-    });
+    fs.copyFileSync(
+      path.join(
+        PROJECT_ROOT,
+        'public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json',
+      ),
+      path.join(fixture.baseDir, 'public/data/units/battlemechs/atlas.json'),
+    );
     service.clearCache();
     expect(
       service.getIndexSyncWithBV().find((entry) => entry.id === 'atlas-as7-d')
         ?.bv,
     ).toBe(1897);
 
-    fs.writeFileSync(cachePath, '{invalid json');
+    fs.writeFileSync(
+      path.join(fixture.baseDir, 'public/data/units/battlemechs/atlas.json'),
+      '{invalid json',
+    );
     service.clearCache();
     expect(
       service.getIndexSyncWithBV().find((entry) => entry.id === 'atlas-as7-d')
         ?.bv,
     ).toBeUndefined();
+  });
+});
+
+describe('NodeCanonicalUnitService - getIndexEntrySync', () => {
+  let tempDir: string | null = null;
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    if (tempDir) {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+      tempDir = null;
+    }
+  });
+
+  it('resolves large-family tail hits and misses via entryIndex without scanning the raw array', () => {
+    const service = new NodeCanonicalUnitService(PROJECT_ROOT);
+    const rawIndex = service.getIndexSync({ family: 'battlemechs' });
+    const tail = rawIndex[rawIndex.length - 1];
+    const findSpy = jest.spyOn(rawIndex, 'find');
+
+    expect(
+      service.getIndexEntrySync(tail.id, {
+        family: 'battlemechs',
+        rawIndex,
+      }),
+    ).toBe(tail);
+    expect(
+      service.getIndexEntrySync('missing-entry-id-xyz', {
+        family: 'battlemechs',
+        rawIndex,
+      }),
+    ).toBeUndefined();
+    expect(findSpy).not.toHaveBeenCalled();
+  });
+
+  it('preserves duplicate first-win semantics, strict vs tolerant load errors, clearCache, and rawIndex stale-read guards', () => {
+    const baseDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mek-entry-idx-'));
+    tempDir = baseDir;
+    const mechDir = path.join(
+      baseDir,
+      'public',
+      'data',
+      'units',
+      'battlemechs',
+    );
+    fs.mkdirSync(mechDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(mechDir, 'index.json'),
+      JSON.stringify({
+        version: 'dup-v1',
+        generatedAt: '2026-12-14T00:00:00.000Z',
+        totalUnits: 2,
+        units: [
+          {
+            id: 'atlas-as7-d',
+            chassis: 'Atlas',
+            model: 'AS7-D',
+            tonnage: 92,
+            techBase: 'INNER_SPHERE',
+            year: 3025,
+            path: 'atlas.json',
+          },
+          {
+            id: 'atlas-as7-d',
+            chassis: 'Atlas',
+            model: 'AS7-D',
+            tonnage: 55,
+            techBase: 'INNER_SPHERE',
+            year: 3025,
+            path: 'atlas.json',
+          },
+        ],
+      }),
+    );
+
+    const service = new NodeCanonicalUnitService(baseDir);
+    const firstWin = service.getIndexEntrySync('atlas-as7-d');
+    expect(firstWin?.tonnage).toBe(92);
+
+    // Passing a different rawIndex array falls back to scanning that array instead of returning stale entryIndex state.
+    const replaced = [{ ...firstWin!, tonnage: 66 }];
+    expect(
+      service.getIndexEntrySync('atlas-as7-d', {
+        family: 'battlemechs',
+        rawIndex: replaced,
+      })?.tonnage,
+    ).toBe(66);
+    expect(
+      service.getIndexEntrySync('atlas-as7-d', {
+        family: 'battlemechs',
+        rawIndex: [],
+      }),
+    ).toBeUndefined();
+
+    // Updating disk + clearCache() loads the fresh entry.
+    fs.writeFileSync(
+      path.join(mechDir, 'index.json'),
+      JSON.stringify({
+        version: 'dup-v2',
+        generatedAt: '2026-12-14T00:00:00.000Z',
+        totalUnits: 1,
+        units: [
+          {
+            id: 'atlas-as7-d',
+            chassis: 'Atlas',
+            model: 'AS7-D',
+            tonnage: 100,
+            techBase: 'INNER_SPHERE',
+            year: 3025,
+            path: 'atlas.json',
+          },
+        ],
+      }),
+    );
+    service.clearCache();
+    expect(service.getIndexEntrySync('atlas-as7-d')?.tonnage).toBe(100);
+
+    // Corrupt index.json: tolerant returns undefined, strict throws.
+    fs.writeFileSync(path.join(mechDir, 'index.json'), '{corrupt json');
+    service.clearCache();
+    expect(service.getIndexEntrySync('atlas-as7-d')).toBeUndefined();
+    expect(() =>
+      service.getIndexEntrySync('atlas-as7-d', { strict: true }),
+    ).toThrow();
   });
 });

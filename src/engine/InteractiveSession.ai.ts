@@ -1,7 +1,8 @@
-import type { IWeapon } from '@/simulation/ai/types';
-import type { IWeaponAttack } from '@/types/gameplay/CombatInterfaces';
+import type { IAIUnitState, IWeapon } from '@/simulation/ai/types';
+import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
-import { BotPlayer } from '@/simulation/ai/BotPlayer';
+import { withAttackSight } from '@/simulation/ai/AIAttackSight';
+import { BotPlayer, type IAttackEvent } from '@/simulation/ai/BotPlayer';
 import { hasReachedEdge } from '@/simulation/ai/RetreatAI';
 import {
   GamePhase,
@@ -11,8 +12,6 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import {
-  Facing,
-  RangeBracket,
   type IHexGrid,
   type IMovementCapability,
 } from '@/types/gameplay/HexGridInterfaces';
@@ -21,46 +20,26 @@ import {
   createUnitRetreatedEvent,
 } from '@/utils/gameplay/gameEvents';
 import {
-  declareAttack,
-  declareMovement,
   declarePhysicalAttack,
   lockAttack,
-  lockMovement,
 } from '@/utils/gameplay/gameSession';
 import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
 import {
   canActInPhysicalAttack,
   lockPhysicalAttack,
 } from '@/utils/gameplay/gameSessionCore';
-import { appendInteractiveMovementTerrainEffects } from '@/utils/gameplay/gameSessionMovementTerrain';
-import {
-  buildMovementEventPath,
-  hexesEnteredAlongPath,
-  maxMovementCostForCapability,
-} from '@/utils/gameplay/movement/eventPath';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
-import { planMovement } from '@/utils/gameplay/movement/validation';
+import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import {
   getAllowedPhysicalAttackCount,
   physicalAttackDeclarationsForTurn,
 } from '@/utils/gameplay/physicalAttacks';
-import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
-import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
+import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
+import { executeAuthoritativeAIMovement } from './aiMovementResolution';
 import { toAIUnitState } from './GameEngine.helpers';
-
-function elevationDifferenceBetween(
-  grid: IHexGrid,
-  attacker: IUnitGameState,
-  target: IUnitGameState | undefined,
-): number {
-  if (!target) return 0;
-  const attackerHex = grid.hexes.get(
-    `${attacker.position.q},${attacker.position.r}`,
-  );
-  const targetHex = grid.hexes.get(`${target.position.q},${target.position.r}`);
-  return (targetHex?.elevation ?? 0) - (attackerHex?.elevation ?? 0);
-}
+import { canUnitAct, canUnitBeTargeted } from './GameEngine.phaseGuards';
+import { buildEnginePhysicalContext } from './InteractiveSession.physicalAttackContext';
 
 export interface IInteractiveSessionAIContext {
   readonly side: GameSide;
@@ -74,6 +53,7 @@ export interface IInteractiveSessionAIContext {
   readonly tonnageByUnit: Map<string, number>;
   readonly grid: IHexGrid;
   readonly botPlayer: BotPlayer;
+  readonly d6Roller?: D6Roller;
 }
 
 export function runInteractiveSessionAITurn(
@@ -143,7 +123,7 @@ function runInteractiveSessionMovementAI(
 
     const weapons = context.weaponsByUnit.get(unitId) ?? [];
     const gunnery = context.gunneryByUnit.get(unitId) ?? 4;
-    const cap = context.movementByUnit.get(unitId) ?? {
+    const rawCap = context.movementByUnit.get(unitId) ?? {
       walkMP: 4,
       runMP: 6,
       jumpMP: 0,
@@ -152,90 +132,72 @@ function runInteractiveSessionMovementAI(
     emitRetreatIfNeeded(context, unitId, weapons, gunnery);
     session = context.getSession();
     const refreshedUnit = session.currentState.units[unitId];
-    const aiUnit = toAIUnitState(refreshedUnit, weapons, gunnery);
+    const cap =
+      resolveRuntimeMovementCapability(refreshedUnit, rawCap) ?? rawCap;
     // V211-01: plan and validate against live occupancy (every unit's
     // current position, including moves already declared/locked this turn)
-    // so the bot can never end movement stacked on another unit. The
+    // so the bot respects stacking and pass-through rules. The
     // static context grid only carries terrain, never occupants.
     // @spec openspec/specs/movement-system/spec.md — committed validation
     //   occupancy/stacking gate (same grid the player commit path uses).
     const occupiedGrid = gridWithUnitOccupants(
       context.grid,
       session.currentState.units,
+      refreshedUnit,
+      context.movementByUnit,
     );
-    const moveEvt = context.botPlayer.playMovementPhase(
-      aiUnit,
-      occupiedGrid,
-      cap,
+    setSession(
+      executeAuthoritativeAIMovement({
+        session,
+        grid: occupiedGrid,
+        unitId,
+        unit: refreshedUnit,
+        capability: cap,
+        botPlayer: context.botPlayer,
+        weapons,
+        gunnery,
+        d6Roller: context.d6Roller,
+      }),
     );
-    if (moveEvt) {
-      const validation = planMovement(
-        occupiedGrid,
-        {
-          unitId,
-          coord: refreshedUnit.position,
-          facing: refreshedUnit.facing,
-          prone: refreshedUnit.prone ?? false,
-          isStuck: refreshedUnit.isStuck ?? false,
-          ...(refreshedUnit.canUnstickByJumping === true
-            ? { canUnstickByJumping: true }
-            : {}),
-        },
-        moveEvt.payload.to,
-        moveEvt.payload.facing as Facing,
-        moveEvt.payload.movementType,
-        cap,
-        refreshedUnit.heat,
-        undefined,
-        { pilotAbilities: refreshedUnit.abilities },
-      );
-      if (!validation.valid) {
-        setSession(lockMovement(session, unitId));
-        emitUnitRetreatedIfNeeded(context, unitId);
-        continue;
-      }
-
-      // Record the route validation charged for; jumps and turns in place
-      // have none and keep the event-path builder.
-      const eventPath =
-        validation.path ??
-        buildMovementEventPath({
-          grid: occupiedGrid,
-          from: refreshedUnit.position,
-          to: moveEvt.payload.to,
-          movementType: moveEvt.payload.movementType,
-          maxCost: Math.min(
-            validation.mpCost,
-            maxMovementCostForCapability(cap, moveEvt.payload.movementType),
-          ),
-          movementContext: { pilotAbilities: refreshedUnit.abilities },
-        });
-      setSession(
-        declareMovement(
-          session,
-          unitId,
-          refreshedUnit.position,
-          moveEvt.payload.to,
-          moveEvt.payload.facing as Facing,
-          moveEvt.payload.movementType,
-          validation.mpCost,
-          validation.heatGenerated,
-          eventPath,
-          { hexesMoved: hexesEnteredAlongPath(eventPath) },
-        ),
-      );
-      setSession(
-        appendInteractiveMovementTerrainEffects(session, {
-          grid: occupiedGrid,
-          unitId,
-          fromFacing: refreshedUnit.facing,
-          capability: cap,
-        }),
-      );
-    }
-    setSession(lockMovement(session, unitId));
     emitUnitRetreatedIfNeeded(context, unitId);
   }
+}
+
+type AttackChoiceContext = Pick<
+  IInteractiveSessionAIContext,
+  | 'side'
+  | 'getSession'
+  | 'weaponsByUnit'
+  | 'gunneryByUnit'
+  | 'botPlayer'
+  | 'grid'
+>;
+
+/** An AI proposal only. The caller still owns validation and commitment. */
+export function chooseInteractiveWeaponAttack(
+  context: AttackChoiceContext,
+  unit: IUnitGameState,
+): IAttackEvent | null {
+  const session = context.getSession();
+  const aiUnit = toAIUnitState(
+    unit,
+    context.weaponsByUnit.get(unit.id) ?? [],
+    context.gunneryByUnit.get(unit.id) ?? 4,
+  );
+  const enemies = buildEnemyAIUnits(context, context.side);
+  const shooter = withAttackSight(aiUnit, enemies, context.grid, {
+    currentState: session.currentState,
+    events: session.events,
+    rosterUnits: session.units,
+    environmentalConditions: session.config.environmentalConditions,
+    optionalRules: session.config.optionalRules,
+  });
+  return context.botPlayer.playAttackPhase(
+    shooter,
+    enemies,
+    undefined,
+    context.grid,
+  );
 }
 
 function runInteractiveSessionWeaponAI(
@@ -251,7 +213,7 @@ function runInteractiveSessionWeaponAI(
   for (const [unitId, unit, unitSide] of sortedEntries) {
     if (
       unitSide !== context.side ||
-      unit.destroyed ||
+      !canUnitAct(unit) ||
       isActivationComplete(unit)
     ) {
       continue;
@@ -263,35 +225,19 @@ function runInteractiveSessionWeaponAI(
     emitRetreatIfNeeded(context, unitId, weapons, gunnery);
     session = context.getSession();
     const refreshedUnit = session.currentState.units[unitId];
-    const aiUnit = toAIUnitState(refreshedUnit, weapons, gunnery);
-    const enemies = buildEnemyAIUnits(context, context.side);
-    const atkEvt = context.botPlayer.playAttackPhase(aiUnit, enemies);
+    if (!refreshedUnit || !canUnitAct(refreshedUnit)) {
+      continue;
+    }
+    const atkEvt = chooseInteractiveWeaponAttack(context, refreshedUnit);
     if (atkEvt) {
-      const weaponAttacks: IWeaponAttack[] = buildWeaponAttacks(
-        atkEvt.payload.weapons,
-        weapons,
-        unitId,
-        undefined,
-        {
-          calledShots: atkEvt.payload.calledShots,
-          teammateCalledShots: atkEvt.payload.teammateCalledShots,
-        },
-      );
       setSession(
-        declareAttack(
+        declareAuthoritativeAIAttack({
           session,
-          unitId,
-          atkEvt.payload.targetId,
-          weaponAttacks,
-          3,
-          RangeBracket.Short,
-          undefined,
-          undefined,
-          false,
-          [],
-          null,
-          atkEvt.payload.selectedAMSWeaponIds,
-        ),
+          attackerId: unitId,
+          attackEvent: atkEvt,
+          weaponsByUnit: context.weaponsByUnit,
+          grid: context.grid,
+        }),
       );
     }
     setSession(lockAttack(session, unitId));
@@ -349,24 +295,14 @@ function runInteractiveSessionPhysicalAI(
             : physEvt.payload.attackType === 'punch'
               ? 'kick'
               : 'punch',
-          {
-            attackerTonnage: context.tonnageByUnit.get(unitId) ?? 65,
-            pilotingSkill: context.pilotingByUnit.get(unitId) ?? 5,
-            hexesMoved: unit.hexesMovedThisTurn,
-            isUnderwater:
-              waterDepthAtPosition(context.grid, unit.position) > 0 ||
-              (targetUnit
-                ? waterDepthAtPosition(context.grid, targetUnit.position) > 0
-                : false),
-            pilotAbilities: unit.abilities,
-            unitQuirks: unit.unitQuirks,
-            elevationDifference: elevationDifferenceBetween(
-              context.grid,
-              unit,
-              targetUnit,
-            ),
-            targetMovementComplete: true,
-          },
+          buildEnginePhysicalContext({
+            unit,
+            grid: context.grid,
+            target: targetUnit,
+            weapons,
+            attackerTonnage: context.tonnageByUnit.get(unitId),
+            pilotingSkill: context.pilotingByUnit.get(unitId),
+          }),
         ),
       );
       declarationCount += 1;
@@ -438,10 +374,13 @@ function emitUnitRetreatedIfNeeded(
   );
 }
 
-function buildEnemyAIUnits(
-  context: IInteractiveSessionAIContext,
+export function buildEnemyAIUnits(
+  context: Pick<
+    AttackChoiceContext,
+    'getSession' | 'weaponsByUnit' | 'gunneryByUnit'
+  >,
   side: GameSide,
-) {
+): IAIUnitState[] {
   const session = context.getSession();
   const gameUnitSides = indexGameUnitSides(session);
   return Object.keys(session.currentState.units)
@@ -457,8 +396,7 @@ function buildEnemyAIUnits(
       const unitState = session.currentState.units[unit.unitId];
       const unitSide = unitState.side ?? gameUnitSides.get(unit.unitId);
       return (
-        !unit.destroyed &&
-        !unitState.hasEjected &&
+        canUnitBeTargeted(unitState) &&
         unitSide !== undefined &&
         unitSide !== side
       );

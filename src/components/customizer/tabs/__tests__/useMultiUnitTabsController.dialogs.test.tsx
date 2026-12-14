@@ -314,14 +314,14 @@ describe('useDialogHandlers library save', () => {
     },
   );
 
-  it('reports unsupported families and keeps the unsaved-close choice open', () => {
+  it('explains a read-only DropShip and keeps the close choice open without writing', () => {
     const getTabById = jest.fn(() => tab(UnitType.DROPSHIP));
     const { result } = renderHook(() =>
       useDialogHandlers(performCloseTab, renameTab, getTabById),
     );
 
     act(() => {
-      result.current.openCloseDialog(UNIT_ID, 'Vehicle');
+      result.current.openCloseDialog(UNIT_ID, 'DropShip');
     });
     act(() => {
       result.current.handleCloseDialogSave();
@@ -333,9 +333,11 @@ describe('useDialogHandlers library save', () => {
     });
     expect(result.current.saveDialog.isOpen).toBe(false);
     expect(performCloseTab).not.toHaveBeenCalled();
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(mockSave).not.toHaveBeenCalled();
     expect(showToastMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: expect.stringMatching(/not available.*browser draft/i),
+        message: expect.stringMatching(/not available.*DropShip.*read-only/i),
         variant: 'error',
       }),
     );

@@ -115,3 +115,26 @@ different, normalised set; the differences are recorded in the fold's PR and
 neither side was changed. `scripts/__tests__/test_armor_identity_owner.py` fails
 if the owner and the unit contract, the BLK armor codes or this map disagree, and
 `test_armor_accepted_names.py` pins the accepted spellings.
+
+# MTF RISC heat sink override kit
+
+`mtf_parser.parse_heat_sink_kit_line` owns MTF `heat sink kit:` decoding.
+Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
+`MtfFile.java:152` defines the single header prefix `"heat sink kit:"`,
+`MtfFile.java:737` trims each line, `MtfFile.java:1624,1645-1648` matches the
+prefix case-insensitively with last-line-wins assignment (`heatSinkKit = line`),
+and `MtfFile.java:277-282,313` compares `heatSinkKit.substring(HEAT_SINK_KIT.length())`
+for exact case-sensitive equality (no post-colon trim) against
+`Mek.RISC_HEAT_SINK_OVERRIDE_KIT` (`"RISC Heat Sink Override Kit"`,
+`Mek.java:233`). `Mek.java:347,5326-5330,6619-6625` defaults the flag to `false`
+and writes `heat sink kit:RISC Heat Sink Override Kit` only when true; pinned
+MegaMekLab `62bf19360382049e2e6a1e8f24e859e27bdc5878`, `UnitUtil.java:2001-2002`,
+delegates MTF saving to `Mek.getMtf()`. No other header alias or legal value
+exists in any pinned loader.
+
+The converter emits top-level `riscHeatSinkOverrideKit: true` only when the
+final matching `heat sink kit:` line equals `"RISC Heat Sink Override Kit"`, and
+omits the key otherwise (never `false`). No canonical unit IDs or names are
+hardcoded. In pinned `mm-data` `50f7efef0c9f775b0258f8283525ed4f906e1985`,
+exactly four MTF sources carry this header (`BattleAxe BKX-RISC`,
+`Emperor EMP-6X`, `Mad Cat Mk IV PR RISC`, `Malice MAL-Y-SH-RISC`).

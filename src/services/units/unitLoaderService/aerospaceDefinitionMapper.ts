@@ -10,41 +10,57 @@
 
 import { aerospaceStructuralIntegrity } from '@/services/conversion/BlkParserService.helpers';
 import {
-  DEFAULT_CAPITAL_TRANSPORT_BAY_RULES,
-  parseCapitalTransporterString,
-  type ITransportBayTypeRule,
-} from '@/services/units/handlers/transportBayParsing';
-import {
   AerospaceState,
   IAerospaceArmorAllocation,
+  aerospaceEngineRatingForDesign,
+  aerospaceEngineTypeForEngine,
   aerospaceHeatSinkPool,
   createDefaultAerospaceState,
   createEmptyAerospaceArmorAllocation,
 } from '@/stores/aerospaceState';
-import { getArmorDefinition } from '@/types/construction/ArmorType';
+import {
+  distinctBarMaterial,
+  resolveBarMaterialRating,
+} from '@/types/construction/SupportArmorCodes';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import {
   AerospaceCockpitType,
-  AerospaceEngineType,
   IAerospaceMountedEquipment,
 } from '@/types/unit/AerospaceInterfaces';
 import { aerospaceEditorSchema } from '@/types/unit/AerospaceSerialization';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { BayType, ITransportBay } from '@/types/unit/CapitalShipInterfaces';
-import { smallCraftArmorWeight } from '@/utils/construction/aerospace/armor';
+import { usesSmallCraftStandardArmor } from '@/utils/construction/aerospace/aerospaceArmorIdentity';
+import {
+  computeInstalledAerospaceArmorTonnage,
+  resolveAerospaceReopenPaidArmorTonnage,
+} from '@/utils/construction/aerospace/aerospacePaidArmorIdentity';
 import { makeSmallCraftCrew } from '@/utils/construction/aerospace/crewCalculations';
+import { mapAerospaceTransporterBays } from '@/utils/construction/aerospace/editorMassMappings';
+import { reconcileFwsEditorFuel } from '@/utils/construction/aerospace/fixedWingSupportEditorFuel';
+import {
+  INVALID_FWS_FUEL_POINTS,
+  isFwsFuelPointCount,
+} from '@/utils/construction/aerospace/fixedWingSupportInputs';
 import { FUEL_POINTS_PER_TON } from '@/utils/construction/aerospace/fuelCalculations';
+import { getFwsArmorEditorFigures } from '@/utils/construction/aerospace/fwsEditorArmor';
 import { calculateMaxThrust } from '@/utils/construction/aerospace/thrustCalculations';
 import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
 import type { UnitDefinitionForFamily } from './definitionTypes';
 
 import {
-  mapArmorType,
+  isFwsSideDependentArmorTag,
+  mapAerospaceArmorType,
+  mapAerospaceSourceFacts,
+  mapFwsArmorType,
+  resolveAerospaceEngineTechBase,
+} from './aerospaceDefinitionMapper.helpers';
+import {
   mapEngineType,
-  mapRulesLevel,
+  mapUnitPublication,
   mapTechBase,
   mapUnitTechBaseIdentity,
+  resolveDefinitionComponentTechBase,
 } from './componentMappers';
 import { UnsupportedUnitConfigurationError } from './movementConfiguration';
 
@@ -84,29 +100,6 @@ export function aerospaceContractArc(
 
 /** The converter keeps BLK's "(R) " rear-mount prefix in name and id. */
 const REAR_PREFIX = '(R) ';
-
-/** Small craft carry infantry and battle armor bays the capital rules miss. */
-const SMALL_CRAFT_BAY_RULES: readonly ITransportBayTypeRule[] = [
-  { tokens: ['battlearmor'], type: BayType.BATTLE_ARMOR },
-  { tokens: ['infantry', 'troopspace'], type: BayType.INFANTRY },
-  ...DEFAULT_CAPITAL_TRANSPORT_BAY_RULES,
-];
-
-/**
- * Contract engine type to the construction engine type. LIGHT, XXL and
- * FISSION have no construction equivalent; they use the fusion fuel rate,
- * and engineType keeps the exact type.
- */
-const AEROSPACE_ENGINE_BY_CONTRACT: Readonly<
-  Record<string, AerospaceEngineType>
-> = {
-  FUSION: AerospaceEngineType.FUSION,
-  XL: AerospaceEngineType.XL,
-  CLAN_XL: AerospaceEngineType.XL,
-  COMPACT: AerospaceEngineType.COMPACT_FUSION,
-  ICE: AerospaceEngineType.ICE,
-  FUEL_CELL: AerospaceEngineType.FUEL_CELL,
-};
 
 const COCKPIT_BY_CONTRACT: Readonly<Record<string, AerospaceCockpitType>> = {
   STANDARD: AerospaceCockpitType.STANDARD,
@@ -187,17 +180,6 @@ function mapEquipment(
   });
 }
 
-/** Transport bays; quarters lines are crew and passengers, not bays. */
-function mapBays(transporters: readonly string[] = []): ITransportBay[] {
-  return transporters
-    .filter((line) => !line.split(':')[0].toLowerCase().includes('quarters'))
-    .flatMap(
-      (line, index) =>
-        parseCapitalTransporterString(line, index + 1, SMALL_CRAFT_BAY_RULES) ??
-        [],
-    );
-}
-
 /** Definition subtype; older definitions only carry the unit type. */
 function definitionSubType(definition: AerospaceDefinition): string {
   if (typeof definition.subType === 'string') return definition.subType;
@@ -210,16 +192,26 @@ export function mapAerospaceDefinitionToState(
   definition: AerospaceDefinition,
   session: { readonly id?: string; readonly createdAt?: number } = {},
 ): AerospaceState {
+  const subType = definitionSubType(definition);
+  const extension = definition.aerospaceEditor;
+  // A native support subtype wins over a missing or stale legacy editor flag.
   const editor =
-    definition.aerospaceEditor === undefined
+    extension === undefined
       ? undefined
-      : aerospaceEditorSchema.parse(definition.aerospaceEditor);
+      : aerospaceEditorSchema.parse(
+          subType === 'FixedWingSupport' &&
+            extension &&
+            typeof extension === 'object' &&
+            !Array.isArray(extension)
+            ? { ...extension, isFixedWingSupport: true }
+            : extension,
+        );
   const {
     mounts: _mounts,
     weightClass: _ignoredWeightClass,
+    engineRating: _ignoredEngineRating,
     ...editorState
   } = editor ?? {};
-  const subType = definitionSubType(definition);
   if (!SUPPORTED_SUBTYPES.has(subType)) {
     throw new UnsupportedUnitConfigurationError(
       `The aerospace editor cannot load ${subType} definitions`,
@@ -228,10 +220,13 @@ export function mapAerospaceDefinitionToState(
   const isSmallCraft = subType === 'SmallCraft';
   const isConventional = subType !== 'AerospaceFighter' && !isSmallCraft;
   const isFixedWingSupport = subType === 'FixedWingSupport';
+  const effectiveFws =
+    isFixedWingSupport || editor?.isFixedWingSupport === true;
   const chassis = definition.chassis ?? '';
   const model = definition.model ?? '';
   const tonnage = definition.tonnage ?? 0;
   const techBase = mapTechBase(definition.techBase ?? 'INNER_SPHERE');
+  const techBaseIdentity = mapUnitTechBaseIdentity('aerospace', definition);
   const base = createDefaultAerospaceState({
     id: session.id,
     name: `${chassis} ${model}`.trim(),
@@ -247,28 +242,61 @@ export function mapAerospaceDefinitionToState(
   const engineTypeName = isSmallCraft
     ? undefined
     : (definition.engine?.type ?? 'FUSION');
+  const engineType = engineTypeName
+    ? mapEngineType(
+        engineTypeName,
+        resolveAerospaceEngineTechBase(
+          definition,
+          techBase,
+          techBaseIdentity.chassisTechBase,
+        ),
+      )
+    : base.engineType;
   const aerospaceEngineType = engineTypeName
-    ? (AEROSPACE_ENGINE_BY_CONTRACT[engineTypeName] ??
-      AerospaceEngineType.FUSION)
+    ? aerospaceEngineTypeForEngine(engineType)
     : base.aerospaceEngineType;
   const safeThrust = Number(definition.movement?.safeThrust ?? 0);
+  if (effectiveFws && !isFwsFuelPointCount(definition.fuel)) {
+    throw new UnsupportedUnitConfigurationError(INVALID_FWS_FUEL_POINTS);
+  }
   const fuelPoints = definition.fuel ?? 0;
   const heatSinks = definition.heatSinks?.count ?? 0;
   const doubleHeatSinks = definition.heatSinks?.type.startsWith('DOUBLE');
-  const armorType = mapArmorType(
-    definition.armor?.type ?? 'STANDARD',
-    techBase,
+  const statedArmorTech = resolveDefinitionComponentTechBase(
+    definition,
+    'armor',
   );
+  if (
+    effectiveFws &&
+    statedArmorTech === undefined &&
+    editor === undefined &&
+    techBaseIdentity.chassisTechBase === undefined &&
+    isFwsSideDependentArmorTag(definition.armor?.type)
+  ) {
+    throw new UnsupportedUnitConfigurationError(
+      `The aerospace editor cannot open this Mixed Tech Fixed-Wing Support unit: its ${definition.armor!.type.toLowerCase().replace(/_/g, ' ')} armor technology is unknown (Inner Sphere or Clan).`,
+    );
+  }
+  // Stated component armor tech wins; saved editor records carry side-explicit
+  // tags (FERRO_FIBROUS = IS, FERRO_FIBROUS_CLAN = Clan).
+  const armorTechBase =
+    statedArmorTech ??
+    (editor ? techBase : (techBaseIdentity.chassisTechBase ?? techBase));
+  const armorType = effectiveFws
+    ? mapFwsArmorType(definition.armor?.type, armorTechBase)
+    : mapAerospaceArmorType(definition.armor?.type, armorTechBase);
   const armorAllocation = mapArmorAllocation(
     definition.armor?.byArc,
     isSmallCraft,
   );
   const armorPoints = Object.values(armorAllocation).reduce((a, b) => a + b, 0);
-  const pointsPerTon = getArmorDefinition(armorType)?.pointsPerTon ?? 16;
   const motionType =
     definition.motionType === 'SPHEROID'
       ? AerospaceMotionType.SPHEROID
       : AerospaceMotionType.AERODYNE;
+  const cockpitType =
+    COCKPIT_BY_CONTRACT[definition.cockpit ?? 'STANDARD'] ??
+    AerospaceCockpitType.STANDARD;
   const structuralIntegrity = aerospaceStructuralIntegrity({
     aerospaceSubType: base.aerospaceSubType,
     isFixedWingSupport,
@@ -276,71 +304,102 @@ export function mapAerospaceDefinitionToState(
     safeThrust,
     structuralIntegrity: Number(definition.structuralIntegrity ?? 0),
   });
+  const sourceFacts = mapAerospaceSourceFacts(definition, {
+    isFixedWingSupport: effectiveFws,
+    isConventional,
+    isSmallCraft,
+    hasEditor: editor !== undefined,
+  });
+  const barRating = definition.armor?.barRating;
+  const isFwsBarArmor = effectiveFws && definition.armor?.type === 'BAR';
+  const fwsBarMaterial =
+    isFwsBarArmor && definition.armor !== undefined
+      ? resolveBarMaterialRating(definition.armor)
+      : undefined;
   const smallCraftArmorType = isSmallCraft ? definition.armor?.type : undefined;
-  const armorTonnage = isSmallCraft
-    ? smallCraftArmorWeight(
-        {
-          tonnage,
-          techBase,
-          armorType,
-          smallCraftArmorType,
-          motionType,
-          structuralIntegrity,
-        },
-        armorPoints,
-      )
-    : Math.ceil((armorPoints / pointsPerTon) * 2) / 2;
+  const smallCraftArmorTechBase =
+    usesSmallCraftStandardArmor(smallCraftArmorType) &&
+    definition.componentTechBases?.armor !== undefined
+      ? statedArmorTech
+      : undefined;
+  const installedArmorTonnage = computeInstalledAerospaceArmorTonnage({
+    aerospaceSubType: base.aerospaceSubType,
+    isFixedWingSupport: effectiveFws,
+    tonnage,
+    techBase,
+    chassisTechBase: techBaseIdentity.chassisTechBase,
+    motionType,
+    structuralIntegrity,
+    armorType,
+    smallCraftArmorType,
+    smallCraftArmorTechBase,
+    armorTypeByArc: definition.armor?.typeByArc,
+    armorPoints,
+  });
+  const armorTonnage =
+    resolveAerospaceReopenPaidArmorTonnage(definition.armor, {
+      isSmallCraft,
+      isFixedWingSupport: effectiveFws,
+      armorType,
+      armorTypeByArc: definition.armor?.typeByArc,
+      barRating,
+      barMaterialRating: definition.armor?.barMaterialRating,
+    }) ?? installedArmorTonnage;
   const createdAt = session.createdAt ?? base.createdAt;
 
-  const resolvedIsFixedWingSupport = editor
-    ? editor.isFixedWingSupport
-    : isFixedWingSupport;
   const weightClass = getAerospaceWeightClass(tonnage, {
     unitType: base.unitType,
     subType: base.aerospaceSubType,
-    isFixedWingSupport: resolvedIsFixedWingSupport,
+    isFixedWingSupport: effectiveFws,
   });
 
-  return {
+  const state: AerospaceState = {
     ...base,
     chassis,
     model,
     mulId: String(definition.mulId ?? -1),
-    year: definition.year ?? base.year,
-    rulesLevel: mapRulesLevel(definition.rulesLevel ?? 'STANDARD'),
+    ...mapUnitPublication(definition, base.year),
     isFixedWingSupport,
-    ...(isFixedWingSupport
-      ? {
-          structuralTechRating: definition.structuralTechRating,
-          engineTechRating: definition.engineTechRating,
-        }
-      : {}),
+    ...sourceFacts,
     motionType,
     isOmni: definition.isOmni ?? false,
-    engineType: engineTypeName
-      ? mapEngineType(engineTypeName, techBase)
-      : base.engineType,
+    engineType,
     aerospaceEngineType,
-    engineRating: definition.engine?.rating ?? tonnage * safeThrust,
+    // Derive from current design inputs (TestAero.java:369-388; Engine.java:601-604)
+    // so pre-Phase-2 editor snapshots heal stale engine ratings on reopen.
+    engineRating:
+      (editor === undefined ? definition.engine?.rating : undefined) ??
+      aerospaceEngineRatingForDesign({
+        aerospaceSubType: base.aerospaceSubType,
+        isFixedWingSupport: effectiveFws,
+        tonnage,
+        safeThrust,
+        cockpitType,
+      }),
     safeThrust,
     maxThrust: Number(
       definition.movement?.maxThrust ?? calculateMaxThrust(safeThrust),
     ),
-    fuelTons: fuelPoints / FUEL_POINTS_PER_TON[aerospaceEngineType],
+    fuelTons: effectiveFws
+      ? undefined
+      : fuelPoints / FUEL_POINTS_PER_TON[aerospaceEngineType],
     fuelPoints,
     structuralIntegrity,
-    cockpitType:
-      COCKPIT_BY_CONTRACT[definition.cockpit ?? 'STANDARD'] ??
-      AerospaceCockpitType.STANDARD,
+    cockpitType,
     heatSinks,
     heatSinkPool: aerospaceHeatSinkPool(heatSinks, doubleHeatSinks ?? false),
     doubleHeatSinks: doubleHeatSinks ?? false,
     armorType,
     ...(isSmallCraft ? { smallCraftArmorType } : {}),
+    ...(smallCraftArmorTechBase === undefined
+      ? {}
+      : { smallCraftArmorTechBase }),
     armorTypeByArc: definition.armor?.typeByArc
       ? { ...definition.armor.typeByArc }
       : undefined,
-    barRating: definition.armor?.barRating,
+    ...(effectiveFws ? { usesBarArmor: isFwsBarArmor } : {}),
+    barRating,
+    ...distinctBarMaterial(fwsBarMaterial, barRating),
     armorTonnage,
     armorAllocation,
     hasBombBay: definition.hasBombBay === true,
@@ -352,10 +411,12 @@ export function mapAerospaceDefinitionToState(
           Number(definition.marines ?? 0),
         )
       : null,
-    bays: mapBays(definition.transporters),
+    bays: mapAerospaceTransporterBays(sourceFacts.transporters),
     ...(editor
       ? {
           ...editorState,
+          // Preserve omission on a new fighter. Native support subtypes were
+          // normalized before validating the saved extension above.
           isFixedWingSupport: editor.isFixedWingSupport,
           bays: editor.bays?.map((bay) => ({
             ...bay,
@@ -365,9 +426,20 @@ export function mapAerospaceDefinitionToState(
       : {}),
     weightClass,
     equipment: mapEquipment(definition, isSmallCraft, editor),
-    ...mapUnitTechBaseIdentity('aerospace', definition),
+    ...techBaseIdentity,
     isModified: false,
     createdAt,
     lastModifiedAt: createdAt,
+  };
+  if (!effectiveFws) return state;
+  // Installed armor is the opening budget only when no authored budget exists.
+  // Missing BAR tech leaves it unpriced until the editor has the actual rating.
+  return {
+    ...state,
+    armorTonnage:
+      editor?.armorTonnage ??
+      getFwsArmorEditorFigures(state).installedTonnage ??
+      0,
+    ...reconcileFwsEditorFuel(state),
   };
 }

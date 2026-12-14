@@ -15,8 +15,7 @@ import {
   loadEquipmentCatalog,
   isAmmunitionEquipmentId,
   loadNameMappings,
-  getLowerMappingsCache,
-  setLowerMappingsCache,
+  getOrBuildLowerMappings,
 } from './catalogLoader';
 import {
   ABBREVIATION_MAP,
@@ -29,7 +28,7 @@ import {
 } from './normalizationPatterns';
 import { nativeIdentityId } from './sourceLookupAliases';
 
-type EquipmentCatalogLookup = ReadonlyMap<string, unknown>;
+type EquipmentCatalogLookup = Pick<ReadonlyMap<string, unknown>, 'has'>;
 /** MtfFile.java:1210-1211; BLKFile.java:248-249 (48fcb2f64). */
 export function normalizeNativeEquipmentName(
   equipmentName: string,
@@ -102,14 +101,40 @@ function firstPatternCatalogMatch(
   value: string,
   patterns = NORMALIZATION_PATTERNS,
 ): string | undefined {
+  return firstCatalogMatch(catalog, patternCandidates(value, patterns));
+}
+
+// Cache only string rewrites for the two fixed rule tables. Long, untrusted
+// tokens do not enter the cache. Always look up the current catalog afterward.
+const MAX_PATTERN_TOKENS = 2048;
+const MAX_PATTERN_TOKEN_LENGTH = 128;
+const equipmentRewrites = new Map<string, readonly string[]>();
+const ammoRewrites = new Map<string, readonly string[]>();
+
+export function patternCandidates(
+  value: string,
+  patterns: ReadonlyArray<readonly [RegExp, string]>,
+): readonly string[] {
+  const cache =
+    patterns === NORMALIZATION_PATTERNS
+      ? equipmentRewrites
+      : patterns === AMMUNITION_NORMALIZATION_PATTERNS
+        ? ammoRewrites
+        : undefined;
+  const previous = cache?.get(value);
+  if (previous) return previous;
+  const candidates: string[] = [];
   for (const [pattern, replacement] of patterns) {
-    if (!value.match(pattern)) continue;
+    if (!pattern.test(value)) continue;
     const result = value.replace(pattern, replacement);
-    const clanId = clanPrefixCatalogMatch(catalog, value, [result]);
-    if (clanId) return clanId;
-    if (catalog.has(result)) return result;
+    if (value.startsWith('cl')) candidates.push('clan-' + result);
+    candidates.push(result);
   }
-  return undefined;
+  if (cache && value.length <= MAX_PATTERN_TOKEN_LENGTH) {
+    if (cache.size >= MAX_PATTERN_TOKENS) cache.clear();
+    cache.set(value, candidates);
+  }
+  return candidates;
 }
 
 function clanPrefixCatalogMatch(
@@ -124,11 +149,16 @@ function clanPrefixCatalogMatch(
   );
 }
 
-function getLegacyCatalog(fullCatalog: EquipmentCatalogLookup) {
-  const catalog =
-    legacyCatalogs.get(fullCatalog) ??
-    new Map([...fullCatalog].filter(([id]) => isLegacyEquipmentId(id)));
-  legacyCatalogs.set(fullCatalog, catalog);
+function getLegacyCatalog(
+  fullCatalog: EquipmentCatalogLookup,
+): EquipmentCatalogLookup {
+  let catalog = legacyCatalogs.get(fullCatalog);
+  if (!catalog) {
+    // Cache only the filter. A caller may change a catalog, including by
+    // replacing one id with another without ever changing the final size.
+    catalog = { has: (id) => isLegacyEquipmentId(id) && fullCatalog.has(id) };
+    legacyCatalogs.set(fullCatalog, catalog);
+  }
   return catalog;
 }
 
@@ -316,16 +346,4 @@ export function normalizeEquipmentId(
   return generated ?? (isLegacyEquipmentId(fallback) ? fallback : rawLower);
 }
 
-export function getOrBuildLowerMappings(
-  nameMappings: Record<string, string>,
-): Map<string, string> {
-  let cache = getLowerMappingsCache();
-  if (cache) return cache;
-
-  cache = new Map();
-  for (const [key, value] of Object.entries(nameMappings)) {
-    cache.set(key.toLowerCase(), value);
-  }
-  setLowerMappingsCache(cache);
-  return cache;
-}
+export { getOrBuildLowerMappings };

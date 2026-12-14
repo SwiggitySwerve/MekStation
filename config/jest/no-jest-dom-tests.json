@@ -2651,7 +2651,6 @@
   "src/utils/gameplay/protomech/__tests__/aiBehavior.test.ts",
   "src/utils/gameplay/protomech/__tests__/criticalHits.test.ts",
   "src/utils/gameplay/protomech/__tests__/damage.test.ts",
-  "src/utils/gameplay/protomech/__tests__/dispatch.test.ts",
   "src/utils/gameplay/protomech/__tests__/glider.test.ts",
   "src/utils/gameplay/protomech/__tests__/heat.test.ts",
   "src/utils/gameplay/protomech/__tests__/hitLocation.test.ts",

@@ -3,6 +3,7 @@ import type {
   IAttackDeclaredPayload,
   IGameUnit,
   IGameSession,
+  IHexGrid,
   IToHitModifier,
   IToHitModifierDetail,
   IUnitGameState,
@@ -13,6 +14,7 @@ import type {
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { IIndirectFireResolution } from '@/types/gameplay/IndirectFireInterfaces';
 
+import type { ILiveWeaponCandidate } from './attackLegality';
 import type { ILOSInterveningTerrainEffect } from './lineOfSight';
 
 export type IndirectFireResolutionInput =
@@ -25,10 +27,13 @@ export interface IDeclareAttackContext {
   readonly attackerId: string;
   readonly targetId: string;
   readonly weapons: readonly IWeaponAttack[];
+  /** Full stable inventory for name-only legacy damage. Never the selected volley. */
+  readonly attackerRoster?: readonly ILiveWeaponCandidate[];
   readonly range: number;
   readonly rangeBracket: RangeBracket;
   readonly indirectFireResolutionInput: IndirectFireResolutionInput;
   readonly targetHex?: IHexCoordinate;
+  readonly grid?: IHexGrid;
   readonly targetPartialCover: boolean;
   readonly interveningTerrainEffects: readonly ILOSInterveningTerrainEffect[];
   readonly targetTerrainModifier: IToHitModifierDetail | null;
@@ -66,4 +71,6 @@ export type DeclareAttack = (
   targetTerrainModifier?: IToHitModifierDetail | null,
   selectedAMSWeaponIds?: IAttackDeclaredPayload['selectedAMSWeaponIds'],
   selectedAMSWeaponMounts?: IAttackDeclaredPayload['selectedAMSWeaponMounts'],
+  attackerRoster?: readonly ILiveWeaponCandidate[],
+  grid?: IHexGrid,
 ) => IGameSession;

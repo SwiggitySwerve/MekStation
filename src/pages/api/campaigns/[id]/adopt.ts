@@ -22,8 +22,8 @@
  * campaign wearing the same id, and neither is something an import may
  * silently replace.
  *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D8, D10)
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-persistence/spec.md
+ * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md (D8, D10)
+ * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -37,6 +37,7 @@ import {
 import { isCampaignJournalAuthorityEnabled } from '@/lib/campaign/sync/campaignJournalAuthorityEnabled';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { refuseCampaignLifecycle } from '@/pages-modules/api/campaignLifecycleGate';
+import { SOLO_WORKSPACE_REFUSAL } from '@/pages-modules/api/legacySoloWorkspaceGuard';
 import {
   initializeApiDatabase as initCampaignDb,
   rejectMissingQueryString as readCampaignId,
@@ -48,8 +49,13 @@ import {
 } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import {
   readCampaign,
-  saveCampaign,
+  adoptLegacyCampaignRecord,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
+import {
+  CampaignAssignmentError,
+  validateAssignmentClaims,
+} from '@/services/campaignPersistence/captureAssignedConstructions';
+import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 type AdoptErrorResponse =
@@ -116,6 +122,13 @@ export default async function handler(
   }
 
   try {
+    // An enrolled workspace is never adopted, and the 409 below must not
+    // hand its stored record to a legacy caller.
+    const db = getSQLiteService().getDatabase();
+    if (findSoloWorkspace(db, id)) {
+      res.status(403).json({ error: SOLO_WORKSPACE_REFUSAL });
+      return;
+    }
     const existing = readCampaign(id);
     // Before the 409 below, which returns the stored record as `current`: a
     // reader that cannot process its contracts must not receive it (S1b).
@@ -154,6 +167,8 @@ export default async function handler(
       return;
     }
 
+    // Validate before the journal import can publish a marker.
+    validateAssignmentClaims(body.envelope);
     // Import BEFORE creating the record, so a failed import leaves the id
     // untouched and a retry starts clean. The reverse order would leave a
     // created-but-unimported record that the 409 above then refuses to
@@ -180,6 +195,11 @@ export default async function handler(
         write: writeCampaignMigrationMarker,
       },
     });
+    // An enrollment can win the race while the import is awaited.
+    if (findSoloWorkspace(db, id)) {
+      res.status(403).json({ error: SOLO_WORKSPACE_REFUSAL });
+      return;
+    }
     if (adoption.kind === 'invalid-campaign-projection') {
       res
         .status(500)
@@ -187,7 +207,7 @@ export default async function handler(
       return;
     }
 
-    const saved = saveCampaign(body.envelope, 0);
+    const saved = adoptLegacyCampaignRecord(body.envelope);
     if (saved.kind !== 'ok') {
       // The not-found read above means a create; anything else here is a
       // race with a concurrent writer, reported rather than retried.
@@ -197,6 +217,10 @@ export default async function handler(
 
     res.status(201).json(saved.record);
   } catch (error) {
+    if (error instanceof CampaignAssignmentError) {
+      res.status(422).json({ error: error.message });
+      return;
+    }
     sendCampaignError(res, error, 'failed to adopt campaign');
   }
 }

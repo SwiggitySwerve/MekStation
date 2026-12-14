@@ -38,6 +38,7 @@ import {
   matchPartsAgainstSalvage,
   type ISalvagePool,
 } from '../repair/repairQueueBuilder';
+import { subtractOutstandingRepairWork } from '../repair/repairQueueBuilder.reconcile';
 
 // =============================================================================
 // Campaign Extension (Wave 2 / 3a / 3b shared)
@@ -89,6 +90,8 @@ function existingTicketIds(
 /**
  * Process one outcome × unit combination. Returns 0 or more new tickets.
  * Skips tickets whose IDs already exist in the queue (idempotent).
+ * With `committedWork`, active tickets in it are treated as already
+ * restoring their share of the deficit, so only uncommitted work is built.
  */
 function processOutcomeUnit(
   campaign: ICampaignWithBattleState,
@@ -96,6 +99,7 @@ function processOutcomeUnit(
   unitId: string,
   alreadyQueued: ReadonlySet<string>,
   createdAt: string,
+  committedWork: readonly IRepairTicket[] | null,
 ): readonly IRepairTicket[] {
   const state = campaign.unitCombatStates?.[unitId];
   const maxState = campaign.unitMaxStates?.[unitId];
@@ -104,7 +108,9 @@ function processOutcomeUnit(
   if (!state || !maxState) return [];
 
   const tickets = buildTicketsFromUnitState({
-    state,
+    state: committedWork
+      ? subtractOutstandingRepairWork(state, maxState, committedWork)
+      : state,
     maxState,
     matchId: outcome.matchId,
     createdAt,
@@ -141,91 +147,117 @@ export const repairQueueBuilderProcessor: IDayProcessor = {
   displayName: 'Repair Queue Builder',
 
   process(campaign: ICampaign, date: Date): IDayProcessorResult {
-    // Narrow to extended campaign (all extension fields are optional).
-    const extended = campaign as ICampaignWithBattleState & {
-      readonly recentlyAppliedOutcomes?: readonly (
-        | ICombatOutcome
-        | IPendingBattleOutcome
-      )[];
-    };
-    // Per `wire-encounter-to-campaign-round-trip`: the canonical source
-    // is `recentlyAppliedOutcomes` (postBattleProcessor stages outcomes
-    // here as it drains the pending queue). Fall back to the raw queue
-    // for defensive cases where postBattle didn't run first.
-    const outcomes = [
-      ...(extended.recentlyAppliedOutcomes ?? []),
-      ...(extended.pendingBattleOutcomes ?? []),
-    ];
-
-    // Fast exit when there's nothing to do.
-    if (outcomes.length === 0) {
-      return { events: [], campaign };
-    }
-
-    const alreadyQueued = existingTicketIds(extended);
-    const createdAt = date.toISOString();
-
-    const newTickets: IRepairTicket[] = [];
-    const events: IDayEvent[] = [];
-
-    for (const outcome of outcomes) {
-      let perOutcomeCount = 0;
-      // Real `ICombatOutcome` (Wave 1) carries `unitDeltas` — derive the
-      // ROSTER unit ids from there through the launch manifest (T1);
-      // opponent, not-on-roster and unmapped deltas have no roster unit
-      // to repair. Fall back to the stripped-down
-      // `IPendingBattleOutcome.unitIds` when present (legacy callers).
-      const outcomeAny = outcome as IPendingBattleOutcome &
-        Partial<Pick<ICombatOutcome, 'unitDeltas'>>;
-      const manifest = outcomeAny.unitDeltas
-        ? battleUnitManifestFor(extended, outcome as ICombatOutcome)?.units
-        : undefined;
-      const unitIds: readonly string[] =
-        outcomeAny.unitDeltas?.flatMap((delta) => {
-          const resolution = resolveDeltaRosterUnit(delta, manifest);
-          return resolution.kind === 'roster' ? [resolution.rosterUnitId] : [];
-        }) ??
-        outcomeAny.unitIds ??
-        [];
-      for (const unitId of unitIds) {
-        const ticketsForUnit = processOutcomeUnit(
-          extended,
-          outcome,
-          unitId,
-          alreadyQueued,
-          createdAt,
-        );
-        perOutcomeCount += ticketsForUnit.length;
-        for (const ticket of ticketsForUnit) {
-          newTickets.push(ticket);
-        }
-      }
-
-      if (perOutcomeCount > 0) {
-        events.push({
-          type: 'repair-tickets-created',
-          description: `Generated ${perOutcomeCount} repair ticket(s) from match ${outcome.matchId}`,
-          severity: 'info',
-          data: {
-            matchId: outcome.matchId,
-            ticketCount: perOutcomeCount,
-          },
-        });
-      }
-    }
-
-    // No new tickets — return campaign unchanged so reference equality
-    // holds for downstream processors.
-    if (newTickets.length === 0) {
-      return { events, campaign };
-    }
-
-    const existingQueue = extended.repairQueue ?? [];
-    const updatedCampaign: ICampaignWithBattleState = {
-      ...extended,
-      repairQueue: [...existingQueue, ...newTickets],
-    };
-
-    return { events, campaign: updatedCampaign };
+    return buildRepairQueue(campaign, date, false);
   },
 };
+
+/**
+ * Settlement owner: same outcome walk as the day processor, except tickets
+ * cover only work that no active ticket for the unit (from an earlier
+ * match, a manual or maintenance order, or an earlier outcome in this
+ * call) already commits. With no active tickets for a unit it produces
+ * exactly the day processor's result. Completed and cancelled tickets
+ * commit nothing, so damage left open by them is queued again.
+ */
+export function processSettlementRepairQueue(
+  campaign: ICampaign,
+  date: Date,
+): IDayProcessorResult {
+  return buildRepairQueue(campaign, date, true);
+}
+
+function buildRepairQueue(
+  campaign: ICampaign,
+  date: Date,
+  reconcileCommittedWork: boolean,
+): IDayProcessorResult {
+  // Narrow to extended campaign (all extension fields are optional).
+  const extended = campaign as ICampaignWithBattleState & {
+    readonly recentlyAppliedOutcomes?: readonly (
+      | ICombatOutcome
+      | IPendingBattleOutcome
+    )[];
+  };
+  // Per `wire-encounter-to-campaign-round-trip`: the canonical source
+  // is `recentlyAppliedOutcomes` (postBattleProcessor stages outcomes
+  // here as it drains the pending queue). Fall back to the raw queue
+  // for defensive cases where postBattle didn't run first.
+  const outcomes = [
+    ...(extended.recentlyAppliedOutcomes ?? []),
+    ...(extended.pendingBattleOutcomes ?? []),
+  ];
+
+  // Fast exit when there's nothing to do.
+  if (outcomes.length === 0) {
+    return { events: [], campaign };
+  }
+
+  const alreadyQueued = existingTicketIds(extended);
+  const createdAt = date.toISOString();
+
+  const newTickets: IRepairTicket[] = [];
+  const events: IDayEvent[] = [];
+
+  for (const outcome of outcomes) {
+    let perOutcomeCount = 0;
+    // Real `ICombatOutcome` (Wave 1) carries `unitDeltas` — derive the
+    // ROSTER unit ids from there through the launch manifest (T1);
+    // opponent, not-on-roster and unmapped deltas have no roster unit
+    // to repair. Fall back to the stripped-down
+    // `IPendingBattleOutcome.unitIds` when present (legacy callers).
+    const outcomeAny = outcome as IPendingBattleOutcome &
+      Partial<Pick<ICombatOutcome, 'unitDeltas'>>;
+    const manifest = outcomeAny.unitDeltas
+      ? battleUnitManifestFor(extended, outcome as ICombatOutcome)?.units
+      : undefined;
+    const unitIds: readonly string[] =
+      outcomeAny.unitDeltas?.flatMap((delta) => {
+        const resolution = resolveDeltaRosterUnit(delta, manifest);
+        return resolution.kind === 'roster' ? [resolution.rosterUnitId] : [];
+      }) ??
+      outcomeAny.unitIds ??
+      [];
+    for (const unitId of unitIds) {
+      const ticketsForUnit = processOutcomeUnit(
+        extended,
+        outcome,
+        unitId,
+        alreadyQueued,
+        createdAt,
+        reconcileCommittedWork
+          ? [...(extended.repairQueue ?? []), ...newTickets]
+          : null,
+      );
+      perOutcomeCount += ticketsForUnit.length;
+      for (const ticket of ticketsForUnit) {
+        newTickets.push(ticket);
+      }
+    }
+
+    if (perOutcomeCount > 0) {
+      events.push({
+        type: 'repair-tickets-created',
+        description: `Generated ${perOutcomeCount} repair ticket(s) from match ${outcome.matchId}`,
+        severity: 'info',
+        data: {
+          matchId: outcome.matchId,
+          ticketCount: perOutcomeCount,
+        },
+      });
+    }
+  }
+
+  // No new tickets — return campaign unchanged so reference equality
+  // holds for downstream processors.
+  if (newTickets.length === 0) {
+    return { events, campaign };
+  }
+
+  const existingQueue = extended.repairQueue ?? [];
+  const updatedCampaign: ICampaignWithBattleState = {
+    ...extended,
+    repairQueue: [...existingQueue, ...newTickets],
+  };
+
+  return { events, campaign: updatedCampaign };
+}

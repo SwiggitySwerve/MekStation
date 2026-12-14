@@ -7,6 +7,7 @@
  *
  * @see openspec/changes/add-multi-unit-type-support/tasks.md
  */
+import { findBlkField } from '@/services/conversion/blkConstructionFields';
 import { blkEngineName } from '@/services/conversion/blkEngineIdentity';
 import {
   blkEquipmentBlockLocation,
@@ -15,6 +16,7 @@ import {
   resolveBlkVehicleArmor,
 } from '@/services/conversion/blkVehicleArmorLayout';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
+import { JAVA_PATCHWORK_ARMOR_CODE } from '@/types/construction/ArmorType';
 import { VehicleOnlyEngineType } from '@/types/construction/EngineType';
 import {
   SuperHeavyVehicleLocation,
@@ -33,6 +35,7 @@ import {
   ISupportVehicle,
   IVehicleMountedEquipment,
 } from '@/types/unit/VehicleInterfaces';
+import { hasNativeBlkHeader } from '@/utils/construction/blkSourceMass';
 import { getSupportVehicleMaxTotalArmor } from '@/utils/construction/vehicle/armor';
 import { deriveVehicleCrew } from '@/utils/construction/vehicle/crew';
 import {
@@ -44,7 +47,11 @@ import {
   getPrimaryVehicleTurretConfiguration,
   getVehicleMountFlags,
 } from '@/utils/construction/vehicle/equipmentMounts';
-import { computeSupportVehicleWeight } from '@/utils/construction/vehicle/supportWeight';
+import { resolveSupportBlkFuelTonnage } from '@/utils/construction/vehicle/supportFuelRules';
+import {
+  extractSupportPatchworkArmor,
+  type SupportPatchworkLocationArmor,
+} from '@/utils/construction/vehicle/supportPatchworkArmor';
 import { validateVehicleSourceRules } from '@/utils/construction/vehicle/vehicleValidation';
 import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 
@@ -53,7 +60,11 @@ import {
   AbstractUnitTypeHandler,
   createFailureResult,
 } from './AbstractUnitTypeHandler';
-import { createSupportRegistryMass } from './supportRegistryMass';
+import {
+  supportVehicleCharge,
+  supportVehicleWeightErrors,
+  withSupportVehicleWeight,
+} from './supportRegistryMass';
 import {
   UnitFieldParseMessages,
   UnitValidationMessages,
@@ -64,7 +75,14 @@ import {
   serializeConfigurationWithRulesLevel,
   withConstructionDiagnostics,
 } from './unitHandlerShared';
-import { resolveNativeVehicleMounts } from './vehicleHandlerWeight';
+import {
+  calculateGroundVehicleHandlerBV,
+  resolveSupportVehicleBarSource,
+} from './vehicleHandlerBV';
+import {
+  resolveNativeVehicleMounts,
+  nativeVehicleTechnology,
+} from './vehicleHandlerWeight';
 
 // ============================================================================
 // Constants
@@ -119,6 +137,7 @@ const VEHICLE_LOCATION_MAP: Record<
 export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportVehicle> {
   readonly unitType = UnitType.SUPPORT_VEHICLE;
   readonly displayName = 'Support Vehicle';
+  protected readonly isSupportVehicleHandler = true;
 
   /**
    * Get available locations for support vehicles
@@ -158,8 +177,10 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
       true,
     );
 
-    // Armor (support vehicles use BAR - Barrier Armor Rating)
-    const armorType = document.armorType || 0;
+    // Armor & BAR rating (BLKFile.java:484-532; SupportTank.java:61-81)
+    const rawTags = document.rawTags || {};
+    const { armorType, barRating, armorSourceError } =
+      resolveSupportVehicleBarSource(document, rawTags);
     const armor = document.armor || [];
     const layoutArmor = resolveBlkVehicleArmor(
       document.unitType,
@@ -185,9 +206,18 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
     const armorByLocation = this.parseArmorByLocation(placed.byLocation);
     const totalArmorPoints = armor.reduce((sum, val) => sum + val, 0);
 
-    // BAR rating (0-10, determines armor per point)
-    const rawTags = document.rawTags || {};
-    const barRating = this.parseBarRating(rawTags);
+    // Patchwork armor extraction (BLKFile.java:484-500); fail closed on incomplete/invalid tags.
+    let patchworkArmors: readonly SupportPatchworkLocationArmor[] | undefined;
+    let patchworkArmorError: string | undefined;
+    if (armorType === JAVA_PATCHWORK_ARMOR_CODE) {
+      const extracted = extractSupportPatchworkArmor(document);
+      if (extracted.ok) {
+        patchworkArmors = extracted.locations;
+      } else {
+        patchworkArmorError = extracted.reason;
+        errors.push(extracted.reason);
+      }
+    }
 
     // Size class
     const sizeClass = getSupportVehicleSizeClass(document.tonnage, motionType);
@@ -202,6 +232,13 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
     // loader reads, STEP-4-ACCEPTANCE A); passengers are a source fact.
     const passengerCapacity = document.passengers || 0;
 
+    // Fuel tonnage (BLKSupportTankFile/BLKSupportVTOLFile/BLKLargeSupportTankFile.java:96-98)
+    const fuelTonnage = resolveSupportBlkFuelTonnage(
+      rawTags,
+      document.fuel,
+      hasNativeBlkHeader(document),
+    );
+
     // Tech ratings
     const structuralTechRating =
       this.parseBlkRating(rawTags, 'structural_tech_rating') ??
@@ -210,7 +247,7 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
     const armorTechRating =
       this.parseBlkRating(rawTags, 'armor_tech_rating') ??
       this.parseBlkRating(rawTags, 'structural_tech_rating') ??
-      (this.parseNumericRaw(rawTags, 'armortechrating') || 5);
+      (getRawTagNumber(rawTags, 'armortechrating') || 5);
     // Entity.getEngineTechRating falls back to the structural rating.
     const engineTechRating =
       this.parseBlkRating(rawTags, 'engine_tech_rating') ??
@@ -219,7 +256,15 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
 
     return {
       unitType: UnitType.SUPPORT_VEHICLE,
-      originalBuildYear: document.originalBuildYear,
+      ...nativeVehicleTechnology(
+        document,
+        document.unitType === 'LargeSupportTank'
+          ? 'LargeSupportTank'
+          : motionType === GroundMotionType.VTOL
+            ? 'SupportVTOL'
+            : 'SupportTank',
+      ),
+      isOmni: findBlkField(rawTags, 'omni') !== undefined,
       internalStructureType: document.internalType ?? 0,
       structureLocations: Object.keys(placed.byLocation),
       motionType,
@@ -227,9 +272,12 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
       engineType,
       engineRating,
       armorType,
+      ...(armorSourceError ? { armorSourceError } : {}),
       armor,
       armorByLocation,
       armorLayoutError,
+      ...(patchworkArmors !== undefined ? { patchworkArmors } : {}),
+      ...(patchworkArmorError !== undefined ? { patchworkArmorError } : {}),
       totalArmorPoints,
       maxArmorPoints: getSupportVehicleMaxTotalArmor(
         motionType,
@@ -245,7 +293,7 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
       sizeClass,
       barRating,
       cargoCapacity,
-      fuelTonnage: document.fuel ?? 0,
+      ...(fuelTonnage !== undefined ? { fuelTonnage } : {}),
       baseChassisFireConWeight: getRawTagNumber(
         rawTags,
         'baseChassisFireConWeight',
@@ -289,17 +337,6 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
   }
 
   /**
-   * Parse BAR rating from raw tags
-   */
-  private parseBarRating(rawTags: Record<string, string | string[]>): number {
-    const barStr = rawTags['bar'] || rawTags['barrating'];
-    if (Array.isArray(barStr)) {
-      return parseInt(barStr[0], 10) || 5;
-    }
-    return parseInt(String(barStr), 10) || 5;
-  }
-
-  /**
    * A tech rating index from its BLK tag, undefined when the source has none
    * (`BLKSupportTankFile.java:144-146`; rating A is 0)
    */
@@ -309,16 +346,6 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
   ): number | undefined {
     const value = parseInt(getRawTagString(rawTags, key) ?? '', 10);
     return Number.isNaN(value) ? undefined : value;
-  }
-
-  /**
-   * Parse numeric value from raw tags
-   */
-  private parseNumericRaw(
-    rawTags: Record<string, string | string[]>,
-    key: string,
-  ): number {
-    return getRawTagNumber(rawTags, key);
   }
 
   /**
@@ -405,7 +432,7 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
       weightClass,
     });
     const unit = { ...combined, crewSize: this.deriveCrew(combined) };
-    const weighted = { ...unit, totalWeight: this.calculateWeight(unit) };
+    const weighted = withSupportVehicleWeight(unit);
     return withConstructionDiagnostics(weighted, this.validate(weighted));
   }
 
@@ -460,15 +487,12 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
    */
   protected validateTypeSpecificRules(
     unit: ISupportVehicle,
+    validationYear?: number,
   ): UnitValidationMessages {
-    const { errors, warnings, infos } = validateVehicleSourceRules(unit);
-    const unresolved = computeSupportVehicleWeight(
+    const { errors, warnings, infos } = validateVehicleSourceRules(
       unit,
-      createSupportRegistryMass(unit.techBase),
-    ).unresolved;
-    if (unresolved.length)
-      warnings.push(`Construction weight incomplete: ${unresolved.join(', ')}`);
-
+      validationYear,
+    );
     // Cargo capacity info
     if (unit.cargoCapacity > 0) {
       infos.push(`Vehicle has ${unit.cargoCapacity} tons of cargo capacity`);
@@ -477,32 +501,14 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
     return { errors, warnings, infos };
   }
 
-  /**
-   * Calculate support vehicle weight
-   */
-  protected calculateTypeSpecificWeight(unit: ISupportVehicle): number {
-    return computeSupportVehicleWeight(
-      unit,
-      createSupportRegistryMass(unit.techBase),
-    ).total;
-  }
+  protected override validateReportedWeight = supportVehicleWeightErrors;
+  protected calculateTypeSpecificWeight = supportVehicleCharge;
 
   /**
    * Calculate support vehicle BV
    */
   protected calculateTypeSpecificBV(unit: ISupportVehicle): number {
-    // Support vehicles have minimal BV
-    let bv = 0;
-
-    // Armor BV (reduced by BAR rating)
-    bv += unit.totalArmorPoints * 1.5 * (unit.barRating / 10);
-
-    // Movement modifier
-    if (unit.movement.cruiseMP > 0) {
-      bv *= 1 + unit.movement.cruiseMP * 0.05;
-    }
-
-    return Math.round(bv);
+    return calculateGroundVehicleHandlerBV(unit);
   }
 }
 

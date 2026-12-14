@@ -1,4 +1,13 @@
-import type { IVehicleArmorAllocation } from '@/stores/vehicleState';
+import type {
+  IVehicleArmorAllocation,
+  VehicleState,
+} from '@/stores/vehicleState';
+import type {
+  IVehicleMountedEquipment,
+  IVehicleUnit,
+} from '@/types/unit/VehicleInterfaces';
+
+import { JAVA_PATCHWORK_ARMOR_CODE } from '@/types/construction/ArmorType';
 /**
  * Vehicle BV adapter — converts the `VehicleState` store shape into the
  * `VehicleBVInput` shape consumed by `calculateVehicleBV`.
@@ -11,22 +20,19 @@ import type { IVehicleArmorAllocation } from '@/stores/vehicleState';
  *
  * @spec openspec/changes/add-vehicle-battle-value/specs/vehicle-unit-system/spec.md
  */
-import type { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
-import type {
-  IVehicleMountedEquipment,
-  IVehicleUnit,
-} from '@/types/unit/VehicleInterfaces';
-
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { TurretType } from '@/types/unit/VehicleInterfaces';
+import { isVehicleUnitShape, TurretType } from '@/types/unit/VehicleInterfaces';
 
 import {
   getDefensiveEquipmentKind,
   getOffensiveBVRole,
 } from '../battleValueEquipment';
 import { isAmmunitionEquipmentId as isAmmo } from '../equipmentBV/catalogLoader';
+import { getInstalledArmorAllocation } from './armor';
 import { computeFlankMP } from './engine';
 import { getVehicleSourceIdentity } from './equipmentMounts';
+import { resolveInstalledVehicleArmor } from './installedVehicleArmor';
 import {
   computeVehicleBVStructurePoints,
   vehicleStructureBVType,
@@ -40,6 +46,7 @@ import {
   type VehicleWeaponMount,
 } from './vehicleBV';
 import { hasVehicleStealth } from './vehicleBVMovement';
+import { projectNativeVehiclePatchwork } from './vehiclePatchworkProjection';
 
 // -----------------------------------------------------------------------------
 // Turret mapping
@@ -121,13 +128,128 @@ function armorAllocationValueTotal(value: unknown): number {
   return 0;
 }
 
-function sumArmorAllocation(
+function projectArmorAllocation(
   allocation: IVehicleArmorAllocation | Record<string, unknown>,
-): number {
-  return Object.values(allocation).reduce<number>(
-    (total, value) => total + armorAllocationValueTotal(value),
-    0,
+): Record<string, number> {
+  if (
+    !allocation ||
+    typeof allocation !== 'object' ||
+    Array.isArray(allocation)
+  ) {
+    throw new Error('Invalid required BV fact: armorAllocation');
+  }
+  return Object.fromEntries(
+    Object.entries(allocation).map(([location, value]) => [
+      location,
+      armorAllocationValueTotal(value),
+    ]),
   );
+}
+
+// -----------------------------------------------------------------------------
+// Shared vehicle BV input fact validators (single owner for contract & domain)
+// -----------------------------------------------------------------------------
+
+const VALID_GROUND_MOTION_TYPES = new Set<string>(
+  Object.values(GroundMotionType),
+);
+
+/**
+ * Validate a vehicle's motion type against {@link GroundMotionType}.
+ * Pinned MegaMek 48fcb2f64: BLKTankFile.java:86-90; CombatVehicleBVCalculator.java:85-91.
+ */
+export function requireValidVehicleMotionType(
+  motionType: unknown,
+): GroundMotionType {
+  if (
+    typeof motionType !== 'string' ||
+    !VALID_GROUND_MOTION_TYPES.has(motionType)
+  ) {
+    throw new Error(`Unknown motionType: ${String(motionType)}`);
+  }
+  return motionType as GroundMotionType;
+}
+
+/**
+ * Validate a vehicle's finite positive tonnage.
+ * Pinned MegaMek 48fcb2f64: BLKTankFile.java:82-85; Tank.java:1607-1616;
+ * CombatVehicleBVCalculator.java:139-144.
+ */
+export function requireValidVehicleTonnage(tonnage: unknown): number {
+  if (
+    typeof tonnage !== 'number' ||
+    !Number.isFinite(tonnage) ||
+    tonnage <= 0
+  ) {
+    throw new Error(`Invalid required BV fact: tonnage (${String(tonnage)})`);
+  }
+  return tonnage;
+}
+
+/** Validate a finite non-negative numeric vehicle BV fact (MP, total armor). */
+export function requireNonNegativeVehicleFact(
+  value: unknown,
+  name: string,
+): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    throw new Error(`Invalid required BV fact: ${name} (${String(value)})`);
+  }
+  return value === 0 ? 0 : value;
+}
+
+/**
+ * Validate a single location's non-negative integer armor points.
+ * Pinned MegaMek 48fcb2f64: Entity.java:4607-4611; BLKTankFile.java:179-201.
+ */
+export function requireValidVehicleArmorPoints(
+  points: unknown,
+  location: string,
+): number {
+  if (
+    typeof points !== 'number' ||
+    !Number.isSafeInteger(points) ||
+    points < 0
+  ) {
+    throw new Error(`Invalid armor points at ${location}: ${String(points)}`);
+  }
+  return points === 0 ? 0 : points;
+}
+
+function requireValidBarRatingValue(value: unknown, name: string): void {
+  if (
+    typeof value !== 'number' ||
+    !Number.isSafeInteger(value) ||
+    value < 0 ||
+    value > 10
+  ) {
+    throw new Error(`Invalid required BV fact: ${name} (${String(value)})`);
+  }
+}
+
+/**
+ * Validate explicit Support Vehicle BAR ratings (0..10 safe integers).
+ * Absent/null BAR retains MegaMek's zero-BAR SupportTank default.
+ */
+export function validateVehicleSupportBarRating(
+  unitType: UnitType,
+  barRating: unknown,
+  barRatingByLocation?: Readonly<Record<string, unknown>>,
+): void {
+  if (unitType !== UnitType.SUPPORT_VEHICLE) return;
+  if (barRating !== undefined && barRating !== null) {
+    requireValidBarRatingValue(barRating, 'barRating');
+  }
+  if (barRatingByLocation !== undefined && barRatingByLocation !== null) {
+    if (
+      typeof barRatingByLocation !== 'object' ||
+      Array.isArray(barRatingByLocation)
+    ) {
+      throw new Error('Invalid required BV fact: barRatingByLocation');
+    }
+    for (const [location, rating] of Object.entries(barRatingByLocation)) {
+      requireValidBarRatingValue(rating, `barRatingByLocation.${location}`);
+    }
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -146,6 +268,7 @@ export interface VehicleBVStateSubset {
   motionType: GroundMotionType;
   tonnage: number;
   cruiseMP: number;
+  jumpMP?: number;
   armorType: string;
   armorTypeByLocation?: Readonly<Record<string, string | number>>;
   barRatingByLocation?: Readonly<Record<string, number>>;
@@ -159,6 +282,30 @@ export interface VehicleBVStateSubset {
   piloting?: number;
 }
 
+/** Subscribe to the same design facts in the status bar and the record sheet. */
+export function selectVehicleBVState(
+  state: VehicleState,
+): Pick<VehicleState, keyof VehicleState & keyof VehicleBVStateSubset> {
+  return {
+    year: state.year,
+    unitType: state.unitType,
+    hasEnvironmentalSealing: state.hasEnvironmentalSealing,
+    hasFlotationHull: state.hasFlotationHull,
+    motionType: state.motionType,
+    tonnage: state.tonnage,
+    cruiseMP: state.cruiseMP,
+    jumpMP: state.jumpMP,
+    armorType: state.armorType,
+    armorAllocation: state.armorAllocation,
+    structureType: state.structureType,
+    turret: state.turret,
+    secondaryTurret: state.secondaryTurret,
+    barRating: state.barRating,
+    equipment: state.equipment,
+  } satisfies VehicleBVStateSubset &
+    Record<keyof VehicleState & keyof VehicleBVStateSubset, unknown>;
+}
+
 /**
  * Convert a vehicle store state subset into `VehicleBVInput`.
  */
@@ -169,6 +316,11 @@ export function toVehicleBVInput(state: VehicleBVStateSubset): VehicleBVInput {
 function vehicleBVUnitFromState(
   state: VehicleBVStateSubset,
 ): VehicleBVUnitSubset {
+  const armorByLocation = getInstalledArmorAllocation(
+    projectArmorAllocation(state.armorAllocation),
+    state.turret != null,
+    state.secondaryTurret != null,
+  );
   return {
     unitType: state.unitType ?? UnitType.VEHICLE,
     motionType: state.motionType,
@@ -177,16 +329,11 @@ function vehicleBVUnitFromState(
     movement: {
       cruiseMP: state.cruiseMP,
       flankMP: computeFlankMP(state.cruiseMP),
-      jumpMP: 0,
+      jumpMP: state.jumpMP ?? 0,
     },
-    totalArmorPoints: sumArmorAllocation(state.armorAllocation),
+    totalArmorPoints: sumNumericValues(Object.values(armorByLocation)),
     armorType: state.armorType,
-    armorByLocation: Object.fromEntries(
-      Object.entries(state.armorAllocation).map(([location, value]) => [
-        location,
-        armorAllocationValueTotal(value),
-      ]),
-    ),
+    armorByLocation,
     armorTypeByLocation: state.armorTypeByLocation,
     barRatingByLocation: state.barRatingByLocation,
     internalStructureType: state.structureType,
@@ -224,22 +371,34 @@ export interface VehicleBVUnitOptions {
 }
 
 /**
- * Sum a vehicle's per-location armor map into a single total. Falls back to
- * `totalArmorPoints` when the per-location map is empty (e.g. legacy fixtures).
- *
- * @param armorByLocation Per-location armor map keyed by location enum.
- * @param totalArmorPoints Total armor on the unit (used as a backstop).
+ * Sum a sparse non-patchwork vehicle's per-location armor map into a single
+ * total, falling back to `totalArmorPoints` only when `armorByLocation` is
+ * omitted or empty (legacy sparse domain fixtures and empty editor states).
+ * Explicit zero-armor maps yield `0` without falling back to stale totals.
  */
-function sumUnitArmor(
+function resolveSparseVehicleArmorTotal(
   armorByLocation: Record<string, number> | undefined,
   totalArmorPoints: number,
 ): number {
-  if (!armorByLocation) return totalArmorPoints;
-  let sum = 0;
-  for (const value of Object.values(armorByLocation)) {
-    if (typeof value === 'number') sum += value;
+  if (armorByLocation === undefined) {
+    return requireNonNegativeVehicleFact(totalArmorPoints, 'totalArmorPoints');
   }
-  return sum > 0 ? sum : totalArmorPoints;
+  if (
+    armorByLocation === null ||
+    typeof armorByLocation !== 'object' ||
+    Array.isArray(armorByLocation)
+  ) {
+    throw new Error('Invalid required BV fact: armorByLocation');
+  }
+  const entries = Object.entries(armorByLocation);
+  if (entries.length === 0) {
+    return requireNonNegativeVehicleFact(totalArmorPoints, 'totalArmorPoints');
+  }
+  let sum = 0;
+  for (const [location, points] of entries) {
+    sum += requireValidVehicleArmorPoints(points, location);
+  }
+  return sum;
 }
 
 /** Facts read by the shared contract/editor BV input owner. */
@@ -253,6 +412,7 @@ export interface VehicleBVUnitSubset
       | 'totalArmorPoints'
       | 'equipment'
       | 'structureLocations'
+      | 'armorSourceError'
     >,
     Pick<
       VehicleBVInput,
@@ -264,6 +424,11 @@ export interface VehicleBVUnitSubset
       | 'hasFlotationHull'
     > {
   year?: number;
+  patchworkArmors?: Extract<
+    IVehicleUnit,
+    { unitType: UnitType.SUPPORT_VEHICLE }
+  >['patchworkArmors'];
+  patchworkArmorError?: string;
   metadata?: Pick<IVehicleUnit['metadata'], 'year'>;
   unitType: UnitType;
   armorByLocation?: Record<string, number>;
@@ -282,16 +447,74 @@ export function toVehicleBVInputFromUnit(
   unit: VehicleBVUnitSubset,
   options: VehicleBVUnitOptions = {},
 ): VehicleBVInput {
-  const cruiseMP = unit.movement.cruiseMP;
-  const flankMP = unit.movement.flankMP;
-  const jumpMP = unit.movement.jumpMP;
+  // Preserve source-error precedence before generic structural validation.
+  if (unit.armorSourceError) throw new Error(unit.armorSourceError);
+  const nativePatchwork = unit.armorType === JAVA_PATCHWORK_ARMOR_CODE;
+  if (nativePatchwork && unit.patchworkArmorError) {
+    throw new Error(`Invalid patchwork armor: ${unit.patchworkArmorError}`);
+  }
 
-  // Every vehicle shape, ISupportVehicle included, has an armorByLocation map;
-  // `totalArmorPoints` is the backstop when it is missing or empty (legacy
-  // fixtures). The map holds only the layout's locations, so the extra values
-  // of an armor array MegaMek refuses are not summed.
-  const armorByLocation = unit.armorByLocation;
-  const totalArmorPoints = sumUnitArmor(armorByLocation, unit.totalArmorPoints);
+  if (!isVehicleUnitShape({ unitType: unit.unitType })) {
+    throw new Error(`Unsupported vehicle unitType: ${String(unit.unitType)}`);
+  }
+  const motionType = requireValidVehicleMotionType(unit.motionType);
+  const tonnage = requireValidVehicleTonnage(unit.tonnage);
+  const mv = unit.movement;
+  if (!mv || typeof mv !== 'object') {
+    throw new Error('Missing required BV fact: movement');
+  }
+  const cruiseMP = requireNonNegativeVehicleFact(
+    mv.cruiseMP,
+    'movement.cruiseMP',
+  );
+  const flankMP = requireNonNegativeVehicleFact(mv.flankMP, 'movement.flankMP');
+  const jumpMP =
+    mv.jumpMP === undefined
+      ? undefined
+      : requireNonNegativeVehicleFact(mv.jumpMP, 'movement.jumpMP');
+  validateVehicleSupportBarRating(
+    unit.unitType,
+    unit.barRating,
+    unit.barRatingByLocation,
+  );
+  if (unit.equipment !== undefined && !Array.isArray(unit.equipment)) {
+    throw new Error('Invalid required BV fact: equipment');
+  }
+
+  // Installed hull/armor evidence is validated through the single pinned-Java
+  // owner whenever explicit structureLocations are supplied (contracts, BLK
+  // handlers, patchwork), while omitting structureLocations preserves sparse
+  // legacy domain units and editor snapshots.
+  let installedArmor:
+    | {
+        readonly installedLocations: readonly string[];
+        readonly armorByLocation: Record<string, number>;
+      }
+    | undefined;
+  if (nativePatchwork || unit.structureLocations !== undefined) {
+    const resolved = resolveInstalledVehicleArmor(unit);
+    if (!resolved.ok) {
+      throw new Error(
+        nativePatchwork
+          ? `Invalid patchwork armor: ${resolved.reason}`
+          : `Invalid vehicle hull armor: ${resolved.reason}`,
+      );
+    }
+    installedArmor = resolved;
+  }
+  const patchwork =
+    nativePatchwork && installedArmor
+      ? projectNativeVehiclePatchwork(unit, installedArmor.installedLocations)
+      : undefined;
+  const armorByLocation = installedArmor
+    ? installedArmor.armorByLocation
+    : unit.armorByLocation;
+  const totalArmorPoints = installedArmor
+    ? Object.values(installedArmor.armorByLocation).reduce(
+        (sum, value) => sum + value,
+        0,
+      )
+    : resolveSparseVehicleArmorTotal(armorByLocation, unit.totalArmorPoints);
 
   // BAR rating is only meaningful for support vehicles. Combat vehicles and
   // VTOLs pass `null` so the calculator skips BAR scaling.
@@ -348,16 +571,24 @@ export function toVehicleBVInputFromUnit(
     toTurretConfig(primaryTurret?.type) ?? toTurretConfig(chinTurret?.type);
   const secondaryTurret = toTurretConfig(secondary?.type);
   const totalStructurePoints = computeVehicleBVStructurePoints({
-    tonnage: unit.tonnage,
-    motionType: unit.motionType,
+    tonnage,
+    motionType,
     isSupportVehicle: unit.unitType === UnitType.SUPPORT_VEHICLE,
-    structureLocations: unit.structureLocations,
+    structureLocations:
+      unit.structureLocations !== undefined
+        ? installedArmor?.installedLocations
+        : undefined,
     turretKind: turret?.kind,
     secondaryTurretKind: secondaryTurret?.kind,
   });
+  if (!Number.isFinite(totalStructurePoints) || totalStructurePoints <= 0) {
+    throw new Error(
+      `Invalid vehicle structure points: ${String(totalStructurePoints)}`,
+    );
+  }
 
   return {
-    motionType: unit.motionType as GroundMotionType,
+    motionType,
     year: unit.year ?? unit.metadata?.year,
     isSupportVehicle: unit.unitType === UnitType.SUPPORT_VEHICLE,
     chassisEquipment: rawEquipment.map((item) => item.equipmentId),
@@ -374,7 +605,7 @@ export function toVehicleBVInputFromUnit(
     cruiseMP,
     flankMP,
     jumpMP,
-    tonnage: unit.tonnage,
+    tonnage,
     totalArmorPoints,
     totalStructurePoints,
     armorType: unit.armorType,
@@ -382,10 +613,11 @@ export function toVehicleBVInputFromUnit(
       armorByLocation && Object.keys(armorByLocation).length > 0
         ? armorByLocation
         : undefined,
-    armorTypeByLocation: unit.armorTypeByLocation,
+    armorTypeByLocation:
+      patchwork?.armorTypeByLocation ?? unit.armorTypeByLocation,
     barRatingByLocation:
       unit.unitType === UnitType.SUPPORT_VEHICLE
-        ? unit.barRatingByLocation
+        ? (patchwork?.barRatingByLocation ?? unit.barRatingByLocation)
         : undefined,
     armorEquipment: rawEquipment.map((item) => ({
       id: item.equipmentId,

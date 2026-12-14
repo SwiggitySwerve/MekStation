@@ -1,3 +1,4 @@
+/** @spec openspec/specs/coop-campaign-sync/spec.md */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import Database from 'better-sqlite3';
@@ -37,6 +38,7 @@ import {
   acceptFixtureParticipation,
   fixtureIdentity,
   missionRequest,
+  reviewFixtureRules,
   seedCoopCampaign,
   vesselRequest,
 } from './coopMissionCreate.fixture';
@@ -119,7 +121,9 @@ export function countDurableRows(dbPath: string): {
   }
 }
 
-export async function openRouteFixture(): Promise<{
+export async function openRouteFixture(
+  options: { pendingRules?: boolean; fieldCommander?: string } = {},
+): Promise<{
   readonly root: string;
   readonly matchPath: string;
   readonly store: DurableMatchStore;
@@ -188,7 +192,7 @@ export async function openRouteFixture(): Promise<{
     assert.ok(entry);
     const contributors = [
       {
-        playerId: host.playerId,
+        playerId: options.fieldCommander ?? host.playerId,
         forceId: 'force-host',
         choice: 'deploy' as const,
       },
@@ -199,6 +203,11 @@ export async function openRouteFixture(): Promise<{
       },
     ];
     acceptFixtureParticipation(entry, contributors);
+    if (!options.pendingRules)
+      await reviewFixtureRules(
+        entry,
+        contributors.map((c) => c.playerId),
+      );
     return {
       root,
       matchPath,

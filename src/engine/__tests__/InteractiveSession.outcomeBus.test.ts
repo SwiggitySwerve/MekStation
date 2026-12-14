@@ -1,3 +1,4 @@
+/** @spec openspec/specs/game-session-management/spec.md */
 import 'fake-indexeddb/auto';
 import type { IWeapon } from '@/simulation/ai/types';
 
@@ -10,7 +11,7 @@ import {
   subscribeToCombatOutcome,
 } from '@/engine/combatOutcomeBus';
 import { createPendingOutcomePublication } from '@/engine/combatOutcomeJournal';
-import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { GameEngine } from '@/engine/GameEngine';
 import {
   InteractiveSession,
   recoverInteractiveSession,
@@ -24,9 +25,14 @@ import {
   LockState,
   MovementType,
   type IGameUnit,
-  type IGameSession,
 } from '@/types/gameplay';
+import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
 import { defaultD6Roller } from '@/utils/gameplay/diceTypes';
+import {
+  endGame,
+  hydrateGameSessionFromEvents,
+  startGame,
+} from '@/utils/gameplay/gameSession';
 import { logger } from '@/utils/logger';
 
 import type { IAdaptedUnit } from '../types';
@@ -105,11 +111,11 @@ function makeGameUnits(): IGameUnit[] {
 }
 
 function makeSession(): InteractiveSession {
-  return new InteractiveSession(
-    7,
-    30,
-    new SeededRandom(42),
-    createMinimalGrid(7),
+  return new GameEngine({
+    seed: 42,
+    mapRadius: 7,
+    turnLimit: 30,
+  }).createInteractiveSession(
     [makeAdaptedUnit('unit-player', GameSide.Player)],
     [makeAdaptedUnit('unit-opponent', GameSide.Opponent)],
     makeGameUnits(),
@@ -273,9 +279,22 @@ describe('InteractiveSession persisted outcome publication', () => {
   });
 
   it('never republishes a pre-migration completed log with no publication receipt', async () => {
-    const live = makeSession();
-    live.concede(GameSide.Player);
-    const historical: IGameSession = live.getSession();
+    const id = 'historical-outcome';
+    const opening = historicalBattleOpening(
+      id,
+      {
+        mapRadius: 7,
+        turnLimit: 30,
+        victoryConditions: ['elimination'],
+        optionalRules: [],
+      },
+      makeGameUnits(),
+    );
+    const started = startGame(
+      hydrateGameSessionFromEvents(id, [opening]),
+      GameSide.Player,
+    );
+    const historical = endGame(started, GameSide.Opponent, 'concede');
     const dbName = 'historical-outcome-v2';
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open(dbName, 2);

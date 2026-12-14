@@ -5,54 +5,100 @@ import type { IForce } from '@/types/force';
 
 import { Badge, Card } from '@/components/ui';
 import { TerrainPreset } from '@/types/encounter';
+import { normalizeUnitReferenceSafe } from '@/types/unit/UnitReference';
+
+function resolveAssignedUnitName(
+  unitNameByRef: ReadonlyMap<string, string>,
+  unitId: string | null,
+): string | undefined {
+  if (!unitId) {
+    return undefined;
+  }
+  const direct = unitNameByRef.get(unitId);
+  if (direct !== undefined) {
+    return direct;
+  }
+  const canonicalRef = normalizeUnitReferenceSafe(unitId);
+  return canonicalRef ? unitNameByRef.get(canonicalRef) : undefined;
+}
 
 function useCanonicalUnitNameById(
   force: IForce | undefined,
 ): ReadonlyMap<string, string> {
-  const assignedUnitIds = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          force?.assignments
-            .map((assignment) => assignment.unitId)
-            .filter((unitId): unitId is string => Boolean(unitId)) ?? [],
-        ),
-      ),
-    [force],
-  );
-  const assignedUnitKey = assignedUnitIds.join('\n');
+  const assignedUnitRefs = useMemo(() => {
+    const refs = new Set<string>();
+    for (const assignment of force?.assignments ?? []) {
+      if (!assignment.unitId) {
+        continue;
+      }
+      const canonicalRef = normalizeUnitReferenceSafe(assignment.unitId);
+      if (canonicalRef) {
+        refs.add(canonicalRef);
+      }
+    }
+    return Array.from(refs);
+  }, [force]);
+  const assignedUnitKey = JSON.stringify(assignedUnitRefs);
   const [unitNameById, setUnitNameById] = useState<ReadonlyMap<string, string>>(
     new Map(),
   );
 
   useEffect(() => {
-    const requestedUnitIds =
-      assignedUnitKey.length > 0 ? assignedUnitKey.split('\n') : [];
-    if (requestedUnitIds.length === 0) {
+    const requestedUnitRefs = JSON.parse(assignedUnitKey) as string[];
+    if (requestedUnitRefs.length === 0) {
       setUnitNameById(new Map());
       return;
     }
 
     let cancelled = false;
     const loadUnitNames = async () => {
+      const requestedRefSet = new Set(requestedUnitRefs);
       try {
         const { unitSearchService } =
           await import('@/services/units/UnitSearchService');
-        const assignedIds = new Set(requestedUnitIds);
         await unitSearchService.initialize();
         const nextUnitNameById = new Map<string, string>();
-        for (const id of Array.from(assignedIds)) {
-          const entry = unitSearchService.getUnitById(id);
-          if (entry) {
-            nextUnitNameById.set(entry.id, entry.name);
+        for (const ref of requestedUnitRefs) {
+          try {
+            const entry = unitSearchService.getUnitById(ref);
+            if (entry && entry.name.trim().length > 0) {
+              nextUnitNameById.set(ref, entry.name);
+            }
+          } catch {
+            // Skip invalid/unresolvable references without breaking valid siblings
           }
         }
         if (!cancelled) {
           setUnitNameById(nextUnitNameById);
         }
       } catch {
-        if (!cancelled) {
-          setUnitNameById(new Map());
+        try {
+          const { getCanonicalUnitService } =
+            await import('@/services/units/CanonicalUnitService');
+          const canonicalUnits = await getCanonicalUnitService().getIndex({
+            family: 'all',
+          });
+          const nextUnitNameById = new Map<string, string>();
+          for (const entry of canonicalUnits) {
+            const canonicalRef = normalizeUnitReferenceSafe(
+              entry.id,
+              entry.family,
+            );
+            if (
+              canonicalRef &&
+              requestedRefSet.has(canonicalRef) &&
+              entry.name.trim().length > 0
+            ) {
+              nextUnitNameById.set(canonicalRef, entry.name);
+            }
+          }
+          if (!cancelled) {
+            setUnitNameById(nextUnitNameById);
+          }
+        } catch {
+          if (!cancelled) {
+            setUnitNameById(new Map());
+          }
         }
       }
     };
@@ -126,10 +172,8 @@ export function ForceCard({
                   className="bg-surface-raised border-border-theme-subtle flex items-center justify-between rounded-lg border p-2"
                 >
                   <div className="text-text-theme-primary text-sm">
-                    {assignment.unitId
-                      ? (unitNameById.get(assignment.unitId) ??
-                        `Slot ${assignment.slot}`)
-                      : `Slot ${assignment.slot}`}
+                    {resolveAssignedUnitName(unitNameById, assignment.unitId) ??
+                      `Slot ${assignment.slot}`}
                     {assignment.pilotId && (
                       <span
                         className="text-text-theme-muted ml-2 text-xs"

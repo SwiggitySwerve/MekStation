@@ -1,0 +1,6 @@
+{
+  "name": "play-a-solo-campaign-battle",
+  "status": "implemented",
+  "reason": "Phase 4 is verified in development through play, resume, interrupted settlement, retry and a second deployment. Production cutover and player-save conversion remain in Phase 5.",
+  "lastReviewed": "2026-12-14"
+}

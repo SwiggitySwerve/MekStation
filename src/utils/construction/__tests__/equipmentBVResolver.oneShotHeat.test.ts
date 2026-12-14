@@ -60,6 +60,22 @@ it('applies the shared quarter exactly once to Mech rocket mounts', () => {
   expect(
     buildMechBVWeapons(unit, createEmptyCritScan(), []).weapons[0].heat,
   ).toBe(0.75);
+  // ISSRM4OS.java:75 and PrototypeRL20.java:67 at 48fcb2f64.
+  const mounted = buildMechBVWeapons(
+    {
+      ...unit,
+      equipment: ['issrm4-os', 'prototype-rocket-launcher-20'].map((id) => ({
+        id,
+        location: 'RIGHT_TORSO',
+      })),
+    },
+    createEmptyCritScan(),
+    [],
+  ).weapons;
+  expect(mounted).toMatchObject([
+    { bv: 8, heat: 0.75 },
+    { bv: 19, heat: 1.25 },
+  ]);
 });
 
 it('Ahab AHB-643 recovers its native total', () => {

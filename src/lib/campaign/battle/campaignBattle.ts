@@ -1,0 +1,406 @@
+/**
+ * Authoritative campaign combat. A command is evaluated on the
+ * host's scratch session. Only its accepted event batch advances the dice.
+ * @spec openspec/specs/game-engine-orchestration/spec.md
+ * @spec openspec/specs/game-session-management/spec.md
+ */
+import type { IAdaptedUnit } from '@/engine/types';
+import type { BattleUnitManifest } from '@/types/campaign/BattleUnitManifest';
+import type {
+  ICombatOutcome,
+  IUnitCombatDelta,
+} from '@/types/combat/CombatOutcome';
+import type {
+  IEncounterMeta,
+  IGameConfig,
+  IGameCreatedPayload,
+  IGameEvent,
+  IGameSession,
+  IGameUnit,
+  IHexTerrain,
+  IPhysicalAttackResolvedPayload,
+} from '@/types/gameplay';
+
+import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
+import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
+import { eventStorageCopy } from '@/lib/events/replay/eventValues';
+import { SeededDiceRoller } from '@/lib/multiplayer/server/RollCapture';
+import {
+  decideCommandBatch,
+  digestCommandPostState,
+} from '@/lib/multiplayer/server/ServerMatchHostDecision';
+import { SeededRandom } from '@/simulation/core/SeededRandom';
+import {
+  GameEventType,
+  GamePhase,
+  GameSide,
+  GameStatus,
+} from '@/types/gameplay';
+import { hashState } from '@/utils/events/hashUtils';
+import { assertBattleOpeningMatches } from '@/utils/gameplay/battleOpening';
+import {
+  appendEvent,
+  createGameSession,
+  hydrateGameSessionFromEvents,
+  startGame,
+} from '@/utils/gameplay/gameSession';
+
+import {
+  type CampaignAction,
+  CampaignActionRefused,
+  campaignIntent,
+  parseCampaignAction,
+} from './campaignAction';
+import {
+  readCampaignBattleRecord,
+  saveCampaignBattle,
+  type ICampaignBattleSave,
+} from './campaignBattleRecord';
+
+export {
+  saveCampaignBattle,
+  type ICampaignBattleSave,
+} from './campaignBattleRecord';
+
+export interface ICampaignDeployment {
+  readonly playerAdapted: readonly IAdaptedUnit[];
+  readonly opponentAdapted: readonly IAdaptedUnit[];
+  readonly unitManifest: BattleUnitManifest;
+  readonly forceId: string;
+  readonly opponentForceId: string;
+}
+export interface ICampaignBattleInput {
+  readonly matchId: string;
+  readonly startedAt: string;
+  readonly config: IGameConfig;
+  readonly encounterMeta?: IEncounterMeta;
+  readonly hexTerrain?: readonly IHexTerrain[];
+  readonly deployment: ICampaignDeployment & {
+    readonly gameUnits: readonly IGameUnit[];
+  };
+}
+interface ICampaignDecision {
+  readonly action: CampaignAction;
+  readonly through: number;
+}
+export interface ICampaignBattle {
+  readonly deployment: ICampaignDeployment;
+  readonly session: IGameSession;
+  readonly commands: readonly ICampaignDecision[];
+  readonly diceState: number;
+}
+
+/** Campaign records use the accepted match clock plus one logical tick
+ * per event. Scratch UUIDs and the time a retry ran never reach storage. */
+function recordedEvent(event: IGameEvent, startedAt: string): IGameEvent {
+  return eventStorageCopy({
+    ...event,
+    id: event.gameId + ':' + event.sequence,
+    timestamp: new Date(Date.parse(startedAt) + event.sequence).toISOString(),
+  });
+}
+
+function campaignOpening(session: IGameSession) {
+  assertBattleOpeningMatches(session);
+  const { campaignId, scenarioId, encounterId, contractId, houseRules, seed } =
+    session.config;
+  if (
+    !session.id ||
+    session.matchId !== session.id ||
+    session.events[0]?.gameId !== session.id ||
+    session.currentState.gameId !== session.id ||
+    !campaignId ||
+    !scenarioId ||
+    !encounterId ||
+    !houseRules ||
+    !houseRules.sourceRevision ||
+    seed == null
+  )
+    throw new Error(
+      'Campaign identity, reviewed rules and a recorded seed are required',
+    );
+  return { campaignId, scenarioId, encounterId, contractId, seed };
+}
+
+function checkDeployment(
+  session: IGameSession,
+  deployment: ICampaignDeployment,
+) {
+  const { playerAdapted, opponentAdapted, unitManifest } = deployment;
+  const ids = new Set<string>();
+  const roster = new Set<string>();
+  const pilots = new Set<string>();
+  if (
+    !deployment.forceId ||
+    !deployment.opponentForceId ||
+    deployment.forceId === deployment.opponentForceId
+  )
+    throw new Error('Missing or ambiguous campaign forces');
+  if (
+    !playerAdapted.length ||
+    !opponentAdapted.length ||
+    session.units.length !== playerAdapted.length + opponentAdapted.length
+  )
+    throw new Error('Both forces need complete combat profiles');
+  for (const unit of session.units) {
+    const profiles =
+      unit.side === GameSide.Player ? playerAdapted : opponentAdapted;
+    const profile = profiles.find((item) => item.id === unit.id);
+    if (
+      !unit.id ||
+      ids.has(unit.id) ||
+      !profile ||
+      profile.side !== unit.side ||
+      !unit.pilotRef ||
+      pilots.has(unit.pilotRef) ||
+      !unit.unitRef
+    )
+      throw new Error('Missing or ambiguous battle unit identity');
+    ids.add(unit.id);
+    pilots.add(unit.pilotRef);
+    if (unit.side !== GameSide.Player) continue;
+    const entry = unitManifest[unit.id];
+    if (
+      !entry ||
+      !('rosterUnitId' in entry) ||
+      !entry.rosterUnitId ||
+      roster.has(entry.rosterUnitId)
+    )
+      throw new Error('Missing or repeated campaign roster unit');
+    roster.add(entry.rosterUnitId);
+  }
+  if (roster.size !== Object.keys(unitManifest).length)
+    throw new Error('Extraneous roster identity');
+}
+
+export function createCampaignBattle(
+  input: ICampaignBattleInput,
+): ICampaignBattle {
+  const { gameUnits, ...deployment } = eventStorageCopy(input.deployment);
+  const units = gameUnitsWithAdaptedCombatSeeds(
+    gameUnits,
+    deployment.playerAdapted,
+    deployment.opponentAdapted,
+  );
+  const initial = createGameSession(input.config, units, {
+    id: input.matchId,
+    createdAt: input.startedAt,
+    encounterMeta: input.encounterMeta,
+    hexTerrain: input.hexTerrain,
+  });
+  const events = startGame(initial, GameSide.Player).events.map((event) =>
+    recordedEvent(event, input.startedAt),
+  );
+  const session = hydrateGameSessionFromEvents(input.matchId, events);
+  checkDeployment(session, deployment);
+  return {
+    deployment,
+    session,
+    commands: [],
+    diceState: campaignOpening(session).seed,
+  };
+}
+
+export { CampaignActionRefused } from './campaignAction';
+
+export function resolveCampaignAction(
+  battle: ICampaignBattle,
+  input: unknown,
+  actor?: GameSide,
+): ICampaignBattle {
+  const { session, deployment } = battle;
+  const { seed } = campaignOpening(session);
+  const action = parseCampaignAction(session, input);
+  if (actor !== undefined && action.kind !== 'AdvancePhase') {
+    const side =
+      action.kind === 'Concede'
+        ? action.side
+        : session.currentState.units[
+            'unitId' in action ? action.unitId : action.attackerId
+          ].side;
+    if (actor !== side)
+      throw new CampaignActionRefused('A player cannot act for the opponent');
+  }
+  if (action.kind === 'Attack') {
+    const shooter = [
+      ...deployment.playerAdapted,
+      ...deployment.opponentAdapted,
+    ].find((unit) => unit.id === action.attackerId);
+    if (
+      action.weaponIds.some(
+        (id) => !shooter?.weapons.some((weapon) => weapon.id === id),
+      )
+    )
+      throw new CampaignActionRefused('Unknown campaign weapon');
+  }
+  const dice = new SeededRandom(seed);
+  dice.restore(battle.diceState);
+  const decision = decideCommandBatch(
+    { getSession: () => session },
+    campaignIntent(action),
+    {
+      randomSeed: seed,
+      diceSeed: seed,
+      d6Roller: new SeededDiceRoller(dice).asD6Roller(),
+      playerUnits: deployment.playerAdapted,
+      opponentUnits: deployment.opponentAdapted,
+    },
+  );
+  if (!decision.events.length)
+    throw new CampaignActionRefused('Command made no progress');
+  // A physical restriction produces a resolution diagnostic without a
+  // declaration. Accept only a real declaration, including a later miss.
+  if (
+    action.kind === 'Physical' &&
+    !decision.events.some(
+      (event) => event.type === GameEventType.PhysicalAttackDeclared,
+    )
+  ) {
+    const refused = decision.events.find(
+      (event) => event.type === GameEventType.PhysicalAttackResolved,
+    );
+    const reason = (
+      refused?.payload as IPhysicalAttackResolvedPayload | undefined
+    )?.location;
+    throw new CampaignActionRefused(
+      reason ?? 'Physical attack was not declared',
+    );
+  }
+  // Once every choice is locked, an earlier result in this batch can
+  // invalidate a later one. That event belongs to the resolved turn.
+  // Dropping the batch would strand the match at the same phase forever.
+  const resolvedAttacks =
+    action.kind === 'AdvancePhase' &&
+    session.currentState.phase === GamePhase.WeaponAttack &&
+    decision.events.some(
+      (event) =>
+        event.type === GameEventType.PhaseChanged ||
+        event.type === GameEventType.GameEnded,
+    );
+  let next = session;
+  for (const raw of decision.events) {
+    if (
+      raw.type === GameEventType.MovementInvalid ||
+      (raw.type === GameEventType.AttackInvalid && !resolvedAttacks)
+    )
+      throw new CampaignActionRefused(JSON.stringify(raw.payload));
+    if (raw.sequence !== next.events.length || raw.gameId !== session.id)
+      throw new Error('Engine returned an unrelated event or sequence gap');
+    next = appendEvent(next, recordedEvent(raw, session.createdAt));
+  }
+  next = { ...next, updatedAt: next.events[next.events.length - 1].timestamp };
+  if (digestCommandPostState(next) !== decision.postStateDigest)
+    throw new Error('Campaign decision diverges from recorded events');
+  return {
+    deployment,
+    session: next,
+    diceState: dice.snapshot(),
+    commands: [...battle.commands, { action, through: next.events.length - 1 }],
+  };
+}
+
+export interface ICampaignBattleOutcome {
+  readonly campaignId: string;
+  readonly encounterId: string;
+  readonly forceId: string;
+  readonly opponentForceId: string;
+  readonly combat: ICombatOutcome;
+  readonly roster: readonly (IUnitCombatDelta & {
+    readonly rosterUnitId: string;
+  })[];
+}
+
+/** Use the launch manifest for attribution, including on a suspended copy. */
+export function campaignRosterDeltas(
+  deployment: ICampaignDeployment,
+  deltas: readonly IUnitCombatDelta[],
+): ICampaignBattleOutcome['roster'] {
+  return deltas
+    .filter((unit) => unit.side === GameSide.Player)
+    .map((unit) => {
+      const entry = deployment.unitManifest[unit.unitId];
+      if (!entry || !('rosterUnitId' in entry))
+        throw new Error('Unattributed campaign outcome');
+      return { ...unit, rosterUnitId: entry.rosterUnitId };
+    });
+}
+
+export function campaignOutcome(
+  battle: ICampaignBattle,
+): ICampaignBattleOutcome {
+  const { session, deployment } = battle;
+  if (
+    session.currentState.status !== GameStatus.Completed ||
+    session.events.at(-1)?.type !== GameEventType.GameEnded
+  )
+    throw new Error('Campaign battle is not complete');
+  checkDeployment(session, deployment);
+  const { campaignId, encounterId, contractId, scenarioId } =
+    campaignOpening(session);
+  const combat = deriveCombatOutcome(session, {
+    contractId: contractId ?? undefined,
+    scenarioId,
+    capturedAt: session.updatedAt,
+  });
+  const roster = campaignRosterDeltas(deployment, combat.unitDeltas);
+  return {
+    campaignId,
+    encounterId,
+    forceId: deployment.forceId,
+    opponentForceId: deployment.opponentForceId,
+    combat,
+    roster,
+  };
+}
+
+export function recoverCampaignBattle(
+  saved: ICampaignBattleSave,
+): ICampaignBattle {
+  const battle = readCampaignBattleRecord(saved);
+  const { session, deployment, commands, diceState } = battle;
+  const { id, events } = session;
+  const opening = events[0].payload as IGameCreatedPayload;
+  // A storage checksum cannot prove a command was possible, or that all
+  // its rolls survived. Reproduce the accepted batches through the same
+  // engine, without consulting the current campaign, planners or catalog.
+  let proof = createCampaignBattle({
+    matchId: id,
+    startedAt: session.createdAt,
+    config: session.config,
+    encounterMeta: opening.encounterMeta,
+    hexTerrain: opening.hexTerrain,
+    deployment: { ...deployment, gameUnits: session.units },
+  });
+  for (const command of commands) {
+    proof = resolveCampaignAction(proof, command.action);
+    if (
+      command.through !== proof.session.events.length - 1 ||
+      command.through >= events.length
+    )
+      throw new Error('Invalid campaign command boundary');
+  }
+  if (
+    proof.diceState !== diceState ||
+    saveCampaignBattle(proof).digest !== saved.digest
+  )
+    throw new Error('Campaign commands, events and dice disagree');
+  return battle;
+}
+
+/** A private branch for review or continuation, never a write to the source. */
+export function rewindCampaignBattle(
+  battle: ICampaignBattle,
+  through: number,
+): ICampaignBattle {
+  if (
+    through !== 1 &&
+    !battle.commands.some((command) => command.through === through)
+  )
+    throw new Error('Rewind requires an accepted command boundary');
+  const body = {
+    deployment: battle.deployment,
+    events: battle.session.events.slice(0, through + 1),
+    commands: battle.commands.filter((command) => command.through <= through),
+  };
+  return recoverCampaignBattle({ ...body, digest: hashState(body) });
+}

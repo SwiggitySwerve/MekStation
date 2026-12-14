@@ -1,3 +1,4 @@
+/** @spec openspec/specs/coop-campaign-sync/spec.md */
 import type Database from 'better-sqlite3';
 
 import { createHash } from 'node:crypto';
@@ -12,6 +13,7 @@ import type {
 } from '@/lib/campaign/sync/campaignPublicAppliedView';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
+import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 import type {
@@ -30,6 +32,8 @@ import {
   requireCoopMissionMember,
   validatePersistedCoopRoster,
 } from './coopMissionAdmission';
+import { sameCoopBoundDesigns } from './coopMissionAssignedDesign';
+import { samePinnedCustomVersions } from './coopMissionCustomRevision';
 import { getDefaultMatchStore } from './getDefaultMatchStore';
 import { getMatchHostRegistry } from './MatchHostRegistry';
 import {
@@ -95,9 +99,18 @@ const createDirect: CoopMissionWrite = async (
   opening,
   readmit,
 ) => {
-  readmit();
+  let written: Promise<string> | undefined;
+  // Both supported stores commit before yielding. Hold the campaign write
+  // guard over the final read and that synchronous commit.
+  getSQLiteService()
+    .getDatabase()
+    .transaction(() => {
+      readmit();
+      written = store.createMatch(proposed, opening);
+    })
+    .immediate();
   try {
-    await store.createMatch(proposed, opening);
+    await written;
     return proposed;
   } catch (error) {
     return storedOrThrow(store, proposed.matchId, error);
@@ -158,12 +171,17 @@ export function createPreparedCoopMissionMatch(
       const prepared = await launch.prepare({ campaignId, sessionId });
       if (prepared.verdict.kind !== 'ready')
         throw launchRefusal(prepared.verdict);
+      // Reject stale catalog and roster inputs before acquiring either lock.
       readmit();
       const campaign = getSQLiteService().getDatabase();
       const settled = holdCampaign(campaign, () =>
         create(proposed, opening, () => {
           const verdict = launch.revalidate(campaign, prepared);
-          return verdict.kind === 'ready' ? null : verdict;
+          if (verdict.kind !== 'ready') return verdict;
+          // The participant application view owns convergence refusals.
+          // Then recheck the reviewed choice under both database locks.
+          readmit();
+          return null;
         }),
       );
       return settlePreparedCreate(store, proposed, settled);
@@ -243,34 +261,35 @@ async function runCoopMissionCreate(
     throw new CoopMissionRefusal(403, 'COOP_MISSION_HOST_REQUIRED');
   }
   const store = getDefaultMatchStore();
-  const matchId =
-    'coop-' +
-    createHash('sha256')
-      .update(
-        JSON.stringify([
-          mission.campaignId,
-          mission.sessionId,
-          mission.missionId,
-        ]),
-      )
-      .digest('hex');
+  const matchId = coopMissionMatchId(
+    mission.campaignId,
+    mission.sessionId,
+    mission.missionId,
+  );
   const config = { ...body.config, fogOfWar: body.config.fogOfWar ?? false };
   const created = await entry.host.runBatchExclusive(async () => {
     requireCoopMissionMember(mission, actorId);
-    const fingerprintFor = (units: NonNullable<IMatchMeta['unitBootstrap']>) =>
+    const fingerprintFor = (
+      units: NonNullable<IMatchMeta['unitBootstrap']>,
+      houseRules: IMatchMeta['config']['houseRules'],
+    ) =>
       createHash('sha256')
         .update(
           JSON.stringify({
             mission,
             config,
             units: units.map(coopUnitIdentity),
+            ...(houseRules ? { houseRules } : {}),
           }),
         )
         .digest('hex');
     let meta = await readMission(store, matchId);
     if (!meta) {
       const admitted = admitCoopMission(body, entry, actorId);
-      const fingerprint = fingerprintFor(admitted.unitBootstrap);
+      const fingerprint = fingerprintFor(
+        admitted.unitBootstrap,
+        admitted.houseRules,
+      );
       const now = new Date().toISOString();
       const proposed: IMatchMeta = {
         matchId,
@@ -285,7 +304,7 @@ async function runCoopMissionCreate(
         status: 'active',
         createdAt: now,
         updatedAt: now,
-        config,
+        config: { ...config, houseRules: admitted.houseRules },
         unitBootstrap: admitted.unitBootstrap,
         coopMission: {
           campaignId: mission.campaignId,
@@ -304,11 +323,17 @@ async function runCoopMissionCreate(
               ),
             ).sort(),
           ),
+          ...(admitted.assignedCatalogUnits === undefined
+            ? {}
+            : { assignedCatalogUnits: admitted.assignedCatalogUnits }),
         },
       };
       let bootstrap: IMatchHostBootstrap;
       try {
-        bootstrap = await buildMatchHostBootstrapFromMeta(proposed);
+        bootstrap = await buildMatchHostBootstrapFromMeta(proposed, {
+          pinnedCustomVersions: admitted.pinnedCustomVersions,
+          assignedDesigns: admitted.assignedDesigns,
+        });
       } catch (error) {
         if (error instanceof MatchUnitReferenceError) {
           throw new CoopMissionRefusal(400, 'COOP_MISSION_INVALID_UNIT_REF');
@@ -317,12 +342,21 @@ async function runCoopMissionCreate(
       }
       const { session } = buildHostSession(bootstrap);
       const opening = session.getSession().events;
-      // Re-admit after catalog IO; each write commits synchronously after it.
+      // Re-admit after catalog IO, rechecking each assigned copy's digest;
+      // each write commits synchronously after it.
       meta = await write(store, proposed, opening, () => {
+        const readmitted = admitCoopMission(body, entry, actorId);
         if (
-          fingerprintFor(
-            admitCoopMission(body, entry, actorId).unitBootstrap,
-          ) !== fingerprint
+          fingerprintFor(readmitted.unitBootstrap, readmitted.houseRules) !==
+            fingerprint ||
+          !samePinnedCustomVersions(
+            readmitted.pinnedCustomVersions,
+            admitted.pinnedCustomVersions,
+          ) ||
+          !sameCoopBoundDesigns(
+            readmitted.assignedDesigns,
+            admitted.assignedDesigns,
+          )
         ) {
           throw new CoopMissionRefusal(409, 'COOP_MISSION_STALE_HEAD');
         }
@@ -332,7 +366,10 @@ async function runCoopMissionCreate(
     }
     const roster = meta.unitBootstrap ?? [];
     validatePersistedCoopRoster(body, roster);
-    if (meta.coopMission?.requestFingerprint !== fingerprintFor(roster)) {
+    if (
+      meta.coopMission?.requestFingerprint !==
+      fingerprintFor(roster, meta.config.houseRules)
+    ) {
       throw new CoopMissionRefusal(409, 'COOP_MISSION_IDENTITY_CONFLICT');
     }
     if (

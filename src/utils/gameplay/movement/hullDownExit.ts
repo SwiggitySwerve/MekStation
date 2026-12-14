@@ -60,7 +60,7 @@ export function isMekStyleHullDownExitCapability(
 }
 
 export function getHullDownExitCost(
-  unit: IUnitGameState,
+  unit: Pick<IUnitGameState, 'prone' | 'hullDown'>,
   capability: IMovementCapability,
   movementType: MovementType,
 ): number {

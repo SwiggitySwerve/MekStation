@@ -114,6 +114,7 @@ export function PhysicalAttackPanel({
   const session = useGameplaySelector((s) => s.session);
   const interactiveSession = useGameplaySelector((s) => s.interactiveSession);
   const setSession = useGameplaySelector((s) => s.setSession);
+  const unitWeapons = useGameplaySelector((s) => s.unitWeapons);
   const selected = useSelectedUnit();
 
   const physicalAttackPlan = usePhysicalAttackPlanStore(
@@ -148,6 +149,14 @@ export function PhysicalAttackPanel({
 
   const phase = session?.currentState.phase;
   const physicalGrid = interactiveSession?.getGrid() ?? null;
+  const attackerWeapons = useMemo(
+    () =>
+      selected
+        ? (unitWeapons[selected.id] ??
+          interactiveSession?.getUnitWeapons?.(selected.id))
+        : undefined,
+    [interactiveSession, selected, unitWeapons],
+  );
 
   /**
    * Compute the list of adjacent enemy targets for the current
@@ -203,6 +212,7 @@ export function PhysicalAttackPanel({
         attackerTonnage,
         meleeWeaponsEquipped,
         physicalGrid,
+        attackerWeapons,
       }),
     [
       selected,
@@ -213,6 +223,7 @@ export function PhysicalAttackPanel({
       attackerTonnage,
       meleeWeaponsEquipped,
       physicalGrid,
+      attackerWeapons,
     ],
   );
 
@@ -233,6 +244,7 @@ export function PhysicalAttackPanel({
         attackerTonnage,
         meleeWeaponsEquipped,
         physicalGrid,
+        attackerWeapons,
         emptyDamage: EMPTY_DAMAGE,
       }),
     [
@@ -244,6 +256,7 @@ export function PhysicalAttackPanel({
       attackerTonnage,
       meleeWeaponsEquipped,
       physicalGrid,
+      attackerWeapons,
     ],
   );
 
@@ -355,6 +368,7 @@ export function PhysicalAttackPanel({
         physicalAttackPlan,
         interactiveSession,
         attackerTonnage,
+        attackerWeapons,
         commitPhysicalAttack,
         meleeTargets,
         selectedMeleeTarget,
@@ -374,6 +388,7 @@ export function PhysicalAttackPanel({
     commitPhysicalAttack,
     setSession,
     attackerTonnage,
+    attackerWeapons,
     meleeTargets,
     selectedMeleeTarget,
     onIntentChange,

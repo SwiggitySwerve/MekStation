@@ -1,3 +1,4 @@
+/** @spec openspec/specs/record-sheet-export/spec.md */
 import type { IEditableMech } from '@/services/construction/editableMech.types';
 import type { IEditableMechProjectionInput } from '@/services/construction/editableMechProjection';
 import type { IUnitConfig } from '@/services/printing/recordsheet/types';
@@ -159,6 +160,7 @@ export function buildPreviewUnitConfig(
     },
     equipment: state.equipment.map((eq) => ({
       id: eq.instanceId,
+      equipmentId: eq.equipmentId,
       name: eq.name,
       location: eq.location || 'Unassigned',
       heat: eq.heat || 0,

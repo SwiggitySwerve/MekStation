@@ -9,7 +9,6 @@
 import {
   blkEngineName,
   decodeBlkVehicleEngine,
-  isClanBlkEngine,
 } from '@/services/conversion/blkEngineIdentity';
 import {
   blkEquipmentBlockLocation,
@@ -66,10 +65,17 @@ import {
   hasVehicleEquipmentFeature,
 } from './vehicleFeatureTags';
 import {
-  getNativeVehicleArmorTechLevel,
+  calculateGroundVehicleHandlerBV,
+  extractCombatVehiclePatchwork,
+} from './vehicleHandlerBV';
+import {
+  nativeVehicleTechnology,
   withNativeTankWeight,
-  rejectIncompleteCombatVehicleWeight,
 } from './vehicleHandlerWeight';
+import {
+  calculateVehicleUnitWeight,
+  validateVehicleReportedWeight,
+} from './vehicleUnitHandlerWeight';
 
 // ============================================================================
 // Constants
@@ -163,14 +169,10 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
     // Engine
     const engineType = document.engineType ?? 0;
     // Tank and Naval both load through BLKTankFile (MekFileParser.java:233).
-    const clanEngine = isClanBlkEngine(
-      'Tank',
-      document.type,
-      document.rawTags?.clan_engine,
-    );
+    const tech = nativeVehicleTechnology(document, 'Tank');
     try {
       // BLKTankFile accepts STEAM and BATTERY (BLKFile.java:538-570).
-      decodeBlkVehicleEngine(engineType, clanEngine);
+      decodeBlkVehicleEngine(engineType, tech.clanEngine);
     } catch (error) {
       errors.push(String(error));
     }
@@ -245,21 +247,25 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
       hasVehicleEquipmentFeature(equipment, 'limitedamphibious');
     const hasTrailerHitch = getBooleanFromRawTags(rawTags, 'trailerhitch');
     const isTrailer = getBooleanFromRawTags(rawTags, 'trailer');
-    const armorTechLevel = getNativeVehicleArmorTechLevel(document);
+    // BLKTankFile.java:268-270 (MegaMek 48fcb2f64a1b): case-insensitive tag presence.
+    const hasNoControlSystems = Object.keys(rawTags).some(
+      (key) => key.toLowerCase() === 'hasnocontrolsystems',
+    );
 
     // Internal structure type
     const internalStructureType = document.internalType || 0;
+    const patchwork = extractCombatVehiclePatchwork(document, layoutArmor);
 
     return withNativeTankWeight(document, {
       unitType: UnitType.VEHICLE,
-      originalBuildYear: document.originalBuildYear,
+      ...tech,
       ...turretSource.facts,
       motionType: motionType || GroundMotionType.TRACKED,
       movement,
       engineType,
-      clanEngine,
       engineRating,
       armorType,
+      ...patchwork,
       armor,
       armorByLocation,
       armorLayoutError,
@@ -277,10 +283,10 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
       hasEnvironmentalSealing,
       hasFlotationHull,
       isAmphibious,
-      ...(Number.isInteger(armorTechLevel) ? { armorTechLevel } : {}),
       limitedAmphibious,
       hasTrailerHitch,
       isTrailer,
+      ...(hasNoControlSystems ? { hasNoControlSystems: true } : {}),
       transporters: document.transporters ?? [],
       errors,
       warnings,
@@ -401,16 +407,27 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
   /**
    * Validate vehicle-specific rules
    */
-  protected validateTypeSpecificRules(unit: IVehicle): UnitValidationMessages {
-    return validateVehicleSourceRules(unit);
+  protected validateTypeSpecificRules(
+    unit: IVehicle,
+    validationYear?: number,
+  ): UnitValidationMessages {
+    if (unit.unitType !== UnitType.VEHICLE || !unit.movement) {
+      return { errors: [], warnings: [], infos: [] };
+    }
+    try {
+      blkEngineName(unit.engineType);
+    } catch {
+      return { errors: [], warnings: [], infos: [] };
+    }
+    return validateVehicleSourceRules(unit, validationYear);
   }
+
+  protected override validateReportedWeight = validateVehicleReportedWeight;
 
   /**
    * Calculate vehicle weight
    */
-  protected calculateTypeSpecificWeight(_unit: IVehicle): number {
-    return rejectIncompleteCombatVehicleWeight();
-  }
+  protected calculateTypeSpecificWeight = calculateVehicleUnitWeight;
 
   private getEngineRating(
     tonnage: number,
@@ -431,20 +448,7 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
    * Calculate vehicle BV
    */
   protected calculateTypeSpecificBV(unit: IVehicle): number {
-    // Simplified BV calculation
-    // Full calculation would involve weapon BV, armor BV, movement modifiers
-    let bv = 0;
-
-    // Base armor BV (2.5 points per armor point for vehicles)
-    bv += unit.totalArmorPoints * 2.5;
-
-    // Movement modifier (higher MP = higher BV)
-    const movementMod = 1 + (unit.movement.cruiseMP - 1) * 0.1;
-    bv *= movementMod;
-
-    // Equipment BV would be added here
-
-    return Math.round(bv);
+    return calculateGroundVehicleHandlerBV(unit);
   }
 }
 

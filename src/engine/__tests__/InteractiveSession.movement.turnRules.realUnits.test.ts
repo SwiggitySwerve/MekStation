@@ -1,8 +1,8 @@
 /**
- * Lock In prices turns with the unit's turn rules for real catalog units,
- * built the way a quick-play / skirmish launch builds them: catalog JSON
- * through `adaptUnitFromData` into `new InteractiveSession(...)`. No hand-set
- * `unitType`; production session state carries none for infantry or BA.
+ * Lock In prices turns from catalog movement data. Supported units use full
+ * construction. For other families a movement-only fixture exercises the
+ * production movement projection and InteractiveSession without admitting
+ * that family to combat.
  *
  * Pin: `TurnStep.java:76-79` makes a turn free for BattleArmor and for
  * conventional infantry without active field artillery
@@ -10,10 +10,6 @@
  * other ground unit pays 1 MP per hexside.
  */
 import { describe, expect, it } from '@jest/globals';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-
-import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
 import { SeededD6Roller, SeededRandom } from '@/simulation/core';
 import {
@@ -28,7 +24,7 @@ import {
 import { hexNeighbor } from '@/utils/gameplay/hexMath';
 import { groundTurnRulesForUnit } from '@/utils/gameplay/movement/groundTurnRules';
 
-import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
+import { catalogTurnUnit } from '../adapters/__tests__/catalogTurnUnit.test-support';
 import { createMinimalGrid } from '../GameEngine.helpers';
 import { InteractiveSession } from '../InteractiveSession';
 
@@ -42,20 +38,14 @@ const MARAUDER = 'battlemechs/3-succession-wars/standard/Marauder MAD-3R.json';
 const TRACKED_VEHICLE = 'vehicles/AC-2 Carrier.json';
 const PROTOMECH = 'protomechs/Basilisk 2.json';
 
-function catalogUnit(rel: string): IFullUnit {
-  return JSON.parse(
-    readFileSync(path.resolve('public/data/units', rel), 'utf8'),
-  ) as IFullUnit;
-}
-
 /** A session in the Movement phase with `rel` as the player's unit `p0`. */
 function movementSession(rel: string): InteractiveSession {
   const player = {
-    ...adaptUnitFromData(catalogUnit(rel), { side: GameSide.Player }),
+    ...catalogTurnUnit(rel),
     id: 'p0',
   };
   const opponent = {
-    ...adaptUnitFromData(catalogUnit(MARAUDER), { side: GameSide.Opponent }),
+    ...catalogTurnUnit(MARAUDER, GameSide.Opponent),
     id: 'o1',
   };
   const units = [player, opponent].map((unit) => ({
@@ -133,7 +123,7 @@ function turnsAreFree(session: InteractiveSession): boolean {
   ).turnsAreFree;
 }
 
-describe('Lock In turn rules for production-built catalog units', () => {
+describe('Lock In turn rules for catalog movement', () => {
   it('a BattleArmor squad walks 1 hex and turns 2 hexsides at Walk 1 for 1 MP', () => {
     const session = movementSession(ACHILEUS_BA);
     expect(session.getMovementCapability('p0')?.walkMP).toBe(1);
@@ -152,7 +142,7 @@ describe('Lock In turn rules for production-built catalog units', () => {
     // Catalog conventional infantry adapt with walk 0 in a session (pre-existing,
     // separate), so a free turn can't commit end to end: the walk-0 range check
     // refuses it first. The turn rule is read at its owner with the
-    // production-built unit state and capability.
+    // session state and the catalog movement capability.
     expect(turnsAreFree(movementSession(FOOT_INFANTRY))).toBe(true);
     expect(turnsAreFree(movementSession(AUTOCANNON_FIELD_GUN))).toBe(true);
     expect(turnsAreFree(movementSession(ARROW_IV_ARTILLERY))).toBe(false);

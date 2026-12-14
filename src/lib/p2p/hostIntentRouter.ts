@@ -55,7 +55,7 @@ export interface IHostIntentRouterAdapter {
   /**
    * Returns host-owned combat authority used to validate guest intents
    * before turning them into replay events. Movement needs the host grid
-   * and MP map; weapon attacks need the host inventory map.
+   * and MP map; weapon attacks need the host grid and weapon inventory map.
    */
   readonly getTranslationAuthority?: () => IIntentTranslationAuthorityContext;
   /**
@@ -74,6 +74,16 @@ export interface IHostIntentRouterAdapter {
   readonly concede: (side: GameSide) => void;
   /** Apply a host-owned stand-up attempt so the host owns the PSR roll. */
   readonly stand: (unitId: string) => void;
+  /**
+   * Apply a host-owned movement command (e.g. `InteractiveSession.applyMovement`)
+   * when a prone movement declaration requires host-owned stand-up PSR dice.
+   */
+  readonly applyMovement?: (
+    command: Extract<
+      IntentTranslationCommand,
+      { readonly kind: 'applyMovement' }
+    >,
+  ) => void;
   /** Apply a host-owned voluntary prone action. */
   readonly goProne: (unitId: string) => void;
   /** Apply a host-owned MASC/Supercharger activation. */
@@ -195,6 +205,26 @@ export function createHostIntentRouter(
             events: [],
             command: translation.command,
           };
+        case 'applyMovement': {
+          if (!adapter.applyMovement) {
+            const detail = 'Host movement command authority is unavailable';
+            adapter.broadcastRejection({
+              reason: 'unsupported-intent',
+              detail,
+            });
+            return {
+              outcome: 'rejected',
+              reason: 'unsupported-intent',
+              detail,
+            };
+          }
+          adapter.applyMovement(translation.command);
+          return {
+            outcome: 'applied',
+            events: [],
+            command: translation.command,
+          };
+        }
       }
     }
     adapter.broadcastRejection({

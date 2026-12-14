@@ -2,385 +2,210 @@
 
 ## Purpose
 
-Defines the pre-battle force summary and force comparison schemas and the batch (quick-sim) match statistics: the batch result schema, heat-shutdown and mech-destroyed frequencies, per-unit survival rate, base seed reporting, and the engine-layer match terminal state, outcome conservation and duration invariants.
-
-**Superseded in part (2026-12-09).** This capability used to define the after-combat report as ACAR, a Battle-Value odds auto-resolve with placeholder salvage and a no-op campaign apply. That code (`src/lib/combat/acar.ts`) had no production caller and was deleted with its requirements; auto-resolve runs the full engine instead. The battle report that ships (`src/utils/gameplay/postBattleReport.ts`) is not specified here and has no living spec yet. A dedicated battle-report spec will take over the report scope of this capability.
+Defines pre-battle force summary and comparison rules, quick-sim batch statistics (result schema, heat-shutdown and destruction frequencies, per-unit survival, base seed), and the engine's match terminal state, outcome conservation and duration invariants. The shipped battle report (`src/utils/gameplay/postBattleReport.ts`) is out of scope.
 
 ## Requirements
 
 ### Requirement: Force Summary Schema
 
-The after-combat-report system SHALL define an `IForceSummary` schema
-that aggregates per-side force statistics used by the pre-battle
-comparison panel and reusable elsewhere (post-battle reports, campaign
-contracts).
+The system SHALL define `IForceSummary` = `{side, totalBV, totalTonnage, heatDissipation, avgGunnery, avgPiloting, weaponDamagePerTurnPotential, spaSummary}` from `deriveForceSummary(side, force)`, with `side` `GameSide.Player` or `GameSide.Opponent`. BV and tonnage SHALL sum; heat dissipation SHALL be singles × 1 + doubles × 2; skills SHALL average; damage-per-turn potential SHALL sum every weapon at medium range with no hit probability applied; `spaSummary` SHALL list each SPA with the unit ids of pilots holding it.
 
 #### Scenario: Force summary contains required fields
 
-- **GIVEN** a configured 2-mech force with assigned pilots
-- **WHEN** `deriveForceSummary(side, force)` is called
-- **THEN** the returned `IForceSummary` SHALL contain `{side,
-totalBV, totalTonnage, heatDissipation, avgGunnery, avgPiloting,
-weaponDamagePerTurnPotential, spaSummary}`
-- **AND** `side` SHALL be one of `GameSide.Player` or
-  `GameSide.Opponent`
+- **THEN** a 2-mech force's summary has every field above
 
 #### Scenario: BV aggregation
 
-- **GIVEN** a force with two mechs of BV `{1820, 2100}`
-- **WHEN** the summary is derived
-- **THEN** `totalBV` SHALL equal 3920
+- **THEN** BV 1820 + 2100 = 3920
 
 #### Scenario: Tonnage aggregation
 
-- **GIVEN** a force with two mechs of tonnage `{45, 55}`
-- **WHEN** the summary is derived
-- **THEN** `totalTonnage` SHALL equal 100
+- **THEN** 45 + 55 = 100
 
 #### Scenario: Heat dissipation aggregation
 
-- **GIVEN** a force where mech A has 12 single heat sinks (10 integral
-  engine + 2 added) and mech B has 14 double heat sinks (10 engine +
-  4 added)
-- **WHEN** the summary is derived
-- **THEN** `heatDissipation` SHALL equal `12 + 28 = 40` (singles × 1 +
-  doubles × 2)
+- **THEN** 12 singles + 14 doubles = 12 + 28 = 40
 
 #### Scenario: Pilot skill averaging
 
-- **GIVEN** two pilots with `{gunnery: 4, piloting: 5}` and `{gunnery:
-3, piloting: 4}`
-- **WHEN** the summary is derived
-- **THEN** `avgGunnery` SHALL equal 3.5
-- **AND** `avgPiloting` SHALL equal 4.5
+- **THEN** 4/5 and 3/4 average to gunnery 3.5, piloting 4.5
 
 #### Scenario: DPT potential aggregation
 
-- **GIVEN** a force whose weapons sum to 45 damage per turn if every
-  weapon fires at medium range without misses
-- **WHEN** the summary is derived
-- **THEN** `weaponDamagePerTurnPotential` SHALL equal 45
-- **AND** no hit-probability factor SHALL be applied (this is
-  potential, not expected)
+- **THEN** weapons totalling 45 at medium range give 45, unweighted by hit chance
 
 #### Scenario: SPA summary aggregation
 
-- **GIVEN** a force where two pilots have `"Sniper"` and one pilot has
-  `"Marksman"`
-- **WHEN** the summary is derived
-- **THEN** `spaSummary` SHALL contain entries for both `"Sniper"` and
-  `"Marksman"`
-- **AND** the Sniper entry SHALL list both pilots' unit IDs
-- **AND** the Marksman entry SHALL list the single pilot's unit ID
+- **THEN** two Sniper pilots and one Marksman pilot give a Sniper entry with both unit ids and a Marksman entry with one
 
 ### Requirement: Force Comparison Schema
 
-The after-combat-report system SHALL define an `IForceComparison`
-schema wrapping two `IForceSummary` values with computed deltas,
-`bvRatio`, and per-metric severity tiers used to render visual
-warnings in the comparison panel.
+`compareForces(player, opponent)` SHALL return `IForceComparison` = `{player, opponent, deltas, bvRatio}`, where `deltas` covers `totalBV`, `totalTonnage`, `heatDissipation`, `avgGunnery`, `avgPiloting`, `weaponDamagePerTurnPotential`, each `{value: player − opponent, severity: 'low' | 'moderate' | 'high'}`. Skill severity SHALL use the absolute delta, and lower skill SHALL render as the player's advantage.
 
 #### Scenario: Comparison contains deltas and severity
 
-- **GIVEN** two force summaries (player and opponent)
-- **WHEN** `compareForces(player, opponent)` is called
-- **THEN** the returned `IForceComparison` SHALL contain `{player,
-opponent, deltas, bvRatio}`
-- **AND** `deltas` SHALL contain entries for `totalBV`,
-  `totalTonnage`, `heatDissipation`, `avgGunnery`, `avgPiloting`,
-  `weaponDamagePerTurnPotential`
-- **AND** each delta entry SHALL be shaped `{value: number, severity:
-'low' | 'moderate' | 'high'}`
+- **THEN** the result has all four fields and a delta per metric
 
 #### Scenario: Delta value is player minus opponent
 
-- **GIVEN** `player.totalBV = 5325` and `opponent.totalBV = 5000`
-- **WHEN** the comparison is computed
-- **THEN** `deltas.totalBV.value` SHALL equal 325 (positive means
-  player advantage)
+- **THEN** BV 5325 vs 5000 gives +325 (player advantage)
 
 #### Scenario: Gunnery delta inverts sign (lower is better)
 
-- **GIVEN** `player.avgGunnery = 3.5` and `opponent.avgGunnery = 4.0`
-- **WHEN** the comparison is computed
-- **THEN** `deltas.avgGunnery.value` SHALL equal `-0.5` in raw
-  arithmetic (player − opponent)
-- **AND** the severity SHALL be assessed on the absolute value
-- **AND** the rendered badge SHALL show the player side as having the
-  advantage (lower gunnery wins)
+- **THEN** gunnery 3.5 vs 4.0 gives −0.5, rated on |−0.5|, shown as player advantage
 
 #### Scenario: BV ratio calculation
 
-- **GIVEN** `player.totalBV = 5000` and `opponent.totalBV = 4000`
-- **WHEN** the comparison is computed
-- **THEN** `bvRatio` SHALL equal 1.25 (= 5000 / 4000)
+- **THEN** 5000 vs 4000 gives `bvRatio` 1.25
 
 ### Requirement: Severity Tier Thresholds
 
-The comparison SHALL assign each delta a severity tier using
-documented thresholds so the UI can render warning accents
-consistently.
+The comparison SHALL use the highest matching tier below, defaulting to low. Percentage gaps divide the absolute difference by the larger absolute value, with zero for two zeros. The BV ratio divides the larger BV by the smaller, defaulting to 1 if the smaller is zero.
+
+| Measure | Moderate | High |
+| --- | --- | --- |
+| BV ratio | ≥ 1.10 | > 1.25 |
+| Tonnage gap | ≥ 10% | ≥ 20% |
+| Damage per turn gap | ≥ 15% | ≥ 25% |
+| Heat dissipation gap | ≥ 15% | ≥ 30% |
+| Absolute gunnery or piloting difference | ≥ 0.5 | ≥ 1 |
 
 #### Scenario: BV severity tiers
 
-- **GIVEN** `bvRatio = 1.30`
-- **WHEN** severity is assigned
-- **THEN** `deltas.totalBV.severity` SHALL equal `"high"`
-
-- **GIVEN** `bvRatio = 1.15`
-- **WHEN** severity is assigned
-- **THEN** `deltas.totalBV.severity` SHALL equal `"moderate"`
-
-- **GIVEN** `bvRatio = 1.05`
-- **WHEN** severity is assigned
-- **THEN** `deltas.totalBV.severity` SHALL equal `"low"`
+- **THEN** ratios of 1.05, 1.25 and 1.30 are low, moderate and high respectively
 
 #### Scenario: Tonnage severity based on percentage
 
-- **GIVEN** `player.totalTonnage = 100`, `opponent.totalTonnage = 125`
-  (25% delta vs max 125)
-- **WHEN** severity is assigned
-- **THEN** `deltas.totalTonnage.severity` SHALL equal `"high"` (> 20%)
-
-- **GIVEN** tonnage delta is 15% vs max
-- **WHEN** severity is assigned
-- **THEN** `deltas.totalTonnage.severity` SHALL equal `"moderate"`
-
-- **GIVEN** tonnage delta is 5% vs max
-- **WHEN** severity is assigned
-- **THEN** `deltas.totalTonnage.severity` SHALL equal `"low"`
+- **THEN** 100 vs 125 (20% of max) is high; 15% moderate; 5% low
 
 #### Scenario: Pilot skill severity
 
-- **GIVEN** `|avgGunnery delta| = 1.2`
-- **WHEN** severity is assigned
-- **THEN** `deltas.avgGunnery.severity` SHALL equal `"high"`
-
-- **GIVEN** `|avgPiloting delta| = 0.6`
-- **WHEN** severity is assigned
-- **THEN** `deltas.avgPiloting.severity` SHALL equal `"moderate"`
+- **THEN** |gunnery delta| 1.2 is high; |piloting delta| 0.6 moderate
 
 #### Scenario: DPT severity thresholds
 
-- **GIVEN** DPT delta of 30% vs max
-- **WHEN** severity is assigned
-- **THEN** `deltas.weaponDamagePerTurnPotential.severity` SHALL equal
-  `"high"`
-
-- **GIVEN** DPT delta of 18% vs max
-- **WHEN** severity is assigned
-- **THEN** `deltas.weaponDamagePerTurnPotential.severity` SHALL equal
-  `"moderate"`
+- **THEN** 30% is high; 18% moderate
 
 ### Requirement: Partial Force Summary Handling
 
-`deriveForceSummary` SHALL produce a best-effort summary when one side
-is only partially configured (e.g., missing pilots, invalid unit IDs),
-skipping invalid entries rather than throwing.
+`deriveForceSummary` SHALL never throw on partial forces: unknown unit ids are skipped with warning "Force contains unknown units"; pilotless units count as gunnery 4 / piloting 5 with warning "Unit has no assigned pilot"; an empty force gives all zeros and an empty `spaSummary`.
 
 #### Scenario: Invalid unit IDs skipped
 
-- **GIVEN** a force with two valid units and one unknown unit ID
-- **WHEN** the summary is derived
-- **THEN** the summary SHALL aggregate across the two valid units
-- **AND** `warnings` SHALL include `"Force contains unknown units"`
-- **AND** no exception SHALL be thrown
+- **THEN** two valid units plus one unknown aggregate the two and warn
 
 #### Scenario: Missing pilot falls back to default skill
 
-- **GIVEN** a force with one pilotless unit
-- **WHEN** the summary is derived
-- **THEN** the pilotless unit SHALL contribute the default skill
-  values (`gunnery: 4`, `piloting: 5`) to the averages
-- **AND** `warnings` SHALL include `"Unit has no assigned pilot"`
+- **THEN** a pilotless unit contributes 4/5 and warns
 
 #### Scenario: Empty force returns zero summary
 
-- **GIVEN** an empty force (no units)
-- **WHEN** the summary is derived
-- **THEN** all numeric fields SHALL equal 0
-- **AND** `spaSummary` SHALL be an empty array
-- **AND** no exception SHALL be thrown
+- **THEN** no units gives zeros and an empty `spaSummary`
 
 ### Requirement: Batch Result Schema
 
-The after-combat-report system SHALL define an `IBatchResult` schema
-that aggregates N `IPostBattleReport` samples produced by the Quick
-Resolve Monte Carlo runner, plus an `IBatchOutcome` per-run entry that
-retains per-run metadata alongside its report.
+The system SHALL aggregate Quick Resolve runs into `IBatchResult` = `{totalRuns, erroredRuns, baseSeed, winProbability {player, opponent, draw} in [0,1], turnCount {mean, median, p25, p75, p90, min, max}, heatShutdownFrequency, mechDestroyedFrequency, perUnitSurvival, mostLikelyOutcome}`. Each run SHALL produce `IBatchOutcome` `{runIndex (0-based), seed = baseSeed + runIndex, report, durationMs}`, or `{runIndex, seed, error, durationMs}` with no `report` when it throws; errored runs SHALL be excluded from probabilities.
 
 #### Scenario: IBatchResult contains required top-level fields
 
-- **GIVEN** a completed Quick Resolve batch with 100 runs
-- **WHEN** `aggregateBatchOutcomes` derives the result
-- **THEN** the `IBatchResult` SHALL contain `{totalRuns, erroredRuns,
-baseSeed, winProbability, turnCount, heatShutdownFrequency,
-mechDestroyedFrequency, perUnitSurvival, mostLikelyOutcome}`
-- **AND** `winProbability` SHALL be shaped `{player: number, opponent:
-number, draw: number}` with values in `[0, 1]`
-- **AND** `turnCount` SHALL be shaped `{mean, median, p25, p75, p90,
-min, max}` (all numbers)
+- **THEN** a 100-run batch result has every field with the shapes above
 
 #### Scenario: IBatchOutcome wraps one report
 
-- **GIVEN** one run inside a batch
-- **WHEN** the run completes
-- **THEN** the corresponding `IBatchOutcome` SHALL contain `{runIndex,
-seed, report: IPostBattleReport, durationMs}`
-- **AND** `runIndex` SHALL be the 0-based ordinal
-- **AND** `seed` SHALL equal `baseSeed + runIndex`
+- **THEN** each run records its index, seed `baseSeed + runIndex`, report, and duration
 
 #### Scenario: IBatchOutcome marks errored runs
 
-- **GIVEN** a run that throws during resolution
-- **WHEN** the batch runner captures the error
-- **THEN** the `IBatchOutcome` SHALL contain `{runIndex, seed, error:
-string, durationMs}` and SHALL NOT contain a `report` field
-- **AND** aggregation SHALL skip error entries when computing
-  probabilities
+- **THEN** a throwing run records `error` instead of `report` and is skipped in aggregation
 
 ### Requirement: Heat Shutdown Frequency
 
-The batch result SHALL expose `heatShutdownFrequency: {player: number,
-opponent: number}` expressing the fraction of successful runs in which
-any unit on that side shut down due to heat at least once during the
-match.
+`heatShutdownFrequency {player, opponent}` SHALL be the fraction of successful runs in which any unit of that side shut down from heat at least once; each match counts at most once.
 
 #### Scenario: Frequency derived from per-unit heat problems
 
-- **GIVEN** a batch of 100 runs where 18 matches had at least one
-  Player heat shutdown
-- **WHEN** the batch aggregates
-- **THEN** `heatShutdownFrequency.player` SHALL equal 0.18
+- **THEN** 18 of 100 matches with a player shutdown gives 0.18
 
 #### Scenario: Multiple shutdowns in one match count once
 
-- **GIVEN** a single match where three Player units each shut down once
-- **WHEN** aggregation runs
-- **THEN** that match SHALL increment the shutdown counter by 1 (not 3)
+- **THEN** three player shutdowns in one match count 1
 
 ### Requirement: Mech Destroyed Frequency
 
-The batch result SHALL expose `mechDestroyedFrequency: {player: number,
-opponent: number}` expressing the fraction of successful runs in which
-at least one unit on that side was destroyed.
+`mechDestroyedFrequency {player, opponent}` SHALL be the fraction of successful runs in which at least one unit of that side was destroyed; each match counts at most once.
 
 #### Scenario: Any-unit-destroyed counts as 1
 
-- **GIVEN** 50 runs where exactly one Player mech was destroyed and 20
-  runs where two Player mechs were destroyed
-- **WHEN** aggregation runs across a 100-run batch
-- **THEN** `mechDestroyedFrequency.player` SHALL equal 0.70
-- **AND** the counter SHALL NOT double-count matches with multiple
-  destroyed units
+- **THEN** 50 runs with one loss and 20 with two, of 100, give 0.70
 
 ### Requirement: Per-Unit Survival Rate
 
-The batch result SHALL expose `perUnitSurvival: Record<string, number>`
-mapping each unit id in the original encounter to the fraction of
-successful runs in which that unit ended the match not destroyed.
+`perUnitSurvival: Record<string, number>` SHALL map each encounter unit id to the fraction of successful runs it ended not destroyed.
 
 #### Scenario: Survival rate by unit id
 
-- **GIVEN** unit `"p1-atlas"` was not destroyed in 72 of 100 successful
-  runs
-- **WHEN** aggregation runs
-- **THEN** `perUnitSurvival["p1-atlas"]` SHALL equal 0.72
+- **THEN** "p1-atlas" surviving 72 of 100 gives 0.72
 
 #### Scenario: Destroyed unit always has zero survival
 
-- **GIVEN** unit `"op1-locust"` was destroyed in all 100 runs
-- **WHEN** aggregation runs
-- **THEN** `perUnitSurvival["op1-locust"]` SHALL equal 0.0
+- **THEN** "op1-locust" destroyed in all runs gives 0.0
 
 ### Requirement: Base Seed Reporting
 
-The batch result SHALL include `baseSeed: number` so the caller can
-reproduce the entire batch by re-invoking `runBatch` with the same seed
-and run count.
+The batch result SHALL include `baseSeed` so `runBatch` with the same seed and run count reproduces it exactly.
 
 #### Scenario: baseSeed round-trips
 
-- **GIVEN** a batch completed with `baseSeed = 9183`
-- **WHEN** `runBatch(config, { runs: 100, baseSeed: 9183 })` is invoked
-  a second time
-- **THEN** the second `IBatchResult` SHALL deep-equal the first
+- **THEN** rerunning `runBatch(config, { runs: 100, baseSeed: 9183 })` returns a deep-equal result
 
 ### Requirement: Match Terminal State Closed Enum (Engine Layer)
 
-The simulation engine SHALL emit a `MatchTerminalState` field on every equivalent runner output. It SHALL retain exactly seven values: `player_victory`, `opfor_victory`, `draw`, `mutual_destruction`, `timeout`, `forfeit`, and `withdrawal`.
-
-The classifier SHALL retain explicit forfeit and withdrawal precedence. A critical-anomaly halt SHALL classify as `draw`. Otherwise it SHALL honor the existing resolved winner, including objective victories with operational units on both sides, before testing the turn limit. Without a decisive winner it SHALL preserve mutual-destruction and one-sided-elimination classification.
-
-`timeout` SHALL mean an unresolved match with operational units on both sides that reaches the **effective configured turn limit, bounded by the engine ceiling**. The effective limit SHALL be `min(config.turnLimit, MAX_TURNS)` for a positive configured limit and `MAX_TURNS` otherwise. `MAX_TURNS` remains 100; timeout is no longer restricted to reaching 100 turns. An unresolved stop before that limit SHALL classify as `draw`.
+The engine SHALL emit `MatchTerminalState` on every runner output, from exactly `player_victory`, `opfor_victory`, `draw`, `mutual_destruction`, `timeout`, `forfeit`, `withdrawal`. Classification order: explicit forfeit and withdrawal first; a critical-anomaly halt is `draw`; then the resolved winner (including objective victories with survivors on both sides); then mutual destruction or one-sided elimination; then `timeout` when an unresolved match with operational units on both sides reaches the effective limit = `min(config.turnLimit, MAX_TURNS)` for a positive configured limit, else `MAX_TURNS` (100). An unresolved stop before that limit is `draw`.
 
 #### Scenario: Short configured limit
 
-- **GIVEN** a configured turn limit of 3 and operational units on both sides
-- **WHEN** the unresolved runner stops at turn 3
-- **THEN** its terminal state SHALL be `timeout`
+- **THEN** limit 3, both sides operational, unresolved at turn 3 is `timeout`
 
 #### Scenario: Ceiling bounds unlimited and excessive configurations
 
-- **GIVEN** a nonpositive configured limit or a configured limit above 100
-- **WHEN** an unresolved match reaches turn 100 with operational units on both sides
-- **THEN** its terminal state SHALL be `timeout`
+- **THEN** a nonpositive limit or one above 100 times out at turn 100
 
 #### Scenario: Objective victory beats timeout
 
-- **GIVEN** either side wins an objective while both sides retain operational units
-- **WHEN** the winner is resolved before or at the effective limit
-- **THEN** the terminal state SHALL be `player_victory` or `opfor_victory` matching that winner
-- **AND** it SHALL NOT be `timeout` or `draw`
+- **THEN** an objective win at or before the limit with survivors on both sides is the matching victory, never `timeout` or `draw`
 
 #### Scenario: Critical halt is distinct from timeout
 
-- **GIVEN** a run halted by a critical anomaly without a resolved victory
-- **WHEN** its terminal state is determined
-- **THEN** it SHALL be `draw`, including when the halt coincides with the effective limit
-- **AND** its existing halt flag and aborted terminal event SHALL remain unchanged
+- **THEN** a critical-anomaly halt without a victory is `draw`, even at the limit, and keeps its halt flag and aborted terminal event
 
 #### Scenario: Destruction and explicit exits retain their meanings
 
-- **GIVEN** an elimination, mutual destruction, explicit forfeit, or explicit withdrawal
-- **WHEN** its terminal state is determined
-- **THEN** the existing terminal value and explicit-exit precedence SHALL be retained
-- **AND** exactly one terminal value SHALL be assigned
+- **THEN** elimination, mutual destruction, forfeit, and withdrawal keep their values and precedence, with exactly one value assigned
 
 ### Requirement: Match Outcome Conservation Invariants
 
-The engine SHALL preserve conservation of unit and pilot fates. Each side's destroyed, survived, and withdrawn unit counts SHALL sum to its starting roster, with each unit counted once. Pilot terminal counts SHALL sum to the pilot roster, and KIA counts SHALL equal unit-destruction events attributed to pilot death or head destruction, globally and per side.
+The engine SHALL conserve fates: each side's destroyed + survived + withdrawn units SHALL equal its starting roster, each unit counted once; pilot terminal counts SHALL sum to the pilot roster; KIA counts SHALL equal unit destructions attributed to pilot death or head destruction, globally and per side.
 
 #### Scenario: Elimination victory conserves unit fates
 
-- **GIVEN** a destruction-based player victory
-- **WHEN** unit fates are counted
-- **THEN** at least one player unit SHALL remain operational and the opfor roster SHALL be destroyed or withdrawn
+- **THEN** a destruction-based player victory leaves at least one player unit operational and every opfor unit destroyed or withdrawn
 
 #### Scenario: Objective victory preserves both surviving rosters
 
-- **GIVEN** an objective victory with operational units on both sides
-- **WHEN** unit fates are counted
-- **THEN** those survivors SHALL remain survived and SHALL NOT be counted as destroyed or withdrawn to fit the victory classification
+- **THEN** survivors on both sides stay survived, never recounted as destroyed or withdrawn
 
 #### Scenario: Mutual destruction has no survivors
 
-- **GIVEN** a nonempty starting roster on each side and mutual destruction
-- **WHEN** unit fates are counted
-- **THEN** both sides SHALL have zero survivors
+- **THEN** both sides have zero survivors
 
 ### Requirement: Match Duration Bounded by Engine Ceiling
 
-The runner's turn count SHALL remain at or below `MAX_TURNS = 100`, and SHALL NOT exceed the effective configured turn limit. Aggregated turn counts SHALL reconcile with this bound. Reaching the ceiling SHALL NOT override an objective victory, elimination, mutual destruction, or critical halt.
+Turn count SHALL stay ≤ `MAX_TURNS` (100) and ≤ the effective configured limit, aggregates SHALL reconcile with that bound, and reaching the ceiling SHALL NOT override an objective victory, elimination, mutual destruction, or critical halt.
 
 #### Scenario: Unresolved match reaches the ceiling
 
-- **GIVEN** an unresolved match with operational units on both sides and an effective limit of 100
-- **WHEN** the runner reaches turn 100 without a critical halt
-- **THEN** its terminal state SHALL be `timeout`
+- **THEN** an unresolved match reaching turn 100 (limit 100, no halt) is `timeout`
 
 #### Scenario: Resolved match on the last permitted turn
 
-- **GIVEN** a victory or mutual destruction on the effective limit
-- **WHEN** the runner records its result
-- **THEN** it SHALL preserve that resolved terminal classification within the duration bound
+- **THEN** a victory or mutual destruction on the limit turn keeps that classification

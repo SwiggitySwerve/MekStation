@@ -69,6 +69,8 @@ export interface ParsedMTFHeader {
   config: string;
   techBase: string;
   year: number;
+  /** Positive parsed `original era:` year (MtfFile.java:161,335-341,1690-1693). */
+  originalBuildYear?: number;
   rulesLevel: string;
   mulId?: number;
   role?: string;
@@ -98,13 +100,23 @@ export function parseHeader(lines: string[]): ParsedMTFHeader {
     mulIdLine === undefined
       ? undefined
       : parseMtfInteger(mulIdLine, 'mul id') || undefined;
-  // Read only to refuse what Java refuses: `bv:` (MtfFile.java:1808) and a
-  // non-blank `original era:` (MtfFile.java:335-341).
+  // Read `bv:` only to refuse what Java refuses (MtfFile.java:1808).
   const bv = findMtfLine(lines, 'bv');
   if (bv !== undefined) parseMtfInteger(bv, 'bv');
+  // MtfFile.java:161,335-341,1690-1693: blank is skipped, non-integer throws,
+  // and only positive values set Entity.originalBuildYear.
   const originalEra = findMtfLine(lines, 'original era');
-  if (originalEra?.value.trim())
-    parseMtfInteger(originalEra, 'original era', originalEra.value.trim());
+  let originalBuildYear: number | undefined;
+  if (originalEra?.value.trim()) {
+    const parsedOriginalYear = parseMtfInteger(
+      originalEra,
+      'original era',
+      originalEra.value.trim(),
+    );
+    if (parsedOriginalYear > 0) {
+      originalBuildYear = parsedOriginalYear;
+    }
+  }
   const era = findMtfLine(lines, 'era');
   const rulesLevel = findMtfLine(lines, 'rules level');
 
@@ -114,6 +126,7 @@ export function parseHeader(lines: string[]): ParsedMTFHeader {
     config,
     techBase: parseField(lines, 'techbase') || 'Inner Sphere',
     year: parseMtfInteger(era, 'era', era?.value.trim()),
+    ...(originalBuildYear !== undefined ? { originalBuildYear } : {}),
     // MtfFile.java:831 parses the trimmed level.
     rulesLevel: String(
       parseMtfInteger(rulesLevel, 'rules level', rulesLevel?.value.trim()),
@@ -227,10 +240,11 @@ export function parseCriticalSlots(
       }
 
       if (
-        slotContent.includes(':') &&
-        !/:SIZE:/i.test(slotContent) &&
-        !slotContent.startsWith('-') &&
-        !slotContent.includes('(')
+        /^nocrit:/i.test(slotContent) ||
+        (slotContent.includes(':') &&
+          !/:SIZE:/i.test(slotContent) &&
+          !slotContent.startsWith('-') &&
+          !slotContent.includes('('))
       ) {
         if (currentLocation) {
           criticalSlots[currentLocation] = padSlots(

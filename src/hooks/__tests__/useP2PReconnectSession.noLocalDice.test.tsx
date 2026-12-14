@@ -12,6 +12,7 @@
  * gameplay store, a real host session driven through one whole turn
  * including the End-phase PSR the host resolves. Only the channel, the
  * durable log and the room are injected.
+ * @spec openspec/specs/multiplayer-sync/spec.md
  */
 
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -36,9 +37,7 @@ import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 
 import { runHostThroughFirstTurn } from '../../engine/__tests__/InteractiveSession.psrEndFixture.test-helpers';
 
-const MATCH_ID = 'match-1';
-
-function makeChannel() {
+function makeChannel(matchId: string) {
   let replayCallback: Parameters<
     IGameSessionChannel['onReplayStream']
   >[0] = () => undefined;
@@ -64,7 +63,7 @@ function makeChannel() {
     emitReplay: (events: readonly IGameEvent[]) =>
       replayCallback({
         kind: 'replay-stream',
-        matchId: MATCH_ID,
+        matchId,
         events,
         done: true,
       }),
@@ -72,7 +71,6 @@ function makeChannel() {
 }
 
 const metadata = {
-  matchId: MATCH_ID,
   hostPeerId: 'host-peer',
   guestPeerId: 'guest-peer',
   status: 'active' as const,
@@ -135,11 +133,13 @@ describe('P2P guest reconnect never rolls dice', () => {
     );
     store.setInteractiveSession(seeded);
 
-    const { channel, emitReplay } = makeChannel();
+    const { channel, emitReplay } = makeChannel(hostSession.id);
     renderHook(() =>
-      useP2PReconnectSession(MATCH_ID, {
+      useP2PReconnectSession(hostSession.id, {
         getLastSequence: jest.fn().mockResolvedValue(prefix.length - 1),
-        getMatchMetadata: jest.fn().mockResolvedValue(metadata),
+        getMatchMetadata: jest
+          .fn()
+          .mockResolvedValue({ ...metadata, matchId: hostSession.id }),
         // The prefix lives in memory only (nothing durable to reconcile),
         // so the host answers with the tail from the guest's last sequence.
         getEventsForMatch: jest.fn().mockResolvedValue([]),
@@ -182,7 +182,7 @@ describe('P2P guest reconnect never rolls dice', () => {
     // A stale board the divergence path will replace.
     store.setInteractiveSession(
       InteractiveSession.fromSession(
-        hydrateGameSessionFromEvents(MATCH_ID, hostEvents.slice(0, 2)),
+        hydrateGameSessionFromEvents(hostSession.id, hostEvents.slice(0, 2)),
         mirrorDiceRoller.createMirrorDiceRoller(),
       ),
     );
@@ -192,11 +192,13 @@ describe('P2P guest reconnect never rolls dice', () => {
         index === 1 ? { ...event, id: 'stale-event' } : event,
       );
 
-    const { channel, emitReplay } = makeChannel();
+    const { channel, emitReplay } = makeChannel(hostSession.id);
     renderHook(() =>
-      useP2PReconnectSession(MATCH_ID, {
+      useP2PReconnectSession(hostSession.id, {
         getLastSequence: jest.fn().mockResolvedValue(1),
-        getMatchMetadata: jest.fn().mockResolvedValue(metadata),
+        getMatchMetadata: jest
+          .fn()
+          .mockResolvedValue({ ...metadata, matchId: hostSession.id }),
         getEventsForMatch: jest.fn().mockResolvedValue(stale),
         deleteEventsForMatch: jest.fn().mockResolvedValue(undefined),
         ensureSyncRoom: jest.fn(),

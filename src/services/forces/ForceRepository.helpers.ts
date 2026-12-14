@@ -1,8 +1,4 @@
-import {
-  adaptUnitFromData,
-  fullUnitFromCustomSnapshot,
-} from '@/engine/adapters/CompendiumAdapter';
-import { parseCustomCombatDefinition } from '@/services/units/customCombatDefinition';
+import { getFamilyForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
 import {
   IForce,
   IAssignment,
@@ -11,7 +7,12 @@ import {
   ForceStatus,
   ForcePosition,
 } from '@/types/force';
-import { parseUnitReference } from '@/types/unit/UnitIndex';
+import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
+import {
+  isUnitFamily,
+  parseUnitReference,
+  type UnitFamily,
+} from '@/types/unit/UnitIndex';
 import { calculateUnitBV as calculateBV } from '@/utils/construction/bvAdapter';
 
 import { getSQLiteService } from '../persistence/SQLiteService';
@@ -38,6 +39,7 @@ export interface AssignmentRow {
   notes: string | null;
   /** Absent on rows read before the column existed. */
   roster_unit_id?: string | null;
+  campaign_id?: string | null;
 }
 
 export function rowToAssignment(row: AssignmentRow): IAssignment {
@@ -49,6 +51,7 @@ export function rowToAssignment(row: AssignmentRow): IAssignment {
     slot: row.slot,
     notes: row.notes ?? undefined,
     ...(row.roster_unit_id ? { rosterUnitId: row.roster_unit_id } : {}),
+    ...(row.campaign_id ? { campaignId: row.campaign_id } : {}),
   };
 }
 
@@ -57,7 +60,7 @@ export interface CalculatedUnitStats {
   readonly tonnage: number;
 }
 
-type MissingUnitStats = {
+export type MissingUnitStats = {
   readonly missingUnit: NonNullable<IForceStats['missingUnits']>[number];
   readonly bv?: never;
   readonly tonnage?: never;
@@ -75,6 +78,7 @@ export function missingUnitStats(unitId: string): MissingUnitStats {
 
 export type CanonicalUnitStatsResolver = (
   unitId: string,
+  link?: { campaignId: string; rosterUnitId: string },
 ) => CalculatedUnitStats | MissingUnitStats | null | undefined;
 
 export interface ForceStatsResolutionOptions {
@@ -96,13 +100,22 @@ export function calculateStats(
   const missingUnits: NonNullable<IForceStats['missingUnits']>[number][] = [];
   for (const assignment of assignments) {
     if (assignment.unitId) {
-      const unitStats = calculateUnitStats(assignment.unitId, options);
+      const { campaignId, rosterUnitId, unitId } = assignment;
+      const assigned =
+        campaignId && rosterUnitId
+          ? options.canonicalUnitStatsResolver?.(unitId, {
+              campaignId,
+              rosterUnitId,
+            })
+          : undefined;
+      const unitStats = assigned ?? calculateUnitStats(unitId, options);
       if ('missingUnit' in unitStats) {
         missingUnits.push(unitStats.missingUnit);
         continue;
       }
-      totalBV += unitStats.bv;
-      totalTonnage += unitStats.tonnage;
+      const validated = validateCalculatedStats(unitId, unitStats);
+      totalBV += validated.bv;
+      totalTonnage += validated.tonnage;
     }
   }
 
@@ -141,39 +154,176 @@ export function calculateUnitStats(
   );
 }
 
+function requireValidBV(bv: unknown, unitId: string): number {
+  // MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 BVCalculator.java:232-239:
+  // legitimate zero BV (e.g. destroyed carcass) is distinct from unavailable/non-finite BV.
+  if (typeof bv !== 'number' || !Number.isFinite(bv) || bv < 0) {
+    throw new Error(`Unavailable BV for unit ${unitId}: ${String(bv)}`);
+  }
+  return bv === 0 ? 0 : bv;
+}
+
+function requireValidTonnage(tonnage: unknown, unitId: string): number {
+  if (typeof tonnage !== 'number' || !Number.isFinite(tonnage) || tonnage < 0) {
+    throw new Error(`Invalid tonnage for unit ${unitId}: ${String(tonnage)}`);
+  }
+  return tonnage === 0 ? 0 : tonnage;
+}
+
+export function validateCalculatedStats(
+  unitId: string,
+  stats: CalculatedUnitStats,
+): CalculatedUnitStats {
+  return {
+    bv: requireValidBV(stats.bv, unitId),
+    tonnage: requireValidTonnage(stats.tonnage, unitId),
+  };
+}
+
+function familyForUnitType(unitType: unknown): UnitFamily | undefined {
+  if (typeof unitType !== 'string' || unitType.trim().length === 0) {
+    return undefined;
+  }
+  const canonicalFamily = getFamilyForUnitType(unitType);
+  if (canonicalFamily) {
+    return canonicalFamily;
+  }
+  if (isMechUnit({ unitType }) || unitType === 'Biped' || unitType === 'Quad') {
+    return 'battlemechs';
+  }
+  return undefined;
+}
+
+export function resolveSavedDesignFamily(
+  unitData: Record<string, unknown>,
+  rowUnitType?: unknown,
+): UnitFamily | undefined {
+  let explicitFamily: UnitFamily | undefined;
+  if (Object.hasOwn(unitData, 'family') && unitData.family !== undefined) {
+    if (!isUnitFamily(unitData.family)) {
+      throw new Error(`Invalid saved unit family: ${String(unitData.family)}`);
+    }
+    explicitFamily = unitData.family;
+  }
+
+  const rawUnitType = unitData.unitType;
+  const hasPayloadUnitType =
+    typeof rawUnitType === 'string' && rawUnitType.trim().length > 0;
+  const unitTypeFamily = familyForUnitType(rawUnitType);
+
+  if (
+    explicitFamily !== undefined &&
+    unitTypeFamily !== undefined &&
+    explicitFamily !== unitTypeFamily
+  ) {
+    throw new Error(
+      `Saved unit family "${explicitFamily}" conflicts with unitType "${String(rawUnitType)}" (${unitTypeFamily})`,
+    );
+  }
+
+  if (explicitFamily !== undefined) {
+    return explicitFamily;
+  }
+  if (unitTypeFamily !== undefined) {
+    return unitTypeFamily;
+  }
+  if (hasPayloadUnitType) {
+    return undefined;
+  }
+  return familyForUnitType(rowUnitType) ?? 'battlemechs';
+}
+
 function calculateCustomUnitStats(unitId: string): CalculatedUnitStats | null {
   const reference = parseUnitReference(unitId);
-  let customUnit: { data: string; tonnage: number } | undefined;
+  const requestedFamily: UnitFamily = reference.family ?? 'battlemechs';
+  let customUnit:
+    | { data: string; tonnage: number; unit_type?: string | null }
+    | undefined;
   try {
     const db = getSQLiteService().getDatabase();
 
     customUnit = db
-      .prepare('SELECT data, tonnage FROM custom_units WHERE id = ?')
-      .get(reference.id) as { data: string; tonnage: number } | undefined;
+      .prepare('SELECT data, tonnage, unit_type FROM custom_units WHERE id = ?')
+      .get(reference.id) as
+      | { data: string; tonnage: number; unit_type?: string | null }
+      | undefined;
   } catch {
     return null;
   }
   if (!customUnit) return null;
+
+  let unitData: unknown;
   try {
-    const unitData: unknown = JSON.parse(customUnit.data);
-    if (reference.family && reference.family !== 'battlemechs') {
-      const snapshot = parseCustomCombatDefinition(
-        typeof unitData === 'object' && unitData !== null
-          ? { ...unitData, id: reference.id }
-          : unitData,
-        unitId,
-      );
-      if (!snapshot) throw new Error('Invalid saved combat construction');
-      const bv = adaptUnitFromData(fullUnitFromCustomSnapshot(snapshot)).bv;
-      if (bv === undefined) throw new Error('Saved native BV unavailable');
-      return { bv, tonnage: customUnit.tonnage };
+    unitData = JSON.parse(customUnit.data);
+  } catch (error) {
+    const rowFamily = familyForUnitType(customUnit.unit_type);
+    if (rowFamily !== undefined && rowFamily !== requestedFamily) {
+      return null;
     }
-    return { bv: calculateBV(unitData), tonnage: customUnit.tonnage };
+    throw new Error(
+      `Cannot calculate BV for saved unit ${unitId}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+
+  try {
+    if (
+      typeof unitData === 'object' &&
+      unitData !== null &&
+      !Array.isArray(unitData)
+    ) {
+      const savedFamily = resolveSavedDesignFamily(
+        unitData as Record<string, unknown>,
+        customUnit.unit_type,
+      );
+      if (savedFamily !== undefined && savedFamily !== requestedFamily) {
+        return null;
+      }
+    }
+    return calculateSavedDesignStats(unitId, unitData, customUnit.tonnage);
   } catch (error) {
     throw new Error(
       `Cannot calculate BV for saved unit ${unitId}: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
+}
+
+/**
+ * Compute stats for a saved design across all seven unit families via the
+ * single live BV owner (`bvAdapter.calculateUnitBV`; MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587
+ * `BVCalculator.java:103-120,190-194,232-242`). Never falls back to committed
+ * BV or substitutes zero when calculation fails.
+ */
+export function calculateSavedDesignStats(
+  unitId: string,
+  unitData: unknown,
+  tonnage: number,
+): CalculatedUnitStats {
+  const reference = parseUnitReference(unitId);
+  const requestedFamily: UnitFamily = reference.family ?? 'battlemechs';
+  if (
+    typeof unitData !== 'object' ||
+    unitData === null ||
+    Array.isArray(unitData)
+  ) {
+    throw new Error('Saved unit payload must be a JSON object');
+  }
+  const record = unitData as Record<string, unknown>;
+  const savedFamily = resolveSavedDesignFamily(record);
+  if (savedFamily !== undefined && savedFamily !== requestedFamily) {
+    throw new Error(
+      `Saved unit family mismatch for ${unitId}: expected ${requestedFamily}, got ${savedFamily}`,
+    );
+  }
+  const hasNonEmptyId =
+    typeof record.id === 'string' && record.id.trim().length > 0;
+  const bvSource =
+    requestedFamily !== 'battlemechs' && !hasNonEmptyId
+      ? { ...record, id: reference.id }
+      : record;
+  return validateCalculatedStats(unitId, {
+    bv: calculateBV(bvSource),
+    tonnage,
+  });
 }
 
 function calculateCanonicalUnitStats(
@@ -183,7 +333,14 @@ function calculateCanonicalUnitStats(
   if (!resolver) {
     return null;
   }
-  return resolver(unitId) ?? null;
+  const resolved = resolver(unitId);
+  if (!resolved) {
+    return null;
+  }
+  if ('missingUnit' in resolved) {
+    return resolved;
+  }
+  return validateCalculatedStats(unitId, resolved);
 }
 
 export function hydrateForce(

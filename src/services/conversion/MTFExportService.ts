@@ -3,6 +3,7 @@ import {
   type SingletonFactory,
 } from '@/services/core/createSingleton';
 import { ISerializedUnit } from '@/types/unit/UnitSerialization';
+import { resolveMechOriginalBuildYear } from '@/utils/construction/validationYear';
 
 import {
   MTF_SLOTS_PER_LOCATION,
@@ -84,6 +85,11 @@ export class MTFExportService {
       lines.push(`Config:${formatConfig(unit.configuration, unit.isOmni)}`);
       lines.push(`techbase:${techBase}`);
       lines.push(`era:${unit.year}`);
+
+      const originalBuildYear = resolveMechOriginalBuildYear(unit);
+      if (originalBuildYear !== undefined) {
+        lines.push('original era:' + originalBuildYear);
+      }
 
       if (extendedUnit.source) {
         lines.push(`source:${extendedUnit.source}`);

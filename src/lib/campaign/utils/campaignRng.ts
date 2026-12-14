@@ -1,4 +1,5 @@
 /**
+ * @spec openspec/specs/game-engine-orchestration/spec.md
  * Campaign Daily RNG — seeded random streams for day processors
  *
  * Per audit finding D-10 (2026-06-09 audit, remediation W3.4): daily
@@ -28,33 +29,20 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 /** Random function shape every campaign roll consumer accepts: [0, 1). */
 export type RandomFn = () => number;
 
-/** Widened campaign view carrying the persisted RNG seed. */
-type ISeededCampaign = ICampaign & { readonly rngSeed?: number };
+/** The same two inputs are available on the stored campaign body. */
+type SeededCampaign = Pick<ICampaign, 'id'> & { readonly rngSeed?: number };
 
-/**
- * FNV-1a 32-bit hash — stable string → uint32 derivation used for the
- * legacy-campaign fallback seed and for folding day/stream keys into the
- * campaign seed. Chosen for determinism + zero dependencies, not crypto.
- */
-function fnv1a(text: string): number {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return hash >>> 0;
-}
+import { identitySeed } from '@/utils/gameplay/identitySeed';
 
 /**
  * Resolve the campaign's RNG seed. Prefers the persisted `rngSeed`
  * (stamped at creation since the D-10 fix); legacy campaigns fall back
  * to a deterministic hash of the campaign id so replays still work.
  */
-export function resolveCampaignSeed(campaign: ICampaign): number {
-  const seeded = campaign as ISeededCampaign;
-  return seeded.rngSeed !== undefined
-    ? seeded.rngSeed >>> 0
-    : fnv1a(campaign.id);
+export function resolveCampaignSeed(campaign: SeededCampaign): number {
+  return campaign.rngSeed !== undefined
+    ? campaign.rngSeed >>> 0
+    : identitySeed(campaign.id);
 }
 
 /**
@@ -77,7 +65,8 @@ export function createDailyRandom(
   // failed-save replay) must reproduce identical rolls.
   const dayKey = date.toISOString().slice(0, 10);
   const seed =
-    (resolveCampaignSeed(campaign) ^ fnv1a(`${dayKey}:${streamId}`)) >>> 0;
+    (resolveCampaignSeed(campaign) ^ identitySeed(`${dayKey}:${streamId}`)) >>>
+    0;
   const rng = new SeededRandom(seed);
   return () => rng.next();
 }
