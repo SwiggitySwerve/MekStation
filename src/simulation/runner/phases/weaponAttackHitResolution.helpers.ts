@@ -7,6 +7,7 @@ import {
   IGameState,
 } from '@/types/gameplay';
 import { consumeAmmo, isEnergyWeapon } from '@/utils/gameplay/ammoTracking';
+import { platoonAmmunition } from '@/utils/gameplay/ammoTracking/weapons';
 import { resolveDamage } from '@/utils/gameplay/damage';
 import { canFall } from '@/utils/gameplay/movement/terrainPsrTriggers';
 import { checkPhaseDamagePSR } from '@/utils/gameplay/pilotingSkillRolls';
@@ -116,12 +117,15 @@ export function consumeWeaponAmmo(options: {
 
   const attackerForAmmo = currentState.units[attackerId];
   const ammoStateBefore = attackerForAmmo.ammoState;
+  const personal = platoonAmmunition(attackerForAmmo, weapon);
+  if (personal === 'personal') return currentState;
   if (
     ammoStateBefore !== undefined &&
     Object.keys(ammoStateBefore).length > 0 &&
-    !isEnergyWeapon(weapon.name)
+    (personal || !isEnergyWeapon(weapon.name))
   ) {
-    const baseWeaponType = ammoWeaponType ?? weaponTypeFromMountId(weapon.id);
+    const baseWeaponType =
+      personal?.family ?? ammoWeaponType ?? weaponTypeFromMountId(weapon.id);
     const ammoResult = consumeAmmo(ammoStateBefore, attackerId, baseWeaponType);
     if (ammoResult) {
       currentState = {

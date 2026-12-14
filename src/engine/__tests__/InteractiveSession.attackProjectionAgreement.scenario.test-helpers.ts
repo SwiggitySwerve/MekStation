@@ -378,10 +378,10 @@ function buildUnitsWithVehicleTarget(): readonly IGameUnit[] {
   );
 }
 
-function buildUnitsWithVehicleAttacker(): readonly IGameUnit[] {
-  return buildUnits().map((unit) =>
-    unit.id === 'a1' ? asVehicleUnit(unit) : unit,
-  );
+function buildUnitsWithVehicleAttacker(
+  units = buildUnits(),
+): readonly IGameUnit[] {
+  return units.map((unit) => (unit.id === 'a1' ? asVehicleUnit(unit) : unit));
 }
 
 function buildUnitsWithStackedVehicleTarget(): readonly IGameUnit[] {
@@ -668,7 +668,9 @@ function setupWreckSessionAtWeaponAttack(): IGameSession {
   return session;
 }
 
-function setupIndirectSessionAtWeaponAttack(): IGameSession {
+function setupIndirectSessionAtWeaponAttack(
+  units = buildUnitsWithSpotter(),
+): IGameSession {
   let session = createGameSession(
     {
       mapRadius: 8,
@@ -676,7 +678,7 @@ function setupIndirectSessionAtWeaponAttack(): IGameSession {
       victoryConditions: ['elimination'],
       optionalRules: [],
     } as never,
-    buildUnitsWithSpotter(),
+    units,
   );
   session = startGame(session, GameSide.Player);
   session = rollInitiative(session);
@@ -1669,12 +1671,16 @@ it('keeps hull-down vehicle front-weapon blocks aligned between preview and comm
 });
 
 it('keeps hull-down vehicle front-mounted indirect fire available', () => {
-  let session = setupVehicleAttackerSessionAtWeaponAttack();
+  // Compute.java:1566-1568,7863-7878 (48fcb2f64). An ordinary launcher
+  // needs a blocked line and a valid indirect solution for this exception.
+  let session = setupIndirectSessionAtWeaponAttack(
+    buildUnitsWithVehicleAttacker(buildUnitsWithSpotter()),
+  );
   session = withUnitState(session, 'a1', {
     ...session.currentState.units.a1,
     hullDown: true,
   });
-  const grid = makeClearGrid(3);
+  const grid = makeIndirectFireGrid();
   const attackerToken = makeToken({
     unitId: 'a1',
     isSelected: true,
@@ -1682,10 +1688,15 @@ it('keeps hull-down vehicle front-mounted indirect fire available', () => {
     facing: Facing.Southeast,
     unitType: TokenUnitType.Vehicle,
   });
+  const spotterToken = makeToken({
+    unitId: 's1',
+    position: session.currentState.units.s1.position,
+    facing: Facing.North,
+  });
   const targetToken = makeToken({
     unitId: 't1',
     side: GameSide.Opponent,
-    position: { q: 2, r: 0 },
+    position: session.currentState.units.t1.position,
     facing: Facing.North,
   });
   const weapons = [
@@ -1703,12 +1714,15 @@ it('keeps hull-down vehicle front-mounted indirect fire available', () => {
     attacker: attackerToken,
     hexes: Array.from(grid.hexes.values(), (hex) => hex.coord),
     grid,
-    tokens: [attackerToken, targetToken],
+    tokens: [attackerToken, spotterToken, targetToken],
     weapons,
     combatState: session.currentState,
-  }).find((hex) => hex.hex.q === 2 && hex.hex.r === 0);
+  }).find((hex) => hex.hex.q === 5 && hex.hex.r === 0);
 
   expect(projection).toMatchObject({
+    losState: 'blocked',
+    indirectFireSpotterId: 's1',
+    indirectFireToHitPenalty: 1,
     attackable: true,
     weaponIdsAvailable: ['lrm-5-front'],
     attackInvalidReason: undefined,
@@ -1740,6 +1754,12 @@ it('keeps hull-down vehicle front-mounted indirect fire available', () => {
   expect(declared).toBeDefined();
   const payload = declared!.payload as IAttackDeclaredPayload;
   expect(payload.weapons).toEqual(['lrm-5-front']);
+  expect(payload.toHitNumber).toBe(projection?.toHitNumber);
+  expect(
+    result.events.some(
+      (event) => event.type === GameEventType.IndirectFireSpotterSelected,
+    ),
+  ).toBe(true);
   expect(payload.weaponAttacks).toEqual([
     expect.objectContaining({
       weaponId: 'lrm-5-front',

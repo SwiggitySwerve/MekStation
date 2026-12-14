@@ -190,6 +190,13 @@ export function runWeaponAttackShots(options: {
     }
 
     currentState = markWeaponFiredForHeat(currentState, unitId, baseWeapon.id);
+    const targetManifest =
+      manifestsByUnit?.get(targetId) ?? targetBeforeShot.criticalSlotManifest;
+    const targetStateForAMS =
+      targetManifest !== undefined &&
+      targetManifest !== targetBeforeShot.criticalSlotManifest
+        ? { ...targetBeforeShot, criticalSlotManifest: targetManifest }
+        : targetBeforeShot;
     const resolvedShot = resolveSpecialProjectileHit({
       baseWeapon,
       shotWeapon,
@@ -219,6 +226,7 @@ export function runWeaponAttackShots(options: {
         incomingAttackArc: firingArc,
         targetWeapons: weaponsByUnit?.get(targetId),
         targetAmmoState: targetBeforeShot.ammoState,
+        targetState: targetStateForAMS,
         unavailableAMSWeaponIds: targetBeforeShot.weaponsFiredThisTurn,
         selectedAMSWeaponId,
         optionalRules,
@@ -233,6 +241,7 @@ export function runWeaponAttackShots(options: {
       targetId,
       incomingWeaponId: weaponId,
       interception: resolvedShot.amsInterception,
+      defenderManifest: targetManifest,
     });
 
     currentState = resolveWeaponHit({

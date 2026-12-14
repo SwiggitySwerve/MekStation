@@ -56,7 +56,7 @@ import {
   synthesizeGameUnits,
   type UnitHydrationMap,
 } from './SimulationRunnerState';
-import { createMinimalGrid } from './SimulationRunnerSupport';
+import { createRunnerBoard } from './SimulationRunnerSupport';
 import { appendRunnerGameEndedEvent } from './SimulationRunnerTerminalEvent';
 import { IDetectorConfig, ISimulationRunResult } from './types';
 import {
@@ -217,13 +217,9 @@ export class SimulationRunner {
     const events: IGameEvent[] = [];
     const gameId = `sim-${config.seed}`;
 
-    const grid = createMinimalGrid(config.mapRadius);
+    const { grid, seededHexTerrain } = createRunnerBoard(config);
     const state = createInitialState(config, this.hydration);
     const manifestsByUnit = this.createCriticalSlotManifestRunMap();
-    // Per `add-scenario-objective-engine`: the objective map seeded
-    // into the initial state is also stamped onto the GameCreated
-    // payload so the persisted event log replays objective state.
-    const seededObjectives = state.objectives;
 
     // Per `emit-game-created-from-runner` (`simulation-system` delta —
     // "Runner Emits GameCreated as Seed Event"): emit `GameCreated` as
@@ -255,12 +251,13 @@ export class SimulationRunner {
           },
           units: gameUnits,
           replayFidelityVersion: CURRENT_REPLAY_FIDELITY_VERSION,
+          ...(seededHexTerrain ? { hexTerrain: seededHexTerrain } : {}),
           // Per `add-scenario-objective-engine`: stamp the placed
           // objective markers so the event log fully replays
           // objective state. Omitted for markerless runs.
-          ...(seededObjectives !== undefined &&
-          Object.keys(seededObjectives).length > 0
-            ? { objectives: seededObjectives }
+          ...(state.objectives !== undefined &&
+          Object.keys(state.objectives).length > 0
+            ? { objectives: state.objectives }
             : {}),
           ...(state.c3Network !== undefined &&
           state.c3Network.networks.length > 0
@@ -304,6 +301,7 @@ export class SimulationRunner {
         events,
         gameId,
         weaponsByUnit: this.weaponsByUnit,
+        movementCapabilitiesByUnit: this.movementCapabilitiesByUnit,
         random: this.random,
       });
 

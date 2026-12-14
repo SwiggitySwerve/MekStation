@@ -5,6 +5,7 @@
 
 import type { IGameOutcome } from '@/services/game-resolution/GameOutcomeCalculator';
 import type { IWeapon } from '@/simulation/ai/types';
+import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type {
   IBattleLaunchLinkage,
@@ -27,10 +28,12 @@ import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededD6Roller, SeededRandom } from '@/simulation/core';
 import {
+  GameEventType,
   GameSide,
   GameStatus,
   type IGameSession,
   type IGameConfig,
+  type IGameCreatedPayload,
   type IGameUnit,
   type IGameEvent,
   type IGameState,
@@ -77,6 +80,7 @@ import {
   ejectInteractiveSessionUnit,
   goInteractiveSessionProne,
   requestInteractiveSessionSpot,
+  pivotInteractiveSessionTurret,
   twistInteractiveSessionTorso,
   type ApplyMovementArgs,
   type IInteractiveSessionPhysicalAttackOptions,
@@ -139,13 +143,75 @@ type InteractiveSessionConstructorArgs = [
   // predates this change (MP, most direct test constructions) —
   // those sessions persist no seed, unchanged behavior.
   seed?: number,
+  environmentalConditions?: IGameConfig['environmentalConditions'],
 ];
+
+function copyRecoveredStringList(
+  values: readonly string[] | undefined,
+): readonly string[] {
+  return Array.isArray(values)
+    ? values.filter((entry): entry is string => typeof entry === 'string')
+    : [];
+}
+
+function cloneRecoveredGameConfig(config: IGameConfig): IGameConfig {
+  return {
+    mapRadius: config.mapRadius,
+    turnLimit: config.turnLimit,
+    victoryConditions: copyRecoveredStringList(config.victoryConditions),
+    optionalRules: copyRecoveredStringList(config.optionalRules),
+    ...(config.neuralInterfaceMode !== undefined
+      ? { neuralInterfaceMode: config.neuralInterfaceMode }
+      : {}),
+    ...(config.fogOfWar !== undefined ? { fogOfWar: config.fogOfWar } : {}),
+    ...(config.environmentalConditions !== undefined
+      ? { environmentalConditions: { ...config.environmentalConditions } }
+      : {}),
+    ...(config.encounterId !== undefined
+      ? { encounterId: config.encounterId }
+      : {}),
+    ...(config.campaignId !== undefined
+      ? { campaignId: config.campaignId }
+      : {}),
+    ...(config.contractId !== undefined
+      ? { contractId: config.contractId }
+      : {}),
+    ...(config.scenarioId !== undefined
+      ? { scenarioId: config.scenarioId }
+      : {}),
+    ...(config.forcedWithdrawal !== undefined
+      ? { forcedWithdrawal: config.forcedWithdrawal }
+      : {}),
+    ...(config.seed !== undefined ? { seed: config.seed } : {}),
+  };
+}
+
+function recoveredLinkageFromSession(
+  session: IGameSession,
+): IBattleLaunchLinkage {
+  const created = session.events.find(
+    (event) => event.type === GameEventType.GameCreated,
+  );
+  const payload = created?.payload as IGameCreatedPayload | undefined;
+  return {
+    campaignId: session.config.campaignId ?? null,
+    contractId: session.config.contractId ?? null,
+    scenarioId: session.config.scenarioId ?? null,
+    encounterId: session.config.encounterId ?? null,
+    ...(payload?.encounterMeta !== undefined
+      ? { encounterMeta: payload.encounterMeta }
+      : {}),
+    ...(payload?.quickMeta !== undefined
+      ? { quickMeta: payload.quickMeta }
+      : {}),
+  };
+}
 
 export class InteractiveSession
   implements IGameplaySessionPort, IGameplaySessionIntents
 {
   private session: IGameSession;
-  private readonly gameConfig: IGameConfig;
+  private gameConfig: IGameConfig;
   private readonly weaponsByUnit: Map<string, readonly IWeapon[]>;
   private readonly movementByUnit: Map<string, IMovementCapability>;
   private readonly gunneryByUnit: Map<string, number>;
@@ -158,7 +224,7 @@ export class InteractiveSession
   private readonly random: SeededRandom;
   private readonly grid: IHexGrid;
   private readonly botPlayer: BotPlayer;
-  private readonly runtimeContext: IInteractiveSessionRuntimeContext;
+  private runtimeContext: IInteractiveSessionRuntimeContext;
   /**
    * Per `add-authoritative-roll-arbitration` (Wave 3a): on the server
    * path, callers (`ServerMatchHost`) inject a roller backed by
@@ -187,7 +253,7 @@ export class InteractiveSession
   private suppressOutcomePublication = false;
   private deferCommandEffects = false;
   private matchLogDiverged = false;
-  private readonly linkage: IBattleLaunchLinkage;
+  private linkage: IBattleLaunchLinkage;
 
   constructor(...args: InteractiveSessionConstructorArgs) {
     const [
@@ -203,6 +269,7 @@ export class InteractiveSession
       optionalRules = [],
       victoryConditions = ['elimination'],
       seed,
+      environmentalConditions,
     ] = args;
     this.random = random;
     this.grid = grid;
@@ -230,6 +297,7 @@ export class InteractiveSession
       optionalRules,
       victoryConditions,
       seed,
+      environmentalConditions,
     );
     this.linkage = linkage;
 
@@ -362,6 +430,16 @@ export class InteractiveSession
    * session in over the freshly-created one so `currentState` reflects
    * the full replayed history rather than a fresh Setup-phase board.
    */
+  private static adoptRecoveredSession(
+    instance: InteractiveSession,
+    session: IGameSession,
+  ): void {
+    instance.session = session;
+    instance.gameConfig = cloneRecoveredGameConfig(session.config);
+    instance.linkage = recoveredLinkageFromSession(session);
+    instance.runtimeContext = instance.createRuntimeContext();
+  }
+
   static fromSession(
     session: IGameSession,
     d6Roller: D6Roller,
@@ -387,8 +465,8 @@ export class InteractiveSession
       session.config.victoryConditions,
     );
     // Replace the fresh Setup-phase session with the replayed one so
-    // `currentState` (status / turn / phase / board) matches history.
-    instance.session = session;
+    // `currentState`, `gameConfig`, `linkage`, and `runtimeContext` match history.
+    InteractiveSession.adoptRecoveredSession(instance, session);
     instance.outcomeJournal.adopt(session);
     return instance;
   }
@@ -431,7 +509,7 @@ export class InteractiveSession
       session.config.optionalRules,
       session.config.victoryConditions,
     );
-    instance.session = session;
+    InteractiveSession.adoptRecoveredSession(instance, session);
     instance.outcomeJournal.adopt(session);
     instance.suppressOutcomePublication =
       options.suppressOutcomePublication === true;
@@ -467,8 +545,13 @@ export class InteractiveSession
     session: IGameSession,
     readCustom?: ReadCustomCombatDefinition,
     publicationStorage?: OutcomePublicationStorage,
+    assignedCatalogUnits?: readonly IAssignedCatalogUnit[],
   ): Promise<InteractiveSession> {
-    const adapted = await deriveAdaptedUnitsFromSession(session, readCustom);
+    const adapted = await deriveAdaptedUnitsFromSession(
+      session,
+      readCustom,
+      assignedCatalogUnits,
+    );
     const playerAdapted = adapted.filter((u) => u.side === GameSide.Player);
     const opponentAdapted = adapted.filter((u) => u.side === GameSide.Opponent);
 
@@ -508,8 +591,8 @@ export class InteractiveSession
       session.config.victoryConditions,
     );
     // Replace the fresh Setup-phase session with the replayed one so
-    // `currentState` (status / turn / phase / board) matches history.
-    instance.session = session;
+    // `currentState`, `gameConfig`, `linkage`, and `runtimeContext` match history.
+    InteractiveSession.adoptRecoveredSession(instance, session);
     instance.outcomePublicationStorage = publicationStorage ?? matchLogStorage;
     instance.outcomeJournal.adopt(
       session,
@@ -627,6 +710,11 @@ export class InteractiveSession
       unitId,
       enhancement,
     );
+  };
+
+  pivotTurret = (unitId: string, secondaryFacing: Facing): void => {
+    this.assertActiveForAction();
+    pivotInteractiveSessionTurret(this.runtimeContext, unitId, secondaryFacing);
   };
 
   torsoTwist = (unitId: string, secondaryFacing: Facing): void => {
@@ -858,10 +946,14 @@ export async function recoverInteractiveSession(
           acknowledge.call(storage, publicationMatchId, terminalEventId)
       : undefined,
   };
+  const metadata = session.config.campaignId
+    ? await storage.getMatchMetadata?.(matchId)
+    : undefined;
   const recovered = await InteractiveSession.fromSessionAsync(
     session,
     readCustom,
     publicationStorage,
+    metadata?.assignedCatalogUnits,
   );
   if (session.currentState.status === GameStatus.Completed)
     recovered.resumeOutcomePublication();

@@ -390,7 +390,7 @@ it.each(['vehicles:scorpion-light-tank', 'aerospace:riever-f-100b'])(
   },
 );
 
-it('keeps the recorded BattleMech construction bytes and 21-key shape unchanged', async () => {
+it('keeps the recorded BattleMech construction bytes unchanged and 22-key shape pinned', async () => {
   const saved = { ...load('atlas-as7-d'), id: 'custom-byte-atlas' };
   const expected = customCombatSnapshotSchema.strip().parse(saved);
   const adapted = await adaptUnit(saved.id, {}, () => saved);
@@ -415,7 +415,10 @@ it('keeps the recorded BattleMech construction bytes and 21-key shape unchanged'
   const recorded = (session.events[0].payload as IGameCreatedPayload).units[0]
     .customUnitDefinition;
   expect(JSON.stringify(recorded)).toBe(JSON.stringify(expected));
-  expect(Object.keys(customCombatSnapshotSchema.shape)).toHaveLength(21);
+  // Widened 21 -> 22 per C4 inclusion ruling for optional true-only
+  // riscHeatSinkOverrideKit (MegaMek 48fcb2f64 HeatResolver.java:718-720,753+);
+  // legacy Atlas bytes and SHA-256 below remain unchanged.
+  expect(Object.keys(customCombatSnapshotSchema.shape)).toHaveLength(22);
   const sha = crypto
     .createHash('sha256')
     .update(JSON.stringify(recorded))

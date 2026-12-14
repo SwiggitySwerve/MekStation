@@ -16,18 +16,7 @@ interface IPhysicalDisplacementOutcome {
   readonly impossibleDisplacementDestroyedUnitId?: string;
 }
 
-export function elevationDifferenceBetween(
-  grid: IHexGrid | undefined,
-  attacker: IGameState['units'][string],
-  target: IGameState['units'][string],
-): number {
-  if (!grid) return 0;
-  const attackerHex = grid.hexes.get(
-    `${attacker.position.q},${attacker.position.r}`,
-  );
-  const targetHex = grid.hexes.get(`${target.position.q},${target.position.r}`);
-  return (targetHex?.elevation ?? 0) - (attackerHex?.elevation ?? 0);
-}
+export { elevationDifferenceBetween } from '@/utils/gameplay/physicalAttacks/elevation';
 
 export function displaceUnit(
   state: IGameState,

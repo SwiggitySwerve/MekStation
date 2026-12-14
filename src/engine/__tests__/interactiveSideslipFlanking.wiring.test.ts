@@ -214,9 +214,11 @@ describe('interactive and runner movement queue no sideslip or flanking PSR for 
     ]);
     expect(psrCodes(events)).toEqual([]);
 
-    // The runner prices the shift as a lateral step (side-step cost 2); the
-    // session prices the same hexes as an ordinary turn-and-forward path.
+    // Both paths charge the same lateral step even though only the runner
+    // emits the decomposed steps in the declaration.
     const runner = runnerMove(session, to, Facing.North, MovementType.Run, 2);
+    expect(declared(events).mpUsed).toBe(2);
+    expect(declared(runner).mpUsed).toBe(declared(events).mpUsed);
     expect(declared(runner).steps?.map((step) => step.kind)).toEqual([
       'lateral',
     ]);

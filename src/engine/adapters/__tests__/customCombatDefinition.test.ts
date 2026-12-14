@@ -12,7 +12,7 @@ jest.mock('@/services/units/CanonicalUnitService', () => ({
   }),
 }));
 jest.mock('@/services/units/CustomUnitApiService', () => ({
-  customUnitApiService: { getById: jest.fn() },
+  customUnitApiService: { getById: jest.fn(), getVersion: jest.fn() },
 }));
 
 const saved = {
@@ -120,10 +120,13 @@ it('keeps BLK source qualifiers out of the recorded BattleMech snapshot', () => 
   }
 });
 
-it('records exactly the 21 BattleMech construction keys', () => {
+it('records exactly the 22 BattleMech construction keys', () => {
   // The snapshot omits shared-schema fields by name (BLK source qualifiers and
   // library metadata). Pin the resulting key set so a new shared-schema field
   // cannot widen recorded GameCreated snapshots without a deliberate change.
+  // Widened 21 -> 22 per C4 inclusion ruling for optional true-only
+  // riscHeatSinkOverrideKit (MegaMek 48fcb2f64 HeatResolver.java:718-720,753+;
+  // MtfFile.java:277-282,313; Mek.java:5326-5330,6619-6625).
   expect(Object.keys(customCombatSnapshotSchema.shape).sort()).toEqual([
     'armor',
     'chassis',
@@ -139,6 +142,7 @@ it('records exactly the 21 BattleMech construction keys', () => {
     'model',
     'movement',
     'quirks',
+    'riscHeatSinkOverrideKit',
     'rulesLevel',
     'structure',
     'techBase',
@@ -215,4 +219,71 @@ it('rejects unknown nested construction keys on the recorded snapshot', () => {
       equipment: [{ id: 'medium-laser', location: 'LEFT_ARM', extra: true }],
     }).success,
   ).toBe(false);
+});
+
+describe('assigned custom construction', () => {
+  it('distinguishes missing history, an unavailable service and invalid saved data', async () => {
+    const { customCombatVersionReader } =
+      await import('@/services/units/customCombatVersionReader');
+    const get = jest.mocked(customUnitApiService.getVersion);
+    const reader = customCombatVersionReader(4);
+    get.mockResolvedValueOnce(null);
+    await expect(reader(saved.id)).rejects.toThrow(/version 4 is missing\.$/);
+    get.mockRejectedValueOnce(new Error('Network unavailable'));
+    await expect(reader(saved.id)).rejects.toThrow(
+      /Could not read .* version 4/,
+    );
+    get.mockResolvedValueOnce({ version: 5, data: saved } as never);
+    await expect(reader(saved.id)).rejects.toThrow(
+      /version 4 .*different revision/,
+    );
+    get.mockResolvedValueOnce({ version: 4, data: {} } as never);
+    await expect(reader(saved.id)).rejects.toThrow(
+      /version 4 is invalid or unsupported/,
+    );
+  });
+
+  it('uses the row identity while leaving the originally submitted document intact', async () => {
+    const { readCustomRevisionData } =
+      await import('@/services/units/customCombatRevision');
+    const row = {
+      unitId: saved.id,
+      version: 1,
+      data: JSON.stringify({ ...saved, id: 'editing-tab' }),
+    };
+    expect(readCustomRevisionData(row, saved.id, 1)).toEqual(saved);
+    expect(JSON.parse(row.data).id).toBe('editing-tab');
+    expect(readCustomRevisionData(row, saved.id, 2)).toBeNull();
+    expect(readCustomRevisionData(row, 'custom-other', 1)).toBeNull();
+    for (const data of ['[]', 'null', '{', 'true']) {
+      expect(readCustomRevisionData({ ...row, data }, saved.id, 1)).toBeNull();
+    }
+  });
+
+  it('reads only the assigned version and refuses a mismatched, missing or malformed response', async () => {
+    const { customCombatVersionReader } =
+      await import('@/services/units/customCombatVersionReader');
+    const get = jest.mocked(customUnitApiService.getVersion);
+    const reader = customCombatVersionReader(1);
+    get.mockResolvedValueOnce({ version: 1, data: saved } as never);
+    const unit = await adaptUnit(saved.id, {}, reader);
+    expect(unit?.armor.left_arm).toBe(30);
+    expect(get).toHaveBeenCalledWith(saved.id, 1);
+    for (const row of [
+      null,
+      { version: 2, data: saved },
+      { version: 1, data: { ...saved, id: 'custom-other' } },
+      { version: 1, data: { id: saved.id } },
+    ]) {
+      get.mockResolvedValueOnce(row as never);
+      await expect(reader(saved.id)).rejects.toThrow(/version 1/);
+    }
+    expect(customUnitApiService.getById).not.toHaveBeenCalled();
+    get.mockClear();
+    for (const invalid of [0, 1.5, Number.MAX_SAFE_INTEGER + 1])
+      await expect(
+        customCombatVersionReader(invalid)(saved.id),
+      ).rejects.toThrow(/version/);
+    expect(get).not.toHaveBeenCalled();
+  });
 });

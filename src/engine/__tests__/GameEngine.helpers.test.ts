@@ -10,12 +10,78 @@
  * loses posture/type/SPA visibility again.
  */
 
-import { toAIUnitState } from '@/engine/GameEngine.helpers';
-import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupport';
-import { GameSide } from '@/types/gameplay';
+import {
+  createGridFromHexTerrain,
+  seedHexTerrainFromGrid,
+  toAIUnitState,
+} from '@/engine/GameEngine.helpers';
+import {
+  createMinimalUnitState,
+  createMinimalWeapon,
+  toAIUnitState as runnerView,
+} from '@/simulation/runner/SimulationRunnerSupport';
+import { Facing, GameSide, type IUnitGameState } from '@/types/gameplay';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 
 describe('toAIUnitState', () => {
   const position = { q: 0, r: 0 };
+
+  it('keeps absolute torso facing and per-install locations while applying live damage exactly once', () => {
+    const unit: IUnitGameState = {
+      ...createMinimalUnitState('unit-4', GameSide.Player, position),
+      facing: Facing.North,
+      secondaryFacing: Facing.Southeast,
+      weaponLocationById: { a: 'LL', b: 'CT', c: 'RA' },
+      jammedWeapons: ['a'],
+      destroyedArtemisFcs: [
+        { kind: 'artemis_iv', componentName: 'Artemis IV', location: 'RA' },
+      ],
+      ammo: { legacy: 7 },
+    };
+    const weapons = [
+      createMinimalWeapon('a'),
+      { ...createMinimalWeapon('b'), location: 'RT' },
+      { ...createMinimalWeapon('c'), hasArtemisIV: true },
+    ];
+    const ai = toAIUnitState(unit, weapons, 3);
+    expect(ai.secondaryFacing).toBe(Facing.Southeast);
+    expect(ai.weapons.map((w) => w.location)).toEqual(['LL', 'RT', 'RA']);
+    expect(ai.weapons.map((w) => w.destroyed)).toEqual([true, false, false]);
+    expect(ai.weapons[2].hasArtemisIV).toBeUndefined();
+    expect(ai.weapons).toEqual(runnerView(unit, weapons).weapons);
+    expect(weapons[0]).toEqual(createMinimalWeapon('a'));
+    expect(weapons[2].hasArtemisIV).toBe(true);
+    expect(ai.ammo).toEqual({ legacy: 7 });
+    expect(toAIUnitState(unit, [], 4).weapons).toEqual([]);
+    expect(
+      toAIUnitState({ ...unit, prone: true }, weapons, 4).secondaryFacing,
+    ).toBeUndefined();
+  });
+
+  it('projects represented family even when the legacy type is absent and ignores a vehicle torso twist', () => {
+    const unit: IUnitGameState = {
+      ...createMinimalUnitState('unit-5', GameSide.Player, position),
+      unitType: undefined,
+      torsoTwist: 'left',
+      secondaryFacing: Facing.Southeast,
+      combatState: {
+        kind: 'vehicle',
+        state: createVehicleCombatState({
+          unitId: 'unit-5',
+          motionType: GroundMotionType.TRACKED,
+          originalCruiseMP: 4,
+          armor: {},
+          structure: {},
+        }),
+      },
+    };
+    const ai = toAIUnitState(unit, [], 4);
+    expect(ai.combatStateKind).toBe('vehicle');
+    expect(ai.torsoTwist).toBeUndefined();
+    expect(ai.secondaryFacing).toBeUndefined();
+  });
 
   it('propagates prone, unitType, and abilities that BotPlayer consumes', () => {
     // Producer fixture mirrors a hydrated session unit: prone BattleMech
@@ -62,5 +128,28 @@ describe('toAIUnitState', () => {
     expect(aiState.gunnery).toBe(3);
     expect(aiState.isRetreating).toBe(true);
     expect(aiState.retreatTargetEdge).toBe('north');
+  });
+});
+
+describe('seedHexTerrainFromGrid', () => {
+  it.each([
+    { fuelTankId: 'tank-3' },
+    { fuelTankElevation: 0 },
+    { cliffTopExits: [1, 3] },
+    { isOnFire: false },
+  ])('keeps metadata on a level-zero clear hex %j', (metadata) => {
+    const tile = {
+      coordinate: { q: 0, r: 1 },
+      elevation: 0,
+      features: [{ type: TerrainType.Clear, level: 0, ...metadata }],
+    };
+    const grid = createGridFromHexTerrain(2, [tile]);
+    const seed = seedHexTerrainFromGrid(grid);
+    expect(seed).toEqual([tile]);
+    expect(createGridFromHexTerrain(2, seed)).toEqual(grid);
+  });
+
+  it('omits plain clear hexes from the recording', () => {
+    expect(seedHexTerrainFromGrid(createGridFromHexTerrain(2, []))).toEqual([]);
   });
 });

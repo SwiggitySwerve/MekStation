@@ -1,9 +1,5 @@
-import type {
-  IC3NetworkUnit,
-  IC3NetworkState,
-} from '@/utils/gameplay/c3Network';
+import type { IC3NetworkState } from '@/utils/gameplay/c3Network';
 
-import { lineOfSightOptionsFromGameState } from '@/engine/InteractiveSession.indirectFire';
 import {
   IAttackerState,
   IGameState,
@@ -11,7 +7,11 @@ import {
   ITargetState,
   RangeBracket,
 } from '@/types/gameplay';
-import { calculateLOS } from '@/utils/gameplay/lineOfSight';
+import { calculateGroundToAirAltitudeModifier } from '@/utils/gameplay/aerospace/groundToAir';
+import { buildC3TargetingOptions } from '@/utils/gameplay/combatProjection.conditions';
+import { isGroundToGroundGameAttack } from '@/utils/gameplay/groundToGround';
+import { weaponRangeProfile } from '@/utils/gameplay/range';
+import { strictestApplicableMinimumRange } from '@/utils/gameplay/range';
 import {
   calculateToHit,
   calculateToHitWithC3,
@@ -20,14 +20,14 @@ import {
 
 import type { IWeapon } from '../../ai/types';
 
-import { hasPlaytest3C3SpotterLineOfSightRule } from './weaponAttackC3';
-
 export function calculateWeaponAttackToHit(options: {
   readonly attackerState: IAttackerState;
   readonly targetState: ITargetState;
   readonly rangeBracket: RangeBracket;
   readonly distance: number;
   readonly attackerId: string;
+  readonly attackerUnit?: IGameState['units'][string];
+  readonly targetUnit?: IGameState['units'][string];
   readonly targetPosition: IGameState['units'][string]['position'];
   readonly weapon: IWeapon;
   readonly c3State: IC3NetworkState | undefined;
@@ -40,6 +40,7 @@ export function calculateWeaponAttackToHit(options: {
   const {
     attackerId,
     attackerState,
+    attackerUnit,
     c3State,
     currentState,
     distance,
@@ -50,64 +51,66 @@ export function calculateWeaponAttackToHit(options: {
     semiGuidedTagContext,
     targetPosition,
     targetState,
+    targetUnit,
     weapon,
   } = options;
 
+  const attacker = attackerUnit ?? currentState.units[attackerId];
+  const minimumRangeApplies =
+    attacker && targetUnit
+      ? isGroundToGroundGameAttack(attacker, targetUnit)
+      : true;
+  const effectiveMinRange = strictestApplicableMinimumRange(
+    [weapon.minRange],
+    distance,
+    minimumRangeApplies,
+  );
+  const groundToAirAltitudeModifier =
+    attacker && targetUnit
+      ? calculateGroundToAirAltitudeModifier(attacker, targetUnit)
+      : null;
+  const effectiveAttackerState = groundToAirAltitudeModifier
+    ? {
+        ...attackerState,
+        damageModifiers: [
+          ...attackerState.damageModifiers,
+          groundToAirAltitudeModifier,
+        ],
+      }
+    : attackerState;
+
   if (c3State === undefined || isIndirectFire) {
     return calculateToHit(
-      attackerState,
+      effectiveAttackerState,
       targetState,
       rangeBracket,
       distance,
-      weapon.minRange,
+      effectiveMinRange,
       weapon.id,
       semiGuidedTagContext,
     );
   }
 
-  const c3RequiresSpotterLineOfSight =
-    hasPlaytest3C3SpotterLineOfSightRule(optionalRules);
+  const c3TargetingOptions = buildC3TargetingOptions({
+    targetId: targetUnit?.id,
+    grid,
+    combatState: currentState,
+    optionalRules,
+    targetPosition,
+  });
   return calculateToHitWithC3(
-    attackerState,
+    effectiveAttackerState,
     targetState,
     rangeBracket,
     distance,
     {
       attackerEntityId: attackerId,
       targetPosition,
-      weaponRangeProfile: {
-        short: weapon.shortRange,
-        medium: weapon.mediumRange,
-        long: weapon.longRange,
-        ...(weapon.extremeRange !== undefined
-          ? { extreme: weapon.extremeRange }
-          : {}),
-        ...(weapon.minRange > 0 ? { minimum: weapon.minRange } : {}),
-      },
+      weaponRangeProfile: weaponRangeProfile(weapon, effectiveMinRange),
       c3State,
-      ...(c3RequiresSpotterLineOfSight
-        ? {
-            targetingOptions: {
-              requireSpotterTargetLineOfSight: true,
-              spotterHasTargetLineOfSight: (spotter: IC3NetworkUnit) =>
-                grid
-                  ? calculateLOS(
-                      spotter.position,
-                      targetPosition,
-                      grid,
-                      undefined,
-                      undefined,
-                      lineOfSightOptionsFromGameState(
-                        currentState,
-                        optionalRules,
-                      ),
-                    ).hasLOS
-                  : false,
-            },
-          }
-        : {}),
+      ...(c3TargetingOptions ? { targetingOptions: c3TargetingOptions } : {}),
     },
-    weapon.minRange,
+    effectiveMinRange,
     weapon.id,
     semiGuidedTagContext,
   );

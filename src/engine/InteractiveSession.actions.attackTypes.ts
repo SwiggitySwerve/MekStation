@@ -15,9 +15,9 @@ import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
  * is supplied, `applyInteractiveSessionAttack` pre-computes the
  * indirect-fire resolution per weapon and threads the first
  * `permitted && isIndirect` result into `declareAttack` (the engine path
- * established by PR-K + PR-K4). When omitted, the function behaves
- * identically to its pre-K5 contract — no resolution computed, no
- * indirect-fire events emitted.
+ * established by PR-K + PR-K4). When detached, non-fogged sessions
+ * can recover a recorded board. Legacy sessions with no recorded terrain
+ * still use the boardless path. Fogged sessions require a live grid.
  */
 export interface IApplyAttackInput {
   readonly session: IGameSession;

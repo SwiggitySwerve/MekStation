@@ -6,6 +6,7 @@ import {
   IGameState,
   IHexGrid,
 } from '@/types/gameplay';
+import { requestedWeaponFireMode } from '@/utils/gameplay/weaponAttackBuilder';
 
 import type { IAttackEvent } from '../../ai/AIPlayerEvents';
 import type { IWeapon } from '../../ai/types';
@@ -23,6 +24,10 @@ import {
   getSelectedFiringMode,
   selectedAmmoWeaponType,
 } from './weaponAttackFiringModes';
+import {
+  evaluateRunnerMountPreShotLegality,
+  resolveRunnerWeaponRoster,
+} from './weaponAttackMountLegality';
 import { buildWeaponAttackShotContext } from './weaponAttackShotContext';
 import { runWeaponAttackShots } from './weaponAttackShots';
 import { validateDeclaredAttackTarget } from './weaponAttackTargetValidation';
@@ -37,6 +42,7 @@ export function runWeaponAttackMount(options: {
   readonly primaryTargetId?: string;
   readonly hydratedWeapons?: readonly IWeapon[];
   readonly weaponLookup: ReadonlyMap<string, IWeapon>;
+  readonly seenDeclaredWeaponIds?: ReadonlySet<string>;
   readonly d6Roller: () => number;
   readonly grid?: IHexGrid;
   readonly optionalRules?: readonly string[];
@@ -45,6 +51,10 @@ export function runWeaponAttackMount(options: {
   readonly weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
   readonly environmentalConditions?: IEnvironmentalConditions;
 }): { readonly state: IGameState; readonly stopUnitAttack: boolean } {
+  if (isInactiveWeaponPhaseUnit(options.currentState.units[options.unitId])) {
+    return { state: options.currentState, stopUnitAttack: true };
+  }
+
   let targetId = attackTargetIdForWeapon(options.attackEvent, options.weaponId);
   const targetValidation = validateDeclaredAttackTarget({
     currentState: options.currentState,
@@ -75,19 +85,6 @@ export function runWeaponAttackMount(options: {
   }
 
   const baseWeapon = hydratedWeapon ?? createMinimalWeapon(options.weaponId);
-  if (baseWeapon.destroyed) {
-    appendWeaponAttackInvalidEvent({
-      events: options.events,
-      gameId: options.gameId,
-      turn: options.currentState.turn,
-      attackerId: options.unitId,
-      targetId,
-      weaponId: options.weaponId,
-      reason: 'WeaponDestroyed',
-    });
-    return { state: options.currentState, stopUnitAttack: false };
-  }
-
   const selectedModeId =
     options.attackEvent.payload.weaponModes?.[options.weaponId];
   const selectedMode = getSelectedFiringMode(baseWeapon, selectedModeId);
@@ -122,6 +119,46 @@ export function runWeaponAttackMount(options: {
     return { state: options.currentState, stopUnitAttack: true };
   }
 
+  const weaponRoster = resolveRunnerWeaponRoster(
+    options.hydratedWeapons && options.hydratedWeapons.length > 0
+      ? options.hydratedWeapons
+      : options.weaponsByUnit?.get(options.unitId),
+    options.weaponLookup,
+  );
+  const preShotLegality = evaluateRunnerMountPreShotLegality({
+    currentState: options.currentState,
+    manifestsByUnit: options.manifestsByUnit,
+    events: options.events,
+    unitId: options.unitId,
+    weaponId: options.weaponId,
+    attackerNow,
+    targetNow,
+    baseWeapon,
+    weaponRoster,
+    fireMode: requestedWeaponFireMode(
+      options.weaponId,
+      options.attackEvent.payload,
+    ),
+    seenDeclaredWeaponIds: options.seenDeclaredWeaponIds,
+    grid: options.grid,
+    optionalRules: options.optionalRules,
+  });
+  if (!preShotLegality.legal) {
+    appendWeaponAttackInvalidEvent({
+      events: options.events,
+      gameId: options.gameId,
+      turn: options.currentState.turn,
+      attackerId: options.unitId,
+      targetId,
+      weaponId: options.weaponId,
+      reason: preShotLegality.reason,
+      ...(preShotLegality.details !== undefined
+        ? { details: preShotLegality.details }
+        : {}),
+    });
+    return { state: options.currentState, stopUnitAttack: false };
+  }
+
   const shotContext = buildWeaponAttackShotContext({
     ...options,
     attackerNow,
@@ -132,6 +169,19 @@ export function runWeaponAttackMount(options: {
     ammoWeaponType,
   });
   if (shotContext === undefined) {
+    return { state: options.currentState, stopUnitAttack: false };
+  }
+  if (preShotLegality.deferredWaterInvalid !== undefined) {
+    appendWeaponAttackInvalidEvent({
+      events: options.events,
+      gameId: options.gameId,
+      turn: options.currentState.turn,
+      attackerId: options.unitId,
+      targetId,
+      weaponId: options.weaponId,
+      reason: preShotLegality.deferredWaterInvalid.reason,
+      details: preShotLegality.deferredWaterInvalid.details,
+    });
     return { state: options.currentState, stopUnitAttack: false };
   }
 

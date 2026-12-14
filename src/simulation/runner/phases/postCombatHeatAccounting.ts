@@ -109,6 +109,7 @@ export function computeHeatAccounting(options: {
   readonly manifest?: CriticalSlotManifest;
   readonly unit: IUnitGameState;
   readonly unitId: string;
+  readonly declaredMovementHeat?: number;
   readonly weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
   readonly grid?: IHexGrid;
   readonly environmentalConditions?: IEnvironmentalConditions;
@@ -121,7 +122,10 @@ export function computeHeatAccounting(options: {
     weaponsByUnit?.get(unitId),
     unit.weaponQuirks,
   );
-  const movementHeat = computeMovementHeat(unit);
+  // HeatResolver.java:87-109 and QuadVee.java:311-343 (MegaMek 48fcb2f64).
+  // The move was priced with its actual mode, before clearing conversion state.
+  const movementHeat =
+    options.declaredMovementHeat ?? computeMovementHeat(unit);
 
   const componentDamage = unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE;
   const engineHeat = getEngineCriticalHeat(

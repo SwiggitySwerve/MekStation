@@ -181,6 +181,14 @@ test.each(cases)(
     const fetchSpy = jest
       .spyOn(globalThis, 'fetch')
       .mockImplementation(async (input) => {
+        if (String(input).startsWith(`${endpoint}/assigned-design?`)) {
+          // Even a failed verification that withholds cached repair limits
+          // must never be treated as a player edit.
+          return {
+            status: 503,
+            json: async () => ({ kind: 'refused', message: 'offline' }),
+          } as Response;
+        }
         if (String(input) !== endpoint) {
           throw new Error(`Unexpected network request: ${String(input)}`);
         }
@@ -277,9 +285,21 @@ test.each(cases)(
           ([, delay]) => delay === AUTO_SAVE_DEBOUNCE_MS,
         ),
       ).toHaveLength(0);
-      expect(
-        fetchSpy.mock.calls.map(([, init]) => init?.method ?? 'GET'),
-      ).toEqual(['GET']);
+      const requests = fetchSpy.mock.calls;
+      expect(requests.filter(([url]) => String(url) === endpoint)).toHaveLength(
+        1,
+      );
+      for (const [url, init] of requests) {
+        expect(init?.method ?? 'GET').toBe('GET');
+        if (String(url) !== endpoint) {
+          expect(String(url).startsWith(`${endpoint}/assigned-design?`)).toBe(
+            true,
+          );
+          expect(
+            new URL(String(url), 'http://local').searchParams.get('unitId'),
+          ).toBeTruthy();
+        }
+      }
     } finally {
       unmount?.();
       unsubscribe();

@@ -14,11 +14,13 @@ export const DEFAULT_GUNNERY = 4;
 export const BASE_HEAT_SINKS = 10;
 export const ENGINE_HEAT_PER_CRITICAL = ENGINE_HIT_HEAT;
 export const LETHAL_PILOT_WOUNDS = 6;
-export const WALK_HEAT = 1;
-export const RUN_HEAT = 2;
-export const EVADE_HEAT_BONUS = 2;
-export const SPRINT_HEAT = 3;
-export const JUMP_HEAT = 3;
+export {
+  WALK_HEAT,
+  RUN_HEAT,
+  EVADE_HEAT_BONUS,
+  SPRINT_HEAT,
+  JUMP_HEAT,
+} from '@/constants/heat';
 export const MEDIUM_LASER_HEAT = 3;
 export const MEDIUM_LASER_DAMAGE = 5;
 export const MEDIUM_LASER_SHORT_RANGE = 3;

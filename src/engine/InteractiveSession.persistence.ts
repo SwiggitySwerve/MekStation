@@ -1,3 +1,5 @@
+import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
+
 import { toast } from '@/components/shared/Toast';
 import {
   gateReplaySurfaceHistory,
@@ -118,6 +120,7 @@ export type MatchLogHydrationStorage = Pick<
     Pick<
       MatchLogStorage,
       | 'getLastSequence'
+      | 'getMatchMetadata'
       | 'getOutcomePublication'
       | 'acknowledgeOutcomePublication'
     >
@@ -131,10 +134,14 @@ type InteractiveLaunchRecoveryStorage = Pick<
 export async function persistInteractiveLaunchRecoveryLog(
   session: IGameSession,
   storage: InteractiveLaunchRecoveryStorage = matchLogStorage,
+  assignedCatalogUnits?: readonly IAssignedCatalogUnit[],
 ): Promise<void> {
   const matchId = session.matchId ?? session.id;
   const writes: Promise<unknown>[] = [];
   try {
+    // Do not expose recoverable events without the construction they require.
+    if (assignedCatalogUnits?.length)
+      await storage.upsertMatchMetadata({ matchId, assignedCatalogUnits });
     for (const event of session.events) {
       writes.push(storage.appendEvent(matchId, event));
     }

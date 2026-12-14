@@ -1,14 +1,15 @@
-import {
-  hasAmmoForAI,
-  isAmmoDependent,
-} from '@/utils/gameplay/ammoTracking/weapons';
+import { isAmmoDependent } from '@/utils/gameplay/ammoTracking/weapons';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
-import { hexDistance } from '@/utils/gameplay/hexMath';
+import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 
 import type { SeededRandom } from '../core/SeededRandom';
 import type { IAIUnitState, IWeapon } from './types';
 
 import { computeAmmoRunway } from './AIAmmoRunway';
+import {
+  hasEngageablePlannedWeapons,
+  type IAITargetEstimateOptions,
+} from './AITargetToHitEstimate';
 import {
   type IAITierResourceParameters,
   INERT_RESOURCE_PARAMETERS,
@@ -20,8 +21,10 @@ import {
 } from './AIWeaponModeSelector';
 import { scoreTarget } from './AttackAITargetScoring';
 import {
+  type IAttackPlanningOptions,
   targetArcFromAttacker,
   weaponCanCoverArc,
+  selectPlannableWeapons,
   orderWeaponsByEfficiency,
   bracketRankFor,
   maximumWeaponRange,
@@ -48,7 +51,7 @@ export class AttackAI {
       if (target.unitId === attacker.unitId) return false;
       if (target.destroyed) return false;
 
-      const distance = hexDistance(attacker.position, target.position);
+      const distance = weaponAttackDistance(attacker, target);
       return distance <= maxWeaponRange;
     });
   }
@@ -74,6 +77,7 @@ export class AttackAI {
     random: SeededRandom,
     attacker?: IAIUnitState,
     resource?: IAITierResourceParameters,
+    options?: IAITargetEstimateOptions,
   ): IAIUnitState | null {
     if (targets.length === 0) {
       return null;
@@ -91,9 +95,15 @@ export class AttackAI {
     // deterministic across runs that share a seed (regression: the
     // SimulationRunner determinism tests were flaky when the random
     // consumption depended on whether a tie existed).
-    const scored = targets.map((t) => ({
+    const engageableTargets = options?.enforceWeaponPlanningLegality
+      ? targets.filter((t) => hasEngageablePlannedWeapons(attacker, t, options))
+      : targets;
+    const candidateTargets =
+      engageableTargets.length > 0 ? engageableTargets : targets;
+
+    const scored = candidateTargets.map((t) => ({
       target: t,
-      score: scoreTarget(attacker, t, resource),
+      score: scoreTarget(attacker, t, resource, options),
     }));
     scored.sort((a, b) => b.score - a.score);
     const topScore = scored[0].score;
@@ -123,33 +133,12 @@ export class AttackAI {
   selectWeapons(
     attacker: IAIUnitState,
     target: IAIUnitState,
+    options?: IAttackPlanningOptions,
   ): readonly IWeapon[] {
-    const distance = hexDistance(attacker.position, target.position);
-    const targetArc = targetArcFromAttacker(attacker, target);
-
-    // Pass 1: basic filters (destroyed / range / ammo / arc).
-    const viable = attacker.weapons.filter((weapon) => {
-      if (weapon.destroyed) return false;
-      if (distance > maximumWeaponRange(weapon)) return false;
-
-      if (!hasAmmoForAI(weapon, attacker.ammo[weapon.id])) return false;
-
-      if (!weaponCanCoverArc(weapon, targetArc)) return false;
-
-      return true;
-    });
-
-    // Pass 2: minRange handling (task 4.3). Skip LRM-style weapons
-    // where target is INSIDE minRange when at least one other
-    // weapon can fire without the minimum-range penalty. If every
-    // weapon we have is at minRange, keep them all — better to
-    // fire at a penalty than to fire nothing.
-    const hasAnyAboveMinRange = viable.some(
-      (w) => w.minRange === 0 || distance > w.minRange,
-    );
-    const afterMinRange = hasAnyAboveMinRange
-      ? viable.filter((w) => w.minRange === 0 || distance > w.minRange)
-      : viable;
+    const distance = weaponAttackDistance(attacker, target);
+    // Passes 1–2 (destroyed / range / ammo / mount legality + minRange) live
+    // in single-owner `selectPlannableWeapons`.
+    const afterMinRange = selectPlannableWeapons(attacker, target, options);
 
     // Pass 3: sort by efficiency descending (short > medium > long
     // within ties). Heat-budget culling downstream operates on the
@@ -190,11 +179,17 @@ export class AttackAI {
       readonly resource?: IAITierResourceParameters;
       /** Heat headroom for mode selection (safe threshold minus committed). */
       readonly heatHeadroom?: number;
+      /** Optional encounter grid for represented underwater/torpedo checks. */
+      readonly grid?: IAttackPlanningOptions['grid'];
     } = {},
   ): readonly IFireListEntry[] {
     const resource = options.resource ?? INERT_RESOURCE_PARAMETERS;
-    const ordered = this.selectWeapons(attacker, target);
-    const distance = hexDistance(attacker.position, target.position);
+    const ordered = this.selectWeapons(
+      attacker,
+      target,
+      options.grid !== undefined ? { grid: options.grid } : undefined,
+    );
+    const distance = weaponAttackDistance(attacker, target);
 
     const modeContextBase: Omit<IWeaponModeContext, 'ammoTurnsRemaining'> = {
       distance,

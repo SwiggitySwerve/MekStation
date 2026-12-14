@@ -12,6 +12,7 @@ import type { IWeapon, IWeaponFiringMode } from '../../ai/types';
 import {
   resolveAMSInterception,
   resolveSingleMissileAMSWeaponHit,
+  type IReactiveAMSRunnerOptions,
   type IResolvedAMSInterception,
 } from './weaponAttackAMS';
 import {
@@ -71,6 +72,20 @@ export function resolveClusterModeHit(options: {
   };
 }
 
+function amsContextFromCluster(
+  clusterContext: IMissileClusterModifierContext | undefined,
+): IReactiveAMSRunnerOptions {
+  return {
+    incomingAttackArc: clusterContext?.incomingAttackArc,
+    targetWeapons: clusterContext?.targetWeapons,
+    targetAmmoState: clusterContext?.targetAmmoState,
+    targetState: clusterContext?.targetState,
+    unavailableAMSWeaponIds: clusterContext?.unavailableAMSWeaponIds,
+    selectedAMSWeaponId: clusterContext?.selectedAMSWeaponId,
+    optionalRules: clusterContext?.optionalRules,
+  };
+}
+
 function resolveMissileClusterHit(options: {
   baseWeapon: IWeapon;
   shotWeapon: IWeapon;
@@ -104,12 +119,7 @@ function resolveMissileClusterHit(options: {
     clusterRoll,
     clusterModifier,
     clusterDice,
-    incomingAttackArc: clusterContext?.incomingAttackArc,
-    targetWeapons: clusterContext?.targetWeapons,
-    targetAmmoState: clusterContext?.targetAmmoState,
-    unavailableAMSWeaponIds: clusterContext?.unavailableAMSWeaponIds,
-    selectedAMSWeaponId: clusterContext?.selectedAMSWeaponId,
-    optionalRules: clusterContext?.optionalRules,
+    ...amsContextFromCluster(clusterContext),
   });
   const projectileCount = amsInterception?.projectilesRemaining ?? clusterHits;
 
@@ -146,12 +156,7 @@ function resolveStreakModeHit(options: {
     clusterRoll: 11,
     clusterModifier: 0,
     clusterDice: [11],
-    incomingAttackArc: clusterContext?.incomingAttackArc,
-    targetWeapons: clusterContext?.targetWeapons,
-    targetAmmoState: clusterContext?.targetAmmoState,
-    unavailableAMSWeaponIds: clusterContext?.unavailableAMSWeaponIds,
-    selectedAMSWeaponId: clusterContext?.selectedAMSWeaponId,
-    optionalRules: clusterContext?.optionalRules,
+    ...amsContextFromCluster(clusterContext),
   });
   const remainingProjectiles =
     amsInterception?.projectilesRemaining ?? projectileCount;
@@ -186,12 +191,7 @@ export function resolveSpecialProjectileHit(options: {
     baseWeapon: options.baseWeapon,
     shotWeapon: options.shotWeapon,
     d6Roller: options.d6Roller,
-    incomingAttackArc: options.clusterContext?.incomingAttackArc,
-    targetWeapons: options.clusterContext?.targetWeapons,
-    targetAmmoState: options.clusterContext?.targetAmmoState,
-    unavailableAMSWeaponIds: options.clusterContext?.unavailableAMSWeaponIds,
-    selectedAMSWeaponId: options.clusterContext?.selectedAMSWeaponId,
-    optionalRules: options.clusterContext?.optionalRules,
+    ...amsContextFromCluster(options.clusterContext),
   });
   if (singleMissileAMSResult.amsInterception !== undefined) {
     return singleMissileAMSResult;

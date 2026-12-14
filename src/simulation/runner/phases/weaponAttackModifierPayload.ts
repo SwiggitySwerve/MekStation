@@ -4,10 +4,9 @@ import {
   IHexGrid,
   IToHitModifier,
 } from '@/types/gameplay';
-import { isEnergyWeapon } from '@/utils/gameplay/ammoTracking';
-import { calculateEnvironmentalModifiers } from '@/utils/gameplay/environmentalModifiers';
-import { isMissileWeapon } from '@/utils/gameplay/specialWeaponMechanics';
+import { buildEnvironmentalAttackModifiers } from '@/utils/gameplay/combatProjection.conditions';
 import { calculateToHit } from '@/utils/gameplay/toHit';
+import { rangedTargetNumber } from '@/utils/gameplay/toHit/aggregation';
 
 import type { IWeapon } from '../../ai/types';
 
@@ -80,43 +79,22 @@ export function buildWeaponAttackModifierPayload(options: {
   const targetTerrainModifier = calculateTargetTerrainToHitModifier(
     grid,
     targetPosition,
+    target,
   );
-  const terrainAdjustedToHit =
-    toHitCalc.finalToHit +
-    indirectFirePenalty +
-    (modeToHitModifier?.value ?? 0) +
-    (iNarcHomingModifier?.value ?? 0) +
-    (iNarcHaywireModifier?.value ?? 0) +
-    (targetTerrainModifier?.value ?? 0) +
-    (interveningTerrainModifier?.value ?? 0);
   const finalDeclaredModifiers = [
     ...iNarcAdjustedModifiers,
     ...(targetTerrainModifier ? [targetTerrainModifier] : []),
     ...(interveningTerrainModifier ? [interveningTerrainModifier] : []),
   ];
-  const environmentalModifiers =
-    environmentalConditions !== undefined
-      ? calculateEnvironmentalModifiers(environmentalConditions, {
-          isEnergyWeapon: isEnergyWeapon(weapon.name),
-          isMissileWeapon:
-            isMissileWeapon(weapon.id) || isMissileWeapon(weapon.name),
-          pilotAbilities: attacker.abilities,
-          designatedEnvironment: attacker.designatedEnvironment,
-          targetIlluminated: target.isIlluminated,
-        })
-      : [];
-  const environmentalModifierTotal = environmentalModifiers.reduce(
-    (total, modifier) => total + modifier.value,
-    0,
-  );
-  return {
-    toHitNumber: terrainAdjustedToHit + environmentalModifierTotal,
-    modifiers:
-      environmentalModifiers.length > 0
-        ? [
-            ...finalDeclaredModifiers,
-            ...modifiersToPayload(environmentalModifiers),
-          ]
-        : finalDeclaredModifiers,
-  };
+  const environmentalModifiers = buildEnvironmentalAttackModifiers({
+    environmentalConditions,
+    weapon,
+    attackerUnit: attacker,
+    targetUnit: target,
+  });
+  const modifiers = [
+    ...finalDeclaredModifiers,
+    ...modifiersToPayload(environmentalModifiers),
+  ];
+  return { toHitNumber: rangedTargetNumber(modifiers), modifiers };
 }

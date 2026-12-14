@@ -1,4 +1,3 @@
-import { hasAmmoForAI } from '@/utils/gameplay/ammoTracking/weapons';
 /**
  * Focus-fire coordination for AI lance tactics.
  *
@@ -24,10 +23,16 @@ import { hasAmmoForAI } from '@/utils/gameplay/ammoTracking/weapons';
  * @spec openspec/changes/add-ai-coordination-tactics/specs/simulation-system/spec.md
  *   Requirement: Focus-Fire Coordination
  */
-import { hexDistance } from '@/utils/gameplay/hexMath';
+import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 
 import type { IThreatEntry } from './AIThreatMap';
 import type { IAIUnitState } from './types';
+
+import {
+  estimateAIAttackToHit,
+  type IAITargetEstimateOptions,
+} from './AITargetToHitEstimate';
+import { isAIWeaponReachableWithAmmo } from './AttackAIWeaponSelection';
 
 /**
  * The output of a focus-fire pass — which friendly unit fires on which
@@ -55,32 +60,26 @@ export interface IFireAssignment {
 export function expectedDamage(
   attacker: IAIUnitState,
   target: IAIUnitState,
+  options?: IAITargetEstimateOptions,
 ): number {
   if (attacker.destroyed || target.destroyed) return 0;
 
-  const distance = hexDistance(attacker.position, target.position);
-  const rangeMod = rangeModifierForDistance(distance);
-  const tn = attacker.gunnery + rangeMod;
-  // Clamp to [0, 1]: a TN of 12+ yields zero expected damage.
-  const hitProbability = Math.max(0, Math.min(1, 1 - tn / 12));
-  if (hitProbability <= 0) return 0;
+  const distance = weaponAttackDistance(attacker, target);
+  let totalExpected = 0;
 
-  let rawDamage = 0;
   for (const weapon of attacker.weapons) {
-    if (weapon.destroyed) continue;
-    if (distance > (weapon.extremeRange ?? weapon.longRange)) continue;
-    if (!hasAmmoForAI(weapon, attacker.ammo[weapon.id])) continue;
-    rawDamage += weapon.damage;
+    if (weapon.damage <= 0) continue;
+    if (!isAIWeaponReachableWithAmmo(attacker, weapon, distance)) continue;
+
+    const { linearKillProbability } = estimateAIAttackToHit(attacker, target, {
+      ...options,
+      weapon,
+    });
+    if (linearKillProbability <= 0) continue;
+    totalExpected += weapon.damage * linearKillProbability;
   }
 
-  return rawDamage * hitProbability;
-}
-
-function rangeModifierForDistance(distance: number): number {
-  if (distance <= 3) return 0;
-  if (distance <= 6) return 2;
-  if (distance <= 9) return 4;
-  return 6;
+  return totalExpected;
 }
 
 /**
@@ -155,6 +154,7 @@ export function coordinateFire(
   friendly: readonly IAIUnitState[],
   enemies: readonly IAIUnitState[],
   threatMap: readonly IThreatEntry[],
+  options?: IAITargetEstimateOptions,
 ): IFireAssignment {
   const assignments = new Map<string, string>();
   const finishableTargets: string[] = [];
@@ -181,9 +181,11 @@ export function coordinateFire(
     for (const friendlyId of available) {
       const ally = friendlyById.get(friendlyId);
       if (!ally) continue;
+      const dmg = expectedDamage(ally, target, options);
+      if (options?.grid !== undefined && dmg <= 0) continue;
       assignments.set(friendlyId, entry.enemyId);
       assigned.add(friendlyId);
-      accumulated += expectedDamage(ally, target);
+      accumulated += dmg;
       if (accumulated >= durability && durability > 0) {
         // Target is finishable with the units assigned so far — stop here
         // and release the rest of `available` to the next-ranked target.
@@ -208,6 +210,10 @@ export function coordinateFire(
     if (!target || target.destroyed) continue;
     for (const friendlyId of entry.engageableBy) {
       if (assigned.has(friendlyId)) continue;
+      if (options?.grid !== undefined) {
+        const ally = friendlyById.get(friendlyId);
+        if (!ally || expectedDamage(ally, target, options) <= 0) continue;
+      }
       assignments.set(friendlyId, entry.enemyId);
       assigned.add(friendlyId);
     }

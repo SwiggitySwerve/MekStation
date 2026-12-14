@@ -32,12 +32,31 @@
  *   Requirement: AI Spotting and Vision Awareness
  */
 
-import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
+import type {
+  IGameState,
+  IHexCoordinate,
+  IHexGrid,
+  IUnitGameState,
+} from '@/types/gameplay';
 
-import { hexDistance } from '@/utils/gameplay/hexMath';
-import { calculateLOS } from '@/utils/gameplay/lineOfSight';
+import {
+  Facing,
+  GamePhase,
+  GameSide,
+  GameStatus,
+  LockState,
+  MovementType,
+} from '@/types/gameplay';
+import {
+  buildVisibilityState,
+  canPlayerSeeUnit,
+  visibleUnitsForPlayer,
+  type VisibilityState,
+} from '@/utils/gameplay/visibility';
 
 import type { IAIUnitState } from './types';
+
+const VISION_GAME_ID = 'ai-vision-advisor';
 
 /**
  * The advice an `AIVisionAdvisor` produces for one candidate destination.
@@ -84,23 +103,133 @@ export interface IVisionContext {
    * Empty / absent => only the moving unit's own prior spotting counts.
    */
   readonly lancemates?: readonly IAIUnitState[];
+  /** Optional rules governing LOS (omitted = legacy diagram LOS, `[]` = TW, TacOps). */
+  readonly optionalRules?: readonly string[];
+  /** Additional live unit occupants (e.g., grounded DropShips not in `enemies`/`lancemates`). */
+  readonly occupants?: readonly IAIUnitState[];
+}
+
+function aiUnitToVisibilityUnit(
+  unit: IAIUnitState,
+  side: GameSide,
+  position: IHexCoordinate = unit.position,
+): IUnitGameState {
+  return {
+    id: unit.unitId,
+    side,
+    position,
+    facing: unit.facing,
+    heat: unit.heat,
+    movementThisTurn: unit.movementType,
+    hexesMovedThisTurn: unit.hexesMoved,
+    armor: {},
+    structure: {},
+    destroyedLocations: unit.destroyedLocations
+      ? [...unit.destroyedLocations]
+      : [],
+    destroyedEquipment: [],
+    ammo: {},
+    pilotWounds: 0,
+    pilotConscious: true,
+    destroyed: unit.destroyed,
+    lockState: LockState.Pending,
+    ...(unit.unitType !== undefined ? { unitType: unit.unitType } : {}),
+    ...(unit.isAirborne !== undefined ? { isAirborne: unit.isAirborne } : {}),
+  };
+}
+
+function buildVisionState(
+  units: readonly IUnitGameState[],
+  grid: IHexGrid,
+  optionalRules?: readonly string[],
+): VisibilityState {
+  const unitMap: Record<string, IUnitGameState> = {};
+  for (const unit of units) {
+    unitMap[unit.id] = unit;
+  }
+  const baseState: IGameState = {
+    gameId: VISION_GAME_ID,
+    status: GameStatus.Active,
+    turn: 1,
+    phase: GamePhase.Movement,
+    activationIndex: 0,
+    units: unitMap,
+    turnEvents: [],
+  };
+  return buildVisibilityState(baseState, {
+    grid,
+    ...(optionalRules !== undefined ? { optionalRules } : {}),
+  });
+}
+
+function deduplicateExtraOccupants(
+  occupants: readonly IAIUnitState[] | undefined,
+  knownUnitIds: ReadonlySet<string>,
+): readonly IAIUnitState[] {
+  if (!occupants || occupants.length === 0) return [];
+  const seen = new Set(knownUnitIds);
+  const extra: IAIUnitState[] = [];
+  for (const occupant of occupants) {
+    if (occupant.destroyed || seen.has(occupant.unitId)) continue;
+    seen.add(occupant.unitId);
+    extra.push(occupant);
+  }
+  return extra;
 }
 
 /**
  * True when `observer` can spot a unit at `targetPos` — terrain-unblocked
- * line of sight within sensor range. This is exactly the model
- * `canPlayerSeeUnit` applies in `visibility.ts` (the fog-of-war primitive),
- * lifted to operate on `IAIUnitState` positions.
+ * line of sight within sensor range. Delegates to the shared authoritative
+ * visibility owner (`buildVisibilityState` / `canPlayerSeeUnit`).
  */
 function canSpot(
   observerPos: IHexCoordinate,
   targetPos: IHexCoordinate,
   grid: IHexGrid,
+  optionalRules?: readonly string[],
+  occupants?: readonly IAIUnitState[],
 ): boolean {
-  if (hexDistance(observerPos, targetPos) > SENSOR_RANGE) {
-    return false;
-  }
-  return calculateLOS(observerPos, targetPos, grid).hasLOS;
+  const observer: IUnitGameState = {
+    id: '__observer__',
+    side: GameSide.Player,
+    position: observerPos,
+    facing: Facing.North,
+    heat: 0,
+    movementThisTurn: MovementType.Stationary,
+    hexesMovedThisTurn: 0,
+    armor: {},
+    structure: {},
+    destroyedLocations: [],
+    destroyedEquipment: [],
+    ammo: {},
+    pilotWounds: 0,
+    pilotConscious: true,
+    destroyed: false,
+    lockState: LockState.Pending,
+  };
+  const target: IUnitGameState = {
+    ...observer,
+    id: '__target__',
+    side: GameSide.Opponent,
+    position: targetPos,
+  };
+  const extra = deduplicateExtraOccupants(
+    occupants,
+    new Set([observer.id, target.id]),
+  );
+  return canPlayerSeeUnit(
+    GameSide.Player,
+    target.id,
+    buildVisionState(
+      [
+        observer,
+        target,
+        ...extra.map((occ) => aiUnitToVisibilityUnit(occ, GameSide.Opponent)),
+      ],
+      grid,
+      optionalRules,
+    ),
+  );
 }
 
 /**
@@ -124,42 +253,123 @@ export function adviseDestination(
   destination: IHexCoordinate,
   context: IVisionContext,
 ): IVisionAdvice {
-  const { grid, enemies } = context;
-  const lancemates = context.lancemates ?? [];
-
+  const { grid, enemies, optionalRules } = context;
+  const livingLancemates = (context.lancemates ?? []).filter(
+    (mate) => !mate.destroyed && mate.unitId !== movingUnit.unitId,
+  );
   const livingEnemies = enemies.filter(
     (enemy) => !enemy.destroyed && enemy.unitId !== movingUnit.unitId,
   );
+  if (livingEnemies.length === 0) {
+    return NO_ADVICE;
+  }
+
+  const knownUnitIds = new Set<string>([
+    movingUnit.unitId,
+    ...livingLancemates.map((mate) => mate.unitId),
+    ...livingEnemies.map((enemy) => enemy.unitId),
+  ]);
+  const extraOccupants = deduplicateExtraOccupants(
+    context.occupants,
+    knownUnitIds,
+  );
 
   // --- Scouting ---------------------------------------------------------
-  // An enemy is "previously spotted" when the moving unit at its CURRENT hex
-  // or any living lancemate can already see it. Count enemies that flip from
-  // unspotted to spotted once the moving unit stands on the destination.
+  const originFriendlyState = buildVisionState(
+    [
+      aiUnitToVisibilityUnit(movingUnit, GameSide.Player),
+      ...livingLancemates.map((mate) =>
+        aiUnitToVisibilityUnit(mate, GameSide.Player),
+      ),
+      ...livingEnemies.map((enemy) =>
+        aiUnitToVisibilityUnit(enemy, GameSide.Opponent),
+      ),
+      ...extraOccupants.map((occ) =>
+        aiUnitToVisibilityUnit(occ, GameSide.Opponent),
+      ),
+    ],
+    grid,
+    optionalRules,
+  );
+  const spottedNowIds = new Set(
+    visibleUnitsForPlayer(GameSide.Player, originFriendlyState),
+  );
+  const unspottedEnemies = livingEnemies.filter(
+    (enemy) => !spottedNowIds.has(enemy.unitId),
+  );
+
   let scoutBonus = 0;
-  for (const enemy of livingEnemies) {
-    const spottedNow =
-      canSpot(movingUnit.position, enemy.position, grid) ||
-      lancemates.some(
-        (mate) =>
-          !mate.destroyed && canSpot(mate.position, enemy.position, grid),
-      );
-    if (spottedNow) continue;
-    if (canSpot(destination, enemy.position, grid)) {
-      scoutBonus += 1;
+  if (unspottedEnemies.length > 0) {
+    const destMoverState = buildVisionState(
+      [
+        aiUnitToVisibilityUnit(movingUnit, GameSide.Player, destination),
+        ...livingLancemates.map((mate) =>
+          aiUnitToVisibilityUnit(mate, GameSide.Opponent),
+        ),
+        ...livingEnemies.map((enemy) =>
+          aiUnitToVisibilityUnit(enemy, GameSide.Opponent),
+        ),
+        ...extraOccupants.map((occ) =>
+          aiUnitToVisibilityUnit(occ, GameSide.Opponent),
+        ),
+      ],
+      grid,
+      optionalRules,
+    );
+    const spottedAtDestIds = new Set(
+      visibleUnitsForPlayer(GameSide.Player, destMoverState),
+    );
+    for (const enemy of unspottedEnemies) {
+      if (spottedAtDestIds.has(enemy.unitId)) {
+        scoutBonus += 1;
+      }
     }
   }
 
   // --- LOS-breaking -----------------------------------------------------
-  // The moving unit is currently spotted by an enemy when any living enemy
-  // can see its CURRENT hex. The destination breaks that line when NO living
-  // enemy can spot the unit there.
-  const spottedAtOrigin = livingEnemies.some((enemy) =>
-    canSpot(enemy.position, movingUnit.position, grid),
+  const originEnemyState = buildVisionState(
+    [
+      aiUnitToVisibilityUnit(movingUnit, GameSide.Player),
+      ...livingLancemates.map((mate) =>
+        aiUnitToVisibilityUnit(mate, GameSide.Player),
+      ),
+      ...extraOccupants.map((occ) =>
+        aiUnitToVisibilityUnit(occ, GameSide.Player),
+      ),
+      ...livingEnemies.map((enemy) =>
+        aiUnitToVisibilityUnit(enemy, GameSide.Opponent),
+      ),
+    ],
+    grid,
+    optionalRules,
+  );
+  const spottedAtOrigin = canPlayerSeeUnit(
+    GameSide.Opponent,
+    movingUnit.unitId,
+    originEnemyState,
   );
   let losBreakBonus = 0;
   if (spottedAtOrigin) {
-    const spottedAtDestination = livingEnemies.some((enemy) =>
-      canSpot(enemy.position, destination, grid),
+    const destEnemyState = buildVisionState(
+      [
+        aiUnitToVisibilityUnit(movingUnit, GameSide.Player, destination),
+        ...livingLancemates.map((mate) =>
+          aiUnitToVisibilityUnit(mate, GameSide.Player),
+        ),
+        ...extraOccupants.map((occ) =>
+          aiUnitToVisibilityUnit(occ, GameSide.Player),
+        ),
+        ...livingEnemies.map((enemy) =>
+          aiUnitToVisibilityUnit(enemy, GameSide.Opponent),
+        ),
+      ],
+      grid,
+      optionalRules,
+    );
+    const spottedAtDestination = canPlayerSeeUnit(
+      GameSide.Opponent,
+      movingUnit.unitId,
+      destEnemyState,
     );
     if (!spottedAtDestination) {
       losBreakBonus = LOS_BREAK_FRACTION;

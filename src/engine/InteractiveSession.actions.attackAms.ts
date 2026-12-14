@@ -1,70 +1,32 @@
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IWeaponAttack } from '@/types/gameplay/CombatInterfaces';
 import type { IAttackDeclaredPayload } from '@/types/gameplay/GameSessionAttackEvents';
-import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
+import type {
+  IGameEvent,
+  IGameSession,
+} from '@/types/gameplay/GameSessionInterfaces';
 import type { calculateFiringArc } from '@/utils/gameplay/firingArc';
 
+import { consumeAmmo, isEnergyWeapon } from '@/utils/gameplay/ammoTracking';
 import {
-  findAvailableAmmoBin,
-  isEnergyWeapon,
-  normalizeAmmoWeaponType,
-} from '@/utils/gameplay/ammoTracking';
-import {
-  isAMS,
-  isMissileWeapon,
-} from '@/utils/gameplay/specialWeaponMechanics';
+  amsMountBaseId,
+  checkReactiveAMSDefenderEligibility,
+  checkReactiveAMSMountLegality,
+  countPriorAMSUsesThisTurn,
+  hasAMSRemainingShotBudget,
+  isAMSMount,
+  resolveAMSAmmoWeaponType,
+  usableAMSAmmoState,
+} from '@/utils/gameplay/amsEligibility';
+import { isMissileWeapon } from '@/utils/gameplay/specialWeaponMechanics';
 import { weaponMountCoversTargetArc } from '@/utils/gameplay/weaponMountArcs';
-
-function mountBaseId(weaponId: string): string {
-  const match = weaponId.match(/^(.+)-(\d+)$/);
-  return match ? match[1] : weaponId;
-}
 
 function isMissileAttackWeapon(weapon: IWeaponAttack): boolean {
   return (
-    isMissileWeapon(mountBaseId(weapon.weaponId)) ||
+    isMissileWeapon(amsMountBaseId(weapon.weaponId)) ||
     isMissileWeapon(weapon.weaponName) ||
     /\bmml[\s-]?\d+/i.test(`${weapon.weaponId} ${weapon.weaponName}`)
   );
-}
-
-const PLAYTEST_3_AMS_OPTIONAL_RULES = new Set([
-  'playtest_3',
-  'playtest-3',
-  'playtest3',
-  'tacops_playtest_3',
-]);
-
-function hasPlaytest3AMSRule(
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return (
-    optionalRules?.some((rule) =>
-      PLAYTEST_3_AMS_OPTIONAL_RULES.has(rule.toLowerCase()),
-    ) ?? false
-  );
-}
-
-function canSelectedAMSReuseWithinWeaponPhase(
-  weapon: IWeapon,
-  optionalRules: readonly string[] | undefined,
-): boolean {
-  return weapon.amsMultiUse === true || hasPlaytest3AMSRule(optionalRules);
-}
-
-function amsAmmoWeaponType(
-  weapon: IWeapon,
-  targetAmmoState: IGameSession['currentState']['units'][string]['ammoState'],
-): string {
-  const mountType = normalizeAmmoWeaponType(mountBaseId(weapon.id));
-  if (
-    targetAmmoState &&
-    findAvailableAmmoBin(targetAmmoState, mountType) !== null
-  ) {
-    return mountType;
-  }
-
-  return normalizeAmmoWeaponType(weapon.name);
 }
 
 export function buildSelectedAMSWeaponMounts(input: {
@@ -74,6 +36,8 @@ export function buildSelectedAMSWeaponMounts(input: {
   readonly targetState: IGameSession['currentState']['units'][string];
   readonly incomingAttackArc: ReturnType<typeof calculateFiringArc>;
   readonly optionalRules: readonly string[] | undefined;
+  readonly events?: readonly IGameEvent[];
+  readonly turn?: number;
 }): {
   readonly mounts?: IAttackDeclaredPayload['selectedAMSWeaponMounts'];
   readonly invalid?: {
@@ -83,14 +47,35 @@ export function buildSelectedAMSWeaponMounts(input: {
 } {
   if (!input.selectedAMSWeaponIds) return {};
 
+  const entries = Object.entries(input.selectedAMSWeaponIds);
+  if (entries.length === 0) return {};
+
+  const defenderEligibility = checkReactiveAMSDefenderEligibility(
+    input.targetState,
+  );
+  if (!defenderEligibility.eligible) {
+    const [firstIncomingWeaponId] = entries[0];
+    return {
+      invalid: {
+        incomingWeaponId: firstIncomingWeaponId,
+        details:
+          defenderEligibility.details ??
+          `Defender '${input.targetState.id}' cannot fire AMS`,
+      },
+    };
+  }
+
   type SelectedAMSMountSnapshot = NonNullable<
     IAttackDeclaredPayload['selectedAMSWeaponMounts']
   >[string];
   const snapshots: Record<string, SelectedAMSMountSnapshot> = {};
+  const reservedShotsByAMSId = new Map<string, number>();
+  let remainingUsableAmmo = usableAMSAmmoState(
+    input.targetState.ammoState,
+    input.targetState,
+  );
 
-  for (const [incomingWeaponId, selectedAMSWeaponId] of Object.entries(
-    input.selectedAMSWeaponIds,
-  )) {
+  for (const [incomingWeaponId, selectedAMSWeaponId] of entries) {
     const incomingWeapon = input.incomingWeapons.find(
       (weapon) => weapon.weaponId === incomingWeaponId,
     );
@@ -114,15 +99,7 @@ export function buildSelectedAMSWeaponMounts(input: {
         },
       };
     }
-    if (selectedWeapon.destroyed) {
-      return {
-        invalid: {
-          incomingWeaponId,
-          details: `Selected AMS '${selectedAMSWeaponId}' is destroyed`,
-        },
-      };
-    }
-    if (!isAMS(mountBaseId(selectedWeapon.id)) && !isAMS(selectedWeapon.name)) {
+    if (!isAMSMount(selectedWeapon.id, selectedWeapon.name)) {
       return {
         invalid: {
           incomingWeaponId,
@@ -130,9 +107,35 @@ export function buildSelectedAMSWeaponMounts(input: {
         },
       };
     }
+    const mountLegality = checkReactiveAMSMountLegality(
+      selectedWeapon,
+      input.targetState,
+      { roster: input.targetWeapons },
+    );
+    if (!mountLegality.legal) {
+      return {
+        invalid: {
+          incomingWeaponId,
+          details: `Selected AMS '${selectedAMSWeaponId}' cannot fire: ${mountLegality.details}`,
+        },
+      };
+    }
+    const reservedCount = reservedShotsByAMSId.get(selectedWeapon.id) ?? 0;
+    const priorUsesThisTurn = countPriorAMSUsesThisTurn({
+      weaponId: selectedWeapon.id,
+      weaponsFiredThisTurn: input.targetState.weaponsFiredThisTurn,
+      events: input.events,
+      turn: input.turn,
+      defenderId: input.targetState.id,
+      includeDeclaredSelections: true,
+      extraReservedCount: reservedCount,
+    });
     if (
-      input.targetState.weaponsFiredThisTurn?.includes(selectedWeapon.id) &&
-      !canSelectedAMSReuseWithinWeaponPhase(selectedWeapon, input.optionalRules)
+      !hasAMSRemainingShotBudget({
+        mount: selectedWeapon,
+        optionalRules: input.optionalRules,
+        priorUsesThisTurn,
+      })
     ) {
       return {
         invalid: {
@@ -150,24 +153,27 @@ export function buildSelectedAMSWeaponMounts(input: {
       };
     }
 
-    const ammoWeaponType = amsAmmoWeaponType(
-      selectedWeapon,
-      input.targetState.ammoState,
+    const ammoWeaponType = resolveAMSAmmoWeaponType(
+      selectedWeapon.id,
+      selectedWeapon.name,
+      remainingUsableAmmo,
     );
-    if (
-      !isEnergyWeapon(selectedWeapon.name) &&
-      (!input.targetState.ammoState ||
-        findAvailableAmmoBin(input.targetState.ammoState, ammoWeaponType) ===
-          null)
-    ) {
-      return {
-        invalid: {
-          incomingWeaponId,
-          details: `Selected AMS '${selectedAMSWeaponId}' has no available AMS ammo`,
-        },
-      };
+    if (!isEnergyWeapon(selectedWeapon.name)) {
+      const consumed = remainingUsableAmmo
+        ? consumeAmmo(remainingUsableAmmo, input.targetState.id, ammoWeaponType)
+        : null;
+      if (!consumed) {
+        return {
+          invalid: {
+            incomingWeaponId,
+            details: `Selected AMS '${selectedAMSWeaponId}' has no available AMS ammo`,
+          },
+        };
+      }
+      remainingUsableAmmo = consumed.updatedAmmoState;
     }
 
+    reservedShotsByAMSId.set(selectedWeapon.id, reservedCount + 1);
     snapshots[incomingWeaponId] = {
       weaponId: selectedWeapon.id,
       weaponName: selectedWeapon.name,

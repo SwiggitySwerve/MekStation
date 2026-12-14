@@ -1,7 +1,15 @@
 import type { IHexGrid, IMovementCapability } from '@/types/gameplay';
 import type { IElectronicWarfareState } from '@/utils/gameplay/electronicWarfare';
+import type { IMovementCostContext } from '@/utils/gameplay/movement/costContext';
+import type { IGroundTurnRules } from '@/utils/gameplay/movement/groundTurnRules';
 
 import { MovementType } from '@/types/gameplay';
+import {
+  resolveStandingPostureAccounting,
+  jumpPostureBlockedReason,
+  groundTurnRulesForUnit,
+} from '@/utils/gameplay/movement';
+import { resolveMovementCostContextForCapability } from '@/utils/gameplay/movement/costContext';
 
 import type { SeededRandom } from '../core/SeededRandom';
 import type { IElectronicWarfareContext } from './AIElectronicWarfareAdvisor';
@@ -11,7 +19,7 @@ import type {
   IAITierResourceParameters,
 } from './AITierRegistry';
 import type { IVisionContext } from './AIVisionAdvisor';
-import type { IScoreMoveContext } from './MoveAI';
+import type { IAIMoveTurnOptions, IScoreMoveContext } from './MoveAI';
 import type { IAIUnitState } from './types';
 
 import { evaluateJump } from './AIJumpTactics';
@@ -23,6 +31,124 @@ const JUMP_TACTICS_THRESHOLD = 150;
 export interface IAIAdvancedContext {
   readonly movingUnitTeamId: string;
   readonly ewState: IElectronicWarfareState;
+  readonly optionalRules?: readonly string[];
+  readonly occupants?: readonly IAIUnitState[];
+}
+
+export interface IAIMovementPostureOptions {
+  readonly turnRules: IGroundTurnRules;
+  readonly standingCost: number;
+  readonly startsAfterStanding: boolean;
+}
+
+/**
+ * Single owner for AI ground turning rules and posture standing / hull-down
+ * exit reservation (`groundTurnRulesForUnit`, `getStandingCost`,
+ * `getHullDownExitCost`). Shared by `BotPlayer` candidate generation and
+ * authoritative AI movement planning (`planAuthoritativeAIMovement`).
+ */
+export function resolveAIMovementPostureOptions(
+  unit: Pick<
+    IAIUnitState,
+    'isTripod' | 'destroyedLocations' | 'prone' | 'hullDown' | 'hasJustStood'
+  >,
+  capability: IMovementCapability,
+  movementType: MovementType,
+): IAIMovementPostureOptions {
+  const turnRules = groundTurnRulesForUnit(
+    {
+      isTripod: unit.isTripod,
+      destroyedLocations: unit.destroyedLocations ?? [],
+    },
+    capability,
+  );
+  if (
+    movementType === MovementType.Jump ||
+    movementType === MovementType.Stationary
+  ) {
+    return {
+      turnRules,
+      standingCost: 0,
+      startsAfterStanding: false,
+    };
+  }
+
+  const { standingCost, startsAfterStanding } =
+    resolveStandingPostureAccounting({
+      unit,
+      capability,
+      movementType,
+      hasJustStood: unit.hasJustStood,
+    });
+
+  return {
+    turnRules,
+    standingCost,
+    startsAfterStanding,
+  };
+}
+
+/**
+ * Derive ground turn rules and standing/hull-down exit MP options for AI move
+ * generation from shared movement owners (`groundTurnRulesForUnit`,
+ * `getStandingCost`, `getHullDownExitCost`). Returns `undefined` for unchanged
+ * default ground moves, Jump, and Stationary so default biped candidate
+ * generation stays byte-identical.
+ */
+export function resolveAIMoveTurnOptions(
+  unit: IAIUnitState,
+  capability: IMovementCapability,
+  movementType: MovementType,
+): IAIMoveTurnOptions | undefined {
+  if (
+    movementType === MovementType.Jump ||
+    movementType === MovementType.Stationary
+  ) {
+    return undefined;
+  }
+
+  const { turnRules, standingCost, startsAfterStanding } =
+    resolveAIMovementPostureOptions(unit, capability, movementType);
+
+  if (
+    !turnRules.turnsAreFree &&
+    !turnRules.onlyFirstOfConsecutiveTurnsCosts &&
+    standingCost === 0 &&
+    !startsAfterStanding
+  ) {
+    return undefined;
+  }
+
+  return {
+    ...(turnRules.turnsAreFree || turnRules.onlyFirstOfConsecutiveTurnsCosts
+      ? { turnRules }
+      : {}),
+    ...(standingCost > 0 ? { standingCost } : {}),
+    ...(startsAfterStanding ? { startsAfterStanding: true } : {}),
+  };
+}
+
+/**
+ * Build the authoritative `IMovementCostContext` for `BotPlayer` move
+ * candidate generation from the shared `resolveMovementCostContextForCapability`
+ * owner while preserving any explicit caller environment, optional rules,
+ * pilot abilities, and step overrides without letting explicit `undefined`
+ * keys overwrite defined capability/unit fields.
+ */
+export function resolveBotMovementCostContext(
+  movementType: MovementType,
+  capability: IMovementCapability,
+  unit: Pick<IAIUnitState, 'abilities'>,
+  movementContext?: IMovementCostContext,
+): IMovementCostContext {
+  return resolveMovementCostContextForCapability(
+    movementType,
+    capability,
+    movementContext,
+    unit.abilities !== undefined
+      ? { pilotAbilities: unit.abilities }
+      : undefined,
+  );
 }
 
 export function selectMovementType({
@@ -62,7 +188,9 @@ export function selectMovementType({
     }
   }
 
-  if (advanced.advancedSystems && capability.jumpMP > 0) {
+  const canJump =
+    capability.jumpMP > 0 && !jumpPostureBlockedReason(unit, unit.hasJustStood);
+  if (advanced.advancedSystems && canJump) {
     const evaluation = evaluateJump(unit, grid, capability, enemies, {
       heatDissipation: unit.heatDissipation,
       heatLookaheadTurns: resource.heatLookaheadTurns,
@@ -75,7 +203,7 @@ export function selectMovementType({
   }
 
   const roll = random.next();
-  if (capability.jumpMP > 0 && roll < 0.2) {
+  if (canJump && roll < 0.2) {
     return MovementType.Jump;
   }
   if (roll < 0.6) {
@@ -93,6 +221,7 @@ export function buildMoveScoreContext({
   advancedContext,
   advanced,
   resource,
+  optionalRules,
 }: {
   unit: IAIUnitState;
   allUnits?: readonly IAIUnitState[];
@@ -102,6 +231,7 @@ export function buildMoveScoreContext({
   advancedContext?: IAIAdvancedContext;
   advanced: IAITierAdvancedParameters;
   resource: IAITierResourceParameters;
+  optionalRules?: readonly string[];
 }): IScoreMoveContext | undefined {
   if (!allUnits || unit.isRetreating) return undefined;
 
@@ -134,6 +264,7 @@ export function buildMoveScoreContext({
       advancedContext,
       advanced,
       resource,
+      optionalRules,
     }),
   };
 }
@@ -147,6 +278,7 @@ function advancedMoveFields({
   advancedContext,
   advanced,
   resource,
+  optionalRules,
 }: {
   unit: IAIUnitState;
   grid: IHexGrid;
@@ -156,6 +288,7 @@ function advancedMoveFields({
   advancedContext?: IAIAdvancedContext;
   advanced: IAITierAdvancedParameters;
   resource: IAITierResourceParameters;
+  optionalRules?: readonly string[];
 }): Partial<
   Pick<
     IScoreMoveContext,
@@ -175,10 +308,18 @@ function advancedMoveFields({
     heatLookaheadTurns: resource.heatLookaheadTurns,
   });
 
+  const effectiveOptionalRules =
+    optionalRules ?? advancedContext?.optionalRules;
   const vision: IVisionContext = {
     grid,
     enemies: livingEnemies,
     lancemates,
+    ...(effectiveOptionalRules !== undefined
+      ? { optionalRules: effectiveOptionalRules }
+      : {}),
+    ...(advancedContext?.occupants !== undefined
+      ? { occupants: advancedContext.occupants }
+      : {}),
   };
 
   const electronicWarfare: IElectronicWarfareContext | undefined =

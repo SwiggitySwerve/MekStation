@@ -6,15 +6,27 @@ import {
   IGameState,
   IHexGrid,
 } from '@/types/gameplay';
+import { resolveTargetDamageableCoverProvider } from '@/utils/gameplay/damageableCover';
 import { getECMProtectedFlag } from '@/utils/gameplay/electronicWarfare';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
-import { hexDistance } from '@/utils/gameplay/hexMath';
+import { type ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
+import { recordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
+import { terrainFeaturesAt } from '@/utils/gameplay/sessionTerrain';
 import { hasSPA } from '@/utils/gameplay/spaModifiers';
-import { getTargetCoverInfo } from '@/utils/gameplay/terrainCover';
+import {
+  getTargetCoverInfo,
+  targetCoverOptionsForUnitState,
+} from '@/utils/gameplay/terrainCover';
 import {
   buildWeaponAttackAttackerToHitState,
   buildWeaponAttackTargetToHitState,
 } from '@/utils/gameplay/toHit';
+import { impossibleRangeModifier } from '@/utils/gameplay/toHit/rangeModifiers';
+import {
+  requestedWeaponFireMode,
+  resolveWeaponFireMode,
+} from '@/utils/gameplay/weaponAttackBuilder';
+import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 
 import type { IAttackEvent } from '../../ai/AIPlayerEvents';
 import type { IWeapon } from '../../ai/types';
@@ -42,7 +54,6 @@ import {
 } from './weaponAttackFiringModes';
 import { validateLineOfSightForAttack } from './weaponAttackLineOfSight';
 import { buildWeaponAttackModifierPayload } from './weaponAttackModifierPayload';
-import { targetTerrainFeatures } from './weaponAttackTerrainModifiers';
 import { calculateWeaponAttackToHit } from './weaponAttackToHit';
 
 export function buildWeaponAttackShotContext(options: {
@@ -78,13 +89,7 @@ export function buildWeaponAttackShotContext(options: {
       >;
       readonly firingArc: ReturnType<typeof calculateFiringArc>;
       readonly targetPartialCover: boolean;
-      readonly damageableCoverProvider: ReturnType<
-        typeof validateLineOfSightForAttack
-      >['losResult'] extends infer T
-        ? T extends { damageableCoverProviders: readonly (infer P)[] }
-          ? P | undefined
-          : undefined
-        : undefined;
+      readonly damageableCoverProvider: ILOSDamageableCoverProvider | undefined;
     }
   | undefined {
   const calledShot =
@@ -92,10 +97,7 @@ export function buildWeaponAttackShotContext(options: {
   const teammateCalledShot =
     options.attackEvent.payload.teammateCalledShots?.[options.weaponId] ===
     true;
-  const distance = hexDistance(
-    options.attackerNow.position,
-    options.targetNow.position,
-  );
+  const distance = weaponAttackDistance(options.attackerNow, options.targetNow);
   const rangeBracket = getRangeBracket(
     distance,
     options.baseWeapon.shortRange,
@@ -106,6 +108,8 @@ export function buildWeaponAttackShotContext(options: {
   const rangeInvalidReason = weaponAttackRangeInvalidReason(
     distance,
     rangeBracket,
+    options.attackerNow,
+    options.baseWeapon,
   );
   if (rangeInvalidReason) {
     appendWeaponAttackInvalidEvent({
@@ -120,10 +124,6 @@ export function buildWeaponAttackShotContext(options: {
     return undefined;
   }
 
-  const selectedShotWeapons = selectedShotWeaponsForAttack({
-    ...options,
-    distance,
-  });
   const attackerState = buildWeaponAttackAttackerToHitState(
     options.attackerNow,
     options.attackerNow.gunnery ?? DEFAULT_GUNNERY,
@@ -136,25 +136,30 @@ export function buildWeaponAttackShotContext(options: {
       options.primaryTargetId,
     ),
     {
+      firingFacts:
+        distance === 0 || options.attackerNow.combatState?.kind === 'vehicle'
+          ? recordedFiringFacts(options.currentState, options.events)?.[
+              options.unitId
+            ]
+          : undefined,
+      terrainFeatures: terrainFeaturesAt(
+        options.grid,
+        options.attackerNow.position,
+      ),
       calledShot,
       teammateCalledShot,
       applyLocalCalledShotAbilityReduction: false,
     },
   );
-  const targetCoverInfo = options.grid
-    ? getTargetCoverInfo(
-        options.grid,
-        options.attackerNow.position,
-        options.targetNow.position,
-      )
-    : null;
-  const targetPartialCover = targetCoverInfo?.partialCover ?? false;
-  const targetState = buildWeaponAttackTargetToHitState(
-    options.targetNow,
-    targetPartialCover,
-    targetTerrainFeatures(options.grid, options.targetNow.position),
+  const fireMode = requestedWeaponFireMode(
+    options.weaponId,
+    options.attackEvent.payload,
   );
   const lineOfSight = validateLineOfSightForAttack({
+    fireMode,
+    location:
+      options.baseWeapon.location ??
+      options.attackerNow.weaponLocationById?.[options.weaponId],
     currentState: options.currentState,
     events: options.events,
     gameId: options.gameId,
@@ -170,6 +175,22 @@ export function buildWeaponAttackShotContext(options: {
     return undefined;
   }
 
+  const targetCoverOptions = targetCoverOptionsForUnitState(options.targetNow);
+  const targetCoverInfo = options.grid
+    ? getTargetCoverInfo(
+        options.grid,
+        options.attackerNow.position,
+        options.targetNow.position,
+        targetCoverOptions,
+        lineOfSight.directLosResult,
+      )
+    : null;
+  const targetPartialCover = targetCoverInfo?.partialCover ?? false;
+  const targetState = buildWeaponAttackTargetToHitState(
+    options.targetNow,
+    targetPartialCover,
+    terrainFeaturesAt(options.grid, options.targetNow.position),
+  );
   const indirectFireResolution = lineOfSight.indirectFireResolution;
   const isIndirectFire =
     indirectFireResolution?.permitted === true &&
@@ -187,16 +208,19 @@ export function buildWeaponAttackShotContext(options: {
     options.baseWeapon,
     options.selectedMode,
   );
-  const c3State = hydrateC3StateForAttack(
-    options.currentState,
-    options.manifestsByUnit,
-  );
+  const c3State =
+    isIndirectFire ||
+    resolveWeaponFireMode(options.weaponId, fireMode) === 'Indirect'
+      ? undefined
+      : hydrateC3StateForAttack(options.currentState, options.manifestsByUnit);
   const toHitCalc = calculateWeaponAttackToHit({
     attackerState,
     targetState,
     rangeBracket,
     distance,
     attackerId: options.unitId,
+    attackerUnit: options.attackerNow,
+    targetUnit: options.targetNow,
     targetPosition: options.targetNow.position,
     weapon: options.baseWeapon,
     c3State,
@@ -212,6 +236,22 @@ export function buildWeaponAttackShotContext(options: {
       indirectFirePenalty,
     },
   });
+  // An impossible range has no serializable modifier. Preserve finite TNs
+  // (including ordinary difficult shots capped at 13).
+  const blockedRange = impossibleRangeModifier(toHitCalc.modifiers);
+  if (blockedRange) {
+    appendWeaponAttackInvalidEvent({
+      events: options.events,
+      gameId: options.gameId,
+      turn: options.currentState.turn,
+      attackerId: options.unitId,
+      targetId: options.targetId,
+      weaponId: options.weaponId,
+      reason: 'OutOfRange',
+      details: blockedRange.description,
+    });
+    return undefined;
+  }
   const iNarcHomingModifier = iNarcHomingToHitModifier({
     attackerTeamId: options.attackerNow.side as string,
     targetINarcedBy: iNarcHomingTeams(options.targetNow),
@@ -261,6 +301,11 @@ export function buildWeaponAttackShotContext(options: {
     return undefined;
   }
 
+  const selectedShotWeapons = selectedShotWeaponsForAttack({
+    ...options,
+    distance,
+  });
+
   return {
     distance,
     rangeBracket,
@@ -271,9 +316,15 @@ export function buildWeaponAttackShotContext(options: {
     firingArc,
     targetPartialCover,
     damageableCoverProvider: targetPartialCover
-      ? lineOfSight.losResult?.damageableCoverProviders.find(
-          (provider) => provider.side === 'target',
-        )
+      ? resolveTargetDamageableCoverProvider({
+          grid: options.grid,
+          attackerPosition: options.attackerNow.position,
+          targetPosition: options.targetNow.position,
+          coverOptions: targetCoverOptions,
+          isIndirect: isIndirectFire,
+          directLosResult: lineOfSight.directLosResult,
+          losOptions: lineOfSight.directLosOptions,
+        })
       : undefined,
   };
 }

@@ -130,6 +130,9 @@ function adaptedCombatSeedPatch(
   ) {
     patch.hasDNICockpitMod = adapted.hasDNICockpitMod;
   }
+  if (unit.isQuad === undefined && adapted.isQuad === true) {
+    patch.isQuad = true;
+  }
   if (unit.isTripod === undefined && adapted.isTripod === true) {
     patch.isTripod = true;
   }
@@ -362,12 +365,16 @@ export function buildInteractiveSessionGameConfig(
   optionalRules: readonly string[] = [],
   victoryConditions: readonly string[] = ['elimination'],
   seed?: number,
+  environmentalConditions?: IGameConfig['environmentalConditions'],
 ): IGameConfig {
   return {
     mapRadius,
     turnLimit,
     victoryConditions: [...victoryConditions],
     optionalRules: [...optionalRules],
+    ...(environmentalConditions !== undefined
+      ? { environmentalConditions: { ...environmentalConditions } }
+      : {}),
     encounterId: linkage.encounterId ?? null,
     campaignId: linkage.campaignId ?? null,
     contractId: linkage.contractId ?? null,

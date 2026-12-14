@@ -13,6 +13,7 @@ import {
   enrichScoreContext,
   enumerateMovementCandidateDestinations,
   getValidMoveCandidates,
+  type IAIMoveTurnOptions,
 } from './MoveAI.movement';
 import {
   FACING_VECTORS,
@@ -24,6 +25,7 @@ import {
 } from './MoveAI.retreat';
 import { scoreMove, type IScoreMoveContext } from './MoveAI.scoring';
 
+export type { IAIMoveTurnOptions } from './MoveAI.movement';
 export { scoreMove } from './MoveAI.scoring';
 export type { IScoreMoveContext } from './MoveAI.scoring';
 
@@ -36,6 +38,7 @@ export class MoveAI {
     movementType: MovementType,
     capability: IMovementCapability,
     movementContext?: IMovementCostContext,
+    turnOptions?: IAIMoveTurnOptions,
   ): readonly IMove[] {
     return getValidMoveCandidates(
       grid,
@@ -43,6 +46,7 @@ export class MoveAI {
       movementType,
       capability,
       movementContext,
+      turnOptions,
     );
   }
 

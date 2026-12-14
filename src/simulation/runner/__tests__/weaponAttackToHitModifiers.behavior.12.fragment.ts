@@ -133,13 +133,12 @@ describe('runAttackPhase to-hit modifier integration', () => {
 
     const payload = attackDeclaredPayload(events);
 
-    // The runner also applies its local water modifier (CombatTerrainEnvironmentSupport).
-    expect(payload.toHitNumber).toBe(5);
-    expectModifier(payload, {
-      name: 'Target Terrain',
-      value: -1,
-      source: 'terrain',
-    });
+    // MegaMek 48fcb2f64 Compute.java:3184-3337 & ComputeTerrainMods.java:287-291:
+    // depth-1 water supplies partial cover for Hull-Down (+2) with no -1 Target Terrain.
+    expect(payload.toHitNumber).toBe(6);
+    expect(payload.modifiers).not.toContainEqual(
+      expect.objectContaining({ name: 'Target Terrain' }),
+    );
     expectModifier(payload, {
       name: 'Hull-Down',
       value: 2,

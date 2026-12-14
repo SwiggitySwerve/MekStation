@@ -1,87 +1,38 @@
 import type { IWeapon, IAIUnitState } from '@/simulation/ai/types';
 import type { IUnitGameState } from '@/types/gameplay/GameSessionInterfaces';
 import type {
-  IHex,
   IHexGrid,
   IMovementCapability,
 } from '@/types/gameplay/HexGridInterfaces';
 
-import { selectedAmmoWeaponType } from '@/simulation/runner/phases/weaponAttackFiringModes';
+import { projectAIUnit } from '@/simulation/ai/AIUnitProjection';
 import { TerrainPreset } from '@/types/encounter';
 import {
   TerrainType as GameplayTerrainType,
   type IGeneratedMap,
-  type IHexTerrain,
-  type ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
-import { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
+import { centeredScenarioTiles } from '@/utils/gameplay/scenarioTerrain';
 import {
-  terrainFeaturesFromString,
-  terrainStringFromFeatures,
-} from '@/utils/gameplay/terrainEncoding';
+  createGridFromHexTerrain,
+  createMinimalGrid,
+} from '@/utils/gameplay/sessionTerrain';
 
 import type { IAdaptedUnit } from './types';
 
-const TERRAIN_TYPE_VALUES = new Set<string>(Object.values(GameplayTerrainType));
-
-function toTerrainType(value: string | undefined): GameplayTerrainType {
-  if (value && TERRAIN_TYPE_VALUES.has(value)) {
-    return value as GameplayTerrainType;
-  }
-  return GameplayTerrainType.Clear;
-}
-
-export function createMinimalGrid(radius: number): IHexGrid {
-  const hexes = new Map<string, IHex>();
-  for (let q = -radius; q <= radius; q++) {
-    for (let r = -radius; r <= radius; r++) {
-      if (Math.abs(q + r) <= radius) {
-        const key = `${q},${r}`;
-        hexes.set(key, {
-          coord: { q, r },
-          occupantId: null,
-          terrain: 'clear',
-          elevation: 0,
-        });
-      }
-    }
-  }
-  return { config: { radius }, hexes };
-}
-
-export function createGridFromHexTerrain(
-  radius: number,
-  terrain: readonly IHexTerrain[],
-): IHexGrid {
-  const base = createMinimalGrid(radius);
-  const hexes = new Map(base.hexes);
-
-  for (const tile of terrain) {
-    const key = `${tile.coordinate.q},${tile.coordinate.r}`;
-    const existing = hexes.get(key);
-    if (!existing) continue;
-    hexes.set(key, {
-      ...existing,
-      terrain: terrainStringFromFeatures(tile.features),
-      elevation: tile.elevation,
-    });
-  }
-
-  return { config: { radius }, hexes };
-}
+export { createGridFromHexTerrain, createMinimalGrid };
+export {
+  hexTerrainFromGrid,
+  seedHexTerrainFromGrid,
+} from '@/utils/gameplay/sessionTerrain';
 
 export function createGridFromGeneratedMap(
   radius: number,
   generatedMap: IGeneratedMap,
 ): IHexGrid {
-  const terrain = generatedMap.grid.map((tile) => ({
-    ...tile,
-    coordinate: {
-      q: tile.coordinate.q - radius,
-      r: tile.coordinate.r - radius,
-    },
-  }));
-  return createGridFromHexTerrain(radius, terrain);
+  return createGridFromHexTerrain(
+    radius,
+    centeredScenarioTiles(radius, generatedMap),
+  );
 }
 
 export function createGridFromTerrainPreset(
@@ -143,89 +94,28 @@ export function createGridFromTerrainPreset(
   return { config: { radius }, hexes };
 }
 
-export function hexTerrainFromGrid(grid: IHexGrid): readonly IHexTerrain[] {
-  return Array.from(grid.hexes.values()).map((hex) => {
-    const type = toTerrainType(hex.terrain);
-    const encodedFeatures = terrainFeaturesFromString(hex.terrain);
-    return {
-      coordinate: hex.coord,
-      elevation: hex.elevation,
-      features:
-        encodedFeatures.length > 0
-          ? encodedFeatures
-          : [
-              {
-                type,
-                level: type === GameplayTerrainType.Water ? 1 : 0,
-              },
-            ],
-    };
-  });
-}
-
-function hasTerrainFeatureMetadata(feature: ITerrainFeature): boolean {
-  return (
-    feature.constructionFactor !== undefined ||
-    feature.buildingId !== undefined ||
-    feature.isOnFire !== undefined ||
-    feature.isFrozen !== undefined
-  );
-}
-
-function isDefaultClearFeature(feature: ITerrainFeature): boolean {
-  return (
-    feature.type === GameplayTerrainType.Clear &&
-    feature.level === 0 &&
-    !hasTerrainFeatureMetadata(feature)
-  );
-}
-
-export function seedHexTerrainFromGrid(grid: IHexGrid): readonly IHexTerrain[] {
-  return hexTerrainFromGrid(grid).filter(
-    (tile) =>
-      tile.elevation !== 0 ||
-      tile.features.some((feature) => !isDefaultClearFeature(feature)),
-  );
+export interface IToAIUnitStateOptions {
+  /**
+   * True when the unit stood up (`UnitStood`) earlier in the current turn's
+   * Movement phase without yet declaring movement (`hasJustStood`, MegaMek
+   * `48fcb2f64` `GetUpStep.java:63`, `CarefulStandStep.java:67`,
+   * `TurnStep.java:78`, `MoveStep.java:575`).
+   */
+  readonly hasJustStood?: boolean;
 }
 
 export function toAIUnitState(
   unit: IUnitGameState,
   weapons: readonly IWeapon[],
   gunnery: number,
+  options?: IToAIUnitStateOptions,
 ): IAIUnitState {
   return {
-    unitId: unit.id,
-    position: unit.position,
-    facing: unit.facing,
-    heat: unit.heat,
-    weapons,
-    ammo:
-      unit.ammoState && Object.keys(unit.ammoState).length > 0
-        ? ammoFromWeapons(weapons, unit.ammoState, selectedAmmoWeaponType)
-        : unit.ammo,
-    destroyed: unit.destroyed,
-    gunnery,
-    movementType: unit.movementThisTurn,
-    hexesMoved: unit.hexesMovedThisTurn,
-    // Audit 2026-06-09 A-9 restoration: `BotPlayer` consumes posture
-    // (`prone` gates voluntary go-prone), construction type, and pilot
-    // SPA ids (`pilotAbilities` for movement option generation), so the
-    // producer must populate them. `prone` defaults to an explicit false
-    // because the AI contract is a boolean, never undefined.
-    prone: unit.prone ?? false,
-    unitType: unit.unitType,
-    abilities: unit.abilities,
-    // Per `wire-bot-ai-helpers-and-capstone`: propagate retreat latch
-    // through to the AI so RetreatAI helpers can read it without a
-    // round-trip through the session lookup.
-    //
-    // Per `add-combat-morale-and-withdrawal` (D6): a unit flagged
-    // `isWithdrawing` (player declaration or forced withdrawal) is
-    // routed by the move AI exactly like a bot-retreating unit — both
-    // entry points converge on the same edge-ward movement scoring.
-    // The morale/withdrawal entry point and the bot damage trigger are
-    // independent inputs to the SAME machinery, so OR-ing the two
-    // latches here never double-withdraws a unit.
+    ...projectAIUnit(unit, weapons, gunnery, unit.ammo),
+    ...(options?.hasJustStood === true && unit.prone !== true
+      ? { hasJustStood: true }
+      : {}),
+    // Both voluntary retreat and forced withdrawal use edge-directed movement.
     isRetreating: unit.isRetreating || unit.isWithdrawing,
     retreatTargetEdge: unit.retreatTargetEdge,
   };

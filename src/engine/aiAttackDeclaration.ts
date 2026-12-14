@@ -1,0 +1,130 @@
+import type { IAttackEvent } from '@/simulation/ai/AIPlayerEvents';
+import type { IWeapon } from '@/simulation/ai/types';
+import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
+import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
+import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
+
+import { selectPrimaryWeaponAttackTargetId } from '@/utils/gameplay/attackTargets';
+import { requestedWeaponFireMode } from '@/utils/gameplay/weaponAttackBuilder';
+
+import { stageAttackGroups } from './InteractiveSession.actions.attack';
+
+function validWeaponFireModes(
+  plan: IAttackEvent['payload'],
+): Readonly<Record<string, WeaponFireMode>> {
+  const modes = new Map<string, WeaponFireMode>();
+  for (const id of plan.weapons) {
+    const mode = requestedWeaponFireMode(id, plan);
+    if (mode) modes.set(id, mode);
+  }
+  return Object.fromEntries(modes);
+}
+
+function weaponGroupsByTarget(payload: IAttackEvent['payload']): ReadonlyArray<{
+  readonly targetId: string;
+  readonly weaponIds: readonly string[];
+}> {
+  const weaponTargets = payload.weaponTargets;
+  if (!weaponTargets) {
+    return [{ targetId: payload.targetId, weaponIds: payload.weapons }];
+  }
+
+  const ordered = new Map<string, string[]>();
+  for (const weaponId of payload.weapons) {
+    const targetId = weaponTargets[weaponId] ?? payload.targetId;
+    const list = ordered.get(targetId);
+    if (list) {
+      list.push(weaponId);
+    } else {
+      ordered.set(targetId, [weaponId]);
+    }
+  }
+
+  return Array.from(ordered.entries(), ([targetId, weaponIds]) => ({
+    targetId,
+    weaponIds,
+  }));
+}
+
+function sessionWithOptionalRules(
+  session: IGameSession,
+  optionalRules: readonly string[] | undefined,
+): IGameSession {
+  if (!optionalRules || optionalRules.length === 0) return session;
+  const existing = session.config.optionalRules ?? [];
+  if (
+    existing.length === optionalRules.length &&
+    existing.every((rule, index) => rule === optionalRules[index])
+  ) {
+    return session;
+  }
+  return {
+    ...session,
+    config: {
+      ...session.config,
+      optionalRules: [...optionalRules],
+    },
+  };
+}
+
+/**
+ * Route an AI-selected weapon attack through the authoritative player
+ * declaration/context builder (`stageAttackGroups`) so live
+ * AI and complete-game AI compute identical range, LOS/terrain, family cover,
+ * C3, equipment/AMS, indirect fire, and legality results.
+ *
+ * Invalid AI declarations (no `AttackDeclared` appended) are discarded without
+ * appending `AttackInvalid`, matching AI movement validation so illegal bot
+ * proposals cleanly hold fire and callers still lock activation.
+ */
+export function declareAuthoritativeAIAttack(input: {
+  readonly session: IGameSession;
+  readonly attackerId: string;
+  readonly attackEvent: IAttackEvent;
+  readonly weaponsByUnit: Map<string, readonly IWeapon[]>;
+  readonly grid?: IHexGrid;
+  readonly optionalRules?: readonly string[];
+  readonly compactRedundantEnrichment?: boolean;
+}): IGameSession {
+  const {
+    attackEvent,
+    attackerId,
+    weaponsByUnit,
+    grid,
+    optionalRules,
+    compactRedundantEnrichment,
+  } = input;
+  const weaponModesByWeaponId = validWeaponFireModes(attackEvent.payload);
+  const groups = weaponGroupsByTarget(attackEvent.payload);
+  const primary = selectPrimaryWeaponAttackTargetId(
+    input.session.currentState,
+    attackerId,
+    groups.map((group) => group.targetId),
+  );
+  const ordered = groups
+    .slice()
+    .sort(
+      (a, b) => Number(b.targetId === primary) - Number(a.targetId === primary),
+    );
+  const session = sessionWithOptionalRules(input.session, optionalRules);
+  const result = stageAttackGroups(
+    {
+      session,
+      attackerId,
+      weaponsByUnit,
+      grid,
+      selectedAMSWeaponIds: attackEvent.payload.selectedAMSWeaponIds,
+      calledShots: attackEvent.payload.calledShots,
+      teammateCalledShots: attackEvent.payload.teammateCalledShots,
+    },
+    ordered.map((group) => ({
+      ...group,
+      modesByWeaponId: weaponModesByWeaponId,
+    })),
+    { compactRedundantEnrichment },
+  );
+  if (!result.ok || result.session === session) return input.session;
+  return session === input.session
+    ? result.session
+    : { ...result.session, config: input.session.config };
+}

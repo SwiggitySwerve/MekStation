@@ -27,7 +27,6 @@ import {
   GameEventType,
   GamePhase,
   GameSide,
-  GameStatus,
   MovementType,
   PSRTrigger,
   type IGameEvent,
@@ -45,6 +44,7 @@ import {
   advancePhase,
   appendEvent,
   createGameSession,
+  isOwnedGameSession,
   resolvePendingPSRs,
   rollInitiative,
   startGame,
@@ -531,15 +531,11 @@ describe('running-with-damage PSRs on the AI, engine and P2P paths', () => {
       },
     );
     session = startGame(session, GameSide.Player);
+    session = rollInitiative(session, GameSide.Player, () => 6);
+    session = advancePhase(session);
     session = withDamage(session, 'guest-0', HIP_AND_GYRO);
-    session = {
-      ...session,
-      currentState: {
-        ...session.currentState,
-        phase: GamePhase.Movement,
-        status: GameStatus.Active,
-      },
-    };
+    expect(isOwnedGameSession(session)).toBe(true);
+    expect(session.currentState.phase).toBe(GamePhase.Movement);
     const guest = session.currentState.units['guest-0'];
     const to = { q: guest.position.q, r: guest.position.r + 1 };
 

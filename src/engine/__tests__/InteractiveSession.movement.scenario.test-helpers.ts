@@ -2204,7 +2204,7 @@ it('keeps ProtoMech explicit run MP aligned between preview and commit validatio
   });
   expect(runPreview).toMatchObject({
     reachable: true,
-    movementMode: 'walk',
+    movementMode: 'run',
     mpCost: 5,
     heatGenerated: 0,
     movementType: MovementType.Run,

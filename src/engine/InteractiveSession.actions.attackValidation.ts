@@ -1,96 +1,43 @@
+import type { ICombatRangeHex } from '@/types/gameplay';
 import type { IWeaponAttack } from '@/types/gameplay/CombatInterfaces';
-import type { IAttackInvalidPayload } from '@/types/gameplay/GameSessionAttackEvents';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { IIndirectFireResolution } from '@/types/gameplay/IndirectFireInterfaces';
 
-import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
 import {
-  INDIRECT_FIRE_AIRBORNE_TARGET_REJECTION,
-  groundToAirIndirectWeaponBlockedReason,
-} from '@/utils/gameplay/aerospace/groundToAir';
+  canWeaponFireIndirectly,
+  evaluateIndirectLosWeaponGate,
+  evaluateInitialAttackLiveLegality,
+  filterLiveLegalWeaponAttacks,
+  indirectTrajectoryBlockedReason,
+} from '@/utils/gameplay/attackLegality';
+import { deriveIndirectFireUnavailableReason } from '@/utils/gameplay/combatProjection.indirectFire';
+import { sessionAttackLineOfSight } from '@/utils/gameplay/combatProjection.los';
 import {
   determineArc,
   firingArcProjectionLabel,
 } from '@/utils/gameplay/firingArcs';
-import { createAttackInvalidEvent } from '@/utils/gameplay/gameEvents';
-import { appendEvent } from '@/utils/gameplay/gameSession';
+import { appendAttackInvalid } from '@/utils/gameplay/gameSessionAttackResolutionValidation';
 import {
   hullDownLegWeaponBlockedReason,
   hullDownVehicleFrontWeaponBlockedReason,
 } from '@/utils/gameplay/hullDownRestrictions';
-import { semiGuidedTagIndirectFireBlockedReason } from '@/utils/gameplay/indirectFire';
-import {
-  calculateLOS,
-  formatLOSBlockedDetails,
-  lineOfSightOptionsFromOptionalRules,
-} from '@/utils/gameplay/lineOfSight';
-import { getWeaponRangeBracket } from '@/utils/gameplay/range';
+import { formatLOSBlockedDetails } from '@/utils/gameplay/lineOfSight';
 import {
   representedWaterAttackInvalidState,
   weaponPassesRepresentedWaterAttackRules,
 } from '@/utils/gameplay/underwaterAttacks';
-import { canPlayerSeeUnit } from '@/utils/gameplay/visibility';
+import {
+  buildSessionVisibilityState,
+  canPlayerSeeUnit,
+} from '@/utils/gameplay/visibility';
+import { weaponsAtAttackRange } from '@/utils/gameplay/weaponAttackRange';
+import {
+  filterWeaponsInMountArc,
+  type IAttackerArcContext,
+} from '@/utils/gameplay/weaponMountFiringArc';
 
 import type { IApplyAttackInput } from './InteractiveSession.actions.attackTypes';
-
-import { weaponCoversTargetArc } from './InteractiveSession.actions.attackRange';
-
-export function appendInteractiveAttackInvalid(
-  session: IGameSession,
-  attackerId: string,
-  targetId: string,
-  reason: IAttackInvalidPayload['reason'],
-  details: string,
-  weaponId?: string,
-): IGameSession {
-  return appendEvent(
-    session,
-    createAttackInvalidEvent(
-      session.id,
-      session.events.length,
-      session.currentState.turn,
-      attackerId,
-      targetId,
-      reason,
-      weaponId,
-      details,
-    ),
-  );
-}
-
-type TargetStatusUnit = IGameSession['currentState']['units'][string] & {
-  readonly tagDesignated?: boolean;
-  readonly ecmProtected?: boolean;
-};
-
-function semiGuidedTagAttackBlockedDetails({
-  targetUnit,
-  weaponAttacks,
-  losDetails,
-}: {
-  readonly targetUnit: IGameSession['currentState']['units'][string];
-  readonly weaponAttacks: readonly IWeaponAttack[];
-  readonly losDetails: string;
-}): string {
-  const targetStatus = targetUnit as TargetStatusUnit;
-  const indirectBlockedReason = weaponAttacks
-    .map((weapon) =>
-      semiGuidedTagIndirectFireBlockedReason({
-        weaponId: weapon.weaponId,
-        equipment: { isSemiGuided: false },
-        targetStatus: {
-          tagDesignated: targetStatus.tagDesignated === true,
-          ecmProtected: targetStatus.ecmProtected === true,
-        },
-      }),
-    )
-    .find((reason): reason is string => reason !== undefined);
-
-  return indirectBlockedReason
-    ? `${indirectBlockedReason}; ${losDetails}`
-    : losDetails;
-}
 
 function attackVisibilityBlockedReason(
   input: IApplyAttackInput,
@@ -105,11 +52,10 @@ function attackVisibilityBlockedReason(
 
   const attackerPlayerId =
     input.session.sideOwners?.[attackerUnit.side] ?? attackerUnit.side;
-  const visibilityState = {
-    ...input.session.currentState,
-    sideOwners: input.session.sideOwners ?? null,
-    grid: input.grid,
-  };
+  const visibilityState = buildSessionVisibilityState(
+    input.session,
+    input.grid,
+  );
 
   if (canPlayerSeeUnit(attackerPlayerId, input.targetId, visibilityState)) {
     return undefined;
@@ -130,35 +76,36 @@ export function initialAttackInvalidSession({
   readonly targetUnit?: IGameSession['currentState']['units'][string];
 }): IGameSession | undefined {
   if (!attackerUnit) return input.session;
-  if (!targetUnit || targetUnit.destroyed) {
-    return appendInteractiveAttackInvalid(
+
+  const liveLegalityFailure = evaluateInitialAttackLiveLegality({
+    session: input.session,
+    attackerId: input.attackerId,
+    targetId: input.targetId,
+    weaponIds: input.weaponIds,
+    unitWeapons: input.weaponsByUnit.get(input.attackerId) ?? [],
+    weaponAttacks,
+    attackerUnit,
+    targetUnit,
+  });
+  if (liveLegalityFailure) {
+    return appendAttackInvalid(
       input.session,
       input.attackerId,
       input.targetId,
-      'InvalidTarget',
-      `Target ${input.targetId} is not a live unit`,
-      input.weaponIds[0],
-    );
-  }
-  if (weaponAttacks.length === 0) {
-    return appendInteractiveAttackInvalid(
-      input.session,
-      input.attackerId,
-      input.targetId,
-      'InvalidTarget',
-      'No valid weapons selected for this attack',
-      input.weaponIds[0],
+      liveLegalityFailure.reason,
+      liveLegalityFailure.details,
+      liveLegalityFailure.weaponId,
     );
   }
 
   const visibilityBlockedReason = attackVisibilityBlockedReason(
     input,
     attackerUnit,
-    targetUnit,
+    targetUnit!,
   );
   if (!visibilityBlockedReason) return undefined;
 
-  return appendInteractiveAttackInvalid(
+  return appendAttackInvalid(
     input.session,
     input.attackerId,
     input.targetId,
@@ -174,7 +121,7 @@ export function rangeAndArcInvalidSession({
   waterAttackInvalidState,
   hullDownLegWeaponInvalidWeapon,
   hullDownVehicleFrontWeaponInvalidWeapon,
-  groundToAirIndirectInvalidWeapon,
+  invalidTrajectory,
   attackerUnit,
   attackerIsRepresentedVehicle,
 }: {
@@ -185,12 +132,15 @@ export function rangeAndArcInvalidSession({
     | undefined;
   readonly hullDownLegWeaponInvalidWeapon: IWeaponAttack | undefined;
   readonly hullDownVehicleFrontWeaponInvalidWeapon: IWeaponAttack | undefined;
-  readonly groundToAirIndirectInvalidWeapon: IWeaponAttack | undefined;
+  readonly invalidTrajectory?: {
+    readonly weaponId: string;
+    readonly details: string;
+  };
   readonly attackerUnit: IGameSession['currentState']['units'][string];
   readonly attackerIsRepresentedVehicle: boolean;
 }): IGameSession {
   if (waterAttackInvalidState) {
-    return appendInteractiveAttackInvalid(
+    return appendAttackInvalid(
       input.session,
       input.attackerId,
       input.targetId,
@@ -200,7 +150,7 @@ export function rangeAndArcInvalidSession({
     );
   }
   if (hullDownLegWeaponInvalidWeapon) {
-    return appendInteractiveAttackInvalid(
+    return appendAttackInvalid(
       input.session,
       input.attackerId,
       input.targetId,
@@ -213,7 +163,7 @@ export function rangeAndArcInvalidSession({
     );
   }
   if (hullDownVehicleFrontWeaponInvalidWeapon) {
-    return appendInteractiveAttackInvalid(
+    return appendAttackInvalid(
       input.session,
       input.attackerId,
       input.targetId,
@@ -226,17 +176,17 @@ export function rangeAndArcInvalidSession({
       hullDownVehicleFrontWeaponInvalidWeapon.weaponId,
     );
   }
-  if (groundToAirIndirectInvalidWeapon) {
-    return appendInteractiveAttackInvalid(
+  if (invalidTrajectory) {
+    return appendAttackInvalid(
       input.session,
       input.attackerId,
       input.targetId,
       'InvalidTarget',
-      INDIRECT_FIRE_AIRBORNE_TARGET_REJECTION,
-      groundToAirIndirectInvalidWeapon.weaponId,
+      invalidTrajectory.details,
+      invalidTrajectory.weaponId,
     );
   }
-  return appendInteractiveAttackInvalid(
+  return appendAttackInvalid(
     input.session,
     input.attackerId,
     input.targetId,
@@ -248,60 +198,56 @@ export function rangeAndArcInvalidSession({
 
 export function noLineOfSightInvalidSession({
   input,
-  attackerUnit,
-  targetUnit,
-  resolvedTargetHex,
+  directLos,
+  projection,
   usableWeaponAttacks,
   indirectFireResolution,
 }: {
   readonly input: IApplyAttackInput;
-  readonly attackerUnit: IGameSession['currentState']['units'][string];
-  readonly targetUnit: IGameSession['currentState']['units'][string];
-  readonly resolvedTargetHex: IHexCoordinate;
+  readonly directLos?: ReturnType<typeof sessionAttackLineOfSight>;
+  readonly projection?: ICombatRangeHex;
   readonly usableWeaponAttacks: readonly IWeaponAttack[];
   readonly indirectFireResolution?: IIndirectFireResolution;
-}): {
-  readonly directLos?: ReturnType<typeof calculateLOS>;
-  readonly invalidSession?: IGameSession;
-} {
-  if (!input.grid) return {};
-
-  const directLos = calculateLOS(
-    attackerUnit.position,
-    resolvedTargetHex,
-    input.grid,
-    undefined,
-    undefined,
-    lineOfSightOptionsFromOptionalRules(input.session.config.optionalRules),
-  );
-  const indirectAllowed =
-    indirectFireResolution?.permitted === true &&
-    indirectFireResolution.isIndirect;
-  if (directLos.hasLOS || indirectAllowed) return { directLos };
-
+}): IGameSession | undefined {
+  if (!directLos || directLos.hasLOS) return undefined;
   const losDetails = formatLOSBlockedDetails(directLos);
-  return {
-    directLos,
-    invalidSession: appendInteractiveAttackInvalid(
-      input.session,
-      input.attackerId,
-      input.targetId,
-      'NoLineOfSight',
-      semiGuidedTagAttackBlockedDetails({
-        targetUnit,
-        weaponAttacks: usableWeaponAttacks,
-        losDetails,
-      }),
-      input.weaponIds[0],
-    ),
-  };
+  const indirectGate = evaluateIndirectLosWeaponGate({
+    indirectAllowed:
+      indirectFireResolution?.permitted === true &&
+      indirectFireResolution.isIndirect,
+    usableWeaponAttacks,
+    weaponModesByWeaponId: input.weaponModesByWeaponId,
+    losDetails,
+  });
+  if (indirectGate.permitted) return undefined;
+  const reason = projection
+    ? projection.indirectFireUnavailableReason
+    : deriveIndirectFireUnavailableReason({
+        combatState: input.session.currentState,
+        attackerUnitId: input.attackerId,
+        targetUnitId: input.targetId,
+        weaponIdsAvailable: usableWeaponAttacks
+          .map((weapon) => weapon.weaponId)
+          .filter((id) =>
+            canWeaponFireIndirectly(id, input.weaponModesByWeaponId?.[id]),
+          ),
+      });
+  return appendAttackInvalid(
+    input.session,
+    input.attackerId,
+    input.targetId,
+    'NoLineOfSight',
+    indirectGate.details ?? (reason ? `${reason}; ${losDetails}` : losDetails),
+    indirectGate.blockedWeaponId ?? input.weaponIds[0],
+  );
 }
 
 export function classifyInteractiveAttackWeapons({
   input,
   weaponAttacks,
   attackRange,
-  targetArc,
+  targetFootprint,
+  arcContext,
   attackerUnit,
   targetUnit,
   attackerIsRepresentedVehicle,
@@ -310,37 +256,60 @@ export function classifyInteractiveAttackWeapons({
   readonly input: IApplyAttackInput;
   readonly weaponAttacks: readonly IWeaponAttack[];
   readonly attackRange: number;
-  readonly targetArc: ReturnType<typeof determineArc>['arc'];
+  readonly targetFootprint?: readonly IHexCoordinate[];
+  readonly arcContext: IAttackerArcContext;
   readonly attackerUnit: IGameSession['currentState']['units'][string];
   readonly targetUnit: IGameSession['currentState']['units'][string];
   readonly attackerIsRepresentedVehicle: boolean;
   readonly resolvedTargetHex: IHexCoordinate;
 }): {
+  readonly directLos?: ReturnType<typeof sessionAttackLineOfSight>;
   readonly weaponsInRange: readonly IWeaponAttack[];
+  readonly rangeBlockedReason?: string;
   readonly weaponsInArc: readonly IWeaponAttack[];
   readonly usableWeaponAttacks: readonly IWeaponAttack[];
   readonly waterAttackInvalidState:
     | ReturnType<typeof representedWaterAttackInvalidState>
     | undefined;
-  readonly groundToAirIndirectInvalidWeapon: IWeaponAttack | undefined;
+  readonly invalidTrajectory?: {
+    readonly weaponId: string;
+    readonly details: string;
+  };
   readonly hullDownLegWeaponInvalidWeapon: IWeaponAttack | undefined;
   readonly hullDownVehicleFrontWeaponInvalidWeapon: IWeaponAttack | undefined;
 } {
-  const weaponsInRange = weaponAttacks.filter(
-    (weapon) =>
-      getWeaponRangeBracket(attackRange, {
-        short: weapon.shortRange,
-        medium: weapon.mediumRange,
-        long: weapon.longRange,
-        extreme: weapon.extremeRange,
-        minimum: weapon.minRange,
-      }) !== RangeBracket.OutOfRange,
+  const liveLegalWeaponAttacks = filterLiveLegalWeaponAttacks(
+    weaponAttacks,
+    attackerUnit,
+    { roster: input.weaponsByUnit.get(input.attackerId) },
   );
-  const weaponsInArc = weaponAttacks.filter((weapon) =>
-    weaponCoversTargetArc(weapon, targetArc),
+  const directLos = input.grid
+    ? sessionAttackLineOfSight(
+        input.session,
+        input.grid,
+        input.attackerId,
+        input.targetId,
+        resolvedTargetHex,
+      )
+    : undefined;
+  const { weaponsInRange, rangeBlockedReason } = weaponsAtAttackRange(
+    input.session,
+    attackerUnit,
+    input.targetId,
+    resolvedTargetHex,
+    input.grid,
+    attackRange,
+    liveLegalWeaponAttacks,
+  );
+  const weaponsInArc = filterWeaponsInMountArc(
+    arcContext,
+    liveLegalWeaponAttacks,
+    resolvedTargetHex,
+    attackRange,
+    targetFootprint,
   );
   const rangeAndArcWeaponAttacks = weaponsInRange.filter((weapon) =>
-    weaponCoversTargetArc(weapon, targetArc),
+    weaponsInArc.includes(weapon),
   );
   const waterAttackInvalidState = input.grid
     ? representedWaterAttackInvalidState({
@@ -350,10 +319,7 @@ export function classifyInteractiveAttackWeapons({
         weapons: rangeAndArcWeaponAttacks,
       })
     : undefined;
-  const groundToAirIndirectInvalidWeapon = rangeAndArcWeaponAttacks.find(
-    (weapon) =>
-      groundToAirIndirectWeaponBlockedReason(attackerUnit, targetUnit, weapon),
-  );
+  let invalidTrajectory: { weaponId: string; details: string } | undefined;
   const hullDownLegWeaponInvalidWeapon = rangeAndArcWeaponAttacks.find(
     (weapon) => hullDownLegWeaponBlockedReason(attackerUnit.hullDown, weapon),
   );
@@ -365,8 +331,18 @@ export function classifyInteractiveAttackWeapons({
         weapon,
       ),
   );
-  const usableWeaponAttacks = rangeAndArcWeaponAttacks.filter(
-    (weapon) =>
+  const eligible = rangeAndArcWeaponAttacks.filter((weapon) => {
+    const details = indirectTrajectoryBlockedReason(
+      attackerUnit,
+      targetUnit,
+      weapon,
+      directLos?.hasLOS,
+    );
+    if (details) {
+      invalidTrajectory ??= { weaponId: weapon.weaponId, details };
+      return false;
+    }
+    return (
       (input.grid
         ? weaponPassesRepresentedWaterAttackRules({
             grid: input.grid,
@@ -380,16 +356,31 @@ export function classifyInteractiveAttackWeapons({
         attackerUnit.hullDown,
         attackerIsRepresentedVehicle,
         weapon,
-      ) &&
-      !groundToAirIndirectWeaponBlockedReason(attackerUnit, targetUnit, weapon),
-  );
+      )
+    );
+  });
 
+  // ComputeToHit.java:405-447 (48fcb2f64) checks sight per mount. Keep
+  // the original group for the normal LOS refusal if none can use a spotter.
+  const indirectCandidates =
+    directLos?.hasLOS === false
+      ? eligible.filter((weapon) =>
+          canWeaponFireIndirectly(
+            weapon.weaponId,
+            input.weaponModesByWeaponId?.[weapon.weaponId],
+          ),
+        )
+      : undefined;
   return {
+    directLos,
     weaponsInRange,
+    rangeBlockedReason,
     weaponsInArc,
-    usableWeaponAttacks,
+    usableWeaponAttacks: indirectCandidates?.length
+      ? indirectCandidates
+      : eligible,
     waterAttackInvalidState,
-    groundToAirIndirectInvalidWeapon,
+    invalidTrajectory,
     hullDownLegWeaponInvalidWeapon,
     hullDownVehicleFrontWeaponInvalidWeapon,
   };

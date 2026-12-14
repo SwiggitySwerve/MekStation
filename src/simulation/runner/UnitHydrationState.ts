@@ -1,4 +1,5 @@
-import { isTripodUnitData } from '@/engine/adapters/CompendiumAdapter.unitIdentity';
+import { explicitQuadVeeConversionModeFromUnitData } from '@/engine/adapters/CompendiumAdapter.conversionModes';
+import { mekChassisIdentityFromUnitData } from '@/engine/adapters/CompendiumAdapter.unitIdentity';
 import {
   Facing,
   GameSide,
@@ -57,13 +58,24 @@ export function createHydratedUnitState(
   const caseProtection = hydrateCASEProtectionFromFullUnit(fullUnit);
   const abilities = hydratePilotAbilitiesFromFullUnit(fullUnit);
   const edgePointsRemaining = hydrateEdgePointsFromFullUnit(fullUnit);
-  const isTripod = isTripodUnitData(fullUnit as Record<string, unknown>);
+  const unitData = fullUnit as Record<string, unknown>;
+  const chassisIdentity = mekChassisIdentityFromUnitData(unitData);
+  const isQuad = chassisIdentity === 'quad';
+  const isTripod = chassisIdentity === 'tripod';
+  const explicitConversionMode =
+    chassisIdentity === 'quadvee'
+      ? explicitQuadVeeConversionModeFromUnitData(unitData)
+      : undefined;
 
   return {
     id: runnerUnitId,
     unitType: fullUnit.unitType,
     motionType: hydrateMotionTypeFromFullUnit(fullUnit),
+    ...(isQuad ? { isQuad: true } : {}),
     ...(isTripod ? { isTripod: true } : {}),
+    ...(explicitConversionMode !== undefined
+      ? { conversionMode: explicitConversionMode }
+      : {}),
     side,
     position,
     facing: side === GameSide.Player ? Facing.South : Facing.North,

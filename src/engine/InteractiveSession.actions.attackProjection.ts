@@ -1,10 +1,9 @@
-import type {
-  ICombatRangeHex,
-  IUnitToken,
-  IWeaponStatus,
-} from '@/types/gameplay';
+import type { ICombatRangeHex } from '@/types/gameplay';
 import type { IWeaponAttack } from '@/types/gameplay/CombatInterfaces';
-import type { IAttackDeclaredPayload } from '@/types/gameplay/GameSessionAttackEvents';
+import type {
+  IAttackDeclaredPayload,
+  IToHitModifier,
+} from '@/types/gameplay/GameSessionAttackEvents';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type {
   IHexCoordinate,
@@ -12,16 +11,21 @@ import type {
 } from '@/types/gameplay/HexGridInterfaces';
 import type { IIndirectFireResolution } from '@/types/gameplay/IndirectFireInterfaces';
 
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
-import { GameEventType } from '@/types/gameplay';
-import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
+import { GameEventType, RangeBracket } from '@/types/gameplay';
+import { attackingUnitIdsForState } from '@/utils/gameplay/attackResolutionLifecycle';
+import { primaryTargetThisTurn } from '@/utils/gameplay/attackTargets';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
-import { deriveFoldedState } from '@/utils/gameplay/gameState';
-import { hexEquals } from '@/utils/gameplay/hexMath';
+import { applyEnvironmentalConditionsToAttackDeclaredPayload } from '@/utils/gameplay/combatProjection.conditions';
+import { resolveSessionCombatLineOfSightContext } from '@/utils/gameplay/combatProjection.los';
 import {
-  calculateLOS,
-  lineOfSightOptionsFromOptionalRules,
-} from '@/utils/gameplay/lineOfSight';
+  combatStateForProjection,
+  combatStateWithRosterUnitTypes,
+} from '@/utils/gameplay/combatProjection.state';
+import { deriveFoldedState } from '@/utils/gameplay/gameState';
+import { coordToKey } from '@/utils/gameplay/hexMath';
+import { calculateOccupiedLOS } from '@/utils/gameplay/lineOfSight.occupied';
+import { recordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
+import { modifiersEqual } from '@/utils/gameplay/toHit/aggregation';
 
 import type { IApplyAttackInput } from './InteractiveSession.actions.attackTypes';
 
@@ -29,18 +33,19 @@ import {
   prepareAttackContext,
   type IAttackPreResolution,
 } from './attackContext';
+import {
+  projectionTokensForSession,
+  weaponStatusForAttack,
+} from './InteractiveSession.actions.attackProjectionInputs';
 
-export function indirectInterveningTerrainEffects({
-  session,
-  grid,
-  targetHex,
-  indirectFireResolution,
-}: {
+export function indirectInterveningTerrainEffects(input: {
   readonly session: IGameSession;
   readonly grid: IHexGrid;
   readonly targetHex: IHexCoordinate;
+  readonly targetId?: string;
   readonly indirectFireResolution?: IIndirectFireResolution;
-}): ReturnType<typeof calculateLOS>['interveningTerrainEffects'] {
+}): ReturnType<typeof calculateOccupiedLOS>['interveningTerrainEffects'] {
+  const { session, grid, targetHex, indirectFireResolution } = input;
   if (
     indirectFireResolution?.permitted !== true ||
     indirectFireResolution.isIndirect !== true ||
@@ -51,13 +56,14 @@ export function indirectInterveningTerrainEffects({
 
   const spotter = session.currentState.units[indirectFireResolution.spotterId];
   if (!spotter) return [];
-  return calculateLOS(
+  const losContext = resolveSessionCombatLineOfSightContext(session, grid);
+  return calculateOccupiedLOS(
+    losContext,
     spotter.position,
     targetHex,
-    grid,
-    undefined,
-    undefined,
-    lineOfSightOptionsFromOptionalRules(session.config.optionalRules),
+    spotter.id,
+    input.targetId,
+    session.currentState.units,
   ).interveningTerrainEffects;
 }
 
@@ -78,68 +84,6 @@ function pilotSpasByUnitIdFromState(
   return pilotSpasByUnitId;
 }
 
-function projectionTokensForSession(
-  session: IGameSession,
-  attackerId: string,
-  targetId: string,
-): readonly IUnitToken[] {
-  const unitsById = new Map(session.units.map((unit) => [unit.id, unit]));
-  const attackerSide = session.currentState.units[attackerId]?.side;
-
-  return Object.entries(session.currentState.units).map(([unitId, state]) => {
-    const unit = unitsById.get(unitId);
-    return unitStateToToken(
-      unitId,
-      state,
-      {
-        name: unit?.name ?? unitId,
-        side: state.side,
-      },
-      {
-        isSelected: unitId === attackerId,
-        isValidTarget:
-          unitId === targetId ||
-          (attackerSide !== undefined &&
-            state.side !== attackerSide &&
-            !state.destroyed),
-        isActiveTarget: unitId === targetId,
-      },
-    );
-  });
-}
-
-function weaponStatusForAttack(weapon: IWeaponAttack): IWeaponStatus {
-  return {
-    id: weapon.weaponId,
-    name: weapon.weaponName,
-    mode: weapon.mode,
-    location: weapon.location ?? weapon.vehicleMountLocation ?? 'unknown',
-    mountingArc: weapon.mountingArc,
-    mountingArcs: weapon.mountingArcs,
-    vehicleMountLocation: weapon.vehicleMountLocation,
-    vehicleIsTurretMounted: weapon.vehicleIsTurretMounted,
-    destroyed: false,
-    firedThisTurn: false,
-    heat: weapon.heat,
-    damage: weapon.damage,
-    ranges: {
-      short: weapon.shortRange,
-      medium: weapon.mediumRange,
-      long: weapon.longRange,
-      ...(weapon.extremeRange !== undefined
-        ? { extreme: weapon.extremeRange }
-        : {}),
-      ...(weapon.minRange > 0 ? { minimum: weapon.minRange } : {}),
-    },
-    isTorpedo: weapon.isTorpedo,
-    // Audit B-1 (W1.1): carry the called-shot election into the committed
-    // projection so its hydrated attacker state matches declareAttack's and
-    // the enrichment below never stamps a number missing the +3 modifier.
-    calledShot: weapon.calledShot,
-    teammateCalledShot: weapon.teammateCalledShot,
-  };
-}
-
 export function deriveCommittedAttackProjection({
   input,
   weaponAttacks,
@@ -149,7 +93,7 @@ export function deriveCommittedAttackProjection({
   readonly weaponAttacks: readonly IWeaponAttack[];
   readonly targetHex: IHexCoordinate;
 }): ICombatRangeHex | undefined {
-  if (!input.grid) return undefined;
+  if (!input.grid?.hexes.has(coordToKey(targetHex))) return undefined;
 
   const tokens = projectionTokensForSession(
     input.session,
@@ -159,15 +103,38 @@ export function deriveCommittedAttackProjection({
   const attacker = tokens.find((token) => token.unitId === input.attackerId);
   if (!attacker) return undefined;
 
+  const combatState = combatStateWithRosterUnitTypes(
+    combatStateForProjection(input.session.currentState),
+    input.session.units,
+  );
+
   return deriveCombatRangeHexes({
     attacker,
     targetUnitId: input.targetId,
-    hexes: Array.from(input.grid.hexes.values(), (hex) => hex.coord),
+    primaryTargetId: primaryTargetThisTurn(input.session, input.attackerId),
+    attackingUnitIds: attackingUnitIdsForState(
+      input.session.currentState,
+      input.session.events,
+    ),
+    firingFactsByUnit: recordedFiringFacts(
+      input.session.currentState,
+      input.session.events,
+      input.session.units,
+    ),
+    hexes: [targetHex],
     grid: input.grid,
     tokens,
-    weapons: weaponAttacks.map(weaponStatusForAttack),
-    combatState: input.session.currentState,
-  }).find((hex) => hexEquals(hex.hex, targetHex));
+    weapons: weaponAttacks.map((weapon) =>
+      weaponStatusForAttack(
+        weapon,
+        combatState.units[input.attackerId],
+        input.weaponModesByWeaponId?.[weapon.weaponId],
+      ),
+    ),
+    combatState,
+    optionalRules: input.session.config.optionalRules,
+    environmentalConditions: input.session.config.environmentalConditions,
+  })[0];
 }
 
 function preResolutionFromProjection(
@@ -197,15 +164,12 @@ function preResolutionFromProjection(
   };
 }
 
-function enrichedWeaponAttackData({
-  payload,
-  projection,
-  weaponAttacks,
-}: {
+function enrichedWeaponAttackData(input: {
   readonly payload: IAttackDeclaredPayload;
   readonly projection: ICombatRangeHex;
   readonly weaponAttacks: readonly IWeaponAttack[];
 }): IAttackDeclaredPayload['weaponAttacks'] {
+  const { payload, projection, weaponAttacks } = input;
   const projectionByWeaponId = new Map(
     projection.weaponRangeOptions.map((option) => [option.weaponId, option]),
   );
@@ -233,6 +197,59 @@ function enrichedWeaponAttackData({
 }
 
 /**
+ * Complete-game AI compact-payload compatibility gate: returns true ONLY when
+ * every field `enrichAttackDeclaredEventFromProjection` would add beyond the
+ * committed `declareAttack` payload is provably redundant (Short range, Direct
+ * mode, no C3, no indirect fire, identical volley TN/modifiers, and uniform
+ * per-weapon Short/Direct/TN/modifiers). Any semantic detail retains full data.
+ */
+function canPreserveCompactAttackPayload(
+  session: IGameSession,
+  eventIndex: number,
+  payload: IAttackDeclaredPayload,
+  projection: ICombatRangeHex,
+  weaponAttacks: readonly IWeaponAttack[],
+  effectiveRange: IAttackDeclaredPayload['range'],
+  effectiveToHitNumber: number,
+  effectiveModifiers: readonly IToHitModifier[],
+): boolean {
+  if (
+    effectiveRange !== RangeBracket.Short ||
+    payload.range !== undefined ||
+    projection.c3BenefitApplied === true ||
+    projection.indirectFireAvailable === true ||
+    Boolean(projection.indirectFireSpotterId) ||
+    effectiveToHitNumber !== payload.toHitNumber ||
+    !modifiersEqual(effectiveModifiers, payload.modifiers) ||
+    !payload.weaponAttacks?.length ||
+    session.events
+      .slice(eventIndex + 1)
+      .some((e) => e.type === GameEventType.IndirectFireSpotterSelected)
+  ) {
+    return false;
+  }
+  const byProjection = new Map(
+    projection.weaponRangeOptions.map((option) => [option.weaponId, option]),
+  );
+  const bySource = new Map(weaponAttacks.map((w) => [w.weaponId, w]));
+  return payload.weaponAttacks.every((attack) => {
+    const projected = byProjection.get(attack.weaponId);
+    const source = bySource.get(attack.weaponId);
+    return (
+      projected !== undefined &&
+      attack.mode === undefined &&
+      (source?.mode === undefined || source.mode === 'Direct') &&
+      projected.rangeBracket === RangeBracket.Short &&
+      attack.toHitNumber === undefined &&
+      attack.modifiers === undefined &&
+      projected.toHitNumber === effectiveToHitNumber &&
+      projected.toHitModifiers !== undefined &&
+      modifiersEqual(projected.toHitModifiers, effectiveModifiers)
+    );
+  });
+}
+
+/**
  * Stamps the committed-attack projection's to-hit data onto the AttackDeclared
  * payload that `resolveAttack` rolls against.
  *
@@ -251,25 +268,24 @@ function enrichedWeaponAttackData({
  * AttackDeclared, and an earlier one for the same attacker and target is a
  * recorded event that must never change (AGENTS.md invariant 7, D-8).
  */
-export function enrichAttackDeclaredEventFromProjection({
-  session,
-  appendedFromIndex,
-  attackerId,
-  targetId,
-  projection,
-  weaponAttacks,
-}: {
+export function enrichAttackDeclaredEventFromProjection(input: {
   readonly session: IGameSession;
   readonly appendedFromIndex: number;
   readonly attackerId: string;
   readonly targetId: string;
   readonly projection: ICombatRangeHex | undefined;
   readonly weaponAttacks: readonly IWeaponAttack[];
+  readonly compactRedundantFields?: boolean;
 }): IGameSession {
-  if (!projection?.attackable || projection.toHitNumber === undefined) {
-    return session;
-  }
-
+  const {
+    session,
+    appendedFromIndex,
+    attackerId,
+    targetId,
+    projection,
+    weaponAttacks,
+    compactRedundantFields = false,
+  } = input;
   const eventIndex = session.events.findLastIndex((event, index) => {
     if (index < appendedFromIndex) return false;
     if (event.type !== GameEventType.AttackDeclared) return false;
@@ -280,21 +296,54 @@ export function enrichAttackDeclaredEventFromProjection({
 
   const event = session.events[eventIndex];
   const payload = event.payload as IAttackDeclaredPayload;
-  const range =
-    projection.rangeBracket === RangeBracket.OutOfRange
-      ? payload.range
-      : projection.rangeBracket;
-  const enrichedPayload: IAttackDeclaredPayload = {
-    ...payload,
-    range,
-    toHitNumber: projection.toHitNumber,
-    modifiers: projection.toHitModifiers ?? payload.modifiers,
-    weaponAttacks: enrichedWeaponAttackData({
+  let enrichedPayload: IAttackDeclaredPayload;
+  if (projection === undefined) {
+    const environmentalConditions = session.config.environmentalConditions;
+    if (!environmentalConditions) return session;
+    const updated = applyEnvironmentalConditionsToAttackDeclaredPayload({
       payload,
-      projection,
       weaponAttacks,
-    }),
-  };
+      environmentalConditions,
+      attackerUnit: session.currentState.units[attackerId],
+      targetUnit: session.currentState.units[targetId],
+    });
+    if (!updated) return session;
+    enrichedPayload = updated;
+  } else {
+    if (!projection.attackable || projection.toHitNumber === undefined)
+      return session;
+    const range =
+      projection.rangeBracket === RangeBracket.OutOfRange
+        ? payload.range
+        : projection.rangeBracket;
+    const modifiers = projection.toHitModifiers ?? payload.modifiers;
+    if (
+      compactRedundantFields &&
+      canPreserveCompactAttackPayload(
+        session,
+        eventIndex,
+        payload,
+        projection,
+        weaponAttacks,
+        range,
+        projection.toHitNumber,
+        modifiers,
+      )
+    ) {
+      return session;
+    }
+    enrichedPayload = {
+      ...payload,
+      range,
+      toHitNumber: projection.toHitNumber,
+      modifiers,
+      weaponAttacks: enrichedWeaponAttackData({
+        payload,
+        projection,
+        weaponAttacks,
+      }),
+    };
+  }
   const events = session.events.map((candidate, index) => {
     if (index === eventIndex) {
       return {
@@ -305,7 +354,7 @@ export function enrichAttackDeclaredEventFromProjection({
     if (
       index > eventIndex &&
       candidate.type === GameEventType.IndirectFireSpotterSelected &&
-      projection.indirectFireSpotterId
+      projection?.indirectFireSpotterId
     ) {
       // Audit C-5: stamp the spotter-attacked flag (the retired
       // spotterGunnery/spotterSkillModifier stamps described an
@@ -328,15 +377,12 @@ export function enrichAttackDeclaredEventFromProjection({
   };
 }
 
-export function attackPreResolutionForInteractiveAttack({
-  input,
-  committedAttackProjection,
-  usableWeaponAttacks,
-}: {
+export function attackPreResolutionForInteractiveAttack(params: {
   readonly input: IApplyAttackInput;
   readonly committedAttackProjection: ICombatRangeHex | undefined;
   readonly usableWeaponAttacks: readonly IWeaponAttack[];
 }): IAttackPreResolution | undefined {
+  const { input, committedAttackProjection, usableWeaponAttacks } = params;
   const projectedPreResolution = preResolutionFromProjection(
     committedAttackProjection,
   );
@@ -346,13 +392,25 @@ export function attackPreResolutionForInteractiveAttack({
 
   const pilotSpasByUnitId =
     input.pilotSpasByUnitId ?? pilotSpasByUnitIdFromState(input.session);
-  return prepareAttackContext(
-    input.attackerId,
-    usableWeaponAttacks.map((weapon) => weapon.weaponId),
-    input.targetId,
-    input.session.currentState,
+  const losContext = resolveSessionCombatLineOfSightContext(
+    input.session,
     input.grid,
-    pilotSpasByUnitId,
-    input.session.config.optionalRules,
   );
+  return prepareAttackContext({
+    attackerId: input.attackerId,
+    weaponIds: usableWeaponAttacks.map((weapon) => weapon.weaponId),
+    targetId: input.targetId,
+    gameState: combatStateWithRosterUnitTypes(
+      input.session.currentState,
+      input.session.units,
+    ),
+    attackingUnitIds: attackingUnitIdsForState(
+      input.session.currentState,
+      input.session.events,
+    ),
+    grid: losContext.grid,
+    losContext,
+    pilotSpasByUnitId,
+    optionalRules: input.session.config.optionalRules,
+  });
 }

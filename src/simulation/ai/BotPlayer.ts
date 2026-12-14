@@ -4,6 +4,7 @@ import type {
   IMovementCapability,
   IUnitPosition,
 } from '@/types/gameplay';
+import type { IMovementCostContext } from '@/utils/gameplay/movement/costContext';
 
 import { GameEventType, GamePhase } from '@/types/gameplay';
 import { chooseBestPhysicalAttack } from '@/utils/gameplay/physicalAttacks';
@@ -34,6 +35,8 @@ import { AttackAI, applyHeatBudget } from './AttackAI';
 import { selectCoordinatedTarget } from './BotPlayerAttackDecision';
 import {
   buildMoveScoreContext,
+  resolveAIMoveTurnOptions,
+  resolveBotMovementCostContext,
   selectMovementType,
   type IAIAdvancedContext,
 } from './BotPlayerMovementDecision';
@@ -214,6 +217,7 @@ export class BotPlayer implements IAIPlayer {
     allUnits?: readonly IAIUnitState[],
     lanceContext?: IAILanceContext,
     advancedContext?: IAIAdvancedContext,
+    movementContext?: IMovementCostContext,
   ): IMovementEvent | null {
     if (unit.destroyed) {
       return null;
@@ -234,7 +238,7 @@ export class BotPlayer implements IAIPlayer {
       unitId: unit.unitId,
       coord: unit.position,
       facing: unit.facing,
-      prone: false,
+      prone: unit.prone === true,
     };
 
     // Per `add-ai-advanced-systems` (A4) design D1: the jump-tactics gate
@@ -254,12 +258,24 @@ export class BotPlayer implements IAIPlayer {
       resource: this.resource,
       random: this.random,
     });
+    const turnOptions = resolveAIMoveTurnOptions(
+      unit,
+      capability,
+      movementType,
+    );
+    const effectiveMovementContext = resolveBotMovementCostContext(
+      movementType,
+      capability,
+      unit,
+      movementContext,
+    );
     const moves = this.moveAI.getValidMoves(
       grid,
       position,
       movementType,
       capability,
-      { pilotAbilities: unit.abilities },
+      effectiveMovementContext,
+      turnOptions,
     );
 
     const nonStationaryMoves = moves.filter(
@@ -293,6 +309,9 @@ export class BotPlayer implements IAIPlayer {
       advancedContext,
       advanced: this.advanced,
       resource: this.resource,
+      ...(movementContext?.optionalRules !== undefined
+        ? { optionalRules: movementContext.optionalRules }
+        : {}),
     });
     // Per `add-ai-terrain-aware-movement` design D6: thread the real
     // movement capability so `MoveAI.selectMove` can run the
@@ -355,6 +374,7 @@ export class BotPlayer implements IAIPlayer {
     attacker: IAIUnitState,
     allUnits: readonly IAIUnitState[],
     lanceContext?: IAILanceContext,
+    grid?: IHexGrid,
   ): IAttackEvent | null {
     if (attacker.destroyed) {
       return null;
@@ -395,35 +415,36 @@ export class BotPlayer implements IAIPlayer {
     // The coordinated pick and the self-scored pick both run over the
     // objective-disciplined set so an objective-role unit still concentrates
     // fire with the lance, but only on an in-discipline target.
+    // Per `add-bot-retreat-behavior` § 6.2: retreating units do NOT torso
+    // twist. Suppressing both `torsoTwist` and `secondaryFacing` forces
+    // weapon arc resolution to key off the unit's primary facing — backward
+    // shots are excluded automatically, while rear-mounted weapons still fire
+    // to cover the escape vector. Non-retreating units pass through unchanged.
+    const arcAttacker: IAIUnitState = attacker.isRetreating
+      ? { ...attacker, torsoTwist: undefined, secondaryFacing: undefined }
+      : attacker;
+
     const target =
       selectCoordinatedTarget({
-        attackAI: this.attackAI,
         coordination: this.coordination,
-        attacker,
+        attacker: arcAttacker,
         validTargets: disciplinedTargets,
         lanceContext,
+        ...(grid !== undefined ? { grid } : {}),
       }) ??
       this.attackAI.selectTarget(
         disciplinedTargets,
         this.random,
-        attacker,
+        arcAttacker,
         this.resource,
+        {
+          enforceWeaponPlanningLegality: true,
+          ...(grid !== undefined ? { grid } : {}),
+        },
       );
     if (!target) {
       return null;
     }
-
-    // Per `add-bot-retreat-behavior` § 6.2: retreating units do NOT torso
-    // twist. Suppressing the twist forces `selectWeapons` to filter
-    // weapons by the unit's actual forward facing — backward shots are
-    // excluded automatically because the arc resolver keys off
-    // `attacker.facing + torsoTwist`. Rear-mounted weapons still fire
-    // (their `mountingArc === Rear` matches a target in the unit's rear
-    // arc), which is the spec-mandated "rear weapons cover the escape
-    // vector" behavior. Non-retreating units pass through unchanged.
-    const arcAttacker: IAIUnitState = attacker.isRetreating
-      ? { ...attacker, torsoTwist: undefined }
-      : attacker;
 
     // Per `improve-bot-basic-combat-competence` task 5: the heat budget.
     // `effectiveSafeHeatThreshold` lowers the ceiling by 2 when the bot is
@@ -445,6 +466,7 @@ export class BotPlayer implements IAIPlayer {
     const planned = this.attackAI.planFireList(arcAttacker, target, {
       resource: this.resource,
       heatHeadroom,
+      ...(grid !== undefined ? { grid } : {}),
     });
     if (planned.length === 0) {
       return null;
@@ -508,17 +530,20 @@ export class BotPlayer implements IAIPlayer {
     // Record the selected firing mode for every multi-mode weapon that
     // survived the trim. Single-mode fire lists carry no `weaponModes` map
     // (pre-A2 shape) — see `collectWeaponModes`.
-    const weaponModes = collectWeaponModes(
-      planned,
-      trimmed.map((w) => w.id),
-    );
+    const weapons = trimmed.map((w) => w.id);
+    const weaponModes = collectWeaponModes(planned, weapons);
+    const indirect = attacker.sightByTarget?.get(target.unitId)?.indirect;
+    const indirectWeaponIds = indirect?.size
+      ? weapons.filter((id) => indirect.has(id))
+      : undefined;
 
     return {
       type: GameEventType.AttackDeclared,
       payload: {
         attackerId: attacker.unitId,
         targetId: target.unitId,
-        weapons: trimmed.map((w) => w.id),
+        weapons,
+        ...(indirectWeaponIds?.length ? { indirectWeaponIds } : {}),
         ...(weaponModes ? { weaponModes } : {}),
       },
     };

@@ -1,7 +1,9 @@
-import { hexDistance } from '@/utils/gameplay/hexMath';
-
 import type { IAIStructureState, IAIUnitState } from './types';
 
+import {
+  estimateAIAttackToHit,
+  type IAITargetEstimateOptions,
+} from './AITargetToHitEstimate';
 import { type IAITierResourceParameters } from './AITierRegistry';
 
 /**
@@ -15,9 +17,9 @@ import { type IAITierResourceParameters } from './AITierRegistry';
  *   killProbability = clamp(1 - (toHitTN / 12), 0, 1)
  *   score = threat * killProbability + critSeekingTerm
  *
- * `toHitTN` is estimated from the attacker's gunnery + a range modifier.
- * Firing-arc TN contribution is deferred to the weapon-selection step
- * (which EXCLUDES out-of-arc weapons entirely rather than taxing them).
+ * The shared attack estimate applies represented board and unit modifiers.
+ * A live ranged decision limits estimates to mounts in the firing plan.
+ * Movement and physical target ranking leave this restriction disabled.
  *
  * `remainingHpFraction` defaults to 1.0 when the AI surface does not
  * yet supply per-unit HP totals — that preserves the legacy scoring
@@ -37,6 +39,7 @@ export function scoreTarget(
   attacker: IAIUnitState,
   target: IAIUnitState,
   resource?: IAITierResourceParameters,
+  options?: IAITargetEstimateOptions,
 ): number {
   if (target.destroyed || target.unitId === attacker.unitId) return 0;
 
@@ -54,14 +57,11 @@ export function scoreTarget(
   const remainingHpFraction = clamp01(target.remainingHpFraction ?? 1);
   const threat = (totalWeaponDamagePerTurn * remainingHpFraction) / gunneryMod;
 
-  // Kill probability — basic TN estimate using attacker gunnery +
-  // range modifier only. Clamped so TN >= 12 yields 0 probability.
-  const distance = hexDistance(attacker.position, target.position);
-  const rangeMod = rangeModifierForDistance(distance);
-  const tn = attacker.gunnery + rangeMod;
-  const killProbability = clamp01(1 - tn / 12);
+  // Kill probability delegated to the single-owner AI to-hit estimator.
+  const estimate = estimateAIAttackToHit(attacker, target, options);
+  if (estimate.impossible) return 0;
 
-  const baseScore = threat * killProbability;
+  const baseScore = threat * estimate.linearKillProbability;
 
   // A2 crit-seeking term — additive, gated on `critSeekingWeight`. The
   // exposure fraction is `0` for a fully-armoured target (or a target with
@@ -134,11 +134,4 @@ export function structuralExposure(
 function clamp01(n: number): number {
   if (Number.isNaN(n)) return 0;
   return Math.max(0, Math.min(1, n));
-}
-
-function rangeModifierForDistance(distance: number): number {
-  if (distance <= 3) return 0;
-  if (distance <= 6) return 2;
-  if (distance <= 9) return 4;
-  return 6;
 }

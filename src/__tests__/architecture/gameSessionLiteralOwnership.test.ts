@@ -116,15 +116,6 @@ const ALLOWED: Readonly<Record<string, IAllowedBuilder>> = {
       '{id:`snapshot-${snapshot.seed}`,createdAt:snapshot.timestamp,updatedAt:snapshot.timestamp,config:gameConfig,units:[],events:snapshot.events,currentState:{gameId:`snapshot-${snapshot.seed}`,status:GameStatus.Active,turn:1,phase:GamePhase.Initiative,activationIndex:0,units:{},turnEvents:[],},}',
     ],
   },
-  'src/simulation/runner/SimulationRunner.nativeUnits.ts#tryResolveNativeRunnerHit':
-    {
-      kind: 'production-follow-up',
-      reason:
-        'native-unit hit resolution: wraps the runner state and log for one resolver call',
-      shapes: [
-        '{id:options.gameId,config:created.config,units:created.units,events:[...events],currentState,createdAt:events[0].timestamp,updatedAt:events[0].timestamp,}',
-      ],
-    },
   'src/engine/InteractiveSession.actions.attackProjection.ts#enrichAttackDeclaredEventFromProjection':
     {
       kind: 'production-follow-up',
@@ -161,11 +152,10 @@ const PRODUCTION_FOLLOW_UPS = [
   'src/lib/multiplayer/server/MatchSessionProjector.ts#createMatchSessionProjector',
   'src/lib/p2p/intentTranslationCombatTranslators.ts#translateDeclareAttack',
   'src/simulation/generator/ScenarioGenerator.ts#generate',
-  'src/simulation/runner/SimulationRunner.nativeUnits.ts#tryResolveNativeRunnerHit',
   'src/simulation/snapshot/SnapshotManager.ts#loadSnapshot',
   'src/stores/useGameplayStore.actionHandlers.ts#handleUndoAction',
 ] as const;
-const PRODUCTION_FOLLOW_UP_CEILING = 7;
+const PRODUCTION_FOLLOW_UP_CEILING = 6;
 
 interface ISessionLiteral {
   /** `<repo-relative file>:<line>` */

@@ -1,17 +1,93 @@
+import type { IHexGrid } from '@/types/gameplay';
+
 import { FiringArc } from '@/types/gameplay';
-import { getTwistedFacing } from '@/utils/gameplay/firingArc';
+import { hasAmmoForAI } from '@/utils/gameplay/ammoTracking/weapons';
 import { determineArc } from '@/utils/gameplay/firingArcs';
+import {
+  hullDownLegWeaponBlockedReason,
+  hullDownVehicleFrontWeaponBlockedReason,
+  isRepresentedVehicleAttacker,
+} from '@/utils/gameplay/hullDownRestrictions';
+import {
+  canFireInSameHex,
+  isPlatoonSmallArm,
+} from '@/utils/gameplay/infantry/ranged';
+import {
+  protoSensorRangeBlocked,
+  hasDestroyedProtoSensors,
+} from '@/utils/gameplay/protomech/sensorRestrictions';
+import {
+  getWeaponRangeBracket,
+  weaponRangeProfile,
+} from '@/utils/gameplay/range';
+import { weaponPassesRepresentedWaterAttackRules } from '@/utils/gameplay/underwaterAttacks';
+import { getVehicleWeaponArcs } from '@/utils/gameplay/vehicleFiringArc';
+import { weaponAttackGeometry } from '@/utils/gameplay/weaponAttackDistance';
 import { weaponMountCoversTargetArc } from '@/utils/gameplay/weaponMountArcs';
+import {
+  type IAttackerArcContext,
+  type IWeaponMountFacingProfile,
+  resolveAttackerTorsoFacing,
+  weaponMountCanFireAtHex,
+} from '@/utils/gameplay/weaponMountFiringArc';
 
 import type { IAIUnitState, IWeapon } from './types';
 
+export interface IAttackPlanningOptions {
+  /** Optional encounter grid used to evaluate represented underwater/torpedo rules. */
+  readonly grid?: IHexGrid;
+}
+
+export function attackerArcContextFromAIUnit(
+  attacker: IAIUnitState,
+): IAttackerArcContext {
+  return {
+    unitId: attacker.unitId,
+    position: attacker.position,
+    facing: attacker.facing,
+    secondaryFacing: attacker.secondaryFacing,
+    torsoTwist: attacker.torsoTwist,
+    prone: attacker.prone === true,
+    unitType: attacker.unitType,
+    combatStateKind: attacker.combatStateKind,
+  };
+}
+
+function effectiveAIMountArcProfile(
+  weapon: IWeapon,
+): IWeaponMountFacingProfile {
+  if (
+    weapon.mountingArc === undefined &&
+    weapon.mountingArcs === undefined &&
+    weapon.vehicleMountLocation !== undefined &&
+    weapon.vehicleIsTurretMounted !== true
+  ) {
+    const chassisArcs = getVehicleWeaponArcs({
+      mountLocation: weapon.vehicleMountLocation,
+      isTurretMounted: false,
+      isSponsonMounted: false,
+      turretLocked: false,
+    });
+    if (chassisArcs.length > 0) {
+      return {
+        mountingArc: chassisArcs.length === 1 ? chassisArcs[0] : undefined,
+        mountingArcs: chassisArcs,
+        location: weapon.location,
+        vehicleMountLocation: weapon.vehicleMountLocation,
+        vehicleIsTurretMounted: weapon.vehicleIsTurretMounted,
+      };
+    }
+  }
+
+  return weapon;
+}
+
 /**
  * Per `improve-bot-basic-combat-competence` task 3.2: the arc the
- * target hex lies in relative to the attacker's facing (with
- * optional torso twist applied). Used to filter weapons in
- * `selectWeapons`. Front weapons fire when the target is in the
- * attacker's front arc; rear weapons fire when the target is in the
- * rear arc; sides match their respective sides.
+ * target hex lies in relative to the attacker's effective torso/primary facing
+ * (delegated to `weaponMountFiringArc.resolveAttackerTorsoFacing` so prone
+ * Mechs, vehicles/non-Mechs, and `secondaryFacing` are handled by the single
+ * shared owner without double-stacking torso twist).
  *
  * NOTE: `calculateFiringArc` (in `firingArc.ts`) computes the arc
  * the ATTACKER is in relative to the TARGET's facing (used for hit
@@ -23,16 +99,16 @@ export function targetArcFromAttacker(
   attacker: IAIUnitState,
   target: IAIUnitState,
 ): FiringArc {
-  const attackerFacing = attacker.torsoTwist
-    ? getTwistedFacing(attacker.facing, attacker.torsoTwist)
-    : attacker.facing;
+  const attackerFacing = resolveAttackerTorsoFacing(
+    attackerArcContextFromAIUnit(attacker),
+  );
 
   return determineArc(
     {
       unitId: attacker.unitId,
       coord: attacker.position,
       facing: attackerFacing,
-      prone: false,
+      prone: attacker.prone === true,
     },
     target.position,
   ).arc;
@@ -57,6 +133,99 @@ export function weaponCanCoverArc(
   targetArc: FiringArc,
 ): boolean {
   return weaponMountCoversTargetArc(weapon, targetArc);
+}
+
+/**
+ * Pure per-mount shot-planning legality gate used by `AttackAI.selectWeapons`.
+ *
+ * Delegates every check to its single shared gameplay owner without inventing
+ * arcs or facts for absent metadata:
+ * - Per-mount torso vs leg arc, prone twist lock, vehicle/non-Mech facing,
+ *   same-hex rejection: `weaponMountFiringArc.ts` + `vehicleFiringArc.ts`
+ * - Hull-down Mech leg and Vehicle front restrictions: `hullDownRestrictions.ts`
+ * - Underwater / torpedo restrictions (when `options.grid` is provided):
+ *   `underwaterAttacks.ts`
+ */
+export function createWeaponPlanningLegalityCheck(
+  attacker: IAIUnitState,
+  target: IAIUnitState,
+  options?: IAttackPlanningOptions,
+  geometry = weaponAttackGeometry(attacker, target),
+): (weapon: IWeapon) => boolean {
+  const attackerArcContext = attackerArcContextFromAIUnit(attacker);
+  const attackerIsVehicle = isRepresentedVehicleAttacker({
+    unitType: attacker.unitType,
+    combatStateKind: attacker.combatStateKind,
+  });
+  const grid = options?.grid;
+  const sight = attacker.sightByTarget?.get(target.unitId);
+  const sensors = attacker.estimatedShotContext?.attackerState ?? attacker;
+  const restricted = hasDestroyedProtoSensors(sensors);
+  const { distance, targetFootprint } = geometry;
+
+  return (weapon: IWeapon): boolean => {
+    if (target.nativeDamageUnavailable) return false;
+    if (
+      restricted &&
+      protoSensorRangeBlocked(
+        sensors,
+        getWeaponRangeBracket(distance, weaponRangeProfile(weapon)),
+        sight?.direct.hasLOS !== false &&
+          attacker.c3BracketsByTarget?.get(target.unitId)?.has(weapon.id) ===
+            true,
+      )
+    )
+      return false;
+    if (sight && !sight.direct.hasLOS && !sight.indirect.has(weapon.id))
+      return false;
+    if (
+      !weaponMountCanFireAtHex(
+        attackerArcContext,
+        effectiveAIMountArcProfile(weapon),
+        target.position,
+        distance,
+        targetFootprint,
+      )
+    ) {
+      return false;
+    }
+
+    if (
+      hullDownLegWeaponBlockedReason(attacker.hullDown, weapon) !== undefined
+    ) {
+      return false;
+    }
+
+    const vehicleMountLocation =
+      weapon.vehicleMountLocation ??
+      (attackerIsVehicle ? weapon.location : undefined);
+    if (
+      hullDownVehicleFrontWeaponBlockedReason(
+        attacker.hullDown,
+        attackerIsVehicle,
+        {
+          vehicleMountLocation,
+          mode: sight?.indirect.has(weapon.id) ? 'Indirect' : undefined,
+        },
+      ) !== undefined
+    ) {
+      return false;
+    }
+
+    if (
+      grid !== undefined &&
+      !weaponPassesRepresentedWaterAttackRules({
+        grid,
+        attackerPosition: attacker.position,
+        targetPosition: target.position,
+        weapon,
+      })
+    ) {
+      return false;
+    }
+
+    return true;
+  };
 }
 
 /**
@@ -98,6 +267,70 @@ export function bracketRankFor(weapon: IWeapon, distance: number): number {
 
 export function maximumWeaponRange(weapon: IWeapon): number {
   return weapon.extremeRange ?? weapon.longRange;
+}
+
+/**
+ * Single-owner check for whether a weapon is live, within range, and
+ * ammo-ready for AI target estimation and weapon planning.
+ */
+export function isAIWeaponReachableWithAmmo(
+  attacker: IAIUnitState,
+  weapon: IWeapon,
+  distance: number,
+): boolean {
+  if (weapon.destroyed) return false;
+  if (distance > maximumWeaponRange(weapon)) return false;
+  if (distance === 0 && !canFireInSameHex(attacker, weapon)) return false;
+  const remaining = attacker.ammo[weapon.id];
+  if (isPlatoonSmallArm(attacker, weapon))
+    return remaining === undefined || remaining > 0;
+  return hasAmmoForAI(weapon, remaining);
+}
+
+/**
+ * Single-owner Pass 1 weapon filter: destroyed, range, ammo readiness, and
+ * per-mount planning legality (arc/facing/torso twist, hull-down blocks,
+ * same-hex, and represented underwater rules when `options.grid` is given).
+ */
+export function filterPlannableWeapons(
+  attacker: IAIUnitState,
+  target: IAIUnitState,
+  options?: IAttackPlanningOptions,
+  geometry = weaponAttackGeometry(attacker, target),
+): readonly IWeapon[] {
+  const { distance } = geometry;
+  const canPlanWeapon = createWeaponPlanningLegalityCheck(
+    attacker,
+    target,
+    options,
+    geometry,
+  );
+  return attacker.weapons.filter(
+    (weapon) =>
+      isAIWeaponReachableWithAmmo(attacker, weapon, distance) &&
+      canPlanWeapon(weapon),
+  );
+}
+
+/**
+ * Single-owner planned weapon set (Pass 1 legality + Pass 2 min-range
+ * preference) shared by `AttackAI.selectWeapons`, target-selection planning
+ * legality, and coordinated fire verification.
+ */
+export function selectPlannableWeapons(
+  attacker: IAIUnitState,
+  target: IAIUnitState,
+  options?: IAttackPlanningOptions,
+): readonly IWeapon[] {
+  const geometry = weaponAttackGeometry(attacker, target);
+  const { distance } = geometry;
+  const viable = filterPlannableWeapons(attacker, target, options, geometry);
+  const hasAnyAboveMinRange = viable.some(
+    (w) => w.minRange === 0 || distance > w.minRange,
+  );
+  return hasAnyAboveMinRange
+    ? viable.filter((w) => w.minRange === 0 || distance > w.minRange)
+    : viable;
 }
 
 /**
