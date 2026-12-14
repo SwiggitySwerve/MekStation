@@ -14,6 +14,13 @@ import {
   type IINarcPodState,
   type IUnitGameState,
 } from '@/types/gameplay';
+import {
+  armSideForPhysicalLimb,
+  resolveRuntimePhysicalWeaponUsage,
+  resolveWeaponsFiredForPhysicalAttack,
+  toPhysicalEligibilityWeaponUsage,
+  type IWeaponLocationSource,
+} from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { buildPhysicalElevationContext } from '@/utils/gameplay/physicalAttacks/elevation';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks/eligibility';
@@ -134,6 +141,22 @@ interface BuildPhysicalAttackOptionsArgs {
   attackerTonnage: number;
   meleeWeaponsEquipped?: readonly PhysicalAttackType[];
   physicalGrid: PhysicalGrid | null;
+  attackerWeapons?: readonly IWeaponLocationSource[];
+}
+
+function attackerWeaponUsageForSelection(
+  selected: ISelectedUnitProjection,
+  session: IGameSession | null,
+  attackerWeapons?: readonly IWeaponLocationSource[],
+) {
+  return resolveRuntimePhysicalWeaponUsage({
+    unit: selected.state,
+    unitId: selected.id,
+    gameState: session?.currentState,
+    events: session?.events,
+    turn: session?.currentState.turn,
+    weapons: attackerWeapons,
+  });
 }
 
 export function buildPhysicalAttackOptions({
@@ -145,10 +168,17 @@ export function buildPhysicalAttackOptions({
   attackerTonnage,
   meleeWeaponsEquipped,
   physicalGrid,
+  attackerWeapons,
 }: BuildPhysicalAttackOptionsArgs): readonly IPhysicalAttackOption[] {
   if (!selected || !targetState) return [];
 
   const targetUnit = findSessionUnit(session, physicalAttackPlan.targetUnitId);
+  const attackerWeaponUsage = attackerWeaponUsageForSelection(
+    selected,
+    session,
+    attackerWeapons,
+  );
+  const envArgs = { selected, targetState, physicalGrid, targetUnit };
   const projected = getEligiblePhysicalAttacks(selected.state, targetState, {
     attackerTonnage,
     attackerPilotingSkill: selected.unit.piloting,
@@ -158,26 +188,14 @@ export function buildPhysicalAttackOptions({
     optionalRules: session?.config.optionalRules,
     targetUnitType: targetUnit?.unitType,
     targetIsINarcPod: selectedTargetIsINarcPod,
-    weaponsFiredFromLeftArm: selected.state.weaponsFiredThisTurn,
-    weaponsFiredFromRightArm: selected.state.weaponsFiredThisTurn,
+    ...toPhysicalEligibilityWeaponUsage(attackerWeaponUsage),
     limbsUsedThisTurn: undefined,
     attackerRanThisTurn: selected.state.movementThisTurn === MovementType.Run,
     attackerJumpedThisTurn:
       selected.state.movementThisTurn === MovementType.Jump,
     meleeWeaponsEquipped,
-    elevationContext: physicalGrid
-      ? buildPhysicalElevationContext(
-          selected.state,
-          targetState,
-          physicalGrid,
-          {
-            targetUnit,
-          },
-        )
-      : undefined,
-    terrainContext: physicalGrid
-      ? buildPhysicalTerrainContext(selected.state, targetState, physicalGrid)
-      : undefined,
+    elevationContext: buildOptionalElevationContext(envArgs),
+    terrainContext: buildOptionalTerrainContext(envArgs),
   });
   return selectedTargetIsINarcPod
     ? projected.filter((option) => option.attackType === 'brush-off')
@@ -195,21 +213,29 @@ export function buildPhysicalAttackForecastInput({
   physicalAttackPlan,
   attackerTonnage,
   physicalGrid,
+  attackerWeapons,
   emptyDamage,
 }: BuildForecastInputArgs): IPhysicalAttackInput | null {
   if (!selected || !physicalAttackPlan.attackType) return null;
 
   const targetUnit = findSessionUnit(session, physicalAttackPlan.targetUnitId);
+  const twoHandedZweihander =
+    isZweihanderPhysicalAttackType(physicalAttackPlan.attackType) &&
+    physicalAttackPlan.twoHandedZweihander;
+  const attackerWeaponUsage = attackerWeaponUsageForSelection(
+    selected,
+    session,
+    attackerWeapons,
+  );
+  const envArgs = { selected, targetState, physicalGrid, targetUnit };
   return {
     attackerTonnage,
     pilotingSkill: selected.unit.piloting,
     componentDamage: selected.state.componentDamage ?? emptyDamage,
     attackType: physicalAttackPlan.attackType,
     limb: physicalAttackPlan.limb ?? undefined,
-    arm: armForPhysicalLimb(physicalAttackPlan.limb),
-    twoHandedZweihander:
-      isZweihanderPhysicalAttackType(physicalAttackPlan.attackType) &&
-      physicalAttackPlan.twoHandedZweihander,
+    arm: armSideForPhysicalLimb(physicalAttackPlan.limb),
+    twoHandedZweihander,
     heat: selected.state.heat,
     attackerProne: selected.state.prone,
     attackerUnitType: selected.unit.unitType,
@@ -224,21 +250,22 @@ export function buildPhysicalAttackForecastInput({
     targetUnitType: targetUnit?.unitType,
     targetProne: targetState?.prone,
     hexesMoved: selected.state.hexesMovedThisTurn,
-    weaponsFiredFromArm: selected.state.weaponsFiredThisTurn,
+    weaponsFiredFromArm: resolveWeaponsFiredForPhysicalAttack(
+      attackerWeaponUsage,
+      {
+        attackType: physicalAttackPlan.attackType,
+        limb: physicalAttackPlan.limb,
+        twoHandedZweihander,
+      },
+    ),
+    leftLegWeaponFiredThisTurn: attackerWeaponUsage.leftLegWeaponFiredThisTurn,
+    rightLegWeaponFiredThisTurn:
+      attackerWeaponUsage.rightLegWeaponFiredThisTurn,
     attackerRanThisTurn: selected.state.movementThisTurn === MovementType.Run,
     attackerJumpedThisTurn:
       selected.state.movementThisTurn === MovementType.Jump,
-    elevationContext: buildOptionalElevationContext({
-      selected,
-      targetState,
-      physicalGrid,
-      targetUnit,
-    }),
-    terrainContext: buildOptionalTerrainContext({
-      selected,
-      targetState,
-      physicalGrid,
-    }),
+    elevationContext: buildOptionalElevationContext(envArgs),
+    terrainContext: buildOptionalTerrainContext(envArgs),
   };
 }
 
@@ -397,14 +424,6 @@ export function forecastTargetName(
 }
 
 export { EMPTY_DAMAGE };
-
-function armForPhysicalLimb(
-  limb: PhysicalAttackLimb | null,
-): 'left' | 'right' | undefined {
-  if (limb === 'leftArm') return 'left';
-  if (limb === 'rightArm') return 'right';
-  return undefined;
-}
 
 export function findSessionUnit(
   session: IGameSession | null,

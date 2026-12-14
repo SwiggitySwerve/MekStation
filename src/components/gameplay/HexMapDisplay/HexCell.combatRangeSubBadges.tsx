@@ -3,6 +3,7 @@ import React from 'react';
 import type { ICombatRangeHex, IHexCoordinate } from '@/types/gameplay';
 
 import {
+  appliedCombatCoverModifier,
   formatCombatCoverBadgeLabel,
   formatWeaponAvailabilityTitle,
   weaponOptionAvailabilityCount,
@@ -166,11 +167,17 @@ export function CombatCoverBadge({
   readonly hex: IHexCoordinate;
   readonly combatInfo: ICombatRangeHex;
 }): React.ReactElement | null {
-  if (combatInfo.targetCoverModifier <= 0) return null;
+  const appliedModifier = appliedCombatCoverModifier(combatInfo);
+  if (appliedModifier <= 0) return null;
 
+  const reasons = [
+    combatInfo.targetCoverReason,
+    combatInfo.targetHullDownReason,
+  ].filter(Boolean);
   const title =
-    combatInfo.targetCoverReason ??
-    `Cover modifier +${combatInfo.targetCoverModifier}`;
+    reasons.length > 0
+      ? reasons.join('; ')
+      : `Cover modifier +${appliedModifier}`;
   const label = formatCombatCoverBadgeLabel(combatInfo);
   return (
     <g
@@ -178,7 +185,7 @@ export function CombatCoverBadge({
       aria-label={title}
       data-combat-cover-badge-level={combatInfo.targetCoverLevel}
       data-combat-cover-badge-label={label}
-      data-combat-cover-badge-modifier={combatInfo.targetCoverModifier}
+      data-combat-cover-badge-modifier={appliedModifier}
       data-combat-cover-badge-reason={title}
     >
       <title>{title}</title>
@@ -221,7 +228,7 @@ export function CombatMinimumRangeBadge({
   const title =
     combatInfo.minimumRangeReason ??
     `Minimum range penalty +${combatInfo.minimumRangePenalty ?? 0}`;
-  const offset = combatInfo.targetCoverModifier > 0 ? 47 : 15;
+  const offset = appliedCombatCoverModifier(combatInfo) > 0 ? 47 : 15;
   return (
     <g
       data-testid={`hex-minimum-range-badge-${hex.q}-${hex.r}`}

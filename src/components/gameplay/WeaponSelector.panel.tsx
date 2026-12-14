@@ -23,6 +23,9 @@
 import React, { useMemo, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { RangeBracket } from '@/types/gameplay';
+import { weaponRangeProfile } from '@/utils/gameplay/range';
+import { forecastWeaponRange } from '@/utils/gameplay/toHit/forecast';
 import {
   previewAttackOutcome,
   type IAttackPreview,
@@ -38,7 +41,7 @@ export function WeaponSelector({
   weapons,
   rangeToTarget,
   selectedWeaponIds,
-  weaponModesByWeaponId = {},
+  weaponModesByWeaponId,
   weaponModeError = null,
   ammo,
   onToggle,
@@ -49,7 +52,25 @@ export function WeaponSelector({
   onTogglePreview,
   className = '',
   activeRangeBracket,
+  forecastOptions,
 }: WeaponSelectorProps): React.ReactElement {
+  const ranges = useMemo(
+    () =>
+      new Map(
+        weapons.map((weapon) => {
+          const { bracket } = forecastWeaponRange(
+            attacker,
+            weaponRangeProfile(weapon),
+            rangeToTarget,
+            forecastOptions,
+            weaponModesByWeaponId?.[weapon.id] === 'Indirect',
+          );
+          return [weapon.id, bracket] as const;
+        }),
+      ),
+    [weapons, attacker, rangeToTarget, forecastOptions, weaponModesByWeaponId],
+  );
+
   const totalHeat = useMemo(() => {
     return weapons
       .filter((w) => selectedWeaponIds.includes(w.id))
@@ -73,7 +94,7 @@ export function WeaponSelector({
     if (!previewEnabled || !attacker || !target) return {};
     const out: Record<string, IAttackPreview | null> = {};
     for (const w of weapons) {
-      const outOfRange = rangeToTarget > w.longRange;
+      const outOfRange = ranges.get(w.id) === RangeBracket.OutOfRange;
       // Per spec scenario "Preview null for out-of-range weapons":
       // out-of-range previews must be `null` so the row renders "—"
       // not zeroed numbers.
@@ -87,10 +108,20 @@ export function WeaponSelector({
         weapon: w,
         range: rangeToTarget,
         remainingShots: ammo[w.id],
+        forecastOptions,
       });
     }
     return out;
-  }, [previewEnabled, attacker, target, weapons, rangeToTarget, ammo]);
+  }, [
+    previewEnabled,
+    attacker,
+    target,
+    weapons,
+    rangeToTarget,
+    ammo,
+    ranges,
+    forecastOptions,
+  ]);
 
   // Per `add-attack-phase-ui` task 3.1: the Weapons list is collapsible
   // so the action panel stays compact when the player has already
@@ -158,8 +189,11 @@ export function WeaponSelector({
             // ammo entry — matches how `IAIUnitState.ammo` is shaped.
             const ammoRemaining = ammo[weapon.id] ?? -1;
             const preview = previews[weapon.id] ?? null;
-            const mode = weaponModesByWeaponId[weapon.id] ?? 'Direct';
-            const activeBracket = bracketLabelForProjection(activeRangeBracket);
+            const mode = weaponModesByWeaponId?.[weapon.id] ?? 'Direct';
+            const bracket = ranges.get(weapon.id);
+            const activeBracket = bracketLabelForProjection(
+              activeRangeBracket === undefined ? bracket : activeRangeBracket,
+            );
             return (
               <WeaponRow
                 key={weapon.id}
@@ -176,6 +210,7 @@ export function WeaponSelector({
                 }
                 preview={preview}
                 showPreview={previewEnabled && Boolean(attacker && target)}
+                outOfRange={bracket === RangeBracket.OutOfRange}
                 activeRangeBracket={activeBracket}
               />
             );

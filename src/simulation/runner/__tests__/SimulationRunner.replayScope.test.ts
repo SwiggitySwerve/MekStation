@@ -6,7 +6,10 @@
  */
 import type { IGameEndedPayload } from '@/types/gameplay';
 
+import { expectNoMekStacking } from '@/__tests__/helpers/mekMovementAssertions';
+import { loadReplayLibraryNdjson } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
 import { GameEventType, GameStatus, ReplaySource } from '@/types/gameplay';
+import { serializeEvent } from '@/utils/gameplay/gameEvents/serialization';
 import { deriveState, deriveStateAtSequence } from '@/utils/gameplay/gameState';
 
 import {
@@ -17,10 +20,8 @@ import {
   type RunnerReplaySample,
 } from './SimulationRunner.replayScope.test-helpers';
 
-// How each corpus game ends. C-1b removed the runner's flanking-and-turning
-// PSR rolls, which shifted its seeded dice stream: seed 4 is now decided by
-// destruction during turn 6 instead of running to the turn limit. The other
-// seeds still run to turn 10.
+// The hydrated Atlas AS7-D uses 3/5 MP. Every activation observes the
+// previous moves, including friendly transit without ending on another Mek.
 const TURN_LIMIT_OUTCOME = {
   turns: RUNNER_REPLAY_CONFIG.turnLimit,
   endedBeforeEndPhase: false,
@@ -38,18 +39,20 @@ const EXPECTED_OUTCOME: Readonly<
     }
   >
 > = {
-  1: TURN_LIMIT_OUTCOME,
-  2: TURN_LIMIT_OUTCOME,
-  3: TURN_LIMIT_OUTCOME,
-  4: {
-    turns: 6,
+  1: {
+    turns: 4,
     endedBeforeEndPhase: true,
     winner: 'player',
     reason: 'destruction',
   },
+  2: TURN_LIMIT_OUTCOME,
+  3: TURN_LIMIT_OUTCOME,
+  4: TURN_LIMIT_OUTCOME,
   5: TURN_LIMIT_OUTCOME,
   6: TURN_LIMIT_OUTCOME,
   7: TURN_LIMIT_OUTCOME,
+  // Generated games use the live firing plan. On turn 5 player-1 now
+  // chooses opponent-1 at TN 7 over opponent-2 at TN 8 (sequence 180).
   8: TURN_LIMIT_OUTCOME,
 };
 
@@ -58,6 +61,27 @@ describe('standalone runner-log replay scope', () => {
   beforeAll(() => {
     samples = RUNNER_REPLAY_SEEDS.map(runReplayCorpusSample);
   });
+
+  it.each(RUNNER_REPLAY_SEEDS)(
+    'loads the complete serialized swarm log and preserves facing for seed %i',
+    (seed) => {
+      const { result, gameId, runnerState } = samples.find(
+        (entry) => entry.seed === seed,
+      )!;
+      const raw = result.events
+        .map((event) => serializeEvent(event))
+        .join('\n');
+      const loaded = loadReplayLibraryNdjson(raw, gameId);
+      if (loaded.kind === 'blocked') {
+        throw new Error(JSON.stringify(loaded.blockedLines));
+      }
+      expect(loaded.census.eventsApplied).toBe(result.events.length);
+      const replay = deriveState(gameId, loaded.events);
+      for (const unit of Object.values(runnerState.units)) {
+        expect(replay.units[unit.id].facing).toBe(unit.facing);
+      }
+    },
+  );
 
   it.each(RUNNER_REPLAY_SEEDS)(
     'preserves ordered deterministic playback and turn/terminal interpretation for seed %i',
@@ -73,6 +97,18 @@ describe('standalone runner-log replay scope', () => {
       } = sample;
       const expected = EXPECTED_OUTCOME[seed];
 
+      expectNoMekStacking(result.events);
+      if (seed === 8) {
+        expect(result.events[180]).toMatchObject({
+          turn: 5,
+          type: GameEventType.AttackDeclared,
+          payload: {
+            attackerId: 'player-1',
+            targetId: 'opponent-1',
+            toHitNumber: 7,
+          },
+        });
+      }
       expect(result.turns).toBe(expected.turns);
       expect(endedBeforeEndPhase).toBe(expected.endedBeforeEndPhase);
       expect(result.events[0].type).toBe(GameEventType.GameCreated);
@@ -115,17 +151,54 @@ describe('standalone runner-log replay scope', () => {
     },
   );
 
+  it('records a refused kick after a hip critical without declaring an impossible target number', () => {
+    const { result, gameId } = runReplayCorpusSample(21);
+    const raw = result.events.map((event) => serializeEvent(event)).join('\n');
+    const loaded = loadReplayLibraryNdjson(raw, gameId);
+    if (loaded.kind === 'blocked')
+      throw new Error(JSON.stringify(loaded.blockedLines));
+    expect(loaded.census.eventsApplied).toBe(result.events.length);
+    const kicks = loaded.events.filter(
+      (event) =>
+        event.turn === 9 &&
+        (event.type === GameEventType.PhysicalAttackDeclared ||
+          event.type === GameEventType.PhysicalAttackResolved),
+    );
+    expect(kicks).toMatchObject([
+      {
+        type: GameEventType.PhysicalAttackDeclared,
+        actorId: 'player-1',
+        payload: { attackType: 'kick', toHitNumber: 3 },
+      },
+      {
+        type: GameEventType.PhysicalAttackResolved,
+        actorId: 'player-1',
+        payload: { hit: true },
+      },
+      {
+        type: GameEventType.PhysicalAttackResolved,
+        actorId: 'opponent-2',
+        payload: {
+          attackType: 'kick',
+          hit: false,
+          roll: 0,
+          location: 'HipDestroyed',
+          toHitNumber: null,
+        },
+      },
+    ]);
+    expect(loaded.events.map((event) => event.sequence)).toEqual(
+      loaded.events.map((_, index) => index),
+    );
+  });
+
   it('characterizes the current fired-weapon and phase-damage gaps on the 32-unit corpus', () => {
     expect(samples.map(({ seed }) => seed)).toEqual(RUNNER_REPLAY_SEEDS);
     expect(
       samples.flatMap(({ runnerState }) => Object.keys(runnerState.units)),
     ).toHaveLength(32);
-    // Re-pinned for C-1b's dice-stream shift (the runner no longer rolls
-    // flanking-and-turning PSRs). Was 1/2, 1/1, 1/0, 2/1, 3/2, 3/2, 1/1 and
-    // 3/1 as firedWeapons/phaseDamage for seeds 1-8 (totals 15 and 10).
-    // Seed 4 ends during turn 6, so its runner state is the last state the
-    // runner showed its invariants (after the weapon attack, before the PSR
-    // phase that follows it), not an End-phase state.
+    // Only seed 1 ends before the End phase. Its observation comes from
+    // the last invariant check before the final PSR phase.
     expect(
       samples.map((sample) => ({
         seed: sample.seed,
@@ -133,14 +206,16 @@ describe('standalone runner-log replay scope', () => {
         phaseDamage: replayMismatchCount(sample, 'damageThisPhase'),
       })),
     ).toEqual([
-      { seed: 1, firedWeapons: 3, phaseDamage: 2 },
-      { seed: 2, firedWeapons: 1, phaseDamage: 1 },
-      { seed: 3, firedWeapons: 3, phaseDamage: 1 },
-      { seed: 4, firedWeapons: 2, phaseDamage: 0 },
-      { seed: 5, firedWeapons: 1, phaseDamage: 1 },
-      { seed: 6, firedWeapons: 2, phaseDamage: 0 },
-      { seed: 7, firedWeapons: 3, phaseDamage: 1 },
-      { seed: 8, firedWeapons: 2, phaseDamage: 1 },
+      { seed: 1, firedWeapons: 1, phaseDamage: 0 },
+      { seed: 2, firedWeapons: 2, phaseDamage: 1 },
+      { seed: 3, firedWeapons: 3, phaseDamage: 2 },
+      { seed: 4, firedWeapons: 2, phaseDamage: 1 },
+      // Seed 5 also ends with player-2's ac-20-4 jammed in private state.
+      // Historical v2 recordings still fold with their original semantics.
+      { seed: 5, firedWeapons: 3, phaseDamage: 3 },
+      { seed: 6, firedWeapons: 2, phaseDamage: 1 },
+      { seed: 7, firedWeapons: 1, phaseDamage: 0 },
+      { seed: 8, firedWeapons: 2, phaseDamage: 0 },
     ]);
     expect(
       samples.reduce(
@@ -153,7 +228,7 @@ describe('standalone runner-log replay scope', () => {
         }),
         { firedWeapons: 0, phaseDamage: 0 },
       ),
-    ).toEqual({ firedWeapons: 17, phaseDamage: 7 });
+    ).toEqual({ firedWeapons: 16, phaseDamage: 8 });
     for (const { result } of samples) {
       expect(
         result.events.some(

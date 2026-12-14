@@ -231,6 +231,36 @@ describe('UniversalValidationRules', () => {
       expect(EraAvailability.canValidate!(context)).toBe(false);
       expect(EraAvailability.validate(context).passed).toBe(true);
     });
+
+    it.each([-1, 0])(
+      'should skip validation for non-positive campaignYear sentinel %i',
+      (sentinel) => {
+        const context = {
+          ...createContext(createBaseUnit()),
+          campaignYear: sentinel,
+        };
+        expect(EraAvailability.canValidate!(context)).toBe(false);
+        expect(EraAvailability.validate(context).passed).toBe(true);
+      },
+    );
+
+    it('should ignore explicit validationYear and retain positive campaignYear availability', () => {
+      const unit = createBaseUnit(); // intro 3025
+      const validationOnly = {
+        ...createContext(unit),
+        validationYear: 3010,
+      };
+      expect(EraAvailability.canValidate!(validationOnly)).toBe(false);
+      expect(EraAvailability.validate(validationOnly).passed).toBe(true);
+
+      const genuineCampaignFail = {
+        ...createContext(unit),
+        campaignYear: 3010,
+        validationYear: 3060,
+      };
+      expect(EraAvailability.canValidate!(genuineCampaignFail)).toBe(true);
+      expect(EraAvailability.validate(genuineCampaignFail).passed).toBe(false);
+    });
   });
 
   describe('VAL-UNIV-012: Rules Level Compliance', () => {

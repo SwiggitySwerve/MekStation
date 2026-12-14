@@ -84,6 +84,8 @@ function weapon(
 const ATTACKER_STATE = {
   position: { q: 0, r: 0 },
   facing: Facing.North,
+  movementThisTurn: MovementType.Stationary,
+  hexesMovedThisTurn: 0,
   heat: 0,
   pilotWounds: 0,
   prone: false,
@@ -93,6 +95,7 @@ function enemyState(q: number, r: number): IUnitGameState {
   return {
     position: { q, r },
     facing: Facing.South,
+    movementThisTurn: MovementType.Stationary,
     heat: 0,
     prone: false,
     hexesMovedThisTurn: 0,
@@ -202,6 +205,28 @@ describe('AttackIntentComposer', () => {
       <AttackIntentComposer context={context({ active: false })} />,
     );
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('keeps the mode selector usable when the chosen trajectory is blocked', () => {
+    const launcher = weapon('lrm-5');
+    render(<AttackIntentComposer context={context({ weapons: [launcher] })} />);
+    act(() => useGameplayStore.getState().focusAttackTarget('t1'));
+    fireEvent.click(screen.getByTestId('weapon-toggle-lrm-5'));
+    const mode = screen.getByRole('combobox', { name: 'lrm-5 fire mode' });
+    const fire = screen.getByTestId('volley-fire-button');
+    expect(fire).toBeEnabled();
+    fireEvent.change(mode, { target: { value: 'Indirect' } });
+    expect(fire).toBeDisabled();
+    expect(mode).toHaveAccessibleDescription(
+      'Indirect fire impossible with direct LOS.',
+    );
+    expect(screen.queryByTestId('weapon-forecast-lrm-5')).toBeNull();
+    fireEvent.change(mode, { target: { value: 'Direct' } });
+    expect(fire).toBeEnabled();
+    expect(screen.getByTestId('weapon-forecast-lrm-5')).toHaveTextContent(
+      'TN 4',
+    );
+    expect(screen.queryByTestId('weapon-blocked-reason-lrm-5')).toBeNull();
   });
 
   it('COMPOSING ASSIGNS WITHOUT DECLARING: toggles build intent, nothing commits', () => {

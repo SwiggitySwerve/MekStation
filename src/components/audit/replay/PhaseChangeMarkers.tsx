@@ -12,7 +12,14 @@
 
 import React, { useMemo } from 'react';
 
-import { GameEventType, GamePhase, IGameEvent } from '@/types/gameplay';
+import type { IGameEvent } from '@/types/gameplay';
+
+import {
+  derivePhaseChangeMarkers,
+  formatPhaseMarkerTitle,
+  type PhaseMarker,
+  type PhaseMarkerKind,
+} from './phaseChangeMarkers.helpers';
 
 // =============================================================================
 // Types
@@ -29,40 +36,20 @@ export interface PhaseChangeMarkersProps {
   readonly className?: string;
 }
 
-interface PhaseMarker {
-  readonly id: string;
-  readonly sequence: number;
-  readonly position: number;
-  readonly turn: number;
-  readonly phase: GamePhase;
-}
-
-// =============================================================================
-// Phase label mapping
-// =============================================================================
-
-const PHASE_LABEL: Record<GamePhase, string> = {
-  [GamePhase.Initiative]: 'Initiative',
-  [GamePhase.Movement]: 'Movement',
-  [GamePhase.WeaponAttack]: 'Weapon Attack',
-  [GamePhase.PhysicalAttack]: 'Physical Attack',
-  [GamePhase.Heat]: 'Heat',
-  [GamePhase.End]: 'End',
+const MARKER_CLASS_BY_KIND: Readonly<Record<PhaseMarkerKind, string>> = {
+  turn: 'pointer-events-auto absolute top-0 h-full w-0.5 border-l-2 border-dashed border-slate-200/80 hover:border-white',
+  phase:
+    'pointer-events-auto absolute top-0 h-full w-px border-l border-dotted border-slate-400/60 hover:border-slate-200',
 };
-
-const TARGET_TYPES: ReadonlySet<GameEventType> = new Set([
-  GameEventType.TurnStarted,
-  GameEventType.PhaseChanged,
-]);
 
 // =============================================================================
 // Component
 // =============================================================================
 
 /**
- * Render a dotted vertical line per phase / turn boundary. Visual style
- * is intentionally subtle (low-contrast dotted) so it sits behind the
- * key-moment markers without competing for attention.
+ * Render a vertical boundary line per turn / phase transition. Turn boundaries
+ * render with a heavier dashed divider, while intra-turn phase boundaries stay
+ * subtle dotted lines behind key-moment markers.
  */
 export function PhaseChangeMarkers({
   events,
@@ -70,25 +57,10 @@ export function PhaseChangeMarkers({
   maxSequence,
   className = '',
 }: PhaseChangeMarkersProps): React.ReactElement | null {
-  const markers = useMemo<readonly PhaseMarker[]>(() => {
-    if (events.length === 0) return [];
-    const range = maxSequence - minSequence;
-    const denom = range > 0 ? range : 1;
-    const out: PhaseMarker[] = [];
-    for (const event of events) {
-      if (!TARGET_TYPES.has(event.type)) continue;
-      const position = (event.sequence - minSequence) / denom;
-      const clamped = Math.max(0, Math.min(1, position));
-      out.push({
-        id: event.id,
-        sequence: event.sequence,
-        position: clamped,
-        turn: event.turn,
-        phase: event.phase,
-      });
-    }
-    return out;
-  }, [events, minSequence, maxSequence]);
+  const markers = useMemo<readonly PhaseMarker[]>(
+    () => derivePhaseChangeMarkers(events, minSequence, maxSequence),
+    [events, minSequence, maxSequence],
+  );
 
   if (markers.length === 0) return null;
 
@@ -101,15 +73,18 @@ export function PhaseChangeMarkers({
         <div
           key={marker.id}
           data-testid={`phase-change-marker-${marker.id}`}
+          data-marker-kind={marker.kind}
+          data-phase={marker.phase}
+          data-turn={marker.turn}
           // pointer-events-auto on the line itself so the hover tooltip
           // (browser-native title) reveals on the marker, not the empty
           // space around it.
-          className="pointer-events-auto absolute top-0 h-full w-px border-l border-dotted border-slate-400/60 hover:border-slate-200"
+          className={MARKER_CLASS_BY_KIND[marker.kind]}
           style={{
             left: `${marker.position * 100}%`,
             transform: 'translateX(-50%)',
           }}
-          title={`Turn ${marker.turn} — ${PHASE_LABEL[marker.phase] ?? marker.phase}`}
+          title={formatPhaseMarkerTitle(marker)}
         />
       ))}
     </div>

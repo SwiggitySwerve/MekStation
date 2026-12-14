@@ -21,18 +21,27 @@ import {
   MovementType,
   type Facing,
   type IBudgetOption,
+  type IEnvironmentalConditions,
+  type IGameSession,
   type IHexCoordinate,
   type IIntentItem,
   type IMovementCapability,
   type IMovementIntentState,
+  type IUnitGameState,
   type MovementHeatProfile,
   type PostureActionType,
 } from '@/types/gameplay';
+import { resolveMovementCapabilityWithUnitLegProfile } from '@/utils/gameplay/movement/lateralShift';
 import {
   calculateAttackerMovementModifier,
   calculateMovementHeat,
 } from '@/utils/gameplay/movement/modifiers';
-import { getMaxMP } from '@/utils/gameplay/movement/movementCapability';
+import {
+  hasPendingStandaloneStandUp,
+  jumpPostureBlockedReason,
+  resolveStandingPostureAccounting,
+} from '@/utils/gameplay/movement/standaloneStandUp';
+import { getEnvironmentalMaxMP } from '@/utils/gameplay/movement/validation';
 
 // ---------------------------------------------------------------------------
 // Initial state
@@ -260,46 +269,133 @@ export interface IBudgetProjectionContext {
   readonly capability: IMovementCapability;
   readonly currentHeat: number;
   readonly movementHeatProfile?: MovementHeatProfile;
+  readonly environmentalConditions?: IEnvironmentalConditions;
+  readonly unit?: IUnitGameState;
+  readonly session?: IGameSession | null;
+  readonly unitId?: string | null;
+  readonly hasJustStood?: boolean;
 }
 
-/**
- * Project the full Movement Budget set for the composed intent. Each budget's
- * `budgetMp` is the damage/heat-adjusted MP via `getMaxMP` +
- * `getHeatMovementPenalty`; `ledgerMp` is the mode's ledger total
- * (`selectLedgerTotalMpForMode`) and `affordable` is `ledgerMp <= budgetMp`;
- * consequences (`heatGenerated`, `attackerToHitModifier`) come from
- * `calculateMovementHeat` / `calculateAttackerMovementModifier`. Jump is
- * omitted when the unit has no jump MP.
- *
- * Heat is a fixed-per-type cost for Walk/Run (1/2); for Jump it scales with
- * hexes moved, so `heatGenerated` uses the composed locomotion hex distance.
- */
+const STANDING_FALLBACK_UNIT = {
+  prone: false,
+  hullDown: false,
+};
+
+function hasStandUpPostureInLedger(state: IMovementIntentState): boolean {
+  return state.items.some(
+    (item) =>
+      item.kind === 'posture' &&
+      (item.action === 'STAND_UP' || item.action === 'CAREFUL_STAND'),
+  );
+}
+
+function hasLocomotionInIntent(state: IMovementIntentState): boolean {
+  return state.items.some(
+    (item) => item.kind === 'locomotion' && item.legs.length > 0,
+  );
+}
+
+function resolveBudgetProjectionFacts(context: IBudgetProjectionContext): {
+  readonly environmentalConditions: IEnvironmentalConditions | undefined;
+  readonly resolvedUnit: IUnitGameState | undefined;
+  readonly hasJustStood: boolean;
+} {
+  const resolvedUnitId = context.unitId ?? context.unit?.id ?? null;
+  const resolvedUnit =
+    context.unit ??
+    (context.session && resolvedUnitId
+      ? context.session.currentState.units[resolvedUnitId]
+      : undefined);
+  const hasJustStood =
+    context.session && resolvedUnitId !== null
+      ? hasPendingStandaloneStandUp(context.session, resolvedUnitId)
+      : context.hasJustStood === true;
+  const environmentalConditions =
+    context.environmentalConditions ??
+    context.session?.config.environmentalConditions;
+  return { environmentalConditions, resolvedUnit, hasJustStood };
+}
+
+function buildBudgetOption(input: {
+  readonly mode: MovementType;
+  readonly budgetMp: number;
+  readonly ledgerMp: number;
+  readonly jumpHexes: number;
+  readonly movementHeatProfile: MovementHeatProfile | undefined;
+}): IBudgetOption {
+  const { mode, budgetMp, ledgerMp, jumpHexes, movementHeatProfile } = input;
+  return {
+    mode,
+    budgetMp,
+    ledgerMp,
+    affordable: ledgerMp <= budgetMp,
+    heatGenerated: calculateMovementHeat(
+      mode,
+      mode === MovementType.Jump ? jumpHexes : 0,
+      { movementHeatProfile },
+    ),
+    attackerToHitModifier: calculateAttackerMovementModifier(mode),
+  };
+}
+
 export function selectBudgetOptions(
   state: IMovementIntentState,
   context: IBudgetProjectionContext,
 ): readonly IBudgetOption[] {
   const heatPenalty = getHeatMovementPenalty(context.currentHeat);
   const jumpHexes = composedJumpHexes(state);
+  const { environmentalConditions, resolvedUnit, hasJustStood } =
+    resolveBudgetProjectionFacts(context);
+  const standUpInLedger = hasStandUpPostureInLedger(state);
+  const hasLocomotion = hasLocomotionInIntent(state);
+  const accountingUnit = resolvedUnit ?? STANDING_FALLBACK_UNIT;
+  const effectiveCapability = resolvedUnit
+    ? (resolveMovementCapabilityWithUnitLegProfile(
+        resolvedUnit,
+        context.capability,
+      ) ?? context.capability)
+    : context.capability;
 
-  return CANDIDATE_MODES.filter((mode) => {
-    if (mode !== MovementType.Jump) return true;
-    return context.capability.jumpMP > 0;
-  }).map((mode) => {
-    const budgetMp = getMaxMP(context.capability, mode, heatPenalty);
-    const ledgerMp = selectLedgerTotalMpForMode(state, mode);
-    return {
+  const options: IBudgetOption[] = [];
+  for (const mode of CANDIDATE_MODES) {
+    const budgetMp = getEnvironmentalMaxMP(
+      effectiveCapability,
       mode,
-      budgetMp,
-      ledgerMp,
-      affordable: ledgerMp <= budgetMp,
-      heatGenerated: calculateMovementHeat(
+      heatPenalty,
+      environmentalConditions,
+    );
+    const accounting = resolveStandingPostureAccounting({
+      unit: accountingUnit,
+      capability: effectiveCapability,
+      movementType: mode,
+      hasJustStood,
+    });
+    if (mode === MovementType.Jump) {
+      if (
+        effectiveCapability.jumpMP <= 0 ||
+        budgetMp <= 0 ||
+        standUpInLedger ||
+        jumpPostureBlockedReason(accountingUnit, accounting.stoodEarlierInPhase)
+      ) {
+        continue;
+      }
+    }
+    const implicitStandingCost =
+      !standUpInLedger && (accounting.stoodEarlierInPhase || hasLocomotion)
+        ? accounting.standingCost
+        : 0;
+    options.push(
+      buildBudgetOption({
         mode,
-        mode === MovementType.Jump ? jumpHexes : 0,
-        { movementHeatProfile: context.movementHeatProfile },
-      ),
-      attackerToHitModifier: calculateAttackerMovementModifier(mode),
-    };
-  });
+        budgetMp,
+        ledgerMp:
+          selectLedgerTotalMpForMode(state, mode) + implicitStandingCost,
+        jumpHexes,
+        movementHeatProfile: context.movementHeatProfile,
+      }),
+    );
+  }
+  return options;
 }
 
 /**

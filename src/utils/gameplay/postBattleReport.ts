@@ -121,7 +121,13 @@ export function derivePostBattleReport(
     });
   }
 
-  const damageAttribution = new Map<string, string>();
+  // Last known attacker per damaged unit. An authoritative id on the event
+  // (`sourceUnitId`, `killerUnitId`) always wins; this map is the fallback
+  // for legacy logs and producers that omit them.
+  // @spec openspec/specs/combat-analytics/spec.md (Damage Matrix Projection)
+  const damageAttribution = new Map<string, string | undefined>();
+  const creditTo = (unitId: string | undefined) =>
+    unitId === undefined ? undefined : reports.get(unitId);
   // A unit is destroyed once. Logs written before L0-05 can carry repeated
   // UnitDestroyed events for the same unit; credit only the first so those
   // stored matches replay to the right kill count.
@@ -142,15 +148,18 @@ export function derivePostBattleReport(
           damageReceived: target.damageReceived + p.damage,
         });
       }
-      const attackerId = damageAttribution.get(p.unitId);
-      if (attackerId) {
-        const attacker = reports.get(attackerId);
-        if (attacker) {
-          reports.set(attackerId, {
-            ...attacker,
-            damageDealt: attacker.damageDealt + p.damage,
-          });
-        }
+      // Redirected hits (DropShip cover) land on a third unit: the source
+      // becomes that unit's last attacker for a later killer-less kill.
+      if (p.sourceUnitId !== undefined) {
+        damageAttribution.set(p.unitId, p.sourceUnitId);
+      }
+      const attackerId = p.sourceUnitId ?? damageAttribution.get(p.unitId);
+      const attacker = creditTo(attackerId);
+      if (attackerId !== undefined && attacker) {
+        reports.set(attackerId, {
+          ...attacker,
+          damageDealt: attacker.damageDealt + p.damage,
+        });
       }
       continue;
     }
@@ -158,15 +167,13 @@ export function derivePostBattleReport(
       const p = event.payload as IUnitDestroyedPayload;
       if (destroyedUnitIds.has(p.unitId)) continue;
       destroyedUnitIds.add(p.unitId);
-      const attackerId = damageAttribution.get(p.unitId);
-      if (attackerId) {
-        const attacker = reports.get(attackerId);
-        if (attacker) {
-          reports.set(attackerId, {
-            ...attacker,
-            kills: attacker.kills + 1,
-          });
-        }
+      const killerId = p.killerUnitId ?? damageAttribution.get(p.unitId);
+      const killer = creditTo(killerId);
+      if (killerId !== undefined && killer) {
+        reports.set(killerId, {
+          ...killer,
+          kills: killer.kills + 1,
+        });
       }
       continue;
     }

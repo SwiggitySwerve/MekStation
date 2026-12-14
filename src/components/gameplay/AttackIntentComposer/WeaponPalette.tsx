@@ -37,9 +37,8 @@ function WeaponRow({
   readonly onSetMode: (weaponId: string, mode: WeaponFireMode) => void;
 }): React.ReactElement {
   const assigned = row.assignedTargetId !== null;
-  const reasonId = row.toggleDisabled
-    ? `weapon-blocked-reason-${row.weaponId}`
-    : undefined;
+  const reason = row.toggleDisabledReason ?? row.assignmentBlockedReason;
+  const reasonId = reason ? `weapon-blocked-reason-${row.weaponId}` : undefined;
 
   return (
     <div
@@ -88,6 +87,7 @@ function WeaponRow({
       {row.supportsIndirectMode && (
         <select
           value={row.mode}
+          aria-describedby={reasonId}
           onChange={(event) =>
             onSetMode(row.weaponId, event.target.value as WeaponFireMode)
           }
@@ -126,13 +126,13 @@ function WeaponRow({
           TN {row.finalToHit} · {row.hitProbability}%
         </span>
       )}
-      {row.toggleDisabled && row.toggleDisabledReason && (
+      {reason && (
         <span
           id={reasonId}
           className="text-text-theme-secondary text-xs italic"
           data-testid={`weapon-blocked-reason-${row.weaponId}`}
         >
-          {row.toggleDisabledReason}
+          {reason}
         </span>
       )}
     </div>

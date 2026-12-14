@@ -40,13 +40,13 @@ import { isModeDisabled } from '@/lib/multiplayer/modeAvailability';
 import { useSyncRoomSelector } from '@/lib/p2p/useSyncRoomStore';
 import { encounterRouteIdentityFromRouter } from '@/pages-modules/gameplay/encounters/encounterRouteIdentity';
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { useForceSelector } from '@/stores/useForceStore';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { usePilotSelector } from '@/stores/usePilotStore';
 import { SCENARIO_TEMPLATES } from '@/types/encounter';
-import { GameSide } from '@/types/gameplay';
-import { buildForceSummary } from '@/utils/gameplay/forceSummaryBuilder';
+import { buildPreBattleForceSummaries } from '@/utils/gameplay/forceSummaryBuilder';
 import { logger } from '@/utils/logger';
 
 function usePreBattleInitialization(
@@ -72,14 +72,18 @@ function useForceSummaries({
   playerForce,
   opponentForce,
   pilots,
+  campaignId,
 }: {
   readonly playerForce: IForce | undefined;
   readonly opponentForce: IForce | undefined;
   readonly pilots: readonly IPilot[];
+  readonly campaignId?: string | null;
 }): {
   readonly playerSummary: IForceSummary | null;
   readonly opponentSummary: IForceSummary | null;
 } {
+  const rosterCampaignId = useCampaignRosterStore((state) => state.campaignId);
+  const rosterUnits = useCampaignRosterStore((state) => state.units);
   const [playerSummary, setPlayerSummary] = useState<IForceSummary | null>(
     null,
   );
@@ -89,33 +93,27 @@ function useForceSummaries({
 
   useEffect(() => {
     let cancelled = false;
-    const derive = async () => {
-      const [nextPlayer, nextOpponent] = await Promise.all([
-        playerForce
-          ? buildForceSummary({
-              side: GameSide.Player,
-              force: playerForce,
-              pilots,
-            })
-          : Promise.resolve(null),
-        opponentForce
-          ? buildForceSummary({
-              side: GameSide.Opponent,
-              force: opponentForce,
-              pilots,
-            })
-          : Promise.resolve(null),
-      ]);
+    void buildPreBattleForceSummaries({
+      playerForce,
+      opponentForce,
+      pilots,
+      campaignId,
+    }).then(({ playerSummary: nextPlayer, opponentSummary: nextOpponent }) => {
       if (cancelled) return;
       setPlayerSummary(nextPlayer);
       setOpponentSummary(nextOpponent);
-    };
-
-    void derive();
+    });
     return () => {
       cancelled = true;
     };
-  }, [playerForce, opponentForce, pilots]);
+  }, [
+    playerForce,
+    opponentForce,
+    pilots,
+    campaignId,
+    rosterCampaignId,
+    rosterUnits,
+  ]);
 
   return { playerSummary, opponentSummary };
 }
@@ -258,6 +256,7 @@ export default function PreBattlePage(): React.ReactElement {
     playerForce,
     opponentForce,
     pilots,
+    campaignId: launchLinkage?.campaignId,
   });
 
   const launchBattle = usePreBattleLaunch({

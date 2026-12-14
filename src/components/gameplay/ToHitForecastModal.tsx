@@ -306,6 +306,7 @@ export function ToHitForecastModal({
         weapon,
         range,
         remainingShots: ammo?.[weapon.id],
+        forecastOptions,
       });
     }
   }

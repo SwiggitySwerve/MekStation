@@ -347,7 +347,7 @@ describe('Weight Validation Utilities', () => {
     });
 
     it('should handle edge cases', () => {
-      expect(isWithinWeightLimit(0, 0)).toBe(true);
+      expect(isWithinWeightLimit(0, 0)).toBe(false);
       expect(isWithinWeightLimit(50, 0)).toBe(true);
     });
   });

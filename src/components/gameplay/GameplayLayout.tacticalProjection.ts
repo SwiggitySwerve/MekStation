@@ -3,6 +3,8 @@ import { useMemo } from 'react';
 import type {
   GameSide,
   ICombatRangeHex,
+  IEnvironmentalConditions,
+  IGameEvent,
   IGameState,
   IHexCoordinate,
   IHexGrid,
@@ -15,10 +17,15 @@ import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapPr
 
 import { GamePhase } from '@/types/gameplay';
 import { deriveSharedCombatRangeHexes } from '@/utils/gameplay/combatProjection.shared';
+import {
+  combatProjectionStateInputs,
+  combatStateForProjection,
+} from '@/utils/gameplay/combatProjection.state';
 import { selectCombatProjectionWeapons } from '@/utils/gameplay/combatProjection.weaponSelection';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { buildTacticalMapHexProjectionLookup } from '@/utils/gameplay/tacticalMapProjection';
 
+import { viewerKnownCombatState } from './fogVisibility';
 import { withSameHexMovementOptions } from './HexMapDisplay/HexCell.movementOptionSummaries';
 import { generateHexesInRadius } from './HexMapDisplay/renderHelpers';
 
@@ -26,6 +33,7 @@ export interface BuildGameplayTacticalProjectionFrameParams {
   readonly sessionId: string;
   readonly mapRadius: number;
   readonly currentState: IGameState;
+  readonly events?: readonly IGameEvent[];
   readonly selectedUnitId: string | null;
   readonly activeTargetId: string | null;
   readonly playerSide: GameSide;
@@ -36,12 +44,15 @@ export interface BuildGameplayTacticalProjectionFrameParams {
   readonly grid: IHexGrid | null;
   readonly unitWeapons: Record<string, readonly IWeaponStatus[]>;
   readonly selectedWeaponIds?: readonly string[];
+  readonly optionalRules?: readonly string[];
+  readonly environmentalConditions?: IEnvironmentalConditions;
 }
 
 export function useGameplayTacticalProjection({
   sessionId,
   mapRadius,
   currentState,
+  events,
   selectedUnitId,
   activeTargetId,
   playerSide,
@@ -52,6 +63,8 @@ export function useGameplayTacticalProjection({
   grid,
   unitWeapons,
   selectedWeaponIds,
+  optionalRules,
+  environmentalConditions,
 }: BuildGameplayTacticalProjectionFrameParams): {
   readonly tacticalProjectionFrame: ITacticalMapProjectionFrame;
   readonly movementProjectionByHex: Readonly<Record<string, IMovementRangeHex>>;
@@ -62,6 +75,7 @@ export function useGameplayTacticalProjection({
         sessionId,
         mapRadius,
         currentState,
+        events,
         selectedUnitId,
         activeTargetId,
         playerSide,
@@ -72,15 +86,20 @@ export function useGameplayTacticalProjection({
         grid,
         unitWeapons,
         selectedWeaponIds,
+        optionalRules,
+        environmentalConditions,
       }),
     [
       activeTargetId,
       currentState,
+      events,
+      environmentalConditions,
       grid,
       hexTerrain,
       hoverMovementInfo,
       mapRadius,
       movementRange,
+      optionalRules,
       playerSide,
       selectedUnitId,
       selectedWeaponIds,
@@ -101,6 +120,7 @@ export function buildGameplayTacticalProjectionFrame({
   sessionId,
   mapRadius,
   currentState,
+  events,
   selectedUnitId,
   activeTargetId,
   playerSide,
@@ -111,6 +131,8 @@ export function buildGameplayTacticalProjectionFrame({
   grid,
   unitWeapons,
   selectedWeaponIds,
+  optionalRules,
+  environmentalConditions,
 }: BuildGameplayTacticalProjectionFrameParams): ITacticalMapProjectionFrame {
   const hexes = generateHexesInRadius(mapRadius);
   const terrainLookup = buildTerrainLookup(hexTerrain);
@@ -120,6 +142,7 @@ export function buildGameplayTacticalProjectionFrame({
   );
   const combatRangeLookup = buildCombatRangeLookup({
     currentState,
+    events,
     selectedUnitId,
     activeTargetId,
     playerSide,
@@ -128,6 +151,8 @@ export function buildGameplayTacticalProjectionFrame({
     grid,
     unitWeapons,
     selectedWeaponIds,
+    optionalRules,
+    environmentalConditions,
   });
 
   return {
@@ -189,6 +214,7 @@ function buildMovementRangeLookup(
 
 function buildCombatRangeLookup({
   currentState,
+  events,
   selectedUnitId,
   activeTargetId,
   playerSide,
@@ -197,8 +223,11 @@ function buildCombatRangeLookup({
   grid,
   unitWeapons,
   selectedWeaponIds,
+  optionalRules,
+  environmentalConditions,
 }: {
   readonly currentState: IGameState;
+  readonly events?: readonly IGameEvent[];
   readonly selectedUnitId: string | null;
   readonly activeTargetId: string | null;
   readonly playerSide: GameSide;
@@ -207,6 +236,8 @@ function buildCombatRangeLookup({
   readonly grid: IHexGrid | null;
   readonly unitWeapons: Record<string, readonly IWeaponStatus[]>;
   readonly selectedWeaponIds?: readonly string[];
+  readonly optionalRules?: readonly string[];
+  readonly environmentalConditions?: IEnvironmentalConditions;
 }): ReadonlyMap<string, ICombatRangeHex> {
   const lookup = new Map<string, ICombatRangeHex>();
   if (!selectedUnitId || !grid || currentState.phase !== GamePhase.WeaponAttack)
@@ -228,7 +259,14 @@ function buildCombatRangeLookup({
     grid,
     tokens,
     weapons,
-    combatState: currentState,
+    ...combatProjectionStateInputs(currentState, events),
+    // View-only: LOS blockers and units come from what the viewer can see,
+    // the same units as the hover LOS line (`viewerKnownUnits`).
+    combatState: combatStateForProjection(
+      viewerKnownCombatState(currentState, tokens),
+    ),
+    optionalRules,
+    environmentalConditions,
   })) {
     lookup.set(coordToKey(combatInfo.hex), combatInfo);
   }

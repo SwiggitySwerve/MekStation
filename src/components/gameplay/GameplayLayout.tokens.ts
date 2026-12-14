@@ -10,6 +10,13 @@ import type {
 
 import { GamePhase } from '@/types/gameplay';
 import { deriveValidWeaponTargetIds } from '@/utils/gameplay/combatTargetIds';
+import {
+  buildSessionVisibilityState,
+  buildVisibilityState,
+  resolveVisibilityStateWithOptionalRules,
+  type VisibilitySessionSource,
+  type VisibilityState,
+} from '@/utils/gameplay/visibility';
 
 import {
   buildGameplayTokens,
@@ -21,9 +28,8 @@ export interface GameplayFogContactMemory {
   readonly memory: Map<string, IFogContactObservation>;
 }
 
-export type GameplayVisibilityState = IGameSession['currentState'] & {
+export type GameplayVisibilityState = VisibilityState & {
   readonly sideOwners: IGameSession['sideOwners'] | null;
-  readonly grid?: IHexGrid;
 };
 
 interface BuildGameplayTokenProjectionParams {
@@ -55,16 +61,42 @@ interface BuildGameplayTokenProjectionParams {
   readonly activeUnitId?: string | null;
 }
 
+function isVisibilitySessionSource(
+  value: IGameSession['currentState'] | VisibilitySessionSource,
+): value is VisibilitySessionSource {
+  return 'currentState' in value && 'config' in value;
+}
+
+export function buildGameplayVisibilityState(
+  session: VisibilitySessionSource,
+  combatGrid: IHexGrid | null,
+): GameplayVisibilityState;
 export function buildGameplayVisibilityState(
   currentState: IGameSession['currentState'],
   sideOwners: IGameSession['sideOwners'] | null | undefined,
   combatGrid: IHexGrid | null,
+  optionalRules?: readonly string[],
+): GameplayVisibilityState;
+export function buildGameplayVisibilityState(
+  sessionOrState: IGameSession['currentState'] | VisibilitySessionSource,
+  sideOwnersOrGrid: IGameSession['sideOwners'] | IHexGrid | null | undefined,
+  combatGrid?: IHexGrid | null,
+  optionalRules?: readonly string[],
 ): GameplayVisibilityState {
-  return {
-    ...currentState,
-    sideOwners: sideOwners ?? null,
+  if (isVisibilitySessionSource(sessionOrState)) {
+    return buildSessionVisibilityState(
+      sessionOrState,
+      (sideOwnersOrGrid as IHexGrid | null | undefined) ?? null,
+    ) as GameplayVisibilityState;
+  }
+
+  return buildVisibilityState(sessionOrState, {
+    sideOwners:
+      (sideOwnersOrGrid as IGameSession['sideOwners'] | null | undefined) ??
+      null,
     ...(combatGrid ? { grid: combatGrid } : {}),
-  };
+    ...(optionalRules !== undefined ? { optionalRules } : {}),
+  }) as GameplayVisibilityState;
 }
 
 export function resolveLocalFogPlayerId(
@@ -106,6 +138,11 @@ export function buildGameplayTokenProjection({
   hasInteractiveSession,
   activeUnitId,
 }: BuildGameplayTokenProjectionParams): readonly IUnitToken[] {
+  const effectiveVisibilityState = resolveVisibilityStateWithOptionalRules(
+    visibilityState,
+    config.optionalRules,
+  ).visibilityState as GameplayVisibilityState;
+
   const baseTokens = buildGameplayTokens({
     currentState,
     config,
@@ -119,7 +156,7 @@ export function buildGameplayTokenProjection({
     activePhysicalTargetId,
     playerSide,
     localFogPlayerId,
-    visibilityState,
+    visibilityState: effectiveVisibilityState,
     fogContactMemory,
   });
 
@@ -131,6 +168,8 @@ export function buildGameplayTokenProjection({
     grid: combatGrid,
     unitWeapons,
     selectedWeaponIds,
+    optionalRules: config.optionalRules,
+    environmentalConditions: config.environmentalConditions,
   });
 
   return buildGameplayTokens({
@@ -152,7 +191,7 @@ export function buildGameplayTokenProjection({
     attackInfeasibleReasonByUnitId,
     playerSide,
     localFogPlayerId,
-    visibilityState,
+    visibilityState: effectiveVisibilityState,
     fogContactMemory,
     activeUnitId,
   });

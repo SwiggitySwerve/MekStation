@@ -17,6 +17,8 @@ import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession
 import { linkEncounterSession } from '@/services/encounter/encounterLifecycleClient';
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
+import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
+import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
 import { buildFromSkirmishConfig } from '@/utils/gameplay/preBattleSessionBuilder';
 import { logger } from '@/utils/logger';
 
@@ -59,13 +61,17 @@ function stripPilotFromSelections(
   );
 }
 
+function matchesSkirmishUnitId(left: string, right: string): boolean {
+  return left === right || sameNormalizedUnitIdentity(left, right);
+}
+
 function applyPilotToSelection(
   list: readonly ISkirmishUnitSelection[],
   unitId: string,
   pilot: IPilot | null,
 ): readonly ISkirmishUnitSelection[] {
   return list.map((unit) =>
-    unit.unitId === unitId
+    matchesSkirmishUnitId(unit.unitId, unitId)
       ? {
           ...unit,
           pilot: pilot
@@ -75,6 +81,7 @@ function applyPilotToSelection(
                 gunnery: pilot.skills.gunnery,
                 piloting: pilot.skills.piloting,
                 rpgToughness: pilot.rpgToughness,
+                ...projectAssignedPilotAbilities(pilot),
               }
             : null,
         }
@@ -100,7 +107,10 @@ function addUniqueSkirmishUnit(
   selection: ISkirmishUnitSelection,
 ): readonly ISkirmishUnitSelection[] {
   if (units.length >= 2) return units;
-  if (units.some((unit) => unit.unitId === selection.unitId)) return units;
+  if (
+    units.some((unit) => matchesSkirmishUnitId(unit.unitId, selection.unitId))
+  )
+    return units;
   return [...units, selection];
 }
 
@@ -153,6 +163,22 @@ function buildGameUnits(
     gunnery: unit.gunnery,
     piloting: unit.piloting,
     pilotToughness: unit.pilotToughness,
+    ...(unit.abilities !== undefined ? { abilities: unit.abilities } : {}),
+    ...(unit.designatedWeaponType !== undefined
+      ? { designatedWeaponType: unit.designatedWeaponType }
+      : {}),
+    ...(unit.designatedWeaponCategory !== undefined
+      ? { designatedWeaponCategory: unit.designatedWeaponCategory }
+      : {}),
+    ...(unit.designatedTargetId !== undefined
+      ? { designatedTargetId: unit.designatedTargetId }
+      : {}),
+    ...(unit.designatedRangeBracket !== undefined
+      ? { designatedRangeBracket: unit.designatedRangeBracket }
+      : {}),
+    ...(unit.designatedEnvironment !== undefined
+      ? { designatedEnvironment: unit.designatedEnvironment }
+      : {}),
   }));
 }
 
@@ -225,7 +251,9 @@ export function usePreBattleSkirmish({
   }, []);
 
   const removePlayerUnit = useCallback((unitId: string) => {
-    setPlayerUnits((prev) => prev.filter((unit) => unit.unitId !== unitId));
+    setPlayerUnits((prev) =>
+      prev.filter((unit) => !matchesSkirmishUnitId(unit.unitId, unitId)),
+    );
   }, []);
 
   const addOpponentUnit = useCallback((selection: ISkirmishUnitSelection) => {
@@ -233,7 +261,9 @@ export function usePreBattleSkirmish({
   }, []);
 
   const removeOpponentUnit = useCallback((unitId: string) => {
-    setOpponentUnits((prev) => prev.filter((unit) => unit.unitId !== unitId));
+    setOpponentUnits((prev) =>
+      prev.filter((unit) => !matchesSkirmishUnitId(unit.unitId, unitId)),
+    );
   }, []);
 
   const assignPlayerPilot = useCallback(

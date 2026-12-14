@@ -18,6 +18,7 @@ import {
   type IMovementCapability,
   MovementType,
 } from '@/types/gameplay';
+import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import { logger } from '@/utils/logger';
 
 import {
@@ -105,19 +106,18 @@ export function useGameMovementPlanning({
     (state) => state.clearPlannedMovement,
   );
 
-  const rawMovementCapability = useMemo(
-    () => getRawMovementCapability(interactiveSession, selectedUnitId),
-    [interactiveSession, selectedUnitId],
-  );
-
   const selectedUnitState = useMemo(
     () => getSelectedUnitState(session, selectedUnitId),
     [session, selectedUnitId],
   );
 
   const capability = useMemo(
-    () => resolveMovementCapability(rawMovementCapability, selectedUnitState),
-    [rawMovementCapability, selectedUnitState],
+    () =>
+      resolveMovementCapability(
+        getRawMovementCapability(interactiveSession, selectedUnitId),
+        selectedUnitState,
+      ),
+    [interactiveSession, selectedUnitId, selectedUnitState],
   );
 
   const selectedUnitInfo = useMemo(
@@ -139,13 +139,17 @@ export function useGameMovementPlanning({
     plannedMovementForSelected?.movementType ?? MovementType.Walk;
   const optionalRules = session?.config.optionalRules ?? EMPTY_OPTIONAL_RULES;
   const environmentalConditions = session?.config.environmentalConditions;
+  const hasJustStood = useMemo(
+    () => hasPendingStandaloneStandUp(session, selectedUnitId),
+    [session, selectedUnitId],
+  );
   const effectiveMovementMps = useMemo((): IEffectiveMovementMps | null => {
     if (!capability || !selectedUnitState) return null;
     return getEffectiveMovementMps(capability, selectedUnitState.heat);
   }, [capability, selectedUnitState]);
   const movementGrid = useMemo(
-    () => buildMovementGrid(interactiveSession, session),
-    [interactiveSession, session],
+    () => buildMovementGrid(interactiveSession, session, selectedUnitState),
+    [interactiveSession, session, selectedUnitState],
   );
 
   const baseMovementRangeHexes = useMemo(
@@ -159,6 +163,7 @@ export function useGameMovementPlanning({
         movementType,
         environmentalConditions,
         optionalRules,
+        hasJustStood,
       }),
     [
       interactiveSession,
@@ -169,6 +174,7 @@ export function useGameMovementPlanning({
       movementType,
       optionalRules,
       environmentalConditions,
+      hasJustStood,
     ],
   );
 
@@ -194,7 +200,9 @@ export function useGameMovementPlanning({
         canProjectMovement,
         movementType,
         baseMovementRangeLookup,
+        environmentalConditions,
         optionalRules,
+        hasJustStood,
       });
       const movementRangeHexes = appendHoveredMovementProjection(
         baseMovementRangeHexes,
@@ -238,7 +246,9 @@ export function useGameMovementPlanning({
       baseMovementRangeHexes,
       baseMovementRangeLookup,
       baseReachableKeySet,
+      environmentalConditions,
       optionalRules,
+      hasJustStood,
       phase,
     ],
   );
@@ -279,16 +289,21 @@ export function useGameMovementPlanning({
     grid: movementGrid,
     environmentalConditions,
     optionalRules,
+    hasJustStood,
   });
 
   // Effective map outputs: intent-first when the composer owns the map, legacy
   // single-mode projection otherwise (so the legacy dock / legend still work
   // until phase 4 removes them).
   const { envelopeHexes, resolveHoverPreview } = intentComposer;
+  const envelopeRangeLookup = useMemo(
+    () => buildMovementRangeLookup(envelopeHexes),
+    [envelopeHexes],
+  );
   const resolveMovementHover = useCallback(
     (hoveredHex: IHexCoordinate | null): IGameplayMovementHover => {
-      const legacy = resolveLegacyHover(hoveredHex);
       if (!composerActive) {
+        const legacy = resolveLegacyHover(hoveredHex);
         return {
           movementRange: legacy.movementRangeHexes,
           hoverMovementInfo: legacy.hoveredMovementRangeHex,
@@ -298,9 +313,15 @@ export function useGameMovementPlanning({
         };
       }
       const hoverPreview = resolveHoverPreview(hoveredHex);
+      const hoverMovementInfo = !hoveredHex
+        ? undefined
+        : hoverPreview && !hoverPreview.unreachable
+          ? (getHoveredMovementRangeHex(hoveredHex, envelopeRangeLookup) ??
+            resolveLegacyHover(hoveredHex).hoveredMovementRangeHex)
+          : resolveLegacyHover(hoveredHex).hoveredMovementRangeHex;
       return {
         movementRange: envelopeHexes,
-        hoverMovementInfo: legacy.hoveredMovementRangeHex,
+        hoverMovementInfo,
         highlightPath: hoverPreview?.path ?? [],
         hoverMpCost:
           hoverPreview && !hoverPreview.unreachable
@@ -309,7 +330,13 @@ export function useGameMovementPlanning({
         hoverUnreachable: Boolean(hoverPreview?.unreachable),
       };
     },
-    [composerActive, envelopeHexes, resolveHoverPreview, resolveLegacyHover],
+    [
+      composerActive,
+      envelopeHexes,
+      envelopeRangeLookup,
+      resolveHoverPreview,
+      resolveLegacyHover,
+    ],
   );
 
   const handleHexClick = useCallback(

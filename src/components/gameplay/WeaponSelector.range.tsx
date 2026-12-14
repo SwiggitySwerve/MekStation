@@ -25,7 +25,10 @@ import React from 'react';
 import type { RangeBracket } from '@/types/gameplay';
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 
-import { getMinimumRangePenalty } from '@/utils/gameplay/range';
+import {
+  getMinimumRangePenalty,
+  weaponRangeProfile,
+} from '@/utils/gameplay/range';
 
 interface RangeBadgeProps {
   label: string;
@@ -59,44 +62,20 @@ function RangeBadge({
   );
 }
 
-/**
- * Pick the active range bracket for `range` vs the weapon's thresholds.
- * Minimum range is legal with a to-hit penalty, so the normal S/M/L bracket
- * remains active. Returns `null` only above long range.
- */
-function pickActiveBracket(
-  range: number,
-  weapon: IWeapon,
-): 'S' | 'M' | 'L' | null {
-  if (range > weapon.longRange) return null;
-  if (range <= weapon.shortRange) return 'S';
-  if (range <= weapon.mediumRange) return 'M';
-  return 'L';
-}
-
 function bracketLabelForProjection(
   rangeBracket: RangeBracket | null | undefined,
-): 'S' | 'M' | 'L' | null | undefined {
+): 'S' | 'M' | 'L' | 'E' | null | undefined {
   if (rangeBracket === undefined) return undefined;
   if (rangeBracket === null) return null;
   if (rangeBracket === 'short') return 'S';
   if (rangeBracket === 'medium') return 'M';
   if (rangeBracket === 'long') return 'L';
+  if (rangeBracket === 'extreme') return 'E';
   return null;
 }
 
 function minimumRangePenaltyForWeapon(range: number, weapon: IWeapon): number {
-  return getMinimumRangePenalty(range, {
-    short: weapon.shortRange,
-    medium: weapon.mediumRange,
-    long: weapon.longRange,
-    minimum: weapon.minRange,
-  });
+  return getMinimumRangePenalty(range, weaponRangeProfile(weapon));
 }
 
-export {
-  RangeBadge,
-  pickActiveBracket,
-  bracketLabelForProjection,
-  minimumRangePenaltyForWeapon,
-};
+export { RangeBadge, bracketLabelForProjection, minimumRangePenaltyForWeapon };

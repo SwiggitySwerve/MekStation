@@ -20,10 +20,9 @@
 import type {
   Facing,
   IAttackIntentState,
-  IUnitGameState,
+  IGameState,
   IWeaponStatus,
 } from '@/types/gameplay';
-import type { IForecastInput } from '@/utils/gameplay/toHit/forecast';
 
 import { getAmmoExplosionTN, getShutdownTN } from '@/constants/heat';
 import {
@@ -34,24 +33,11 @@ import {
   deriveSecondaryTargetContext,
   deriveVolleyLedgerTotals,
   deriveWeaponLegalityForTarget,
+  intentWeaponGeometry,
   type IVolleyLedgerTotals,
 } from '@/stores/useGameplayStore.attackIntent.derive';
-import { buildAttackContextModifiers } from '@/utils/gameplay/combatProjection.toHit';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
-import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
 import { isIndirectFireCapable } from '@/utils/gameplay/indirectFire';
-import { calculateLOS } from '@/utils/gameplay/lineOfSight';
-import {
-  gameUnitUsesMekHorizontalCover,
-  gameUnitUsesMekWaterCover,
-  getTargetCoverInfo,
-} from '@/utils/gameplay/terrainCover';
-import { calculateTargetTerrainModifierFromHex } from '@/utils/gameplay/toHit';
-import { buildToHitForecast } from '@/utils/gameplay/toHit/forecast';
-import {
-  buildWeaponAttackAttackerToHitState,
-  buildWeaponAttackTargetToHitState,
-} from '@/utils/gameplay/toHit/stateHydration';
 
 import type {
   IAttackComposerContext,
@@ -60,16 +46,8 @@ import type {
   IWeaponPaletteRow,
 } from './composer.types';
 
-function weaponToForecastInput(weapon: IWeaponStatus): IForecastInput {
-  return {
-    weaponId: weapon.id,
-    weaponName: weapon.name,
-    minRange: weapon.ranges.minimum ?? 0,
-    shortRange: weapon.ranges.short,
-    mediumRange: weapon.ranges.medium,
-    longRange: weapon.ranges.long,
-  };
-}
+import { viewerKnownCombatState } from '../fogVisibility';
+import { projectComposerAssignments } from './AttackIntentComposer.forecast';
 
 function unitName(
   context: IAttackComposerContext,
@@ -81,94 +59,17 @@ function unitName(
   );
 }
 
-function attackerGeometry(unit: IUnitGameState) {
-  return { position: unit.position, facing: unit.facing };
+/** The target units the viewer may see; live state never leaks through fog. */
+function viewerKnownState(
+  context: IAttackComposerContext,
+  session: NonNullable<IAttackComposerContext['session']>,
+): IGameState {
+  return context.viewerTokens
+    ? viewerKnownCombatState(session.currentState, context.viewerTokens)
+    : session.currentState;
 }
 
 type SecondaryTargetContext = ReturnType<typeof deriveSecondaryTargetContext>;
-
-/**
- * Per-weapon forecast (final TN + hit probability) against each weapon's
- * ASSIGNED target, with the composer's secondary-target context injected —
- * a weapon on a non-primary target shows its penalized to-hit before any
- * commit (spec: `Second target shows secondary penalty at assignment`).
- */
-function forecastByWeaponId(
-  intent: IAttackIntentState,
-  context: IAttackComposerContext,
-): Map<string, { finalToHit: number; hitProbability: number }> {
-  const result = new Map<
-    string,
-    { finalToHit: number; hitProbability: number }
-  >();
-  const { unit, session } = context;
-  if (!unit || !session) return result;
-  const weaponsById = new Map(context.weapons.map((w) => [w.id, w]));
-
-  for (const group of selectVolleyGroups(intent)) {
-    const targetUnit = session.currentState.units[group.targetId];
-    if (!targetUnit) continue;
-    const secondaryTarget = deriveSecondaryTargetContext(
-      intent,
-      group.targetId,
-      attackerGeometry(unit),
-      targetUnit.position,
-    );
-    const targetDefinition = session.units.find(
-      (candidate) => candidate.id === group.targetId,
-    );
-    const partialCover = context.grid
-      ? getTargetCoverInfo(context.grid, unit.position, targetUnit.position, {
-          horizontalCoverEligible:
-            gameUnitUsesMekHorizontalCover(targetDefinition),
-          targetHexWaterCoverEligible:
-            gameUnitUsesMekWaterCover(targetDefinition),
-        }).partialCover
-      : false;
-    const contextModifiers = buildAttackContextModifiers({
-      attackerUnit: unit,
-      targetUnit,
-      targetTerrainModifier: calculateTargetTerrainModifierFromHex(
-        context.grid?.hexes.get(coordToKey(targetUnit.position)),
-      ),
-      interveningTerrainEffects: context.grid
-        ? calculateLOS(unit.position, targetUnit.position, context.grid)
-            .interveningTerrainEffects
-        : [],
-    });
-    const forecastInputs = group.weaponIds
-      .map((weaponId) => weaponsById.get(weaponId))
-      .filter((weapon): weapon is IWeaponStatus => weapon !== undefined)
-      .map(weaponToForecastInput);
-    const rows = buildToHitForecast(
-      buildWeaponAttackAttackerToHitState(unit, context.gunnery),
-      buildWeaponAttackTargetToHitState(targetUnit, partialCover),
-      forecastInputs,
-      hexDistance(unit.position, targetUnit.position),
-      {
-        attackerForWeapon: (weapon) => ({
-          ...buildWeaponAttackAttackerToHitState(
-            unit,
-            context.gunnery,
-            { id: weapon.weaponId, name: weapon.weaponName },
-            group.targetId,
-            secondaryTarget,
-          ),
-          damageModifiers: contextModifiers,
-        }),
-      },
-    );
-    for (const row of rows) {
-      if (!row.outOfRange) {
-        result.set(row.weaponId, {
-          finalToHit: row.finalToHit,
-          hitProbability: row.hitProbability,
-        });
-      }
-    }
-  }
-  return result;
-}
 
 function secondaryPenalty(
   secondaryContext: SecondaryTargetContext | undefined,
@@ -195,8 +96,8 @@ function toggleDisabledReason({
 interface IWeaponPaletteRowBuildContext {
   readonly intent: IAttackIntentState;
   readonly context: IAttackComposerContext;
-  readonly unit: IUnitGameState;
-  readonly session: NonNullable<IAttackComposerContext['session']>;
+  readonly geometry: ReturnType<typeof intentWeaponGeometry>;
+  readonly viewState: IGameState;
   readonly primaryTargetId: string | null;
   readonly assignmentByWeaponId: ReadonlyMap<
     string,
@@ -206,17 +107,14 @@ interface IWeaponPaletteRowBuildContext {
     string,
     ReturnType<typeof deriveWeaponLegalityForTarget>[number]
   >;
-  readonly forecasts: ReadonlyMap<
-    string,
-    { readonly finalToHit: number; readonly hitProbability: number }
-  >;
+  readonly projection: ReturnType<typeof projectComposerAssignments>;
 }
 
 function buildWeaponPaletteRow(
   weapon: IWeaponStatus,
   rowContext: IWeaponPaletteRowBuildContext,
 ): IWeaponPaletteRow {
-  const { intent, context, unit, session, primaryTargetId } = rowContext;
+  const { intent, context, geometry, viewState, primaryTargetId } = rowContext;
   const assignment = rowContext.assignmentByWeaponId.get(weapon.id);
   const isSecondary =
     assignment !== undefined &&
@@ -227,13 +125,13 @@ function buildWeaponPaletteRow(
       ? deriveSecondaryTargetContext(
           intent,
           assignment.targetId,
-          attackerGeometry(unit),
-          session.currentState.units[assignment.targetId]?.position ??
-            unit.position,
+          geometry.attacker,
+          viewState.units[assignment.targetId]?.position ??
+            geometry.attacker.position,
         )
       : undefined;
   const legality = rowContext.legalityByWeaponId.get(weapon.id);
-  const forecast = rowContext.forecasts.get(weapon.id);
+  const forecast = rowContext.projection.forecasts.get(weapon.id);
   // An assigned weapon can always be toggled OFF; blocking applies to
   // assigning toward the focused target (Live Feasibility Gating: block
   // illegal at source, never auto-deselect).
@@ -259,7 +157,14 @@ function buildWeaponPaletteRow(
       focusedTargetId: intent.focusedTargetId,
       blockedReason: legality?.blockedReason,
     }),
-    mode: assignment?.mode ?? weapon.mode ?? 'Direct',
+    assignmentBlockedReason: rowContext.projection.blockedReasons.get(
+      weapon.id,
+    ),
+    mode:
+      assignment?.mode ??
+      (rowContext.projection.indirect.has(weapon.id)
+        ? 'Indirect'
+        : (weapon.mode ?? 'Direct')),
     supportsIndirectMode:
       isIndirectFireCapable(weapon.id) || isIndirectFireCapable(weapon.name),
   };
@@ -275,26 +180,31 @@ function buildWeaponPaletteRow(
 export function buildWeaponPaletteRows(
   intent: IAttackIntentState,
   context: IAttackComposerContext,
+  projection = projectComposerAssignments(intent, context),
 ): readonly IWeaponPaletteRow[] {
   const { unit, session, grid } = context;
   if (!unit || !session) return [];
 
+  const viewState = viewerKnownState(context, session);
+  const geometry = intentWeaponGeometry(
+    context.attackerId ?? unit.id,
+    unit,
+    session.units,
+  );
   const focusedUnit = intent.focusedTargetId
-    ? session.currentState.units[intent.focusedTargetId]
+    ? viewState.units[intent.focusedTargetId]
     : undefined;
   const legalityByWeaponId = new Map(
     focusedUnit && grid
       ? deriveWeaponLegalityForTarget({
           weapons: context.weapons,
-          attacker: attackerGeometry(unit),
+          ...geometry.forTarget(focusedUnit),
           composedTwist: intent.composedTwist,
-          targetPosition: focusedUnit.position,
           grid,
           minimumRangeApplies: true,
         }).map((option) => [option.weaponId, option])
       : [],
   );
-  const forecasts = forecastByWeaponId(intent, context);
   const primaryTargetId = selectPrimaryTargetId(intent);
   const assignmentByWeaponId = new Map(
     intent.assignments.map((assignment) => [assignment.weaponId, assignment]),
@@ -304,12 +214,12 @@ export function buildWeaponPaletteRows(
     buildWeaponPaletteRow(weapon, {
       intent,
       context,
-      unit,
-      session,
+      geometry,
+      viewState,
       primaryTargetId,
       assignmentByWeaponId,
       legalityByWeaponId,
-      forecasts,
+      projection,
     }),
   );
 }
@@ -331,9 +241,10 @@ export interface ILedgerModel {
 export function buildLedgerModel(
   intent: IAttackIntentState,
   context: IAttackComposerContext,
+  projection = projectComposerAssignments(intent, context),
 ): ILedgerModel {
   const hitProbabilityByWeaponId: Record<string, number> = {};
-  forecastByWeaponId(intent, context).forEach((forecast, weaponId) => {
+  projection.forecasts.forEach((forecast, weaponId) => {
     hitProbabilityByWeaponId[weaponId] = forecast.hitProbability;
   });
   const totals = deriveVolleyLedgerTotals({
@@ -406,26 +317,9 @@ export function buildResolverGroupLines(
 export function anyLegalAssignment(
   intent: IAttackIntentState,
   context: IAttackComposerContext,
+  projection = projectComposerAssignments(intent, context),
 ): boolean {
-  const { unit, session, grid } = context;
-  if (!unit || !session || !grid) return false;
-  const weaponsById = new Map(context.weapons.map((w) => [w.id, w]));
-  for (const group of selectVolleyGroups(intent)) {
-    const targetUnit = session.currentState.units[group.targetId];
-    if (!targetUnit) continue;
-    const legality = deriveWeaponLegalityForTarget({
-      weapons: group.weaponIds
-        .map((weaponId) => weaponsById.get(weaponId))
-        .filter((weapon): weapon is IWeaponStatus => weapon !== undefined),
-      attacker: attackerGeometry(unit),
-      composedTwist: intent.composedTwist,
-      targetPosition: targetUnit.position,
-      grid,
-      minimumRangeApplies: true,
-    });
-    if (legality.some((option) => option.available)) return true;
-  }
-  return false;
+  return context.grid !== null && projection.forecasts.size > 0;
 }
 
 /** One Twist Control option (Left / Straight / Right). */

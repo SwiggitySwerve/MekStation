@@ -1,12 +1,21 @@
+import { describe, expect, it, beforeEach } from '@jest/globals';
+import { act, renderHook } from '@testing-library/react';
 /**
  * The facing picker prices the picked facing into the composer ledger
  * (row 2.5.27 F2): `handleFacingSelect` stores the turning MP the facing adds
  * past the path end, so the ledger total and budgets match what Lock In charges.
  */
-import { describe, expect, it, beforeEach } from '@jest/globals';
-import { act, renderHook } from '@testing-library/react';
+import { useMemo } from 'react';
 
-import type { IMovementCapability, IUnitGameState } from '@/types/gameplay';
+import type { InteractiveSession } from '@/engine/GameEngine';
+import type {
+  IEnvironmentalConditions,
+  IGameSession,
+  IHexCoordinate,
+  IHexGrid,
+  IMovementCapability,
+  IUnitGameState,
+} from '@/types/gameplay';
 
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
@@ -14,10 +23,26 @@ import {
   appendWaypointReducer,
   selectLedgerTotalMp,
 } from '@/stores/useGameplayStore.movementIntent';
-import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
-import { createHexGrid } from '@/utils/gameplay/hexGrid';
+import {
+  Facing,
+  GamePhase,
+  GameSide,
+  GameStatus,
+  LockState,
+  MovementType,
+  TerrainType,
+} from '@/types/gameplay';
+import { createHexGrid, placeUnit } from '@/utils/gameplay/hexGrid';
+import {
+  setHex,
+  terrainStringFromFeatures,
+} from '@/utils/gameplay/movement/__tests__/reachable.test-helpers';
+import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
 import { routeLeg } from '@/utils/gameplay/movement/intentRouting';
+import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 
+import { useGameMovementPlanning } from '../GameSessionPage.movement';
+import { deriveHoveredMovementProjection } from '../GameSessionPage.movement.helpers';
 import { useIntentComposerMap } from '../GameSessionPage.movementIntent.hook';
 
 const grid = createHexGrid({ radius: 6 });
@@ -114,4 +139,441 @@ describe('useIntentComposerMap facing picker', () => {
       ).toBe(ledger);
     },
   );
+});
+
+const MOONLESS_CONDITIONS: IEnvironmentalConditions = {
+  light: 'moonless',
+  precipitation: 'none',
+  fog: 'none',
+  blowingSand: false,
+  wind: 'none',
+  gravity: 1,
+  atmosphere: 'standard',
+  temperature: 'normal',
+};
+
+const ROUGH_TERRAIN = terrainStringFromFeatures([
+  { type: TerrainType.Rough, level: 1 },
+]);
+const WATER_DEPTH_1 = terrainStringFromFeatures([
+  { type: TerrainType.Water, level: 1 },
+]);
+
+function buildSessionForHook(options: {
+  readonly unitState: IUnitGameState;
+  readonly environmentalConditions?: IEnvironmentalConditions;
+  readonly optionalRules?: readonly string[];
+}): IGameSession {
+  return {
+    id: 'hook-parity-session',
+    createdAt: '',
+    updatedAt: '',
+    config: {
+      mapRadius: 6,
+      turnLimit: 0,
+      victoryConditions: [],
+      optionalRules: [...(options.optionalRules ?? [])],
+      environmentalConditions: options.environmentalConditions,
+    },
+    units: [
+      {
+        id: options.unitState.id,
+        name: 'Hook Parity Mek',
+        side: GameSide.Player,
+        unitRef: 'hook-parity-ref',
+        pilotRef: 'pilot-a',
+        gunnery: 4,
+        piloting: 5,
+      },
+    ],
+    events: [],
+    currentState: {
+      gameId: 'hook-parity-session',
+      status: GameStatus.Active,
+      turn: 1,
+      phase: GamePhase.Movement,
+      activationIndex: 0,
+      units: {
+        [options.unitState.id]: options.unitState,
+      },
+      turnEvents: [],
+    },
+  };
+}
+
+describe('useIntentComposerMap environment, optionalRules, and memo invalidation', () => {
+  const N1: IHexCoordinate = { q: 0, r: -1 };
+  const N2: IHexCoordinate = { q: 0, r: -2 };
+  const N3: IHexCoordinate = { q: 0, r: -3 };
+  const mekWalk3: IMovementCapability = {
+    walkMP: 3,
+    runMP: 3,
+    jumpMP: 0,
+    movementMode: 'walk',
+    movementHeatProfile: 'mek',
+  };
+
+  beforeEach(() => {
+    useGameplayStore.setState({
+      movementIntent: INITIAL_MOVEMENT_INTENT_STATE,
+      plannedMovement: null,
+    });
+  });
+
+  it('threads environmentalConditions into hover preview and waypoint clicks and invalidates when changed (MoveStep.java:3344-3350)', () => {
+    const { result, rerender } = renderHook(
+      ({ env }: { readonly env: IEnvironmentalConditions | undefined }) =>
+        useIntentComposerMap({
+          active: true,
+          unitId: unit.id,
+          unit,
+          capability: mekWalk3,
+          grid,
+          environmentalConditions: env,
+          optionalRules: [],
+        }),
+      {
+        initialProps: {
+          env: undefined as IEnvironmentalConditions | undefined,
+        },
+      },
+    );
+
+    // Daylight: 1 MP per clear hex (MoveStep.java:3293).
+    expect(result.current.resolveHoverPreview(N1)).toMatchObject({
+      unreachable: false,
+      cumulativeMpCost: 1,
+    });
+    expect(result.current.resolveHoverPreview(N2)).toMatchObject({
+      unreachable: false,
+      cumulativeMpCost: 2,
+    });
+
+    // Switch to Moonless (+2 MP/hex -> N1 costs 3 MP, N2 costs 6 MP > 3).
+    rerender({ env: MOONLESS_CONDITIONS });
+
+    expect(result.current.resolveHoverPreview(N1)).toMatchObject({
+      unreachable: false,
+      cumulativeMpCost: 3,
+    });
+    expect(result.current.resolveHoverPreview(N2)).toMatchObject({
+      unreachable: true,
+    });
+
+    // Unreachable click under Moonless must be rejected; reachable click must record 3 MP matching commit.
+    let blockedClick = true;
+    act(() => {
+      blockedClick = result.current.handleComposerHexClick(N2);
+    });
+    expect(blockedClick).toBe(false);
+    expect(
+      selectLedgerTotalMp(useGameplayStore.getState().movementIntent),
+    ).toBe(0);
+
+    let acceptedClick = false;
+    act(() => {
+      acceptedClick = result.current.handleComposerHexClick(N1);
+    });
+    expect(acceptedClick).toBe(true);
+    expect(
+      selectLedgerTotalMp(useGameplayStore.getState().movementIntent),
+    ).toBe(3);
+
+    const commit = validateCommittedMovement({
+      grid,
+      unit,
+      to: N1,
+      facing: Facing.North,
+      movementType: MovementType.Walk,
+      capability: mekWalk3,
+      path: [unit.position, N1],
+      environmentalConditions: MOONLESS_CONDITIONS,
+    });
+    expect(commit).toMatchObject({ valid: true, mpCost: 3 });
+  });
+
+  it('threads optionalRules (playtest2) into hover preview and waypoint clicks and invalidates when toggled (MoveStep.java:4091-4103, CoreRulesMovement.java:66-79)', () => {
+    const waterGrid = setHex(
+      createHexGrid({ radius: 6 }),
+      N2,
+      WATER_DEPTH_1,
+      0,
+    );
+    const run4Cap: IMovementCapability = {
+      walkMP: 2,
+      runMP: 4,
+      jumpMP: 0,
+      movementMode: 'walk',
+      movementHeatProfile: 'mek',
+    };
+
+    const { result, rerender } = renderHook(
+      ({ optionalRules }: { readonly optionalRules: readonly string[] }) =>
+        useIntentComposerMap({
+          active: true,
+          unitId: unit.id,
+          unit,
+          capability: run4Cap,
+          grid: waterGrid,
+          environmentalConditions: undefined,
+          optionalRules,
+        }),
+      { initialProps: { optionalRules: [] as readonly string[] } },
+    );
+
+    // TW rules block Run into water on step 2 (TWRulesMovement.java:70-83).
+    expect(result.current.resolveHoverPreview(N3)).toMatchObject({
+      unreachable: true,
+    });
+
+    // Playtest2 / Core rules allow Meks to Run through water (CoreRulesMovement.java:75-77).
+    rerender({ optionalRules: ['playtest2'] });
+
+    expect(result.current.resolveHoverPreview(N3)).toMatchObject({
+      unreachable: false,
+      cumulativeMpCost: 4,
+    });
+
+    let clicked = false;
+    act(() => {
+      clicked = result.current.handleComposerHexClick(N3);
+    });
+    expect(clicked).toBe(true);
+    expect(
+      selectLedgerTotalMp(useGameplayStore.getState().movementIntent),
+    ).toBe(4);
+
+    const commit = validateCommittedMovement({
+      grid: waterGrid,
+      unit,
+      to: N3,
+      facing: Facing.North,
+      movementType: MovementType.Run,
+      capability: run4Cap,
+      path: [unit.position, N1, N2, N3],
+      optionalRules: ['playtest2'],
+    });
+    expect(commit).toMatchObject({ valid: true, mpCost: 4 });
+
+    // Toggling playtest2 back off invalidates cached legality immediately.
+    act(() => {
+      useGameplayStore.setState({
+        movementIntent: INITIAL_MOVEMENT_INTENT_STATE,
+      });
+    });
+    rerender({ optionalRules: [] });
+    expect(result.current.resolveHoverPreview(N3)).toMatchObject({
+      unreachable: true,
+    });
+  });
+
+  it('synchronously invalidates the route cache during render when grid changes (matching useGameplayLayoutHover render-time useMemo)', () => {
+    const clearGrid = createHexGrid({ radius: 6 });
+    const roughGrid = setHex(
+      createHexGrid({ radius: 6 }),
+      N1,
+      ROUGH_TERRAIN,
+      0,
+    );
+    const occupiedGrid = placeUnit(createHexGrid({ radius: 6 }), N1, 'enemy-1');
+    const walk2Cap: IMovementCapability = {
+      walkMP: 2,
+      runMP: 2,
+      jumpMP: 0,
+      movementMode: 'walk',
+      movementHeatProfile: 'mek',
+    };
+
+    // Mirrors GameplayLayout.hover.ts:36-41: ownHoveredHex starts null on mount,
+    // user hovers N1 (populating the route cache after mount), then grid updates
+    // and useMemo calls resolveHoverPreview(N1) DURING render before useEffect runs.
+    const { result, rerender } = renderHook(
+      ({
+        activeGrid,
+        hoveredHex,
+      }: {
+        readonly activeGrid: IHexGrid;
+        readonly hoveredHex: IHexCoordinate | null;
+      }) => {
+        const composer = useIntentComposerMap({
+          active: true,
+          unitId: unit.id,
+          unit,
+          capability: walk2Cap,
+          grid: activeGrid,
+          environmentalConditions: undefined,
+          optionalRules: [],
+        });
+        const { resolveHoverPreview } = composer;
+        const renderHover = useMemo(
+          () => resolveHoverPreview(hoveredHex),
+          [resolveHoverPreview, hoveredHex],
+        );
+        return { composer, renderHover };
+      },
+      {
+        initialProps: {
+          activeGrid: clearGrid,
+          hoveredHex: null as IHexCoordinate | null,
+        },
+      },
+    );
+
+    rerender({ activeGrid: clearGrid, hoveredHex: N1 });
+    expect(result.current.renderHover).toMatchObject({
+      unreachable: false,
+      cumulativeMpCost: 1,
+    });
+
+    // Terrain at N1 changes to Rough (+1 MP -> total 2 MP): render-time hover must NOT read stale 1 MP cache.
+    rerender({ activeGrid: roughGrid, hoveredHex: N1 });
+    expect(result.current.renderHover).toMatchObject({
+      unreachable: false,
+      cumulativeMpCost: 2,
+    });
+
+    // Another unit moves onto N1: render-time hover must immediately report unreachable.
+    rerender({ activeGrid: occupiedGrid, hoveredHex: N1 });
+    expect(result.current.renderHover).toMatchObject({
+      unreachable: true,
+    });
+  });
+});
+
+describe('useGameMovementPlanning hover projection, environment, and live capability parity', () => {
+  const N1: IHexCoordinate = { q: 0, r: -1 };
+  const N2: IHexCoordinate = { q: 0, r: -2 };
+
+  beforeEach(() => {
+    useGameplayStore.setState({
+      movementIntent: INITIAL_MOVEMENT_INTENT_STATE,
+      plannedMovement: null,
+    });
+  });
+
+  it('threads environmentalConditions into deriveHoveredMovementProjection and composer hoverMovementInfo', () => {
+    const walk2Cap: IMovementCapability = {
+      walkMP: 2,
+      runMP: 4,
+      jumpMP: 0,
+      movementMode: 'walk',
+      movementHeatProfile: 'mek',
+    };
+    const clearGrid = createHexGrid({ radius: 6 });
+    const session = buildSessionForHook({
+      unitState: { ...unit, lockState: LockState.Planning },
+      environmentalConditions: MOONLESS_CONDITIONS,
+    });
+    const interactiveSession = {
+      getMovementCapability: () => walk2Cap,
+      getGrid: () => clearGrid,
+    } satisfies Pick<InteractiveSession, 'getMovementCapability' | 'getGrid'>;
+
+    // Direct helper: under Moonless (+2 MP/hex), Walk 2 cannot reach N1 (cost 3 MP).
+    const directHover = deriveHoveredMovementProjection({
+      hoveredHex: N1,
+      interactiveSession: interactiveSession as never as InteractiveSession,
+      selectedUnitState: session.currentState.units[unit.id],
+      capability: walk2Cap,
+      movementGrid: clearGrid,
+      canProjectMovement: true,
+      movementType: MovementType.Walk,
+      baseMovementRangeLookup: new Map(),
+      environmentalConditions: MOONLESS_CONDITIONS,
+      optionalRules: [],
+    });
+    expect(directHover?.reachable).toBe(false);
+
+    // Through useGameMovementPlanning:
+    // - N1 (3 MP under Moonless) is reachable by Run (4 MP) -> composer hoverMpCost=3 and hoverMovementInfo reflects Run.
+    // - N2 (6 MP under Moonless) is unreachable -> hoverUnreachable=true and hoverMovementInfo.reachable=false (not daylight reachable!).
+    const { result } = renderHook(() =>
+      useGameMovementPlanning({
+        session,
+        interactiveSession: interactiveSession as never as InteractiveSession,
+        selectedUnitId: unit.id,
+        phase: GamePhase.Movement,
+        handleInteractiveHexClick: () => undefined,
+      }),
+    );
+
+    const n1Hover = result.current.resolveMovementHover(N1);
+    expect(n1Hover.hoverUnreachable).toBe(false);
+    expect(n1Hover.hoverMpCost).toBe(3);
+    expect(n1Hover.hoverMovementInfo?.reachable).toBe(true);
+    expect(n1Hover.hoverMovementInfo?.movementType).toBe(MovementType.Run);
+
+    const n2Hover = result.current.resolveMovementHover(N2);
+    expect(n2Hover.hoverUnreachable).toBe(true);
+    expect(n2Hover.hoverMpCost).toBeUndefined();
+    expect(n2Hover.hoverMovementInfo?.reachable).toBe(false);
+  });
+
+  it('refreshes live runtime capability when session unit state converts on the same interactiveSession instance', () => {
+    const clearGrid = createHexGrid({ radius: 6 });
+    const baseLamCapability: IMovementCapability = {
+      walkMP: 5,
+      runMP: 8,
+      jumpMP: 5,
+      movementMode: 'walk',
+      movementHeatProfile: 'mek',
+      unitHeightProfile: { kind: 'lam', standingHeight: 2 },
+    };
+
+    let currentSession = buildSessionForHook({
+      unitState: {
+        ...unit,
+        lockState: LockState.Planning,
+        conversionMode: 'fighter',
+      },
+    });
+    // Mirrors InteractiveSession.accessors.ts:45-55: same instance resolves against live session state.
+    const interactiveSession = {
+      getMovementCapability: (id: string) => {
+        const liveUnit = currentSession.currentState.units[id];
+        return liveUnit
+          ? (resolveRuntimeMovementCapability(liveUnit, baseLamCapability) ??
+              baseLamCapability)
+          : baseLamCapability;
+      },
+      getGrid: () => clearGrid,
+    } satisfies Pick<InteractiveSession, 'getMovementCapability' | 'getGrid'>;
+
+    const { result, rerender } = renderHook(
+      ({ session }: { readonly session: IGameSession }) =>
+        useGameMovementPlanning({
+          session,
+          interactiveSession: interactiveSession as never as InteractiveSession,
+          selectedUnitId: unit.id,
+          phase: GamePhase.Movement,
+          handleInteractiveHexClick: () => undefined,
+        }),
+      { initialProps: { session: currentSession } },
+    );
+
+    // Grounded LAM fighter: floor(5/2) = 2 MP, jumpMP = 0.
+    expect(result.current.capability).toMatchObject({
+      walkMP: 2,
+      runMP: 2,
+      jumpMP: 0,
+      movementMode: 'wheeled',
+    });
+
+    // Convert back to BattleMech on the same interactiveSession instance.
+    currentSession = buildSessionForHook({
+      unitState: {
+        ...unit,
+        lockState: LockState.Planning,
+        conversionMode: 'mek',
+      },
+    });
+    rerender({ session: currentSession });
+
+    expect(result.current.capability).toMatchObject({
+      walkMP: 5,
+      runMP: 8,
+      jumpMP: 5,
+      movementMode: 'walk',
+    });
+  });
 });

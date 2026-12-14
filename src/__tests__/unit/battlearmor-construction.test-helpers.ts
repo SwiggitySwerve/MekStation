@@ -151,37 +151,32 @@ describe('Trooper mass (BA_WEIGHT_CLASS_LIMITS)', () => {
 // ---------------------------------------------------------------------------
 
 describe('Armor cap (VAL-BA-ARMOR)', () => {
+  // MegaMek 48fcb2f64: BattleArmor.java:1592-1600, TestBattleArmor.java:576-588
   const cases: [BAWeightClass, number][] = [
     [BAWeightClass.PA_L, 2],
-    [BAWeightClass.LIGHT, 5],
-    [BAWeightClass.MEDIUM, 8],
-    [BAWeightClass.HEAVY, 10],
-    [BAWeightClass.ASSAULT, 14],
+    [BAWeightClass.LIGHT, 6],
+    [BAWeightClass.MEDIUM, 10],
+    [BAWeightClass.HEAVY, 14],
+    [BAWeightClass.ASSAULT, 18],
   ];
 
   test.each(cases)('%s max armor points is %i', (wc, cap) => {
     expect(BA_WEIGHT_CLASS_LIMITS[wc].maxArmorPoints).toBe(cap);
   });
 
-  test('validateArmor passes at exactly the cap', () => {
-    const result = validateArmor(
-      BA_WEIGHT_CLASS_LIMITS[BAWeightClass.MEDIUM].maxArmorPoints,
-      BAArmorType.STANDARD,
-      BAWeightClass.MEDIUM,
-    );
+  test.each(cases)('validateArmor passes at %s cap (%i)', (wc, cap) => {
+    const result = validateArmor(cap, BAArmorType.STANDARD, wc);
     expect(result.isValid).toBe(true);
   });
 
-  test('validateArmor fails one point above the cap', () => {
-    const cap = BA_WEIGHT_CLASS_LIMITS[BAWeightClass.PA_L].maxArmorPoints;
-    const result = validateArmor(
-      cap + 1,
-      BAArmorType.STANDARD,
-      BAWeightClass.PA_L,
-    );
-    expect(result.isValid).toBe(false);
-    expect(result.errors[0]).toMatch(/VAL-BA-ARMOR/);
-  });
+  test.each(cases)(
+    'validateArmor fails one point above %s cap (%i)',
+    (wc, cap) => {
+      const result = validateArmor(cap + 1, BAArmorType.STANDARD, wc);
+      expect(result.isValid).toBe(false);
+      expect(result.errors[0]).toMatch(/VAL-BA-ARMOR/);
+    },
+  );
 
   test('Mimetic armor forbidden on Heavy', () => {
     const result = validateArmor(5, BAArmorType.MIMETIC, BAWeightClass.HEAVY);

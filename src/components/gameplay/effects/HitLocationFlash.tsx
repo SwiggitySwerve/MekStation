@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 
 import type { IGameEvent } from '@/types/gameplay';
 
@@ -15,11 +15,13 @@ import {
   toDomToken,
   type EffectLocation,
 } from './damageEffectHelpers';
+import { useEventEffects, type ScheduleEffect } from './useEventEffects';
 
 const FLASH_DURATION_MS = 250;
 const REDUCED_MOTION_FLASH_MS = 80;
 
 interface ActiveFlash {
+  readonly eventId: string;
   readonly id: string;
   readonly location: EffectLocation;
   readonly startDelayMs: number;
@@ -41,47 +43,43 @@ export function HitLocationFlash({
   const durationMs = reducedMotion
     ? REDUCED_MOTION_FLASH_MS
     : FLASH_DURATION_MS;
-  const seenEventIdsRef = useRef<Set<string>>(new Set());
   const [activeFlashes, setActiveFlashes] = useState<readonly ActiveFlash[]>(
     [],
   );
 
-  useEffect(() => {
-    if (!events) return undefined;
-
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    for (const event of events) {
-      if (seenEventIdsRef.current.has(event.id)) continue;
-      seenEventIdsRef.current.add(event.id);
-      if (!isDamageAppliedEvent(event)) continue;
-      if (event.payload.unitId !== unitId) continue;
+  const startFlash = useCallback(
+    (event: IGameEvent, schedule: ScheduleEffect) => {
+      if (!events || !isDamageAppliedEvent(event)) return;
+      if (event.payload.unitId !== unitId) return;
 
       const locations = damageFlashLocations(event.payload);
+      if (locations.length === 0) return;
       const impactDelayMs = damageFlashDelayMs(event, events, reducedMotion);
       locations.forEach((location, index) => {
         const flashId = `${event.id}-${location}-${index}`;
         const startDelayMs = impactDelayMs + index * durationMs;
-        const startTimer = setTimeout(() => {
+        schedule(() => {
           setActiveFlashes((current) => [
             ...current,
-            { id: flashId, location, startDelayMs },
+            { id: flashId, eventId: event.id, location, startDelayMs },
           ]);
 
-          const clearTimer = setTimeout(() => {
+          schedule(() => {
             setActiveFlashes((current) =>
               current.filter((flash) => flash.id !== flashId),
             );
           }, durationMs);
-          timers.push(clearTimer);
         }, startDelayMs);
-        timers.push(startTimer);
       });
-    }
-
-    return () => {
-      timers.forEach((timer) => clearTimeout(timer));
-    };
-  }, [durationMs, events, reducedMotion, unitId]);
+      return () => {
+        setActiveFlashes((current) =>
+          current.filter((flash) => flash.eventId !== event.id),
+        );
+      };
+    },
+    [durationMs, events, reducedMotion, unitId],
+  );
+  useEventEffects(unitId, events, startFlash);
 
   if (activeFlashes.length === 0) return null;
 

@@ -27,6 +27,7 @@ import { createStore } from 'zustand/vanilla';
 
 import type { ICampaignCacheKey } from '@/lib/campaign/persistence/campaignCacheKey';
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
+import type { AssignedDesignResult } from '@/types/campaign/AssignedDesign';
 import type { ICampaign, IMission } from '@/types/campaign/Campaign';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
@@ -34,6 +35,7 @@ import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthor
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { MissionStatus } from '@/types/campaign/enums';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { registerCampaignStoreAccessor } from '../campaignStoreAccessor';
 import {
@@ -542,7 +544,7 @@ function canonicalUnit(): IFullUnit {
     tonnage: 50,
     techBase: 'INNER_SPHERE',
     era: 'SUCCESSION_WARS',
-    unitType: 'BATTLEMECH',
+    unitType: UnitType.BATTLEMECH,
     engine: { type: 'FUSION', rating: 250 },
     armor: {
       type: 'STANDARD',
@@ -600,6 +602,8 @@ describe('a guarded refresh never writes for a stale binding (P2CF2)', () => {
   let getIssued: IDeferred<void>;
   /** When set, a GET answers this record at once instead of being held. */
   let autoAnswer: SerializedCampaign | null;
+  /** The stored roster's assigned-copy reads answer at once (task 1.2.2). */
+  let assignedAnswer: AssignedDesignResult;
 
   function okResponse(record: SerializedCampaign): Response {
     return {
@@ -673,6 +677,7 @@ describe('a guarded refresh never writes for a stale binding (P2CF2)', () => {
     gets = [];
     getIssued = deferred<void>();
     autoAnswer = null;
+    assignedAnswer = { kind: 'unbound' };
     jest
       .spyOn(globalThis, 'fetch')
       .mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
@@ -688,6 +693,12 @@ describe('a guarded refresh never writes for a stale binding (P2CF2)', () => {
             json: async () => recordAt(BASE_VERSION + 9),
           } as Response);
         }
+        if (request.url.includes('/assigned-design?'))
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: async () => assignedAnswer,
+          } as Response);
         if (autoAnswer) return Promise.resolve(okResponse(autoAnswer));
         const answer = deferred<Response>();
         gets.push(answer);
@@ -846,6 +857,30 @@ describe('a guarded refresh never writes for a stale binding (P2CF2)', () => {
     );
     expect(updateCampaign).not.toHaveBeenCalled();
     expect(putRequests()).toHaveLength(0);
+  });
+
+  it('stages limits from the assigned copy, not the catalog, for a stored roster', async () => {
+    assignedAnswer = {
+      kind: 'bound',
+      unitSource: 'canonical',
+      design: canonicalUnit(),
+      digest: 'c'.repeat(64),
+    };
+    const refresh = guardedRefresh(refreshContext());
+    await getIssued.promise;
+    gets[0].resolve(
+      okResponse(recordAt(BASE_VERSION + 1, rosterWithMissingMaxima())),
+    );
+
+    expect(await refresh).toBe(true);
+    expect(mockCanonicalLookups).toHaveLength(0);
+    expect(liveCampaign()?.unitMaxStates?.['unit-1']).toMatchObject({
+      assignedCopy: { unitRef: CANONICAL_REF, digest: 'c'.repeat(64) },
+      maxArmorPerLocation: { left_arm: 12 },
+    });
+    expect(
+      captured.filter(({ url }) => url.includes('/assigned-design?')),
+    ).toHaveLength(1);
   });
 
   it('writes nothing when the binding goes stale while maxima are resolving', async () => {

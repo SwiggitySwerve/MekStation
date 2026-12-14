@@ -1,10 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 
 import type { IGameEvent } from '@/types/gameplay';
 
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 
 import { isUnitDestroyedEvent, toDomToken } from './damageEffectHelpers';
+import { useEventEffects, type ScheduleEffect } from './useEventEffects';
 
 export const DEBRIS_CLOUD_DURATION_MS = 800;
 const REDUCED_MOTION_DEBRIS_MS = 80;
@@ -34,38 +35,31 @@ export function DebrisCloud({
   const durationMs = reducedMotion
     ? REDUCED_MOTION_DEBRIS_MS
     : DEBRIS_CLOUD_DURATION_MS;
-  const seenEventIdsRef = useRef<Set<string>>(new Set());
   const [activeClouds, setActiveClouds] = useState<
     readonly ActiveDebrisCloud[]
   >([]);
 
-  useEffect(() => {
-    if (!events) return undefined;
-
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    for (const event of events) {
-      if (seenEventIdsRef.current.has(event.id)) continue;
-      seenEventIdsRef.current.add(event.id);
-      if (!isUnitDestroyedEvent(event)) continue;
-      if (event.payload.unitId !== unitId) continue;
+  const startCloud = useCallback(
+    (event: IGameEvent, schedule: ScheduleEffect) => {
+      if (!isUnitDestroyedEvent(event)) return;
+      if (event.payload.unitId !== unitId) return;
 
       const cloud: ActiveDebrisCloud = {
         id: event.id,
         cause: event.payload.cause,
       };
       setActiveClouds((current) => [...current, cloud]);
-      const clearTimer = setTimeout(() => {
+      const remove = () => {
         setActiveClouds((current) =>
           current.filter((candidate) => candidate.id !== cloud.id),
         );
-      }, durationMs);
-      timers.push(clearTimer);
-    }
-
-    return () => {
-      timers.forEach((timer) => clearTimeout(timer));
-    };
-  }, [durationMs, events, unitId]);
+      };
+      schedule(remove, durationMs);
+      return remove;
+    },
+    [durationMs, unitId],
+  );
+  useEventEffects(unitId, events, startCloud);
 
   if (activeClouds.length === 0) return null;
 

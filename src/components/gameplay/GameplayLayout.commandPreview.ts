@@ -1,4 +1,5 @@
 import type {
+  IEnvironmentalConditions,
   IGameSession,
   IGameUnit,
   IHexCoordinate,
@@ -13,20 +14,27 @@ import type {
 } from '@/utils/gameplay/physicalAttacks/types';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
-import { GamePhase, MovementType } from '@/types/gameplay';
+import { GamePhase } from '@/types/gameplay';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
+import {
+  combatProjectionStateInputs,
+  combatStateForProjection,
+} from '@/utils/gameplay/combatProjection.state';
 import { selectCombatProjectionWeapons } from '@/utils/gameplay/combatProjection.weaponSelection';
 import { coordToKey } from '@/utils/gameplay/hexMath';
-import { buildPhysicalElevationContext } from '@/utils/gameplay/physicalAttacks/elevation';
-import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks/eligibility';
-import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 
 import type { ICommandPreviewInputs } from './TacticalActionDock';
 
+import { viewerKnownCombatState } from './fogVisibility';
+import { buildPhysicalAttackOptionsByTargetId } from './GameplayLayout.physicalAttacks';
 import { generateHexesInRadius } from './HexMapDisplay/renderHelpers';
 
 export interface IBuildCommandPreviewInputsParams {
   readonly currentState: IGameSession['currentState'];
+  readonly events?: IGameSession['events'];
+  readonly physicalAttackOptionsByTargetId?: ReturnType<
+    typeof buildPhysicalAttackOptionsByTargetId
+  >;
   readonly selectedUnitId: string | null;
   readonly activeTargetId: string | null;
   readonly tokens: readonly IUnitToken[];
@@ -37,6 +45,7 @@ export interface IBuildCommandPreviewInputsParams {
   readonly selectedWeaponIds?: readonly string[];
   readonly hitChance: number | null | undefined;
   readonly optionalRules?: readonly string[];
+  readonly environmentalConditions?: IEnvironmentalConditions;
   readonly physicalAttackTargetId?: string | null;
   readonly physicalAttackType?: PhysicalAttackType | null;
   readonly physicalAttackLimb?: PhysicalAttackLimb | null;
@@ -116,44 +125,18 @@ function buildPhysicalAttackPreviewInputs(
     physicalAttackType,
     physicalAttackLimb,
   } = params;
-  const attackerState = currentState.units[selectedUnitId ?? ''] ?? null;
-  const targetState = currentState.units[physicalAttackTargetId ?? ''] ?? null;
-  const attackerBinding = unitBindings.find(
-    (unit) => unit.id === selectedUnitId,
-  );
-  const targetBinding = unitBindings.find(
-    (unit) => unit.id === physicalAttackTargetId,
-  );
-
-  const physicalOptions = getEligiblePhysicalAttacks(
-    attackerState,
-    targetState,
-    {
-      attackerTonnage: 65,
-      attackerPilotingSkill:
-        attackerState?.piloting ?? attackerBinding?.piloting ?? 5,
-      targetTonnage: 65,
-      attackerUnitType: attackerBinding?.unitType,
-      attackerMovementMode: attackerBinding?.movementMode,
+  const byTarget =
+    params.physicalAttackOptionsByTargetId ??
+    buildPhysicalAttackOptionsByTargetId({
+      currentState,
+      unitBindings,
+      selectedUnitId,
       optionalRules,
-      targetUnitType: targetBinding?.unitType,
-      weaponsFiredFromLeftArm: attackerState?.weaponsFiredThisTurn,
-      weaponsFiredFromRightArm: attackerState?.weaponsFiredThisTurn,
-      attackerRanThisTurn: attackerState?.movementThisTurn === MovementType.Run,
-      attackerJumpedThisTurn:
-        attackerState?.movementThisTurn === MovementType.Jump,
-      elevationContext:
-        attackerState && targetState && grid
-          ? buildPhysicalElevationContext(attackerState, targetState, grid, {
-              targetUnit: targetBinding,
-            })
-          : undefined,
-      terrainContext:
-        attackerState && targetState && grid
-          ? buildPhysicalTerrainContext(attackerState, targetState, grid)
-          : undefined,
-    },
-  );
+      combatGrid: grid,
+      unitWeapons: params.unitWeapons,
+      events: params.events,
+    });
+  const physicalOptions = byTarget[physicalAttackTargetId ?? ''] ?? [];
   const physicalAttackOption =
     physicalOptions.find(
       (option) =>
@@ -186,6 +169,8 @@ function buildWeaponAttackPreviewInputs(
     grid,
     unitWeapons,
     selectedWeaponIds,
+    optionalRules,
+    environmentalConditions,
     hoveredHex,
     tacticalProjectionFrame,
   } = params;
@@ -209,11 +194,6 @@ function buildWeaponAttackPreviewInputs(
   const attacker = tokens.find((token) => token.unitId === selectedUnitId);
   if (!attacker || !grid || !selectedUnitId) return baseInputs;
 
-  const target = activeTargetId
-    ? tokens.find((token) => token.unitId === activeTargetId)
-    : undefined;
-  const targetKey = target ? coordToKey(target.position) : null;
-  const hoveredKey = hoveredHex ? coordToKey(hoveredHex) : null;
   const projections = deriveCombatRangeHexes({
     attacker,
     targetUnitId: activeTargetId,
@@ -221,26 +201,23 @@ function buildWeaponAttackPreviewInputs(
     grid,
     tokens,
     weapons: projectedWeaponStatuses,
-    combatState: currentState,
+    ...combatProjectionStateInputs(currentState, params.events),
+    // View-only: LOS blockers and units come from what the viewer can see,
+    // the same units as the map's projection frame.
+    combatState: combatStateForProjection(
+      viewerKnownCombatState(currentState, tokens),
+    ),
+    optionalRules,
+    environmentalConditions,
   });
-  const targetCombatInfo = activeTargetId
-    ? projections.find(
-        (projection) =>
-          projection.targetUnitIds.includes(activeTargetId) ||
-          projection.validTargetUnitIds.includes(activeTargetId) ||
-          (targetKey !== null && coordToKey(projection.hex) === targetKey),
-      )
-    : undefined;
-  const hoverCombatInfo =
-    !targetCombatInfo && hoveredKey
-      ? projections.find(
-          (projection) => coordToKey(projection.hex) === hoveredKey,
-        )
-      : undefined;
-  const combatInfo = targetCombatInfo ?? hoverCombatInfo;
-  const combatInfoByTargetId = buildCombatProjectionByTargetId(projections);
 
-  return { ...baseInputs, combatInfo, combatInfoByTargetId };
+  return buildWeaponAttackPreviewInputsFromProjections({
+    activeTargetId,
+    tokens,
+    hoveredHex,
+    projections,
+    baseInputs,
+  });
 }
 
 function buildWeaponAttackPreviewInputsFromProjections({

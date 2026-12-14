@@ -102,6 +102,7 @@ test.each([
     expect(input.equipmentCatalog?.length === 0).toBe(!ready);
     expect(options).toEqual({
       campaignYear: undefined,
+      validationYear: undefined,
       rulesLevelFilter: undefined,
       skipRules: undefined,
       maxErrors: undefined,
@@ -120,12 +121,21 @@ test.each([
       });
     if (name.endsWith('LAM'))
       expect(input.allocatedWeight).toBe(name === 'bimodal LAM' ? 26.5 : 23.5);
-    if (name === 'future armor')
+    if (name === 'future armor') {
+      // The control carries 120 points on a zero-ton armor budget. The
+      // independent capacity failure must survive the introduction check.
       expect(result.current).toMatchObject({
         status: 'error',
         isValid: false,
-        errorCount: 1,
+        errorCount: 2,
       });
+      expect(
+        result.current.result?.results
+          .filter((rule) => rule.errors.length > 0)
+          .map((rule) => rule.ruleId)
+          .sort(),
+      ).toEqual(['VAL-BM-011', 'VAL-BM-013']);
+    }
     const { result: validation, ...ui } = result.current;
     receipts.push({
       name,
@@ -145,12 +155,38 @@ test.each([
   },
 );
 
+test('revalidates when only the construction year changes and preserves campaign availability', () => {
+  jest.useFakeTimers();
+  try {
+    const { wrapper } = setup({ originalBuildYear: 3052 });
+    const { rerender } = renderHook(
+      (validationYear: number) =>
+        useUnitValidation({
+          campaignYear: 3060,
+          validationYear,
+          debounceMs: 50,
+        }),
+      { wrapper, initialProps: 3050 },
+    );
+    rerender(-1);
+    act(() => jest.advanceTimersByTime(50));
+    expect(validateUnit).toHaveBeenCalledTimes(2);
+    expect(validateUnit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ originalBuildYear: 3052 }),
+      expect.objectContaining({ campaignYear: 3060, validationYear: -1 }),
+    );
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 test('forwards options and debounces edits while retaining the previous result', () => {
   jest.useFakeTimers();
   try {
     const { store, wrapper } = setup();
     const options: UseUnitValidationOptions = {
       campaignYear: 3060,
+      validationYear: 3025,
       rulesLevelFilter: RulesLevel.ADVANCED,
       skipRules: ['VAL-UNIV-014'],
       maxErrors: 2,

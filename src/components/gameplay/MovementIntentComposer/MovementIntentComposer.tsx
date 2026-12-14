@@ -32,6 +32,8 @@ import { useGameplaySelector } from '@/stores/useGameplayStore';
 import {
   selectBudgetOptions,
   selectLedgerTotalMp,
+  selectLedgerTotalMpForMode,
+  type IBudgetProjectionContext,
 } from '@/stores/useGameplayStore.movementIntent';
 import { MovementType } from '@/types/gameplay';
 
@@ -45,6 +47,16 @@ import { buildPosturePaletteEntries } from './posturePaletteSource';
 export interface MovementIntentComposerProps {
   readonly context: IMovementComposerContext;
 }
+
+const IMPLICIT_HULL_DOWN_EXIT_ROW = {
+  id: 'implicit-hull-down-exit',
+  label: 'Exit Hull Down',
+} as const;
+
+const IMPLICIT_STAND_UP_ROW = {
+  id: 'implicit-stand-up',
+  label: 'Stand Up',
+} as const;
 
 /** Posture hotkeys — must not collide with facing (D = Rotate Right) etc. */
 const POSTURE_HOTKEYS: Readonly<Record<string, PostureActionType>> = {
@@ -72,24 +84,58 @@ export function MovementIntentComposer({
 
   const [pendingMode, setPendingMode] = useState<MovementType | null>(null);
 
-  const { active, capability, unit, movementHeatProfile } = context;
+  const {
+    active,
+    capability,
+    unit,
+    movementHeatProfile,
+    environmentalConditions,
+    session,
+    hasJustStood,
+  } = context;
 
-  const budgetContext = useMemo(() => {
+  const budgetContext = useMemo<IBudgetProjectionContext | null>(() => {
     if (!capability || !unit) return null;
     return {
       capability,
       currentHeat: unit.heat,
       movementHeatProfile,
+      environmentalConditions,
+      unit,
+      unitId: unit.id,
+      session,
+      hasJustStood,
     };
-  }, [capability, unit, movementHeatProfile]);
-
-  const ledgerTotalMp = selectLedgerTotalMp(movementIntent);
+  }, [
+    capability,
+    unit,
+    movementHeatProfile,
+    environmentalConditions,
+    session,
+    hasJustStood,
+  ]);
 
   const budgetOptions = useMemo(
     () =>
       budgetContext ? selectBudgetOptions(movementIntent, budgetContext) : [],
     [movementIntent, budgetContext],
   );
+
+  // Retained standing MP paid earlier in this Movement phase (sourced from the
+  // single `selectBudgetOptions` owner so CostLedger total, rows, and chips
+  // never drift or double-charge).
+  const walkBudget = budgetOptions.find(
+    (budget) => budget.mode === MovementType.Walk,
+  );
+  const retainedStandingCost = walkBudget
+    ? Math.max(
+        0,
+        walkBudget.ledgerMp -
+          selectLedgerTotalMpForMode(movementIntent, MovementType.Walk),
+      )
+    : 0;
+  const ledgerTotalMp =
+    selectLedgerTotalMp(movementIntent) + retainedStandingCost;
 
   const affordableBudgets = useMemo(
     () => budgetOptions.filter((budget) => budget.affordable),
@@ -117,9 +163,21 @@ export function MovementIntentComposer({
     [capability, context.commandContext, bestRemainingMp],
   );
 
+  const implicitStandingRow =
+    unit?.hullDown && !unit.prone
+      ? IMPLICIT_HULL_DOWN_EXIT_ROW
+      : unit?.prone
+        ? IMPLICIT_STAND_UP_ROW
+        : undefined;
+
   const ledgerRows = useMemo(
-    () => buildCostLedgerRows(movementIntent),
-    [movementIntent],
+    () =>
+      buildCostLedgerRows(
+        movementIntent,
+        retainedStandingCost,
+        implicitStandingRow,
+      ),
+    [movementIntent, retainedStandingCost, implicitStandingRow],
   );
 
   // World-change recompose state: the composed total exceeds every budget. The
@@ -132,16 +190,21 @@ export function MovementIntentComposer({
   // @spec openspec/specs/movement-system/spec.md (Stationary unit generates no movement heat)
   const stationaryLockIn = movementIntent.items.length === 0;
 
+  // Synchronous validity projection: even before the cleanup effect runs after
+  // a world change, a no-longer-affordable pending mode cannot enable Lock-In.
+  const effectivePendingMode =
+    pendingMode !== null &&
+    affordableBudgets.some((budget) => budget.mode === pendingMode)
+      ? pendingMode
+      : null;
+
   // Keep the pending mode valid: if a world change makes it unaffordable, clear
   // it so Lock-In cannot fire against a stale choice (never re-pick for them).
   useEffect(() => {
-    if (
-      pendingMode !== null &&
-      !affordableBudgets.some((budget) => budget.mode === pendingMode)
-    ) {
+    if (pendingMode !== null && effectivePendingMode === null) {
       setPendingMode(null);
     }
-  }, [pendingMode, affordableBudgets]);
+  }, [pendingMode, effectivePendingMode]);
 
   const handleAddPosture = useCallback(
     (action: PostureActionType, mpCost: number) => {
@@ -153,6 +216,12 @@ export function MovementIntentComposer({
   const handleLockIn = useCallback(
     (mode: MovementType) => {
       if (overEveryBudget) return;
+      if (
+        !stationaryLockIn &&
+        !affordableBudgets.some((budget) => budget.mode === mode)
+      ) {
+        return;
+      }
       const committedMode = stationaryLockIn ? MovementType.Stationary : mode;
       lockIn(committedMode);
       commitComposedMovement(movementIntent, committedMode);
@@ -161,6 +230,7 @@ export function MovementIntentComposer({
     [
       overEveryBudget,
       stationaryLockIn,
+      affordableBudgets,
       lockIn,
       commitComposedMovement,
       movementIntent,
@@ -232,7 +302,7 @@ export function MovementIntentComposer({
       <div className="min-w-56 flex-1">
         <BudgetResolver
           affordableBudgets={affordableBudgets}
-          pendingMode={pendingMode}
+          pendingMode={effectivePendingMode}
           lockBlocked={overEveryBudget}
           stationaryLockIn={stationaryLockIn}
           // The enablement hint lives NEXT TO Lock In (re-audit VD-03/UXF-03:
@@ -242,7 +312,7 @@ export function MovementIntentComposer({
               ? 'Over budget — remove items.'
               : stationaryLockIn
                 ? 'Lock In to stay stationary (no movement heat), or pick a path or posture.'
-                : pendingMode === null
+                : effectivePendingMode === null
                   ? 'Choose a budget, then lock in.'
                   : null
           }

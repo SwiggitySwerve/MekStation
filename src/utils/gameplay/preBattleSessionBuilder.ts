@@ -16,25 +16,17 @@ import {
   type IGameSession,
   type IGameUnit,
   type IRepresentedMinefieldState,
+  type RangeBracket,
 } from '@/types/gameplay';
-import { parseUnitReference, type UnitFamily } from '@/types/unit/UnitIndex';
+import { assertSkirmishUnitReference } from '@/types/unit/CombatUnitFamily';
 import { createGameSession } from '@/utils/gameplay/gameSession';
+import { projectSkirmishPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
 
-export const SKIRMISH_UNIT_FAMILIES = [
-  'battlemechs',
-  'vehicles',
-  'aerospace',
-] as const;
-export function isSkirmishFamily(family: UnitFamily = 'battlemechs'): boolean {
-  return SKIRMISH_UNIT_FAMILIES.some((supported) => supported === family);
-}
-export function assertSkirmishUnitReference(reference: string): void {
-  const { family } = parseUnitReference(reference);
-  if (!isSkirmishFamily(family))
-    throw new Error(
-      'This unit family is not supported in combat. Pick a BattleMech, vehicle or aerospace unit; capital ships are read-only.',
-    );
-}
+export {
+  assertSkirmishUnitReference,
+  isSkirmishFamily,
+  SKIRMISH_UNIT_FAMILIES,
+} from '@/types/unit/CombatUnitFamily';
 
 // =============================================================================
 // Public Types
@@ -78,6 +70,13 @@ export interface ISkirmishPilotSelection {
    * "toughness" do not imply this value.
    */
   readonly rpgToughness?: number;
+  /** Trusted assigned pilot SPA ids projected for combat state. */
+  readonly abilities?: readonly string[];
+  readonly designatedWeaponType?: string;
+  readonly designatedWeaponCategory?: string;
+  readonly designatedTargetId?: string;
+  readonly designatedRangeBracket?: RangeBracket;
+  readonly designatedEnvironment?: string;
 }
 
 /** Per-side roster collected by the UI. */
@@ -193,6 +192,7 @@ function toGameUnit(
     gunnery: pilot?.gunnery ?? 4,
     piloting: pilot?.piloting ?? 5,
     ...(pilotToughness !== undefined ? { pilotToughness } : {}),
+    ...projectSkirmishPilotAbilities(pilot),
   };
 }
 
