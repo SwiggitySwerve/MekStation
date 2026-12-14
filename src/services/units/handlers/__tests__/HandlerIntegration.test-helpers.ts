@@ -7,15 +7,16 @@
  * @see openspec/changes/add-multi-unit-type-support/tasks.md
  */
 
+import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import { UnitTypeRegistry, getUnitTypeRegistry } from '../../UnitTypeRegistry';
-import {
-  initializeUnitTypeHandlers,
-  resetHandlerInitialization,
-  getSupportedUnitTypes,
-} from '../initializeHandlers';
+import aerospaceCapitalFixture from './fixtures/aerospace-capital-validity.json';
+import nativeProtoMekFixture from './fixtures/native-protomek.json';
+import personnelValidityFixture from './fixtures/personnel-validity.json';
+import sourceLoadLegalityFixture from './fixtures/source-load-legality.json';
+import supportValidityFixture from './fixtures/support-handler-validity.pinned-sources.json';
+import vehicleLocationsFixture from './fixtures/vehicle-handler-locations.pinned-sources.json';
 
 // ============================================================================
 // Test Setup
@@ -134,19 +135,22 @@ export function createSmallCraftDocument(): IBlkDocument {
 }
 
 export function createBattleArmorDocument(): IBlkDocument {
+  // Pinned MegaMek 48fcb2f64a1b BLKBattleArmorFile.java:81-131:
+  // Trooper Count (1-6), numeric weightclass (0-4), chassis, motion_type,
+  // cruiseMP, optional jumpingMP, and single-element armor array.
   return createBaseDocument('BattleArmor', UnitType.BATTLE_ARMOR, {
     name: 'Elemental',
     model: '[Point]',
-    tonnage: 1,
+    tonnage: 5,
     type: 'Clan Level 2',
-    rawTags: {
-      squadsize: '5',
-      chassis: 'biped',
-      weightclass: 'Medium',
-      groundmp: '1',
-      jumpmp: '3',
-      armorvalue: '5',
-    },
+    chassis: 'biped',
+    motionType: 'Jump',
+    trooperCount: 5,
+    weightClass: 3, // Heavy
+    cruiseMP: 1,
+    jumpingMP: 3,
+    armor: [10],
+    rawTags: {},
   });
 }
 
@@ -280,8 +284,307 @@ export const DOCUMENT_FACTORIES_BY_UNIT_TYPE: Partial<
  * Create a document for any unit type
  */
 export function createDocumentForUnitType(unitType: UnitType): IBlkDocument {
-  const createDocument =
-    DOCUMENT_FACTORIES_BY_UNIT_TYPE[unitType] ?? createVehicleDocument;
+  const createDocument = DOCUMENT_FACTORIES_BY_UNIT_TYPE[unitType];
+  if (!createDocument) {
+    throw new Error(`Missing synthetic document factory for ${unitType}`);
+  }
 
   return createDocument();
+}
+
+// ============================================================================
+// Pinned Native BLK Fixtures (Complete vs Unavailable)
+// ============================================================================
+
+interface PinnedBlkRow {
+  readonly path: string;
+  readonly content: string;
+}
+
+export interface NativeWeightFixtureCase {
+  readonly label: string;
+  readonly completeBlk: string;
+  readonly unavailableBlk: string;
+  readonly unavailablePattern: RegExp;
+}
+
+// Pinned mm-data@50f7efef0c9f775b0258f8283525ed4f906e1985 tag set of
+// data/mekfiles/convfighter/3039u/Boeing Jump Bomber.blk (fluff prose omitted).
+const BOEING_JUMP_BOMBER_BLK = `<UnitType>
+ConvFighter
+</UnitType>
+<Name>
+Boeing Jump Bomber
+</Name>
+<Model>
+</Model>
+<year>
+3037
+</year>
+<type>
+IS Level 1
+</type>
+<motion_type>
+Aerodyne
+</motion_type>
+<SafeThrust>
+9
+</SafeThrust>
+<cockpit_type>
+0
+</cockpit_type>
+<vstol>
+1
+</vstol>
+<heatsinks>
+10
+</heatsinks>
+<sink_type>
+0
+</sink_type>
+<fuel>
+320
+</fuel>
+<engine_type>
+1
+</engine_type>
+<armor_type>
+0
+</armor_type>
+<armor_tech_rating>
+0
+</armor_tech_rating>
+<armor_tech_level>
+1
+</armor_tech_level>
+<armor>
+7
+3
+3
+3
+</armor>
+<Nose Equipment>
+</Nose Equipment>
+<tonnage>
+20.0
+</tonnage>
+`;
+
+const blkParser = new BlkParserService();
+
+function findPinnedBlk(
+  rows: readonly PinnedBlkRow[],
+  pathFragment: string,
+): string {
+  const match = rows.find((row) => row.path.includes(pathFragment));
+  if (!match) {
+    throw new Error(`Missing pinned BLK fixture row: ${pathFragment}`);
+  }
+  return match.content;
+}
+
+function replaceOnce(
+  source: string,
+  search: string,
+  replacement: string,
+): string {
+  if (!source.includes(search)) {
+    throw new Error(`Expected BLK fragment not found: ${search}`);
+  }
+  return source.replace(search, replacement);
+}
+
+export const UNRESOLVED_COMBAT_VEHICLE_WEIGHT =
+  /Combat vehicle handler weight is incomplete: resolved equipment masses unavailable \(Mount mount-\d+: unresolved or invalid equipment mass/;
+
+export const NATIVE_WEIGHT_CASES_BY_UNIT_TYPE: Partial<
+  Record<UnitType, NativeWeightFixtureCase>
+> = (() => {
+  const tankBlk = findPinnedBlk(
+    vehicleLocationsFixture.rows,
+    'Ranger Armored Fighting Vehicle VV22.blk',
+  );
+  const vtolBlk = findPinnedBlk(
+    vehicleLocationsFixture.rows,
+    'Donar Assault Helicopter (Close Support).blk',
+  );
+  const supportBlk = findPinnedBlk(supportValidityFixture.rows, 'Hoverpod.blk');
+  const aerospaceBlk = findPinnedBlk(
+    aerospaceCapitalFixture.rows,
+    'Tomahawk THK-63-EC.blk',
+  );
+  const smallCraftBlk = findPinnedBlk(
+    sourceLoadLegalityFixture.rows,
+    'Escape Pod.blk',
+  );
+  const battleArmorBlk = findPinnedBlk(
+    personnelValidityFixture.rows,
+    'Achileus BA (Sqd 4) [David].blk',
+  );
+  const infantryBlk = findPinnedBlk(
+    personnelValidityFixture.rows,
+    'Clan Anti-Infantry Clan Jade Falcon Police.blk',
+  );
+  const protoMechBlk = findPinnedBlk(nativeProtoMekFixture, 'Svartalfa 3.blk');
+  const dropShipBlk = findPinnedBlk(
+    aerospaceCapitalFixture.rows,
+    'M3 Drone CASPAR.blk',
+  );
+  const warShipBlk = findPinnedBlk(
+    aerospaceCapitalFixture.rows,
+    'Narukami Destroyer (Block I).blk',
+  );
+  const jumpShipBlk = findPinnedBlk(
+    aerospaceCapitalFixture.rows,
+    'Quetzalcoatl-Scout JumpShip.blk',
+  );
+  const spaceStationBlk = findPinnedBlk(
+    aerospaceCapitalFixture.rows,
+    'Factory Small (2300).blk',
+  );
+
+  return {
+    [UnitType.VEHICLE]: {
+      label: 'Ranger Armored Fighting Vehicle VV22.blk',
+      completeBlk: tankBlk,
+      unavailableBlk: replaceOnce(
+        tankBlk,
+        'ISERSmallLaser',
+        'UnresolvedVehicleMount',
+      ),
+      unavailablePattern: UNRESOLVED_COMBAT_VEHICLE_WEIGHT,
+    },
+    [UnitType.VTOL]: {
+      label: 'Donar Assault Helicopter (Close Support).blk',
+      completeBlk: vtolBlk,
+      unavailableBlk: replaceOnce(
+        vtolBlk,
+        'CLHeavyMediumLaser',
+        'UnresolvedVTOLMount',
+      ),
+      unavailablePattern: UNRESOLVED_COMBAT_VEHICLE_WEIGHT,
+    },
+    [UnitType.SUPPORT_VEHICLE]: {
+      label: 'Hoverpod.blk',
+      completeBlk: supportBlk,
+      unavailableBlk: replaceOnce(
+        supportBlk,
+        '</Body Equipment>',
+        'UnresolvedSupportMount\n</Body Equipment>',
+      ),
+      unavailablePattern:
+        /Construction weight unavailable:.*UnresolvedSupportMount/,
+    },
+    [UnitType.AEROSPACE]: {
+      label: 'Tomahawk THK-63-EC.blk',
+      completeBlk: aerospaceBlk,
+      unavailableBlk: replaceOnce(
+        aerospaceBlk,
+        '<Nose Equipment>',
+        '<Nose Equipment>\nUnresolvedAeroMount',
+      ),
+      unavailablePattern:
+        /Construction weight unavailable:.*UnresolvedAeroMount/,
+    },
+    [UnitType.CONVENTIONAL_FIGHTER]: {
+      label: 'Boeing Jump Bomber.blk',
+      completeBlk: BOEING_JUMP_BOMBER_BLK,
+      unavailableBlk: replaceOnce(
+        BOEING_JUMP_BOMBER_BLK,
+        '<Nose Equipment>',
+        '<Nose Equipment>\nUnresolvedConvMount',
+      ),
+      unavailablePattern:
+        /Construction weight unavailable:.*UnresolvedConvMount/,
+    },
+    [UnitType.SMALL_CRAFT]: {
+      label: 'Escape Pod.blk',
+      completeBlk: smallCraftBlk,
+      unavailableBlk: `${smallCraftBlk}\n<Nose Equipment>\nUnresolvedSmallCraftMount\n</Nose Equipment>\n`,
+      unavailablePattern:
+        /Construction weight unavailable:.*UnresolvedSmallCraftMount/,
+    },
+    [UnitType.BATTLE_ARMOR]: {
+      label: 'Achileus BA (Sqd 4) [David].blk',
+      completeBlk: battleArmorBlk,
+      unavailableBlk: replaceOnce(
+        battleArmorBlk,
+        '<Squad Equipment>',
+        '<Squad Equipment>\nUnresolvedBAMount:Body',
+      ),
+      unavailablePattern: /Construction weight unavailable:.*UnresolvedBAMount/,
+    },
+    [UnitType.INFANTRY]: {
+      label: 'Clan Anti-Infantry Clan Jade Falcon Police.blk',
+      completeBlk: infantryBlk,
+      unavailableBlk: `${infantryBlk}\n<Field Guns Equipment>\nUnresolvedFieldGun\n</Field Guns Equipment>\n`,
+      unavailablePattern:
+        /Construction weight unavailable:.*UnresolvedFieldGun/,
+    },
+    [UnitType.PROTOMECH]: {
+      label: 'Svartalfa 3.blk',
+      completeBlk: protoMechBlk,
+      unavailableBlk: replaceOnce(
+        protoMechBlk,
+        'CLMediumChemicalLaser',
+        'UnresolvedProtoMount',
+      ),
+      unavailablePattern:
+        /Construction weight unavailable:.*UnresolvedProtoMount/,
+    },
+    [UnitType.DROPSHIP]: {
+      label: 'M3 Drone CASPAR.blk',
+      completeBlk: dropShipBlk,
+      unavailableBlk: replaceOnce(
+        dropShipBlk,
+        '<Nose Equipment>',
+        '<Nose Equipment>\nUnresolvedDropShipMount',
+      ),
+      unavailablePattern:
+        /Construction weight unavailable:.*UnresolvedDropShipMount/,
+    },
+    [UnitType.WARSHIP]: {
+      label: 'Narukami Destroyer (Block I).blk',
+      completeBlk: warShipBlk,
+      unavailableBlk: replaceOnce(
+        warShipBlk,
+        '<Nose Equipment>',
+        '<Nose Equipment>\nUnresolvedWarShipMount',
+      ),
+      unavailablePattern:
+        /Construction weight unavailable:.*UnresolvedWarShipMount/,
+    },
+    [UnitType.JUMPSHIP]: {
+      label: 'Quetzalcoatl-Scout JumpShip.blk',
+      completeBlk: jumpShipBlk,
+      unavailableBlk: replaceOnce(
+        jumpShipBlk,
+        '<Nose Equipment>',
+        '<Nose Equipment>\nUnresolvedJumpShipMount',
+      ),
+      unavailablePattern:
+        /Construction weight unavailable:.*UnresolvedJumpShipMount/,
+    },
+    [UnitType.SPACE_STATION]: {
+      label: 'Factory Small (2300).blk',
+      completeBlk: spaceStationBlk,
+      unavailableBlk: replaceOnce(
+        spaceStationBlk,
+        '<Nose Equipment>',
+        '<Nose Equipment>\nUnresolvedStationMount',
+      ),
+      unavailablePattern:
+        /Construction weight unavailable:.*UnresolvedStationMount/,
+    },
+  };
+})();
+
+export function parseNativeBlkDocument(blkContent: string): IBlkDocument {
+  const parsed = blkParser.parse(blkContent);
+  if (!parsed.success) {
+    throw new Error(
+      `Failed to parse native BLK fixture: ${parsed.error.errors.join('; ')}`,
+    );
+  }
+  return parsed.data.document;
 }

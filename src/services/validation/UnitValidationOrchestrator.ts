@@ -113,13 +113,17 @@ export class UnitValidationOrchestrator implements IUnitValidationOrchestrator {
   validateRule = (
     unit: IValidatableUnit,
     ruleId: string,
+    options?: IUnitValidationOptions,
   ): IUnitValidationRuleResult | null => {
     const rule = this.registry.getRule(ruleId);
     if (!rule) {
       return null;
     }
 
-    const context = this.buildContext(unit, DEFAULT_OPTIONS);
+    const context = this.buildContext(
+      unit,
+      options ? { ...DEFAULT_OPTIONS, ...options } : DEFAULT_OPTIONS,
+    );
 
     if (!rule.canValidate(context)) {
       return null;
@@ -151,6 +155,7 @@ export class UnitValidationOrchestrator implements IUnitValidationOrchestrator {
       unitCategory,
       techBase: unit.techBase,
       campaignYear: options.campaignYear,
+      validationYear: options.validationYear,
       rulesLevelFilter: options.rulesLevelFilter,
       options,
       cache: new Map(),

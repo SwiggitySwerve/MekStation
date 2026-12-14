@@ -5,7 +5,6 @@ import type { IArmorAllocation } from '@/types/construction/ArmorAllocation';
 import type {
   IComponentTechBases,
   TechBaseComponent,
-  TechBaseMode,
 } from '@/types/construction/TechBaseConfiguration';
 import type {
   ICriticalSlotPart,
@@ -19,10 +18,12 @@ import {
   resolveUnitChassisTechBase,
   serializeComponentTechBases,
   serializeTechBaseMode,
+  TechBaseMode,
 } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { calculateRatedWalkMP } from '@/utils/construction/engineCalculations';
+import { mountedCriticalName } from '@/utils/construction/equipmentBVCatalogData';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 
 import type { UnitData } from '../../../scripts/validate-bv-types';
@@ -86,6 +87,7 @@ export interface IEditableMechProjectionInput {
   readonly gyroType: IEditableMech['gyroType'];
   readonly cockpitType: IEditableMech['cockpitType'];
   readonly armorType: IEditableMech['armorType'];
+  readonly armorTonnage?: number;
   readonly armorAllocation: IArmorAllocation;
   readonly heatSinkType: IEditableMech['heatSinkType'];
   readonly heatSinkCount: number;
@@ -129,6 +131,7 @@ const PROJECTION_INPUT_FIELDS = {
   gyroType: true,
   cockpitType: true,
   armorType: true,
+  armorTonnage: true,
   armorAllocation: true,
   heatSinkType: true,
   heatSinkCount: true,
@@ -198,6 +201,9 @@ export function projectEditableMech(
     gyroType: state.gyroType,
     cockpitType: state.cockpitType,
     armorType: state.armorType,
+    ...(state.armorTonnage === undefined
+      ? {}
+      : { armorTonnage: state.armorTonnage }),
     armorAllocation: buildEditableArmorAllocation(state.armorAllocation),
     heatSinkType: state.heatSinkType,
     heatSinkCount: state.heatSinkCount,
@@ -419,11 +425,16 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
       }
       // Recovered ammo/sinks already exist in the critical grid. Some ammo IDs
       // are also weapon IDs, so adding them here would invent extra weapons.
+      // Keep the source id for reporting. The loader already matched the
+      // actual technology and facing to the cells of this particular copy.
       if (raw)
         equipment.push({
           id: raw.id,
+          ...(mech.techBaseMode === TechBaseMode.MIXED &&
+            live.slots?.length && { mountedId: live.equipmentId }),
           location: raw.location,
           category: live.category,
+          ...(live.isRearMounted === true && { isRearMounted: true }),
         });
     } else {
       // Split and spread mounts fill cells outside their primary location.
@@ -444,7 +455,11 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
     if (!loc) continue;
     const slots = (criticalSlots[loc] ??= []);
     const name =
-      (item.name ?? item.equipmentId) + (item.isRearMounted ? ' (R)' : '');
+      mountedCriticalName(
+        item.name ?? item.equipmentId,
+        item.equipmentId,
+        mech.techBaseMode === TechBaseMode.MIXED,
+      ) + (item.isRearMounted ? ' (R)' : '');
     for (
       let i = 0;
       i < Math.max(1, item.slots?.length ?? item.criticalSlots ?? 1);
@@ -503,6 +518,9 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
   if (engine === EngineType.XL_CLAN) engine = 'CLAN_XL';
   return {
     id: source?.id ?? mech.id,
+    ...(source?.riscHeatSinkOverrideKit === true && {
+      riscHeatSinkOverrideKit: true,
+    }),
     ...(source?.sourceDefinition && {
       sourceDefinition: source.sourceDefinition,
     }),

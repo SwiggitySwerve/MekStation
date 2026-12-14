@@ -37,9 +37,9 @@ describe('combat handler total availability', () => {
     );
     const empty = handler.parse({ ...doc('Tank'), equipmentByLocation: {} });
     if (!empty.success) throw new Error(JSON.stringify(empty.error));
-    expect(() => handler.calculateWeight(empty.data.unit)).toThrow(
-      /weight.*incomplete/i,
-    );
+    // A known empty list is different from a list with an unresolved mount.
+    // Fusion 80 (4 t), structure (2 t), controls (1 t) and 15 points (1 t).
+    expect(handler.calculateWeight(empty.data.unit)).toBe(8);
     expect(() =>
       handler.calculateWeight({
         ...loaded.data.unit,

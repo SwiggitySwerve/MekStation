@@ -330,12 +330,15 @@ it.each(fixtures)(
   },
 );
 
-it('keeps the number-only API unavailable even for a complete parsed source', () => {
-  const unit = load(documentFor(fixtures[0].content));
-  expect(() => handler.calculateWeight(unit)).toThrow(
-    /weight.*incomplete.*resolved equipment/i,
-  );
-});
+it.each(fixtures)(
+  '$path reweighs the installed source through the public API',
+  (row) => {
+    const unit = load(documentFor(row.content));
+    expect(handler.calculateWeight({ ...unit, totalWeight: 0 })).toBe(
+      row.expected.total,
+    );
+  },
+);
 
 it('does not publish a computed total when mounted mass is incomplete', () => {
   const source = documentFor(fixtures[0].content);
@@ -345,6 +348,9 @@ it('does not publish a computed total when mounted mass is incomplete', () => {
   };
   const unit = load(document);
   expect(computeNativeVTOLWeight(document, unit)).toBeUndefined();
+  expect(() => handler.calculateWeight(unit)).toThrow(
+    /resolved equipment masses unavailable/,
+  );
   expect(unit.totalWeight).toBe(document.tonnage);
   expect(unit.remainingTonnage).toBe(0);
 });

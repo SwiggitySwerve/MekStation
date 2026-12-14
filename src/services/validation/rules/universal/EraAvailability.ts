@@ -12,6 +12,7 @@ import {
   UnitValidationSeverity,
   IUnitValidationError,
 } from '@/types/validation/UnitValidationInterfaces';
+import { isExplicitValidationYear } from '@/utils/construction/validationYear';
 
 import {
   createRuleResult,
@@ -33,15 +34,16 @@ export const EraAvailability: IUnitValidationRuleDefinition = {
   priority: 11,
 
   canValidate(context: IUnitValidationContext): boolean {
-    // Only validate if campaign year is specified
-    return context.campaignYear !== undefined;
+    // Only validate genuine positive campaign years; non-positive sentinels
+    // (e.g. -1 / 0) and explicit component validationYear never reject a unit's own era.
+    return isExplicitValidationYear(context.campaignYear);
   },
 
   validate(context: IUnitValidationContext): IUnitValidationRuleResult {
     const { unit, campaignYear } = context;
     const errors: IUnitValidationError[] = [];
 
-    if (campaignYear === undefined) {
+    if (!isExplicitValidationYear(campaignYear)) {
       return createEmptyRuleResult(this);
     }
 

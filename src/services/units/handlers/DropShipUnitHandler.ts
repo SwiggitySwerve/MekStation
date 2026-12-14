@@ -24,6 +24,7 @@ import {
   AbstractUnitTypeHandler,
   createFailureResult,
 } from './AbstractUnitTypeHandler';
+import { calculateLargeAerospaceHandlerBV } from './capitalShipBVAdapter';
 import {
   DROPSHIP_ARC_ALIASES,
   EXTENDED_CAPITAL_WEAPON_TERMS,
@@ -243,26 +244,10 @@ export class DropShipUnitHandler extends AbstractUnitTypeHandler<IDropShip> {
   }
 
   /**
-   * Calculate DropShip BV
+   * Calculate DropShip BV through the shared verified large-aerospace calculator.
    */
   protected calculateTypeSpecificBV(unit: IDropShip): number {
-    let bv = 0;
-
-    // Base BV from armor
-    bv += unit.totalArmorPoints * 2;
-
-    // SI contributes
-    bv += unit.structuralIntegrity * 20;
-
-    // Transport capacity adds
-    for (const bay of unit.transportBays) {
-      bv += bay.capacity * 5;
-    }
-
-    // Thrust modifier
-    bv *= 1 + unit.movement.safeThrust * 0.1;
-
-    return Math.round(bv);
+    return calculateLargeAerospaceHandlerBV(unit);
   }
 }
 

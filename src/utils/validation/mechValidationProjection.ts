@@ -5,11 +5,13 @@ import type { IValidatableUnit } from '@/types/validation/UnitValidationInterfac
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
 import { getTotalAllocatedArmor } from '@/stores/unitState';
+import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { RulesLevel, Era, getEraForYear, TechBase } from '@/types/enums';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { getMaxTotalArmor } from '@/utils/construction/armorCalculations';
 import { resolveEditorInstallation } from '@/utils/construction/editorMechWeight';
 import { getEquipmentSlotIssues } from '@/utils/construction/slotOperations/placement';
+import { isExplicitValidationYear } from '@/utils/construction/validationYear';
 import { getEquipmentPayloadWeight } from '@/utils/equipment/equipmentWeightAccounting';
 
 import type {
@@ -18,10 +20,12 @@ import type {
   StructureValidationData,
   EquipmentValidationData,
   WeightValidationData,
+  MechValidatableUnit,
 } from './mechValidationProjection.types';
 
 import { buildArmorByLocation } from './armorValidationUtils';
 import { buildSlotsByLocation } from './slotValidationUtils';
+import { assessUnitWeight } from './unitWeight';
 
 export type MechConstructionSelections = IComponentSelections &
   Partial<Pick<UnitState, 'bvContext' | 'equipment'>> &
@@ -87,6 +91,7 @@ export function projectMechMetadata(
     UnitState,
     'id' | 'name' | 'unitType' | 'techBase' | 'rulesLevel' | 'year'
   > & {
+    originalBuildYear?: number;
     extinctionYear?: number;
     cost?: number;
     battleValue?: number;
@@ -99,6 +104,9 @@ export function projectMechMetadata(
     techBase: state.techBase || TechBase.INNER_SPHERE,
     rulesLevel: state.rulesLevel || RulesLevel.STANDARD,
     year: state.year || 3025,
+    ...(isExplicitValidationYear(state.originalBuildYear)
+      ? { originalBuildYear: state.originalBuildYear }
+      : {}),
     era: state.year ? getEraForYear(state.year) : Era.DARK_AGE,
     extinctionYear: state.extinctionYear,
     cost: state.cost ?? 0,
@@ -112,20 +120,50 @@ export function getMechValidationTonnage(tonnage: number): number {
 }
 
 export function projectMechArmor(
-  state: Pick<UnitState, 'tonnage' | 'configuration' | 'armorAllocation'>,
+  state: Pick<UnitState, 'tonnage' | 'configuration' | 'armorAllocation'> &
+    Partial<
+      Pick<
+        UnitState,
+        'armorTonnage' | 'armorType' | 'frankenStructure' | 'bvContext'
+      >
+    >,
 ): ArmorValidationData {
   const tonnage = getMechValidationTonnage(state.tonnage);
+  const sourceArmorType =
+    state.armorType !== undefined &&
+    state.armorType === state.bvContext?.types.armorType
+      ? state.bvContext?.source.armor?.type
+      : undefined;
+  const hasPatchworkArmor =
+    state.armorType === ArmorTypeEnum.PATCHWORK ||
+    sourceArmorType?.trim().toUpperCase() === 'PATCHWORK';
   return {
     totalArmorPoints: getTotalAllocatedArmor(
       state.armorAllocation,
       state.configuration,
     ),
-    maxArmorPoints: getMaxTotalArmor(tonnage, state.configuration),
+    maxArmorPoints: getMaxTotalArmor(
+      tonnage,
+      state.configuration,
+      state.frankenStructure,
+    ),
     armorByLocation: buildArmorByLocation(
       state.armorAllocation,
       tonnage,
       state.configuration,
+      state.frankenStructure,
     ),
+    ...(state.configuration !== undefined
+      ? { configuration: state.configuration }
+      : {}),
+    ...(state.armorTonnage !== undefined
+      ? { armorTonnage: state.armorTonnage }
+      : {}),
+    ...(sourceArmorType !== undefined ? { sourceArmorType } : {}),
+    ...(hasPatchworkArmor ? { hasPatchworkArmor: true } : {}),
+    ...(state.frankenStructure !== undefined
+      ? { frankenStructure: state.frankenStructure }
+      : {}),
   };
 }
 
@@ -182,16 +220,21 @@ export function projectMechWeight(
   state: Pick<UnitState, 'tonnage' | 'equipment'>,
   totalStructuralWeight: number,
 ): WeightValidationData {
-  const maxWeight = getMechValidationTonnage(state.tonnage);
+  const maxWeight = Number.isNaN(state.tonnage)
+    ? Number.NaN
+    : getMechValidationTonnage(state.tonnage);
   const equipmentWeight = getEquipmentPayloadWeight(state.equipment);
   const allocatedWeight = totalStructuralWeight + equipmentWeight;
+  const assessment = assessUnitWeight(allocatedWeight, maxWeight, {
+    unitType: UnitType.BATTLEMECH,
+  });
   return {
     allocatedWeight,
     maxWeight,
     structuralWeight: totalStructuralWeight,
     equipmentWeight,
-    remainingWeight: maxWeight - allocatedWeight,
-    isValid: allocatedWeight <= maxWeight,
+    remainingWeight: assessment.remaining,
+    isValid: !assessment.overweight,
   };
 }
 
@@ -203,7 +246,7 @@ export interface MechValidationDependencies extends MechEquipmentDependencies {
 export function projectMechValidation(
   state: UnitState,
   dependencies: MechValidationDependencies,
-): IValidatableUnit {
+): MechValidatableUnit {
   const selections = getMechConstructionSelections(state);
   const metadata = projectMechMetadata(state);
   const weight = projectMechWeight(
@@ -218,6 +261,10 @@ export function projectMechValidation(
     rulesLevel: metadata.rulesLevel,
     era: metadata.era,
     introductionYear: metadata.year,
+    ...(metadata.originalBuildYear !== undefined
+      ? { originalBuildYear: metadata.originalBuildYear }
+      : {}),
+    ...(state.isOmni ? { isOmni: true } : {}),
     extinctionYear: metadata.extinctionYear,
     weight: weight.maxWeight,
     cost: metadata.cost,
@@ -237,5 +284,8 @@ export function projectMechValidation(
       },
       dependencies,
     ),
+    ...(state.failedEquipment && state.failedEquipment.length > 0
+      ? { failedEquipment: state.failedEquipment }
+      : {}),
   };
 }

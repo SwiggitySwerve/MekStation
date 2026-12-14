@@ -1,3 +1,5 @@
+import type { IEquipmentItem } from '@/types/equipment/EquipmentItem';
+
 /** @spec openspec/specs/unit-validation-framework/spec.md */
 import { ARMOR_DEFINITIONS } from '@/types/construction/ArmorType';
 import {
@@ -9,6 +11,7 @@ import { GYRO_DEFINITIONS } from '@/types/construction/GyroType';
 import { INTERNAL_STRUCTURE_DEFINITIONS } from '@/types/construction/InternalStructureType';
 import { getEnhancementPrototypeYear } from '@/types/construction/MovementEnhancement';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
+import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
@@ -17,38 +20,99 @@ import {
   IUnitValidationRuleDefinition,
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
+import { loadEquipmentCatalog } from '@/utils/construction/equipmentBV/catalogLoader';
+import {
+  classifyEquipmentTechBase,
+  isRetrofittableIntroExemptEquipment,
+  resolveEquipmentIntroYear,
+  type IUnitTechSide,
+} from '@/utils/construction/equipmentIntroduction';
+import {
+  getOmniIntroductionYear,
+  INTRO_YEAR_MARGIN,
+  isIntroducedByValidationYear,
+  resolveValidationYears,
+  selectEffectiveValidationYear,
+} from '@/utils/construction/validationYear';
 
 import { createRuleError, createRuleResult } from '../ruleResults';
+
+/**
+ * EquipmentConverters collapses raw JSON `techBase: "BOTH"` to
+ * `TechBase.INNER_SPHERE` (`parseTechBase`, `TechBase.ts:45-58`). Restore the
+ * raw `BOTH` classification so Clan single-tech BattleMechs still check shared
+ * items (`TestEntity.java:1500-1503`; `TechAdvancement.java:691-698`).
+ */
+function resolveCatalogEquipmentTechBase(
+  equipment: Pick<IEquipmentItem, 'id' | 'techBase'>,
+  rawCatalog: ReadonlyMap<string, { readonly techBase: string }>,
+): string {
+  if (classifyEquipmentTechBase(equipment.techBase) === 'BOTH') {
+    return 'BOTH';
+  }
+  if (equipment.techBase === TechBase.INNER_SPHERE) {
+    const rawEntry = rawCatalog.get(equipment.id.toLowerCase());
+    if (rawEntry && classifyEquipmentTechBase(rawEntry.techBase) === 'BOTH') {
+      return 'BOTH';
+    }
+  }
+  return equipment.techBase;
+}
 
 /** One live date accessor; catalog date corrections need no validator changes. */
 export function getMechComponentIntroductionDates(
   unit: IValidatableUnit,
 ): readonly { name: string; introductionYear?: number }[] {
   const mixed = unit.techBaseMode === TechBaseMode.MIXED;
+  const clan = unit.techBase === TechBase.CLAN;
+  const unitTech: IUnitTechSide = { clan, mixed };
   const components: { name: string; introductionYear?: number }[] = [];
+
+  // Omni technology: MegaMek 48fcb2f64 TestEntity.java:1477-1486; Entity.java:1774-1818,1876-1882.
+  if (unit.isOmni === true || unit.unitType === UnitType.OMNIMECH) {
+    components.push({
+      name: 'Omni technology',
+      introductionYear: getOmniIntroductionYear(unitTech),
+    });
+  }
+
   const catalog = new Map((unit.equipmentCatalog ?? []).map((e) => [e.id, e]));
+  const rawCatalog = loadEquipmentCatalog();
   for (const id of new Set(
     (unit.mountedEquipment ?? []).map((e) => e.equipmentId),
   )) {
+    // Retrofittable EI/DNI cockpit modifications: TestEntity.java:1493-1498.
+    if (isRetrofittableIntroExemptEquipment(id)) continue;
     const equipment = catalog.get(id);
     if (!equipment || equipment.category === EquipmentCategory.AMMUNITION)
       continue;
-    // Retrofittable EI/DNI cockpit modifications: TestEntity.java:1493-1497.
-    if (
-      /^(?:ei[- ]?interface|.*dni.*cockpit)/i.test(
-        equipment.id + ' ' + equipment.name,
-      )
-    )
-      continue;
-    // A single-tech unit asks for its own date side (:1500-1503).
-    if (!mixed && equipment.techBase !== unit.techBase) continue;
+    if (isRetrofittableIntroExemptEquipment(id, equipment)) continue;
+
+    // A single-tech unit evaluates its own side + BOTH; mixed evaluates all (:1500-1503).
+    const effectiveTechBase = resolveCatalogEquipmentTechBase(
+      equipment,
+      rawCatalog,
+    );
+    const resolvedIntro = resolveEquipmentIntroYear(
+      {
+        id: equipment.id,
+        name: equipment.name,
+        techBase: effectiveTechBase,
+        category: equipment.category,
+        introductionYear: equipment.introductionYear,
+      },
+      unitTech,
+    );
+    if (resolvedIntro === undefined) continue;
+
     components.push({
       name: equipment.name,
       introductionYear:
         getEnhancementPrototypeYear(equipment.id, equipment.techBase) ??
-        equipment.introductionYear,
+        resolvedIntro,
     });
   }
+
   const cockpit = COCKPIT_DEFINITIONS.find((e) => e.type === unit.cockpitType);
   if (cockpit)
     components.push({
@@ -82,15 +146,34 @@ export const BattleMechIntroductionYear: IUnitValidationRuleDefinition = {
   category: ValidationCategory.ERA,
   priority: 20,
   applicableUnitTypes: [UnitType.BATTLEMECH, UnitType.OMNIMECH],
-  validate({ unit, campaignYear }) {
-    const year =
-      campaignYear !== undefined && campaignYear > 0
-        ? campaignYear
-        : unit.introductionYear;
+  validate(context) {
+    const { unit } = context;
+    const effectiveValidationYear = selectEffectiveValidationYear({
+      validationYear:
+        context.validationYear !== undefined
+          ? context.validationYear
+          : context.options?.validationYear,
+      campaignYear:
+        context.campaignYear !== undefined
+          ? context.campaignYear
+          : context.options?.campaignYear,
+    });
+    const validationYears = resolveValidationYears(
+      unit.introductionYear,
+      unit.originalBuildYear,
+      effectiveValidationYear,
+    );
+    const maxAllowedIntroYear =
+      Math.max(...validationYears) + INTRO_YEAR_MARGIN;
     const errors = getMechComponentIntroductionDates(unit)
       .filter(
-        (e) =>
-          e.introductionYear !== undefined && e.introductionYear > year + 5,
+        (e): e is { name: string; introductionYear: number } =>
+          e.introductionYear !== undefined &&
+          !isIntroducedByValidationYear(
+            e.introductionYear,
+            validationYears,
+            INTRO_YEAR_MARGIN,
+          ),
       )
       .map((e) =>
         createRuleError(
@@ -99,7 +182,7 @@ export const BattleMechIntroductionYear: IUnitValidationRuleDefinition = {
           `${e.name} has intro date of ${e.introductionYear}`,
           {
             field: 'introductionYear',
-            expected: `<= ${year + 5}`,
+            expected: `<= ${maxAllowedIntroYear}`,
             actual: String(e.introductionYear),
           },
         ),

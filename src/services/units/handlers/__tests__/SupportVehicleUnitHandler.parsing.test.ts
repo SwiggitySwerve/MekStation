@@ -153,14 +153,14 @@ describe('SupportVehicleUnitHandler', () => {
       expect(result.data?.unit?.barRating).toBe(6); // First value
     });
 
-    it('should default to 5 for invalid BAR string', () => {
+    it('keeps an invalid explicit rating distinguishable from a missing value', () => {
       const doc = createMockBlkDocument({
         rawTags: { bar: 'invalid' },
       });
       const result = handler.parse(doc);
 
       expect(result.success).toBe(true);
-      expect(result.data?.unit?.barRating).toBe(5);
+      expect(result.data?.unit?.armorSourceError).toMatch(/BAR/i);
     });
   });
 

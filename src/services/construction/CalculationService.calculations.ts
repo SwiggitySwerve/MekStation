@@ -1,5 +1,8 @@
 /** Calculations shared by the construction and validation services. */
-import { calculateArmorTonnage } from '@/services/units/unitLoaderService/armorCalculations';
+import {
+  type ArmorCalculationSource,
+  calculateArmorTonnage,
+} from '@/services/units/unitLoaderService/armorCalculations';
 import {
   mapArmorAllocation,
   mapArmorType,
@@ -33,17 +36,27 @@ export function calculateTotalArmorPoints(mech: IEditableMech): number {
   return getTotalAllocatedArmor(currentAllocation(mech), mech.configuration);
 }
 
-/** Use the current points, even while the material comes from the original grid. */
+/**
+ * Use explicit uniform paid armor tonnage when present (`TestEntity.java:584-586,1017-1021`);
+ * otherwise fall back to current allocated points (and always allocated points for patchwork).
+ */
 export function calculateEditableArmorWeight(mech: IEditableMech): number {
   const source =
     mech.armorType === mech.bvContext?.types.armorType
       ? mech.bvContext?.source
       : undefined;
+  const baseArmorSource: ArmorCalculationSource = source?.armor ?? {
+    type: mech.armorType,
+  };
+  const armorSource: ArmorCalculationSource =
+    mech.armorTonnage !== undefined
+      ? { ...baseArmorSource, paidTonnage: mech.armorTonnage }
+      : baseArmorSource;
   return calculateArmorTonnage(
     currentAllocation(mech),
     mapArmorType(mech.armorType, mech.techBase),
     mech.configuration,
-    source?.armor ?? { type: mech.armorType },
+    armorSource,
     source?.criticalSlots,
   );
 }

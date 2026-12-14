@@ -39,6 +39,7 @@ import {
   type ICanonicalUnitService,
   type IFullUnit,
 } from './CanonicalUnitService';
+import { NodeCatalogBVEnricher, type UnitBVCalculator } from './nodeCatalogBV';
 import { mapRawIndexRows, type RawUnitIndexEntry } from './unitIndexMapper';
 import { parseUnit } from './unitLoaderService/unitContractAdapter';
 
@@ -68,29 +69,15 @@ interface RawIndexFile {
   units: RawIndexUnit[];
 }
 
-interface BVReportEntry {
-  readonly unitId: string;
-  readonly calculatedBV: number | null;
-}
-
-interface BVReportFile {
-  readonly allResults?: readonly BVReportEntry[];
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
 export interface NodeCanonicalUnitServiceOptions {
   readonly bvReportPath?: string;
+  readonly bvChunkSize?: number;
+  readonly calculateBV?: UnitBVCalculator;
 }
 
 export interface GetIndexWithBVOptions extends UnitIndexOptions {
   readonly bvReportPath?: string;
 }
-
-const DEFAULT_MEGAMEK_BV_CACHE_PATH =
-  'scripts/data-migration/megamek-bv-cache.json';
 
 // =============================================================================
 // NodeCanonicalUnitService
@@ -137,12 +124,7 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
   /** Per-unit IFullUnit cache — avoids re-reading disk on repeated getById calls. */
   private readonly unitCache: Map<string, IFullUnit> = new Map();
 
-  private readonly bvLookupCache = new Map<
-    string,
-    ReadonlyMap<string, number>
-  >();
-
-  private readonly indexWithBVCache = new Map<string, IUnitIndexEntry[]>();
+  private readonly bvEnricher: NodeCatalogBVEnricher;
 
   constructor(
     /** Override base directory for testing; defaults to `process.cwd()`. */
@@ -150,13 +132,17 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
     options: NodeCanonicalUnitServiceOptions = {},
   ) {
     // Resolve once so all subsequent reads use a stable absolute path.
-    // Hydration explicitly ships public catalogs and the BV cache; tracing a
-    // dynamic project root would also copy unrelated checkout contents.
+    // Hydration explicitly ships public catalogs; tracing a dynamic project
+    // root would also copy unrelated checkout contents.
     this.projectRoot = path.resolve(
       /* turbopackIgnore: true */ baseDir ?? process.cwd(),
     );
     this.baseDir = path.resolve(this.projectRoot, 'public/data/units');
     this.defaultBVReportPath = options.bvReportPath;
+    this.bvEnricher = new NodeCatalogBVEnricher({
+      chunkSize: options.bvChunkSize,
+      calculateBV: options.calculateBV,
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -204,79 +190,32 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
     return entries;
   }
 
-  private resolveBVSource(overridePath?: string): {
-    readonly path: string;
-    readonly kind: 'megamek-cache' | 'report';
-  } {
+  private resolveExplicitBVReportPath(
+    overridePath?: string,
+  ): string | undefined {
     const reportPath = overridePath ?? this.defaultBVReportPath;
-    const sourcePath = reportPath ?? DEFAULT_MEGAMEK_BV_CACHE_PATH;
-    return {
-      path: path.isAbsolute(sourcePath)
-        ? sourcePath
-        : path.resolve(this.projectRoot, sourcePath),
-      kind: reportPath === undefined ? 'megamek-cache' : 'report',
-    };
+    if (reportPath === undefined) return undefined;
+    return path.isAbsolute(reportPath)
+      ? reportPath
+      : path.resolve(this.projectRoot, reportPath);
   }
 
-  private loadBVReportLookup(
-    bvReportPath: string,
-  ): ReadonlyMap<string, number> {
-    const cacheKey = `report:${bvReportPath}`;
-    const cached = this.bvLookupCache.get(cacheKey);
-    if (cached) return cached;
-
-    const bvByUnitId = new Map<string, number>();
+  private loadRawIndexForOptions(
+    family: UnitFamily,
+    strict?: boolean,
+  ): readonly IUnitIndexEntry[] {
     try {
-      if (fs.existsSync(bvReportPath)) {
-        const parsed = JSON.parse(
-          fs.readFileSync(bvReportPath, 'utf-8'),
-        ) as BVReportFile;
-        for (const entry of parsed.allResults ?? []) {
-          if (
-            typeof entry.unitId === 'string' &&
-            typeof entry.calculatedBV === 'number' &&
-            entry.calculatedBV > 0
-          ) {
-            bvByUnitId.set(entry.unitId, entry.calculatedBV);
-          }
-        }
-      }
-    } catch {
-      // Match bvCatalogPrewarmer's graceful fallback: a missing or malformed
-      // report leaves raw BV values untouched instead of failing the caller.
+      return this.loadRawIndex(family);
+    } catch (error) {
+      if (strict) throw error;
+      return [];
     }
-
-    this.bvLookupCache.set(cacheKey, bvByUnitId);
-    return bvByUnitId;
   }
 
-  private loadMegaMekBVLookup(cachePath: string): ReadonlyMap<string, number> {
-    const cacheKey = `megamek-cache:${cachePath}`;
-    const cached = this.bvLookupCache.get(cacheKey);
-    if (cached) return cached;
-
-    const bvByUnitId = new Map<string, number>();
-    try {
-      if (fs.existsSync(cachePath)) {
-        const parsed: unknown = JSON.parse(fs.readFileSync(cachePath, 'utf-8'));
-        const entries = isRecord(parsed) ? parsed.entries : undefined;
-        if (isRecord(entries)) {
-          for (const [unitId, rawEntry] of Object.entries(entries)) {
-            if (!isRecord(rawEntry)) continue;
-            const megamekBV = rawEntry.megamekBV;
-            if (typeof megamekBV === 'number' && megamekBV > 0) {
-              bvByUnitId.set(unitId, megamekBV);
-            }
-          }
-        }
-      }
-    } catch {
-      // Missing or malformed cache leaves raw index BV values untouched.
-    }
-
-    this.bvLookupCache.set(cacheKey, bvByUnitId);
-    return bvByUnitId;
-  }
+  private readonly lookupUnitForBV = (
+    id: string,
+    options: UnitLookupOptions,
+  ): IFullUnit | null => this.getByIdSync(id, options);
 
   // ---------------------------------------------------------------------------
   // ICanonicalUnitService implementation
@@ -285,43 +224,56 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
   getIndexSync = (
     options: UnitIndexOptions = {},
   ): readonly IUnitIndexEntry[] => {
-    const indexes = indexFamilies(options).map((family) => {
-      try {
-        return this.loadRawIndex(family);
-      } catch (error) {
-        if (options.strict) throw error;
-        return [];
-      }
-    });
+    const indexes = indexFamilies(options).map((family) =>
+      this.loadRawIndexForOptions(family, options.strict),
+    );
     return indexes.length === 1 ? indexes[0] : indexes.flat();
   };
 
   getIndexSyncWithBV = (
     options: GetIndexWithBVOptions = {},
   ): readonly IUnitIndexEntry[] => {
-    const index = this.getIndexSync(options);
-    if (index.length === 0) return index;
-    const source = this.resolveBVSource(options.bvReportPath);
-    const cacheKey = `${options.family ?? 'battlemechs'}:${source.kind}:${source.path}`;
-    const cached = this.indexWithBVCache.get(cacheKey);
-    if (cached) return cached;
+    const families = indexFamilies(options);
+    const reportPath = this.resolveExplicitBVReportPath(options.bvReportPath);
+    const results = families.map((family) => {
+      const raw = this.loadRawIndexForOptions(family, options.strict);
+      return reportPath !== undefined
+        ? this.bvEnricher.enrichFamilyWithReport(family, raw, reportPath)
+        : this.bvEnricher.enrichFamilyLiveSync(
+            family,
+            raw,
+            this.lookupUnitForBV,
+          );
+    });
+    return results.length === 1 ? results[0] : results.flat();
+  };
 
-    const bvByUnitId =
-      source.kind === 'megamek-cache'
-        ? this.loadMegaMekBVLookup(source.path)
-        : this.loadBVReportLookup(source.path);
-    const enriched = index.map(
-      (entry): IUnitIndexEntry => ({
-        ...entry,
-        bv:
-          (entry.family === undefined || entry.family === 'battlemechs'
-            ? bvByUnitId.get(entry.id)
-            : undefined) ?? entry.bv,
-      }),
-    );
-
-    this.indexWithBVCache.set(cacheKey, enriched);
-    return enriched;
+  getIndexWithBV = async (
+    options: GetIndexWithBVOptions = {},
+  ): Promise<readonly IUnitIndexEntry[]> => {
+    const families = indexFamilies(options);
+    const reportPath = this.resolveExplicitBVReportPath(options.bvReportPath);
+    const rawByFamily = families.map((family) => ({
+      family,
+      raw: this.loadRawIndexForOptions(family, options.strict),
+    }));
+    if (reportPath !== undefined) {
+      const results = rawByFamily.map(({ family, raw }) =>
+        this.bvEnricher.enrichFamilyWithReport(family, raw, reportPath),
+      );
+      return results.length === 1 ? results[0] : results.flat();
+    }
+    const results: Array<readonly IUnitIndexEntry[]> = [];
+    for (const { family, raw } of rawByFamily) {
+      results.push(
+        await this.bvEnricher.enrichFamilyLiveAsync(
+          family,
+          raw,
+          this.lookupUnitForBV,
+        ),
+      );
+    }
+    return results.length === 1 ? results[0] : results.flat();
   };
 
   /**
@@ -488,8 +440,7 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
     this.entryIndex.clear();
     this.missingFamilies.clear();
     this.indexVersionCache = null;
-    this.bvLookupCache.clear();
-    this.indexWithBVCache.clear();
+    this.bvEnricher.clear();
     this.unitCache.clear();
   };
 }

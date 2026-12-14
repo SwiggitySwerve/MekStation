@@ -18,20 +18,11 @@
 
 import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { calculateVehicleBVFromUnit } from '@/utils/construction/vehicle/vehicleBVAdapter';
 
-import { createAerospaceHandler } from '../AerospaceUnitHandler';
-import { createBattleArmorHandler } from '../BattleArmorUnitHandler';
-import { createConventionalFighterHandler } from '../ConventionalFighterUnitHandler';
-import { createDropShipHandler } from '../DropShipUnitHandler';
-import { createInfantryHandler } from '../InfantryUnitHandler';
-import { createJumpShipHandler } from '../JumpShipUnitHandler';
-import { createProtoMechHandler } from '../ProtoMechUnitHandler';
-import { createSmallCraftHandler } from '../SmallCraftUnitHandler';
-import { createSpaceStationHandler } from '../SpaceStationUnitHandler';
 import { createSupportVehicleHandler } from '../SupportVehicleUnitHandler';
 import { createVehicleHandler } from '../VehicleUnitHandler';
 import { createVTOLHandler } from '../VTOLUnitHandler';
-import { createWarShipHandler } from '../WarShipUnitHandler';
 
 // ============================================================================
 // Shared invariant assertions
@@ -58,8 +49,8 @@ function assertBVInvariants(bv: number, label: string): void {
 // VehicleUnitHandler — invariants
 // ============================================================================
 //
-// Formula (calculateTypeSpecificBV):
-//   bv = round(armorPts * 2.5 * (1 + (cruiseMP - 1) * 0.1))
+// BV delegates to `calculateVehicleBVFromUnit` (see
+// GroundVehicleHandlerBV.pinned.test.ts); the rules are not restated here.
 //
 
 describe('VehicleUnitHandler Tier 1 Invariants', () => {
@@ -84,26 +75,23 @@ describe('VehicleUnitHandler Tier 1 Invariants', () => {
     };
   }
 
-  it('locks down BV golden value for canonical Scorpion Light Tank', () => {
-    // 58 armor * 2.5 = 145, *(1 + 3*0.1)=1.3 -> 188.5 -> round -> 189
+  it('matches calculateVehicleBVFromUnit for the Scorpion Light Tank chassis', () => {
     const result = handler.parse(makeDoc());
     expect(result.success).toBe(true);
-    const bv = handler.calculateBV(result.data!.unit);
-    expect(bv).toBe(189);
+    const unit = result.data!.unit;
+    const expected = calculateVehicleBVFromUnit(unit).final;
+    expect(expected).toBe(195);
+    expect(handler.calculateBV(unit)).toBe(expected);
   });
 
-  it('BV scales linearly with armor when cruiseMP held constant', () => {
-    // cruiseMP=4 -> mod=1.3; choose armor totals that yield integer pre-round
-    // values so the doubling invariant holds without rounding asymmetry.
-    // 40 pts * 2.5 * 1.3 = 130 (integer). 80 pts -> 260.
+  it('BV increases monotonically with armor when cruiseMP held constant', () => {
     const lo = handler.parse(makeDoc({ armor: [10, 10, 10, 5, 5] })); // 40 pts
     const hi = handler.parse(makeDoc({ armor: [20, 20, 20, 10, 10] })); // 80 pts
     const bvLo = handler.calculateBV(lo.data!.unit);
     const bvHi = handler.calculateBV(hi.data!.unit);
-    expect(bvLo).toBe(130);
-    expect(bvHi).toBe(260);
-    // doubling armor doubles BV
-    expect(bvHi).toBe(bvLo * 2);
+    expect(bvLo).toBe(calculateVehicleBVFromUnit(lo.data!.unit).final);
+    expect(bvHi).toBe(calculateVehicleBVFromUnit(hi.data!.unit).final);
+    expect(bvHi).toBeGreaterThan(bvLo);
   });
 
   it('BV increases monotonically with cruiseMP when armor held constant', () => {
@@ -121,13 +109,11 @@ describe('VehicleUnitHandler Tier 1 Invariants', () => {
 });
 
 // ============================================================================
-// AerospaceUnitHandler — invariants
+// VTOLUnitHandler — invariants
 // ============================================================================
 //
-// Formula (calculateTypeSpecificBV):
-//   bv = round((armor*2 + SI*10) * (1 + (safeThrust - 5) * 0.05))
-// Cost:
-//   cost = round(tonnage*50000 + thrust*tonnage*10000 + armor*10000 + 200000)
+// BV delegates to `calculateVehicleBVFromUnit` (see
+// GroundVehicleHandlerBV.pinned.test.ts); the rules are not restated here.
 //
 
 describe('VTOLUnitHandler Tier 1 Invariants', () => {
@@ -152,14 +138,13 @@ describe('VTOLUnitHandler Tier 1 Invariants', () => {
     };
   }
 
-  it('locks down BV golden value for canonical Warrior H-7', () => {
-    // armor=46, mp=10
-    // base = 46 * 2 = 92
-    // mod = 1 + (10-1)*0.15 = 1 + 1.35 = 2.35
-    // bv = round(92 * 2.35) = round(216.2) = 216
+  it('matches calculateVehicleBVFromUnit for the Warrior H-7 chassis', () => {
     const result = handler.parse(makeDoc());
     expect(result.success).toBe(true);
-    expect(handler.calculateBV(result.data!.unit)).toBe(216);
+    const unit = result.data!.unit;
+    const expected = calculateVehicleBVFromUnit(unit).final;
+    expect(expected).toBe(169);
+    expect(handler.calculateBV(unit)).toBe(expected);
   });
 
   it('BV invariants hold for canonical fixture', () => {
@@ -167,16 +152,14 @@ describe('VTOLUnitHandler Tier 1 Invariants', () => {
     assertBVInvariants(handler.calculateBV(result.data!.unit), 'VTOL');
   });
 
-  it('VTOL movement multiplier is exactly 0.15 per cruiseMP', () => {
-    // Hold armor constant; vary cruiseMP. At mp=1: mod=1.0. At mp=11: mod=1+10*0.15=2.5.
-    // BV ratio between mp=11 and mp=1 should be exactly 2.5.
+  it('BV increases monotonically with VTOL cruiseMP', () => {
     const slow = handler.parse(makeDoc({ cruiseMP: 1 }));
     const fast = handler.parse(makeDoc({ cruiseMP: 11 }));
     const bvSlow = handler.calculateBV(slow.data!.unit);
     const bvFast = handler.calculateBV(fast.data!.unit);
-    // armor=46, mp=1: 46*2*1.0=92; mp=11: 46*2*2.5=230 -> ratio 2.5
-    expect(bvSlow).toBe(92);
-    expect(bvFast).toBe(230);
+    expect(bvSlow).toBe(calculateVehicleBVFromUnit(slow.data!.unit).final);
+    expect(bvFast).toBe(calculateVehicleBVFromUnit(fast.data!.unit).final);
+    expect(bvFast).toBeGreaterThan(bvSlow);
   });
 });
 
@@ -184,9 +167,8 @@ describe('VTOLUnitHandler Tier 1 Invariants', () => {
 // SupportVehicleUnitHandler — invariants
 // ============================================================================
 //
-// Formula:
-//   bv = round(armor * 1.5 * (barRating/10) * (1 + cruiseMP * 0.05))
-//   (mp branch only fires when cruiseMP > 0)
+// BV delegates to `calculateVehicleBVFromUnit` (see
+// GroundVehicleHandlerBV.pinned.test.ts); the rules are not restated here.
 //
 
 describe('SupportVehicleUnitHandler Tier 1 Invariants', () => {
@@ -214,14 +196,13 @@ describe('SupportVehicleUnitHandler Tier 1 Invariants', () => {
     };
   }
 
-  it('locks down BV golden value for canonical Cargo Truck', () => {
-    // armor=24, BAR=5, mp=4
-    // base = 24 * 1.5 * (5/10) = 24 * 1.5 * 0.5 = 18
-    // mod = 1 + 4*0.05 = 1.2
-    // bv = round(18 * 1.2) = round(21.6) = 22
+  it('matches calculateVehicleBVFromUnit for the Cargo Truck chassis', () => {
     const result = handler.parse(makeDoc());
     expect(result.success).toBe(true);
-    expect(handler.calculateBV(result.data!.unit)).toBe(22);
+    const unit = result.data!.unit;
+    const expected = calculateVehicleBVFromUnit(unit).final;
+    expect(expected).toBe(52);
+    expect(handler.calculateBV(unit)).toBe(expected);
   });
 
   it('BV invariants hold for canonical fixture', () => {
@@ -232,12 +213,7 @@ describe('SupportVehicleUnitHandler Tier 1 Invariants', () => {
     );
   });
 
-  it('BV scales linearly with BAR rating', () => {
-    // Pick armor=20 so the formula yields exact integers and rounding doesn't
-    // bite the linearity claim.
-    // 20 * 1.5 * (BAR/10) * (1 + 4*0.05) = 20 * 1.5 * (BAR/10) * 1.2
-    // BAR=5  -> 20*1.5*0.5*1.2 = 18
-    // BAR=10 -> 20*1.5*1.0*1.2 = 36
+  it('BV increases monotonically with BAR rating', () => {
     const bar5 = handler.parse(
       makeDoc({ armor: [5, 5, 5, 5], rawTags: { bar: '5', cargo: '5' } }),
     );
@@ -246,9 +222,9 @@ describe('SupportVehicleUnitHandler Tier 1 Invariants', () => {
     );
     const bvLow = handler.calculateBV(bar5.data!.unit);
     const bvHigh = handler.calculateBV(bar10.data!.unit);
-    expect(bvLow).toBe(18);
-    expect(bvHigh).toBe(36);
-    expect(bvHigh).toBe(bvLow * 2);
+    expect(bvLow).toBe(calculateVehicleBVFromUnit(bar5.data!.unit).final);
+    expect(bvHigh).toBe(calculateVehicleBVFromUnit(bar10.data!.unit).final);
+    expect(bvHigh).toBeGreaterThan(bvLow);
   });
 
   it('immobile (cruiseMP=0) support vehicles still produce non-negative BV', () => {

@@ -41,29 +41,48 @@ describe('InfantryUnitHandler', () => {
 
   describe('calculations', () => {
     describe('calculateWeight', () => {
-      it('should calculate weight based on platoon strength', () => {
+      it('should calculate carrying weight via TestInfantry.getWeight (Foot 0.085, Ceil.HALF_TON)', () => {
         const doc = createMockBlkDocument({ squadSize: 7, squadn: 4 }); // 28 soldiers
         const result = handler.parse(doc);
         expect(result.success).toBe(true);
 
         const weight = handler.calculateWeight(result.data!.unit);
-        // 28 soldiers * 0.08 tons = 2.24 tons
-        expect(weight).toBeCloseTo(2.24, 2);
+        // TestInfantry.java:550-553,628: ceil(28 * 0.085, HALF_TON) = ceil(2.38, 0.5) = 2.5
+        expect(weight).toBe(2.5);
       });
 
-      it('should not add field gun tonnage to construction weight', () => {
-        const doc = createFieldGunInfantryDocument();
+      it('should include field gun and ammo tonnage in carrying weight', () => {
+        const doc = createMockBlkDocument({
+          motionType: 'Motorized',
+          squadSize: 8,
+          squadn: 2,
+          rawTags: {
+            'Field Guns Equipment': ['Autocannon/5', 'IS Ammo AC/5'],
+          },
+        });
         const result = handler.parse(doc);
         expect(result.success).toBe(true);
         const unit = result.data?.unit;
         if (!unit) throw new Error('Expected parsed infantry unit');
 
         const weight = handler.calculateWeight(unit);
-        // 16 soldiers * 0.08; field guns are deployed weapons.
-        expect(weight).toBeCloseTo(1.28, 2);
+        // TestInfantry.java:603,657-658: ceil(16 * 0.195 + 8 + 1, 0.5) = ceil(12.12, 0.5) = 12.5
+        expect(weight).toBe(12.5);
       });
 
-      it('should add armor kit mass per trooper', () => {
+      it('should fail closed on unresolved field gun names instead of fabricating weight', () => {
+        const doc = createFieldGunInfantryDocument();
+        const result = handler.parse(doc);
+        expect(result.success).toBe(true);
+        const unit = result.data?.unit;
+        if (!unit) throw new Error('Expected parsed infantry unit');
+
+        expect(() => handler.calculateWeight(unit)).toThrow(
+          /Construction weight unavailable/i,
+        );
+      });
+
+      it('should not add armor kit mass (TestInfantry.java:580-666)', () => {
         const doc = createMockBlkDocument({ armorKit: 'Flak' });
         const result = handler.parse(doc);
         expect(result.success).toBe(true);
@@ -71,8 +90,8 @@ describe('InfantryUnitHandler', () => {
         if (!unit) throw new Error('Expected parsed infantry unit');
 
         const weight = handler.calculateWeight(unit);
-        // 28 soldiers * 0.08 + 28 flak kits * 0.012
-        expect(weight).toBeCloseTo(2.576, 3);
+        // 28 Foot troopers * 0.085 = 2.38 -> 2.5 t; Flak armor kit adds 0 t.
+        expect(weight).toBe(2.5);
       });
 
       it('should return positive weight', () => {

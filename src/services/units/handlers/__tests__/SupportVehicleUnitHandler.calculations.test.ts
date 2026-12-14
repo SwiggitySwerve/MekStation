@@ -48,6 +48,19 @@ describe('SupportVehicleUnitHandler', () => {
   // ==========================================================================
 
   describe('calculateWeight', () => {
+    it('keeps small residuals from becoming a second half-ton charge', () => {
+      const parsed = handler.parse(
+        createMockBlkDocument({ equipmentByLocation: {}, armor: [0, 0, 0, 0] }),
+      );
+      if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
+      const weight = (fuelTonnage: number) =>
+        handler.calculateWeight({ ...parsed.data.unit, fuelTonnage });
+      const base = weight(0);
+      expect(Number.isFinite(base)).toBe(true);
+      expect(weight(0.004)).toBe(base);
+      expect(weight(0.005)).toBe(base + 0.01);
+      expect(weight(0.25)).toBe(base + 0.25);
+    });
     it('should calculate weight for mobile vehicle', () => {
       const doc = createMockBlkDocument({
         tonnage: 20,
@@ -63,8 +76,10 @@ describe('SupportVehicleUnitHandler', () => {
     });
 
     it('should calculate zero engine weight for stationary vehicle', () => {
+      // This test isolates the stationary chassis. An engine listed as a
+      // free-text equipment name is not an installed engine definition.
       const doc = createStationarySupportVehicleDocument();
-      const result = handler.parse(doc);
+      const result = handler.parse({ ...doc, equipmentByLocation: {} });
       expect(result.success).toBe(true);
 
       const weight = handler.calculateWeight(result.data!.unit);

@@ -55,7 +55,7 @@ describe('BattleArmorUnitHandler', () => {
   // ==========================================================================
 
   describe('calculateWeight', () => {
-    it('should calculate weight as weightPerTrooper * squadSize / 1000', () => {
+    it('should calculate weight as actual weightPerTrooper * squadSize / 1000', () => {
       const doc = createMockBlkDocument({
         tonnage: 4, // Transport weight is not trooper weight
         weightClass: 2,
@@ -65,8 +65,8 @@ describe('BattleArmorUnitHandler', () => {
       expect(result.success).toBe(true);
 
       const weight = handler.calculateWeight(result.data!.unit);
-      // 1000kg per trooper * 4 troopers / 1000 = 4 tons
-      expect(weight).toBe(4);
+      // 650kg per trooper * 4 troopers / 1000 = 2.6 tons
+      expect(weight).toBeCloseTo(2.6, 6);
     });
 
     it('should calculate weight for 5-trooper squad', () => {
@@ -79,8 +79,8 @@ describe('BattleArmorUnitHandler', () => {
       expect(result.success).toBe(true);
 
       const weight = handler.calculateWeight(result.data!.unit);
-      // 1000kg per trooper * 5 troopers / 1000 = 5 tons
-      expect(weight).toBe(5);
+      // 650kg per trooper * 5 troopers / 1000 = 3.25 tons
+      expect(weight).toBeCloseTo(3.25, 6);
     });
 
     it('should calculate weight for PA(L)', () => {
@@ -89,8 +89,8 @@ describe('BattleArmorUnitHandler', () => {
       expect(result.success).toBe(true);
 
       const weight = handler.calculateWeight(result.data!.unit);
-      // Java class limit: 400kg per trooper * 4 = 1.6 tons
-      expect(weight).toBeCloseTo(1.6, 2);
+      // Actual PA(L) suit mass: 280kg per trooper * 4 = 1.12 tons
+      expect(weight).toBeCloseTo(1.12, 6);
     });
 
     it('should return positive value', () => {

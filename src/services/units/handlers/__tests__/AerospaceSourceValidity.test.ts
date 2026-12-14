@@ -242,8 +242,6 @@ it.each(fixtures.validCapitalKeys)(
   (name) => {
     const definition = capitals.find((c) => key(c.chassis + c.model) === name);
     expect(definition).toBeDefined();
-    const disagreements: Readonly<Record<string, readonly string[]>> =
-      fixtures.viewerCatalogDisagreements;
     const errors = mapCapitalDefinitionToView(
       UnitContract.parse(definition),
       'valid-view',
@@ -256,8 +254,9 @@ it.each(fixtures.validCapitalKeys)(
         'Naval Autocannon (NAC/35)',
       ])
         expectJavaCatalogAddition(getEquipmentEntry(native), 'bv');
-      expect(errors).toEqual([]);
     }
-    expect(errors).toEqual(disagreements[name] ?? []);
+    // The four historical viewerCatalogDisagreements predate the corrected
+    // mixed-tech chassis and armor fields. Every Java-valid ship must open cleanly.
+    expect(errors).toEqual([]);
   },
 );

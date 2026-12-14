@@ -14,6 +14,7 @@ import { blkVehicleArmorLengthError } from '@/services/conversion/blkVehicleArmo
 import { VehicleTonnageRange } from '@/services/validation/rules/vehicle/VehicleCategoryRules';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { getSupportVehicleBarArmorPoints } from '@/utils/construction/vehicle/armor';
+import { computeSupportVehicleWeight } from '@/utils/construction/vehicle/supportWeight';
 
 import { SupportVehicleUnitHandler } from '../SupportVehicleUnitHandler';
 import { VehicleUnitHandler } from '../VehicleUnitHandler';
@@ -86,6 +87,30 @@ describe('armor tonnage (TestEntity.correctArmorOverAllocation)', () => {
     ]);
   });
 
+  it('prices the installed material separately from the rating used by BV', () => {
+    // 48fcb2f64 BLKFile.java:501-513 sets the two independently.
+    // Entity.java:13153-13156 and TestSupportVehicle.java:630-635,1064 use
+    // material 43 (BAR 2 at tech B), even if the specified rating is 7.
+    const original = documentOf(validity('Outrider').content);
+    const { unit, validation } = loadSupport({
+      ...original,
+      rawTags: { ...original.rawTags, barrating: '7' },
+    });
+    expect(unit).toMatchObject({
+      armorType: 43,
+      barRating: 7,
+      armorTechRating: 1,
+    });
+    expect(computeSupportVehicleWeight(unit).armor).toBe(0.15);
+    expect(validation.errors).toEqual([
+      'Armor allocated (6) exceeds the 5 points its armor tonnage provides',
+    ]);
+    const handler = new SupportVehicleUnitHandler();
+    expect(handler.calculateBV(unit)).toBeGreaterThan(
+      handler.calculateBV({ ...unit, barRating: 2 }),
+    );
+  });
+
   it('leaves Java-valid BAR sources valid', () => {
     const row = validity('Hector Road Train Trailer Module (Liquid)');
     expect(row.javaValid).toBe(true);
@@ -95,8 +120,17 @@ describe('armor tonnage (TestEntity.correctArmorOverAllocation)', () => {
   it('applies only to BAR armor: advanced support armor has its own weights', () => {
     const outrider = documentOf(validity('Outrider').content);
     // 20 is not one of the BAR 2-10 armor type ids (43-51)
-    const { validation } = loadSupport({ ...outrider, armorType: 20 });
-    expect(validation.errors).toEqual([]);
+    const { unit, validation } = loadSupport({ ...outrider, armorType: 20 });
+    // The original 2710 chassis predates code 20. Isolate the armor
+    // allocation rule from TestSupportVehicle.java:1221's year check.
+    expect(validation.errors).toEqual([
+      'Heavy Ferro-Aluminum armor has intro date of 3051',
+      'Advanced armor requires the Armored Chassis Mod.',
+    ]);
+    expect(
+      new SupportVehicleUnitHandler().validate(unit, { validationYear: 3046 })
+        .errors,
+    ).toEqual(['Advanced armor requires the Armored Chassis Mod.']);
   });
 
   it('reads the armor tech rating from the BLK tag, rating A included', () => {
