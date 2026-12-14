@@ -4,14 +4,31 @@ import {
   type CombatLocation,
   type IComponentDamageState,
   type IPendingPSR,
+  type MovementMekLegProfile,
+  type MovementMotiveMode,
+  type MovementStandUpLegProfile,
+  type MovementUnitHeightProfile,
 } from '@/types/gameplay';
 import {
   createRunningDamagedGyroPSR,
   createRunningDamagedHipPSR,
 } from '@/utils/gameplay/pilotingSkillRolls';
+import {
+  isQuadMekStandUpUnitType,
+  isQuadVeeUnitType,
+  normalizedKey,
+} from '@/utils/unit/mekUnitTypeTokens';
 
 import { isHeavyDutyGyro } from '../gyroRules';
-import { canFall, type ITerrainPsrMover } from './terrainPsrTriggers';
+import {
+  isExplicitQuadVeeVehicleMode,
+  isRuntimeConversionInProgress,
+} from './runtimeConversionMode';
+import {
+  canFall,
+  isBattleMechLikeUnitType,
+  type ITerrainPsrMover,
+} from './terrainPsrTriggers';
 
 export type RunningDamageStep = {
   readonly kind: string;
@@ -23,12 +40,33 @@ export interface IRunningDamageMover extends ITerrainPsrMover {
   readonly componentDamage?: IComponentDamageState;
   readonly gyroType?: string;
   readonly destroyedLocations?: readonly string[];
+  readonly isQuad?: boolean;
 }
 
-const LEG_LOCATIONS: readonly CombatLocation[] = [
+export interface IRunningDamageContextOptions {
+  readonly movementMode?: MovementMotiveMode;
+  readonly unitHeightProfile?: MovementUnitHeightProfile;
+  readonly mekLegProfile?: MovementMekLegProfile;
+  readonly standUpLegProfile?: MovementStandUpLegProfile;
+  readonly convertingNow?: boolean;
+}
+
+const STANDARD_LEG_LOCATIONS: readonly CombatLocation[] = [
   'left_leg',
   'right_leg',
   'center_leg',
+];
+
+/**
+ * MegaMek 48fcb2f64 `QuadMek.locationIsLeg` (QuadMek.java:265-268): QuadMek
+ * (and `QuadVee extends QuadMek`, QuadVee.java:58) front legs are `left_arm`
+ * and `right_arm`.
+ */
+const QUAD_LEG_LOCATIONS: readonly CombatLocation[] = [
+  'left_leg',
+  'right_leg',
+  'left_arm',
+  'right_arm',
 ];
 
 /**
@@ -52,13 +90,66 @@ function effectiveGyroDamage(unit: IRunningDamageMover): number {
   return isHeavyDutyGyro(unit.gyroType) ? hits - 1 : hits;
 }
 
+function isProvenQuadForHipCrit(
+  unit: IRunningDamageMover,
+  options?: IRunningDamageContextOptions,
+): boolean {
+  if (!isBattleMechLikeUnitType(unit.unitType)) return false;
+  if (unit.isQuad === true) return true;
+  if (unit.isQuad === false) return false;
+  if (
+    options?.mekLegProfile === 'quad' ||
+    options?.standUpLegProfile === 'quad' ||
+    options?.unitHeightProfile?.kind === 'quadvee'
+  ) {
+    return true;
+  }
+  const canonical = normalizedKey(unit.unitType);
+  return isQuadMekStandUpUnitType(canonical) || isQuadVeeUnitType(canonical);
+}
+
 /**
- * `Mek.hasHipCrit` (L1410-L1432): a hip crit on a leg that is not destroyed.
+ * MegaMek 48fcb2f64 `QuadVee.hasHipCrit` (QuadVee.java:349-354): returns
+ * `false` in settled vehicle mode (`CONV_MODE_VEHICLE && !convertingNow`).
+ */
+function isQuadVeeVehicleHipCritSuppressed(
+  unit: IRunningDamageMover,
+  options?: IRunningDamageContextOptions,
+): boolean {
+  if (
+    !isExplicitQuadVeeVehicleMode({
+      conversionMode: unit.conversionMode,
+      unitType: unit.unitType,
+      movementMode: options?.movementMode,
+      unitHeightProfile: options?.unitHeightProfile,
+    })
+  ) {
+    return false;
+  }
+  const convertingNow =
+    options?.convertingNow ?? isRuntimeConversionInProgress(unit);
+  return !convertingNow;
+}
+
+/**
+ * `Mek.hasHipCrit` (Mek.java:1410-1433), `QuadMek.locationIsLeg`
+ * (QuadMek.java:265-268), `TripodMek.locationIsLeg` (TripodMek.java:101-103),
+ * and `QuadVee.hasHipCrit` (QuadVee.java:349-354): a hip crit on a leg that is
+ * not destroyed, including Quad front limbs (`left_arm`/`right_arm`) only when
+ * Quad identity is proven, and suppressed in settled QuadVee vehicle mode.
  * Where the hip damage carries no location only the aggregate flag is known.
  */
-function hasHipCrit(unit: IRunningDamageMover): boolean {
+export function hasHipCrit(
+  unit: IRunningDamageMover,
+  options?: IRunningDamageContextOptions,
+): boolean {
+  if (!isBattleMechLikeUnitType(unit.unitType)) return false;
+  if (isQuadVeeVehicleHipCritSuppressed(unit, options)) return false;
   const damage = unit.componentDamage;
-  const hipLegs = LEG_LOCATIONS.filter(
+  const legLocations = isProvenQuadForHipCrit(unit, options)
+    ? QUAD_LEG_LOCATIONS
+    : STANDARD_LEG_LOCATIONS;
+  const hipLegs = legLocations.filter(
     (location) =>
       damage?.actuatorsByLocation?.[location]?.[ActuatorType.HIP] === true,
   );
@@ -78,14 +169,25 @@ function hasHipCrit(unit: IRunningDamageMover): boolean {
  * last step of the path. MekStation keeps separate reason codes; the gyro is
  * tested first, as in the pin's condition (`TWRulesPSR.java` L69-L70).
  */
-export function planRunningWithDamagePSR(options: {
-  readonly unitId: string;
-  readonly unit: IRunningDamageMover | undefined;
-  readonly movementType: MovementType;
-  readonly steps: readonly RunningDamageStep[];
-}): IPendingPSR | undefined {
+export function planRunningWithDamagePSR(
+  options: IRunningDamageContextOptions & {
+    readonly unitId: string;
+    readonly unit: IRunningDamageMover | undefined;
+    readonly movementType: MovementType;
+    readonly steps: readonly RunningDamageStep[];
+  },
+): IPendingPSR | undefined {
   const { movementType, steps, unit, unitId } = options;
-  if (!unit || !isRunningMove(movementType) || !canFall(unit)) {
+  if (
+    !unit ||
+    !isRunningMove(movementType) ||
+    !canFall(unit, {
+      movementMode: options.movementMode,
+      unitHeightProfile: options.unitHeightProfile,
+      inMovementPhase: true,
+      convertingNow: options.convertingNow,
+    })
+  ) {
     return undefined;
   }
   const lastStep = steps[steps.length - 1];
@@ -94,7 +196,7 @@ export function planRunningWithDamagePSR(options: {
   if (effectiveGyroDamage(unit) > 0) {
     return createRunningDamagedGyroPSR(unitId, lastStep.index);
   }
-  if (hasHipCrit(unit)) {
+  if (hasHipCrit(unit, options)) {
     return createRunningDamagedHipPSR(unitId, lastStep.index);
   }
   return undefined;

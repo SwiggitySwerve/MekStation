@@ -1,13 +1,15 @@
 /**
  * ProtoMech Combat State
  *
- * Per-unit combat state for ProtoMechs. Kept separate from construction
- * `IProtoMechUnit` to avoid mutating canonical construction data — this
- * struct is owned by the combat engine and updated by the proto damage
- * pipeline.
+ * Per-unit combat state for ProtoMechs, kept separate from construction
+ * `IProtoMechUnit`. It is the `proto` combat-state envelope seeded from
+ * `protoMechInit`. Weapon damage does not update it: live armor, structure,
+ * destroyed locations and pilot wounds are reduced onto the unit state from
+ * events, and criticals are counted from the event log
+ * (`../gameSessionProtoMechAttackResolution.ts`).
  *
- * @spec openspec/changes/add-protomech-combat-behavior/specs/protomech-unit-system/spec.md
- *   #requirement protomech-combat-state
+ * @spec openspec/specs/protomech-unit-system/spec.md
+ *   #requirement ProtoMech Combat State
  */
 
 import { ProtoChassis, ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
@@ -17,9 +19,11 @@ import { ProtoChassis, ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 // =============================================================================
 
 /**
- * Armor / structure value slot for a single proto location. The proto combat
- * state keeps these in a `Partial<Record<ProtoLocation, number>>` so Quad
- * chassis (no arms, FrontLegs/RearLegs instead) can omit irrelevant keys.
+ * Armor / structure value slot for a single proto location. Partial so a
+ * ProtoMech can omit locations it does not have: a quad has no arms and keeps
+ * one Legs location, and the main gun exists only when fitted
+ * (`ProtoMek.java:107,786-788` at pinned MegaMek). Front/Rear Legs keys are
+ * not a MegaMek location; `isSupportedProtoMechDamageState` rejects them.
  */
 export type ProtoLocationSlotMap = Partial<Record<ProtoLocation, number>>;
 
@@ -30,15 +34,18 @@ export type ProtoLocationSlotMap = Partial<Record<ProtoLocation, number>>;
 /**
  * Proto combat state carried for the duration of a battle.
  *
- * Per spec (`protomech-unit-system` delta):
- * - `armorByLocation` entries for Head, Torso, LeftArm, RightArm, Legs, and
- *   MainGun (if present) for Biped / Glider / Ultraheavy chassis.
- * - Quad substitutes `FrontLegs` + `RearLegs` for arms + legs.
- * - `pilotWounded` tracks whether the proto pilot has been wounded (proto
- *   pilots take damage from head crits; cockpit hits are merged into the
- *   engine/equipment crit resolution).
- * - `destroyed` is set when Head or Torso structure reaches 0, or when a
- *   crit of 12 (pilot killed) fires, or when a second engine crit fires.
+ * - `armorByLocation` / `structureByLocation` hold Head, Torso, Legs, both
+ *   arms (not on a quad) and Main Gun (only when `hasMainGun`).
+ * - Weapon-hit resolution reads this only as the initial seed. Per pinned
+ *   MegaMek a destroyed Head does not destroy the ProtoMech; the Torso
+ *   (structure 0 or a 3rd critical) or pilot death does
+ *   (`ProtoMek.java:745-757`, `TWGameManager.java:21128-21154`). There is no
+ *   engine critical or crit-12 pilot kill on a ProtoMech.
+ * - The `pilotWounded`, `engineHits`, `mpPenalty`, `immobilized`,
+ *   `mainGunRemoved`, `destroyed` and `destructionCause` fields are not
+ *   written by weapon-hit resolution; the unit state's `pilotWounds`,
+ *   `destroyedLocations`, `destroyed` and `destructionCause` are
+ *   authoritative.
  */
 export interface IProtoMechCombatState {
   readonly unitId: string;
@@ -51,9 +58,9 @@ export interface IProtoMechCombatState {
   readonly structureByLocation: ProtoLocationSlotMap;
   /** Locations whose structure has reached 0. */
   readonly destroyedLocations: readonly ProtoLocation[];
-  /** True after the proto pilot has taken a wound. Does NOT destroy by itself. */
+  /** Seed only; live wounds are the unit state's `pilotWounds`. */
   readonly pilotWounded: boolean;
-  /** Engine critical-hit count. 1 hit = -1 MP; 2 hits = engine destroyed. */
+  /** Seed only; ProtoMechs have no engine critical at pinned MegaMek. */
   readonly engineHits: number;
   /** Effective MP penalty from engine damage (adds to movement modifiers). */
   readonly mpPenalty: number;
@@ -63,9 +70,9 @@ export interface IProtoMechCombatState {
   readonly mainGunRemoved: boolean;
   /** Altitude in hexes for Glider chassis (0 = grounded, 1-5 = airborne). */
   readonly altitude?: number;
-  /** True once destroyed (Head/Torso 0, crit 12, or 2nd engine crit). */
+  /** Seed only; the unit state's `destroyed` is authoritative. */
   readonly destroyed: boolean;
-  /** Cause of destruction when `destroyed === true`. */
+  /** Seed only; the unit state's `destructionCause` is authoritative. */
   readonly destructionCause?:
     | 'head_destroyed'
     | 'torso_destroyed'
@@ -99,9 +106,9 @@ export function getProtoStructure(
 }
 
 /**
- * True if the given location is present on this proto (i.e., initial state
- * carried a key for it). Quad protos return false for `LeftArm` / `RightArm`
- * / `Legs` and true for `FrontLegs` / `RearLegs`.
+ * True if the initial state carried a key for the location. This reports the
+ * data as given; `isSupportedProtoMechDamageState` decides whether the keys
+ * match the chassis.
  */
 export function protoHasLocation(
   state: IProtoMechCombatState,
@@ -131,10 +138,11 @@ export interface ICreateProtoCombatStateParams {
 }
 
 /**
- * Build an initial combat state for a proto. The caller is responsible for
- * matching the armor/structure maps to the chassis:
- *   - Biped / Glider / Ultraheavy → Head, Torso, LeftArm, RightArm, Legs, MainGun?
- *   - Quad → Head, Torso, FrontLegs, RearLegs, MainGun?
+ * Build an initial combat state for a proto. Values are copied, never
+ * filled in; `isSupportedProtoMechDamageState` reports whether the maps
+ * match the chassis:
+ *   - Biped / Glider / Ultraheavy → Head, Torso, Left Arm, Right Arm, Legs, Main Gun?
+ *   - Quad → Head, Torso, Legs, Main Gun?
  */
 export function createProtoMechCombatState(
   params: ICreateProtoCombatStateParams,

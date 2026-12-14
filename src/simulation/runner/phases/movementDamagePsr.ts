@@ -6,7 +6,10 @@ import {
   MovementType,
 } from '@/types/gameplay';
 import { createPSRTriggeredEvent } from '@/utils/gameplay/gameEvents/statusChecks';
-import { planRunningWithDamagePSR } from '@/utils/gameplay/movement/runningDamagePsr';
+import {
+  planRunningWithDamagePSR,
+  type IRunningDamageContextOptions,
+} from '@/utils/gameplay/movement/runningDamagePsr';
 
 import { queuePendingPSR } from './physicalAttackPsr';
 
@@ -15,21 +18,43 @@ type MovementDamageStep = {
   readonly index: number;
 };
 
-export function queueMovementDamagePSRs(options: {
+export interface IQueueMovementDamagePSRsOptions extends IRunningDamageContextOptions {
   currentState: IGameState;
   events: IGameEvent[];
   gameId: string;
   unitId: string;
   movementType: MovementType;
   steps: readonly MovementDamageStep[];
-}): IGameState {
-  const { events, gameId, movementType, steps, unitId } = options;
+}
+
+export function queueMovementDamagePSRs(
+  options: IQueueMovementDamagePSRsOptions,
+): IGameState {
+  const {
+    convertingNow,
+    events,
+    gameId,
+    mekLegProfile,
+    movementMode,
+    movementType,
+    standUpLegProfile,
+    steps,
+    unitHeightProfile,
+    unitId,
+  } = options;
   let currentState = options.currentState;
   const psrs = movementDamagePSRsForUnit(
     currentState,
     unitId,
     movementType,
     steps,
+    {
+      movementMode,
+      unitHeightProfile,
+      mekLegProfile,
+      standUpLegProfile,
+      convertingNow,
+    },
   );
 
   for (const psr of psrs) {
@@ -58,12 +83,18 @@ function movementDamagePSRsForUnit(
   unitId: string,
   movementType: MovementType,
   steps: readonly MovementDamageStep[],
+  context: IRunningDamageContextOptions,
 ): readonly IPendingPSR[] {
   const psr = planRunningWithDamagePSR({
     unitId,
     unit: state.units[unitId],
     movementType,
     steps,
+    movementMode: context.movementMode,
+    unitHeightProfile: context.unitHeightProfile,
+    mekLegProfile: context.mekLegProfile,
+    standUpLegProfile: context.standUpLegProfile,
+    convertingNow: context.convertingNow,
   });
   return psr ? [psr] : [];
 }

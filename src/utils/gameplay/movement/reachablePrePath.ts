@@ -8,7 +8,7 @@ import type {
 } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
-import { getOccupant, isInBounds, isOccupied } from '@/utils/gameplay/hexGrid';
+import { isInBounds } from '@/utils/gameplay/hexGrid';
 import { hexEquals } from '@/utils/gameplay/hexMath';
 import { representedUnitImmobileReason } from '@/utils/gameplay/unitImmobility';
 
@@ -25,6 +25,7 @@ import type {
 import { getJumpElevationDelta } from './calculations';
 import { immobileMovementRangeHex } from './immobilityProjection';
 import { movementModeForPath } from './mode';
+import { canEndMovementAt, canLeaveMovementHex } from './movementAccess';
 import {
   insufficientMpRangeHex,
   occupiedRangeHex,
@@ -38,6 +39,7 @@ import {
   runtimeMovementAltitudeControlContext,
   runtimeMovementProjectionBlockedReason,
 } from './runtimeCapability';
+import { jumpPostureBlockedReason } from './standaloneStandUp';
 import { isStuckMovementBlocked } from './stuckState';
 import { getStandingCost } from './validation';
 
@@ -60,6 +62,7 @@ export interface IPrePathBlockedRangeHexInput {
   readonly pendingAltitudeControl: IPendingAltitudeControlMovementCost;
   readonly standUpProjection: StandUpProjection;
   readonly hullDownExitProjection: HullDownExitProjection;
+  readonly stoodEarlierInPhase?: boolean;
   readonly ruleOptions: IMovementProjectionRuleOptions;
   readonly withReservedProjection: ReservedProjectionApplier;
 }
@@ -145,7 +148,7 @@ function deriveMapBlockedRangeHex(
 
   if (
     !hexEquals(input.origin, input.hex) &&
-    isOccupied(input.grid, input.hex)
+    !canEndMovementAt(input.grid, input.hex, input.mpType, input.unit.id)
   ) {
     return input.withReservedProjection(
       withPostureProjection(
@@ -164,11 +167,9 @@ function deriveMapBlockedRangeHex(
     );
   }
 
-  const startOccupantId = getOccupant(input.grid, input.origin);
   if (
     hexEquals(input.origin, input.hex) ||
-    startOccupantId === null ||
-    startOccupantId === input.unit.id
+    canLeaveMovementHex(input.grid, input.origin, input.mpType, input.unit.id)
   ) {
     return null;
   }
@@ -225,33 +226,23 @@ function derivePostureBlockedRangeHex(
     });
   }
 
-  if (input.unit.prone && input.mpType === MovementType.Jump) {
-    return input.withReservedProjection({
-      ...jumpBlockedRangeHex(
-        input,
-        'Unit is prone and must stand before jumping',
-      ),
-      ...input.standUpProjection,
-    });
-  }
-
-  if (
-    input.unit.hullDown &&
-    !input.unit.prone &&
-    input.mpType === MovementType.Jump
-  ) {
-    return input.withReservedProjection(
-      jumpBlockedRangeHex(
-        input,
-        'Unit is hull-down and must stand before jumping',
-        {
-          mpCost:
-            getStandingCost(input.capability) +
-            input.pendingConversion.mpCost +
-            input.pendingAltitudeControl.mpCost,
-        },
-      ),
+  if (input.mpType === MovementType.Jump) {
+    const blocked = jumpPostureBlockedReason(
+      input.unit,
+      input.stoodEarlierInPhase,
     );
+    if (blocked) {
+      const mpCost =
+        input.unit.hullDown && !input.unit.prone
+          ? getStandingCost(input.capability) +
+            input.pendingConversion.mpCost +
+            input.pendingAltitudeControl.mpCost
+          : input.reservedCost;
+      return input.withReservedProjection({
+        ...jumpBlockedRangeHex(input, blocked, { mpCost }),
+        ...(input.unit.prone ? input.standUpProjection : {}),
+      });
+    }
   }
 
   const details = input.standUpProjection.standUpPsrImpossibleReason;

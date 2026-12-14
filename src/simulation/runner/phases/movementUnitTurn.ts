@@ -23,19 +23,27 @@ import {
   getHeatAdjustedMovementCapability,
 } from '@/utils/gameplay/movement/calculations';
 import { movementInvalidReasonFromValidation } from '@/utils/gameplay/movement/commitValidation';
-import { validateMovement } from '@/utils/gameplay/movement/validation';
+import { resolveMovementCapabilityWithUnitLegProfile } from '@/utils/gameplay/movement/lateralShift';
+import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 
 import type { IMovementEvent } from '../../ai/AIPlayerEvents';
-import type { IAIPlayer } from '../../ai/IAIPlayer';
 import type { IWeapon } from '../../ai/types';
 
+import { requestAIMovement, type IAIPlayer } from '../../ai/IAIPlayer';
 import { applyMovementEvent } from '../SimulationRunnerState';
 import {
   createMovementCapability,
   toAIUnitState,
 } from '../SimulationRunnerSupport';
-import { commitValidatedMovement } from './movementCommit';
-import { resolveRunnerStandUpAttempt } from './movementStandUp';
+import {
+  commitValidatedMovement,
+  hasSourceBackedRunnerMovementState,
+  planRunnerMovementLeg,
+} from './movementCommit';
+import {
+  canAttemptRunnerStandUp,
+  resolveRunnerStandUpAttempt,
+} from './movementStandUp';
 import { createGameEvent } from './utils';
 
 type MovementUnit = IGameState['units'][string];
@@ -68,7 +76,6 @@ export function runMovementUnitTurn(
     currentState,
     unitId,
     botPlayer,
-    grid,
     events,
     gameId,
     weaponsByUnit,
@@ -80,19 +87,30 @@ export function runMovementUnitTurn(
   const unit = currentState.units[unitId];
   if (!unit || shouldSkipMovementUnit(unit)) return currentState;
 
+  // Prior activations can change both the origin and the occupants of a route.
+  const grid = gridWithUnitOccupants(
+    options.grid,
+    currentState.units,
+    unit,
+    movementCapabilitiesByUnit,
+  );
   const capabilityContext = movementCapabilityContext(
     unit,
     movementCapabilitiesByUnit?.get(unitId),
   );
   const aiUnit = toAIUnitState(unit, weaponsByUnit?.get(unitId));
-  const moveEvent = botPlayer.playMovementPhase(
+  const moveEvent = requestAIMovement(
+    botPlayer,
     aiUnit,
     grid,
     capabilityContext.capability,
+    {
+      environmentalConditions,
+      optionalRules,
+    },
   );
 
-  if (!moveEvent) return currentState;
-  if (isGoProneMovementPayload(moveEvent.payload)) {
+  if (moveEvent && isGoProneMovementPayload(moveEvent.payload)) {
     return resolveGoProneMovement({
       currentState,
       events,
@@ -103,6 +121,21 @@ export function runMovementUnitTurn(
   }
 
   if (unit.prone) {
+    const standUpCapability =
+      resolveMovementCapabilityWithUnitLegProfile(
+        unit,
+        capabilityContext.capability,
+      ) ?? capabilityContext.capability;
+    if (
+      !canAttemptRunnerStandUp({
+        unit,
+        capability: standUpCapability,
+        validationHeat: capabilityContext.validationHeat,
+        optionalRules,
+      })
+    ) {
+      return currentState;
+    }
     return resolveRunnerStandUpAttempt({
       currentState,
       events,
@@ -112,30 +145,31 @@ export function runMovementUnitTurn(
     });
   }
 
-  const validationCapability = movementCapabilityWithUnitLegProfile(
-    unit,
-    movementCapabilityForCommand(moveEvent.payload, capabilityContext),
+  if (!moveEvent) return currentState;
+
+  const commandCapability = movementCapabilityForCommand(
+    moveEvent.payload,
+    capabilityContext,
   );
-  const validation = validateMovement(
+  const validationCapability =
+    resolveMovementCapabilityWithUnitLegProfile(unit, commandCapability) ??
+    commandCapability;
+  const {
+    validation,
+    turnRules,
+    startsAfterStanding,
+    hullDownExitAttempt,
+    movementContext,
+  } = planRunnerMovementLeg({
     grid,
-    {
-      unitId,
-      coord: unit.position,
-      facing: unit.facing,
-      prone: unit.prone ?? false,
-      isStuck: unit.isStuck ?? false,
-      ...(unit.canUnstickByJumping === true
-        ? { canUnstickByJumping: true }
-        : {}),
-    },
-    moveEvent.payload.to,
-    moveEvent.payload.facing as Facing,
-    moveEvent.payload.movementType,
+    unitId,
+    unit,
+    payload: moveEvent.payload,
     validationCapability,
-    capabilityContext.validationHeat,
+    validationHeat: capabilityContext.validationHeat,
     environmentalConditions,
-    { environmentalConditions, pilotAbilities: unit.abilities },
-  );
+    optionalRules,
+  });
 
   if (!validation.valid) {
     emitInvalidMovementEvent({
@@ -163,6 +197,12 @@ export function runMovementUnitTurn(
     validationCapability,
     mpCost: validation.mpCost,
     heatGenerated: validation.heatGenerated,
+    path: validation.path,
+    pathPlanned: true,
+    turnRules,
+    startsAfterStanding,
+    hullDownExitAttempt,
+    movementContext,
     environmentalConditions,
     optionalRules,
     d6Roller,
@@ -192,10 +232,7 @@ function movementCapabilityContext(
     jumpDamageCapability,
     unit.partialWingJumpBonus,
   );
-  const hasSourceBackedMovementState =
-    unit.hasTSM === true ||
-    unit.activeMASC === true ||
-    unit.activeSupercharger === true;
+  const hasSourceBackedMovementState = hasSourceBackedRunnerMovementState(unit);
   const unboostedCapability = hasSourceBackedMovementState
     ? getHeatAdjustedMovementCapability(
         partialWingCapability,
@@ -354,15 +391,6 @@ function clearGoProneSwarmers(options: {
   return changed ? { ...currentState, units } : currentState;
 }
 
-function movementCapabilityWithUnitLegProfile(
-  unit: MovementUnit,
-  capability: IMovementCapability,
-): IMovementCapability {
-  return unit.isQuad === true && capability.mekLegProfile !== 'quad'
-    ? { ...capability, mekLegProfile: 'quad' }
-    : capability;
-}
-
 function emitInvalidMovementEvent(options: {
   currentState: IGameState;
   events: IGameEvent[];
@@ -374,31 +402,20 @@ function emitInvalidMovementEvent(options: {
   mpCost: number;
   heatGenerated: number;
 }): void {
-  const {
-    currentState,
-    events,
-    gameId,
-    unitId,
-    unit,
-    payload,
-    error,
-    mpCost,
-    heatGenerated,
-  } = options;
-  events.push(
+  options.events.push(
     createMovementInvalidEvent(
-      gameId,
-      events.length,
-      currentState.turn,
-      unitId,
-      unit.position,
-      payload.to,
-      payload.facing as Facing,
-      payload.movementType,
-      movementInvalidReasonFromValidation(error),
-      error,
-      mpCost,
-      heatGenerated,
+      options.gameId,
+      options.events.length,
+      options.currentState.turn,
+      options.unitId,
+      options.unit.position,
+      options.payload.to,
+      options.payload.facing as Facing,
+      options.payload.movementType,
+      movementInvalidReasonFromValidation(options.error),
+      options.error,
+      options.mpCost,
+      options.heatGenerated,
     ),
   );
 }

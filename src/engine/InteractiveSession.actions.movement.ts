@@ -5,6 +5,7 @@ import type {
 } from '@/types/gameplay/GameSessionMovementEvents';
 import type { D6Roller, DiceRoller } from '@/utils/gameplay/diceTypes';
 
+import { getHeatMovementPenalty } from '@/constants/heat';
 import { GameEventType } from '@/types/gameplay';
 import {
   Facing,
@@ -24,16 +25,24 @@ import { appendEvent } from '@/utils/gameplay/gameSession';
 import { appendInteractiveMovementTerrainEffects } from '@/utils/gameplay/gameSessionMovementTerrain';
 import {
   calculateMovementHeat,
+  getMaxMP,
   gridWithUnitOccupants,
   getHullDownEntryCost,
   getHullDownExitCost,
   getStandingCost,
+  hasPendingStandaloneStandUp,
   resolveRuntimeMovementCapability,
   validateCommittedMovement,
 } from '@/utils/gameplay/movement';
-import { pendingAltitudeControlMovementCost } from '@/utils/gameplay/movement/altitudeControlAccounting';
+import {
+  pendingAltitudeControlMovementCost,
+  type IPendingAltitudeControlMovementCost,
+} from '@/utils/gameplay/movement/altitudeControlAccounting';
 import { automaticWigeLandingRuntimePatch } from '@/utils/gameplay/movement/automaticWigeLanding';
-import { pendingConversionMovementCost } from '@/utils/gameplay/movement/conversionAccounting';
+import {
+  pendingConversionMovementCost,
+  type IPendingConversionMovementCost,
+} from '@/utils/gameplay/movement/conversionAccounting';
 import { hexesEnteredAlongPath } from '@/utils/gameplay/movement/eventPath';
 
 import {
@@ -45,7 +54,7 @@ import {
 export interface IApplyMovementInput {
   readonly session: IGameSession;
   readonly grid: IHexGrid;
-  readonly movementByUnit: Map<string, IMovementCapability>;
+  readonly movementByUnit: ReadonlyMap<string, IMovementCapability>;
   readonly unitId: string;
   readonly to: IHexCoordinate;
   readonly facing: Facing;
@@ -81,12 +90,15 @@ export function applyInteractiveSessionMovement(
   const gridWithOccupants = gridWithUnitOccupants(
     input.grid,
     input.session.currentState.units,
+    unit,
+    input.movementByUnit,
   );
   const rawMovementCapability = input.movementByUnit.get(input.unitId);
   const movementCapability = rawMovementCapability
     ? (resolveRuntimeMovementCapability(unit, rawMovementCapability) ??
       rawMovementCapability)
     : undefined;
+  const hasJustStood = hasPendingStandaloneStandUp(input.session, input.unitId);
   const validation = validateCommittedMovement({
     grid: gridWithOccupants,
     unit,
@@ -96,6 +108,8 @@ export function applyInteractiveSessionMovement(
     capability: movementCapability,
     path: input.path,
     standUpMode: input.standUpMode,
+    hasJustStood,
+    environmentalConditions: input.session.config.environmentalConditions,
     optionalRules: input.session.config.optionalRules,
   });
 
@@ -124,10 +138,26 @@ export function applyInteractiveSessionMovement(
       movementType: input.movementType,
       optionalRules: input.session.config.optionalRules,
     });
+    const priorStandingCost =
+      hasJustStood && movementCapability
+        ? getStandingCost(movementCapability, 'normal')
+        : 0;
     const hullDownEntryCost = movementCapability
-      ? getHullDownEntryCost(unit, movementCapability)
+      ? getHullDownEntryCost(unit, movementCapability) + priorStandingCost
       : 0;
-    if (invalidHullDownEntryDetails) {
+    const effectiveWalkMp = movementCapability
+      ? getMaxMP(
+          movementCapability,
+          MovementType.Walk,
+          getHeatMovementPenalty(unit.heat),
+        )
+      : 0;
+    const combinedHullDownInvalidDetails =
+      invalidHullDownEntryDetails ??
+      (priorStandingCost > 0 && effectiveWalkMp < hullDownEntryCost
+        ? `Needs ${hullDownEntryCost} MP to stand and enter hull-down`
+        : null);
+    if (combinedHullDownInvalidDetails) {
       return appendInteractiveMovementInvalid({
         session: input.session,
         unitId: input.unitId,
@@ -135,8 +165,11 @@ export function applyInteractiveSessionMovement(
         to: input.to,
         facing: input.facing,
         movementType: input.movementType,
-        reason: 'InvalidDestination',
-        details: invalidHullDownEntryDetails,
+        reason:
+          invalidHullDownEntryDetails === null
+            ? 'InsufficientMP'
+            : 'InvalidDestination',
+        details: combinedHullDownInvalidDetails,
         mpCost: hullDownEntryCost,
         heatGenerated: 0,
       });
@@ -151,11 +184,7 @@ export function applyInteractiveSessionMovement(
       unit.facing,
       MovementType.Walk,
       hullDownEntryCost,
-      calculateMovementHeat(MovementType.Walk, 0, {
-        movementMode: movementCapability?.movementMode,
-        movementHeatProfile: movementCapability?.movementHeatProfile,
-        partialWingJumpBonus: movementCapability?.partialWingJumpBonus,
-      }),
+      inPlaceWalkHeat(movementCapability),
       [from],
       { hullDownEntryAttempt: true },
     );
@@ -230,32 +259,17 @@ export function applyInteractiveSessionMovement(
       .some((event) => event.type === GameEventType.UnitStood);
 
     if (!standUpSucceeded) {
-      session = declareMovement(
+      return commitFailedStandUpMovement({
         session,
-        input.unitId,
+        unitId: input.unitId,
         from,
-        from,
-        unit.facing,
-        input.movementType,
-        getStandingCost(movementCapability, standUpMode),
-        calculateMovementHeat(MovementType.Walk, 0, {
-          movementMode: movementCapability.movementMode,
-          movementHeatProfile: movementCapability.movementHeatProfile,
-          partialWingJumpBonus: movementCapability.partialWingJumpBonus,
-        }),
-        [from],
-        {
-          standUpAttempt: true,
-          standUpSucceeded: false,
-          standUpMode,
-          conversionStepCount: pendingConversion.stepCount,
-          conversionMpCost: pendingConversion.mpCost,
-          altitudeControlStepCount: pendingAltitudeControl.stepCount,
-          altitudeControlMpCost: pendingAltitudeControl.mpCost,
-        },
-      );
-      session = lockMovement(session, input.unitId);
-      return session;
+        facing: unit.facing,
+        movementType: input.movementType,
+        movementCapability,
+        standUpMode,
+        pendingConversion,
+        pendingAltitudeControl,
+      });
     }
   }
 
@@ -274,10 +288,10 @@ export function applyInteractiveSessionMovement(
       standUpSucceeded,
       standUpMode,
       hullDownExitAttempt,
-      conversionStepCount: pendingConversion.stepCount,
-      conversionMpCost: pendingConversion.mpCost,
-      altitudeControlStepCount: pendingAltitudeControl.stepCount,
-      altitudeControlMpCost: pendingAltitudeControl.mpCost,
+      ...pendingRuntimeMovementOptions(
+        pendingConversion,
+        pendingAltitudeControl,
+      ),
       hexesMoved: hexesEnteredAlongPath(validation.path),
     },
   );
@@ -342,4 +356,75 @@ export function applyInteractiveSessionRuntimeMovementState(
     input.diceRoller,
     input.tonnageByUnit?.get(input.unitId),
   );
+}
+
+function inPlaceWalkHeat(
+  movementCapability: IMovementCapability | undefined,
+): number {
+  return calculateMovementHeat(MovementType.Walk, 0, {
+    movementMode: movementCapability?.movementMode,
+    movementHeatProfile: movementCapability?.movementHeatProfile,
+    partialWingJumpBonus: movementCapability?.partialWingJumpBonus,
+  });
+}
+
+function pendingRuntimeMovementOptions(
+  pendingConversion: IPendingConversionMovementCost,
+  pendingAltitudeControl: IPendingAltitudeControlMovementCost,
+) {
+  return {
+    conversionStepCount: pendingConversion.stepCount,
+    conversionMpCost: pendingConversion.mpCost,
+    altitudeControlStepCount: pendingAltitudeControl.stepCount,
+    altitudeControlMpCost: pendingAltitudeControl.mpCost,
+  };
+}
+
+/**
+ * Emit the in-place `MovementDeclared` + `MovementLocked` pair for a failed
+ * stand-up attempt. Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
+ * `MoveStep.java:580`, `GetUpStep.java:62-63`, `CarefulStandStep.java:61-67`,
+ * `MovePathHandler.java:1070,1234-1236,3037-3063`, `Compute.java:3055-3060,3099-3146`
+ * — standing in place spends stand-up MP without entering a hex, so actual
+ * distance (`delta_distance` / `hexesMoved`) MUST be recorded as `0`.
+ */
+function commitFailedStandUpMovement(input: {
+  readonly session: IGameSession;
+  readonly unitId: string;
+  readonly from: IHexCoordinate;
+  readonly facing: Facing;
+  readonly movementType: MovementType;
+  readonly movementCapability: IMovementCapability;
+  readonly standUpMode: StandUpMode;
+  readonly pendingConversion: IPendingConversionMovementCost;
+  readonly pendingAltitudeControl: IPendingAltitudeControlMovementCost;
+}): IGameSession {
+  const failedStandPath: readonly IHexCoordinate[] = [input.from];
+  const spentMp =
+    getStandingCost(input.movementCapability, input.standUpMode) +
+    input.pendingConversion.mpCost +
+    input.pendingAltitudeControl.mpCost;
+  let session = declareMovement(
+    input.session,
+    input.unitId,
+    input.from,
+    input.from,
+    input.facing,
+    input.movementType,
+    spentMp,
+    inPlaceWalkHeat(input.movementCapability),
+    failedStandPath,
+    {
+      standUpAttempt: true,
+      standUpSucceeded: false,
+      standUpMode: input.standUpMode,
+      ...pendingRuntimeMovementOptions(
+        input.pendingConversion,
+        input.pendingAltitudeControl,
+      ),
+      hexesMoved: hexesEnteredAlongPath(failedStandPath),
+    },
+  );
+  session = lockMovement(session, input.unitId);
+  return session;
 }

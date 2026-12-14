@@ -47,8 +47,14 @@ import { logger } from '@/utils/logger';
 import type { UnitAccumulator } from './useHexMapStateFromEvents.tokens';
 
 import {
-  accumulatorToToken,
   applyComponentDestroyedToPips,
+  applyDamageAppliedToPips,
+  applyLocationDestroyedToPips,
+  canonicalMechLocationCode,
+  isCenterTorsoLocation,
+} from './useHexMapStateFromEvents.pips';
+import {
+  accumulatorToToken,
   seedAccumulator,
 } from './useHexMapStateFromEvents.tokens';
 
@@ -238,16 +244,27 @@ function applyMovementDeclaredEvent(
   acc.prone = proneAfterMovementDeclared(acc.prone, payload);
 }
 
+function locationKeyForDamageTracking(location: string): string {
+  return canonicalMechLocationCode(location) ?? location;
+}
+
 function markDamagedLocation(acc: UnitAccumulator, location: string): void {
   const next = new Set(acc.damagedLocations);
-  next.add(location);
+  next.add(locationKeyForDamageTracking(location));
   acc.damagedLocations = next;
 }
 
 function markDestroyedLocation(acc: UnitAccumulator, location: string): void {
   markDamagedLocation(acc, location);
-  if (location === 'CT') {
+  if (isCenterTorsoLocation(location)) {
     acc.isDestroyed = true;
+  }
+  if (acc.unitType === TokenUnitType.Mech) {
+    acc.armorPipState = applyLocationDestroyedToPips(
+      acc.armorPipState,
+      acc.mechArchetype,
+      location,
+    );
   }
 }
 
@@ -256,10 +273,21 @@ function applyDamageAppliedEvent(
   context: ReplayProjectionContext,
 ): void {
   const payload = event.payload as IDamageAppliedPayload;
-  if (payload.locationDestroyed !== true) return;
-
   const acc = context.accumulators.get(payload.unitId);
-  if (acc) markDestroyedLocation(acc, payload.location);
+  if (!acc) return;
+
+  if (acc.unitType === TokenUnitType.Mech) {
+    acc.armorPipState = applyDamageAppliedToPips(
+      acc.armorPipState,
+      acc.mechArchetype,
+      payload,
+      acc.initialStructureByCode,
+    );
+  }
+
+  if (payload.locationDestroyed === true || payload.structureRemaining <= 0) {
+    markDestroyedLocation(acc, payload.location);
+  }
 }
 
 function applyLocationDestroyedEvent(
@@ -268,7 +296,12 @@ function applyLocationDestroyedEvent(
 ): void {
   const payload = event.payload as ILocationDestroyedPayload;
   const acc = context.accumulators.get(payload.unitId);
-  if (acc) markDestroyedLocation(acc, payload.location);
+  if (!acc) return;
+
+  markDestroyedLocation(acc, payload.location);
+  if (payload.cascadedTo !== undefined) {
+    markDestroyedLocation(acc, payload.cascadedTo);
+  }
 }
 
 function applyTransferDamageEvent(
@@ -277,7 +310,16 @@ function applyTransferDamageEvent(
 ): void {
   const payload = event.payload as ITransferDamagePayload;
   const acc = context.accumulators.get(payload.unitId);
-  if (acc) markDamagedLocation(acc, payload.fromLocation);
+  if (!acc) return;
+
+  markDamagedLocation(acc, payload.fromLocation);
+  if (acc.unitType === TokenUnitType.Mech) {
+    acc.armorPipState = applyLocationDestroyedToPips(
+      acc.armorPipState,
+      acc.mechArchetype,
+      payload.fromLocation,
+    );
+  }
 }
 
 function applyUnitDestroyedEvent(
@@ -332,12 +374,15 @@ function applyMechPipDamage(
   const acc = context.accumulators.get(payload.unitId);
   if (!acc || acc.unitType !== TokenUnitType.Mech) return;
 
-  const locationAlreadyDestroyed = acc.damagedLocations.has(payload.location);
+  const locationAlreadyDestroyed = acc.damagedLocations.has(
+    locationKeyForDamageTracking(payload.location),
+  );
   acc.armorPipState = applyComponentDestroyedToPips(
     acc.armorPipState,
     payload.location,
     payload.componentType,
     locationAlreadyDestroyed,
+    acc.mechArchetype,
   );
 }
 

@@ -14,6 +14,7 @@ import { MovementType } from '@/types/gameplay';
 import { hexEquals } from '../hexMath';
 import {
   buildCommittedMovementContext,
+  committedMovementPlanReservedCost,
   validateCommitReadiness,
   type ICommittedMovementContext,
 } from './commitValidationContext';
@@ -24,9 +25,12 @@ import {
 } from './commitValidationPath';
 import { movementCostContextForCapability } from './costContext';
 import { buildMovementEventPath } from './eventPath';
+import { lateralShiftMpSurcharge } from './eventPathDecomposition';
 import { groundTurnRulesForUnit } from './groundTurnRules';
+import { lateralShiftUnitContextForUnit } from './lateralShift';
 import { deriveMovementRangeHexForDestination } from './reachable';
-import { validateMovement } from './validation';
+import { jumpPostureBlockedReason } from './standaloneStandUp';
+import { planMovement, type IPlannedMovement } from './validation';
 
 export interface ICommittedMovementValidationInput {
   readonly grid: IHexGrid;
@@ -37,6 +41,11 @@ export interface ICommittedMovementValidationInput {
   readonly capability?: IMovementCapability | null;
   readonly path?: readonly IHexCoordinate[];
   readonly standUpMode?: StandUpMode;
+  /**
+   * True when the unit already completed a standalone successful stand-up
+   * (`UnitStood`) in the current Movement phase and has not yet consumed it.
+   */
+  readonly hasJustStood?: boolean;
   readonly environmentalConditions?: IEnvironmentalConditions;
   readonly optionalRules?: readonly string[] | undefined;
 }
@@ -109,16 +118,53 @@ export function validateCommittedMovement(
     {
       environmentalConditions: input.environmentalConditions,
       optionalRules: input.optionalRules,
+      hasJustStood: input.hasJustStood,
     },
   );
+  // The range overlay omits the origin. An in-place jump still has to
+  // satisfy the posture check after the lock, immobility and jet checks.
+  if (
+    !projection &&
+    input.movementType === MovementType.Jump &&
+    context.movementCapability.jumpMP > 0
+  ) {
+    const details = jumpPostureBlockedReason(
+      input.unit,
+      context.stoodEarlierInPhase,
+    );
+    if (details) return { valid: false, reason: 'InvalidDestination', details };
+  }
+
+  const turnRules = groundTurnRulesForUnit(
+    input.unit,
+    context.movementCapability,
+  );
+  const movementContext = committedMovementCostContext(input, context);
+  const lateralShiftQualifies =
+    lateralShiftMpSurcharge({
+      from,
+      to: input.to,
+      fromFacing: input.unit.facing,
+      toFacing: input.facing,
+      movementType: input.movementType,
+      path: input.path ?? [from, input.to],
+      movementCapability: context.movementCapability,
+      turnRules,
+      startsAfterStanding: context.startsAfterStanding,
+      movementContext,
+    }) !== null;
   const shouldDeferImpossibleStandUpResolution =
     input.unit.prone === true &&
     input.movementType !== MovementType.Jump &&
     projection?.standUpPsrImpossibleReason;
+  const shouldDeferLateralInsufficientMp =
+    projection?.movementInvalidReason === 'InsufficientMP' &&
+    lateralShiftQualifies;
   if (
     projection &&
     !projection.reachable &&
-    !shouldDeferImpossibleStandUpResolution
+    !shouldDeferImpossibleStandUpResolution &&
+    !shouldDeferLateralInsufficientMp
   ) {
     return {
       valid: false,
@@ -132,9 +178,9 @@ export function validateCommittedMovement(
     };
   }
 
-  const validation = validateMovement(
-    input.grid,
-    {
+  const validation = planMovement({
+    grid: input.grid,
+    position: {
       unitId: input.unit.id,
       coord: from,
       facing: input.unit.facing,
@@ -144,22 +190,17 @@ export function validateCommittedMovement(
         ? { canUnstickByJumping: true }
         : {}),
     },
-    input.to,
-    input.facing,
-    input.movementType,
-    context.movementCapability,
-    input.unit.heat,
-    input.environmentalConditions,
-    movementCostContextForCapability(
-      input.movementType,
-      context.movementCapability,
-      {
-        environmentalConditions: input.environmentalConditions,
-        optionalRules: input.optionalRules,
-        pilotAbilities: input.unit.abilities,
-      },
-    ),
-  );
+    destination: input.to,
+    newFacing: input.facing,
+    movementType: input.movementType,
+    capability: context.movementCapability,
+    currentHeat: input.unit.heat,
+    environmentalConditions: input.environmentalConditions,
+    movementContext,
+    turnRules,
+    startsAfterStanding: context.startsAfterStanding,
+    reservedCost: committedMovementPlanReservedCost(input, context),
+  });
 
   if (!validation.valid) {
     // Audit 2026-06-09 B-4: the projection is the canonical movement
@@ -183,6 +224,7 @@ export function validateCommittedMovement(
     context,
     projection,
     validation,
+    lateralShiftQualifies,
   });
 }
 
@@ -191,16 +233,13 @@ function resolveValidatorAcceptedMovement(input: {
   readonly from: IHexCoordinate;
   readonly context: ICommittedMovementContext;
   readonly projection: ReturnType<typeof deriveMovementRangeHexForDestination>;
-  readonly validation: ReturnType<typeof validateMovement>;
+  readonly validation: IPlannedMovement;
+  readonly lateralShiftQualifies: boolean;
 }): CommittedMovementValidationResult {
-  const { context, from, projection, validation } = input;
+  const { context, from, lateralShiftQualifies, projection, validation } =
+    input;
   const originalInput = input.input;
-  let mpCost = committedMovementBaseMpCost({
-    input: originalInput,
-    from,
-    context,
-    validationMpCost: validation.mpCost,
-  });
+  let mpCost = validation.mpCost;
   let heatGenerated = validation.heatGenerated;
   let committedPath: readonly IHexCoordinate[] | undefined;
 
@@ -210,18 +249,19 @@ function resolveValidatorAcceptedMovement(input: {
     committedPath = projection.path ?? [from, originalInput.to];
   }
 
-  const pathToValidate = committedPathToValidate(originalInput, projection);
-  const pathValidation = validateOptionalCommittedPath({
+  const resolvedPath = resolveAcceptedCommittedPath({
     input: originalInput,
-    path: pathToValidate,
     from,
     context,
+    projection,
+    validation,
     heatGenerated,
+    lateralShiftQualifies,
   });
-  if (pathValidation?.valid === false) return pathValidation;
-  if (pathValidation?.valid === true) {
-    mpCost = pathValidation.mpCost ?? mpCost;
-    committedPath = pathToValidate;
+  if (resolvedPath.kind === 'rejected') return resolvedPath.result;
+  if (resolvedPath.path !== undefined) {
+    mpCost = resolvedPath.mpCost ?? mpCost;
+    committedPath = resolvedPath.path;
   }
 
   return {
@@ -235,38 +275,147 @@ function resolveValidatorAcceptedMovement(input: {
         from,
         to: originalInput.to,
         movementType: originalInput.movementType,
-        maxCost: mpCost,
-        movementContext: {
-          environmentalConditions: originalInput.environmentalConditions,
-          pilotAbilities: originalInput.unit.abilities,
-        },
+        capability: context.movementCapability,
+        maxCost: Math.max(
+          0,
+          mpCost - committedMovementPlanReservedCost(originalInput, context),
+        ),
+        movementContext: committedMovementCostContext(originalInput, context),
       }),
   };
 }
 
-function committedMovementBaseMpCost(input: {
+type AcceptedCommittedPathResolution =
+  | {
+      readonly kind: 'rejected';
+      readonly result: CommittedMovementValidationResult;
+    }
+  | {
+      readonly kind: 'accepted';
+      readonly mpCost?: number;
+      readonly path?: readonly IHexCoordinate[];
+    };
+
+/**
+ * Validate the committed path through `validateSuppliedMovementPath`.
+ * Explicit supplied paths are never substituted. For destination-only
+ * declarations, `planMovement`'s declared-facing route is preferred over
+ * `projection.path` when `projection.path` is rejected or strictly more
+ * expensive once the declared final facing is priced; ties keep
+ * `projection.path` to avoid unnecessary route drift.
+ */
+function resolveAcceptedCommittedPath(input: {
   readonly input: ICommittedMovementValidationInput;
   readonly from: IHexCoordinate;
   readonly context: ICommittedMovementContext;
-  readonly validationMpCost: number;
-}): number {
-  if (input.context.standingCost <= 0) return input.validationMpCost;
-  if (input.input.movementType === MovementType.Jump) {
-    return input.validationMpCost;
+  readonly projection: ReturnType<typeof deriveMovementRangeHexForDestination>;
+  readonly validation: IPlannedMovement;
+  readonly heatGenerated: number;
+  readonly lateralShiftQualifies: boolean;
+}): AcceptedCommittedPathResolution {
+  const {
+    from,
+    input: originalInput,
+    lateralShiftQualifies,
+    projection,
+    validation,
+  } = input;
+  if (originalInput.path !== undefined) {
+    return validateCandidateCommittedPath({
+      ...input,
+      path: originalInput.path,
+    });
   }
-  if (input.input.movementType === MovementType.Stationary) {
-    return input.validationMpCost;
+
+  const projectionPath = projection?.reachable ? projection.path : undefined;
+  const plannedPath =
+    validation.valid && validation.path !== undefined
+      ? validation.path
+      : validation.valid &&
+          lateralShiftQualifies &&
+          projectionPath !== undefined &&
+          projectionPath.length !== 2
+        ? [from, originalInput.to]
+        : undefined;
+
+  if (projectionPath === undefined && plannedPath === undefined) {
+    return { kind: 'accepted' };
   }
-  return hexEquals(input.from, input.input.to)
-    ? input.context.reservedCost
-    : input.validationMpCost;
+  if (
+    projectionPath !== undefined &&
+    (plannedPath === undefined || pathsMatch(projectionPath, plannedPath))
+  ) {
+    return validateCandidateCommittedPath({ ...input, path: projectionPath });
+  }
+  if (projectionPath === undefined) {
+    return validateCandidateCommittedPath({ ...input, path: plannedPath! });
+  }
+
+  const projectionResult = validateCandidateCommittedPath({
+    ...input,
+    path: projectionPath,
+  });
+  const plannedResult = validateCandidateCommittedPath({
+    ...input,
+    path: plannedPath!,
+  });
+
+  if (
+    plannedResult.kind === 'accepted' &&
+    (projectionResult.kind === 'rejected' ||
+      (plannedResult.mpCost ?? Infinity) <
+        (projectionResult.mpCost ?? Infinity))
+  ) {
+    return plannedResult;
+  }
+  if (projectionResult.kind === 'accepted') {
+    return projectionResult;
+  }
+  if (
+    plannedResult.kind === 'rejected' &&
+    projectionResult.kind === 'rejected'
+  ) {
+    const plannedCost = plannedResult.result.mpCost ?? Infinity;
+    const projectionCost = projectionResult.result.mpCost ?? Infinity;
+    return plannedCost < projectionCost ? plannedResult : projectionResult;
+  }
+  return projectionResult;
+}
+
+function validateCandidateCommittedPath(input: {
+  readonly input: ICommittedMovementValidationInput;
+  readonly path: readonly IHexCoordinate[];
+  readonly from: IHexCoordinate;
+  readonly context: ICommittedMovementContext;
+  readonly heatGenerated: number;
+}): AcceptedCommittedPathResolution {
+  const pathValidation = validateOptionalCommittedPath(input);
+  if (pathValidation?.valid === false) {
+    return { kind: 'rejected', result: pathValidation };
+  }
+  return {
+    kind: 'accepted',
+    mpCost: pathValidation?.mpCost,
+    path: input.path,
+  };
+}
+
+function pathsMatch(
+  a: readonly IHexCoordinate[],
+  b: readonly IHexCoordinate[],
+): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (!hexEquals(a[i], b[i])) return false;
+  }
+  return true;
 }
 
 /**
- * The path a commit prices: the supplied path, or for a destination-only
- * declaration the projection's route, so both price the entries, every turn
- * and the turn to the declared final facing through one owner
- * (`validateSuppliedMovementPath`; MegaMek `TurnStep.java:77-79`).
+ * The path a commit prices when `planMovement` rejected: the supplied path,
+ * or for a destination-only declaration the projection's route, so both price
+ * the entries, every turn and the turn to the declared final facing through
+ * one owner (`validateSuppliedMovementPath`; MegaMek `TurnStep.java:77-79`).
  */
 function committedPathToValidate(
   input: ICommittedMovementValidationInput,
@@ -276,24 +425,40 @@ function committedPathToValidate(
   return projection?.reachable ? projection.path : undefined;
 }
 
-function validateOptionalCommittedPath(input: {
+function committedMovementCostContext(
+  input: ICommittedMovementValidationInput,
+  context: ICommittedMovementContext,
+) {
+  return movementCostContextForCapability(
+    input.movementType,
+    context.movementCapability,
+    {
+      environmentalConditions: input.environmentalConditions,
+      optionalRules: input.optionalRules,
+      pilotAbilities: input.unit.abilities,
+      lateralShiftUnit: lateralShiftUnitContextForUnit(
+        input.unit,
+        context.movementCapability,
+      ),
+    },
+  );
+}
+
+function validateCommittedSuppliedPath(input: {
   readonly input: ICommittedMovementValidationInput;
-  readonly path: readonly IHexCoordinate[] | undefined;
+  readonly path: readonly IHexCoordinate[];
   readonly from: IHexCoordinate;
   readonly context: ICommittedMovementContext;
-  readonly heatGenerated: number;
-}): ISuppliedMovementPathValidation | null {
+}): ISuppliedMovementPathValidation {
   const originalInput = input.input;
-  if (input.path === undefined) return null;
-
-  const pathValidation = validateSuppliedMovementPath({
+  return validateSuppliedMovementPath({
     grid: originalInput.grid,
     from: input.from,
     to: originalInput.to,
     path: input.path,
     fromFacing: originalInput.unit.facing,
     toFacing: originalInput.facing,
-    startsAfterStanding: input.context.standingCost > 0,
+    startsAfterStanding: input.context.startsAfterStanding,
     turnRules: groundTurnRulesForUnit(
       originalInput.unit,
       input.context.movementCapability,
@@ -306,6 +471,27 @@ function validateOptionalCommittedPath(input: {
     environmentalConditions: originalInput.environmentalConditions,
     optionalRules: originalInput.optionalRules,
     pilotAbilities: originalInput.unit.abilities,
+    lateralShiftUnit: lateralShiftUnitContextForUnit(
+      originalInput.unit,
+      input.context.movementCapability,
+    ),
+  });
+}
+
+function validateOptionalCommittedPath(input: {
+  readonly input: ICommittedMovementValidationInput;
+  readonly path: readonly IHexCoordinate[] | undefined;
+  readonly from: IHexCoordinate;
+  readonly context: ICommittedMovementContext;
+  readonly heatGenerated: number;
+}): ISuppliedMovementPathValidation | null {
+  if (input.path === undefined) return null;
+
+  const pathValidation = validateCommittedSuppliedPath({
+    input: input.input,
+    path: input.path,
+    from: input.from,
+    context: input.context,
   });
   if (pathValidation.valid) return pathValidation;
 
@@ -323,7 +509,7 @@ function resolveValidatorRejection(input: {
   readonly from: IHexCoordinate;
   readonly context: ICommittedMovementContext;
   readonly projection: ReturnType<typeof deriveMovementRangeHexForDestination>;
-  readonly validation: ReturnType<typeof validateMovement>;
+  readonly validation: IPlannedMovement;
 }): CommittedMovementValidationResult {
   const { context, from, projection, validation } = input;
   const originalInput = input.input;
@@ -351,6 +537,7 @@ function resolveValidatorRejection(input: {
     pendingAltitudeControlCost: context.pendingAltitudeControl.mpCost,
     environmentalConditions: originalInput.environmentalConditions,
     optionalRules: originalInput.optionalRules,
+    pilotAbilities: originalInput.unit.abilities,
   });
   if (directBlockedStep) {
     return {
@@ -384,26 +571,11 @@ function commitProjectionAcceptedResult(input: {
   const pathToValidate = committedPathToValidate(originalInput, projection);
 
   if (pathToValidate !== undefined) {
-    const pathValidation = validateSuppliedMovementPath({
-      grid: originalInput.grid,
-      from,
-      to: originalInput.to,
+    const pathValidation = validateCommittedSuppliedPath({
+      input: originalInput,
       path: pathToValidate,
-      fromFacing: originalInput.unit.facing,
-      toFacing: originalInput.facing,
-      startsAfterStanding: context.standingCost > 0,
-      turnRules: groundTurnRulesForUnit(
-        originalInput.unit,
-        context.movementCapability,
-      ),
-      movementType: originalInput.movementType,
-      capability: context.movementCapability,
-      maxCost: context.maxCost,
-      standingCost: context.reservedCost,
-      reservedCostLabel: context.reservedCostLabel,
-      environmentalConditions: originalInput.environmentalConditions,
-      optionalRules: originalInput.optionalRules,
-      pilotAbilities: originalInput.unit.abilities,
+      from,
+      context,
     });
     if (!pathValidation.valid) {
       return {

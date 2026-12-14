@@ -376,3 +376,11 @@ export function coordToBoardLabel(coord: IHexCoordinate): string {
   const rowStr = String(((row % 100) + 100) % 100).padStart(2, '0');
   return `${colStr}${rowStr}`;
 }
+
+export function isFacing(value: number): value is Facing {
+  return (
+    Number.isInteger(value) &&
+    value >= Facing.North &&
+    value <= Facing.Northwest
+  );
+}

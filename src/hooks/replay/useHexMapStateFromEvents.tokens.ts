@@ -11,20 +11,27 @@ import type {
 } from '@/types/gameplay';
 import type {
   ArmorPipState,
-  BipedPipLocation,
-  PipLocationState,
-  QuadPipLocation,
+  ChassisArchetype,
 } from '@/types/gameplay/UnitSpriteTypes';
 
 import { Facing, TokenUnitType } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 
+import type { CanonicalMechLocationCode } from './useHexMapStateFromEvents.pips';
+
+import { normalizeStructureBaseline } from './useHexMapStateFromEvents.pips';
+
 export interface UnitAccumulator {
   readonly unitId: string;
   readonly name: string;
   readonly side: IGameUnit['side'];
   readonly unitType: TokenUnitType;
+  readonly mechArchetype: ChassisArchetype;
+  readonly initialStructureByCode?: ReadonlyMap<
+    CanonicalMechLocationCode,
+    number
+  >;
   position: IHexCoordinate;
   facing: Facing;
   isDestroyed: boolean;
@@ -81,11 +88,17 @@ function designationFor(name: string): string {
 
 export function seedAccumulator(unit: IGameUnit): UnitAccumulator {
   const tokenType = tokenTypeFor(unit.unitType);
+  const initialStructureByCode =
+    tokenType === TokenUnitType.Mech
+      ? normalizeStructureBaseline(unit.structureByLocation)
+      : undefined;
   const acc: UnitAccumulator = {
     unitId: unit.id,
     name: unit.name,
     side: unit.side,
     unitType: tokenType,
+    mechArchetype: unit.isQuad === true ? 'quad' : 'humanoid',
+    ...(initialStructureByCode !== undefined && { initialStructureByCode }),
     position: { q: 0, r: 0 },
     facing: Facing.North,
     isDestroyed: false,
@@ -194,6 +207,7 @@ export function accumulatorToToken(acc: UnitAccumulator): IUnitToken {
       const token: IMechToken = {
         ...base,
         unitType: TokenUnitType.Mech,
+        ...(acc.mechArchetype === 'quad' && { isQuad: true }),
         ...(acc.armorPipState !== undefined && {
           armorPipState: acc.armorPipState,
         }),
@@ -203,102 +217,4 @@ export function accumulatorToToken(acc: UnitAccumulator): IUnitToken {
   }
 }
 
-const INTERNAL_COMPONENT_TYPES: ReadonlySet<string> = new Set([
-  'engine',
-  'gyro',
-  'weapon',
-  'actuator',
-  'heat_sink',
-  'cockpit',
-  'sensor',
-  'life_support',
-  'jump_jet',
-  'ammo',
-]);
-
-const BIPED_LOCATION_BY_CODE: Readonly<Record<string, BipedPipLocation>> = {
-  HD: 'head',
-  CT: 'centerTorso',
-  LT: 'leftTorso',
-  RT: 'rightTorso',
-  LA: 'leftArm',
-  RA: 'rightArm',
-  LL: 'leftLeg',
-  RL: 'rightLeg',
-};
-
-const QUAD_LOCATION_BY_CODE: Readonly<Record<string, QuadPipLocation>> = {
-  HD: 'head',
-  CT: 'centerTorso',
-  FLL: 'frontLeftLeg',
-  FRL: 'frontRightLeg',
-  RLL: 'rearLeftLeg',
-  RRL: 'rearRightLeg',
-};
-
-function bipedLocationFromCode(code: string): BipedPipLocation | null {
-  return BIPED_LOCATION_BY_CODE[code] ?? null;
-}
-
-function quadLocationFromCode(code: string): QuadPipLocation | null {
-  return QUAD_LOCATION_BY_CODE[code] ?? null;
-}
-
-function emptyArmorPipState(): ArmorPipState {
-  const fullLocations: Record<BipedPipLocation, PipLocationState> = {
-    head: 'full',
-    centerTorso: 'full',
-    leftTorso: 'full',
-    rightTorso: 'full',
-    leftArm: 'full',
-    rightArm: 'full',
-    leftLeg: 'full',
-    rightLeg: 'full',
-  };
-  return {
-    archetype: 'humanoid',
-    locations: fullLocations,
-  };
-}
-
-export function applyComponentDestroyedToPips(
-  prev: ArmorPipState | undefined,
-  locationCode: string,
-  componentType: string,
-  locationAlreadyDestroyed: boolean,
-): ArmorPipState | undefined {
-  const base = prev ?? emptyArmorPipState();
-  if (base.archetype === 'quad') {
-    const key = quadLocationFromCode(locationCode);
-    if (key === null) return prev;
-    const current = base.locations[key];
-    const next = nextPipState(current, componentType, locationAlreadyDestroyed);
-    if (next === current) return prev;
-    return {
-      archetype: 'quad',
-      locations: { ...base.locations, [key]: next },
-    };
-  }
-
-  const key = bipedLocationFromCode(locationCode);
-  if (key === null) return prev;
-  const current = base.locations[key];
-  const next = nextPipState(current, componentType, locationAlreadyDestroyed);
-  if (next === current) return prev;
-  return {
-    archetype: base.archetype,
-    locations: { ...base.locations, [key]: next },
-  };
-}
-
-function nextPipState(
-  current: PipLocationState,
-  componentType: string,
-  locationAlreadyDestroyed: boolean,
-): PipLocationState {
-  if (current === 'destroyed' || current === 'missing') return current;
-  if (locationAlreadyDestroyed) return 'destroyed';
-  if (INTERNAL_COMPONENT_TYPES.has(componentType)) return 'structure';
-  if (current === 'full') return 'partial';
-  return current;
-}
+export { applyComponentDestroyedToPips } from './useHexMapStateFromEvents.pips';

@@ -25,6 +25,7 @@ import type { IFindPathOptions, IPathSearchSpace } from './pathfinding';
 
 import { coordToKey, hexEquals, hexNeighbors } from '../hexMath';
 import { groundTurnMpCost } from './eventPath';
+import { canEndMovementAt, canLeaveMovementHex } from './movementAccess';
 import { classifyNeighbourEntry } from './pathfinding';
 
 export interface ITurnAwareGroundSearchRequest {
@@ -35,6 +36,13 @@ export interface ITurnAwareGroundSearchRequest {
   readonly options?: IFindPathOptions;
   /** Unit-type turn rules; omitted, every hexside turned costs 1 MP. */
   readonly turnRules?: IGroundTurnRules;
+  /**
+   * Unit stood up (GET_UP / CAREFUL_STAND) at the start of this movement, so
+   * turns before the first step are free (MegaMek 48fcb2f64
+   * `GetUpStep.java:63`, `CarefulStandStep.java:67`, `TurnStep.java:78`,
+   * `MoveStep.java:575`).
+   */
+  readonly startsAfterStanding?: boolean;
 }
 
 interface IStateNode {
@@ -70,6 +78,9 @@ export class TurnAwareGroundSearch {
     readonly path: readonly IHexCoordinate[];
     readonly mpCost: number;
   } | null {
+    const { grid, movementType } = this.request.space;
+    if (grid.movementOccupancy && !canEndMovementAt(grid, end, movementType))
+      return null;
     let best: IStateNode | null = null;
     let bestCost = Infinity;
     for (let facing = 0; facing < 6; facing++) {
@@ -103,7 +114,10 @@ export class TurnAwareGroundSearch {
       maxCost,
       options = {},
       turnRules,
+      startsAfterStanding,
     } = this.request;
+    if (!canLeaveMovementHex(space.grid, space.start, space.movementType))
+      return;
     const best = new Map<string, IStateNode>();
     const open: IStateNode[] = [];
     let nextSeq = 0;
@@ -139,18 +153,20 @@ export class TurnAwareGroundSearch {
           options,
         );
         if (entry === 'blocked') continue;
+        const isFirstStep = current.parent === null;
         const stepCost = space.stepCost(
           current.coord,
           fromKey,
           direction,
           neighbor,
-          current.parent === null,
+          isFirstStep,
         );
         if (!Number.isFinite(stepCost)) continue;
-        const g =
-          current.g +
-          stepCost +
-          groundTurnMpCost(current.facing, direction as Facing, turnRules);
+        const turnCost =
+          isFirstStep && startsAfterStanding === true
+            ? 0
+            : groundTurnMpCost(current.facing, direction as Facing, turnRules);
+        const g = current.g + stepCost + turnCost;
         if (g > maxCost) continue;
         const key = stateKey(coordToKey(neighbor), direction);
         if (this.settled.has(key)) continue;

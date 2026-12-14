@@ -10,10 +10,16 @@ import type { UnitMovementType } from './types';
 import { isInBounds, isOccupied } from '../hexGrid';
 import { hexDistance, hexEquals, hexNeighbors, coordToKey } from '../hexMath';
 import {
+  effectiveStepIsFirst,
   getHexMovementCost,
   type IMovementCostContext,
   movementCostContextForStep,
 } from './calculations';
+import {
+  canEndMovementAt,
+  canLeaveMovementHex,
+  canPassMovementHex,
+} from './movementAccess';
 import { isPavementRoadBonusSurfaceFeature } from './terrainRules';
 
 export interface IFindPathOptions {
@@ -80,7 +86,8 @@ export function createPathSearchSpace(
     start,
     movementType,
     stepCost(from, fromKey, direction, to, isFirstStep) {
-      const priceKey = isFirstStep ? `${fromKey}!` : fromKey;
+      const effectiveFirstStep = effectiveStepIsFirst(context, isFirstStep);
+      const priceKey = effectiveFirstStep ? `${fromKey}!` : fromKey;
       let row = prices.get(priceKey);
       if (!row) {
         row = new Float64Array(6).fill(NaN);
@@ -93,7 +100,7 @@ export function createPathSearchSpace(
           to,
           movementType,
           from,
-          movementCostContextForStep(context, isFirstStep),
+          movementCostContextForStep(context, effectiveFirstStep),
         );
         // A NaN price becomes Infinity: both fail the finiteness guard, and
         // every call, first or memoised, returns the same stored value.
@@ -171,7 +178,8 @@ interface IFloodNode extends IOpenNode {
 /**
  * How a search may enter a neighbour hex:
  * - `blocked`: never;
- * - `endOnly`: only as the end of a path (an occupied hex);
+ * - `endOnly`: only as the end of a path
+ * - `passOnly`: may be crossed but cannot be the destination
  * - `open`: as the end or a hex passed through.
  *
  * The one owner of the neighbour-entry rule (AGENTS.md invariant 1). Both
@@ -179,7 +187,7 @@ interface IFloodNode extends IOpenNode {
  * for the price and the bound, so a rule change moves the A* and the overlay's
  * flood together. A new `IFindPathOptions` key is handled here.
  */
-export type NeighbourEntry = 'blocked' | 'endOnly' | 'open';
+export type NeighbourEntry = 'blocked' | 'endOnly' | 'passOnly' | 'open';
 
 export function classifyNeighbourEntry(
   grid: IHexGrid,
@@ -194,7 +202,11 @@ export function classifyNeighbourEntry(
   ) {
     return 'blocked';
   }
-  return isOccupied(grid, neighbor) ? 'endOnly' : 'open';
+  if (!grid.movementOccupancy)
+    return isOccupied(grid, neighbor) ? 'endOnly' : 'open';
+  const end = canEndMovementAt(grid, neighbor, movementType);
+  const pass = canPassMovementHex(grid, neighbor, movementType);
+  return pass ? (end ? 'open' : 'passOnly') : end ? 'endOnly' : 'blocked';
 }
 
 /**
@@ -239,6 +251,9 @@ export function findPathInSearchSpace(
     return [start];
   }
 
+  if (!canLeaveMovementHex(grid, start, movementType)) return null;
+  if (grid.movementOccupancy && !canEndMovementAt(grid, end, movementType))
+    return null;
   const openSet = new Map<string, IOpenNode>();
   const closedSet = new Map<string, IOpenNode>();
   const heap = new OpenNodeHeap<IOpenNode>();
@@ -341,6 +356,7 @@ export function floodSearchSpace(
   const { grid, start, movementType } = space;
   const best = new Map<string, IFloodNode>();
   const settled = new Map<string, number>();
+  const transitOnly = new Set<string>();
   const heap = new OpenNodeHeap<IFloodNode>();
   const startKey = coordToKey(start);
   let nextSeq = 0;
@@ -353,6 +369,8 @@ export function floodSearchSpace(
     seq: nextSeq++,
     endOnly: false,
   };
+  if (!canLeaveMovementHex(grid, start, movementType))
+    return settled.set(startKey, 0);
   best.set(startKey, startNode);
   heap.push(startNode);
 
@@ -376,6 +394,7 @@ export function floodSearchSpace(
         options,
       );
       if (entry === 'blocked') continue;
+      if (entry === 'passOnly') transitOnly.add(neighborKey);
       const tentativeG = enteredCost(
         space,
         current,
@@ -401,6 +420,8 @@ export function floodSearchSpace(
     }
   }
 
+  // Transit nodes are needed during the sweep, but cannot be offered as stops.
+  for (const key of transitOnly) settled.delete(key);
   return settled;
 }
 

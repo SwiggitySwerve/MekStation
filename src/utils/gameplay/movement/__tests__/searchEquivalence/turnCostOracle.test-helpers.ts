@@ -1,11 +1,50 @@
 /**
- * Test-only correction to the frozen entry-cost search. MegaMek 48fcb2f64,
- * MoveStep.java:3293,3575 and TurnStep.java:77-79 charge both entry and turns.
- * Compare routes by hex and facing (MovePathFinder.java:55). The production
- * search uses a priority queue. Here we enumerate successive MP budgets,
- * keeping complete paths, in first-discovery order for equal costs.
+ * Test-only independent turn-cost and standing-posture oracle correcting the
+ * frozen entry-cost search (`reference*.test-helpers.ts`, origin/main 438598bd9).
+ *
+ * All turn-rule, standing/hull-down posture, and turning-MP formulas below are
+ * derived independently from pinned MegaMek (`config/reference-policy/derivation.json`
+ * `goalPins.megamek`: `48fcb2f64a1b3f2d575707ce5653dad64927b587`) without calling
+ * production `groundTurnRules.ts`, `eventPath.ts`, `hullDownExit.ts`,
+ * `standaloneStandUp.ts`, or `validation.ts` (`getStandingCost`):
+ * - `megamek/src/megamek/common/moves/MoveStep.java:3293,3575` &
+ *   `megamek/src/megamek/common/pathfinder/MovePathFinder.java:55`:
+ *   charge both entry and turns and compare routes by `(hex, facing)`.
+ * - `megamek/src/megamek/common/moves/TurnStep.java:76-79`:
+ *   standard turns cost 1 MP/hexside; jumping, `isHasJustStood()`, `BattleArmor`,
+ *   and `ConvInfantry` without active field artillery turn for 0 MP.
+ * - `megamek/src/megamek/common/moves/TurnStep.java:90-96`,
+ *   `megamek/src/megamek/common/units/Mek.java:1397-1404`,
+ *   `megamek/src/megamek/common/units/TripodMek.java:101-103`:
+ *   an intact `TripodMek` (no destroyed `left_leg`, `right_leg`, `center_leg`)
+ *   pays only the first facing change of consecutive turns.
+ * - `megamek/src/megamek/common/moves/GetUpStep.java:62-63` &
+ *   `megamek/src/megamek/common/moves/CarefulStandStep.java:61-67`:
+ *   standing costs `runMP === 1 ? 1 : 2` (or `walkMP` for careful stand when
+ *   `walkMP > 2`) and sets `hasJustStood = true`.
+ * - `megamek/src/megamek/common/moves/MoveStep.java:575,1002`:
+ *   `hasJustStood` persists across non-moving steps and clears on the first
+ *   hex entry.
+ * - `megamek/src/megamek/common/moves/MoveStep.java:2276-2285` &
+ *   `megamek/src/megamek/common/moves/StartJumpStep.java:61`:
+ *   Jump never uses ground `startsAfterStanding` overrides.
+ * - `megamek/src/megamek/common/moves/MoveStep.java:2441-2445` &
+ *   `megamek/src/megamek/common/units/TripodMek.java:354-371`:
+ *   tanks/non-Meks drive out of hull-down without `GET_UP`; Meks stand up.
+ *
+ * The production search uses a priority queue. Here we enumerate successive MP
+ * budgets, keeping complete paths, in first-discovery order for equal costs.
  */
-import { AXIAL_DIRECTION_DELTAS, type IHexCoordinate } from '@/types/gameplay';
+import type {
+  Facing,
+  IHexCoordinate,
+  IMovementCapability,
+  IUnitGameState,
+  StandUpMode,
+} from '@/types/gameplay';
+import type { IMovementProjectionRuleOptions } from '@/utils/gameplay/movement/reachableProjectionTypes';
+
+import { AXIAL_DIRECTION_DELTAS, MovementType } from '@/types/gameplay';
 import { isInBounds, isOccupied } from '@/utils/gameplay/hexGrid';
 import { coordToKey, hexEquals } from '@/utils/gameplay/hexMath';
 import {
@@ -20,32 +59,300 @@ import {
   type IFindPathRequest,
 } from './referencePathfinding.test-helpers';
 
+export interface IOracleTurnRules {
+  readonly turnsAreFree: boolean;
+  readonly onlyFirstOfConsecutiveTurnsCosts: boolean;
+}
+
+export interface IOracleTurnOptions {
+  readonly turnRules?: IOracleTurnRules;
+  readonly startsAfterStanding?: boolean;
+}
+
+export interface IOracleStandingPosture {
+  readonly standingCost: number;
+  readonly startsAfterStanding: boolean;
+  readonly stoodEarlierInPhase: boolean;
+}
+
+export interface IOracleProjectionTurnOptions extends IOracleTurnOptions {
+  readonly turnRules: IOracleTurnRules;
+  readonly startsAfterStanding: boolean;
+  readonly standingCost: number;
+  readonly stoodEarlierInPhase: boolean;
+}
+
 interface IRoute {
   readonly path: readonly IHexCoordinate[];
   readonly facing: number;
   readonly cost: number;
 }
 
-function turns(from: number, to: number): number {
-  const difference = Math.abs(from - to);
-  return Math.min(difference, 6 - difference);
+/** `TripodMek.java:101-103` & `Mek.java:1397-1404` leg locations. */
+const ORACLE_LEG_LOCATIONS = new Set<string>([
+  'left_leg',
+  'right_leg',
+  'center_leg',
+]);
+
+/** Mek-style movement modes that require `GET_UP` to exit hull-down (`MoveStep.java:2441-2445`). */
+const ORACLE_MEK_HULL_DOWN_MODES = new Set<string | undefined>([
+  undefined,
+  'walk',
+  'umu',
+  'biped_swim',
+  'quad_swim',
+]);
+
+/**
+ * Independent test-only turn-rule derivation (`TurnStep.java:76-79,90-96`;
+ * `Mek.java:1397-1404`; `TripodMek.java:101-103`).
+ */
+export function oracleTurnRulesForUnit(
+  unit: Pick<IUnitGameState, 'isTripod' | 'destroyedLocations'>,
+  capability: Pick<IMovementCapability, 'turnsAreFree'> | null | undefined,
+): IOracleTurnRules {
+  const hasBadLeg = unit.destroyedLocations.some((location) =>
+    ORACLE_LEG_LOCATIONS.has(location),
+  );
+  return {
+    turnsAreFree: capability?.turnsAreFree === true,
+    onlyFirstOfConsecutiveTurnsCosts: unit.isTripod === true && !hasBadLeg,
+  };
 }
 
-function turnCost(path: readonly IHexCoordinate[], facing: number): number {
+/**
+ * Independent stand-up MP cost (`GetUpStep.java:62-63`, `CarefulStandStep.java:61-67`).
+ */
+export function oracleStandUpCost(
+  capability: Pick<IMovementCapability, 'walkMP' | 'runMP'>,
+  standUpMode: StandUpMode = 'normal',
+): number {
+  if (standUpMode === 'careful' && capability.walkMP > 2) {
+    return capability.walkMP;
+  }
+  return capability.runMP === 1 ? 1 : 2;
+}
+
+/**
+ * Independent hull-down exit MP cost (`MoveStep.java:2441-2445`, `GetUpStep.java:62-63`).
+ */
+export function oracleHullDownExitCost(
+  unit: Pick<IUnitGameState, 'prone' | 'hullDown'>,
+  capability: Pick<
+    IMovementCapability,
+    'walkMP' | 'runMP' | 'movementMode' | 'movementHeatProfile'
+  >,
+  mpType: MovementType,
+): number {
+  if (
+    unit.prone ||
+    !unit.hullDown ||
+    mpType === MovementType.Jump ||
+    mpType === MovementType.Stationary
+  ) {
+    return 0;
+  }
+  if (
+    capability.movementHeatProfile === 'none' ||
+    capability.movementHeatProfile === 'airmek'
+  ) {
+    return 0;
+  }
+  if (!ORACLE_MEK_HULL_DOWN_MODES.has(capability.movementMode)) {
+    return 0;
+  }
+  return oracleStandUpCost(capability, 'normal');
+}
+
+/**
+ * Independent standing/hull-down/`hasJustStood` accounting
+ * (`GetUpStep.java:62-63`, `CarefulStandStep.java:61-67`, `TurnStep.java:77-79`,
+ * `MoveStep.java:575,1002,2276-2285`, `StartJumpStep.java:61`).
+ * Never enables `startsAfterStanding` for `MovementType.Jump` or `Stationary`.
+ */
+export function oracleStandingPosture(
+  unit: Pick<IUnitGameState, 'prone' | 'hullDown'>,
+  capability: Pick<
+    IMovementCapability,
+    'walkMP' | 'runMP' | 'movementMode' | 'movementHeatProfile'
+  >,
+  mpType: MovementType,
+  standUpMode: StandUpMode = 'normal',
+  ruleOptions: Pick<IMovementProjectionRuleOptions, 'hasJustStood'> = {},
+): IOracleStandingPosture {
+  const stoodEarlierInPhase =
+    ruleOptions.hasJustStood === true &&
+    unit.prone !== true &&
+    unit.hullDown !== true;
+
+  if (mpType === MovementType.Stationary) {
+    return {
+      standingCost: 0,
+      startsAfterStanding: false,
+      stoodEarlierInPhase,
+    };
+  }
+
+  if (mpType === MovementType.Jump) {
+    const standingCost = unit.prone
+      ? oracleStandUpCost(capability, standUpMode)
+      : stoodEarlierInPhase
+        ? oracleStandUpCost(capability, 'normal')
+        : 0;
+    return {
+      standingCost,
+      startsAfterStanding: false,
+      stoodEarlierInPhase,
+    };
+  }
+
+  const standingCost = unit.prone
+    ? oracleStandUpCost(capability, standUpMode)
+    : stoodEarlierInPhase
+      ? oracleStandUpCost(capability, 'normal')
+      : oracleHullDownExitCost(unit, capability, mpType);
+
+  return {
+    standingCost,
+    startsAfterStanding: standingCost > 0,
+    stoodEarlierInPhase,
+  };
+}
+
+/**
+ * Combined independent turn options for a reachability projection.
+ */
+export function oracleTurnOptionsForProjection(
+  unit: Pick<
+    IUnitGameState,
+    'prone' | 'hullDown' | 'isTripod' | 'destroyedLocations'
+  >,
+  capability: Pick<
+    IMovementCapability,
+    'walkMP' | 'runMP' | 'movementMode' | 'movementHeatProfile' | 'turnsAreFree'
+  >,
+  mpType: MovementType,
+  standUpMode: StandUpMode = 'normal',
+  ruleOptions: Pick<IMovementProjectionRuleOptions, 'hasJustStood'> = {},
+): IOracleProjectionTurnOptions {
+  const posture = oracleStandingPosture(
+    unit,
+    capability,
+    mpType,
+    standUpMode,
+    ruleOptions,
+  );
+  return {
+    turnRules: oracleTurnRulesForUnit(unit, capability),
+    startsAfterStanding: posture.startsAfterStanding,
+    standingCost: posture.standingCost,
+    stoodEarlierInPhase: posture.stoodEarlierInPhase,
+  };
+}
+
+/**
+ * Independent single-run turn cost (`TurnStep.java:76-79,90-96`).
+ */
+export function oracleHexsideTurnCost(
+  from: number,
+  to: number,
+  turnRules?: IOracleTurnRules,
+): number {
+  const difference = Math.abs(from - to);
+  const hexsides = Math.min(difference, 6 - difference);
+  if (hexsides === 0) return 0;
+  if (turnRules?.turnsAreFree === true) return 0;
+  if (turnRules?.onlyFirstOfConsecutiveTurnsCosts === true) {
+    return 1;
+  }
+  return hexsides;
+}
+
+/**
+ * Independent test-only replacement for `calculateGroundPathTurningMpCost`
+ * (`TurnStep.java:76-79,90-96`, `MoveStep.java:575,1002`).
+ * Never delegates to production `eventPath.ts`.
+ */
+export function oracleGroundPathTurningMpCost(
+  params: {
+    readonly path: readonly IHexCoordinate[];
+    readonly fromFacing: Facing;
+    readonly toFacing: Facing;
+    readonly startsAfterStanding?: boolean;
+    readonly turnRules?: IOracleTurnRules;
+  },
+  fallbackTurnOptions?: IOracleTurnOptions,
+): number {
+  const { path, fromFacing, toFacing } = params;
+  if (path.length === 0) return 0;
+
+  const turnRules = params.turnRules ?? fallbackTurnOptions?.turnRules;
+  let freeInitialTurns =
+    (params.startsAfterStanding ?? fallbackTurnOptions?.startsAfterStanding) ===
+    true;
+  let currentFacing: number = fromFacing;
+  let currentCoord = path[0];
   let total = 0;
+
+  for (let i = 1; i < path.length; i++) {
+    const next = path[i];
+    if (hexEquals(currentCoord, next)) continue;
+
+    const dir = AXIAL_DIRECTION_DELTAS.findIndex(
+      ({ q, r }) =>
+        currentCoord.q + q === next.q && currentCoord.r + r === next.r,
+    );
+    if (dir >= 0) {
+      if (!freeInitialTurns) {
+        total += oracleHexsideTurnCost(currentFacing, dir, turnRules);
+      }
+      currentFacing = dir;
+    }
+    // MoveStep.java:575 — first moving step clears hasJustStood.
+    freeInitialTurns = false;
+    currentCoord = next;
+  }
+
+  if (!freeInitialTurns) {
+    total += oracleHexsideTurnCost(currentFacing, toFacing, turnRules);
+  }
+  return total;
+}
+
+function turns(
+  from: number,
+  to: number,
+  turnOptions?: IOracleTurnOptions,
+): number {
+  return oracleHexsideTurnCost(from, to, turnOptions?.turnRules);
+}
+
+function turnCost(
+  path: readonly IHexCoordinate[],
+  facing: number,
+  turnOptions?: IOracleTurnOptions,
+): number {
+  let total = 0;
+  let free = turnOptions?.startsAfterStanding === true;
   for (let i = 1; i < path.length; i++) {
     const dir = AXIAL_DIRECTION_DELTAS.findIndex(
       ({ q, r }) =>
         path[i - 1].q + q === path[i].q && path[i - 1].r + r === path[i].r,
     );
     if (dir < 0) throw new Error('Non-adjacent reference path');
-    total += turns(facing, dir);
+    if (!free) total += turns(facing, dir, turnOptions);
+    free = false;
     facing = dir;
   }
   return total;
 }
 
-function routesByBudget(request: IFindPathRequest, facing: number) {
+function routesByBudget(
+  request: IFindPathRequest,
+  facing: number,
+  turnOptions?: IOracleTurnOptions,
+) {
   const {
     grid,
     start,
@@ -81,7 +388,11 @@ function routesByBudget(request: IFindPathRequest, facing: number) {
           from,
           movementCostContextForStep(context, route.path.length === 1),
         );
-        const cost = mp + turns(route.facing, dir) + entry;
+        const stepTurn =
+          route.path.length === 1 && turnOptions?.startsAfterStanding === true
+            ? 0
+            : turns(route.facing, dir, turnOptions);
+        const cost = mp + stepTurn + entry;
         if (!Number.isFinite(cost) || cost > maxCost) continue;
         if (!Number.isInteger(cost))
           throw new Error('Expected whole MP in the search corpus');
@@ -97,7 +408,10 @@ function routesByBudget(request: IFindPathRequest, facing: number) {
 
 /** One origin and grid per projection. Preserve the frozen path on ties,
  * unreachable destinations and unbounded diagnostic searches. */
-export function projectionSearch(facing: number) {
+export function projectionSearch(
+  facing: number,
+  turnOptions?: IOracleTurnOptions,
+): (request: IFindPathRequest) => readonly IHexCoordinate[] | null {
   const cache = new Map<string, ReturnType<typeof routesByBudget>>();
   return (request: IFindPathRequest) => {
     const original = findPath(request);
@@ -119,14 +433,14 @@ export function projectionSearch(facing: number) {
     const key = JSON.stringify([movementType, context, options, maxCost]);
     let routes = cache.get(key);
     if (!routes) {
-      routes = routesByBudget(request, facing);
+      routes = routesByBudget(request, facing, turnOptions);
       cache.set(key, routes);
     }
     const candidate = routes.get(coordToKey(end));
     if (!candidate) return original;
     const cost =
       calculatePathMovementCost(grid, original, movementType, context) +
-      turnCost(original, facing);
+      turnCost(original, facing, turnOptions);
     if (candidate.cost >= cost) return original;
     return candidate.path;
   };

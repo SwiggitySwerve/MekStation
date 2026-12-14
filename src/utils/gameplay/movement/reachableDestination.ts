@@ -11,6 +11,7 @@ import type { IPendingAltitudeControlMovementCost } from './altitudeControlAccou
 import type { IMovementCostContext } from './calculations';
 import type { IPendingConversionMovementCost } from './conversionAccounting';
 import type { GroundSearchCache } from './groundSearchCache';
+import type { IGroundTurnRules } from './groundTurnRules';
 import type {
   HullDownExitProjection,
   IMovementProjectionRuleOptions,
@@ -23,7 +24,6 @@ import {
   withPendingAltitudeControlProjection,
 } from './altitudeControlAccounting';
 import {
-  getMaxMP,
   getPavementRoadBonusMP,
   movementCostContextForCapability,
 } from './calculations';
@@ -31,7 +31,7 @@ import {
   pendingConversionMovementCost,
   withPendingConversionProjection,
 } from './conversionAccounting';
-import { getHullDownExitCost } from './hullDownExit';
+import { groundTurnRulesForUnit } from './groundTurnRules';
 import { movementModeForPath, movementModeForRange } from './mode';
 import { calculateMovementHeat } from './modifiers';
 import { deriveGroundRangeHex } from './reachableGround';
@@ -44,8 +44,9 @@ import {
   formatReservedMovementNoun,
 } from './reachableProjectionHelpers';
 import { resolveRuntimeMovementCapability } from './runtimeCapability';
+import { resolveStandingPostureAccounting } from './standaloneStandUp';
 import { deriveStandUpProjection } from './standUpProjection';
-import { getStandingCost } from './validation';
+import { getEnvironmentalMaxMP } from './validation';
 
 type DeriveMovementRangeHexForDestinationArgs = readonly [
   unit: IUnitGameState,
@@ -71,6 +72,9 @@ interface IDestinationProjectionContext {
   readonly heatGenerated: number;
   readonly movementMode: MovementTravelMode;
   readonly costContext: IMovementCostContext;
+  readonly turnRules: IGroundTurnRules;
+  readonly startsAfterStanding: boolean;
+  readonly stoodEarlierInPhase: boolean;
   readonly reservedCost: number;
   readonly reservedCostReason: string;
   readonly reservedAfterLabel: string;
@@ -137,10 +141,11 @@ function buildDestinationProjectionContext(input: {
 }): IDestinationProjectionContext {
   const origin = input.unit.position;
   const dist = hexDistance(origin, input.hex);
-  const mp = getMaxMP(
+  const mp = getEnvironmentalMaxMP(
     input.capability,
     input.mpType,
     getHeatMovementPenalty(input.unit.heat),
+    input.ruleOptions.environmentalConditions,
   );
   const heatGenerated = calculateMovementHeat(input.mpType, dist, {
     movementMode: input.capability.movementMode,
@@ -157,9 +162,14 @@ function buildDestinationProjectionContext(input: {
       pilotAbilities: input.unit.abilities,
     },
   );
-  const standingCost = input.unit.prone
-    ? getStandingCost(input.capability, input.standUpMode)
-    : getHullDownExitCost(input.unit, input.capability, input.mpType);
+  const { standingCost, startsAfterStanding, stoodEarlierInPhase } =
+    resolveStandingPostureAccounting({
+      unit: input.unit,
+      capability: input.capability,
+      movementType: input.mpType,
+      standUpMode: input.standUpMode,
+      hasJustStood: input.ruleOptions.hasJustStood,
+    });
   const pendingConversion = pendingConversionMovementCost(input.unit);
   const pendingAltitudeControl = pendingAltitudeControlMovementCost(input.unit);
   const reservedCost =
@@ -181,6 +191,9 @@ function buildDestinationProjectionContext(input: {
     heatGenerated,
     movementMode,
     costContext,
+    turnRules: groundTurnRulesForUnit(input.unit, input.capability),
+    startsAfterStanding,
+    stoodEarlierInPhase,
     reservedCost,
     reservedCostReason: formatReservedMovementCostReason(
       standingCost,
