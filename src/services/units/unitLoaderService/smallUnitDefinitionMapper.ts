@@ -22,13 +22,9 @@ import {
   ProtoMechLocation,
 } from '@/types/construction/UnitLocation';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
-import {
-  BAArmorType,
-  BA_WEIGHT_CLASS_LIMITS,
-} from '@/types/unit/BattleArmorInterfaces';
+import { BAArmorType } from '@/types/unit/BattleArmorInterfaces';
 import {
   BattleArmorChassisType,
-  BattleArmorWeightClass,
   ManipulatorType,
 } from '@/types/unit/PersonnelInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
@@ -39,13 +35,19 @@ import {
 } from '@/types/unit/SmallUnitSerialization';
 import { mapBattleArmorContractArmor } from '@/utils/construction/battlearmor/battleArmorBVAdapter';
 import { parseBattleArmorManipulator } from '@/utils/construction/battlearmor/manipulators';
+import { isMechanicalJumpBoosterMount } from '@/utils/construction/battlearmor/propulsionSync';
+import { encodeBattleArmorMountEquipmentId } from '@/utils/construction/battlearmor/sourceEquipment';
+import { deriveBattleArmorSuitMassFromState } from '@/utils/construction/battlearmor/suitMass';
+import { parseBattleArmorCatalogWeightClass } from '@/utils/construction/battlearmor/weightClass';
 import {
   computeProtoEngineRating,
   computeProtoStructure,
   computeRunMP,
+  getProtoWeightClass,
   readSavedProtoChassis,
 } from '@/utils/construction/protomech';
 import { PROTO_ARMOR_CODES } from '@/utils/construction/protomech/armorType';
+import { isProtoMagneticClampEquipment } from '@/utils/construction/protomech/systemEquipment';
 
 import {
   mapRulesLevel,
@@ -107,6 +109,8 @@ export function mapProtoMechDefinitionToState(
       ...state,
       // A record saved with the legacy Ultraheavy chassis reads as the biped it was.
       chassisType: readSavedProtoChassis(editor.chassisType),
+      // Derive from tonnage so records saved under pre-parity buckets heal on reopen.
+      weightClass: getProtoWeightClass(editor.tonnage),
       equipment: renewSmallUnitMounts(editor.equipment, state.id),
       ...mapUnitTechBaseIdentity('protomechs', definition),
     };
@@ -180,7 +184,7 @@ export function mapProtoMechDefinitionToState(
       (e) => e.location === ProtoMechLocation.MAIN_GUN,
     )?.equipmentId,
     hasMyomerBooster,
-    hasMagneticClamps: equipment.some((e) => e.name === 'ProtoMagneticClamp'),
+    hasMagneticClamps: equipment.some(isProtoMagneticClampEquipment),
     armorType: PROTO_ARMOR_CODES[source.armor.type],
     armorByLocation: {
       ...state.armorByLocation,
@@ -208,11 +212,44 @@ export function mapBattleArmorDefinitionToState(
 ): BattleArmorState {
   if (definition.smallUnitEditor !== undefined) {
     const editor = battleArmorEditorSchema.parse(definition.smallUnitEditor);
-    const state = { ...createDefaultBattleArmorState(), ...editor };
-    return {
+    const { weightPerTrooper: _ignoredWeightPerTrooper, ...editorState } =
+      editor;
+    const state = { ...createDefaultBattleArmorState(), ...editorState };
+    const reopened: BattleArmorState = {
       ...state,
+      ...(definition.armor?.sourceTechLevel !== undefined
+        ? { sourceArmorTech: definition.armor.sourceTechLevel }
+        : {}),
+      ...(definition.isExoskeleton !== undefined
+        ? { isExoskeleton: definition.isExoskeleton }
+        : {}),
+      ...(definition.clanExoWithoutHarJel !== undefined
+        ? { clanExoWithoutHarJel: definition.clanExoWithoutHarJel }
+        : {}),
+      ...(editor.hasTurretMount &&
+      editor.turretSize === undefined &&
+      definition.turretSize !== undefined
+        ? {
+            turretSize: definition.turretSize,
+            ...(editor.hasModularTurret === undefined &&
+            definition.hasModularTurret !== undefined
+              ? { hasModularTurret: definition.hasModularTurret }
+              : {}),
+          }
+        : {}),
       equipment: renewSmallUnitMounts(editor.equipment, state.id),
       ...mapUnitTechBaseIdentity('battlearmor', definition),
+    };
+    // Derive actual per-suit mass from current edited inputs (TestBattleArmor.java:1293-1305)
+    // so pre-Phase-2 snapshots heal from class budget caps and unavailable inputs remain NaN.
+    const weightPerTrooper = deriveBattleArmorSuitMassFromState(
+      reopened.librarySource === undefined
+        ? reopened
+        : { ...reopened, isModified: true },
+    ).perSuitMassKg;
+    return {
+      ...reopened,
+      weightPerTrooper,
     };
   }
   const source = z
@@ -221,12 +258,15 @@ export function mapBattleArmorDefinitionToState(
       weightClass: z.string(),
       chassisType: z.string(),
       motionType: z.string(),
-      armorPerTrooper: z.number(),
-      armor: z.object({ type: z.string() }),
+      armorPerTrooper: z.number().int().nonnegative(),
+      armor: z.object({
+        type: z.string(),
+        sourceTechLevel: z.number().int().gte(-1).optional(),
+      }),
       movement: z.object({
-        groundMP: z.number(),
-        jumpMP: z.number(),
-        umuMP: z.number(),
+        groundMP: z.number().int().nonnegative(),
+        jumpMP: z.number().int().nonnegative(),
+        umuMP: z.number().int().nonnegative(),
       }),
       manipulators: z.object({
         leftArm: z.string().nullable(),
@@ -240,10 +280,12 @@ export function mapBattleArmorDefinitionToState(
     fields.techBase =
       resolveUnitChassisTechBase('battlearmor', definition) ?? fields.techBase;
   const state = createDefaultBattleArmorState(fields);
-  const weightClass = enumValue(
-    BattleArmorWeightClass,
-    source.weightClass === 'PAL' ? 'PA_L' : source.weightClass,
-  );
+  const weightClass = parseBattleArmorCatalogWeightClass(source.weightClass);
+  if (weightClass === undefined) {
+    throw new UnsupportedUnitConfigurationError(
+      'The editor cannot open this unit configuration yet.',
+    );
+  }
   const { armorType, baArmorType } = mapBattleArmorContractArmor(
     source.armor.type,
   );
@@ -264,13 +306,7 @@ export function mapBattleArmorDefinitionToState(
   const equipment = [...(definition.equipment ?? [])].map((item, index) => ({
     id: `${state.id}-${index}`,
     sourceRow: index,
-    equipmentId: [
-      item.name ?? item.id,
-      ...(item.isDWPMounted ? ['DWP'] : []),
-      ...(item.isSquadSupportWeapon ? ['SSWM'] : []),
-      ...(item.shots === undefined ? [] : [`Shots${item.shots}#`]),
-      ...(item.size === undefined ? [] : [`SIZE:${item.size}`]),
-    ].join(':'),
+    equipmentId: encodeBattleArmorMountEquipmentId(item),
     name: item.name ?? item.id,
     location:
       item.location === 'NONE'
@@ -281,12 +317,12 @@ export function mapBattleArmorDefinitionToState(
     isTurretMounted: item.location === 'TURRET',
     isModular: false,
   }));
-  return {
+  const mapped: BattleArmorState = {
     ...state,
     ...fields,
     squadSize: source.squadSize,
     weightClass,
-    weightPerTrooper: BA_WEIGHT_CLASS_LIMITS[weightClass].maxMassKg,
+    weightPerTrooper: Number.NaN,
     chassisType: enumValue(BattleArmorChassisType, source.chassisType),
     motionType: enumValue(
       SquadMotionType,
@@ -297,15 +333,31 @@ export function mapBattleArmorDefinitionToState(
     umuMP: source.movement.umuMP,
     armorPerTrooper: source.armorPerTrooper,
     armorType,
+    ...(source.armor.sourceTechLevel !== undefined
+      ? { sourceArmorTech: source.armor.sourceTechLevel }
+      : {}),
     baArmorType,
     leftManipulator: manipulator(source.manipulators.leftArm),
     rightManipulator: manipulator(source.manipulators.rightArm),
-    hasMechanicalJumpBoosters: equipment.some(
-      (e) => e.name === 'BAMechanicalJumpBooster',
-    ),
+    hasMechanicalJumpBoosters: equipment.some(isMechanicalJumpBoosterMount),
     hasAPMount: definition.hasAntiPersonnelMount ?? false,
     hasModularMount: definition.hasModularWeaponMount ?? false,
-    hasTurretMount: equipment.some((e) => e.isTurretMounted),
+    hasTurretMount:
+      definition.turretSize !== undefined
+        ? definition.turretSize > 0
+        : equipment.some((e) => e.isTurretMounted),
+    ...(definition.turretSize !== undefined
+      ? { turretSize: definition.turretSize }
+      : {}),
+    ...(definition.hasModularTurret !== undefined
+      ? { hasModularTurret: definition.hasModularTurret }
+      : {}),
+    ...(definition.isExoskeleton !== undefined
+      ? { isExoskeleton: definition.isExoskeleton }
+      : {}),
+    ...(definition.clanExoWithoutHarJel !== undefined
+      ? { clanExoWithoutHarJel: definition.clanExoWithoutHarJel }
+      : {}),
     hasStealthSystem: baArmorType.startsWith('Stealth'),
     stealthType: baArmorType.startsWith('Stealth') ? baArmorType : undefined,
     hasMimeticArmor: baArmorType === BAArmorType.MIMETIC,
@@ -313,5 +365,9 @@ export function mapBattleArmorDefinitionToState(
     equipment,
     librarySource: definition,
     ...mapUnitTechBaseIdentity('battlearmor', definition),
+  };
+  return {
+    ...mapped,
+    weightPerTrooper: deriveBattleArmorSuitMassFromState(mapped).perSuitMassKg,
   };
 }

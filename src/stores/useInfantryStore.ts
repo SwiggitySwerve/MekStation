@@ -14,24 +14,27 @@ import {
   createUnitStorePersistOptions,
   createUnitIdentityActions,
 } from '@/stores/unitStoreIdentityActions';
-import { IInfantryFieldGun } from '@/types/unit/InfantryInterfaces';
 import {
   InfantryMotive,
   IPlatoonComposition,
-  PLATOON_DEFAULTS,
-  MOTIVE_MP,
+  IInfantryFieldGun,
 } from '@/types/unit/InfantryInterfaces';
-import {
-  normalizeInfantryFieldGun,
-  squadMotionTypeForMotive,
-} from '@/utils/construction/infantry';
+import { normalizeInfantryFieldGun } from '@/utils/construction/infantry';
+import { removeMountedInstallationRow } from '@/utils/construction/infantry/infantrySourceMounts';
 
 import {
   InfantryState,
   InfantryStore,
   CreateInfantryOptions,
+  buildInfantryAntiMechPatch,
+  buildInfantryArmorKitPatch,
+  buildInfantryAugmentedPatch,
+  buildInfantryBeastMountPatch,
+  buildInfantryDamageDivisorPatch,
+  buildInfantryMotionTypePatch,
+  buildInfantryMotivePatch,
+  buildInfantrySpecializationPatch,
   createDefaultInfantryState,
-  getArmorKitDivisor,
   infantryStateBVForDisplay,
   normalizeInfantryState,
 } from './infantryState';
@@ -109,6 +112,8 @@ export function createInfantryStore(
           setTechBase: (techBase) =>
             set({
               techBase,
+              techBaseMode: undefined,
+              chassisTechBase: undefined,
               isModified: true,
               lastModifiedAt: Date.now(),
             }),
@@ -145,22 +150,27 @@ export function createInfantryStore(
           },
 
           setMotionType: (motionType) =>
-            set({
-              motionType,
-              isModified: true,
-              lastModifiedAt: Date.now(),
-            }),
+            setWithBV((state) =>
+              buildInfantryMotionTypePatch(state, motionType),
+            ),
+
+          setBeastMount: (beastMount) =>
+            setWithBV((state) =>
+              buildInfantryBeastMountPatch(state, beastMount),
+            ),
 
           setGroundMP: (groundMP) =>
-            set({
+            setWithBV({
               groundMP: Math.max(0, groundMP),
+              manualMPOverride: true,
               isModified: true,
               lastModifiedAt: Date.now(),
             }),
 
           setJumpMP: (jumpMP) =>
-            set({
+            setWithBV({
               jumpMP: Math.max(0, jumpMP),
+              manualMPOverride: true,
               isModified: true,
               lastModifiedAt: Date.now(),
             }),
@@ -170,19 +180,7 @@ export function createInfantryStore(
           // -----------------------------------------------------------------
 
           setInfantryMotive: (motive: InfantryMotive) =>
-            setWithBV({
-              infantryMotive: motive,
-              motionType: squadMotionTypeForMotive(motive),
-              // Re-derive composition defaults from TechManual tables
-              platoonComposition: PLATOON_DEFAULTS[motive],
-              squadSize: PLATOON_DEFAULTS[motive].troopersPerSquad,
-              numberOfSquads: PLATOON_DEFAULTS[motive].squads,
-              // Re-derive MP from motive
-              groundMP: MOTIVE_MP[motive].groundMP,
-              jumpMP: MOTIVE_MP[motive].jumpMP,
-              isModified: true,
-              lastModifiedAt: Date.now(),
-            }),
+            setWithBV((state) => buildInfantryMotivePatch(state, motive)),
 
           setPlatoonComposition: (comp: IPlatoonComposition) =>
             setWithBV({
@@ -219,12 +217,17 @@ export function createInfantryStore(
             }),
 
           setSecondaryWeapon: (secondaryWeapon, secondaryWeaponId) =>
-            setWithBV({
+            setWithBV((state) => ({
               secondaryWeapon,
-              secondaryWeaponId,
+              secondaryWeaponId: secondaryWeapon
+                ? secondaryWeaponId
+                : undefined,
+              secondaryWeaponCount: secondaryWeapon
+                ? state.secondaryWeaponCount
+                : 0,
               isModified: true,
               lastModifiedAt: Date.now(),
-            }),
+            })),
 
           setSecondaryWeaponCount: (secondaryWeaponCount) =>
             setWithBV({
@@ -238,45 +241,31 @@ export function createInfantryStore(
           // =================================================================
 
           setArmorKit: (armorKit) =>
-            setWithBV({
-              armorKit,
-              damageDivisor: getArmorKitDivisor(armorKit),
-              isModified: true,
-              lastModifiedAt: Date.now(),
-            }),
+            setWithBV((state) => buildInfantryArmorKitPatch(state, armorKit)),
 
           setDamageDivisor: (damageDivisor) =>
-            set({
-              damageDivisor: Math.max(1, damageDivisor),
-              isModified: true,
-              lastModifiedAt: Date.now(),
-            }),
+            setWithBV((state) =>
+              buildInfantryDamageDivisorPatch(state, damageDivisor),
+            ),
 
           // =================================================================
           // Specialization Actions
           // =================================================================
 
           setSpecialization: (specialization) =>
-            set({
-              specialization,
-              isModified: true,
-              lastModifiedAt: Date.now(),
-            }),
+            setWithBV((state) =>
+              buildInfantrySpecializationPatch(state, specialization),
+            ),
 
           setAntiMechTraining: (hasAntiMechTraining) =>
-            setWithBV({
-              hasAntiMechTraining,
-              isModified: true,
-              lastModifiedAt: Date.now(),
-            }),
+            setWithBV((state) =>
+              buildInfantryAntiMechPatch(state, hasAntiMechTraining),
+            ),
 
           setAugmented: (isAugmented, augmentationType) =>
-            set({
-              isAugmented,
-              augmentationType: isAugmented ? augmentationType : undefined,
-              isModified: true,
-              lastModifiedAt: Date.now(),
-            }),
+            setWithBV((state) =>
+              buildInfantryAugmentedPatch(state, isAugmented, augmentationType),
+            ),
 
           // =================================================================
           // Field Gun Actions
@@ -286,7 +275,11 @@ export function createInfantryStore(
             setWithBV((state) => ({
               fieldGuns: [
                 ...state.fieldGuns.map(normalizeInfantryFieldGun),
-                normalizeInfantryFieldGun(gun),
+                {
+                  ...normalizeInfantryFieldGun(gun),
+                  assignmentId: undefined,
+                  sourceRow: null,
+                },
               ],
               isModified: true,
               lastModifiedAt: Date.now(),
@@ -300,6 +293,34 @@ export function createInfantryStore(
               isModified: true,
               lastModifiedAt: Date.now(),
             })),
+
+          removeFieldGunAssignment: (assignmentId: string) =>
+            setWithBV((state) => ({
+              fieldGuns: state.fieldGuns.filter(
+                (g) => g.assignmentId !== assignmentId,
+              ),
+              isModified: true,
+              lastModifiedAt: Date.now(),
+            })),
+
+          removeMountedInstallation: (id: string) =>
+            setWithBV((state) => {
+              if (state.mountedInstallations === undefined) {
+                throw new TypeError(
+                  `Missing infantry installation assignment "${id}"`,
+                );
+              }
+              const nextInstallations = removeMountedInstallationRow(
+                state.mountedInstallations,
+                id,
+              );
+              return {
+                mountedInstallations: nextInstallations,
+                fieldGuns: state.fieldGuns.filter((g) => g.assignmentId !== id),
+                isModified: true,
+                lastModifiedAt: Date.now(),
+              };
+            }),
 
           clearFieldGuns: () =>
             setWithBV({

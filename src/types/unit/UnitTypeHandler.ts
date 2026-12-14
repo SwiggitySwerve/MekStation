@@ -10,7 +10,10 @@
 import type { ResultType } from '@/types/common/result';
 
 import { IBlkDocument } from '../formats/BlkFormat';
-import { UnitCategory } from '../validation/UnitValidationInterfaces';
+import {
+  UnitCategory,
+  type IUnitValidationOptions,
+} from '../validation/UnitValidationInterfaces';
 import { IBaseUnit } from './BaseUnitInterfaces';
 import { UnitType } from './BattleMechInterfaces';
 import { ISerializedUnit } from './UnitSerialization';
@@ -50,6 +53,11 @@ export type IUnitSerializeResult = ResultType<
 /**
  * Result of validating a unit
  */
+export type UnitHandlerValidationOptions = Pick<
+  IUnitValidationOptions,
+  'validationYear'
+>;
+
 export interface IUnitValidateResult {
   /** Whether the unit is valid */
   readonly isValid: boolean;
@@ -112,7 +120,10 @@ export interface IUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
    * @param unit The unit to validate
    * @returns Validation result
    */
-  validate(unit: T): IUnitValidateResult;
+  validate(
+    unit: T,
+    options?: UnitHandlerValidationOptions,
+  ): IUnitValidateResult;
 
   /**
    * Calculate total weight for the unit

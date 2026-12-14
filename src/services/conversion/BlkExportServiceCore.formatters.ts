@@ -8,6 +8,7 @@ import {
 } from '@/types/construction/UnitLocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
+import { standardArmorTechLevel } from '@/types/formats/ArmorTechSide';
 import armorOrder from '@/types/formats/blk-aerospace-armor.json';
 import {
   BLK_PROTOMECH_ARMOR_LOCATIONS,
@@ -19,11 +20,13 @@ import {
   GroundMotionType,
   SquadMotionType,
 } from '@/types/unit/BaseUnitInterfaces';
-import {
-  BattleArmorChassisType,
-  BattleArmorWeightClass,
-} from '@/types/unit/PersonnelInterfaces';
+import { BattleArmorChassisType } from '@/types/unit/PersonnelInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import {
+  BATTLE_ARMOR_DEFAULT_WEIGHT_CLASS_CODE,
+  battleArmorWeightClassToCode,
+  type BattleArmorWeightClassLabel,
+} from '@/utils/construction/battlearmor/weightClass';
 
 import { encodeBlkArmorType } from './BlkArmorCodes';
 import { encodeBlkEngine } from './blkEngineIdentity';
@@ -55,16 +58,12 @@ export function formatBAChassisType(
 }
 
 export function formatBAWeightClass(
-  weightClass: BattleArmorWeightClass,
+  weightClass: BattleArmorWeightClassLabel,
 ): string {
-  const map: Record<BattleArmorWeightClass, string> = {
-    [BattleArmorWeightClass.PA_L]: '0',
-    [BattleArmorWeightClass.LIGHT]: '1',
-    [BattleArmorWeightClass.MEDIUM]: '2',
-    [BattleArmorWeightClass.HEAVY]: '3',
-    [BattleArmorWeightClass.ASSAULT]: '4',
-  };
-  return map[weightClass] || '2';
+  return String(
+    battleArmorWeightClassToCode(weightClass) ??
+      BATTLE_ARMOR_DEFAULT_WEIGHT_CLASS_CODE,
+  );
 }
 
 export function formatInfantryMotionType(motionType: SquadMotionType): string {
@@ -94,7 +93,7 @@ export function formatArmorTypeCode(armorType: ArmorTypeEnum): string {
 }
 
 export function formatArmorTechCode(techBase: TechBase): string {
-  return techBase === TechBase.CLAN ? '2' : '1';
+  return String(standardArmorTechLevel(techBase));
 }
 
 /**
@@ -130,7 +129,9 @@ export function formatAerospaceArmor(
     .join('\n');
 }
 
-export function formatProtoMechArmor(unit: ProtoMechState): string {
+export function formatProtoMechArmor(
+  unit: Pick<ProtoMechState, 'armorByLocation' | 'hasMainGun'>,
+): string {
   const armor = unit.armorByLocation;
   const locations = unit.hasMainGun
     ? BLK_PROTOMECH_ARMOR_LOCATIONS

@@ -16,6 +16,7 @@ import {
   IUnitParseResult,
   IUnitSerializeResult,
   IUnitValidateResult,
+  type UnitHandlerValidationOptions,
   UnitCategory,
   getUnitCategory,
 } from '@/types/unit/UnitTypeHandler';
@@ -29,6 +30,11 @@ import {
   unitOverweightErrors,
 } from '@/utils/validation/unitWeight';
 
+import {
+  blkFailedEquipmentErrors,
+  withNativeBlkFailedEquipment,
+} from './blkFailedEquipment';
+import { withNativeBlkUnitTechnology } from './blkUnitTechnology';
 import {
   nativeConstructionWeight,
   withNativeConstruction,
@@ -98,7 +104,10 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
    * @param unit The unit to validate
    * @returns Validation errors and warnings
    */
-  protected abstract validateTypeSpecificRules(unit: T): UnitValidationMessages;
+  protected abstract validateTypeSpecificRules(
+    unit: T,
+    validationYear?: number,
+  ): UnitValidationMessages;
 
   /**
    * Calculate unit-type-specific weight components
@@ -125,16 +134,9 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
     const { errors, warnings } = createParseMessages();
 
     // Verify this handler can handle this document
-    if (!this.canHandle(document)) {
-      return {
-        success: false,
-        error: {
-          errors: [
-            `Handler ${this.displayName} cannot handle unit type ${document.unitType}`,
-          ],
-          warnings: [],
-        },
-      };
+    const mismatch = this.sourceTypeError(document);
+    if (mismatch) {
+      return { success: false, error: { errors: [mismatch], warnings: [] } };
     }
 
     // Parse common fields
@@ -163,10 +165,15 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
 
     const combined = this.combineFields(commonFields, typeSpecificFields);
     const measured = withNativeConstruction(combined, document, this.category);
+    const withFailed = withNativeBlkFailedEquipment(measured, document);
+    const withTechnology = withNativeBlkUnitTechnology(withFailed, document);
     const unit =
-      measured === combined
-        ? combined
-        : withConstructionDiagnostics(measured, this.validate(measured));
+      withTechnology === combined
+        ? withTechnology
+        : withConstructionDiagnostics(
+            withTechnology,
+            this.validate(withTechnology),
+          );
 
     return {
       success: true,
@@ -196,6 +203,14 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
       isSupportVehicle:
         this.isSupportVehicleHandler || base.isSupportVehicle === true,
     };
+  }
+
+  /** Family handlers can identify a missing construction input before comparing a total. */
+  protected validateReportedWeight(
+    unit: T,
+    context: IUnitOverweightContext,
+  ): string[] {
+    return unitOverweightErrors(unit.totalWeight, unit.tonnage, context);
   }
 
   /**
@@ -286,8 +301,14 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
   /**
    * Serialize a unit to the standard serialization format
    */
-  readonly serialize = (unit: T): IUnitSerializeResult => {
+  readonly serialize = (input: T): IUnitSerializeResult => {
     try {
+      const mismatch = this.nativeSourceTypeError(input);
+      if (mismatch) return { success: false, error: { errors: [mismatch] } };
+      const unit = this.constructionUnit(input);
+      const errors = this.serializationErrors(unit);
+      if (errors?.length)
+        return { success: false, error: { errors: [...errors] } };
       const commonFields = this.serializeCommonFields(unit);
       const typeSpecificFields = this.serializeTypeSpecificFields(unit);
 
@@ -311,6 +332,11 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
       };
     }
   };
+
+  /** Native handlers can reject a malformed replacement before projecting fields. */
+  protected serializationErrors(_unit: T): readonly string[] | undefined {
+    return undefined;
+  }
 
   /**
    * Serialize common fields
@@ -337,21 +363,63 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
   // Validation
   // ============================================================================
 
+  /** An attached replacement must pass the same family check as parse. */
+  protected sourceTypeError(document: IBlkDocument): string | undefined {
+    return this.canHandle(document)
+      ? undefined
+      : `Handler ${this.displayName} cannot handle unit type ${document.unitType}`;
+  }
+
+  private nativeSourceTypeError(unit: T): string | undefined {
+    for (const source of [
+      unit.nativePersonnelConstruction,
+      unit.nativeAerospaceConstruction,
+    ]) {
+      if (!source) continue;
+      const mismatch = this.sourceTypeError(source);
+      if (mismatch) return mismatch;
+    }
+    return undefined;
+  }
+
+  /** Use the same current design for serialization, validation, mass and BV. */
+  protected constructionUnit(unit: T): T {
+    return unit;
+  }
+
   /**
    * Validate a unit according to type-specific rules
    */
-  readonly validate = (unit: T): IUnitValidateResult => {
+  readonly validate = (
+    input: T,
+    options?: UnitHandlerValidationOptions,
+  ): IUnitValidateResult => {
     const { errors, warnings, infos } = createValidationMessages();
-
+    const mismatch = this.nativeSourceTypeError(input);
+    if (mismatch)
+      return { isValid: false, errors: [mismatch], warnings, infos };
+    const unit = this.constructionUnit(input);
     // Common validation
-    const commonResult = this.validateCommonRules(unit);
+    const commonResult = this.validateCommonRules(
+      unit,
+      options?.validationYear,
+    );
     errors.push(...commonResult.errors);
     warnings.push(...commonResult.warnings);
     infos.push(...commonResult.infos);
 
     // Type-specific validation
-    const typeSpecificResult = this.validateTypeSpecificRules(unit);
-    errors.push(...typeSpecificResult.errors);
+    const typeSpecificResult = this.validateTypeSpecificRules(
+      unit,
+      options?.validationYear,
+    );
+    // A standalone source validator can also reject a common input, such
+    // as a nonpositive chassis mass. Report each common cause only once.
+    errors.push(
+      ...typeSpecificResult.errors.filter(
+        (error) => !commonResult.errors.includes(error),
+      ),
+    );
     warnings.push(...typeSpecificResult.warnings);
     infos.push(...typeSpecificResult.infos);
 
@@ -366,7 +434,10 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
   /**
    * Common validation rules for all unit types
    */
-  protected validateCommonRules(unit: T): UnitValidationMessages {
+  protected validateCommonRules(
+    unit: T,
+    validationYear?: number,
+  ): UnitValidationMessages {
     const { errors, warnings, infos } = createValidationMessages();
 
     // Tonnage validation
@@ -385,18 +456,21 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
     // Check total weight doesn't exceed tonnage (+ sourced maxOverweight)
     // Avoid reporting a native failure twice. A distinct supplied total
     // is also checked, including intentional edits to a parsed record.
+    const overweightContext = this.getOverweightContext(unit);
     const nativeTotalAlreadyChecked =
       aerospace &&
       unit.nativeAerospaceConstruction?.tonnage === unit.tonnage &&
       Object.is(unit.totalWeight, aerospace.measuredWeight ?? Number.NaN);
     if (this.requiresUnitTonnage && !nativeTotalAlreadyChecked)
-      errors.push(
-        ...unitOverweightErrors(
-          unit.totalWeight,
-          unit.tonnage,
-          this.getOverweightContext(unit),
-        ),
-      );
+      errors.push(...this.validateReportedWeight(unit, overweightContext));
+
+    // Pinned MegaMek showFailedEquip verification (TestEntity.java:137-163,1624-1638).
+    errors.push(
+      ...blkFailedEquipmentErrors(unit, {
+        unitType: this.unitType,
+        isSupportVehicle: overweightContext.isSupportVehicle === true,
+      }),
+    );
 
     // Metadata validation
     if (!unit.metadata?.chassis) {
@@ -413,17 +487,25 @@ export abstract class AbstractUnitTypeHandler<T extends IBaseUnit = IBaseUnit> {
   /**
    * Calculate total weight for the unit
    */
-  readonly calculateWeight = (unit: T): number => {
-    return (
-      nativeConstructionWeight(unit) ?? this.calculateTypeSpecificWeight(unit)
-    );
+  readonly calculateWeight = (input: T): number => {
+    const mismatch = this.nativeSourceTypeError(input);
+    if (mismatch)
+      throw new Error(`Construction weight unavailable: ${mismatch}`);
+    const unit = this.constructionUnit(input);
+    return this.nativeWeight(unit) ?? this.calculateTypeSpecificWeight(unit);
   };
+
+  protected nativeWeight(unit: T): number | undefined {
+    return nativeConstructionWeight(unit);
+  }
 
   /**
    * Calculate Battle Value for the unit
    */
-  readonly calculateBV = (unit: T): number => {
-    return this.calculateTypeSpecificBV(unit);
+  readonly calculateBV = (input: T): number => {
+    const mismatch = this.nativeSourceTypeError(input);
+    if (mismatch) throw new Error(`Battle Value unavailable: ${mismatch}`);
+    return this.calculateTypeSpecificBV(this.constructionUnit(input));
   };
 
   // ============================================================================

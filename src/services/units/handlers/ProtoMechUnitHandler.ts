@@ -1,3 +1,4 @@
+import { readBlkArmorTechLevel } from '@/services/conversion/blkConstructionFields';
 import { readBlkProtoBooster } from '@/services/conversion/BlkProtoEquipment';
 /**
  * ProtoMech Unit Handler
@@ -8,7 +9,7 @@ import { readBlkProtoBooster } from '@/services/conversion/BlkProtoEquipment';
  */
 import { readBlkProtoEquipmentEntry } from '@/services/conversion/BlkProtoEquipmentEntry';
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
-import { TechBase, WeightClass } from '@/types/enums';
+import { TechBase } from '@/types/enums';
 import {
   BLK_PROTOMECH_ARMOR_LOCATIONS,
   BLK_PROTOMECH_CHASSIS,
@@ -26,7 +27,6 @@ import {
 import {
   ProtoChassis,
   ProtoLocation,
-  ProtoWeightClass,
   type IProtoArmorByLocation,
   type IProtoMechUnit,
 } from '@/types/unit/ProtoMechInterfaces';
@@ -36,15 +36,19 @@ import {
   computeProtoEngineRating,
   computeRunMP,
   computeProtoEngineWeight,
+  computeProtoWeight,
   getProtoEngineWeightError,
   computeProtoStructure,
   getProtoStructureTonnageError,
   getProtoMainGunTopologyError,
   getProtoArmorErrors,
+  getProtoUnitWeightClass,
+  getProtoWeightClass,
 } from '@/utils/construction/protomech';
 import { getProtoArmorName } from '@/utils/construction/protomech/armorType';
 import { projectProtoMechEquipment } from '@/utils/construction/protomech/equipmentProjection';
 import { calculateProtoMechBV } from '@/utils/construction/protomech/protoMechBV';
+import { isProtoMagneticClampEquipment } from '@/utils/construction/protomech/systemEquipment';
 import { getProtoSourceConstructionErrors } from '@/utils/construction/protomech/validation';
 
 import {
@@ -190,7 +194,11 @@ export class ProtoMechUnitHandler extends AbstractUnitTypeHandler<IProtoMech> {
       chassisType,
     );
     const hasMyomerBooster = booster.hasMyomerBooster;
-    const hasMagneticClamps = getRawTagBoolean(rawTags, 'magneticclamps');
+    // MegaMek 48fcb2f64 BLKProtoMekFile.java:145,220-238 loads the mount.
+    // The extra flag only exists on older MekStation exports.
+    const hasMagneticClamps =
+      equipment.some(isProtoMagneticClampEquipment) ||
+      getRawTagBoolean(rawTags, 'magneticclamps');
     const hasExtendedTorsoTwist = getRawTagBoolean(
       rawTags,
       'extendedtorsotwist',
@@ -198,6 +206,8 @@ export class ProtoMechUnitHandler extends AbstractUnitTypeHandler<IProtoMech> {
 
     return {
       unitType: UnitType.PROTOMECH,
+      originalBuildYear: document.originalBuildYear,
+      sourceArmorTech: readBlkArmorTechLevel(rawTags, document.armorTech).value,
       weightPerUnit,
       pointSize,
       squadSize,
@@ -304,8 +314,8 @@ export class ProtoMechUnitHandler extends AbstractUnitTypeHandler<IProtoMech> {
     commonFields: ReturnType<typeof this.parseCommonFields>,
     typeSpecificFields: Partial<IProtoMech>,
   ): IProtoMech {
-    // Weight class based on individual ProtoMech tonnage
-    const weightClass = this.getWeightClass(
+    // Weight class based on individual ProtoMech tonnage (single pinned owner)
+    const weightClass = getProtoUnitWeightClass(
       typeSpecificFields.weightPerUnit || 5,
     );
 
@@ -319,19 +329,6 @@ export class ProtoMechUnitHandler extends AbstractUnitTypeHandler<IProtoMech> {
       ...typeSpecificFields,
     } as IProtoMech;
     return withConstructionDiagnostics(unit, this.validate(unit));
-  }
-
-  /**
-   * Determine weight class from individual unit tonnage
-   */
-  private getWeightClass(tonnage: number): WeightClass {
-    // ProtoMech weight classes:
-    // 2-4 tons = Light
-    // 5-6 tons = Medium
-    // 7-9 tons = Heavy
-    if (tonnage <= 4) return WeightClass.LIGHT;
-    if (tonnage <= 6) return WeightClass.MEDIUM;
-    return WeightClass.HEAVY;
   }
 
   /**
@@ -364,6 +361,7 @@ export class ProtoMechUnitHandler extends AbstractUnitTypeHandler<IProtoMech> {
    */
   protected validateTypeSpecificRules(
     unit: IProtoMech,
+    validationYear?: number,
   ): UnitValidationMessages {
     const { errors, warnings, infos } = createValidationMessages();
     errors.push(
@@ -378,7 +376,7 @@ export class ProtoMechUnitHandler extends AbstractUnitTypeHandler<IProtoMech> {
     const engineMassError = getProtoEngineWeightError(unit.engineRating);
     if (engineMassError) errors.push(engineMassError);
 
-    errors.push(...getProtoSourceConstructionErrors(unit));
+    errors.push(...getProtoSourceConstructionErrors(unit, validationYear));
 
     // Point size (typically 5)
     if (unit.pointSize < 1 || unit.pointSize > 6) {
@@ -399,11 +397,24 @@ export class ProtoMechUnitHandler extends AbstractUnitTypeHandler<IProtoMech> {
   }
 
   /**
-   * Calculate ProtoMech weight
+   * Calculate single-unit ProtoMech construction mass via the established
+   * `computeProtoWeight` owner (pinned MegaMek `48fcb2f64a1b`,
+   * `TestProtoMek.java:170-173`, `TestEntity.java:1011-1033`).
+   *
+   * Never multiplies by `pointSize` or conflates single-unit mass with bay
+   * transport cost (`ProtoMekBay.java:120-122,159-161`: 50 t per 5-unit Point).
+   * Throws `Construction weight unavailable` when required mass inputs cannot
+   * be resolved, matching `nativeConstructionWeight`.
    */
   protected calculateTypeSpecificWeight(unit: IProtoMech): number {
-    // Total weight = individual weight * point size
-    return unit.weightPerUnit * unit.pointSize;
+    const { total, missingEquipment } = computeProtoWeight(unit);
+    if (total === null || !Number.isFinite(total) || missingEquipment.length) {
+      const reasons = [...new Set(missingEquipment.filter(Boolean))];
+      throw new Error(
+        `Construction weight unavailable: ${reasons.join('; ') || 'unresolved ProtoMech mass'}`,
+      );
+    }
+    return total;
   }
 
   /**
@@ -446,14 +457,7 @@ export class ProtoMechUnitHandler extends AbstractUnitTypeHandler<IProtoMech> {
     // unit reuses it directly so the two layers cannot drift.
     const chassisType: ProtoChassis = unit.chassisType;
 
-    const weightClass: ProtoWeightClass =
-      unit.weightPerUnit <= 4
-        ? ProtoWeightClass.LIGHT
-        : unit.weightPerUnit <= 7
-          ? ProtoWeightClass.MEDIUM
-          : unit.weightPerUnit <= 9
-            ? ProtoWeightClass.HEAVY
-            : ProtoWeightClass.ULTRAHEAVY;
+    const weightClass = getProtoWeightClass(unit.weightPerUnit);
 
     const armorByLocation: IProtoArmorByLocation = {
       [ProtoLocation.HEAD]: unit.armorByLocation[ProtoMechLocation.HEAD] ?? 0,

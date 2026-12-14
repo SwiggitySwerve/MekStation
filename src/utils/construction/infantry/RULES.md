@@ -84,3 +84,24 @@ Zod clones them, retaining own and inherited unknown-key rejection.
 
 Authority: MegaMek 48fcb2f64 `InfantryBVCalculator.java:233-240` and
 `BVCalculator.java:1189-1242`.
+
+## Legacy infantry and native kit identity
+
+The Python converter and editor share `armorKitDefinitions.json`. Resolve
+aliases to the native kit, its flags and registry divisor before applying
+augmentations or beast effects. The generic editor preset and a named native
+kit can have different divisors. A native Ablative, Standard kit has divisor
+1.0. The editor's generic Ablative preset retains the local 1.5 default in
+`openspec/specs/infantry-unit-system/spec.md:290–299`.
+
+`legacyInfantryUpgrade.ts` reconciles documents missing mounted installations
+with their library source. Restore omitted facts once. Respect explicit
+replacement, deletion, mask and divisor evidence. Where an old None selection
+is indistinguishable from a placeholder, retain the source kit. Match repeated
+field equipment by identity and occurrence before restoring missing rows.
+Carrying weight reads the same upgraded load without requiring armor fields.
+
+MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`,
+`MiscType.java:2561–2569,2716–2734,3684–3716`,
+`ConvInfantry.java:1230–1266,1297–1334`, `BLKInfantryFile.java:183–260`
+and `TestInfantry.java:538–674`.

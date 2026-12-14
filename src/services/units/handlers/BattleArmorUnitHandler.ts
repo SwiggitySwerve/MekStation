@@ -6,9 +6,13 @@
  * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 2.4
  */
 
+import {
+  readBlkFieldLines,
+  readBlkArmorTechLevel,
+} from '@/services/conversion/blkConstructionFields';
 import { parseBlkLineList } from '@/services/conversion/BlkParserService.helpers';
+import { isClanSourceChassis } from '@/services/conversion/ValueMappings';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
-import { WeightClass } from '@/types/enums';
 import { IBlkDocument } from '@/types/formats/BlkFormat';
 import {
   SquadMotionType,
@@ -25,21 +29,50 @@ import {
 import { ISerializedUnit } from '@/types/unit/UnitSerialization';
 import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 import { calculateBattleArmorBVFromUnit } from '@/utils/construction/battlearmor/battleArmorBVAdapter';
-import { canMakeBAAntiMekAttacks } from '@/utils/construction/battlearmor/battleArmorMounts';
+import {
+  battleArmorSourceMassIssue,
+  deriveBattleArmorHandlerTotals,
+  hasUnweighedTrooperEquipmentMounts,
+  resolveBattleArmorUnitFallbackWeightTons,
+} from '@/utils/construction/battlearmor/handlerFallbackMass';
 import {
   battleArmorArmManipulators,
   parseBattleArmorManipulator,
 } from '@/utils/construction/battlearmor/manipulators';
+import {
+  getBattleArmorMaxTrooperMassKg,
+  validateTrooperMass,
+} from '@/utils/construction/battlearmor/mass';
+import {
+  deduplicateBattleArmorSlotlessMotiveLines,
+  isMechanicalJumpBoosterMount,
+  resolveBattleArmorBlkMovement,
+} from '@/utils/construction/battlearmor/propulsionSync';
+import { parseBattleArmorBlkTurret } from '@/utils/construction/battlearmor/sourceHeader';
+import { isValidBattleArmorSquadSize } from '@/utils/construction/battlearmor/squad';
+import { deriveBattleArmorSuitMassFromBlkSource } from '@/utils/construction/battlearmor/suitMass';
 import { validateBattleArmorSource } from '@/utils/construction/battlearmor/validation';
+import {
+  BATTLE_ARMOR_DEFAULT_WEIGHT_CLASS_CODE,
+  battleArmorCodeToPersonnelWeightClass,
+  toBAWeightClass,
+} from '@/utils/construction/battlearmor/weightClass';
+import { hasNativeBlkHeader } from '@/utils/construction/blkSourceMass';
 
 import {
   AbstractUnitTypeHandler,
   createFailureResult,
 } from './AbstractUnitTypeHandler';
 import {
+  assertValidBattleArmorSource,
+  buildCombinedBattleArmorUnit,
+  cloneBlkDocument,
+  readBattleArmorSource,
+  reconcileNativeBattleArmorUnit,
+} from './battleArmorNativeRevalidation';
+import {
   UnitFieldParseMessages,
   UnitValidationMessages,
-  combineCommonUnitFields,
   createParseMessages,
   createValidationMessages,
   getRawTagBoolean,
@@ -62,6 +95,14 @@ const MOTION_TYPE_MAP: Record<string, SquadMotionType> = {
   vtol: SquadMotionType.VTOL,
   umu: SquadMotionType.UMU,
   mechanized: SquadMotionType.MECHANIZED,
+};
+
+const LOCATION_MAP: Readonly<Record<string, BattleArmorLocation>> = {
+  squad: BattleArmorLocation.SQUAD,
+  body: BattleArmorLocation.BODY,
+  'left arm': BattleArmorLocation.LEFT_ARM,
+  'right arm': BattleArmorLocation.RIGHT_ARM,
+  turret: BattleArmorLocation.TURRET,
 };
 
 // ============================================================================
@@ -94,6 +135,18 @@ export class BattleArmorUnitHandler extends AbstractUnitTypeHandler<IBattleArmor
   protected parseTypeSpecificFields(
     document: IBlkDocument,
   ): Partial<IBattleArmor> & UnitFieldParseMessages {
+    const { fields } = this.readBattleArmorFields(document);
+    const parsedBattleArmorSource = cloneBlkDocument(document);
+    return hasNativeBlkHeader(document)
+      ? { ...fields, parsedBattleArmorSource }
+      : {
+          ...fields,
+          headerlessBattleArmorConstruction: document,
+          parsedBattleArmorSource,
+        };
+  }
+
+  private readBattleArmorFields(document: IBlkDocument) {
     const { errors, warnings } = createParseMessages();
 
     // Chassis type
@@ -105,26 +158,37 @@ export class BattleArmorUnitHandler extends AbstractUnitTypeHandler<IBattleArmor
 
     // Squad size
     const squadSize = document.trooperCount || 4;
-    if (squadSize < 1 || squadSize > 6) {
+    if (!isValidBattleArmorSquadSize(squadSize)) {
       warnings.push(`Unusual squad size: ${squadSize}`);
     }
 
     // Weight class from weight code or calculation
-    const weightCode = document.weightClass ?? 2; // Default medium
-    const baWeightClass = this.weightCodeToClass(weightCode);
+    const weightCode =
+      document.weightClass ?? BATTLE_ARMOR_DEFAULT_WEIGHT_CLASS_CODE;
+    const baWeightClass =
+      battleArmorCodeToPersonnelWeightClass(weightCode) ??
+      BattleArmorWeightClass.MEDIUM;
 
-    // BattleArmor.java:1200-1201 -> EntityWeightClass.java:77,438-440:
-    // getTrooperWeight() is the class limit for both biped and quad chassis.
-    const weightPerTrooper = BA_WEIGHT_CLASS_LIMITS[baWeightClass].maxMassKg;
+    // Derive actual per-suit and squad mass from pinned source construction
+    // (TestBattleArmor.java:1293-1314); incomplete/unresolvable sources stay
+    // NaN rather than falling back to the class maximum cap or transport bay
+    // tonnage.
+    const suitMass = deriveBattleArmorSuitMassFromBlkSource(document);
 
     // Motion type
     const motionTypeStr = document.motionType?.toLowerCase() || 'jump';
     const motionType = MOTION_TYPE_MAP[motionTypeStr] || SquadMotionType.JUMP;
 
     // Movement
-    const groundMP = document.cruiseMP || 1;
-    const jumpMP = document.jumpingMP || 0;
-    const umuMP = getRawTagNumber(document.rawTags, 'umump') || 0;
+    const hasRawUmuTag = document.rawTags?.['umump'] !== undefined;
+    const { groundMP, jumpMP, umuMP } = resolveBattleArmorBlkMovement({
+      motionType,
+      cruiseMP: document.cruiseMP,
+      jumpingMP: document.jumpingMP,
+      rawUmuMP: hasRawUmuTag
+        ? getRawTagNumber(document.rawTags, 'umump')
+        : undefined,
+    });
     const movement: ISquadMovement = { groundMP, jumpMP, umuMP };
 
     // Armor
@@ -133,6 +197,13 @@ export class BattleArmorUnitHandler extends AbstractUnitTypeHandler<IBattleArmor
 
     // Equipment
     const equipment = this.parseEquipment(document);
+    const hasUnweighedTrooperMounts =
+      !hasNativeBlkHeader(document) &&
+      hasUnweighedTrooperEquipmentMounts(equipment, squadSize);
+    const massTotals = deriveBattleArmorHandlerTotals(
+      suitMass,
+      hasUnweighedTrooperMounts,
+    );
 
     // Manipulators are arm mounts; BLKs have no manipulator tag.
     const arms = battleArmorArmManipulators(equipment);
@@ -141,71 +212,100 @@ export class BattleArmorUnitHandler extends AbstractUnitTypeHandler<IBattleArmor
 
     // Special features
     const rawTags = document.rawTags || {};
-    const hasAPMount = getRawTagBoolean(rawTags, 'apmount');
-    const hasModularMount = getRawTagBoolean(rawTags, 'modularmount');
-    const hasTurretMount = getRawTagBoolean(rawTags, 'turretmount');
-    const hasStealthSystem = getRawTagBoolean(rawTags, 'stealth');
-    const hasMimeticArmor = getRawTagBoolean(rawTags, 'mimetic');
-    const hasFireResistantArmor = getRawTagBoolean(rawTags, 'fireresistant');
-    const hasMechanicalJumpBoosters = getRawTagBoolean(
-      rawTags,
-      'mechanicaljumpboosters',
-    );
+    const turret = parseBattleArmorBlkTurret(rawTags);
+    if (turret.gap) {
+      errors.push(turret.gap);
+    } else if (
+      turret.turretCapacity !== undefined &&
+      turret.turretCapacity < 0
+    ) {
+      errors.push(
+        `Invalid negative BattleArmor Turret size (${turret.turretCapacity}) (BLKBattleArmorFile.java:146-156)`,
+      );
+    }
+    const turretSize =
+      turret.turretCapacity !== undefined && turret.turretCapacity > 0
+        ? turret.turretCapacity
+        : undefined;
+    const hasModularTurret =
+      turretSize !== undefined ? turret.modularTurret : undefined;
+    // BLKBattleArmorFile.java:69-79 (pin 48fcb2f64)
+    const isExoskeleton =
+      readBlkFieldLines(rawTags, 'exoskeleton')[0]?.toLowerCase() === 'true';
+    const clanExoWithoutHarJel =
+      readBlkFieldLines(
+        rawTags,
+        'clan_exo_without_harjel',
+      )[0]?.toLowerCase() === 'true';
+    if (
+      clanExoWithoutHarJel &&
+      !(isClanSourceChassis(document.type ?? '') && isExoskeleton)
+    ) {
+      errors.push(
+        'Unexpected Clan exo without HarJel found on non-Clan exoskeleton (BLKBattleArmorFile.java:73-79)',
+      );
+    }
 
     // Capabilities (derived from weight class and equipment)
-    const canSwarm = baWeightClass !== BattleArmorWeightClass.ASSAULT;
-    const canLegAttack = true;
-    const canMountOmni = baWeightClass !== BattleArmorWeightClass.ASSAULT;
+    const nonAssault = baWeightClass !== BattleArmorWeightClass.ASSAULT;
 
-    return {
+    // Armor tech level (BLKFile.java:973; armor_tech_level precedes armor_tech)
+    const sourceArmorTech = readBlkArmorTechLevel(
+      rawTags,
+      document.armorTech,
+    ).value;
+
+    const fields: Partial<IBattleArmor> & UnitFieldParseMessages = {
       unitType: UnitType.BATTLE_ARMOR,
       chassisType,
       baWeightClass,
-      weightPerTrooper,
+      weightPerTrooper: massTotals.weightPerTrooper,
+      totalWeight: massTotals.totalWeight,
+      remainingTonnage: massTotals.remainingTonnage,
       squadSize,
       leftManipulator,
       rightManipulator,
       motionType,
       movement,
       jumpMP,
-      hasMechanicalJumpBoosters,
+      hasMechanicalJumpBoosters:
+        getRawTagBoolean(rawTags, 'mechanicaljumpboosters') ||
+        equipment.some(isMechanicalJumpBoosterMount),
       umuMP,
       armorType,
-      sourceArmorTech: getRawTagNumber(rawTags, 'armor_tech'),
+      ...(sourceArmorTech !== undefined ? { sourceArmorTech } : {}),
       armorPerTrooper,
       equipment,
-      hasAPMount,
-      hasModularMount,
-      hasTurretMount,
-      hasStealthSystem,
-      hasMimeticArmor,
-      hasFireResistantArmor,
-      canSwarm,
-      canLegAttack,
-      canMountOmni,
+      hasAPMount: getRawTagBoolean(rawTags, 'apmount'),
+      hasModularMount: getRawTagBoolean(rawTags, 'modularmount'),
+      hasTurretMount:
+        turretSize !== undefined || getRawTagBoolean(rawTags, 'turretmount'),
+      ...(turretSize !== undefined ? { turretSize, hasModularTurret } : {}),
+      ...(isExoskeleton ? { isExoskeleton: true } : {}),
+      ...(clanExoWithoutHarJel ? { clanExoWithoutHarJel: true } : {}),
+      hasStealthSystem: getRawTagBoolean(rawTags, 'stealth'),
+      hasMimeticArmor: getRawTagBoolean(rawTags, 'mimetic'),
+      hasFireResistantArmor: getRawTagBoolean(rawTags, 'fireresistant'),
+      canSwarm: nonAssault,
+      canLegAttack: true,
+      canMountOmni: nonAssault,
       errors,
       warnings,
     };
+    return { fields, massTotals, suitMass };
   }
 
-  /**
-   * Convert weight class code to enum
-   */
-  private weightCodeToClass(code: number): BattleArmorWeightClass {
-    switch (code) {
-      case 0:
-        return BattleArmorWeightClass.PA_L;
-      case 1:
-        return BattleArmorWeightClass.LIGHT;
-      case 2:
-        return BattleArmorWeightClass.MEDIUM;
-      case 3:
-        return BattleArmorWeightClass.HEAVY;
-      case 4:
-        return BattleArmorWeightClass.ASSAULT;
-      default:
-        return BattleArmorWeightClass.MEDIUM;
-    }
+  private sourceAdapter() {
+    return {
+      sourceTypeError: (doc: IBlkDocument) => this.sourceTypeError(doc),
+      parseCommonFields: (doc: IBlkDocument) => this.parseCommonFields(doc),
+      readBattleArmorFields: (doc: IBlkDocument) =>
+        this.readBattleArmorFields(doc),
+    };
+  }
+
+  private readCurrentSource(unit: IBattleArmor) {
+    return readBattleArmorSource(unit, this.sourceAdapter());
   }
 
   /**
@@ -231,8 +331,8 @@ export class BattleArmorUnitHandler extends AbstractUnitTypeHandler<IBattleArmor
     // BLKFile.java:404,469 loads slotless_equipment (jump jets, VTOL and UMU
     // gear) at LOC_NONE; the converted catalog lists the same items with the
     // native location NONE and the editor mapping keeps them in the squad.
-    const slotless = (
-      parseBlkLineList(document.rawTags?.['slotless_equipment']) ?? []
+    const slotless = deduplicateBattleArmorSlotlessMotiveLines(
+      parseBlkLineList(document.rawTags?.['slotless_equipment']) ?? [],
     ).map((item, index) => ({
       id: `mount-${located.length + index}`,
       equipmentId: item,
@@ -251,20 +351,7 @@ export class BattleArmorUnitHandler extends AbstractUnitTypeHandler<IBattleArmor
    */
   private normalizeLocation(locationKey: string): BattleArmorLocation {
     const normalized = locationKey.toLowerCase().replace(' equipment', '');
-    switch (normalized) {
-      case 'squad':
-        return BattleArmorLocation.SQUAD;
-      case 'body':
-        return BattleArmorLocation.BODY;
-      case 'left arm':
-        return BattleArmorLocation.LEFT_ARM;
-      case 'right arm':
-        return BattleArmorLocation.RIGHT_ARM;
-      case 'turret':
-        return BattleArmorLocation.TURRET;
-      default:
-        return BattleArmorLocation.SQUAD;
-    }
+    return LOCATION_MAP[normalized] ?? BattleArmorLocation.SQUAD;
   }
 
   /**
@@ -274,17 +361,18 @@ export class BattleArmorUnitHandler extends AbstractUnitTypeHandler<IBattleArmor
     commonFields: ReturnType<typeof this.parseCommonFields>,
     typeSpecificFields: Partial<IBattleArmor>,
   ): IBattleArmor {
-    const unit = combineCommonUnitFields<IBattleArmor>({
+    const result = buildCombinedBattleArmorUnit(
       commonFields,
       typeSpecificFields,
-      idPrefix: 'battlearmor',
-      unitType: UnitType.BATTLE_ARMOR,
-      weightClass: WeightClass.LIGHT,
-    });
-    const result = { ...unit, canAntiMech: canMakeBAAntiMekAttacks(unit) };
+    );
     return withConstructionDiagnostics(result, this.validate(result));
   }
 
+  protected serializationErrors(
+    unit: IBattleArmor,
+  ): readonly string[] | undefined {
+    return this.readCurrentSource(unit)?.sourceErrors;
+  }
   /**
    * Serialize BA-specific fields
    */
@@ -306,28 +394,75 @@ export class BattleArmorUnitHandler extends AbstractUnitTypeHandler<IBattleArmor
     ]);
   }
 
+  protected constructionUnit(unit: IBattleArmor): IBattleArmor {
+    return reconcileNativeBattleArmorUnit(unit, this.sourceAdapter());
+  }
+
   /**
    * Validate BA-specific rules
    */
   protected validateTypeSpecificRules(
     unit: IBattleArmor,
+    validationYear?: number,
   ): UnitValidationMessages {
     const { errors, warnings, infos } = createValidationMessages();
 
-    // Squad size validation
-    if (unit.squadSize < 1 || unit.squadSize > 6) {
+    // Squad size validation (BLKBattleArmorFile.java:81-84: integer 1..6)
+    if (!isValidBattleArmorSquadSize(unit.squadSize)) {
       errors.push('Battle Armor squad size must be between 1 and 6');
     }
 
-    // Weight per trooper validation
-    const thresholds = BA_WEIGHT_CLASS_LIMITS[unit.baWeightClass];
+    // Weight per trooper validation (TestBattleArmor.java:1033-1064):
+    // When native BLK construction already checked this exact suit mass and
+    // weight class in validateCommonRules (`constructionWeightErrors`), do not
+    // duplicate errors or override Java's t=1..squadSize-1 loop. Otherwise,
+    // overweight, zero, negative, non-finite, and unknown-class entries fail
+    // closed as errors; positive values below minMassKg remain warnings.
+    const normalizedClass = toBAWeightClass(unit.baWeightClass);
+    const thresholds =
+      normalizedClass === undefined
+        ? undefined
+        : BA_WEIGHT_CLASS_LIMITS[normalizedClass];
+    const source = this.readCurrentSource(unit);
+    if (source?.sourceErrors.length) {
+      errors.push(...source.sourceErrors);
+    }
+    const parsedSource = source && 'suitMass' in source ? source : undefined;
+    const nativeSuitMass = unit.nativePersonnelConstruction
+      ? parsedSource?.suitMass
+      : undefined;
     if (
-      unit.weightPerTrooper < thresholds.minMassKg ||
-      unit.weightPerTrooper > thresholds.maxMassKg
+      parsedSource &&
+      !source?.sourceErrors.length &&
+      Number.isFinite(unit.weightPerTrooper) &&
+      unit.weightPerTrooper > 0
     ) {
-      warnings.push(
-        `Weight per trooper (${unit.weightPerTrooper}kg) doesn't match weight class ${unit.baWeightClass}`,
+      const issue = battleArmorSourceMassIssue(unit, parsedSource);
+      if (issue) errors.push(`Construction weight unavailable: ${issue}`);
+    }
+    const currentClassCapKg = getBattleArmorMaxTrooperMassKg(
+      unit.baWeightClass,
+    );
+    const nativeMassAlreadyChecked =
+      nativeSuitMass !== undefined &&
+      Object.is(unit.weightPerTrooper, nativeSuitMass.perSuitMassKg) &&
+      Object.is(currentClassCapKg, nativeSuitMass.classBudgetPerSuitKg);
+
+    if (!nativeMassAlreadyChecked) {
+      const trooperMassResult = validateTrooperMass(
+        unit.weightPerTrooper,
+        unit.baWeightClass,
       );
+      if (!trooperMassResult.isValid) {
+        errors.push(...trooperMassResult.errors);
+      } else if (
+        thresholds !== undefined &&
+        unit.weightPerTrooper < thresholds.minMassKg
+      ) {
+        warnings.push(
+          `Weight per trooper (${unit.weightPerTrooper}kg) is below minimum ${thresholds.minMassKg}kg for weight class ${unit.baWeightClass}`,
+        );
+      }
     }
 
     // Assault BA limitations
@@ -341,23 +476,32 @@ export class BattleArmorUnitHandler extends AbstractUnitTypeHandler<IBattleArmor
     }
 
     // Armor validation (max varies by weight class)
-    errors.push(...validateBattleArmorSource(unit));
+    errors.push(...validateBattleArmorSource(unit, validationYear));
 
     return { errors, warnings, infos };
   }
 
-  /**
-   * Calculate BA weight
-   */
+  /** The suit calculation must check any typed edits against native mass. */
+  protected nativeWeight(): undefined {
+    return undefined;
+  }
+
   protected calculateTypeSpecificWeight(unit: IBattleArmor): number {
-    // BA weight is per trooper, total = weight per trooper * squad size
-    return (unit.weightPerTrooper / 1000) * unit.squadSize;
+    const parsedSource = assertValidBattleArmorSource(
+      this.readCurrentSource(unit),
+      'Construction weight unavailable',
+    );
+    return resolveBattleArmorUnitFallbackWeightTons(unit, parsedSource);
   }
 
   /**
    * Calculate BA BV
    */
   protected calculateTypeSpecificBV(unit: IBattleArmor): number {
+    assertValidBattleArmorSource(
+      this.readCurrentSource(unit),
+      'Battle Armor BV unavailable',
+    );
     return calculateBattleArmorBVFromUnit(unit).final;
   }
 }

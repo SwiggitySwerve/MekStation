@@ -81,6 +81,15 @@ export function getDefaultSquadSize(techBase: TechBase): number {
   return defaultSquadSize(techBase);
 }
 
+/** BLKBattleArmorFile.java:81-84, BattleArmor.java:1185-1197 (48fcb2f64). */
+export function isValidBattleArmorSquadSize(squadSize: number): boolean {
+  return (
+    Number.isInteger(squadSize) &&
+    squadSize >= BA_SQUAD_SIZE_MIN &&
+    squadSize <= BA_SQUAD_SIZE_MAX
+  );
+}
+
 /**
  * Validate squad size.
  * - Outside 1-6 is a hard error.
@@ -93,7 +102,7 @@ export function validateSquadSize(
   const errors: string[] = [];
   const warnings: string[] = [];
 
-  if (squadSize < BA_SQUAD_SIZE_MIN || squadSize > BA_SQUAD_SIZE_MAX) {
+  if (!isValidBattleArmorSquadSize(squadSize)) {
     errors.push(
       `${BA_VALIDATION_RULES.VAL_BA_SQUAD}: Squad size ${squadSize} is outside legal range ${BA_SQUAD_SIZE_MIN}–${BA_SQUAD_SIZE_MAX}`,
     );

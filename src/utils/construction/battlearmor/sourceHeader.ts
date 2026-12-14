@@ -14,13 +14,29 @@ import {
   readBlkFieldLines,
   readBlkInteger,
 } from '@/services/conversion/blkConstructionFields';
-import { isClanSourceChassis } from '@/services/conversion/ValueMappings';
+import { TechBase } from '@/types/enums/TechBase';
+import {
+  BA_SQUAD_SIZE_MAX,
+  BA_SQUAD_SIZE_MIN,
+} from '@/types/unit/BattleArmorInterfaces';
+import {
+  UnitTechnologyDecodeError,
+  decodeBlkUnitTechnology,
+  toCompoundTechLevel,
+  type IUnitTechnologyIdentity,
+} from '@/utils/construction/unitTechnology';
 
 import {
   computeBattleArmorStructureWeightTons,
   computeBattleArmorTurretWeightTons,
   type BattleArmorMotionMode,
 } from './sourceStructure';
+import {
+  BATTLE_ARMOR_WEIGHT_CLASS_MAX_CODE,
+  BATTLE_ARMOR_WEIGHT_CLASS_MIN_CODE,
+  isBattleArmorWeightClassCode,
+  type BattleArmorWeightClassCode,
+} from './weightClass';
 
 export {
   computeBattleArmorStructureWeightTons,
@@ -46,6 +62,12 @@ export type BattleArmorBlkSource = Pick<
   | 'rawTags'
 >;
 
+export interface ParsedBATurretHeader {
+  readonly turretCapacity?: number;
+  readonly modularTurret: boolean;
+  readonly gap?: string;
+}
+
 export interface ParsedBAHeader {
   readonly isClanChassis: boolean;
   readonly isMixedTech: boolean;
@@ -53,7 +75,7 @@ export interface ParsedBAHeader {
   readonly clanExoWithoutHarJel: boolean;
   readonly squadSize?: number;
   readonly squadSizeGap?: string;
-  readonly weightClass?: number;
+  readonly weightClass?: BattleArmorWeightClassCode;
   readonly weightClassGap?: string;
   readonly armorPerTrooper?: number;
   readonly armorArrayGap?: string;
@@ -64,6 +86,9 @@ export interface ParsedBAHeader {
   readonly armorTypeGap?: string;
   readonly armorTechLevel?: number;
   readonly armorTechInvalid?: boolean;
+  readonly turretCapacity?: number;
+  readonly modularTurret: boolean;
+  readonly turretGap?: string;
   readonly miscTurretWeight?: number;
   readonly miscTurretGap?: string;
 }
@@ -72,35 +97,11 @@ export type BAHeaderParseResult =
   | { readonly ok: true; readonly header: ParsedBAHeader }
   | { readonly ok: false; readonly unavailable: string };
 
-// BLKFile.java:668-735 supported tech header strings.
-const SUPPORTED_BLK_TYPES = new Set([
-  'IS',
-  'IS Level 1',
-  'IS Level 2',
-  'IS Level 3',
-  'IS Level 4',
-  'IS Level 5',
-  'Clan',
-  'Clan Level 2',
-  'Clan Level 3',
-  'Clan Level 4',
-  'Clan Level 5',
-  'Mixed (IS Chassis)',
-  'Mixed (IS Chassis) Advanced',
-  'Mixed (IS Chassis) Experimental',
-  'Mixed (IS Chassis) Unofficial',
-  'Mixed (Clan Chassis)',
-  'Mixed (Clan Chassis) Advanced',
-  'Mixed (Clan Chassis) Experimental',
-  'Mixed (Clan Chassis) Unofficial',
-]);
-
-// BLKFile.java:691-693,720-722 -> TechConstants.T_CLAN_TW (governs BLKBattleArmorFile.java:205).
-const CLAN_TW_BLK_TYPES = new Set([
-  'Clan',
-  'Clan Level 2',
-  'Mixed (Clan Chassis)',
-]);
+// TechConstants.java:59 -> T_CLAN_TW (governs BLKBattleArmorFile.java:205).
+const T_CLAN_TW = 2;
+// Bare "IS" year only toggles T_INTRO_BOX_SET (0) vs T_IS_TW_NON_BOX (1),
+// neither of which changes chassis side, mixed flag, or T_CLAN_TW prefix.
+const BA_HEADER_DECODE_YEAR = 3050;
 
 function readRawTagInsensitive(
   tags: IBlkDocument['rawTags'],
@@ -144,6 +145,37 @@ function parseMotionMode(raw: string): BattleArmorMotionMode | undefined {
   }
 }
 
+/**
+ * Parse `<Turret>` tag (`BLKBattleArmorFile.java:146-156`) for slot capacity
+ * and modularity. Single owner consumed by both critical-slot and mass rules.
+ */
+export function parseBattleArmorBlkTurret(
+  rawTags: BattleArmorBlkSource['rawTags'],
+): ParsedBATurretHeader {
+  const turretRaw = readRawTagInsensitive(rawTags, 'Turret');
+  if (turretRaw === undefined || turretRaw === '') {
+    return { turretCapacity: 0, modularTurret: false };
+  }
+  const colon = turretRaw.indexOf(':');
+  if (colon < 0) {
+    return { turretCapacity: 0, modularTurret: false };
+  }
+  const sizeStr = turretRaw.slice(colon + 1).trim();
+  if (!/^[+-]?\d+$/.test(sizeStr)) {
+    return {
+      turretCapacity: undefined,
+      modularTurret: false,
+      gap: `Invalid BattleArmor Turret size "${turretRaw}" (BLKBattleArmorFile.java:146-156)`,
+    };
+  }
+  const lower = turretRaw.toLowerCase();
+  return {
+    turretCapacity: Number.parseInt(sizeStr, 10),
+    modularTurret:
+      lower.startsWith('modular') || lower.startsWith('configurable'),
+  };
+}
+
 /** Parse and validate Battle Armor header fields from a parsed BLK document. */
 export function parseBattleArmorBlkHeader(
   document: BattleArmorBlkSource,
@@ -160,18 +192,21 @@ export function parseBattleArmorBlkHeader(
     readRawTagInsensitive(document.rawTags, 'type') ??
     ''
   ).trim();
-  if (!SUPPORTED_BLK_TYPES.has(rawType)) {
+  let technology: IUnitTechnologyIdentity;
+  try {
+    technology = decodeBlkUnitTechnology(rawType, BA_HEADER_DECODE_YEAR);
+  } catch (error) {
+    if (!(error instanceof UnitTechnologyDecodeError)) throw error;
     return {
       ok: false,
       unavailable: `Unsupported BattleArmor BLK tech level "${rawType || '(missing)'}" (BLKFile.java:668-741)`,
     };
   }
 
-  const isClanChassis = isClanSourceChassis(rawType);
-  const isMixedTech = /^Mixed\s*\(/i.test(rawType);
-  const fallbackPrefix: 'Clan ' | 'IS ' = CLAN_TW_BLK_TYPES.has(rawType)
-    ? 'Clan '
-    : 'IS ';
+  const isClanChassis = technology.chassisTechBase === TechBase.CLAN;
+  const isMixedTech = technology.isMixedTech;
+  const fallbackPrefix: 'Clan ' | 'IS ' =
+    toCompoundTechLevel(technology) === T_CLAN_TW ? 'Clan ' : 'IS ';
 
   const isExoskeleton =
     readRawTagInsensitive(document.rawTags, 'exoskeleton')?.toLowerCase() ===
@@ -193,19 +228,23 @@ export function parseBattleArmorBlkHeader(
     document.trooperCount,
     document.rawTags,
     'trooper count',
-    1,
-    6,
+    BA_SQUAD_SIZE_MIN,
+    BA_SQUAD_SIZE_MAX,
     'Missing or invalid BattleArmor Trooper Count (expected integer 1-6 per BLKBattleArmorFile.java:81-84)',
   );
 
-  const { value: weightClass, gap: weightClassGap } = readBoundedInt(
+  const { value: rawWeightClass, gap: weightClassGap } = readBoundedInt(
     document.weightClass,
     document.rawTags,
     'weightclass',
-    0,
-    4,
+    BATTLE_ARMOR_WEIGHT_CLASS_MIN_CODE,
+    BATTLE_ARMOR_WEIGHT_CLASS_MAX_CODE,
     'Missing or invalid BattleArmor weightclass (expected integer 0-4 per BLKBattleArmorFile.java:86-90)',
   );
+  const weightClass =
+    rawWeightClass !== undefined && isBattleArmorWeightClassCode(rawWeightClass)
+      ? rawWeightClass
+      : undefined;
 
   const armorPerTrooper =
     document.armor.length === 1 &&
@@ -317,28 +356,15 @@ export function parseBattleArmorBlkHeader(
     ? armorTechLevelField
     : armorTechField;
 
-  const turretRaw = readRawTagInsensitive(document.rawTags, 'Turret');
-  let miscTurretWeight: number | undefined = 0;
-  let miscTurretGap: string | undefined;
-  if (turretRaw !== undefined && turretRaw !== '') {
-    const colon = turretRaw.indexOf(':');
-    if (colon >= 0) {
-      const sizeStr = turretRaw.slice(colon + 1).trim();
-      if (!/^[+-]?\d+$/.test(sizeStr)) {
-        miscTurretWeight = undefined;
-        miscTurretGap = `Invalid BattleArmor Turret size "${turretRaw}" (BLKBattleArmorFile.java:146-156)`;
-      } else {
-        const turretSize = Number.parseInt(sizeStr, 10);
-        const lower = turretRaw.toLowerCase();
-        const modular =
-          lower.startsWith('modular') || lower.startsWith('configurable');
-        miscTurretWeight = computeBattleArmorTurretWeightTons(
-          turretSize,
-          modular,
-        );
-      }
-    }
-  }
+  const turret = parseBattleArmorBlkTurret(document.rawTags);
+  const miscTurretWeight =
+    turret.turretCapacity !== undefined
+      ? computeBattleArmorTurretWeightTons(
+          turret.turretCapacity,
+          turret.modularTurret,
+        )
+      : undefined;
+  const miscTurretGap = turret.gap;
 
   return {
     ok: true,
@@ -363,6 +389,9 @@ export function parseBattleArmorBlkHeader(
         : undefined,
       armorTechInvalid:
         selectedArmorTech.present && selectedArmorTech.value === undefined,
+      turretCapacity: turret.turretCapacity,
+      modularTurret: turret.modularTurret,
+      turretGap: turret.gap,
       miscTurretWeight,
       miscTurretGap,
     },

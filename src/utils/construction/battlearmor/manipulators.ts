@@ -7,6 +7,7 @@
  * Requirement: Weapon / Manipulator Compatibility
  */
 
+import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import {
   BAChassisType,
   BAManipulator,
@@ -159,6 +160,7 @@ export function battleArmorArmManipulators(
   mounts: readonly {
     readonly equipmentId: string;
     readonly unitLocation?: string;
+    readonly location?: BattleArmorLocation;
   }[],
 ): {
   readonly leftArm: string | null;
@@ -168,16 +170,27 @@ export function battleArmorArmManipulators(
     leftArm: null as string | null,
     rightArm: null as string | null,
   };
-  for (const { equipmentId: line, unitLocation } of mounts) {
+  for (const { equipmentId: line, unitLocation, location } of mounts) {
     if (unitLocation === 'NONE') continue;
-    const [arm, tag] = line.includes(':LA')
-      ? (['leftArm', ':LA'] as const)
-      : line.includes(':RA')
-        ? (['rightArm', ':RA'] as const)
-        : [];
+    const hasInlineLocation =
+      line.includes(':Body') ||
+      line.includes(':LA') ||
+      line.includes(':RA') ||
+      line.includes(':TU');
+    const [arm, tag] = hasInlineLocation
+      ? line.includes(':LA')
+        ? (['leftArm', ':LA'] as const)
+        : line.includes(':RA')
+          ? (['rightArm', ':RA'] as const)
+          : []
+      : location === BattleArmorLocation.LEFT_ARM
+        ? (['leftArm', ''] as const)
+        : location === BattleArmorLocation.RIGHT_ARM
+          ? (['rightArm', ''] as const)
+          : [];
     if (!arm || arms[arm] !== null) continue;
-    const name = line
-      .replaceAll(tag, '')
+    const stripped = tag ? line.replaceAll(tag, '') : line;
+    const name = stripped
       .replace(/:DWP|:SSWM|:APM|:Shots\d+#/g, '')
       .replace(/:SIZE:.*$/i, '')
       .trim();
@@ -211,4 +224,89 @@ export function parseBattleArmorManipulator(
   if (value.includes('salvage')) return ManipulatorType.SALVAGE_ARM;
 
   return ManipulatorType.NONE;
+}
+
+/**
+ * Fixed-weight `ManipulatorType` -> pinned MegaMek internal name
+ * (`MiscType.java:11500-11821`, pin `48fcb2f64a1b3f2d575707ce5653dad64927b587`).
+ * `NONE` mounts nothing; `CARGO_LIFTER` is variable-weight (`:SIZE:`) and has no
+ * fixed mass without an explicit lift-capacity tag, so both map to `undefined`.
+ */
+const FIXED_MANIPULATOR_INTERNAL_NAMES: Readonly<
+  Partial<Record<ManipulatorType, string>>
+> = {
+  [ManipulatorType.ARMORED_GLOVE]: 'BAArmoredGlove',
+  [ManipulatorType.BASIC]: 'BABasicManipulator',
+  [ManipulatorType.BASIC_MINE_CLEARANCE]: 'BABasicManipulatorMineClearance',
+  [ManipulatorType.BATTLE]: 'BABattleClaw',
+  [ManipulatorType.BATTLE_VIBRO]: 'BABattleClawVibro',
+  [ManipulatorType.HEAVY_BATTLE]: 'BAHeavyBattleClaw',
+  [ManipulatorType.HEAVY_BATTLE_VIBRO]: 'BAHeavyBattleClawVibro',
+  [ManipulatorType.INDUSTRIAL_DRILL]: 'BAIndustrialDrill',
+  [ManipulatorType.SALVAGE_ARM]: 'BASalvageArm',
+};
+
+/**
+ * Resolve a fixed-weight `ManipulatorType` to its pinned MegaMek internal name,
+ * or `undefined` for `NONE` or variable-weight `CARGO_LIFTER`.
+ */
+export function manipulatorTypeToInternalName(
+  type: ManipulatorType,
+): string | undefined {
+  return FIXED_MANIPULATOR_INTERNAL_NAMES[type];
+}
+
+/**
+ * Resolve a `ManipulatorType` to its pinned MegaMek contract string
+ * (`BattleArmor.java:112-120`, pin `48fcb2f64a1b3f2d575707ce5653dad64927b587`),
+ * emitting `null` for `NONE` (never legacy `"None"`) and refusing unknown types.
+ */
+export function manipulatorTypeToContractName(
+  type: ManipulatorType,
+): string | null {
+  if (type === ManipulatorType.NONE) return null;
+  if (type === ManipulatorType.CARGO_LIFTER) return 'BACargoLifter';
+  const internal = FIXED_MANIPULATOR_INTERNAL_NAMES[type];
+  if (!internal) {
+    throw new TypeError(`Unknown battle armor manipulator: ${String(type)}`);
+  }
+  return internal;
+}
+
+/**
+ * Single owner projecting BA editor manipulator selections and arm mounts onto
+ * canonical MegaMek internal names (`BattleArmor.java:112-120,1820-1828`),
+ * preserving magnetic/cargo arm-mount identities when they match the selected
+ * `ManipulatorType` and emitting `null` for `NONE`.
+ */
+export function projectBattleArmorContractManipulators(input: {
+  readonly leftManipulator: ManipulatorType;
+  readonly rightManipulator: ManipulatorType;
+  readonly equipment: readonly {
+    readonly equipmentId: string;
+    readonly unitLocation?: string;
+    readonly location?: BattleArmorLocation;
+  }[];
+}): {
+  readonly leftArm: string | null;
+  readonly rightArm: string | null;
+} {
+  const mounted = battleArmorArmManipulators(input.equipment);
+  const projectArm = (
+    selected: ManipulatorType,
+    armMount: string | null,
+  ): string | null => {
+    if (selected === ManipulatorType.NONE) return null;
+    if (
+      armMount !== null &&
+      parseBattleArmorManipulator(armMount) === selected
+    ) {
+      return armMount;
+    }
+    return manipulatorTypeToContractName(selected);
+  };
+  return {
+    leftArm: projectArm(input.leftManipulator, mounted.leftArm),
+    rightArm: projectArm(input.rightManipulator, mounted.rightArm),
+  };
 }

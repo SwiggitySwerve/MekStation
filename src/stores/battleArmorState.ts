@@ -24,6 +24,7 @@ import {
   ManipulatorType,
   IBattleArmorMountedEquipment,
 } from '@/types/unit/PersonnelInterfaces';
+import { deriveBattleArmorSuitMassFromState } from '@/utils/construction/battlearmor/suitMass';
 import { generateUnitId as generateUUID } from '@/utils/uuid';
 
 import type { IUnitSaveMetadata } from './unitSaveState';
@@ -40,14 +41,15 @@ export function createBattleArmorMountedEquipment(
   instanceId: string,
   location?: BattleArmorLocation,
 ): IBattleArmorMountedEquipment {
+  const resolvedLocation = location ?? BattleArmorLocation.SQUAD;
   return {
     id: instanceId,
     sourceRow: null,
     equipmentId: item.id,
     name: item.name,
-    location: location ?? BattleArmorLocation.SQUAD,
+    location: resolvedLocation,
     isAPMount: false,
-    isTurretMounted: false,
+    isTurretMounted: resolvedLocation === BattleArmorLocation.TURRET,
     isModular: false,
   };
 }
@@ -146,6 +148,9 @@ export interface BattleArmorState
   /** Armor type code (legacy numeric; use baArmorType for typed access) */
   armorType: number;
 
+  /** Native armor tech level, independent of a mixed-tech chassis (`BLKFile.java:1950-1989`). */
+  sourceArmorTech?: number;
+
   /** Typed armor type for construction validation */
   baArmorType: BAArmorType;
 
@@ -164,6 +169,18 @@ export interface BattleArmorState
 
   /** Has turret mount */
   hasTurretMount: boolean;
+
+  /** Turret slot capacity (`<turret>` tag, BLKBattleArmorFile.java:146-156). */
+  turretSize?: number;
+
+  /** Whether the turret is modular/configurable (`BLKBattleArmorFile.java:151-154`). */
+  hasModularTurret?: boolean;
+
+  /** Native exoskeleton flag (`BLKBattleArmorFile.java:69-71`). */
+  isExoskeleton?: boolean;
+
+  /** Native Clan exoskeleton without HarJel flag (`BLKBattleArmorFile.java:73-79`). */
+  clanExoWithoutHarJel?: boolean;
 
   // =========================================================================
   // Special Systems
@@ -259,6 +276,8 @@ export interface BattleArmorStoreActions extends UnitIdentityActions<BattleArmor
   setAPMount: (value: boolean) => void;
   setModularMount: (value: boolean) => void;
   setTurretMount: (value: boolean) => void;
+  setTurretSize: (size: number) => void;
+  setModularTurret: (modular: boolean) => void;
 
   // Special System Actions
   setStealthSystem: (value: boolean, type?: string) => void;
@@ -317,8 +336,9 @@ export function createDefaultBattleArmorState(
   const id = options.id ?? generateUUID();
   const chassis = options.chassis ?? 'New Battle Armor';
   const model = options.model ?? '';
+  const weightClass = options.weightClass ?? BattleArmorWeightClass.MEDIUM;
 
-  return {
+  const draft: BattleArmorState = {
     // Identity
     id,
     name: `${chassis}${model ? ' ' + model : ''}`,
@@ -332,8 +352,8 @@ export function createDefaultBattleArmorState(
     techBase: options.techBase ?? TechBase.INNER_SPHERE,
     unitType: UnitType.BATTLE_ARMOR,
     chassisType: options.chassisType ?? BattleArmorChassisType.BIPED,
-    weightClass: options.weightClass ?? BattleArmorWeightClass.MEDIUM,
-    weightPerTrooper: 1000, // 1 ton per trooper default
+    weightClass,
+    weightPerTrooper: Number.NaN,
 
     // Squad Configuration
     squadSize: options.squadSize ?? 4,
@@ -398,5 +418,10 @@ export function createDefaultBattleArmorState(
     isModified: false,
     createdAt: now,
     lastModifiedAt: now,
+  };
+
+  return {
+    ...draft,
+    weightPerTrooper: deriveBattleArmorSuitMassFromState(draft).perSuitMassKg,
   };
 }
