@@ -12,6 +12,7 @@
 
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { getBaseEngineWeight } from '@/utils/construction/engineCalculations';
+import { ceilComponentTons } from '@/utils/physical/weightUtils';
 
 import { partialWingJumpBonus } from './partialWing';
 
@@ -186,7 +187,5 @@ export function computeProtoEngineWeight(engineRating: number): number | null {
     engineRating < 40
       ? engineRating * PROTO_ENGINE_WEIGHT_FACTOR
       : getBaseEngineWeight(Math.ceil(engineRating / 5) * 5);
-  // Upstream removes floating-point noise at the gram before rounding up to kg.
-  const grams = Math.round(raw * 1_000_000) / 1_000_000;
-  return Math.ceil(grams * 1000) / 1000;
+  return ceilComponentTons(raw, 'kilogram');
 }

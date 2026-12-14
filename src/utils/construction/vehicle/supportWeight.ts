@@ -6,7 +6,6 @@ import {
   getArmorDefinition,
 } from '@/types/construction/ArmorType';
 import { TechBase } from '@/types/enums/TechBase';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
   ISupportVehicle,
   IVehicleMountedEquipment,
@@ -14,20 +13,23 @@ import {
 
 import { getSupportVehicleBarArmorWeight } from './armor';
 import {
+  FIXED_WING_SUPPORT_MOTION,
   computeSupportVehicleEngineWeight,
   getSupportVehicleSizeIndex,
   isSmallSupportVehicle,
+  type SupportVehicleMotionKind,
 } from './engine';
 import {
   computeSupportPayloadWeights,
+  type SupportPayloadUnitInput,
   type SupportRegistryMass,
 } from './supportPayload';
 import { computeSupportTransportWeights } from './supportTransport';
 
-// MegaMek 48fcb2f6 TestSupportVehicle.java:102-121 (SVType chassis values).
+// MegaMek 48fcb2f64a1b TestSupportVehicle.java:90-121 & FixedWingSupport.java:337-345.
 const NAVAL_BASE = [0.12, 0.15, 0.17];
 const RAIL_BASE = [0.15, 0.2, 0.3];
-const BASE: Record<GroundMotionType, readonly number[]> = {
+const BASE: Record<SupportVehicleMotionKind, readonly number[]> = {
   Tracked: [0.13, 0.15, 0.25],
   Wheeled: [0.12, 0.15, 0.18],
   Hover: [0.2, 0.25, 0.3],
@@ -38,6 +40,7 @@ const BASE: Record<GroundMotionType, readonly number[]> = {
   WiGE: [0.12, 0.15, 0.17],
   Rail: RAIL_BASE,
   Maglev: RAIL_BASE,
+  [FIXED_WING_SUPPORT_MOTION]: [0.08, 0.1, 0.15],
 };
 // TestSupportVehicle.java:539-545; A through F.
 const TECH = [1.6, 1.3, 1.15, 1, 0.85, 0.66];
@@ -64,20 +67,29 @@ const MODS: Readonly<Record<string, number>> = {
   ultralight: 0.5,
   vstol: 2,
 };
-function chassisMultiplier(name: string): number | undefined {
-  const key = name
+function normalizeChassisModKey(name: string): string {
+  return name
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '')
     .replace(/^(clan|is|cl)/, '')
     .replace(/^svchassismod/, '')
     .replace(/^sv/, '')
     .replace(/(chassismod|chassis)$/, '');
-  return MODS[key];
+}
+
+function chassisMultiplier(name: string): number | undefined {
+  return MODS[normalizeChassisModKey(name)];
+}
+
+/** Shared Prop / Propeller-Driven chassis mod detector (FixedWingSupport.java:153-155). */
+export function isSupportPropChassisMod(name: string): boolean {
+  const key = normalizeChassisModKey(name);
+  return key === 'prop' || key === 'propellerdriven';
 }
 
 export interface SupportStructureContext {
   tonnage: number;
-  motionType: GroundMotionType;
+  motionType: SupportVehicleMotionKind;
   structuralTechRating?: number;
   equipment: readonly Pick<IVehicleMountedEquipment, 'equipmentId'>[];
 }
@@ -96,12 +108,31 @@ export function computeSupportStructureWeight(
   return ceilSupportWeight(weight, state.tonnage);
 }
 
+/** Structural input shared by ground SupportVehicle and FixedWingSupport. */
+export type SupportVehicleWeightInput = SupportPayloadUnitInput &
+  Pick<
+    ISupportVehicle,
+    | 'structuralTechRating'
+    | 'engineRating'
+    | 'engineTechRating'
+    | 'armorType'
+    | 'totalArmorPoints'
+    | 'barRating'
+    | 'armorTechRating'
+    | 'fuelTonnage'
+    | 'transporters'
+    | 'techBase'
+  > & {
+    readonly motionType: SupportVehicleMotionKind;
+    readonly movement: { readonly cruiseMP: number };
+  };
+
 /** Support construction total; unresolved catalog/transport inputs remain explicit.
  * TestEntity.java:1011-1033 + TestSupportVehicle.java:768-775 order the sum;
  * BLKSupportTankFile.java:96-97 loads fuel directly in tons (not fuel points).
  */
 export function computeSupportVehicleWeight(
-  unit: ISupportVehicle,
+  unit: SupportVehicleWeightInput,
   registryMassOf?: SupportRegistryMass,
 ): {
   structure: number;

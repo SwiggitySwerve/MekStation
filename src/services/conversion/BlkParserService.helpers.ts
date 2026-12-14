@@ -219,7 +219,7 @@ export function parseBlkNumber(
  * Nd digit counts and an astral digit does not: its surrogate halves are not
  * digits.
  */
-function parseJavaInt(token: string): number | undefined {
+export function parseJavaInt(token: string): number | undefined {
   const match = /^([+-]?)(\p{Nd}+)$/u.exec(token);
   if (!match || /[\ud800-\udfff]/.test(token)) return undefined;
   let magnitude = 0;

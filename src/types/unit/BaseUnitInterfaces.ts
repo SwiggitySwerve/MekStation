@@ -77,6 +77,8 @@ export interface IBaseUnit
   readonly validationErrors: readonly string[];
   /** Native source facts; absent on legacy/editor-only records. */
   readonly nativeAerospaceConstruction?: IBlkDocument;
+  /** Native BLK squad or platoon inputs, independent of the editor's defaults. */
+  readonly nativePersonnelConstruction?: IBlkDocument;
 }
 
 /**

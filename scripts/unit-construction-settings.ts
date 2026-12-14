@@ -464,10 +464,13 @@ export function probeMechOverweightTolerance(): number | 'no-check' {
   );
 }
 
-const overweightOwner = (verifierClass: string) =>
-  verifierClass === 'TestMek'
-    ? 'src/services/validation/rules/universal/WeightOverflowValidation.ts:54 (VAL-UNIV-014, allocated > max)'
-    : 'src/services/units/handlers/AbstractUnitTypeHandler.ts:353 (totalWeight > tonnage)';
+function overweightOwner(verifierClass: string): string {
+  if (verifierClass === 'TestMek')
+    return 'src/services/validation/rules/universal/WeightOverflowValidation.ts (VAL-UNIV-014) via src/utils/validation/unitWeight.ts';
+  if (verifierClass === 'TestProtoMek')
+    return 'src/utils/construction/protomech/validation.ts getProtoOverweightError';
+  return 'src/services/units/handlers/AbstractUnitTypeHandler.ts validate via src/utils/validation/unitWeight.ts';
+}
 const INTRO_YEAR_OWNER: Record<string, string> = {
   TestTank:
     'src/utils/construction/vehicle/introYear.ts:62,92 via equipmentIntroduction.ts:5 INTRO_YEAR_MARGIN',

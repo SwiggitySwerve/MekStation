@@ -156,6 +156,70 @@ describe('aerospaceEngineTons (MegaMek 48fcb2f64)', () => {
     ).toBe(244);
   });
 
+  // TestSmallCraft.java:198-209,272-288 at MegaMek 48fcb2f64:
+  // Non-Clan DropShips always use dropshipEngineMultiplier(originalBuildYear).
+  it.each([
+    [2500, 1000, 4, false, 260],
+    [2499, 1000, 4, false, 286],
+    [2485, 1500, 4, false, 429], // Gaajian System Patrol Boat (2485)
+    [2351, 1000, 4, false, 286],
+    [2350, 1000, 4, false, 338],
+    [2315, 5000, 3, false, 1267.5], // Mingo
+    [2300, 1000, 4, false, 338],
+    [2299, 1000, 4, false, 364],
+    [2251, 1000, 4, false, 364],
+    [2250, 1000, 4, false, 442], // 0.1104 * 4000 = 441.6 -> 442 (not 0.1105 -> 442, check 10000*1*0.1104=1104 vs 1105 below)
+    [2201, 10000, 1, false, 1104], // distinguishes 0.1104 (TestSmallCraft.java:282) from 0.1105
+    [2200, 1000, 4, false, 468],
+    [2151, 1000, 4, false, 468],
+    [2150, 1000, 4, false, 520],
+    [2315, 5000, 3, true, 915], // Clan DropShip uses 0.061 regardless of year
+  ] as const)(
+    'DropShip year %s tonnage=%s thrust=%s Clan=%s weighs %s t',
+    (originalBuildYear, tonnage, safeThrust, clan, tons) => {
+      expect(
+        aerospaceEngineTons({
+          family: 'dropShip',
+          tonnage,
+          safeThrust,
+          originalBuildYear,
+          clan,
+        }),
+      ).toBe(tons);
+    },
+  );
+
+  // TestAdvancedAerospace.java:233-262; Jumpship.java:1217-1219 at 48fcb2f64.
+  it.each([
+    ['jumpShip', 100000, 0, false, 3050, 1200],
+    ['spaceStation', 50000, 0, false, 2200, 600], // Pressurized Yard - Small (2200)
+    ['warShip', 920000, 4, false, 2557, 220800], // New Syrtis Carrier (2557)
+    ['warShip', 700000, 1, true, 2310, 42000], // Conestoga (>=2300: 0.06)
+    ['warShip', 100000, 1, true, 2299, 6600], // 2251..2299: 0.066
+    ['warShip', 100000, 1, true, 2251, 6600],
+    ['warShip', 100000, 1, true, 2250, 8400], // 2201..2250: 0.084
+    ['warShip', 100000, 1, true, 2201, 8400],
+    ['warShip', 100000, 1, true, 2200, 10200], // 2151..2200: 0.102
+    ['warShip', 100000, 1, true, 2151, 10200],
+    ['warShip', 100000, 1, true, 2148, 12000], // Aquilla (<2151: 0.12)
+    ['warShip', 100000, 0, true, 2148, 1200], // walkMP == 0 -> station-keeping drive
+    ['warShip', 100000, 1, false, 2148, 6000], // non-primitive uses 0.06 regardless of year
+    ['spaceStation', 1000.25, 0, false, 3050, 12], // round to nearest half-ton (12.003 -> 12)
+  ] as const)(
+    'capital %s tonnage=%s thrust=%s primitive=%s year=%s weighs %s t',
+    (family, tonnage, safeThrust, primitive, originalBuildYear, tons) => {
+      expect(
+        aerospaceEngineTons({
+          family,
+          tonnage,
+          safeThrust,
+          primitive,
+          originalBuildYear,
+        } as AerospaceEngineTonsInput),
+      ).toBe(tons);
+    },
+  );
+
   it.each([0, 5, 505, -5, NaN, Infinity])(
     'rating %s is explicitly unsupported',
     (rating) => {

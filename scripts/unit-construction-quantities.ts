@@ -28,6 +28,8 @@ import {
   getProtoArmorPoints,
   PROTO_CRITICAL_SLOT_COUNT,
 } from '../src/utils/construction/protomech';
+import { getProtoOverweightError } from '../src/utils/construction/protomech/validation';
+import { getBlkVerifierCriticalSlots } from '../src/utils/construction/verifierSlotCapacity';
 import {
   buildDeltaReport,
   FAMILIES,
@@ -487,20 +489,35 @@ export function buildQuantityReport(
 // absent with its reason, so the comparator reports it as missing-local.
 // ---------------------------------------------------------------------------
 
-const ROUNDED_GAP =
-  'no local owner of the rounded total: the validators compare the unrounded sum (WeightOverflowValidation.ts:54, AbstractUnitTypeHandler.ts:353) and ceilToHalfTon exists per component only';
-const SLOT_GAP =
-  'no local owner of the Java per-location slot table (vehicle slot use is private inside combatVehicleSlotErrors, itemSlots.ts:196-224)';
-const PERSONNEL_GAP: Record<string, string> = {
-  battlearmor:
-    'BattleArmorUnitHandler exposes no tonnage, armor points, slot count or weight total (requiresUnitTonnage is false, BattleArmorUnitHandler.ts:82)',
-  infantry:
-    'InfantryUnitHandler exposes none of the five (requiresUnitTonnage is false, InfantryUnitHandler.ts:98); Java reports armorPoints 0 and a computed weight',
-};
-const allGaps = (reason: string): ILocalQuantities => ({
-  values: {},
-  gaps: Object.fromEntries(QUANTITY_KEYS.map((key) => [key, reason])),
-});
+function massQuantities(weights: LocalWeightFact): ILocalQuantities {
+  if ('failure' in weights) throw new Error(weights.failure);
+  const values: ILocalQuantities['values'] = {};
+  const gaps: ILocalQuantities['gaps'] = {};
+  if (weights.total !== undefined) values.weightExact = weights.total;
+  else
+    gaps.weightExact =
+      weights.personnel?.gaps?.weightExact ??
+      weights.gaps?.weightTotal ??
+      weights.unavailable ??
+      (weights.unresolved?.join(', ') || 'no local weight total');
+  if (weights.roundedTotal !== undefined)
+    values.weightRounded = weights.roundedTotal;
+  else
+    gaps.weightRounded =
+      weights.personnel?.gaps?.weightRounded ??
+      gaps.weightExact ??
+      'no local rounded mass';
+  return { values, gaps };
+}
+
+function captureSlotCount(
+  facts: ILocalQuantities,
+  slots: number | undefined,
+): void {
+  if (slots === undefined)
+    facts.gaps.criticalSlots = 'missing or invalid BLK location layout';
+  else facts.values.criticalSlots = slots;
+}
 
 function captureMechQuantities(
   unit: unknown,
@@ -516,7 +533,9 @@ function captureMechQuantities(
       true,
     );
     stage = 'mtf-quantities';
+    const mass = massQuantities(weights);
     const values: ILocalQuantities['values'] = {
+      ...mass.values,
       weightDesign: state.tonnage,
       armorPoints: getTotalAllocatedArmor(
         state.armorAllocation,
@@ -528,14 +547,10 @@ function captureMechQuantities(
         0,
       ),
     };
-    const gaps: ILocalQuantities['gaps'] = { weightRounded: ROUNDED_GAP };
-    if ('failure' in weights) throw new Error(weights.failure);
-    if (weights.total !== undefined) values.weightExact = weights.total;
-    else gaps.weightExact = weights.unavailable ?? 'no local weight total';
     stage = 'mtf-overweight-probe';
     return {
       values,
-      gaps,
+      gaps: mass.gaps,
       probes: { overweightTolerance: probeMechOverweightTolerance() },
     };
   } catch (error) {
@@ -552,11 +567,22 @@ function captureBlkQuantities(
     const parsed = new BlkParserService().parse(bytes.toString('utf8'));
     if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
     const document = parsed.data.document;
-    const type = document.unitType.toLowerCase().replace(/\s/g, '');
-    const personnel = Object.keys(PERSONNEL_GAP).find((name) =>
-      type.includes(name),
-    );
-    if (personnel) return allGaps(PERSONNEL_GAP[personnel]);
+    const facts = massQuantities(weights);
+    if (
+      document.unitType === 'BattleArmor' ||
+      document.unitType === 'Infantry'
+    ) {
+      captureSlotCount(facts, getBlkVerifierCriticalSlots(document));
+      const design = 'personnel' in weights ? weights.personnel : undefined;
+      for (const key of ['weightDesign', 'armorPoints'] as const) {
+        const value = design?.[key];
+        if (value !== undefined) facts.values[key] = value;
+        else
+          facts.gaps[key] =
+            design?.gaps?.[key] ?? 'no personnel construction result';
+      }
+      return facts;
+    }
     stage = 'blk-handler-unavailable';
     if (!areHandlersInitialized()) initializeUnitTypeHandlers();
     const handler = getUnitTypeRegistry().getHandlerForDocument(document);
@@ -569,27 +595,24 @@ function captureBlkQuantities(
       totalArmorPoints?: unknown;
     };
     stage = 'blk-quantities';
-    const values: ILocalQuantities['values'] = {};
-    const gaps: ILocalQuantities['gaps'] = {};
-    if ('failure' in weights) throw new Error(weights.failure);
-    if (weights.total !== undefined) values.weightExact = weights.total;
-    else
-      gaps.weightExact =
-        weights.unavailable ??
-        (weights.unresolved?.join(', ') || 'no local weight total');
-    if (weights.roundedTotal !== undefined)
-      values.weightRounded = weights.roundedTotal;
-    else gaps.weightRounded = ROUNDED_GAP;
+    const { values, gaps } = facts;
     if (isProtoMech(unit.data.unit)) {
-      if (gaps.weightRounded)
-        gaps.weightRounded =
-          gaps.weightExact ?? 'missing ProtoMech rounded mass';
       values.weightDesign = unit.data.unit.weightPerUnit;
       values.armorPoints = getProtoArmorPoints(unit.data.unit);
       values.criticalSlots = PROTO_CRITICAL_SLOT_COUNT;
-      return { values, gaps };
+      const design = unit.data.unit.weightPerUnit;
+      return {
+        values,
+        gaps,
+        probes: {
+          overweightTolerance: toleranceFromProbe(
+            (over) =>
+              getProtoOverweightError(design + over, design) === undefined,
+          ),
+        },
+      };
     }
-    gaps.criticalSlots = SLOT_GAP;
+    captureSlotCount(facts, getBlkVerifierCriticalSlots(document));
     if (typeof local.tonnage === 'number') values.weightDesign = local.tonnage;
     else gaps.weightDesign = 'the handler unit exposes no tonnage';
     if (typeof local.totalArmorPoints === 'number')

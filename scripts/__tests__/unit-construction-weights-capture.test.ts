@@ -156,6 +156,7 @@ describe('Tank: the native weight breakdown', () => {
     const result = fact(capture(puma.content, 'infantry/misfiled.blk'));
     near(result.terms.getWeightEngine, 25);
     near(result.total, 95);
+    near(result.roundedTotal, 95);
   });
   test('a malformed source is a staged failure, not a silent gap', () => {
     expect(capture('not a blk', 'vehicles/x.blk')).toEqual({
@@ -250,7 +251,21 @@ describe('combat VTOL: capture complete typed mass only', () => {
     },
   );
   test('Marten uses published 13.5 t rather than its nominal 15 t', () => {
-    expect(capture(pinnedVTOL.rows[0].content).total).toBe(13.5);
+    expect(capture(pinnedVTOL.rows[0].content)).toMatchObject({
+      total: 13.5,
+      roundedTotal: 13.5,
+    });
+  });
+  test('keeps the fractional payload in the exact total before rounding', () => {
+    const row = fixture(vehicles.rows, 'Skadi Swift Attack VTOL.blk');
+    const edited = row.content.replace(
+      '</Body Equipment>',
+      'CLLightMG\n</Body Equipment>',
+    );
+    expect(capture(edited, row.path)).toMatchObject({
+      total: 30.25,
+      roundedTotal: 30.5,
+    });
   });
   test('Skadi retains the existing combined chin and rotor term', () => {
     const row = fixture(vehicles.rows, 'Skadi Swift Attack VTOL.blk');
@@ -453,39 +468,119 @@ describe('ProtoMech: native BLK mass per unit', () => {
   });
 });
 
-describe('families without an additive local seam say so instead of guessing', () => {
-  // computeTrooperMass needs editor-model mounts with massKg; no BLK-source
-  // adapter builds them on main, and W1 builds no new seams.
-  const cases: [string, string, RegExp][] = [
-    [
-      'battlearmor/probe.blk',
-      fixture(personnel.rows, 'Achileus BA (Sqd 4) [David].blk').content,
-      /battlearmor.*computeTrooperMass|computeTrooperMass.*editor/i,
-    ],
-    [
-      'infantry',
-      fixture(personnel.rows, 'Mob (Huge).blk').content,
-      /infantry/i,
-    ],
-    [
-      'dropships/probe.blk',
-      fixture(aeroCapital.rows, 'Arcadia (3080).blk').content,
-      /aerospace|capital|bound/i,
-    ],
-    [
-      'fighters/probe.blk',
-      fixture(aeroCapital.rows, 'Scytha A.blk').content,
-      /aerospace|capital|bound/i,
-    ],
-  ];
-  test.each(cases)('%s', (relative, content, reason) => {
-    const prefix = relative.includes('/') ? relative : `${relative}/probe.blk`;
-    // Classification comes from the parsed document, never from the folder.
-    const result = fact(
-      captureConstructionWeights({ path: prefix }, Buffer.from(content)),
+describe('personnel mass from the source design', () => {
+  // ConstructionReference.java:37-79, MegaMek 48fcb2f64, TestBattleArmor.java:1170-1313,
+  // TestInfantry.java:565-674. mm-data 50f7efef, sha256 prefixes 15c04915 and abf0436a.
+  const capturePersonnel = (source: string) =>
+    fact(
+      captureConstructionWeights(
+        { path: 'misfiled/probe.blk' },
+        Buffer.from(source),
+      ),
     );
-    expect(result.terms).toEqual({});
-    expect(result.unavailable).toMatch(reason);
+  const achileus = fixture(
+    personnel.rows,
+    'Achileus BA (Sqd 4) [David].blk',
+  ).content;
+  const police = fixture(
+    personnel.rows,
+    'Clan Anti-Infantry Clan Jade Falcon Police.blk',
+  ).content;
+  test('reports the complete additive map across all four suits', () => {
+    const result = capturePersonnel(achileus);
+    near(result.total, 2.56);
+    near(result.roundedTotal, 2.56);
+    expect(Object.keys(result.terms)).toHaveLength(28);
+    expect(result.terms['trooper.0.getWeightMiscEquip']).toBe(0.005);
+    expect(result.terms['trooper.3.getWeightArmor']).toBe(0.36);
+    near(
+      Object.values(result.terms).reduce((sum, term) => sum + term, 0),
+      2.56,
+    );
+  });
+  test('conventional infantry mass is an independent local calculation', () => {
+    const result = capturePersonnel(police);
+    expect(result.terms).toEqual({ 'trooper.base': 20 });
+    expect(result.total).toBe(20);
+    expect(result.roundedTotal).toBe(20);
+  });
+  test('an unknown squad mount leaves the mass unavailable and preserves the original line', () => {
+    const result = capturePersonnel(
+      achileus.replace('BADavidLightGaussRifle:RA', 'UnresolvedEquipment:RA'),
+    );
     expect(result.total).toBeUndefined();
+    expect(result.roundedTotal).toBeUndefined();
+    expect(result.unresolved).toEqual([
+      expect.stringMatching(
+        /^UnresolvedEquipment:RA: unresolved Battle Armor equipment/,
+      ),
+    ]);
+    expect(result.gaps?.['trooper.0.getWeightMiscEquip']).toContain(
+      'UnresolvedEquipment:RA',
+    );
+    expect(result.terms['trooper.0.getWeightArmor']).toBe(0.36);
+  });
+});
+
+describe('aerospace source weights', () => {
+  // MegaMek 48fcb2f64 TestAero.java:1099-1119, TestSmallCraft.java:837-855,
+  // FixedWingSupport.java:157-200. The fixtures retain their pinned source bytes.
+  const capture = (content: string) =>
+    fact(
+      captureConstructionWeights(
+        { path: 'unclassified/example.blk' },
+        Buffer.from(content),
+      ),
+    );
+  test.each([
+    [
+      'Arcadia (3080).blk',
+      3000,
+      12,
+      {
+        getWeightCarryingSpace: 290.5,
+        getWeightQuarters: 128,
+        getWeightAmmo: 394,
+      },
+    ],
+    [
+      'Scytha A.blk',
+      92,
+      11,
+      { getWeightEngine: 16.5, getWeightWeapon: 32.5, getWeightArmor: 14 },
+    ],
+    [
+      'Boomerang Spotter Plane.blk',
+      4.999,
+      13,
+      {
+        getFuelTonnage: 3.276,
+        getWeightCarryingSpace: 0.013,
+        getWeightEngine: 0.75,
+      },
+    ],
+  ] as const)(
+    'measures %s by its parsed type',
+    (name, total, terms, expected) => {
+      const result = capture(fixture(aeroCapital.rows, name).content);
+      expect(result.unavailable).toBeUndefined();
+      expect(Object.keys(result.terms)).toHaveLength(terms);
+      expect(result.terms).toMatchObject(expected);
+      expect(result.total).toBeCloseTo(total, 9);
+      expect(result.roundedTotal).toBe(total);
+    },
+  );
+  it('retains independent terms but withholds totals on an unknown mount', () => {
+    const input = fixture(aeroCapital.rows, 'Scytha A.blk').content;
+    const result = capture(
+      input.replace('CLLRM20:OMNI', 'UnresolvedProbe:OMNI'),
+    );
+    expect(result.unresolved).toContainEqual(
+      expect.stringContaining('UnresolvedProbe'),
+    );
+    expect(result.total).toBeUndefined();
+    expect(result.roundedTotal).toBeUndefined();
+    expect(result.terms.getWeightEngine).toBe(16.5);
+    expect(result.terms.getWeightWeapon).toBeUndefined();
   });
 });

@@ -31,6 +31,23 @@ const isMagneticClamp = (name: string) => /magnetic.?clamp/i.test(name);
 // BattleArmorBVCalculator.java:280-326 values (pin 48fcb2f64).
 const nameSet = (...names: string[]) =>
   new Set(names.map((name) => name.toLowerCase()));
+// MegaMek 48fcb2f64, MiscType.java:4982-4989,5008-5017. The legacy
+// catalog conflates this suit system with a zero-mass cockpit modification.
+// Distinguish the native identities before resolving catalog aliases.
+export const BA_NEURAL_INTERFACE = {
+  name: 'BattleMech Neural Interface Unit',
+  internalName: 'BABattleMechNIU',
+  massTons: 0.1,
+  slots: 2,
+} as const;
+const interfaceNames = nameSet(
+  BA_NEURAL_INTERFACE.internalName,
+  BA_NEURAL_INTERFACE.name,
+);
+export function isBattleArmorNeuralInterface(name: string): boolean {
+  return interfaceNames.has(name.trim().toLowerCase());
+}
+
 // Sensor.java:94-95; MiscType.java:11270-11303.
 const IMPROVED_SENSORS = nameSet(
   'ISImprovedSensors',
@@ -92,8 +109,12 @@ const KG_PER_SHOT = new Map(
     .filter((item) => typeof item.kgPerShot === 'number')
     .map((item) => [String(item.id), Number(item.kgPerShot)]),
 );
+/** Shared per-shot mass (kg) lookup for BA ammunition catalog entries. */
+export function getBAAmmoKgPerShot(catalogId: string): number | undefined {
+  return KG_PER_SHOT.get(catalogId);
+}
 /** Java ammoType:rackSize pool of a BA ammo or weapon name, e.g. SRM:2. */
-function baAmmoPool(native: string): string | undefined {
+export function baAmmoPool(native: string): string | undefined {
   const bare = native
     .replace(/\s*\(OS\)$|OS$/i, '')
     .replace(/^(?:IS|CL)?\s*(?:BA\s*-?\s*)?(?:CL\s*)?(?:Ammo\s*)?/i, '');

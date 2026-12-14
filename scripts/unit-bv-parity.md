@@ -363,10 +363,20 @@ the row (`unavailable`):
   terms, including `getWeightMisc`, form the group compared with the mount sum.
   An incomplete breakdown reports the unresolved inputs and omits the group
   and both totals. The known minimum never stands in for a complete mass.
-- BattleArmor, infantry, aerospace and capital still have gaps. BattleArmor's
-  `computeTrooperMass` takes editor-model mounts with `massKg` that no
-  BLK-source adapter builds; `aerospaceSourceWeight` is a mass bound. Their
-  terms report as `missing-local` and feed the follow-up seam lanes.
+- Battle armor uses deriveBattleArmorSourceMass. Compare the separate
+  structure, armor, turret, equipment, weapon, ammunition and rounding
+  terms of each trooper. Missing mounts leave the dependent totals unknown.
+- Infantry uses computeInfantrySourceConstruction. It measures troopers and
+  their specializations, mounts, field equipment and ammunition. The W2
+  supplement supplies only the independent reference terms.
+- For aerospace and capital designs, computeAerospaceConstructionMass uses
+  the BLK type to select the verifier. Fighters, small craft and capital ships
+  have 11, 12 and 18 additive terms respectively. Fixed-wing support uses the
+  13 support-vehicle terms and its own fuel and rounding rules. Incomplete
+  inputs retain the independently measured components and omit both totals.
+  See TestAero.java:1099-1119, TestSmallCraft.java:837-855,
+  TestAdvancedAerospace.java:982-1006 and FixedWingSupport.java:157-200 at
+  MegaMek 48fcb2f64.
 
 Where the local code has only one figure for what Java splits, the report
 compares a declared group against the sum of the Java members present in that
@@ -425,11 +435,24 @@ Local sources, all existing owners:
   (BattleMech) or the handler `totalArmorPoints` (vehicle, aerospace, capital).
 - `criticalSlots` uses the BattleMech configuration's location counts or
   `PROTO_CRITICAL_SLOT_COUNT`. ProtoMech slots include the Body display slot.
-- `weightRounded` uses a family's separately reported rounded total where
-  available. The ProtoMech owner rounds to the nearest kilogram.
+  Other families use `getBlkVerifierCriticalSlots` to sum the per-location
+  capacities. This measures the available array entries, independently of
+  installed equipment or the vehicle item limit (MegaMek `48fcb2f64`,
+  `TestEntity.java:2080–2086` and `Entity.java:6425–6431`).
+- `weightRounded` uses the family's final construction mass. BattleMechs,
+  combat tanks and combat VTOLs round the complete sum to the nearest
+  kilogram before applying the half-ton ceiling. ProtoMechs stop at the
+  nearest kilogram. See MegaMek `48fcb2f64`, `TestEntity.java:993–1003`
+  and `TestEntity.java:2069–2078`. Keep the exact sum available separately.
 - ProtoMech design weight and armor points use `weightPerUnit` and
   `getProtoArmorPoints`. The comparison covers an individual unit.
-- BattleArmor and infantry handlers expose none of the five.
+- Battle armor uses the class limit times the squad size for design mass and
+  adds each trooper's rounded mass for the exact squad mass. Infantry rounds
+  directly up to the half ton for transport. For final verifier weight it
+  rounds to kilograms first. Those results can differ at a half-ton boundary.
+  See MegaMek 48fcb2f64, TestBattleArmor.java:1293-1313, TestInfantry.java:538-553
+  and TestEntity.java:993-1003. Known slot counts and original armor points
+  remain measurable when a mounted item's mass is unavailable.
 
 ### Settings (per cell)
 

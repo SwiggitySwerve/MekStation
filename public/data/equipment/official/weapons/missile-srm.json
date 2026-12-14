@@ -323,7 +323,7 @@
       "ammoPerTon": 50,
       "costCBills": 15000,
       "battleValue": 40,
-      "introductionYear": 2822,
+      "introductionYear": 2819,
       "special": ["No ammo wasted on miss"],
       "allowedUnitTypes": [
         "BattleMech",
@@ -358,7 +358,7 @@
       "ammoPerTon": 25,
       "costCBills": 90000,
       "battleValue": 79,
-      "introductionYear": 2822,
+      "introductionYear": 2819,
       "special": ["No ammo wasted on miss"],
       "allowedUnitTypes": [
         "BattleMech",
@@ -393,7 +393,7 @@
       "ammoPerTon": 15,
       "costCBills": 120000,
       "battleValue": 118,
-      "introductionYear": 2822,
+      "introductionYear": 2819,
       "special": ["No ammo wasted on miss"],
       "allowedUnitTypes": [
         "BattleMech",

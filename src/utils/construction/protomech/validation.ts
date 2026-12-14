@@ -29,7 +29,7 @@ import {
   getProtoMovementErrors,
   summarizeProtoJumpEquipment,
 } from './movementRules';
-import { computeProtoWeight, getProtoMinimumWeight } from './weight';
+import { getProtoMinimumWeight } from './weight';
 import { PROTO_MAX_TONNAGE, PROTO_MIN_TONNAGE } from './weightClass';
 
 // =============================================================================
@@ -107,6 +107,20 @@ export function validateProtoTonnage(
   };
 }
 
+/**
+ * MegaMek 48fcb2f64, TestProtoMek.java:253, TestEntity.java:1063-1064,1083,
+ * UnitVerifierOptions.xml:81-86. Compare one unit in tons, report in kg.
+ */
+export function getProtoOverweightError(
+  minimumWeight: number | undefined,
+  weightPerUnit: number,
+): string | undefined {
+  if (minimumWeight !== undefined && minimumWeight > weightPerUnit) {
+    return `Weight: ${(minimumWeight * 1000).toFixed(1)} kg is greater than ${(weightPerUnit * 1000).toFixed(1)} kg`;
+  }
+  return undefined;
+}
+
 /** Native source rules from TestProtoMek.java:246-294,445-464. Movement comes from
  * `movementRules.ts`, the one owner shared with the editor rules below.
  */
@@ -122,13 +136,12 @@ export function getProtoSourceConstructionErrors(unit: IProtoMech): string[] {
       unit.equipment,
     ),
   );
-  const minimumWeight =
-    computeProtoWeight(unit).total ?? getProtoMinimumWeight(unit);
-  if (minimumWeight !== undefined && minimumWeight > unit.weightPerUnit) {
-    errors.push(
-      `Weight: ${(minimumWeight * 1000).toFixed(1)} kg is greater than ${(unit.weightPerUnit * 1000).toFixed(1)} kg`,
-    );
-  }
+  // The minimum is the rounded total when complete, otherwise the known subtotal.
+  const overweight = getProtoOverweightError(
+    getProtoMinimumWeight(unit),
+    unit.weightPerUnit,
+  );
+  if (overweight) errors.push(overweight);
   errors.push(
     ...getProtoMovementErrors({
       walk: unit.cruiseMP,

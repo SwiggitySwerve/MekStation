@@ -83,11 +83,21 @@ describe('BattleMech: the editor state and the same total the validator sums', (
     near(result.values.criticalSlots, 78);
     near(result.values.weightExact, 50);
   });
-  test('weightRounded has no local owner and says so', () => {
+  test('reports the rounded total, retaining exact mass independently', () => {
     const result = fact(mech(blackHawk));
-    expect(result.values).not.toHaveProperty('weightRounded');
-    expect(result.gaps.weightRounded).toContain('no local owner');
-    expect(result.gaps.weightRounded).toContain('WeightOverflowValidation');
+    expect(result.values.weightRounded).toBe(50);
+    expect(result.gaps).not.toHaveProperty('weightRounded');
+    const supplied = fact(
+      captureConstructionQuantities(
+        { path: 'meks/probe.mtf', unit: blackHawk },
+        Buffer.alloc(0),
+        { terms: {}, total: 49.75, roundedTotal: 50 },
+      ),
+    );
+    expect(supplied.values).toMatchObject({
+      weightExact: 49.75,
+      weightRounded: 50,
+    });
   });
   test('probes the real overweight rule: zero tolerance', () => {
     expect(fact(mech(blackHawk)).probes?.overweightTolerance).toBe(0);
@@ -108,8 +118,10 @@ describe('Tank: handler fields and the native weight total', () => {
     near(result.values.weightDesign, 95);
     near(result.values.armorPoints, 184);
     near(result.values.weightExact, 95);
-    expect(result.gaps.criticalSlots).toContain('itemSlots.ts');
-    expect(result.gaps.weightRounded).toContain('no local owner');
+    expect(result.values.criticalSlots).toBe(150);
+    expect(result.gaps).not.toHaveProperty('criticalSlots');
+    expect(result.values.weightRounded).toBe(95);
+    expect(result.gaps).not.toHaveProperty('weightRounded');
     expect(result.probes?.overweightTolerance).toBe(0);
   });
   test('uses the weights fact it is given, so one owner feeds both comparators', () => {
@@ -121,6 +133,8 @@ describe('Tank: handler fields and the native weight total', () => {
       ),
     );
     near(result.values.weightExact, 77);
+    expect(result.values).not.toHaveProperty('weightRounded');
+    expect(result.gaps.weightRounded).toBeDefined();
   });
   test('an unavailable weights fact leaves weightExact missing with the reason', () => {
     const result = fact(
@@ -153,24 +167,44 @@ describe('Tank: handler fields and the native weight total', () => {
   });
 });
 
-describe('aerospace and capital: handler tonnage and armor points', () => {
-  const rowOf = (name: string) => fixture(aeroCapital.rows, name);
+describe('aerospace and capital verifier quantities', () => {
+  // mm-data 50f7efef source fixtures. TestAero.java:1099-1119,
+  // TestSmallCraft.java:837-855, TestAdvancedAerospace.java:982-1006,
+  // TestEntity.java:993-1003, FixedWingSupport.java:157-200 at 48fcb2f64.
   test.each([
-    ['fighters/TRO3075/Centurion CNT-1A.blk'],
-    ['smallcraft/XTRO/Primitives IV/Intrepid Assault Craft (2331).blk'],
-    ['dropships/TRO3067/Clan/Outpost (3070).blk'],
-    ['jumpships/3057R/IS/Scout JumpShip (2712).blk'],
-    ['warship/3057/IS/Impavido Destroyer (3058).blk'],
-    ['spacestation/TRO 3057R/Alliance Space Station (2713).blk'],
-  ])('%s', (name) => {
-    const result = fact(blk(rowOf(name)));
-    expect(Number.isFinite(result.values.weightDesign)).toBe(true);
-    expect(result.values.weightDesign).toBeGreaterThan(0);
-    expect(Number.isFinite(result.values.armorPoints)).toBe(true);
-    expect(result.gaps.weightExact).toContain('Aerospace/capital');
-    expect(result.gaps.criticalSlots).toBeDefined();
-    expect(result.gaps.weightRounded).toBeDefined();
-  });
+    ['fighters/TRO3075/Centurion CNT-1A.blk', 600, 30, 32, 96],
+    [
+      'smallcraft/XTRO/Primitives IV/Intrepid Assault Craft (2331).blk',
+      500,
+      150,
+      171,
+      237,
+    ],
+    ['dropships/TRO3067/Clan/Outpost (3070).blk', 500, 7000, 7000, 1420],
+    ['jumpships/3057R/IS/Scout JumpShip (2712).blk', 700, 90000, 90000, 33],
+    ['warship/3057/IS/Impavido Destroyer (3058).blk', 700, 490000, 490000, 318],
+    [
+      'spacestation/TRO 3057R/Alliance Space Station (2713).blk',
+      700,
+      100000,
+      100000,
+      80,
+    ],
+    ['convfighter/3039u/Boomerang Spotter Plane.blk', 600, 4.999, 4.999, 0],
+  ] as const)(
+    '%s',
+    (name, criticalSlots, weightDesign, weightRounded, armorPoints) => {
+      const result = fact(blk(fixture(aeroCapital.rows, name)));
+      expect(result.values).toEqual({
+        weightDesign,
+        weightRounded,
+        weightExact: expect.closeTo(weightRounded, 9),
+        armorPoints,
+        criticalSlots,
+      });
+      expect(result.gaps).toEqual({});
+    },
+  );
 });
 
 describe('ProtoMech: verifier quantities are per unit', () => {
@@ -190,7 +224,23 @@ describe('ProtoMech: verifier quantities are per unit', () => {
       criticalSlots: 13,
     });
     expect(result.gaps).toEqual({});
-    expect(result.probes).toBeUndefined();
+    // MegaMek 48fcb2f64, TestProtoMek.java:253, TestEntity.java:1064,1083
+    // and UnitVerifierOptions.xml:81-86. Probe the native per-unit check
+    // independently of whether this particular source is already overweight.
+    expect(result.probes?.overweightTolerance).toBe(0);
+    const ctx = {
+      family: 'protomeks',
+      verifierClass: 'TestProtoMek',
+      javaOptions: {},
+      probes: [result.probes],
+    };
+    expect(defaultLocalSetting('getMaxOverweight', ctx)).toMatchObject({
+      value: 0,
+      owner: expect.stringContaining('protomech/validation.ts'),
+    });
+    expect(defaultLocalSetting('showOverweightedEntity', ctx)).toMatchObject({
+      value: true,
+    });
   });
 
   test('keeps exact and rounded outputs distinct and reuses the supplied capture', () => {
@@ -227,15 +277,82 @@ describe('ProtoMech: verifier quantities are per unit', () => {
   });
 });
 
-describe('battle armor and infantry expose none of the five', () => {
+describe('personnel native construction measurements', () => {
+  const squad = fixture(personnel.rows, 'Achileus BA (Sqd 4) [David].blk');
+  const platoon = fixture(
+    personnel.rows,
+    'Clan Anti-Infantry Clan Jade Falcon Police.blk',
+  );
+  // Pinned mm-data 50f7efef. TestBattleArmor.java:1170-1313 and
+  // TestInfantry.java:538-553,565-674 (MegaMek 48fcb2f64).
   test.each([
-    personnel.rows[0], // battlearmor
-    personnel.rows[3], // infantry
-  ])('$path', (row) => {
-    const result = fact(blk(row));
-    expect(result.values).toEqual({});
-    expect(Object.keys(result.gaps).sort()).toEqual([...QUANTITY_KEYS].sort());
-    expect(result.probes).toBeUndefined();
+    [squad, 2.56, 3, 24, 28],
+    [platoon, 20, 20, 0, 40],
+  ] as const)(
+    'captures all five facts for fixture %#',
+    (row, exact, design, armor, slots) => {
+      const result = fact(blk(row));
+      expect(Object.keys(result.values).sort()).toEqual(
+        [...QUANTITY_KEYS].sort(),
+      );
+      near(result.values.weightExact, exact);
+      near(result.values.weightRounded, exact);
+      near(result.values.weightDesign, design);
+      near(result.values.armorPoints, armor);
+      near(result.values.criticalSlots, slots);
+      expect(result.gaps).toEqual({});
+    },
+  );
+
+  test('a bad squad mount cannot hide known suit capacity, armor or design weight', () => {
+    const result = fact(
+      blk({
+        ...squad,
+        content: squad.content.replace(
+          'BADavidLightGaussRifle:RA',
+          'UnresolvedEquipment:RA',
+        ),
+      }),
+    );
+    expect(result.values).toEqual({
+      weightDesign: 3,
+      armorPoints: 24,
+      criticalSlots: 28,
+    });
+    expect(result.gaps.weightExact).toContain('UnresolvedEquipment:RA');
+    expect(result.gaps.weightRounded).toEqual(result.gaps.weightExact);
+  });
+
+  test('a missing field mount prevents both infantry totals but preserves original armor and slots', () => {
+    const content =
+      platoon.content +
+      '\n<Field Guns Equipment>\nUnknownFieldItem\n</Field Guns Equipment>\n';
+    const result = fact(blk({ ...platoon, content }));
+    expect(result.values).toEqual({ armorPoints: 0, criticalSlots: 40 });
+    for (const key of ['weightDesign', 'weightExact', 'weightRounded'] as const)
+      expect(result.gaps[key]).toContain('UnknownFieldItem');
+  });
+
+  test('does not derive a second, conflicting total from source when weight facts are supplied', () => {
+    const result = fact(
+      captureConstructionQuantities(
+        { path: squad.path },
+        Buffer.from(squad.content),
+        {
+          terms: {},
+          total: 2.01,
+          roundedTotal: 2.02,
+          personnel: { weightDesign: 2.03, armorPoints: 1 },
+        },
+      ),
+    );
+    expect(result.values).toEqual({
+      weightExact: 2.01,
+      weightRounded: 2.02,
+      weightDesign: 2.03,
+      armorPoints: 1,
+      criticalSlots: 28,
+    });
   });
 });
 

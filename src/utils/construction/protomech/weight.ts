@@ -5,10 +5,12 @@ import { readBlkProtoEquipmentEntry } from '@/services/conversion/BlkProtoEquipm
 import { EngineType } from '@/types/construction/EngineType';
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import { isFireWeaponCategory } from '@/utils/equipment/ammunitionCompatibility';
+import { roundWeightToNearestKg } from '@/utils/physical/weightUtils';
 
 import type { IHeatLoadMount } from '../vehicle/vehicleHeatLoad';
 
 import { getNativeAmmoBVGroup } from '../battleValueAmmo';
+import { isVariableCatalogWeight } from '../catalogWeight';
 import { getEquipmentEntry } from '../equipmentBVResolver';
 import { getCatalogHeatNeutralWeaponHeat } from '../vehicle/supportPayload';
 import {
@@ -62,8 +64,6 @@ const LAUNCHER_TONS_PER_TUBE: Readonly<Record<string, number>> = {
   LRM_STREAK: 0.4,
 };
 
-const roundKg = (tons: number): number => Math.round(tons * 1000) / 1000;
-
 /** A context-free catalog mass cannot certify a variable-weight zero. */
 export function getProtoMountWeight(equipmentId: string): number | undefined {
   const entry = getEquipmentEntry(equipmentId);
@@ -72,11 +72,7 @@ export function getProtoMountWeight(equipmentId: string): number | undefined {
     entry.weight === undefined ||
     !Number.isFinite(entry.weight) ||
     entry.weight < 0 ||
-    entry.special?.some(
-      (value) =>
-        value === 'Variable weight' ||
-        value.startsWith('Java variable weight:'),
-    )
+    isVariableCatalogWeight(entry)
   )
     return undefined;
   return entry.weight;
@@ -110,14 +106,14 @@ function resolveProtoMountWeight(
   if (id === 'protoquadmeleesystem' || id === 'protomechquadmeleesystem')
     return 1;
   if (id === 'clmyomerbooster' || id === 'protomekmyomerbooster')
-    return roundKg(tonnage * 0.025);
+    return roundWeightToNearestKg(tonnage * 0.025);
   if (id === 'protomechjumpjet' || isProtoUmu(id))
     return propulsionMass(tonnage, false);
   if (isProtoExtendedJumpJet(id)) return propulsionMass(tonnage, true);
   // These are distinct ProtoMech rules, not the BattleMech wing/clamp formulas.
   if (id === 'protomagneticclamp')
     return tonnage < 6 ? 0.25 : tonnage < 10 ? 0.5 : 1;
-  if (id === 'protomechpartialwing') return roundKg(tonnage / 5);
+  if (id === 'protomechpartialwing') return roundWeightToNearestKg(tonnage / 5);
   const group = entry ? getNativeAmmoBVGroup(syntax.lookupName) : undefined;
   if (group) {
     const [family, rack] = group.split(':');
@@ -155,7 +151,7 @@ export function computeProtoWeightBreakdown(
 ): ProtoWeightBreakdown {
   const core = {
     engine: computeProtoEngineWeight(unit.engineRating),
-    structure: roundKg(unit.weightPerUnit * 0.1),
+    structure: roundWeightToNearestKg(unit.weightPerUnit * 0.1),
     controls: unit.weightPerUnit > PROTO_MAX_STANDARD_TONNAGE ? 0.75 : 0.5,
     armor: computeProtoArmorWeight(getProtoArmorPoints(unit), unit.armorType),
   };
@@ -219,7 +215,7 @@ export function computeProtoWeightBreakdown(
     if (!missingEquipment.length)
       missingEquipment.push('Unsupported heat requirement');
   } else exact += heatSinks;
-  const minimum = roundKg(exact);
+  const minimum = roundWeightToNearestKg(exact);
   return {
     core,
     mounts,

@@ -1,0 +1,6 @@
+{
+  "name": "harden-unit-and-combat-rules",
+  "status": "in-progress",
+  "reason": "Phase 2 still lacks complete construction measurements and identical movement and attack decisions across callers.",
+  "lastReviewed": "2026-12-12"
+}

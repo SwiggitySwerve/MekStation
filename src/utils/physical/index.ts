@@ -5,4 +5,5 @@
  */
 
 export * from './weightUtils';
+export * from './tonnage';
 export * from './criticalSlotUtils';

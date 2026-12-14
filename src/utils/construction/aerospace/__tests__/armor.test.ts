@@ -3,7 +3,12 @@ import { TechBase } from '@/types/enums/TechBase';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import {
+  advancedAerospaceMaxArmorTonnage,
   aerospaceArmor,
+  aerospaceArmorProfile,
+  aerospaceArmorTonnageForPoints,
+  aerospaceFighterMaxArmorPoints,
+  aerospacePatchworkArmorWeight,
   smallCraftArmor,
   smallCraftArmorWeight,
 } from '../armor';
@@ -173,5 +178,110 @@ it('retains the explicit Clan ferro meaning of older shared fighter armor tags',
     maximumPoints: 896,
     availablePoints: 896,
     pointsPerTon: 24,
+  });
+});
+
+describe('expanded aerospaceArmorProfile and limits (MegaMek 48fcb2f64)', () => {
+  // ArmorType.java:378-1163; TestAero.java:187-197.
+  it.each([
+    [0, false, 16],
+    [2, false, 16],
+    [3, true, 16],
+    [4, false, 8],
+    [16, false, 14],
+    [19, false, 17.92],
+    [19, true, 19.2],
+    [20, false, 19.84],
+    [21, false, 16.96],
+    [22, false, 16],
+    [23, false, 12],
+    [26, false, 12],
+    [27, false, 17.92],
+    [39, false, 16 * 0.67],
+  ] as const)(
+    'resolves fighter armor code %i (clan=%s) to %s pts/ton',
+    (armorCode, clan, pointsPerTon) => {
+      expect(
+        aerospaceArmorProfile({
+          armorCode,
+          clan,
+          structuralIntegrity: 0,
+          spheroid: false,
+          large: false,
+          advanced: false,
+          tonnage: 50,
+        }),
+      ).toMatchObject({ pointsPerTon, bonusPoints: 0, primitiveFactor: 1 });
+    },
+  );
+
+  // ArmorType.java:1185-1371; Jumpship.java:1067-1079,1232-1234.
+  it.each([
+    [41, false, 100000, false, 0.8, 1],
+    [41, true, 250000, false, 0.5, 1],
+    [13, false, 200000, false, 0.8, 1],
+    [13, true, 250000, false, 0.7, 1],
+    [11, false, 100000, false, 1.2, 1],
+    [11, true, 750000, false, 0.9, 1],
+    [12, false, 200000, false, 1.2, 1],
+    [12, true, 810000, false, 1.1, 1],
+    [40, false, 50000, false, 0.8, 1],
+    [40, false, 700000, true, 0.4, 0.66],
+  ] as const)(
+    'resolves capital code %i (clan=%s, %it, primitive=%s)',
+    (armorCode, clan, tonnage, primitive, pointsPerTon, primitiveFactor) => {
+      expect(
+        aerospaceArmorProfile({
+          armorCode,
+          clan,
+          structuralIntegrity: 20,
+          spheroid: false,
+          large: false,
+          advanced: true,
+          tonnage,
+          primitive,
+        }),
+      ).toMatchObject({ pointsPerTon, bonusPoints: 12, primitiveFactor });
+    },
+  );
+
+  // RoundWeight.java:56,119-121: 84 / 0.7 = 120.00000000000001 -> 120.0 (NOT 120.5).
+  it('truncates IEEE-754 gram drift before half-ton ceiling (Comitatus/Olympus)', () => {
+    const profile = aerospaceArmorProfile({
+      armorCode: 13,
+      clan: true,
+      structuralIntegrity: 1,
+      spheroid: false,
+      large: false,
+      advanced: true,
+      tonnage: 250000,
+      primitive: false,
+    });
+    expect(profile).toBeDefined();
+    expect(aerospaceArmorTonnageForPoints(profile!, 84)).toBe(120);
+  });
+
+  // TestEntity.java:605-615; TestAero.java:187-197; TestAdvancedAerospace.java:140-152.
+  it('computes patchwork fighter armor weight and craft armor limits', () => {
+    expect(
+      aerospacePatchworkArmorWeight([
+        { points: 32, armorCode: 0, clan: false },
+        { points: 20, armorCode: 3, clan: false },
+        { points: 20, armorCode: 3, clan: false },
+        { points: 14, armorCode: 2, clan: true },
+      ]),
+    ).toBe(5.5);
+    expect(
+      aerospacePatchworkArmorWeight([
+        { points: 10, armorCode: 99, clan: false },
+      ]),
+    ).toBeUndefined();
+    expect(aerospaceFighterMaxArmorPoints(50, false)).toBe(400);
+    expect(aerospaceFighterMaxArmorPoints(50, true)).toBe(50);
+    expect(advancedAerospaceMaxArmorTonnage('warship', 700000, 20)).toBe(280);
+    expect(advancedAerospaceMaxArmorTonnage('spaceStation', 1000000, 1)).toBe(
+      3393,
+    );
+    expect(advancedAerospaceMaxArmorTonnage('jumpShip', 250000, 1)).toBe(138.5);
   });
 });

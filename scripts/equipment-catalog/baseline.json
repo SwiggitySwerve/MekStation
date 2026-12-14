@@ -14828,7 +14828,7 @@
     "file": "weapons/missile-srm.json",
     "index": 9,
     "id": "clan-streak-srm-2",
-    "sha256": "aa22b50525450d632441690d05c9f02a99cc4f0487f70d12e412d35f639126da",
+    "sha256": "f67cdf474cbdba3b064867d40866ff9ccd99e8b71e65b7a05db5bad11539c719",
     "item": {
       "id": "clan-streak-srm-2",
       "name": "Streak SRM 2 (Clan)",
@@ -14853,7 +14853,7 @@
       "ammoPerTon": 50,
       "costCBills": 15000,
       "battleValue": 40,
-      "introductionYear": 2822,
+      "introductionYear": 2819,
       "special": ["No ammo wasted on miss"],
       "allowedUnitTypes": [
         "BattleMech",
@@ -14877,7 +14877,7 @@
     "file": "weapons/missile-srm.json",
     "index": 10,
     "id": "clan-streak-srm-4",
-    "sha256": "8634d6015d6d6841f1daab25643dd47fad956a5606a86baf5ac36cb78b72ac4f",
+    "sha256": "266db1dc68600a665a118ddf0a7cd29ee32cef88d94864c45eeec9592d8bfe60",
     "item": {
       "id": "clan-streak-srm-4",
       "name": "Streak SRM 4 (Clan)",
@@ -14902,7 +14902,7 @@
       "ammoPerTon": 25,
       "costCBills": 90000,
       "battleValue": 79,
-      "introductionYear": 2822,
+      "introductionYear": 2819,
       "special": ["No ammo wasted on miss"],
       "allowedUnitTypes": [
         "BattleMech",
@@ -14926,7 +14926,7 @@
     "file": "weapons/missile-srm.json",
     "index": 11,
     "id": "clan-streak-srm-6",
-    "sha256": "e682e7157d6c66e839ad45af5ba31993b6ece276cf27c0cd827182cce055a1a9",
+    "sha256": "c06215b6e5a699191fe8541c97c39d3cdd48800f25834349f5999a3aa87293fc",
     "item": {
       "id": "clan-streak-srm-6",
       "name": "Streak SRM 6 (Clan)",
@@ -14951,7 +14951,7 @@
       "ammoPerTon": 15,
       "costCBills": 120000,
       "battleValue": 118,
-      "introductionYear": 2822,
+      "introductionYear": 2819,
       "special": ["No ammo wasted on miss"],
       "allowedUnitTypes": [
         "BattleMech",
@@ -26149,7 +26149,7 @@
     "file": "ammunition/srm.json",
     "index": 11,
     "id": "clan-streak-srm-2",
-    "sha256": "ebff6b6170d0c73d2169f60b5203354a977a8ba0a71ae37bde29e8e9342584fc",
+    "sha256": "e0883c386474ca6da680b9c2419862b9f17169f509ae1b7ca08a8d0eb37188cf",
     "item": {
       "id": "clan-streak-srm-2",
       "name": "Streak SRM 2 Ammo",
@@ -26164,7 +26164,7 @@
       "costPerTon": 54000,
       "battleValue": 5,
       "isExplosive": true,
-      "introductionYear": 2822,
+      "introductionYear": 2814,
       "special": []
     }
   },
@@ -26172,7 +26172,7 @@
     "file": "ammunition/srm.json",
     "index": 12,
     "id": "clan-streak-srm-4",
-    "sha256": "2bc2a06479b6259b17b10b4515e32fe53085d30423f6e43c6f572e7a5f8e6d8d",
+    "sha256": "79bb18e41b96b4ff8cf92533d5c2e7484257689a5c2b6e6e5b0bdd8b9a4530a2",
     "item": {
       "id": "clan-streak-srm-4",
       "name": "Streak SRM 4 Ammo",
@@ -26187,7 +26187,7 @@
       "costPerTon": 54000,
       "battleValue": 10,
       "isExplosive": true,
-      "introductionYear": 2822,
+      "introductionYear": 2814,
       "special": []
     }
   },
@@ -26195,7 +26195,7 @@
     "file": "ammunition/srm.json",
     "index": 13,
     "id": "clan-streak-srm-6",
-    "sha256": "a159aa911248c83eba3ea2d3f478f0dba7d9a969a91db3f6a718c17e9bde4693",
+    "sha256": "4ae25f68121cc7b843ae160ed14a2bb769a9e9470ea253245a31838832a23d63",
     "item": {
       "id": "clan-streak-srm-6",
       "name": "Streak SRM 6 Ammo",
@@ -26210,7 +26210,7 @@
       "costPerTon": 54000,
       "battleValue": 15,
       "isExplosive": true,
-      "introductionYear": 2822,
+      "introductionYear": 2814,
       "special": []
     }
   },
@@ -28417,7 +28417,7 @@
     "file": "miscellaneous/other.json",
     "index": 4,
     "id": "extended-jump-jet-system",
-    "sha256": "81e2af0e3e6c57427c924896cafce651ced6f4d32c4693f4aafe43c697e12b18",
+    "sha256": "d5a40358b70fe23b66999735a3ed95c903f47e399e044d96e308b23950e25591",
     "item": {
       "id": "extended-jump-jet-system",
       "name": "Extended Jump Jet System",
@@ -28450,7 +28450,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3079,
+      "introductionYear": 3071,
       "special": ["Variable weight"]
     }
   },
@@ -33561,7 +33561,7 @@
     "file": "miscellaneous/other.json",
     "index": 200,
     "id": "protomagneticclamp",
-    "sha256": "28e21caa3286d528fc6319227e2e060eb52291138656864bd0c262232fbfb927",
+    "sha256": "526824bb2ee87ca754309d6044c26c3bec6dded296dafcce4555ad4e0e973829",
     "item": {
       "id": "protomagneticclamp",
       "name": "Magnetic Clamps System",
@@ -33576,7 +33576,7 @@
       },
       "costCBills": 25000,
       "battleValue": 1,
-      "introductionYear": 3080,
+      "introductionYear": 3070,
       "special": ["Variable weight"]
     }
   },
@@ -35336,7 +35336,7 @@
     "file": "miscellaneous/other.json",
     "index": 270,
     "id": "umu-ba",
-    "sha256": "55d2aa7fc484a0e12bf3f75ba848c2aa702437cf97cd0d298502d7ffcce6255e",
+    "sha256": "5828686cae3545198dfb201e5760ce3aa84ef0c1b746c84197643c6c5c96674e",
     "item": {
       "id": "umu-ba",
       "name": "UMU [BA]",
@@ -35351,7 +35351,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3059,
+      "introductionYear": 2835,
       "special": []
     }
   },

@@ -38,7 +38,9 @@ import {
   type ISupportVehicle,
   type IVTOL,
 } from '../src/types/unit/VehicleInterfaces';
+import { measureBlkSourceMass } from '../src/utils/construction/blkSourceMass';
 import { computeProtoWeightBreakdown } from '../src/utils/construction/protomech';
+import { roundStandardConstructionMass } from '../src/utils/construction/roundedMass';
 import { computeSupportVehicleWeight } from '../src/utils/construction/vehicle/supportWeight';
 import { getEquipmentPayloadWeight } from '../src/utils/equipment/equipmentWeightAccounting';
 import {
@@ -58,6 +60,17 @@ export interface ILocalWeights {
   total?: number;
   /** Final rounded mass, where the family owner reports it separately. */
   roundedTotal?: number;
+  /** The same personnel calculation supplies these fields for the quantity report. */
+  personnel?: {
+    weightDesign?: number;
+    armorPoints?: number;
+    gaps?: Partial<
+      Record<
+        'weightDesign' | 'armorPoints' | 'weightExact' | 'weightRounded',
+        string
+      >
+    >;
+  };
   /** Unsupported Java terms, with their local-owner reason; never zero-filled. */
   gaps?: Record<string, string>;
   /** The owner's unresolved inputs, retained verbatim without interpreting names. */
@@ -507,6 +520,12 @@ const TANK_LUMP = [
   'getArmoredComponentWeight',
 ] as const;
 
+function standardTotals(
+  total: number,
+): Pick<ILocalWeights, 'total' | 'roundedTotal'> {
+  return { total, roundedTotal: roundStandardConstructionMass(total) };
+}
+
 /**
  * Editor projection of a converted BattleMech, in tons. Jump jets are
  * MiscType in Java, so they belong to the equipment lump, not getWeightMisc
@@ -540,25 +559,12 @@ function captureMechWeights(unit: unknown): ILocalWeights {
           ours: calc.jumpJetWeight + calc.retainedEquipmentWeight + payload,
         },
       },
-      total: calc.totalStructuralWeight + payload,
+      ...standardTotals(calc.totalStructuralWeight + payload),
     };
   } catch (error) {
     throw new Error(`${stage}: ${String(error)}`);
   }
 }
-
-const unavailableReason = (unitType: string): string => {
-  const type = unitType.toLowerCase().replace(/\s/g, '');
-  if (type.includes('battlearmor'))
-    return 'BattleArmor: computeTrooperMass needs editor-model mounts with massKg; no BLK-source adapter exists on main';
-  if (type.includes('infantry'))
-    return 'Infantry: no local additive weight seam, and Java marks its additive map unsupported until the W2 export';
-  if (/vtol|support/.test(type))
-    return `${unitType}: only the Tank handler produces a native weight breakdown (computeNativeTankWeight)`;
-  if (/fighter|aero|craft|dropship|jumpship|warship|station/.test(type))
-    return 'Aerospace/capital: aerospaceSourceWeight is a mass bound (undefined for ConvFighter/FixedWingSupport), not additive terms';
-  return `${unitType}: no local additive weight seam on main`;
-};
 
 function mapCombatVehicleWeightTerms(
   weights: VehicleWeightBreakdown,
@@ -596,7 +602,7 @@ function mapTankWeights(
 ): ILocalWeights {
   return {
     ...mapCombatVehicleWeightTerms(weights),
-    total: tonnage - (weights.remaining ?? NaN),
+    ...standardTotals(tonnage - (weights.remaining ?? NaN)),
   };
 }
 
@@ -648,7 +654,7 @@ function captureVTOLWeights(
     ...mapCombatVehicleWeightTerms(weights),
     // Only a complete typed breakdown establishes that this published field
     // is computed mass; incomplete parses retain a nominal default here.
-    total: unit.totalWeight,
+    ...standardTotals(unit.totalWeight),
   };
 }
 
@@ -691,6 +697,27 @@ function captureBlkWeights(bytes: Buffer): ILocalWeights {
     const parsed = new BlkParserService().parse(bytes.toString('utf8'));
     if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
     const document = parsed.data.document;
+    stage = 'blk-source-weights';
+    const native = measureBlkSourceMass(document);
+    if (native) {
+      return {
+        terms: native.terms,
+        total: native.weightExact,
+        roundedTotal: native.weightRounded,
+        gaps: native.termGaps,
+        unresolved: native.unresolved,
+        unavailable: native.unavailable,
+        ...(native.family !== 'aerospace'
+          ? {
+              personnel: {
+                weightDesign: native.weightDesign,
+                armorPoints: native.armorPoints,
+                ...(native.quantityGaps ? { gaps: native.quantityGaps } : {}),
+              },
+            }
+          : {}),
+      };
+    }
     stage = 'blk-handler-unavailable';
     if (!areHandlersInitialized()) initializeUnitTypeHandlers();
     const handler = getUnitTypeRegistry().getHandlerForDocument(document);
@@ -701,7 +728,10 @@ function captureBlkWeights(bytes: Buffer): ILocalWeights {
       !(handler instanceof SupportVehicleUnitHandler) &&
       !(handler instanceof VTOLUnitHandler)
     )
-      return { terms: {}, unavailable: unavailableReason(document.unitType) };
+      return {
+        terms: {},
+        unavailable: `${document.unitType}: no local additive construction weight`,
+      };
     stage = 'blk-handler-parser';
     const unit = handler.parse(document);
     if (!unit.success) {

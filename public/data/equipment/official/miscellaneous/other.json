@@ -163,7 +163,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3079,
+      "introductionYear": 3071,
       "special": ["Variable weight"]
     },
     {
@@ -3531,7 +3531,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 25000,
       "battleValue": 1,
-      "introductionYear": 3080,
+      "introductionYear": 3070,
       "special": ["Variable weight"]
     },
     {
@@ -4676,7 +4676,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3059,
+      "introductionYear": 2835,
       "special": []
     },
     {

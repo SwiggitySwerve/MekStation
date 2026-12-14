@@ -5,24 +5,40 @@
 returning installed tons. Fighter ratings use tonnage times (safe thrust minus two),
 the primitive-cockpit factor and upward rounding to five. Conventional fighters
 use their own rating and installation-shielding branch. Small craft and DropShips
-reuse the existing source-year drive bands. Fixed-wing support remains unsupported
-by this engine contract until the support owners are composed. Fusion table lookup
+reuse the existing source-year drive bands. Fixed-wing support uses the support-vehicle engine and size rules. Fusion table lookup
 and engine-type adjustments stay in `engineCalculations.ts`; no aerospace table
 duplicates them. Pin 48fcb2f64: BLKAeroSpaceFighterFile.java:133-145;
 BLKConvFighterFile.java:118-122; TestAero.java:369-387,510-519;
 TestSmallCraft.java:198-208,236-253,373-378; Engine.java:67-81,409-438.
 
-The scalar source-weight bound and the aerospace handler call this engine owner.
-The handler still approximates structure, armor, sinks, fuel and cockpit and omits
-equipment; it is not the complete component breakdown. Its `calculateWeight` has
-no production invocation. The obsolete aggregate and incorrect alternate table
-are removed. Cockpit and extra-sink helpers retain their existing behavior in
-`sourceWeight.ts`. Fission masses below five tons are explicitly unsupported here:
-the generic owner lacks Engine.java:428-430's minimum and needs a separate fix.
-Enforcement: `sourceWeight.test.ts`, `AerospaceUnitHandler.test.ts`,
-`AerospaceSourceValidity.test.ts` and the 620-row extraction-preservation dump.
+## BLK construction mass
 
-Native source BV resolves numeric armor codes through `getNativeArmorName`, the
+The parsed unit type selects the applicable verifier through `sourceFamily.ts`.
+`computeAerospaceConstructionMass` measures installed equipment independently of the design tonnage.
+It keeps the mass before rounding, the verifier total and the contributing
+terms. Invalid or missing inputs leave their dependent totals unavailable.
+For example, a bad mount leaves the calculated drive mass visible.
+
+The following rules use MegaMek 48fcb2f64.
+
+- Fighter, small-craft and capital mass follow TestAero.java:1099-1119,
+  TestSmallCraft.java:837-855 and TestAdvancedAerospace.java:982-1006.
+  Structure, engine, control and fuel inputs belong to `sourceChassis.ts`.
+  `sourceArmor.ts` resolves the tech side and armor limits. `sourceBays.ts` keeps
+  quarters, carrying space and collars separate. `aerospacePayload.ts` accounts for
+  mounted equipment, including the extra fire control for overloaded arcs.
+- Component ceilings remove floating point noise at gram precision where
+  RoundWeight.java:55-68,118-121 requires it. The final standard mass rounds
+  to kilograms before the half-ton ceiling (TestEntity.java:993-1003).
+- Fixed-wing support uses a separate support-vehicle calculation, even when
+  represented as a conventional fighter. `fixedWingSupportWeight.ts` uses the support vehicle engine,
+  structure, armor, equipment, carrying space and rounding owners. Its fuel
+  rate depends on the size and engine technology (FixedWingSupport.java:157-200).
+- The cockpit and extra heat sink helpers remain compatible with editor
+  callers. Aerospace engines that would need the fission minimum in
+  Engine.java:428-430 currently report an unavailable result.
+
+Native source BV resolvesNative source BV resolves numeric armor codes through `getNativeArmorName`, the
 same owner used by vehicle/mech armor valuation; string inputs retain their
 existing spelling and unknown numeric codes retain the standard fallback.
 Code 22 (`T_ARMOR_STEALTH_VEHICLE`, EquipmentType.java:107) names `stealth`, the
