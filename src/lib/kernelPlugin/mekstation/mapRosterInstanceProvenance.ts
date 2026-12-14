@@ -2,6 +2,7 @@ import type { IInstanceProvenance } from '@/kernel';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
+import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
 
 import {
   CANONICAL_LIBRARY_SOURCE_VERSION,
@@ -15,7 +16,7 @@ export function isLibraryBackedEnrollment(unit: {
 }
 
 export function pinSourceVersion(version: number | undefined): number {
-  if (version !== undefined && Number.isInteger(version) && version > 0) {
+  if (isSavedDesignVersion(version)) {
     return version;
   }
   return CANONICAL_LIBRARY_SOURCE_VERSION;

@@ -48,6 +48,7 @@ interface UpdateAssignmentBody {
   unitId?: string;
   /** Campaign roster link for `unitId` (T1); ignored without `unitId`. */
   rosterUnitId?: string;
+  campaignId?: string;
   position?: ForcePosition;
 }
 
@@ -85,14 +86,15 @@ export default async function handler(
 }
 
 /**
- * The request's roster link as a trailing service argument: `[rosterUnitId]`
- * when it carries one, otherwise nothing, so a request without it calls the
- * service exactly as before T1.
+ * Older force requests may carry a roster link without its campaign.
  */
-function rosterUnitIdArg(body: UpdateAssignmentBody): [] | [string] {
-  return typeof body.rosterUnitId === 'string' && body.rosterUnitId.length > 0
-    ? [body.rosterUnitId]
-    : [];
+function rosterUnitIdArg(
+  body: UpdateAssignmentBody,
+): [] | [string] | [string, string] {
+  if (typeof body.rosterUnitId !== 'string' || !body.rosterUnitId) return [];
+  return body.campaignId
+    ? [body.rosterUnitId, body.campaignId]
+    : [body.rosterUnitId];
 }
 
 /**
@@ -106,6 +108,18 @@ function handlePut(
 ) {
   try {
     const body = req.body as UpdateAssignmentBody;
+    if (
+      body.campaignId !== undefined &&
+      (typeof body.campaignId !== 'string' ||
+        !body.campaignId.trim() ||
+        typeof body.rosterUnitId !== 'string' ||
+        !body.rosterUnitId.trim())
+    ) {
+      return res.status(400).json({
+        error:
+          'A campaign assignment requires both campaign and roster unit IDs.',
+      });
+    }
 
     // Handle pilot and unit assignment together
     if (body.pilotId !== undefined && body.unitId !== undefined) {

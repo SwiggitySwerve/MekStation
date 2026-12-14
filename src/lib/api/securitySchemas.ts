@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
 import { TeamLayoutSchema } from '@/types/multiplayer/Lobby';
 
 const PASSWORD_MAX_LENGTH = 512;
@@ -108,6 +109,7 @@ const MatchConfigSchema = z
     turnLimit: z.number().finite().int().min(1).max(200),
     fogOfWar: z.boolean().optional(),
     optionalRules: z.array(z.string().trim().min(1).max(80)).max(32).optional(),
+    environmentalConditions: environmentalConditionsSchema.optional(),
     contractId: OptionalEntityIdSchema,
     scenarioId: OptionalEntityIdSchema,
     encounterId: OptionalEntityIdSchema,

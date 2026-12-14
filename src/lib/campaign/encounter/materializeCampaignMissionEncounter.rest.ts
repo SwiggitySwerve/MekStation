@@ -45,10 +45,12 @@ interface EncounterApiResponse extends ApiFailurePayload {
 }
 
 export async function createAssignedForceWithUnits({
+  campaignId,
   name,
   units,
   fetchImpl,
 }: {
+  readonly campaignId?: string;
   readonly name: string;
   readonly units: readonly AssignedForceUnit[];
   readonly fetchImpl: FetchImpl;
@@ -100,6 +102,7 @@ export async function createAssignedForceWithUnits({
           unitId: unit.unitRef,
           pilotId: unit.pilotRef,
           rosterUnitId: unit.rosterUnitId,
+          campaignId: unit.rosterUnitId ? campaignId : undefined,
         }),
       },
     );

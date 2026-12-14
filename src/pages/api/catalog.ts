@@ -16,7 +16,7 @@ import {
   sendLoggedSuccessApiError,
   type ApiDataResponse,
 } from '@/pages-modules/api/routeHelpers';
-import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
+import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { isUnitFamily } from '@/types/unit/UnitIndex';
 
 type CatalogApiResponse = ApiDataResponse;
@@ -33,8 +33,10 @@ export default async function handler(
       .json({ success: false, error: 'Invalid unit family' });
 
   try {
-    // Get the full unit index
-    const index = await getCanonicalUnitService().getIndex({ family });
+    // Get the full unit index enriched with live Battle Value
+    const index = await getNodeCanonicalUnitService().getIndexWithBV({
+      family,
+    });
 
     const { search } = req.query;
 

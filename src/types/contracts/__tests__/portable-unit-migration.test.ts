@@ -9,7 +9,10 @@ import {
 } from '@/utils/serialization/portableUnitDocument';
 
 import atlas from '../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
-import { generatePortableUnitExamples } from '../../../../scripts/generate-portable-unit-examples';
+import {
+  generatePortableUnitExamples,
+  PORTABLE_EXAMPLE_SOURCES,
+} from '../../../../scripts/generate-portable-unit-examples';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string, base: string) =>
@@ -207,6 +210,28 @@ it('accepts equivalent armor maps regardless of JSON object order', () => {
     type: 'STANDARD',
     byLocation: { FRONT: 1, REAR: 0 },
   });
+});
+
+it('keeps the catalog era when the editor has not changed the publication year', async () => {
+  const examples = await generatePortableUnitExamples();
+  const families = ['vehicles', 'aerospace'] as const;
+  const source = families.map((family) =>
+    UnitContract.parse(
+      JSON.parse(
+        fs.readFileSync(
+          path.join(
+            process.cwd(),
+            'public/data/units',
+            PORTABLE_EXAMPLE_SOURCES[family],
+          ),
+          'utf8',
+        ),
+      ),
+    ),
+  );
+  expect(families.map((family) => JSON.parse(examples[family]).era)).toEqual(
+    source.map((doc) => doc.era),
+  );
 });
 
 it('reproduces all seven catalog-derived examples and their portable round trips', async () => {

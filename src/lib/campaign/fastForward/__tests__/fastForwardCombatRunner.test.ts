@@ -37,12 +37,16 @@ import type { IAdaptedUnit } from '@/engine/types';
 import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
 import type { IWeapon } from '@/simulation/ai/types';
 
-import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
+import {
+  adaptUnit,
+  adaptUnitFromData,
+} from '@/engine/adapters/CompendiumAdapter';
 import { _resetCombatOutcomeBus } from '@/engine/combatOutcomeBus';
 import { _resetContractFulfilledBus } from '@/lib/campaign/contractFulfillmentBus';
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
 import { resolveCampaignSeed } from '@/lib/campaign/utils/campaignRng';
+import { writeCampaignUnitConstruction } from '@/services/campaignPersistence/CampaignUnitConstructionStore';
 import {
   getEncounterRepository,
   resetEncounterRepository,
@@ -53,8 +57,17 @@ import {
   resetForceRepository,
 } from '@/services/forces/ForceRepository';
 import { resetForceService } from '@/services/forces/ForceService';
-import { resetSQLiteService } from '@/services/persistence/SQLiteService';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import { resetPilotRepository } from '@/services/pilots/PilotRepository';
+import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import {
+  getUnitRepository,
+  resetUnitRepository,
+} from '@/services/units/UnitRepository';
+import { resetVersionRepository } from '@/services/units/VersionRepository';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,
@@ -66,6 +79,7 @@ import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
 
 import type { FastForwardBattleRunner } from '../fastForwardCampaign';
 
+import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { deriveBattleSeed } from '../deriveBattleSeed';
 import { fastForwardCampaign } from '../fastForwardCampaign';
 import {
@@ -80,6 +94,9 @@ import {
 
 jest.mock('@/engine/adapters/CompendiumAdapter', () => ({
   adaptUnit: jest.fn(),
+  adaptUnitFromData: jest.fn(
+    jest.requireActual('@/engine/adapters/CompendiumAdapter').adaptUnitFromData,
+  ),
 }));
 
 const adaptUnitMock = adaptUnit as jest.MockedFunction<typeof adaptUnit>;
@@ -187,6 +204,8 @@ function resetDatabaseState(): void {
   // first encounter write of any test after the first one to touch it.
   resetEncounterRepository();
   resetPilotRepository();
+  resetUnitRepository();
+  resetVersionRepository();
   resetSQLiteService();
 }
 
@@ -562,6 +581,442 @@ describe('runFastForwardBattle', () => {
       );
     });
   });
+  describe('campaign revision binding (1.2.2)', () => {
+    it.each([1, 3, undefined])(
+      'checks saved revision %s before materializing and fights with the assigned construction',
+      async (sourceVersion) => {
+        const { scenarioId, bridgedEncounter, campaignMeta } =
+          await bridgeOneScenario();
+        const original = getUnitRepository().create({
+          chassis: 'Atlas',
+          variant: 'Pinned',
+          data: atlas,
+        });
+        if (!original.data) throw new Error('Failed to create custom unit');
+        const unitRef = original.data.id;
+        const edited = {
+          ...atlas,
+          armor: {
+            ...atlas.armor,
+            allocation: { ...atlas.armor.allocation, LEFT_ARM: 1 },
+          },
+        };
+        expect(
+          getUnitRepository().update(unitRef, { data: edited }).success,
+        ).toBe(true);
+        useCampaignRosterStore.setState({
+          units: useCampaignRosterStore.getState().units.map((unit) => ({
+            ...unit,
+            unitRef,
+            unitSource: 'custom',
+            sourceVersion,
+          })),
+        });
+        const real = jest.requireActual<
+          typeof import('@/engine/adapters/CompendiumAdapter')
+        >('@/engine/adapters/CompendiumAdapter');
+        adaptUnitMock.mockImplementation(async (id, options, reader) =>
+          id === unitRef
+            ? real.adaptUnit(id, options, reader)
+            : makeAdaptedUnit(id, options?.side ?? GameSide.Player),
+        );
+        const fetchImpl = jest.fn(createInProcessApiFetch());
+        const battle = runFastForwardBattle(
+          {
+            scenarioId,
+            contractId: campaignMeta.contractId,
+            encounterId: bridgedEncounter.id,
+          },
+          { fetchImpl },
+        );
+        if (sourceVersion !== 1) {
+          await expect(battle).rejects.toThrow(
+            sourceVersion === 3 ? /version 3/ : /no saved version/,
+          );
+          expect(fetchImpl).not.toHaveBeenCalled();
+          return;
+        }
+        const result = await battle;
+        const players = result?.session.units.filter(
+          (unit) => unit.side === GameSide.Player,
+        );
+        expect(players?.length).toBeGreaterThan(0);
+        for (const player of players ?? []) {
+          expect(player.customUnitDefinition).toMatchObject({
+            id: unitRef,
+            armor: {
+              allocation: { LEFT_ARM: atlas.armor.allocation.LEFT_ARM },
+            },
+          });
+        }
+      },
+    );
+
+    it('refuses a roster-linked slot whose read-back unit differs from its launch-roster unit', async () => {
+      const { scenarioId, bridgedEncounter, campaignMeta } =
+        await bridgeOneScenario();
+      const real = createInProcessApiFetch();
+      let playerForceId: string | undefined;
+      let tampered: { rosterUnitId?: string; from?: string; to?: string } = {};
+      const impl = (async (input: unknown, init?: RequestInit) => {
+        const url = String(input);
+        const response = await real(input as RequestInfo, init);
+        if (init?.method !== undefined && init.method !== 'GET')
+          return response;
+        if (url.startsWith('/api/encounters/') && response.ok) {
+          const body = (await response.json()) as {
+            encounter?: { playerForce?: { forceId?: string } };
+          };
+          playerForceId = body.encounter?.playerForce?.forceId ?? playerForceId;
+          return {
+            ok: true,
+            status: response.status,
+            json: async () => body,
+          } as Response;
+        }
+        if (
+          playerForceId === undefined ||
+          url !== `/api/forces/${encodeURIComponent(playerForceId)}`
+        )
+          return response;
+        const body = (await response.json()) as {
+          force: {
+            assignments: { unitId: string | null; rosterUnitId?: string }[];
+          };
+        };
+        const slot = body.force.assignments.find(
+          (assignment) => assignment.rosterUnitId && assignment.unitId,
+        );
+        if (!slot?.unitId) throw new Error('no roster-linked player slot');
+        const other = Object.keys(CANONICAL_COMBAT_SHEETS).find(
+          (ref) => ref !== slot.unitId,
+        );
+        tampered = {
+          rosterUnitId: slot.rosterUnitId,
+          from: slot.unitId,
+          to: other,
+        };
+        slot.unitId = other ?? null;
+        return {
+          ok: true,
+          status: 200,
+          json: async () => body,
+        } as Response;
+      }) as unknown as typeof fetch;
+
+      await expect(
+        runFastForwardBattle(
+          {
+            scenarioId,
+            contractId: campaignMeta.contractId,
+            encounterId: bridgedEncounter.id,
+          },
+          { fetchImpl: impl },
+        ),
+      ).rejects.toThrow(/is assigned '.+', not '.+'/);
+      expect(tampered.to).toBeDefined();
+      expect(tampered.to).not.toBe(tampered.from);
+      expect(useCampaignStore().getState().getPendingOutcomeCount()).toBe(0);
+    });
+
+    it('passes no revision reader for canonical roster units', async () => {
+      const { scenarioId, bridgedEncounter, campaignMeta } =
+        await bridgeOneScenario();
+      await runFastForwardBattle({
+        scenarioId,
+        contractId: campaignMeta.contractId,
+        encounterId: bridgedEncounter.id,
+      });
+      const playerCalls = adaptUnitMock.mock.calls.filter(
+        ([, options]) => options?.side === GameSide.Player,
+      );
+      expect(playerCalls.length).toBeGreaterThan(0);
+      expect(playerCalls.every(([, , reader]) => reader === undefined)).toBe(
+        true,
+      );
+    });
+  });
+
+  describe('campaign assigned constructions (1.2.2)', () => {
+    function campaignId(): string {
+      const campaign = useCampaignStore().getState().getCampaign();
+      if (!campaign) throw new Error('no campaign loaded');
+      return campaign.id;
+    }
+
+    function teamUnitIds(forceId: string | undefined): string[] {
+      const force = useCampaignStore()
+        .getState()
+        .getCampaign()
+        ?.forces.get(forceId ?? '');
+      const ids = useCampaignRosterStore
+        .getState()
+        .units.map((unit) => unit.unitId)
+        .filter((unitId) => force?.unitIds.includes(unitId));
+      if (ids.length === 0) throw new Error('no team roster units');
+      return ids;
+    }
+
+    /** The fixture fields one unit per team; move another team's unit over. */
+    function widenTeam(forceId: string | undefined): void {
+      const forces = useCampaignStore().getState().getCampaign()?.forces;
+      const force = forces?.get(forceId ?? '');
+      const donor = [...(forces?.values() ?? [])].find(
+        (entry) => entry.id !== forceId && entry.unitIds.length > 0,
+      );
+      if (!forces || !force || !donor) throw new Error('no forces to widen');
+      const [moved, ...rest] = donor.unitIds;
+      forces.set(donor.id, { ...donor, unitIds: rest });
+      forces.set(force.id, { ...force, unitIds: [...force.unitIds, moved] });
+    }
+
+    function customCopy(unitRef: string, leftArm: number): string {
+      return JSON.stringify({
+        ...atlas,
+        id: unitRef,
+        chassis: 'Atlas',
+        variant: 'Pinned',
+        armor: {
+          ...atlas.armor,
+          allocation: { ...atlas.armor.allocation, LEFT_ARM: leftArm },
+        },
+      });
+    }
+
+    function createLibraryUnit(): string {
+      const created = getUnitRepository().create({
+        chassis: 'Atlas',
+        variant: 'Pinned',
+        data: atlas,
+      });
+      if (!created.data) throw new Error('Failed to create custom unit');
+      return created.data.id;
+    }
+
+    /** Assign every roster unit a copy of `unitRef`, pinned at version 1. */
+    function bindRosterToCustom(
+      unitRef: string,
+      leftArmFor: (index: number) => number,
+    ): Map<string, number> {
+      const db = getSQLiteService().getDatabase();
+      const assigned = new Map<string, number>();
+      const units = useCampaignRosterStore
+        .getState()
+        .units.map((unit, index) => {
+          const leftArm = leftArmFor(index);
+          writeCampaignUnitConstruction(db, {
+            campaignId: campaignId(),
+            unitId: unit.unitId,
+            unitRef,
+            unitSource: 'custom',
+            sourceVersion: 1,
+            data: customCopy(unitRef, leftArm),
+          });
+          assigned.set(unit.unitId, leftArm);
+          return {
+            ...unit,
+            unitRef,
+            unitSource: 'custom' as const,
+            sourceVersion: 1,
+          };
+        });
+      useCampaignRosterStore.setState({ units });
+      return assigned;
+    }
+
+    function adaptCustomForReal(unitRef: string): void {
+      const real = jest.requireActual<
+        typeof import('@/engine/adapters/CompendiumAdapter')
+      >('@/engine/adapters/CompendiumAdapter');
+      adaptUnitMock.mockImplementation(async (id, options, reader) =>
+        id === unitRef
+          ? real.adaptUnit(id, options, reader)
+          : makeAdaptedUnit(id, options?.side ?? GameSide.Player),
+      );
+    }
+
+    async function expectRefusedBeforeWrites(
+      handoff: Parameters<typeof runFastForwardBattle>[0],
+      message: RegExp,
+    ): Promise<void> {
+      const pilotIds = useCampaignRosterStore
+        .getState()
+        .units.map((unit) => unit.pilotId);
+      const fetchImpl = jest.fn(createInProcessApiFetch());
+      await expect(
+        runFastForwardBattle(handoff, { fetchImpl }),
+      ).rejects.toThrow(message);
+      expect(fetchImpl).not.toHaveBeenCalled();
+      // No SQLite pilot was bootstrapped either.
+      expect(
+        useCampaignRosterStore.getState().units.map((unit) => unit.pilotId),
+      ).toEqual(pilotIds);
+      expect(useCampaignStore().getState().getPendingOutcomeCount()).toBe(0);
+    }
+
+    it.each(['edited', 'deleted'] as const)(
+      'fights each instance with its own assigned copy after the library unit is %s',
+      async (change) => {
+        const { scenarioId, bridgedEncounter, campaignMeta } =
+          await bridgeOneScenario();
+        widenTeam(bridgedEncounter.playerForce?.forceId);
+        const unitRef = createLibraryUnit();
+        const assigned = bindRosterToCustom(unitRef, (index) => index + 1);
+        if (change === 'edited') {
+          const edited = {
+            ...atlas,
+            armor: {
+              ...atlas.armor,
+              allocation: { ...atlas.armor.allocation, LEFT_ARM: 0 },
+            },
+          };
+          expect(
+            getUnitRepository().update(unitRef, { data: edited }).success,
+          ).toBe(true);
+        } else {
+          expect(getUnitRepository().delete(unitRef).success).toBe(true);
+        }
+        adaptCustomForReal(unitRef);
+
+        const detail = await runFastForwardBattle({
+          scenarioId,
+          contractId: campaignMeta.contractId,
+          encounterId: bridgedEncounter.id,
+        });
+        if (!detail) throw new Error('no battle');
+        const force = getForceRepository().getForceById(detail.playerForceId);
+        const slots = force?.assignments.filter((slot) => slot.unitId) ?? [];
+        expect(force?.stats.complete).toBe(true);
+        expect(slots.map((slot) => slot.campaignId)).toEqual(
+          slots.map(() => campaignId()),
+        );
+        const players = detail.session.units.filter(
+          (unit) => unit.side === GameSide.Player,
+        );
+        expect(players).toHaveLength(slots.length);
+        // Two instances of one design, each with its own copy.
+        expect(players.length).toBeGreaterThan(1);
+        const fought = players.map((player, index) => [
+          slots[index]?.rosterUnitId,
+          (
+            player.customUnitDefinition as {
+              armor?: { allocation?: { LEFT_ARM?: number } };
+            }
+          )?.armor?.allocation?.LEFT_ARM,
+        ]);
+        expect(fought).toEqual(
+          teamUnitIds(bridgedEncounter.playerForce?.forceId).map((unitId) => [
+            unitId,
+            assigned.get(unitId),
+          ]),
+        );
+      },
+    );
+
+    it('refuses before any write when the assigned copy fails its digest', async () => {
+      const { scenarioId, bridgedEncounter, campaignMeta } =
+        await bridgeOneScenario();
+      const unitRef = createLibraryUnit();
+      bindRosterToCustom(unitRef, () => 1);
+      const [victim] = teamUnitIds(bridgedEncounter.playerForce?.forceId);
+      const db = getSQLiteService().getDatabase();
+      const row = db
+        .prepare(
+          'SELECT * FROM campaign_unit_construction WHERE campaign_id = ? AND unit_id = ?',
+        )
+        .get(campaignId(), victim) as Record<string, unknown>;
+      db.prepare(
+        'DELETE FROM campaign_unit_construction WHERE campaign_id = ? AND unit_id = ?',
+      ).run(campaignId(), victim);
+      db.prepare(
+        `INSERT INTO campaign_unit_construction
+           (campaign_id, unit_id, unit_ref, unit_source, source_version, data, digest)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        row.campaign_id,
+        row.unit_id,
+        row.unit_ref,
+        row.unit_source,
+        row.source_version,
+        customCopy(unitRef, 2),
+        row.digest,
+      );
+      adaptCustomForReal(unitRef);
+
+      await expectRefusedBeforeWrites(
+        {
+          scenarioId,
+          contractId: campaignMeta.contractId,
+          encounterId: bridgedEncounter.id,
+        },
+        /could not be verified/,
+      );
+    });
+
+    it('refuses before any write when the roster names another revision than its assignment', async () => {
+      const { scenarioId, bridgedEncounter, campaignMeta } =
+        await bridgeOneScenario();
+      const unitRef = createLibraryUnit();
+      bindRosterToCustom(unitRef, () => 1);
+      useCampaignRosterStore.setState({
+        units: useCampaignRosterStore
+          .getState()
+          .units.map((unit) => ({ ...unit, sourceVersion: 2 })),
+      });
+      adaptCustomForReal(unitRef);
+
+      await expectRefusedBeforeWrites(
+        {
+          scenarioId,
+          contractId: campaignMeta.contractId,
+          encounterId: bridgedEncounter.id,
+        },
+        /does not match the roster/,
+      );
+    });
+
+    it.each([false, true])(
+      'adapts the bound built-in even if the catalog differs (changed = %s)',
+      async (edited) => {
+        const { scenarioId, bridgedEncounter, campaignMeta } =
+          await bridgeOneScenario();
+        const db = getSQLiteService().getDatabase();
+        const expected = new Map<string, unknown>();
+        for (const unit of useCampaignRosterStore.getState().units) {
+          if (!unit.unitRef) continue;
+          const live = getNodeCanonicalUnitService().getByIdSync(unit.unitRef);
+          if (!live) throw new Error(`${unit.unitRef} missing from catalog`);
+          const copy = edited
+            ? { ...live, movement: { ...Object(live.movement), walk: 5 } }
+            : live;
+          expected.set(live.id, copy);
+          writeCampaignUnitConstruction(db, {
+            campaignId: campaignId(),
+            unitId: unit.unitId,
+            unitRef: unit.unitRef,
+            unitSource: 'canonical',
+            data: JSON.stringify(copy),
+          });
+        }
+        const handoff = {
+          scenarioId,
+          contractId: campaignMeta.contractId,
+          encounterId: bridgedEncounter.id,
+        };
+        jest.mocked(adaptUnitFromData).mockClear();
+        expect(await runFastForwardBattle(handoff)).not.toBeNull();
+        const adapted = jest
+          .mocked(adaptUnitFromData)
+          .mock.calls.filter(
+            ([, options]) => options?.side === GameSide.Player,
+          );
+        expect(adapted.length).toBeGreaterThan(0);
+        for (const [design] of adapted)
+          expect(design).toEqual(expected.get(design.id));
+      },
+    );
+  });
+
   it('wires into fastForwardCampaign() via createFastForwardCombatRunner() — the group-2 callback drives the real runner end-to-end', async () => {
     const fixture = buildFastForwardFixture({ useRoleBasedSalaries: false });
     const details: string[] = [];

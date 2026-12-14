@@ -1128,6 +1128,10 @@ async function runLoad(
       const cacheStands =
         verdict.kind === 'usable' &&
         liveCampaign?.id === migrated.campaignId &&
+        // The roster lives under a separate browser key. A cached campaign
+        // alone cannot stand in for a record that also supplies a roster.
+        (!migrated.body.rosterProjection ||
+          useCampaignRosterStore.getState().campaignId === id) &&
         liveCampaign.coopSession?.mode !== 'guest';
       let loadedCampaign = cacheStands
         ? liveCampaign
@@ -1148,6 +1152,7 @@ async function runLoad(
           unitMaxStates: await prepareCampaignUnitMaxStates(
             units,
             loadedCampaign.unitMaxStates,
+            projection ? id : undefined,
           ),
         };
         if (!current()) return false;
@@ -1157,11 +1162,18 @@ async function runLoad(
       } else if (!cacheStands) {
         writeLiveCampaign(loadedCampaign, 'server');
         restoreRosterProjection(id, migrated.body.rosterProjection);
-        // An existing campaign saved before construction maxima were
-        // populated carries roster units with no `unitMaxStates` entry.
-        // Resolve the missing ones now that the roster is restored; the
-        // call is idempotent and resolves nothing once they are filled.
-        await ensureCampaignUnitMaxStates();
+      }
+      // A valid browser cache can predate version-aware repair limits.
+      // A guarded command refresh must never write through the live store.
+      if (
+        !guard &&
+        (!cacheStands || !refresh) &&
+        useCampaignRosterStore.getState().campaignId === id
+      ) {
+        // Only a stored roster has assigned copies to read.
+        await ensureCampaignUnitMaxStates(
+          migrated.body.rosterProjection ? id : undefined,
+        );
       }
       if (!current()) return false;
       writeCachedCampaignKey(migrated);

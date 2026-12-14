@@ -92,6 +92,7 @@ import type { FastForwardBridgedScenarioHandoff } from './fastForwardCampaign';
 
 import { assertSessionInflictedDamage } from './assertSessionInflictedDamage';
 import { deriveBattleSeed } from './deriveBattleSeed';
+import { prepareFastForwardDesigns } from './fastForwardDesigns';
 import { createInProcessApiFetch } from './inProcessApiRouter';
 
 type FetchImpl = typeof fetch;
@@ -371,10 +372,19 @@ export async function runFastForwardBattle(
         ?.message ?? 'Unit cannot deploy.',
     );
   const rosterUnits = readiness.map((unit) => unit.unit);
-  const catalog =
-    options.catalog ?? snapshotFromNodeCatalogIndex(loadBundledCanonicalIndex);
+  const {
+    catalog,
+    assignedDesigns,
+    campaignDefinitionReader,
+    readCampaignDesign,
+  } = prepareFastForwardDesigns(
+    campaign.id,
+    rosterUnits,
+    options.catalog ?? snapshotFromNodeCatalogIndex(loadBundledCanonicalIndex),
+    options.catalog === undefined,
+  );
   const launchGate = admitCampaignLaunch({
-    snapshot: { campaignId: campaign.id, catalog },
+    snapshot: { campaignId: campaign.id, catalog, assignedDesigns },
     expected: { campaignId: campaign.id },
     selectedUnits: rosterUnits,
   });
@@ -431,6 +441,7 @@ export async function runFastForwardBattle(
       pilots: useCampaignRosterStore.getState().pilots,
     },
     catalog,
+    assignedDesigns,
     fetchImpl,
     ...(ownedForces === undefined ? {} : { ownedForces }),
   });
@@ -454,12 +465,16 @@ export async function runFastForwardBattle(
   ]);
 
   // Task 3.3(d): real catalog-adapted construction — the same path the
-  // live SP auto-resolve launch uses.
+  // live SP auto-resolve launch uses. Roster-linked slots resolve against
+  // the admitted launch roster, so each fights as its assigned revision.
   const pilots: readonly IPilot[] = usePilotStore.getState().pilots;
   const prepared = await buildPreparedBattleData({
     playerForce,
     opponentForce,
     pilots,
+    campaignRoster: launchRoster,
+    campaignDefinitionReader,
+    readCampaignDesign,
   });
 
   // Design D4: deterministic per-battle seed, keyed on the scenario's

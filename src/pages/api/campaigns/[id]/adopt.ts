@@ -48,8 +48,12 @@ import {
 } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import {
   readCampaign,
-  saveCampaign,
+  adoptLegacyCampaignRecord,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
+import {
+  CampaignAssignmentError,
+  validateAssignmentClaims,
+} from '@/services/campaignPersistence/captureAssignedConstructions';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 type AdoptErrorResponse =
@@ -154,6 +158,8 @@ export default async function handler(
       return;
     }
 
+    // Validate before the journal import can publish a marker.
+    validateAssignmentClaims(body.envelope);
     // Import BEFORE creating the record, so a failed import leaves the id
     // untouched and a retry starts clean. The reverse order would leave a
     // created-but-unimported record that the 409 above then refuses to
@@ -187,7 +193,7 @@ export default async function handler(
       return;
     }
 
-    const saved = saveCampaign(body.envelope, 0);
+    const saved = adoptLegacyCampaignRecord(body.envelope);
     if (saved.kind !== 'ok') {
       // The not-found read above means a create; anything else here is a
       // race with a concurrent writer, reported rather than retried.
@@ -197,6 +203,10 @@ export default async function handler(
 
     res.status(201).json(saved.record);
   } catch (error) {
+    if (error instanceof CampaignAssignmentError) {
+      res.status(422).json({ error: error.message });
+      return;
+    }
     sendCampaignError(res, error, 'failed to adopt campaign');
   }
 }

@@ -14,7 +14,7 @@
  * - unitType: Filter by unit type (BattleMech, Vehicle, etc.)
  * - minTonnage: Minimum tonnage
  * - maxTonnage: Maximum tonnage
- * - includeBV=true: Return index entries enriched from the BV validation report
+ * - includeBV=true: Return index entries enriched with live Battle Value
  *
  * @spec openspec/specs/unit-services/spec.md
  */
@@ -189,7 +189,7 @@ export default async function handler(
     // Query units
     const units = isEnabledQueryFlag(includeBV)
       ? filterUnitsByCriteria(
-          getNodeCanonicalUnitService().getIndexSyncWithBV({ family }),
+          await getNodeCanonicalUnitService().getIndexWithBV({ family }),
           criteria,
         )
       : await getCanonicalUnitService().query(criteria);

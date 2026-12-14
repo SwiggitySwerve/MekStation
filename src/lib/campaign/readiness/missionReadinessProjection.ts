@@ -12,6 +12,11 @@ import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycl
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
 import {
+  type IAssignedDesignAdmissions,
+  assignedDesignVerdictFor,
+  hasPendingAssignedDesigns,
+} from './assignedDesignVerdict';
+import {
   selectUnitReadiness,
   readinessStatusFromReasons,
   type IMissionReadinessReason,
@@ -63,6 +68,8 @@ export interface BuildMissionReadinessProjectionInput {
   readonly repairBay?: readonly IRepairBayItem[];
   readonly selectedRosterUnitIds?: readonly string[];
   readonly catalog?: CanonicalCombatCatalogSnapshot;
+  /** Stored-copy verdicts for catalog misses (`useAssignedDesignAdmissions`). */
+  readonly assignedDesigns?: IAssignedDesignAdmissions;
   readonly campaign?: ReadinessCampaignFacts | null;
   readonly authority?: ReadinessAuthority;
   readonly minUnits?: number;
@@ -83,6 +90,8 @@ function buildUnitProjection({
   pilot,
   repairTickets,
   catalog,
+  assignedDesigns,
+  campaignId,
   baseCampaignHref,
   campaign,
   authority,
@@ -92,6 +101,8 @@ function buildUnitProjection({
   readonly pilot: ICampaignRosterEntry | undefined;
   readonly repairTickets: readonly IRepairBayItem[];
   readonly catalog?: CanonicalCombatCatalogSnapshot;
+  readonly assignedDesigns?: IAssignedDesignAdmissions;
+  readonly campaignId: string;
   readonly baseCampaignHref: string | undefined;
   readonly campaign?: ReadinessCampaignFacts | null;
   readonly authority?: ReadinessAuthority;
@@ -104,6 +115,7 @@ function buildUnitProjection({
     catalog,
     unitId: unit.unitId,
     unitName: unit.unitName,
+    assigned: assignedDesignVerdictFor(assignedDesigns, campaignId, unit),
   });
   if (!admission.admitted) reasons.push(admission.blocker);
   const readiness = selectUnitReadiness({
@@ -139,6 +151,7 @@ export function buildMissionReadinessProjection({
   authority,
   selectedRosterUnitIds,
   catalog,
+  assignedDesigns,
   minUnits = DEFAULT_MIN_UNITS,
   maxUnits = DEFAULT_MAX_UNITS,
   baseCampaignHref,
@@ -161,6 +174,8 @@ export function buildMissionReadinessProjection({
       pilot: unit.pilotId ? pilotById.get(unit.pilotId) : undefined,
       repairTickets: repairTicketsByUnit.get(unit.unitId) ?? [],
       catalog,
+      assignedDesigns,
+      campaignId,
       baseCampaignHref,
       campaign,
       authority,
@@ -251,7 +266,10 @@ export function buildMissionReadinessProjection({
     unresolvedBlockers,
     warnings,
     canLaunch,
-    loading: catalog?.status === 'loading' || authority?.kind === 'loading',
+    loading:
+      catalog?.status === 'loading' ||
+      authority?.kind === 'loading' ||
+      hasPendingAssignedDesigns(assignedDesigns),
     catalogStatus: catalog?.status,
     launchConsequences: [
       `Deploy ${selectedUnits.length} selected unit${

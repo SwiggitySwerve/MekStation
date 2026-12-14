@@ -304,6 +304,35 @@ describe('CustomUnitService', () => {
       expect(result[3].weightClass).toBe(WeightClass.ASSAULT);
     });
 
+    it('applies the same suit, platoon and individual ProtoMech classes in browser storage', async () => {
+      const rows = [
+        { unitType: 'BattleArmor', tonnage: 4, weightClass: 'ASSAULT' },
+        {
+          unitType: 'Battle Armor',
+          tonnage: 4,
+          weightClass: 'HEAVY',
+          smallUnitEditor: { weightClass: 'Medium' },
+        },
+        { unitType: 'Infantry', tonnage: 0 },
+        { unitType: 'ProtoMech', tonnage: 9, weightClass: 'LIGHT' },
+        { unitType: 'Small Craft', tonnage: 100 },
+      ];
+      mockIndexedDB.getAll.mockResolvedValueOnce(
+        rows.map((row, i) => ({
+          ...createMockUnit({ id: String(i) }),
+          ...row,
+        })),
+      );
+      const entries = await service.list();
+      expect(entries.map((entry) => entry.weightClass)).toEqual([
+        WeightClass.ASSAULT,
+        WeightClass.MEDIUM,
+        WeightClass.LIGHT,
+        WeightClass.ASSAULT,
+        WeightClass.SMALL_CRAFT,
+      ]);
+    });
+
     it('classes vehicles through the vehicle owner (ROADMAP 3.2.9)', async () => {
       const unit = (id: string, extra: Record<string, unknown>) =>
         ({ ...createMockUnit({ id }), ...extra }) as IFullUnit;

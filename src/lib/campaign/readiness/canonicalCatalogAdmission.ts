@@ -3,6 +3,12 @@ import {
   parseRosterUnitSource,
 } from '@/types/campaign/RosterUnitSource';
 
+import {
+  type AssignedDesignVerdict,
+  type IAssignedDesignAdmissions,
+  assignedDesignVerdictFor,
+} from './assignedDesignVerdict';
+
 export type CanonicalCombatCatalogSnapshot =
   | { readonly status: 'loading' }
   | {
@@ -66,24 +72,36 @@ export function snapshotFromNodeCatalogIndex(
   }
 }
 
+/**
+ * Exact catalog admission for one roster unit. `assigned` is this exact
+ * instance's stored-copy verdict (`assignedDesignVerdictFor`): a verified
+ * copy stands in for a catalog listing that is gone, a refused read blocks,
+ * and a pending read holds. It never relaxes loading, unavailable,
+ * missing-ref or source-mismatch refusals.
+ */
 export function admitCanonicalExactReference(input: {
   readonly parsed: ParsedRosterUnitSource;
   readonly unitRef: string | undefined;
   readonly catalog?: CanonicalCombatCatalogSnapshot;
   readonly unitId: string;
   readonly unitName: string;
+  readonly assigned?: AssignedDesignVerdict;
 }): CanonicalAdmissionResult {
-  const { parsed, unitRef, catalog, unitId, unitName } = input;
+  const { parsed, unitRef, catalog, unitId, unitName, assigned } = input;
   // oxfmt-ignore
   if (parsed.kind === 'invalid') return deny(unitId, 'roster_source_invalid', `${unitName} has an invalid roster source and cannot launch.`);
+  // oxfmt-ignore
+  if (assigned?.kind === 'refused') return deny(unitId, 'assigned_design_refused', `${unitName}'s assigned design could not be verified: ${assigned.message}`);
   if (parsed.source === 'custom') {
     if (
       catalog?.status === 'ready' &&
       isExactCustomCombatRef(unitRef) &&
-      catalog.customCombatRefs?.has(unitRef)
+      (catalog.customCombatRefs?.has(unitRef) || assigned?.kind === 'bound')
     ) {
       return { admitted: true };
     }
+    // oxfmt-ignore
+    if (catalog?.status === 'ready' && assigned?.kind === 'pending') return denyPending(unitId, unitName);
     // oxfmt-ignore
     return deny(unitId, 'roster_source_custom', `${unitName} is a saved custom design and cannot launch yet.`);
   }
@@ -109,7 +127,13 @@ export function admitCanonicalExactReference(input: {
   }
   // oxfmt-ignore
   if (!unitRef) return deny(unitId, 'unit_ref_unresolved', `${unitName} has no canonical record; recreate the campaign or edit the unit in Mech Bay before launch.`);
-  if (catalog?.status === 'ready' && !catalog.unitRefs.has(unitRef)) {
+  if (
+    catalog?.status === 'ready' &&
+    !catalog.unitRefs.has(unitRef) &&
+    assigned?.kind !== 'bound'
+  ) {
+    // oxfmt-ignore
+    if (assigned?.kind === 'pending') return denyPending(unitId, unitName);
     // oxfmt-ignore
     return deny(unitId, 'canonical_ref_missing', `${unitName} does not match an exact canonical catalog reference.`);
   }
@@ -119,9 +143,13 @@ export function admitCanonicalExactReference(input: {
 export function admitRosterUnitSource(input: {
   readonly unitSource?: unknown;
   readonly unitRef?: string;
+  readonly sourceVersion?: number;
   readonly catalog?: CanonicalCombatCatalogSnapshot;
   readonly unitId: string;
   readonly unitName: string;
+  /** Stored-copy verdicts; used only for `campaignId`'s own instances. */
+  readonly assignedDesigns?: IAssignedDesignAdmissions;
+  readonly campaignId?: string;
 }): CanonicalAdmissionResult {
   return admitCanonicalExactReference({
     parsed: parseRosterUnitSource(input.unitSource),
@@ -129,6 +157,16 @@ export function admitRosterUnitSource(input: {
     catalog: input.catalog,
     unitId: input.unitId,
     unitName: input.unitName,
+    assigned: assignedDesignVerdictFor(
+      input.assignedDesigns,
+      input.campaignId,
+      {
+        unitId: input.unitId,
+        unitRef: input.unitRef,
+        unitSource: input.unitSource,
+        sourceVersion: input.sourceVersion,
+      },
+    ),
   });
 }
 
@@ -137,6 +175,8 @@ export interface CampaignLaunchSnapshot {
   readonly matchId?: string;
   readonly revision?: number;
   readonly catalog: CanonicalCombatCatalogSnapshot;
+  /** Stored-copy verdicts read for this launch's campaign. */
+  readonly assignedDesigns?: IAssignedDesignAdmissions;
 }
 
 export interface CampaignLaunchSelectionUnit {
@@ -144,6 +184,7 @@ export interface CampaignLaunchSelectionUnit {
   readonly unitName: string;
   readonly unitRef?: string;
   readonly unitSource?: unknown;
+  readonly sourceVersion?: number;
 }
 
 export interface CampaignLaunchExpectedIdentity {
@@ -206,6 +247,8 @@ export function admitCampaignLaunch(input: {
     const admission = admitRosterUnitSource({
       ...unit,
       catalog: snapshot.catalog,
+      assignedDesigns: snapshot.assignedDesigns,
+      campaignId: snapshot.campaignId,
     });
     if (!admission.admitted) return admission;
   }
@@ -250,6 +293,14 @@ function snapshotFromIndexEntries(
   return unitRefs.size === 0
     ? UNAVAILABLE_CANONICAL_CATALOG
     : { status: 'ready', unitRefs };
+}
+
+function denyPending(
+  subjectId: string,
+  unitName: string,
+): CanonicalAdmissionResult {
+  // oxfmt-ignore
+  return deny(subjectId, 'assigned_design_pending', `${unitName}'s assigned design is still loading; retry launch when it is ready.`, 'Retry catalog');
 }
 
 function deny(

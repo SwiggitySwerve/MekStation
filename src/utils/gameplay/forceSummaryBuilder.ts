@@ -17,22 +17,35 @@
  * @spec openspec/changes/add-pre-battle-force-comparison/specs/game-session-management/spec.md
  */
 
+import type { IFullUnit } from '@/services/units/CanonicalUnitService';
+import type { AssignedDesignUnit } from '@/types/campaign/AssignedDesign';
 import type { IAssignment, IForce } from '@/types/force';
-import type { GameSide } from '@/types/gameplay';
 import type { IPilot } from '@/types/pilot';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
+import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
 import {
-  type IFullUnit,
-  getCanonicalUnitService,
-} from '@/services/units/CanonicalUnitService';
+  type CampaignDesignReader,
+  resolveBrowserDesignFamily,
+  resolveBrowserForceUnit,
+} from '@/services/units/assignedUnitLookup';
+import { hydrateHeatSinksFromFullUnit } from '@/simulation/runner/UnitHydrationMovement';
+import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
+import {
+  hasUnsettledCampaignPersistence,
+  useCampaignPersistenceStore,
+} from '@/stores/campaign/useCampaignPersistenceStore';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { GameSide } from '@/types/gameplay';
 import { SPECIAL_ABILITIES } from '@/types/pilot/SpecialAbilities';
+import { isSkirmishFamily } from '@/types/unit/CombatUnitFamily';
+import { toKnownNonNegativeStat } from '@/types/unit/UnitReference';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 
 import {
   DEFAULT_GUNNERY,
   DEFAULT_PILOTING,
-  type HeatSinkKind,
   type IForcePilotSpa,
   type IForceSummary,
   type IForceSummaryInput,
@@ -51,48 +64,25 @@ export interface IBuildForceSummaryArgs {
   readonly pilots: readonly IPilot[];
   /**
    * Optional pre-loaded full units keyed by id. When provided, the
-   * builder skips canonical service fetches — useful for tests and
-   * server-side rendering. When omitted, the builder loads each unit
-   * via `getCanonicalUnitService().getById`.
+   * builder skips canonical/custom service fetches — useful for tests
+   * and server-side rendering.
    */
   readonly preloadedUnits?: ReadonlyMap<string, IFullUnit>;
+  /** Linked campaign id for roster-bound assigned design snapshots. */
+  readonly campaignId?: string | null;
+  /**
+   * Campaign roster bindings for roster-linked slots. `null` signals a
+   * campaign link whose roster is unavailable so bound slots fail closed
+   * instead of substituting latest library/catalog designs.
+   */
+  readonly campaignRoster?: readonly AssignedDesignUnit[] | null;
+  /** Optional assigned-design reader override (defaults to `fetchAssignedDesign`). */
+  readonly readCampaignDesign?: CampaignDesignReader;
 }
 
 // =============================================================================
 // Helpers
 // =============================================================================
-
-/**
- * Map the canonical unit's heatSinks.type string to our binary kind.
- * Canonical data uses `"DOUBLE"` / `"SINGLE"` / sometimes `"COMPACT"`
- * — we treat any non-DOUBLE as `single` (compact dissipates 1 per sink
- * just like single per tabletop rules).
- */
-function toHeatSinkKind(type: unknown): HeatSinkKind {
-  if (typeof type !== 'string') return 'single';
-  return type.toUpperCase().includes('DOUBLE') ? 'double' : 'single';
-}
-
-/** Pull heat sink count + type from a canonical full-unit record. */
-function extractHeatSinks(unit: IFullUnit): {
-  count: number;
-  kind: HeatSinkKind;
-} {
-  // `IFullUnit` already has a `[key: string]: unknown` index signature,
-  // so reading `.heatSinks` directly yields `unknown`. The previous
-  // double-cast through `Record<string, unknown>` was a no-op — narrow
-  // straight to the optional shape we want.
-  const raw = unit.heatSinks as { count?: number; type?: string } | undefined;
-  return {
-    count: raw?.count ?? 10,
-    kind: toHeatSinkKind(raw?.type),
-  };
-}
-
-/** Calculate each family through the shared runtime BV boundary. */
-function extractBattleValue(unit: IFullUnit): number {
-  return calculateUnitBV(unit);
-}
 
 /** Assigned pilot SPAs → display-friendly entries. */
 function pilotSpas(pilot: IPilot | undefined): IForcePilotSpa[] {
@@ -106,10 +96,41 @@ function pilotSpas(pilot: IPilot | undefined): IForcePilotSpa[] {
   return out;
 }
 
+function invalidUnitInput(unitId: string): IForceSummaryUnitInput {
+  return {
+    unitId,
+    designation: unitId,
+    battleValue: 0,
+    tonnage: 0,
+    heatSinks: 0,
+    heatSinkType: 'single',
+    gunnery: null,
+    piloting: null,
+    weapons: [],
+    spas: [],
+    invalid: true,
+  };
+}
+
+function unitDesignation(unit: IFullUnit, fallbackUnitId: string): string {
+  const chassis = typeof unit.chassis === 'string' ? unit.chassis.trim() : '';
+  const model =
+    typeof unit.variant === 'string' && unit.variant.trim().length > 0
+      ? unit.variant.trim()
+      : typeof unit.model === 'string'
+        ? unit.model.trim()
+        : '';
+  const explicitName = typeof unit.name === 'string' ? unit.name.trim() : '';
+  return (
+    [chassis, model].filter(Boolean).join(' ') || explicitName || fallbackUnitId
+  );
+}
+
 /**
  * Build one force-summary unit input from an assignment + pilot lookup +
  * full unit record. Returns an `invalid` placeholder when the unit
- * could not be loaded so the aggregator can flag and skip it.
+ * could not be loaded or fails validation so the aggregator can flag
+ * and skip it without breaking sibling slots.
  */
 function toUnitInput(
   assignment: IAssignment,
@@ -118,43 +139,58 @@ function toUnitInput(
 ): IForceSummaryUnitInput {
   const unitId = assignment.unitId ?? assignment.id;
   if (!unit) {
-    return {
-      unitId,
-      designation: unitId,
-      battleValue: 0,
-      tonnage: 0,
-      heatSinks: 0,
-      heatSinkType: 'single',
-      gunnery: null,
-      piloting: null,
-      weapons: [],
-      spas: [],
-      invalid: true,
-    };
+    return invalidUnitInput(unitId);
   }
 
-  const adapted = adaptUnitFromData(unit);
-  const heat = extractHeatSinks(unit);
-  const pilot = assignment.pilotId
-    ? pilots.find((p) => p.id === assignment.pilotId)
-    : undefined;
+  try {
+    // Every catalog/custom family has a BV projection. Only playable families
+    // have the combat adapter used to estimate a turn's damage.
+    const family = resolveBrowserDesignFamily(unit);
+    if (!family) {
+      return invalidUnitInput(unitId);
+    }
 
-  const designation = `${unit.chassis} ${unit.variant}`.trim();
+    const battleValue = toKnownNonNegativeStat(calculateUnitBV(unit));
+    if (battleValue === null) {
+      return invalidUnitInput(unitId);
+    }
 
-  return {
-    unitId,
-    designation: designation || unitId,
-    battleValue: extractBattleValue(unit),
-    tonnage: unit.tonnage,
-    heatSinks: heat.count,
-    heatSinkType: heat.kind,
-    gunnery:
-      pilot?.skills.gunnery ?? (assignment.pilotId ? DEFAULT_GUNNERY : null),
-    piloting:
-      pilot?.skills.piloting ?? (assignment.pilotId ? DEFAULT_PILOTING : null),
-    weapons: adapted.weapons.map((w) => ({ damage: w.damage })),
-    spas: pilotSpas(pilot),
-  };
+    // MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 TestInfantry.java:550-556:
+    // Conventional infantry has no authored chassis tonnage tag (0t in index).
+    const rawTonnage =
+      unit.tonnage === undefined && family === 'infantry' ? 0 : unit.tonnage;
+    const tonnage = toKnownNonNegativeStat(rawTonnage);
+    if (tonnage === null) {
+      return invalidUnitInput(unitId);
+    }
+
+    const adapted = isSkirmishFamily(family)
+      ? adaptUnitFromData(unit, { family })
+      : undefined;
+    const heat = hydrateHeatSinksFromFullUnit(unit, adapted ? undefined : 0);
+    const pilot = assignment.pilotId
+      ? pilots.find((p) => p.id === assignment.pilotId)
+      : undefined;
+
+    return {
+      unitId,
+      designation: unitDesignation(unit, unitId),
+      battleValue,
+      tonnage,
+      heatSinks: heat.count,
+      heatSinkType: heat.kind,
+      gunnery:
+        pilot?.skills.gunnery ?? (assignment.pilotId ? DEFAULT_GUNNERY : null),
+      piloting:
+        pilot?.skills.piloting ??
+        (assignment.pilotId ? DEFAULT_PILOTING : null),
+      weapons: adapted?.weapons.map((w) => ({ damage: w.damage })) ?? [],
+      ...(!adapted && { damageUnavailable: true }),
+      spas: pilotSpas(pilot),
+    };
+  } catch {
+    return invalidUnitInput(unitId);
+  }
 }
 
 // =============================================================================
@@ -165,9 +201,10 @@ function toUnitInput(
  * Build the input bundle for `deriveForceSummary` from the page-level
  * data the encounter screen already has (`IForce`, `IPilot[]`).
  *
- * Loads canonical unit data per-assignment in parallel; missing units
- * become `invalid` placeholders so the aggregator surfaces a warning
- * but doesn't throw (spec § 9.3).
+ * Loads assigned campaign snapshots, custom units, and canonical unit
+ * data per-assignment in parallel; missing/invalid units become `invalid`
+ * placeholders so the aggregator surfaces a warning without throwing or
+ * breaking sibling slots (spec § 9.3).
  */
 export async function buildForceSummaryInput(
   args: IBuildForceSummaryArgs,
@@ -177,19 +214,158 @@ export async function buildForceSummaryInput(
   }
 
   const assignments = args.force.assignments.filter((a) => Boolean(a.unitId));
-  const service = args.preloadedUnits ? null : getCanonicalUnitService();
+  const lookupOptions = {
+    preloadedUnits: args.preloadedUnits,
+    campaignId: args.campaignId,
+    campaignRoster: args.campaignRoster,
+    readCampaignDesign: args.readCampaignDesign,
+  };
 
   const units = await Promise.all(
     assignments.map(async (assignment): Promise<IForceSummaryUnitInput> => {
       const unitId = assignment.unitId!;
-      const preloaded = args.preloadedUnits?.get(unitId) ?? null;
-      const unit =
-        preloaded ?? (service ? await service.getById(unitId) : null);
-      return toUnitInput(assignment, args.pilots, unit);
+      try {
+        const unit = await resolveBrowserForceUnit(assignment, lookupOptions);
+        return toUnitInput(assignment, args.pilots, unit);
+      } catch {
+        return invalidUnitInput(unitId);
+      }
     }),
   );
 
   return { side: args.side, units };
+}
+
+function nonEmptyCampaignId(value: string | null | undefined): string | null {
+  return typeof value === 'string' && value.trim().length > 0
+    ? value.trim()
+    : null;
+}
+
+/**
+ * Resolve browser-safe campaign snapshot context (`campaignId`,
+ * `campaignRoster`, `readCampaignDesign`) for a force on the pre-battle page.
+ * Unlinked forces return `{}` so ordinary custom/canonical resolution runs.
+ */
+export async function resolvePreBattleCampaignContext(
+  linkageCampaignId: string | null | undefined,
+  force: IForce | undefined,
+): Promise<
+  Pick<
+    IBuildForceSummaryArgs,
+    'campaignId' | 'campaignRoster' | 'readCampaignDesign'
+  >
+> {
+  if (!force?.assignments.some((slot) => slot.unitId && slot.rosterUnitId)) {
+    return {};
+  }
+  const fromLinkage = nonEmptyCampaignId(linkageCampaignId);
+  let effectiveCampaignId = fromLinkage;
+  if (!effectiveCampaignId) {
+    const slotCampaignIds = new Set<string>();
+    for (const assignment of force.assignments) {
+      const slotCampaignId = nonEmptyCampaignId(assignment.campaignId);
+      if (assignment.unitId && assignment.rosterUnitId && slotCampaignId) {
+        slotCampaignIds.add(slotCampaignId);
+      }
+    }
+    effectiveCampaignId =
+      slotCampaignIds.size === 1 ? Array.from(slotCampaignIds)[0] : null;
+  }
+  if (!effectiveCampaignId) {
+    return { campaignRoster: null };
+  }
+
+  const readCampaignDesign: CampaignDesignReader = (unit) =>
+    fetchAssignedDesign(effectiveCampaignId, unit);
+
+  const roster = useCampaignRosterStore.getState();
+  const live = getCampaignStore().getState().campaign;
+  if (
+    (roster.campaignId && roster.campaignId !== effectiveCampaignId) ||
+    (live && live.id !== effectiveCampaignId)
+  ) {
+    return {
+      campaignId: effectiveCampaignId,
+      campaignRoster: null,
+      readCampaignDesign,
+    };
+  }
+  if (roster.campaignId === effectiveCampaignId && live) {
+    return {
+      campaignId: effectiveCampaignId,
+      campaignRoster: roster.units,
+      readCampaignDesign,
+    };
+  }
+  if (hasUnsettledCampaignPersistence()) {
+    return {
+      campaignId: effectiveCampaignId,
+      campaignRoster: null,
+      readCampaignDesign,
+    };
+  }
+  installCampaignPersistenceWiring();
+  if (
+    !(await useCampaignPersistenceStore
+      .getState()
+      .loadCampaign(effectiveCampaignId))
+  ) {
+    return {
+      campaignId: effectiveCampaignId,
+      campaignRoster: null,
+      readCampaignDesign,
+    };
+  }
+  const loaded = useCampaignRosterStore.getState();
+  const campaignRoster =
+    loaded.campaignId === effectiveCampaignId &&
+    getCampaignStore().getState().campaign?.id === effectiveCampaignId
+      ? loaded.units
+      : null;
+  return {
+    campaignId: effectiveCampaignId,
+    campaignRoster,
+    readCampaignDesign,
+  };
+}
+
+export async function buildPreBattleForceSummaries({
+  playerForce,
+  opponentForce,
+  pilots,
+  campaignId,
+}: {
+  readonly playerForce: IForce | undefined;
+  readonly opponentForce: IForce | undefined;
+  readonly pilots: readonly IPilot[];
+  readonly campaignId?: string | null;
+}): Promise<{
+  readonly playerSummary: IForceSummary | null;
+  readonly opponentSummary: IForceSummary | null;
+}> {
+  const playerCampaignContext = await resolvePreBattleCampaignContext(
+    campaignId,
+    playerForce,
+  );
+  const [playerSummary, opponentSummary] = await Promise.all([
+    playerForce
+      ? buildForceSummary({
+          side: GameSide.Player,
+          force: playerForce,
+          pilots,
+          ...playerCampaignContext,
+        })
+      : Promise.resolve(null),
+    opponentForce
+      ? buildForceSummary({
+          side: GameSide.Opponent,
+          force: opponentForce,
+          pilots,
+        })
+      : Promise.resolve(null),
+  ]);
+  return { playerSummary, opponentSummary };
 }
 
 /**

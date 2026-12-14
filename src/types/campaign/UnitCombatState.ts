@@ -108,6 +108,22 @@ export function createInitialCombatState(params: {
  */
 export interface IUnitMaxState {
   readonly unitId: string;
+  /** Library construction that supplied these limits. Older saves have no proof. */
+  readonly designRevision?: {
+    readonly unitRef: string;
+    readonly version: number;
+  };
+  /**
+   * The campaign copy used to derive these limits. The server digest names
+   * the construction. It does not authenticate cached repair numbers.
+   */
+  readonly assignedCopy?: {
+    readonly unitRef: string;
+    readonly unitSource: 'canonical' | 'custom';
+    /** Custom copies only; a canonical assignment has no library version. */
+    readonly sourceVersion?: number;
+    readonly digest: string;
+  };
   /** Max armor points per location code (e.g., `LT`, `CT`). */
   readonly maxArmorPerLocation: Readonly<Record<string, number>>;
   /** Max internal structure points per location code. */

@@ -1,3 +1,4 @@
+import type { IAssignedDesignAdmissions } from '@/lib/campaign/readiness/assignedDesignVerdict';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
@@ -55,6 +56,12 @@ export interface MaterializeCampaignMissionEncounterInput {
     readonly rosterUnits?: readonly IRosterUnitProjection[];
   };
   readonly catalog?: CanonicalCombatCatalogSnapshot;
+  /**
+   * Stored-copy verdicts read at launch for this campaign (task 1.2.2). A
+   * verified copy admits an instance whose catalog listing is gone; a
+   * refused read stops the launch before any write.
+   */
+  readonly assignedDesigns?: IAssignedDesignAdmissions;
   readonly fetchImpl?: FetchImpl;
   /**
    * Authoritative owned forces for both tactical slots, resolved by
@@ -80,14 +87,19 @@ const MATERIALIZER_LOG_SERVICE = 'campaign-encounter-materializer';
 function assertSourceCatalogAdmission(
   rosterUnits: readonly IRosterUnitProjection[],
   catalog: CanonicalCombatCatalogSnapshot | undefined,
+  assignedDesigns: IAssignedDesignAdmissions | undefined,
+  campaignId: string,
 ): void {
   for (const unit of rosterUnits) {
     const admission = admitRosterUnitSource({
       unitSource: unit.unitSource,
       unitRef: unit.unitRef,
+      sourceVersion: unit.sourceVersion,
       catalog,
       unitId: unit.unitId,
       unitName: unit.unitName,
+      assignedDesigns,
+      campaignId,
     });
     if (!admission.admitted) {
       throw new Error(admission.blocker.message);
@@ -140,6 +152,7 @@ export async function materializeCampaignMissionEncounter({
   rosterUnits,
   readinessContext,
   catalog,
+  assignedDesigns,
   fetchImpl = fetch,
   ownedForces,
   consultArtifactUse,
@@ -186,7 +199,12 @@ export async function materializeCampaignMissionEncounter({
         );
       rosterUnits = results.map((unit) => unit.unit);
     }
-    assertSourceCatalogAdmission(rosterUnits, catalog);
+    assertSourceCatalogAdmission(
+      rosterUnits,
+      catalog,
+      assignedDesigns,
+      campaign.id,
+    );
     logLaunchRosterPreflightDiagnostics(campaign, missionId, rosterUnits);
     assertLaunchRoster(rosterUnits);
     const mission = campaign.missions.get(missionId);
@@ -251,6 +269,7 @@ export async function materializeCampaignMissionEncounter({
         ? ownedPlayerForceUnits(ownedForces.slots)
         : rosterUnitsToForceUnits(rosterUnits);
     const playerForceId = await createAssignedForceWithUnits({
+      campaignId: campaign.id,
       name: `${campaign.name} ${mission?.name ?? missionId} Lance`,
       units: playerUnits,
       fetchImpl,

@@ -11,10 +11,6 @@ import { v4 as uuidv4 } from 'uuid';
 
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
-import { Era } from '@/types/enums/Era';
-import { RulesLevel } from '@/types/enums/RulesLevel';
-import { TechBase } from '@/types/enums/TechBase';
-import { getWeightClass } from '@/types/enums/WeightClass';
 import {
   ICustomUnitRecord,
   ICustomUnitIndexEntry,
@@ -24,37 +20,21 @@ import {
   UnitErrorCode,
   ICloneNameSuggestion,
 } from '@/types/persistence/UnitPersistence';
-import { isUnitFamily } from '@/types/unit/UnitIndex';
-import { getSavedVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 
 import {
   createSingleton,
   type SingletonFactory,
 } from '../core/createSingleton';
 import { getSQLiteService } from '../persistence/SQLiteService';
+import {
+  type CustomUnitRow,
+  DEFAULT_CUSTOM_UNIT_METADATA,
+  mapCustomUnitRowToIndexEntry,
+  mapCustomUnitRowToRecord,
+  projectCustomUnitMetadata,
+} from './customUnitMetadata';
 import { mapRowsSkippingFailures } from './unitIndexMapper';
 import { isReadOnlyUnitDefinition } from './unitLoaderService/definitionTypes';
-
-/**
- * Database row type for custom_units table
- */
-interface CustomUnitRow {
-  family?: unknown;
-  /** Listed rows only: the saved motionType, which sizes support vehicles. */
-  motion_type?: unknown;
-  id: string;
-  chassis: string;
-  variant: string;
-  tonnage: number;
-  tech_base: string;
-  era: string;
-  rules_level: string;
-  unit_type: string;
-  data: string;
-  current_version: number;
-  created_at: string;
-  updated_at: string;
-}
 
 /**
  * Unit Repository interface
@@ -141,13 +121,16 @@ export class UnitRepository implements IUnitRepository {
       };
     }
 
-    // Extract metadata from unit data
+    // Validate and extract metadata from unit data before writing
     const unitData = request.data;
-    const tonnage = (unitData.tonnage as number) || 0;
-    const techBase = (unitData.techBase as string) || TechBase.INNER_SPHERE;
-    const era = (unitData.era as string) || Era.LATE_SUCCESSION_WARS;
-    const rulesLevel = (unitData.rulesLevel as string) || RulesLevel.STANDARD;
-    const unitType = (unitData.unitType as string) || 'BattleMech';
+    const projected = projectCustomUnitMetadata(
+      unitData,
+      DEFAULT_CUSTOM_UNIT_METADATA,
+    );
+    if (!projected.success) {
+      return projected;
+    }
+    const { tonnage, techBase, era, rulesLevel, unitType } = projected.data;
 
     try {
       // Insert unit
@@ -227,12 +210,11 @@ export class UnitRepository implements IUnitRepository {
 
     const newVersion = currentUnit.currentVersion + 1;
     const unitData = request.data;
-    const tonnage = (unitData.tonnage as number) || currentUnit.tonnage;
-    const techBase = (unitData.techBase as string) || currentUnit.techBase;
-    const era = (unitData.era as string) || currentUnit.era;
-    const rulesLevel =
-      (unitData.rulesLevel as string) || currentUnit.rulesLevel;
-    const unitType = (unitData.unitType as string) || currentUnit.unitType;
+    const projected = projectCustomUnitMetadata(unitData, currentUnit);
+    if (!projected.success) {
+      return projected;
+    }
+    const { tonnage, techBase, era, rulesLevel, unitType } = projected.data;
 
     try {
       // Update unit record
@@ -330,7 +312,7 @@ export class UnitRepository implements IUnitRepository {
       return null;
     }
 
-    return this.rowToRecord(row);
+    return mapCustomUnitRowToRecord(row);
   };
 
   /**
@@ -350,7 +332,7 @@ export class UnitRepository implements IUnitRepository {
       return null;
     }
 
-    return this.rowToRecord(row);
+    return mapCustomUnitRowToRecord(row);
   };
 
   /**
@@ -365,14 +347,23 @@ export class UnitRepository implements IUnitRepository {
       SELECT id, chassis, variant, tonnage, tech_base, era, rules_level, 
              unit_type, current_version, created_at, updated_at,
              json_extract(data, '$.family') AS family,
-             json_extract(data, '$.motionType') AS motion_type
+             json_extract(data, '$.motionType') AS motion_type,
+             json_extract(data, '$.weightClass') AS weight_class,
+             json_extract(data, '$.smallUnitEditor.weightClass') AS editor_weight_class,
+             json_extract(data, '$.subType') AS sub_type,
+             json_extract(data, '$.aerospaceSubType') AS aerospace_sub_type,
+             json_extract(data, '$.isFixedWingSupport') AS is_fixed_wing_support,
+             json_extract(data, '$.aerospaceEditor.aerospaceSubType') AS editor_aerospace_sub_type,
+             json_extract(data, '$.aerospaceEditor.isFixedWingSupport') AS editor_is_fixed_wing_support
       FROM custom_units
       ORDER BY chassis, variant
     `)
       .all() as CustomUnitRow[];
 
-    return mapRowsSkippingFailures(rows, 'custom unit row', (row) =>
-      this.rowToIndexEntry(row),
+    return mapRowsSkippingFailures(
+      rows,
+      'custom unit row',
+      mapCustomUnitRowToIndexEntry,
     );
   };
 
@@ -458,57 +449,6 @@ export class UnitRepository implements IUnitRepository {
     `);
 
     deleteOld.run(unitId, unitId, maxVersions);
-  }
-
-  /**
-   * Convert database row to unit record
-   */
-  private rowToRecord(row: CustomUnitRow): ICustomUnitRecord {
-    return {
-      id: row.id,
-      chassis: row.chassis,
-      variant: row.variant,
-      tonnage: row.tonnage,
-      techBase: row.tech_base as TechBase,
-      era: row.era as Era,
-      rulesLevel: row.rules_level as RulesLevel,
-      unitType: row.unit_type,
-      data: row.data,
-      currentVersion: row.current_version,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-    };
-  }
-
-  /**
-   * Convert database row to index entry
-   */
-  private rowToIndexEntry(
-    row: CustomUnitRow,
-  ): ICustomUnitIndexEntry & Pick<IUnitIndexEntry, 'family'> {
-    return {
-      ...(isUnitFamily(row.family) && row.family !== 'battlemechs'
-        ? { family: row.family }
-        : {}),
-      id: row.id,
-      chassis: row.chassis,
-      variant: row.variant,
-      tonnage: row.tonnage,
-      techBase: row.tech_base as TechBase,
-      era: row.era as Era,
-      rulesLevel: row.rules_level as RulesLevel,
-      unitType: row.unit_type,
-      // Vehicles take the vehicle owner's class; other families the Mek bands.
-      weightClass:
-        getSavedVehicleWeightClass(
-          row.tonnage,
-          row.unit_type,
-          row.motion_type,
-        ) ?? getWeightClass(row.tonnage),
-      currentVersion: row.current_version,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-    };
   }
 }
 

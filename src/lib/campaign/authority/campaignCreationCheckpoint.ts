@@ -26,6 +26,12 @@
  * claim from migration 19. This module owns the ORDER and the refusals,
  * not a second copy of any of those records.
  *
+ * UNIT REFERENCES RESOLVE BEFORE THE FIRST WRITE. They are pure reads,
+ * so the checkpoint resolves them right after the genesis check and
+ * reports a refusal at `unit-references` before the GM seat or any
+ * force claim is written. A design the campaign assignment refuses
+ * therefore leaves no seat or claim behind.
+ *
  * WHY SLOT OWNERSHIP RIDES THE FORCE-CLAIM TABLE: that table is declared
  * additive-only with no foreign keys, keyed (campaign, session, mission,
  * force), and its own migration says a claim row "records who asked first
@@ -38,9 +44,16 @@
  *   ("Campaign Creation Has an Awaited Authority Checkpoint")
  */
 
+import type {
+  AssignedDesignResult,
+  AssignedDesignUnit,
+} from '@/types/campaign/AssignedDesign';
 import type { IForce } from '@/types/campaign/Force';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
-import type { ICustomUnitRecord } from '@/types/persistence/UnitPersistence';
+import type {
+  ICustomUnitRecord,
+  IVersionRecord,
+} from '@/types/persistence/UnitPersistence';
 
 import type { ICampaignCutoverMarker } from './campaignAuthorityMigration';
 
@@ -152,6 +165,15 @@ export interface ICampaignCreationCheckpointPorts {
     readonly claimedAt: string;
   }) => ClaimResultLike | Promise<ClaimResultLike>;
   readonly resolveCustomUnit: (unitRef: string) => ICustomUnitRecord | null;
+  readonly resolveCustomUnitVersion: (
+    unitRef: string,
+    version: number,
+  ) => IVersionRecord | null;
+  /** The campaign's recorded assignment, `readAssignedDesign` on the server. */
+  readonly readAssignedDesign: (
+    campaignId: string,
+    unit: AssignedDesignUnit,
+  ) => AssignedDesignResult;
 }
 
 export interface ICampaignCreationCheckpointInput {
@@ -308,10 +330,11 @@ async function commitSlotOwnership(
 
 /**
  * Stage 6 - canonical unit references. Every roster unit the campaign
- * adopted must resolve, and a custom design must resolve to its durable
- * record with its construction identity intact (task 10.2). One
- * unresolved unit fails the whole checkpoint: adopting the rest would
- * publish a campaign whose roster silently lost a player's design.
+ * adopted must resolve, and a custom design must resolve to its recorded
+ * assignment (or, unbound, its durable record) with its construction
+ * identity intact (task 10.2). One unresolved unit fails the whole
+ * checkpoint: adopting the rest would publish a campaign whose roster
+ * silently lost a player's design. Reads only; it runs before any write.
  */
 function adoptUnitReferences(
   ports: ICampaignCreationCheckpointPorts,
@@ -332,13 +355,17 @@ function adoptUnitReferences(
       projection,
       adoptedAt,
       resolveCustomUnit: ports.resolveCustomUnit,
+      resolveCustomUnitVersion: ports.resolveCustomUnitVersion,
+      readAssignedDesign: (unit) =>
+        ports.readAssignedDesign(record.campaignId, unit),
     });
     if (result.kind === 'unresolved') {
+      const detail = result.message === undefined ? '' : `: ${result.message}`;
       return {
         kind: 'failed',
         result: failed(
           'unit-references',
-          `roster unit ${result.unitId} is ${result.reason}`,
+          `roster unit ${result.unitId} is ${result.reason}${detail}`,
         ),
       };
     }
@@ -366,6 +393,10 @@ export async function commitCampaignCreationCheckpoint(
   const genesis = await awaitGenesisBranch(ports, input);
   if (typeof genesis !== 'string') return genesis;
 
+  // Stage 6 is read-only and resolved here so a refusal precedes every write.
+  const units = adoptUnitReferences(ports, campaign.record, input.committedAt);
+  if (units.kind === 'failed') return units.result;
+
   const gm = await ports.bindParticipant({
     campaignId: input.campaignId,
     sessionId: input.sessionId,
@@ -386,9 +417,6 @@ export async function commitCampaignCreationCheckpoint(
 
   const ownership = await commitSlotOwnership(ports, input, minted.slots);
   if (ownership !== null) return ownership;
-
-  const units = adoptUnitReferences(ports, campaign.record, input.committedAt);
-  if (units.kind === 'failed') return units.result;
 
   return {
     kind: 'committed',

@@ -21,6 +21,9 @@ import { Era } from '@/types/enums/Era';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
+import { UnitErrorCode } from '@/types/persistence/UnitPersistence';
+import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { logger } from '@/utils/logger';
 
 // Test database path
@@ -103,6 +106,131 @@ describe('UnitRepository', () => {
       expect(result.success).toBe(false);
       if (result.success) return;
       expect(result.error.errorCode).toBe('DUPLICATE_NAME');
+    });
+
+    it.each([
+      ['zero on default BattleMech', { chassis: 'Zero', tonnage: 0 }],
+      [
+        'zero on Support Vehicle',
+        {
+          unitType: UnitType.SUPPORT_VEHICLE,
+          motionType: 'Wheeled',
+          tonnage: 0,
+        },
+      ],
+      [
+        'zero on Fixed-Wing Support',
+        {
+          unitType: UnitType.CONVENTIONAL_FIGHTER,
+          subType: 'FixedWingSupport',
+          tonnage: 0,
+        },
+      ],
+      ['zero on ProtoMech', { unitType: UnitType.PROTOMECH, tonnage: 0 }],
+      ['zero on DropShip', { unitType: UnitType.DROPSHIP, tonnage: 0 }],
+      [
+        'negative on BattleMech',
+        { unitType: UnitType.BATTLEMECH, tonnage: -5 },
+      ],
+      [
+        'negative fractional on Support Vehicle',
+        {
+          unitType: UnitType.SUPPORT_VEHICLE,
+          motionType: 'Wheeled',
+          tonnage: -0.001,
+        },
+      ],
+      ['negative on Infantry', { unitType: UnitType.INFANTRY, tonnage: -1 }],
+      [
+        'negative on Battle Armor',
+        { unitType: UnitType.BATTLE_ARMOR, tonnage: -1 },
+      ],
+      ['NaN on BattleMech', { unitType: UnitType.BATTLEMECH, tonnage: NaN }],
+      ['NaN on Infantry', { unitType: UnitType.INFANTRY, tonnage: NaN }],
+      [
+        'Infinity on Vehicle',
+        { unitType: UnitType.VEHICLE, tonnage: Infinity },
+      ],
+      [
+        '-Infinity on Aerospace',
+        { unitType: UnitType.AEROSPACE, tonnage: -Infinity },
+      ],
+      ['null on BattleMech', { unitType: UnitType.BATTLEMECH, tonnage: null }],
+      [
+        'string on BattleMech',
+        { unitType: UnitType.BATTLEMECH, tonnage: '50' },
+      ],
+    ])(
+      'rejects bad explicit design tonnage (%s) before writing to SQLite',
+      (_label, data) => {
+        const result = repository.create({
+          chassis: 'Invalid',
+          variant: 'Bad-Mass',
+          data,
+        });
+
+        expect(result).toMatchObject({
+          success: false,
+          error: { errorCode: UnitErrorCode.VALIDATION_ERROR },
+        });
+        expect(repository.list()).toEqual([]);
+        const db = getSQLiteService().getDatabase();
+        expect(
+          (
+            db.prepare('SELECT COUNT(*) as c FROM unit_versions').get() as {
+              c: number;
+            }
+          ).c,
+        ).toBe(0);
+      },
+    );
+
+    it('accepts tonnageless Infantry/BattleArmor and sparse valid designs without inferring mass', () => {
+      const infantryOmitted = repository.create({
+        chassis: 'Foot Platoon',
+        variant: 'Rifle',
+        data: {
+          family: 'infantry',
+          unitType: UnitType.INFANTRY,
+          platoon: { squadSize: 7, squadCount: 4, totalTroopers: 28 },
+        },
+      });
+      const infantryZero = repository.create({
+        chassis: 'Jump Platoon',
+        variant: 'Laser',
+        data: { unitType: UnitType.INFANTRY, tonnage: 0 },
+      });
+      const baOmitted = repository.create({
+        chassis: 'Elemental',
+        variant: 'Sparse',
+        data: {
+          family: 'battlearmor',
+          unitType: UnitType.BATTLE_ARMOR,
+          squadSize: 5,
+        },
+      });
+      const baZero = repository.create({
+        chassis: 'Elemental',
+        variant: 'Zero',
+        data: { unitType: UnitType.BATTLE_ARMOR, tonnage: 0 },
+      });
+      const sparseMech = repository.create({
+        chassis: 'SparseMech',
+        variant: 'Draft',
+        data: { chassis: 'SparseMech', variant: 'Draft' },
+      });
+
+      for (const created of [
+        infantryOmitted,
+        infantryZero,
+        baOmitted,
+        baZero,
+        sparseMech,
+      ]) {
+        expect(created.success).toBe(true);
+        if (!created.success) continue;
+        expect(repository.getById(created.data.id)?.tonnage).toBe(0);
+      }
     });
   });
 
@@ -238,6 +366,88 @@ describe('UnitRepository', () => {
       if (result.success) return;
       expect(result.error.errorCode).toBe('NOT_FOUND');
     });
+
+    it.each([0, -5, NaN, Infinity, null, '50'] as const)(
+      'rejects bad explicit tonnage (%p) on update without mutating unit or version history',
+      (badTonnage) => {
+        const created = repository.create({
+          chassis: 'Boomerang',
+          variant: 'Spotter',
+          data: {
+            unitType: UnitType.CONVENTIONAL_FIGHTER,
+            subType: 'FixedWingSupport',
+            tonnage: 4.999,
+          },
+        });
+        if (!created.success) throw new Error(created.error.message);
+        const id = created.data.id;
+        const before = repository.getById(id);
+        const db = getSQLiteService().getDatabase();
+        const historyBefore = db
+          .prepare('SELECT * FROM unit_versions WHERE unit_id = ?')
+          .all(id);
+
+        const updated = repository.update(id, {
+          data: {
+            unitType: UnitType.CONVENTIONAL_FIGHTER,
+            subType: 'FixedWingSupport',
+            tonnage: badTonnage,
+          },
+        });
+
+        expect(updated).toMatchObject({
+          success: false,
+          error: { errorCode: UnitErrorCode.VALIDATION_ERROR },
+        });
+        expect(repository.getById(id)).toEqual(before);
+        expect(
+          db.prepare('SELECT * FROM unit_versions WHERE unit_id = ?').all(id),
+        ).toEqual(historyBefore);
+      },
+    );
+
+    it('preserves raw fractional tonnage on sparse update and updates class when tonnage changes across 5 t', () => {
+      const created = repository.create({
+        chassis: 'Boomerang',
+        variant: 'FWS-1',
+        data: {
+          family: 'aerospace',
+          unitType: UnitType.CONVENTIONAL_FIGHTER,
+          subType: 'FixedWingSupport',
+          tonnage: 15,
+        },
+      });
+      if (!created.success) throw new Error(created.error.message);
+      const id = created.data.id;
+      expect(repository.list()[0].weightClass).toBe(WeightClass.MEDIUM_SUPPORT);
+
+      const shrunk = repository.update(id, {
+        data: {
+          family: 'aerospace',
+          unitType: UnitType.CONVENTIONAL_FIGHTER,
+          subType: 'FixedWingSupport',
+          tonnage: 4.999,
+        },
+      });
+      expect(shrunk.success).toBe(true);
+      expect(repository.getById(id)?.tonnage).toBe(4.999);
+      expect(repository.list()[0]).toMatchObject({
+        tonnage: 4.999,
+        weightClass: WeightClass.SMALL_SUPPORT,
+      });
+
+      const sparse = repository.update(id, {
+        data: {
+          family: 'aerospace',
+          unitType: UnitType.CONVENTIONAL_FIGHTER,
+          subType: 'FixedWingSupport',
+          notes: 'sparse update without tonnage',
+        },
+      });
+      expect(sparse.success).toBe(true);
+      expect(repository.getById(id)?.tonnage).toBe(4.999);
+      expect(repository.list()[0].weightClass).toBe(WeightClass.SMALL_SUPPORT);
+    });
   });
 
   describe('delete', () => {
@@ -288,6 +498,37 @@ describe('UnitRepository', () => {
       expect(units.some((u) => u.chassis === 'Hunchback')).toBe(true);
     });
 
+    it.each([
+      ['Battle Armor', 4, { weightClass: 'HEAVY' }, WeightClass.HEAVY],
+      [
+        'BattleArmor',
+        4,
+        { smallUnitEditor: { weightClass: 'Medium' } },
+        WeightClass.MEDIUM,
+      ],
+      [
+        'BattleArmor',
+        4,
+        { weightClass: 'MEDIUM', smallUnitEditor: { weightClass: 'Assault' } },
+        WeightClass.ASSAULT,
+      ],
+      ['Infantry', 0, {}, WeightClass.LIGHT],
+      ['ProtoMech', 8, { weightClass: 'HEAVY' }, WeightClass.ASSAULT],
+    ] as const)(
+      'reads %s class from saved facts at %s t (%j)',
+      (unitType, tonnage, facts, expected) => {
+        const created = repository.create({
+          chassis: 'Class',
+          variant: 'Saved',
+          data: { chassis: 'Class', unitType, tonnage, ...facts },
+        });
+        expect(created.success).toBe(true);
+        expect(repository.list()).toEqual([
+          expect.objectContaining({ weightClass: expected, tonnage }),
+        ]);
+      },
+    );
+
     // ROADMAP 3.2.9: vehicles take the vehicle owner's class, never the Mek bands.
     it.each([
       ['Vehicle', 37, 'Tracked', WeightClass.LIGHT],
@@ -304,6 +545,173 @@ describe('UnitRepository', () => {
           data: { chassis: 'Class', unitType, tonnage, motionType },
         });
         expect(repository.list()[0].weightClass).toBe(cls);
+      },
+    );
+
+    // Pinned MegaMek 48fcb2f64 EntityWeightClass.java:76,92-93,100-104,277-318:
+    // saved aerospace, fixed-wing support (including 4.999 t) and capital rows
+    // use the aerospace weight-class owner rather than BattleMech bands.
+    it.each([
+      [
+        '4.999 t Fixed-Wing Support via subType',
+        {
+          family: 'aerospace',
+          unitType: UnitType.CONVENTIONAL_FIGHTER,
+          subType: 'FixedWingSupport',
+          tonnage: 4.999,
+        },
+        4.999,
+        WeightClass.SMALL_SUPPORT,
+      ],
+      [
+        '4.999 t Fixed-Wing Support via top-level isFixedWingSupport boolean',
+        {
+          family: 'aerospace',
+          unitType: UnitType.CONVENTIONAL_FIGHTER,
+          aerospaceSubType: AerospaceSubType.CONVENTIONAL_FIGHTER,
+          isFixedWingSupport: true,
+          tonnage: 4.999,
+        },
+        4.999,
+        WeightClass.SMALL_SUPPORT,
+      ],
+      [
+        '4.999 t Fixed-Wing Support via aerospaceEditor extension',
+        {
+          family: 'aerospace',
+          unitType: UnitType.CONVENTIONAL_FIGHTER,
+          aerospaceEditor: {
+            aerospaceSubType: AerospaceSubType.CONVENTIONAL_FIGHTER,
+            isFixedWingSupport: true,
+          },
+          tonnage: 4.999,
+        },
+        4.999,
+        WeightClass.SMALL_SUPPORT,
+      ],
+      [
+        '5 t Fixed-Wing Support',
+        {
+          unitType: UnitType.CONVENTIONAL_FIGHTER,
+          subType: 'FixedWingSupport',
+          tonnage: 5,
+        },
+        5,
+        WeightClass.MEDIUM_SUPPORT,
+      ],
+      [
+        '150 t Fixed-Wing Support',
+        {
+          unitType: UnitType.CONVENTIONAL_FIGHTER,
+          subType: 'FixedWingSupport',
+          tonnage: 150,
+        },
+        150,
+        WeightClass.LARGE_SUPPORT,
+      ],
+      [
+        '4.999 t Support Vehicle (Wheeled)',
+        {
+          unitType: UnitType.SUPPORT_VEHICLE,
+          motionType: 'Wheeled',
+          tonnage: 4.999,
+        },
+        4.999,
+        WeightClass.SMALL_SUPPORT,
+      ],
+      [
+        '45 t Aerospace Fighter',
+        {
+          unitType: UnitType.AEROSPACE,
+          subType: AerospaceSubType.AEROSPACE_FIGHTER,
+          tonnage: 45,
+        },
+        45,
+        WeightClass.LIGHT,
+      ],
+      [
+        '70 t Aerospace Fighter',
+        {
+          unitType: UnitType.AEROSPACE,
+          subType: AerospaceSubType.AEROSPACE_FIGHTER,
+          tonnage: 70,
+        },
+        70,
+        WeightClass.MEDIUM,
+      ],
+      [
+        '100 t Aerospace Fighter (Heavy, no Assault)',
+        {
+          unitType: UnitType.AEROSPACE,
+          subType: AerospaceSubType.AEROSPACE_FIGHTER,
+          tonnage: 100,
+        },
+        100,
+        WeightClass.HEAVY,
+      ],
+      [
+        '50 t Conventional Fighter (non-support)',
+        {
+          unitType: UnitType.CONVENTIONAL_FIGHTER,
+          subType: AerospaceSubType.CONVENTIONAL_FIGHTER,
+          isFixedWingSupport: false,
+          tonnage: 50,
+        },
+        50,
+        WeightClass.MEDIUM,
+      ],
+      [
+        '200 t Small Craft',
+        {
+          unitType: UnitType.SMALL_CRAFT,
+          subType: AerospaceSubType.SMALL_CRAFT,
+          tonnage: 200,
+        },
+        200,
+        WeightClass.SMALL_CRAFT,
+      ],
+      [
+        '2499 t Small DropShip',
+        { unitType: UnitType.DROPSHIP, tonnage: 2499 },
+        2499,
+        WeightClass.SMALL_DROPSHIP,
+      ],
+      [
+        '3600 t Medium DropShip',
+        { unitType: UnitType.DROPSHIP, tonnage: 3600 },
+        3600,
+        WeightClass.MEDIUM_DROPSHIP,
+      ],
+      [
+        '12000 t Large DropShip',
+        { unitType: UnitType.DROPSHIP, tonnage: 12000 },
+        12000,
+        WeightClass.LARGE_DROPSHIP,
+      ],
+      [
+        '500000 t Small Capital Ship',
+        { unitType: UnitType.JUMPSHIP, tonnage: 500000 },
+        500000,
+        WeightClass.SMALL_CAPITAL,
+      ],
+      [
+        '800000 t Large Capital Ship',
+        { unitType: UnitType.WARSHIP, tonnage: 800000 },
+        800000,
+        WeightClass.LARGE_CAPITAL,
+      ],
+    ])(
+      'lists %s with exact raw tonnage and matching class',
+      (_label, data, expectedTonnage, expectedClass) => {
+        const created = repository.create({
+          chassis: 'AeroClass',
+          variant: _label,
+          data,
+        });
+        expect(created.success).toBe(true);
+        const [entry] = repository.list();
+        expect(entry.tonnage).toBe(expectedTonnage);
+        expect(entry.weightClass).toBe(expectedClass);
       },
     );
 

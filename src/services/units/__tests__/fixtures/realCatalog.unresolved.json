@@ -1,12 +1,6 @@
 {
-  "battlemechs": [
-    "issrm4-os",
-    "long-tom-cannon",
-    "medium-chemical-laser",
-    "prototype-rocket-launcher-20",
-    "risc-hyper-laser"
-  ],
-  "vehicles": ["wire-guided-missile-launcher:size:1.0"],
+  "battlemechs": ["issrm4-os"],
+  "vehicles": [],
   "aerospace": [],
   "capital": [],
   "battlearmor": [],

@@ -107,7 +107,7 @@ jest.mock(
 jest.mock('@/services/units/UnitSearchService', () => ({
   unitSearchService: {
     initialize: () => mockInitialize(),
-    getAllUnits: () => mockGetAllUnits(),
+    getAllUnits: (family?: string) => mockGetAllUnits(family),
   },
 }));
 
@@ -166,6 +166,7 @@ describe('ForceDetailPage', () => {
     expect(screen.getByTestId('available-unit-names')).toHaveTextContent(
       'Custom Catapult C-1',
     );
+    expect(mockGetAllUnits).toHaveBeenCalledWith('all');
   });
 
   it('falls back to the canonical index when merged initialization rejects', async () => {
@@ -179,6 +180,7 @@ describe('ForceDetailPage', () => {
     expect(screen.getByTestId('assigned-unit-names')).toHaveTextContent(
       'Atlas AS7-D',
     );
+    expect(mockGetCanonicalUnitIndex).toHaveBeenCalledWith({ family: 'all' });
     expect(screen.queryByTestId('force-loading-state')).not.toBeInTheDocument();
   });
 

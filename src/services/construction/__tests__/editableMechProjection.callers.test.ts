@@ -79,8 +79,6 @@ const ALLOWED_PROJECT_CALLERS: Record<string, string> = {
     'status bar: the input is useStableEditableMechProjectionInput(...) over the hook parameters, i.e. the owner; the hook adds only the walk MP and id "editor"',
   'src/components/customizer/tabs/PreviewTab.builders.ts':
     'record sheet: buildEditableMech passes buildEditableMechProjectionInput(state) over the sheet unit state, i.e. the owner',
-  'src/services/units/quickGameSavedDesigns.ts':
-    'saved designs: passes buildEditableMechProjectionInput(state) over the full UnitState from mapToUnitState, which always carries bvContext, so saved-design BV already used the source context',
   'src/utils/serialization/CustomUnitSerializer.ts':
     'serializer: reads only criticalSlots from the projection; passes buildEditableMechProjectionInput(state) over the full UnitState',
 };
@@ -530,7 +528,7 @@ describe('one owner of projectEditableMech’s input', () => {
       calls(collectFacts(file, sources[file]), name).length;
     expect(
       resolved(
-        'src/services/units/quickGameSavedDesigns.ts',
+        'src/components/customizer/tabs/PreviewTab.builders.ts',
         'projectEditableMech',
       ),
     ).toBe(1);
@@ -599,7 +597,7 @@ describe('one owner of projectEditableMech’s input', () => {
       expect(
         rules(
           replaced(
-            'src/services/units/quickGameSavedDesigns.ts',
+            'src/components/customizer/tabs/PreviewTab.builders.ts',
             'buildEditableMechProjectionInput(state),',
             '{ name: state.name, chassis: state.chassis } as never,',
           ),
@@ -642,7 +640,7 @@ describe('one owner of projectEditableMech’s input', () => {
       expect(
         rules(
           replaced(
-            'src/services/units/quickGameSavedDesigns.ts',
+            'src/components/customizer/tabs/PreviewTab.builders.ts',
             'buildEditableMechProjectionInput(state),',
             'buildEditableMechProjectionInput({ ...state, bvContext: undefined }),',
           ),

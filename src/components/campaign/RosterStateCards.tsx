@@ -256,6 +256,10 @@ export function RosterUnitCard({
   const statusStyles = getReadinessStyles(unit);
   const isDestroyed = unit.readiness === 'Destroyed';
   const damageBar = useDamageBarData(unit.unitId);
+  const missingRevision =
+    unit.unitSource === 'custom' &&
+    unit.sourceVersion !== undefined &&
+    !campaign?.unitMaxStates?.[unit.unitId];
 
   return (
     <div
@@ -305,14 +309,16 @@ export function RosterUnitCard({
             substitute or a 0% placeholder would both read as "undamaged",
             which is the exact failure the destroyed-count heuristic had.
           */}
-          {damageBar.maximaUnavailable && (
+          {(damageBar.maximaUnavailable || missingRevision) && (
             <div className="flex items-center gap-2">
               <span className="text-text-theme-muted w-16 text-xs">Damage</span>
               <span
                 className="text-text-theme-muted text-xs italic"
                 data-testid="roster-unit-damage-unavailable"
               >
-                Maxima unavailable
+                {missingRevision
+                  ? `Repair limits unavailable for version ${unit.sourceVersion}`
+                  : 'Maxima unavailable'}
               </span>
             </div>
           )}

@@ -95,6 +95,8 @@ export interface IAssignment {
    * Cleared whenever the slot's unit is reassigned or cleared.
    */
   readonly rosterUnitId?: string;
+  /** The campaign that owns this roster link. Absent on legacy slots. */
+  readonly campaignId?: string;
 }
 
 /**
@@ -116,6 +118,7 @@ export interface IUpdateAssignmentRequest {
   readonly unitId?: string | null;
   /** Roster link for `unitId`; written only together with `unitId`. */
   readonly rosterUnitId?: string | null;
+  readonly campaignId?: string | null;
   readonly position?: ForcePosition;
   readonly notes?: string;
 }

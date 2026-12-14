@@ -1,0 +1,136 @@
+import type Database from 'better-sqlite3';
+
+import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
+
+import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
+
+import {
+  matchesAssignment,
+  readCampaignUnitConstruction,
+  writeCampaignUnitConstruction,
+} from './CampaignUnitConstructionStore';
+import { resolveAssignedConstruction } from './resolveAssignedConstruction';
+
+export class CampaignAssignmentError extends Error {}
+
+/** Check the incoming identity before constructing a journal snapshot. */
+export function validateAssignmentClaims(record: SerializedCampaign): void {
+  const roster = record.body.rosterProjection;
+  if (roster === undefined) return;
+  if (
+    !Array.isArray(roster?.units) ||
+    (roster.units.length && roster.campaignId !== record.campaignId)
+  )
+    throw new CampaignAssignmentError('Roster does not match this campaign.');
+  const seen = new Set<string>();
+  for (const unit of roster.units) {
+    if (typeof unit?.unitId !== 'string' || !unit.unitId.trim())
+      throw new CampaignAssignmentError(
+        'A roster unit has no usable identity.',
+      );
+    if (seen.has(unit.unitId))
+      throw new CampaignAssignmentError(
+        `Duplicate roster unit ${unit.unitId}.`,
+      );
+    seen.add(unit.unitId);
+    if (
+      unit.unitRef !== undefined &&
+      (typeof unit.unitRef !== 'string' || !unit.unitRef.trim())
+    )
+      throw new CampaignAssignmentError(
+        `Invalid design reference for ${unit.unitId}.`,
+      );
+    if ('data' in unit || 'customUnitDefinition' in unit)
+      throw new CampaignAssignmentError(
+        `Roster unit ${unit.unitId} must reference a design without embedding its data.`,
+      );
+  }
+}
+
+/** A later save of an old roster cannot establish what its original catalog contained. */
+function priorAssignments(db: Database.Database, campaignId: string) {
+  const previous = db
+    .prepare('SELECT payload FROM campaigns WHERE id = ?')
+    .get(campaignId) as { payload: string } | undefined;
+  try {
+    const record: SerializedCampaign | undefined =
+      previous && JSON.parse(previous.payload);
+    return new Map(
+      record?.body.rosterProjection?.units.map((unit) => [unit.unitId, unit]),
+    );
+  } catch {
+    // A version-checked PUT may repair a damaged envelope. Without the
+    // previous roster we cannot tell which unbound units are new.
+    return null;
+  }
+}
+
+/** Called inside the source campaign's transaction, before replacing its previous row. */
+export function captureAssignedConstructions(
+  db: Database.Database,
+  record: SerializedCampaign,
+): void {
+  const units = record.body.rosterProjection?.units;
+  if (!units?.length) return;
+  const { campaignId } = record;
+  const prior = priorAssignments(db, campaignId);
+  for (const unit of units) {
+    const { unitId, unitRef } = unit;
+    const source = parseRosterUnitSource(unit.unitSource);
+    if (source.kind === 'invalid')
+      throw new CampaignAssignmentError(`Invalid design source for ${unitId}.`);
+    const unitSource = source.source;
+    const sourceVersion =
+      unitSource === 'custom' ? unit.sourceVersion : undefined;
+    const existing = readCampaignUnitConstruction(db, campaignId, unitId);
+    if (existing) {
+      if (!matchesAssignment(existing, unit))
+        throw new CampaignAssignmentError(
+          `Roster unit ${unitId} cannot change its assigned design.`,
+        );
+      continue;
+    }
+    if (!prior) {
+      if (unitRef)
+        throw new CampaignAssignmentError(
+          `The damaged campaign cannot verify the prior assignment for ${unitId}. The roster alone cannot restore it. Recover the server record from an intact campaign backup if available.`,
+        );
+      continue;
+    }
+    const previous = prior.get(unitId);
+    if (
+      previous &&
+      previous.unitRef === unitRef &&
+      (previous.unitSource ?? 'canonical') === unitSource &&
+      (unitSource === 'canonical' || previous.sourceVersion === sourceVersion)
+    )
+      continue;
+    // The prior-identity check above preserves historical records as unbound.
+    // A new custom reference needs evidence even when sent outside the wizard.
+    if (!unitRef) continue;
+    if (unitSource === 'custom' && sourceVersion === undefined)
+      throw new CampaignAssignmentError(
+        `Assigned design ${unitRef} needs a saved version for ${unitId}.`,
+      );
+    const data = resolveAssignedConstruction(db, unit);
+    if (!data) {
+      // Legacy rosters may name a missing catalog entry. Leave it unresolved
+      // for admission. New wizard entries always carry a source version.
+      if (unitSource === 'canonical' && unit.sourceVersion === undefined)
+        continue;
+      const revision =
+        sourceVersion === undefined ? '' : ` version ${sourceVersion}`;
+      throw new CampaignAssignmentError(
+        `Assigned design ${unitRef}${revision} is unavailable for ${unitId}.`,
+      );
+    }
+    writeCampaignUnitConstruction(db, {
+      campaignId,
+      unitId,
+      unitRef,
+      unitSource,
+      sourceVersion,
+      data,
+    });
+  }
+}

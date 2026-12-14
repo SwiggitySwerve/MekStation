@@ -71,11 +71,13 @@ export default function ForceDetailPage(): React.ReactElement {
       await Promise.all([loadForces(), loadPilots()]);
       try {
         await unitSearchService.initialize();
-        setAllUnits([...unitSearchService.getAllUnits()]);
+        setAllUnits([...unitSearchService.getAllUnits('all')]);
       } catch {
         const { getCanonicalUnitService } =
           await import('@/services/units/CanonicalUnitService');
-        const index = await getCanonicalUnitService().getIndex();
+        const index = await getCanonicalUnitService().getIndex({
+          family: 'all',
+        });
         setAllUnits([...index]);
       } finally {
         setIsInitialized(true);

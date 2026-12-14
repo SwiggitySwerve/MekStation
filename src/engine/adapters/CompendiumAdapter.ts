@@ -14,6 +14,7 @@ import {
   isCustomCombatReference,
 } from '@/services/units/customCombatDefinition';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
+import { getFamilyForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
 import { hydrateAmmoStateFromFullUnit } from '@/simulation/runner/UnitHydrationAmmo';
 import { mechStructureByLocation } from '@/simulation/runner/UnitHydrationArmor';
 import { hydrateCriticalSlotManifestFromFullUnit } from '@/simulation/runner/UnitHydrationCriticalSlots';
@@ -24,6 +25,7 @@ import { hydrateDNICockpitModFromFullUnit } from '@/simulation/runner/UnitHydrat
 import { GameSide, LockState } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { assertCombatFamily } from '@/types/unit/CombatUnitFamily';
 import {
   formatUnitReference,
   parseUnitReference,
@@ -40,12 +42,16 @@ import {
   applyInitialDamageToArmor,
   extractArmor,
 } from './CompendiumAdapter.armor';
+import { explicitQuadVeeConversionModeFromUnitData } from './CompendiumAdapter.conversionModes';
 import { recordField, stringField } from './CompendiumAdapter.fields';
 import {
   type AdaptedMovementState,
   calculateMovement,
 } from './CompendiumAdapter.movement';
-import { isTripodUnitData } from './CompendiumAdapter.unitIdentity';
+import {
+  isRepresentedUnitType,
+  mekChassisIdentityFromUnitData,
+} from './CompendiumAdapter.unitIdentity';
 import {
   adaptVehicleConstruction,
   isVehicleDefinition,
@@ -103,6 +109,13 @@ export function adaptUnitFromData(
   fullUnit: IFullUnit,
   options: IAdaptUnitOptions = {},
 ): IAdaptedUnit {
+  assertCombatFamily(options.family);
+  // A missing optional family selector is distinct from an unknown chassis.
+  const armorAllocation = recordField(recordField(fullUnit.armor)?.allocation);
+  const family = getFamilyForUnitType(fullUnit.unitType);
+  if (family) assertCombatFamily(family);
+  else if (!armorAllocation || !isRepresentedUnitType(fullUnit.unitType))
+    throw new Error(`Unsupported combat unit family: ${fullUnit.unitType}`);
   const aerospace = tryAdaptAerospaceUnit(fullUnit, options);
   const hasDNICockpitMod = hydrateDNICockpitModFromFullUnit(fullUnit);
   const nativeHardware =
@@ -121,12 +134,17 @@ export function adaptUnitFromData(
     : undefined;
 
   const unitData = fullUnit as Record<string, unknown>;
-  const isTripod = !vehicle && isTripodUnitData(unitData);
+  const chassisIdentity = !vehicle
+    ? mekChassisIdentityFromUnitData(unitData)
+    : undefined;
+  const isQuad = chassisIdentity === 'quad';
+  const isTripod = chassisIdentity === 'tripod';
+  const explicitConversionMode =
+    chassisIdentity === 'quadvee'
+      ? explicitQuadVeeConversionModeFromUnitData(unitData)
+      : undefined;
   const tonnage = (unitData.tonnage as number) ?? 50;
   const heatSinks = hydrateHeatSinksFromFullUnit(fullUnit);
-  const armorAllocation = recordField(unitData.armor)?.allocation as
-    | Record<string, unknown>
-    | undefined;
   const armor = vehicle?.armor ?? extractArmor(armorAllocation ?? {});
   if (!vehicle) applyInitialDamageToArmor(armor, initialDamage);
 
@@ -168,7 +186,11 @@ export function adaptUnitFromData(
     ...nativeHardware,
     id: fullUnit.id,
     unitType: vehicle?.unitType ?? fullUnit.unitType,
+    ...(isQuad ? { isQuad: true } : {}),
     ...(isTripod ? { isTripod: true } : {}),
+    ...(explicitConversionMode !== undefined
+      ? { conversionMode: explicitConversionMode }
+      : {}),
     ...(vehicle ? { vehicleInit: vehicle.vehicleInit, bv: vehicle.bv } : {}),
     side,
     position,
@@ -230,6 +252,7 @@ export async function adaptUnit(
   readCustom?: CustomUnitDefinitionReader,
 ): Promise<IAdaptedUnit | null> {
   const reference = parseUnitReference(unitId, options.family);
+  assertCombatFamily(reference.family);
   if (isCustomCombatReference(unitId)) {
     const read = readCustom ?? defaultReadCustom;
     const definition = parseCustomCombatDefinition(

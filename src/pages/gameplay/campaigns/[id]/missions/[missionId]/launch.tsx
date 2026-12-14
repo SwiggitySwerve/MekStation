@@ -44,6 +44,7 @@ import {
 } from '@/lib/campaign/coop/coopRuntimeSession';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
 import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
+import { useAssignedDesignAdmissions } from '@/lib/campaign/readiness/useAssignedDesignAdmissions';
 import { useCombatCatalog } from '@/lib/campaign/readiness/useCombatCatalog';
 import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuthority';
 import {
@@ -99,6 +100,11 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   );
   const rosterUnits = useCampaignRosterStore((state) => state.units);
   const rosterPilots = useCampaignRosterStore((state) => state.pilots);
+  const assignedDesigns = useAssignedDesignAdmissions(
+    campaign?.id,
+    rosterUnits,
+    catalog,
+  );
   const mission = missionForCampaign(campaign, missionKey);
   const [selectedRosterUnitIds, setSelectedRosterUnitIds] = useState<
     readonly string[] | null
@@ -107,6 +113,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     () =>
       buildMissionReadinessProjection({
         catalog,
+        assignedDesigns,
         campaignId: campaign?.id ?? campaignKey ?? 'campaign-pending',
         mission,
         units: rosterUnits,
@@ -121,6 +128,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
           : undefined,
       }),
     [
+      assignedDesigns,
       campaign,
       campaignKey,
       readinessAuthority,
