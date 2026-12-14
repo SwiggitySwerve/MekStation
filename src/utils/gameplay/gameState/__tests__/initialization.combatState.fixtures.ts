@@ -3,6 +3,7 @@ import type { IInfantry } from '@/types/unit/PersonnelInterfaces';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import {
+  AerospaceMotionType,
   GroundMotionType,
   SquadMotionType,
 } from '@/types/unit/BaseUnitInterfaces';
@@ -73,6 +74,17 @@ export const SAMPLE_AERO_INIT = {
   fuelPoints: 400,
   safeThrust: 5,
   maxThrust: 8,
+} as const;
+
+export const SAMPLE_GROUNDED_DROPSHIP = {
+  unitType: UnitType.DROPSHIP,
+  motionType: AerospaceMotionType.AERODYNE,
+  aerospaceInit: {
+    ...SAMPLE_AERO_INIT,
+    altitude: 0,
+    airborneState: 'grounded',
+    armorByArc: { nose: 20, leftSide: 15, rightSide: 15, aft: 10 },
+  },
 } as const;
 
 const SAMPLE_VEHICLE_ARMOR = {

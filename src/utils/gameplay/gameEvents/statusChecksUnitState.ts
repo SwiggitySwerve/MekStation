@@ -23,14 +23,9 @@ type UnitFellEventArgs = [
 ];
 
 export interface ICreateUnitFellEventInput
-  extends statusCheckCommon.IStatusCheckEventContext {
-  readonly fallDamage: number;
-  readonly newFacing: Facing;
-  readonly pilotDamage: number;
-  readonly location?: string;
-  readonly reason?: string;
-  readonly reasonCode?: PSRTrigger;
-}
+  extends
+    statusCheckCommon.IStatusCheckEventContext,
+    Omit<IUnitFellPayload, 'rolls'> {}
 
 type UnitStuckEventArgs = [
   ...GameplayEventContextArgs,
@@ -60,11 +55,10 @@ export interface ICreateUnitStoodEventInput
   readonly automaticSuccessReason?: string;
 }
 
-export function createUnitFellEvent(
-  ...args: [ICreateUnitFellEventInput] | UnitFellEventArgs
-): IGameEvent {
-  const input = normalizeUnitFellEventInput(args);
-  const payload: IUnitFellPayload = {
+export function buildUnitFellPayload(
+  input: Omit<IUnitFellPayload, 'rolls'>,
+): IUnitFellPayload {
+  return {
     unitId: input.unitId,
     fallDamage: input.fallDamage,
     newFacing: input.newFacing,
@@ -73,11 +67,16 @@ export function createUnitFellEvent(
     ...(input.reason !== undefined ? { reason: input.reason } : {}),
     ...(input.reasonCode !== undefined ? { reasonCode: input.reasonCode } : {}),
   };
+}
 
+export function createUnitFellEvent(
+  ...args: [ICreateUnitFellEventInput] | UnitFellEventArgs
+): IGameEvent {
+  const input = normalizeUnitFellEventInput(args);
   return statusCheckCommon.createStatusCheckEvent(
     GameEventType.UnitFell,
     input,
-    payload,
+    buildUnitFellPayload(input),
   );
 }
 

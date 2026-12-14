@@ -13,6 +13,7 @@ import type {
   IDeclaredAttackToHit,
 } from './gameSessionCore.attack.types';
 
+import { selectIndirectVolleyWeaponIds } from './attackResolutionLifecycle';
 import {
   createAttackDeclaredEvent,
   createIndirectFireForwardObserverEvent,
@@ -161,28 +162,35 @@ export function appendIndirectFireEvents(
   participants: IAttackParticipants,
   resolution: IIndirectFireResolution | undefined,
 ): IGameSession {
-  const weaponId = context.weapons[0]?.weaponId;
-  if (!resolution?.permitted || !resolution.isIndirect || !weaponId) {
+  if (!resolution?.permitted || !resolution.isIndirect) {
+    return session;
+  }
+
+  const indirectWeaponIds = selectIndirectVolleyWeaponIds(context.weapons);
+  if (indirectWeaponIds.length === 0) {
     return session;
   }
 
   const resolvedTargetHex =
     context.targetHex ?? participants.targetUnit.position;
-  if (resolution.basis === 'narc' || resolution.basis === 'inarc') {
-    return appendNarcIndirectFireEvent(
-      session,
-      context,
-      resolution,
-      weaponId,
-      resolvedTargetHex,
-    );
+  let updatedSession = session;
+  for (const weaponId of indirectWeaponIds) {
+    updatedSession =
+      resolution.basis === 'narc' || resolution.basis === 'inarc'
+        ? appendNarcIndirectFireEvent(
+            updatedSession,
+            context,
+            resolution,
+            weaponId,
+            resolvedTargetHex,
+          )
+        : appendSpotterIndirectFireEvents(
+            updatedSession,
+            context,
+            resolution,
+            weaponId,
+            resolvedTargetHex,
+          );
   }
-
-  return appendSpotterIndirectFireEvents(
-    session,
-    context,
-    resolution,
-    weaponId,
-    resolvedTargetHex,
-  );
+  return updatedSession;
 }

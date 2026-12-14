@@ -19,7 +19,10 @@ interface ICombatEventContext {
 export interface ICreateDamageAppliedEventInput
   extends
     ICombatEventContext,
-    Pick<IDamageAppliedPayload, 'aerospaceState' | 'aerospaceEvents'> {
+    Pick<
+      IDamageAppliedPayload,
+      'aerospaceState' | 'aerospaceEvents' | 'sourceUnitId'
+    > {
   readonly unitId: string;
   readonly location: string;
   readonly damage: number;
@@ -92,11 +95,13 @@ export function createDamageAppliedEvent(
     phase = GamePhase.WeaponAttack,
     sequence,
     structureRemaining,
+    sourceUnitId,
     turn,
     unitId,
   } = damageAppliedInput(input, legacy);
   const payload: IDamageAppliedPayload = {
     ...(aerospaceState ? { aerospaceState, aerospaceEvents } : {}),
+    ...(sourceUnitId !== undefined ? { sourceUnitId } : {}),
     unitId,
     location,
     damage,

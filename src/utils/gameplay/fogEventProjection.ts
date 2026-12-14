@@ -1,21 +1,27 @@
-import type {
-  IGameEvent,
-  IGameSession,
-  IGameState,
-  IHexGrid,
-} from '@/types/gameplay';
-
 import {
   filterEventForPlayer,
   FogOfWarVisibilityCache,
 } from '@/lib/multiplayer/server/fogOfWar';
+import {
+  GameEventType,
+  type IGameCreatedPayload,
+  type IGameEvent,
+  type IGameSession,
+  type IGameState,
+  type IHexGrid,
+} from '@/types/gameplay';
 import { applyEvent, createInitialGameState } from '@/utils/gameplay/gameState';
+import {
+  buildVisibilityState,
+  optionalRulesEqual,
+} from '@/utils/gameplay/visibility';
 
 export interface IFogEventViewer {
   readonly gameId: string;
   readonly viewerPlayerId: string;
   readonly sideOwners: IGameSession['sideOwners'] | null;
   readonly grid: IHexGrid | null;
+  readonly optionalRules?: readonly string[];
 }
 
 /** Fold position after `count` events, and what the viewer got from them. */
@@ -33,8 +39,19 @@ function sameViewer(a: IFogEventViewer, b: IFogEventViewer): boolean {
     a.gameId === b.gameId &&
     a.viewerPlayerId === b.viewerPlayerId &&
     a.sideOwners === b.sideOwners &&
-    a.grid === b.grid
+    a.grid === b.grid &&
+    optionalRulesEqual(a.optionalRules, b.optionalRules)
   );
+}
+
+function optionalRulesFromGameCreatedEvents(
+  events: readonly IGameEvent[],
+): readonly string[] | undefined {
+  const created = events.find(
+    (event) => event.type === GameEventType.GameCreated,
+  );
+  if (!created) return undefined;
+  return (created.payload as IGameCreatedPayload).config?.optionalRules;
 }
 
 /** The checkpoint covers a prefix of `events` (the log only grew since). */
@@ -68,6 +85,10 @@ export function redactEventsForViewer(
   viewer: IFogEventViewer,
   checkpoint: IFogEventCheckpoint | null,
 ): IFogEventCheckpoint {
+  const effectiveOptionalRules =
+    viewer.optionalRules !== undefined
+      ? viewer.optionalRules
+      : optionalRulesFromGameCreatedEvents(events);
   const resume = extendsCheckpoint(checkpoint, viewer, events);
   let state = resume ? checkpoint.state : createInitialGameState(viewer.gameId);
   const cache = resume ? checkpoint.cache : new FogOfWarVisibilityCache();
@@ -79,11 +100,13 @@ export function redactEventsForViewer(
   ) {
     const event = events[index];
     state = applyEvent(state, event);
-    const visibilityState = {
-      ...state,
+    const visibilityState = buildVisibilityState(state, {
       sideOwners: viewer.sideOwners,
       ...(viewer.grid ? { grid: viewer.grid } : {}),
-    } as IGameState;
+      ...(effectiveOptionalRules !== undefined
+        ? { optionalRules: effectiveOptionalRules }
+        : {}),
+    });
     const filtered = filterEventForPlayer(
       event,
       viewer.viewerPlayerId,

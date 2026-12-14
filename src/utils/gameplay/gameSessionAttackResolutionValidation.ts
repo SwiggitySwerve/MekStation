@@ -1,23 +1,81 @@
-import { IGameSession, IUnitGameState } from '@/types/gameplay';
+import type { IGameSession, IUnitGameState } from '@/types/gameplay';
+import type { IAttackInvalidPayload } from '@/types/gameplay/GameSessionAttackEvents';
+
+import type { IWeaponIdentityCandidate } from './criticalWeaponManifestStatus';
 
 import { createAttackInvalidEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
+import { canFireInSameHex } from './infantry/ranged';
+import { sessionCombatState } from './unitRosterTypes';
+import {
+  weaponAttackDistance,
+  zeroRangeAttackDetails,
+} from './weaponAttackDistance';
+
+export function appendAttackInvalid(
+  session: IGameSession,
+  attackerId: string,
+  targetId: string,
+  reason: IAttackInvalidPayload['reason'],
+  details: string,
+  weaponId?: string,
+): IGameSession {
+  return appendEvent(
+    session,
+    createAttackInvalidEvent(
+      session.id,
+      session.events.length,
+      session.currentState.turn,
+      attackerId,
+      targetId,
+      reason,
+      weaponId,
+      details,
+    ),
+  );
+}
 
 export function invalidateSameHexAttack(
   session: IGameSession,
   attackerId: string,
   targetId: string,
+  weapons: readonly IWeaponIdentityCandidate[] = [],
+  roster?: readonly IWeaponIdentityCandidate[],
 ): IGameSession | null {
-  const attackerPos = session.currentState.units[attackerId]?.position;
-  const targetPos = session.currentState.units[targetId]?.position;
+  const { units } = sessionCombatState(session);
+  const attacker = units[attackerId];
+  const attackerPos = attacker?.position;
+  const target = units[targetId];
+  const targetPos = target?.position;
   if (
     !attackerPos ||
     !targetPos ||
-    attackerPos.q !== targetPos.q ||
-    attackerPos.r !== targetPos.r
+    weaponAttackDistance(attacker, target) !== 0
   ) {
     return null;
   }
+  // A legacy same-hex rejection closes the whole declaration. Validate
+  // every recorded slot before any hit roll or ammunition expenditure.
+  if (
+    attacker.side !== target.side &&
+    weapons.length > 0 &&
+    weapons.every((weapon) => {
+      const id = weapon.weaponId ?? weapon.id;
+      const live = roster?.find(
+        (candidate) => (candidate.id ?? candidate.weaponId) === id,
+      );
+      if (roster && !live) return false;
+      return canFireInSameHex(attacker, {
+        ...weapon,
+        ...live,
+        location:
+          live?.location ??
+          (id && attacker.weaponLocationById?.[id]) ??
+          weapon.location,
+      });
+    })
+  )
+    return null;
   return appendEvent(
     session,
     createAttackInvalidEvent(
@@ -28,7 +86,7 @@ export function invalidateSameHexAttack(
       targetId,
       'SameHex',
       undefined,
-      'Attacker and target occupy the same hex',
+      zeroRangeAttackDetails(attackerPos, targetPos),
     ),
   );
 }

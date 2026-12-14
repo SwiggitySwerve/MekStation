@@ -23,12 +23,15 @@ export type D6Roller = () => number;
  * Full 2d6 dice roller function type.
  * Returns complete roll result with individual dice, total, and special roll detection.
  */
-export type DiceRoller = () => {
-  dice: readonly number[];
-  total: number;
-  isSnakeEyes: boolean;
-  isBoxcars: boolean;
+export type DiceRoller = (() => IDiceRoll) & {
+  /** Present on engine rollers. A single die must not consume a second draw. */
+  readonly d6?: D6Roller;
 };
+
+/** Keep the underlying source available for mixed 2d6 and 1d6 sequences. */
+export function diceRollerFromD6(d6: D6Roller): DiceRoller {
+  return Object.assign(() => roll2d6(d6), { d6 });
+}
 
 // =============================================================================
 // Dice Rolling Functions

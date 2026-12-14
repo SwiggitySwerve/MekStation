@@ -15,6 +15,7 @@
  * @spec openspec/changes/add-aerospace-combat-behavior/tasks.md (section 1)
  */
 
+import { hasSmallCraftUnitType as targetIsSmallCraft } from '../../../types/unit/AerospaceInterfaces';
 import {
   type IBaseUnit,
   isAerospaceUnit,
@@ -61,19 +62,11 @@ export function isAerospaceTarget(
   return (
     unit.unitType === UnitType.AEROSPACE ||
     unit.unitType === UnitType.CONVENTIONAL_FIGHTER ||
-    unit.unitType === UnitType.SMALL_CRAFT
+    targetIsSmallCraft(unit)
   );
 }
 
-/**
- * True when the target should use the Small Craft hit-location override
- * (Wings → Sides).
- */
-export function targetIsSmallCraft(unit: {
-  readonly unitType: UnitType;
-}): boolean {
-  return unit.unitType === UnitType.SMALL_CRAFT;
-}
+export { targetIsSmallCraft };
 
 // ============================================================================
 // Dispatch: damage

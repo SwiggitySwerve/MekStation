@@ -5,6 +5,7 @@ import type { IPhysicalAttackInput, IPhysicalAttackRestriction } from './types';
 
 import { HULL_DOWN_KICK_BLOCKED_REASON } from '../hullDownRestrictions';
 import { physicalElevationRestriction } from './elevation';
+import { selectedLegFired } from './jumpJetAttackEligibility';
 import {
   anyKickLegDestroyed,
   meleeWeaponArmRestriction,
@@ -169,6 +170,14 @@ export function canKick(
       allowed: false,
       reason: 'Foot actuator missing',
       reasonCode: 'MissingActuator',
+    };
+  }
+
+  if (selectedLegFired(input, input.limb === 'leftLeg' ? 'left' : 'right')) {
+    return {
+      allowed: false,
+      reason: 'A weapon fired from the selected leg this turn',
+      reasonCode: 'LegWeaponFiredThisTurn',
     };
   }
 

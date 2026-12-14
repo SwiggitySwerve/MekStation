@@ -107,12 +107,13 @@ function ranged(
   session: IGameSession,
   attackerId = 'attacker',
   targetId = 'target',
+  weaponId = weapon.weaponId,
 ): IGameSession {
   return declareAttack(
     session,
     attackerId,
     targetId,
-    [weapon],
+    [{ ...weapon, weaponId }],
     1,
     RangeBracket.Short,
   );
@@ -203,7 +204,16 @@ describe('committed declaration admission', () => {
   });
 
   it('preserves multiple ranged groups and Melee Master declarations before lock', () => {
-    const rangedSession = ranged(ranged(sessionAt(GamePhase.WeaponAttack)));
+    const first = ranged(sessionAt(GamePhase.WeaponAttack));
+    const duplicate = ranged(first);
+    expect(duplicate.events.at(-1)).toMatchObject({
+      type: GameEventType.AttackInvalid,
+      payload: {
+        weaponId: weapon.weaponId,
+        details: expect.stringContaining('already been declared'),
+      },
+    });
+    const rangedSession = ranged(first, 'attacker', 'target', 'laser-2');
     expect(
       rangedSession.events.filter(
         (event) => event.type === GameEventType.AttackDeclared,

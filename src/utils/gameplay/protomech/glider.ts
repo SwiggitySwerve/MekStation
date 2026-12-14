@@ -1,16 +1,15 @@
 /**
- * Glider ProtoMech Rules
+ * Legacy Glider ProtoMech helpers
  *
- * Implements the Glider chassis combat specials:
- *   - Glider flies like a low-altitude unit (0-5 altitude hexes, NOT aerospace).
- *   - Attackers get +1 to-hit against airborne Gliders (the "flight TMM bonus").
- *   - Any structure-exposing damage triggers a piloting roll vs TN 7.
- *   - Failed roll → Glider falls; fall damage = 10 × altitude; altitude resets
- *     to 0; proto takes that damage (direction = Front, direct to Torso).
+ * Retained for callers of the old standalone API. Live hit resolution
+ * does not roll for a fall when structure is exposed. MegaMek 48fcb2f64
+ * tracks wing damage and reduced movement (TWDamageManager.java:322-326,
+ * ProtoMek.java:278-286) and checks for forced landings
+ * (TWGameManager.java:18348-18357,19091-19096). Those effects are outside
+ * the represented combat state.
  *
- * @spec openspec/changes/add-protomech-combat-behavior/specs/combat-resolution/spec.md
+ * @spec openspec/specs/combat-resolution/spec.md
  *   #requirement glider-protomech-fall-rule
- * @spec openspec/changes/add-protomech-combat-behavior/tasks.md §8
  */
 
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
@@ -39,7 +38,7 @@ export function gliderAttackerToHitBonus(state: IProtoMechCombatState): number {
 // =============================================================================
 
 /**
- * Piloting roll target number for Glider fall checks (TN 7 per spec).
+ * Target number used only by the legacy fall check.
  */
 export const GLIDER_FALL_TN = 7;
 
@@ -100,8 +99,7 @@ export interface IGliderFallResult {
 }
 
 /**
- * Check whether a Glider fall-check is required for a given hit. Per spec:
- * triggered by any structure-exposing damage while airborne.
+ * The legacy helper treats exposed structure while airborne as a trigger.
  */
 export function gliderFallCheckRequired(params: {
   readonly chassisType: ProtoChassis;

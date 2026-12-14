@@ -61,6 +61,8 @@ export {
   type IGroundObjectPickupOptions,
 } from './groundObjectActions';
 
+export { pivotVehicleTurret } from './gameSessionVehiclePivot';
+
 export {
   torsoTwist,
   validateTorsoTwist,

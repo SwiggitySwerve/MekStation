@@ -6,13 +6,15 @@ import {
 import {
   GamePhase,
   IAmmoSlotState,
-  IGameSession,
+  type IGameUnit,
   IUnitGameState,
   IVehicleCritRollResult,
   IVehicleHitLocationResult,
   IVehicleResolveDamageResult,
   VehicleCritKind,
 } from '@/types/gameplay';
+
+import type { INativeHitEventWriter } from './nativeAttackHitEvents';
 
 import { type D6Roller } from './diceTypes';
 import {
@@ -24,7 +26,6 @@ import {
   createVehicleImmobilizedEvent,
   createVTOLCrashCheckEvent,
 } from './gameEvents';
-import { appendEvent } from './gameSessionCore';
 import { vehicleCriticalAvailabilityContext } from './vehicleCriticalAvailability';
 import {
   applyVehicleCritEffect,
@@ -32,7 +33,8 @@ import {
 } from './vehicleCriticalHitResolution';
 
 interface IVehicleCriticalDispatchInput {
-  readonly session: IGameSession;
+  readonly output: INativeHitEventWriter;
+  readonly targetDefinition?: IGameUnit;
   readonly targetId: string;
   readonly location: VehicleLocation | VTOLLocation;
   readonly hitLocation: IVehicleHitLocationResult;
@@ -42,7 +44,6 @@ interface IVehicleCriticalDispatchInput {
 }
 
 interface IVehicleCriticalDispatchResult {
-  readonly session: IGameSession;
   readonly unitDestroyed: boolean;
   readonly destructionCause?: IVehicleResolveDamageResult['destructionCause'];
 }
@@ -57,7 +58,6 @@ export function resolveVehicleCriticalIfTriggered(
     );
   if (!trigger || input.damageResult.state.destroyed) {
     return {
-      session: input.session,
       unitDestroyed: false,
     };
   }
@@ -76,7 +76,7 @@ export function resolveVehicleCriticalIfTriggered(
       input.damageResult.state.turretLock.primaryLocked,
     vehicleImmobile: input.damageResult.state.motive.immobilized,
     ...vehicleCriticalAvailabilityContext(
-      input.session.units.find((unit) => unit.id === input.targetId),
+      input.targetDefinition,
       input.location,
       input.targetState.componentDamage,
     ),
@@ -90,8 +90,8 @@ export function resolveVehicleCriticalIfTriggered(
     },
   );
 
-  let currentSession = emitVehicleCriticalEvents(
-    input.session,
+  emitVehicleCriticalEvents(
+    input.output,
     input.targetId,
     input.location,
     critResult.applied,
@@ -100,8 +100,8 @@ export function resolveVehicleCriticalIfTriggered(
   );
 
   if (critResult.ammoExplosion) {
-    currentSession = emitAmmoExplosionEvent(
-      currentSession,
+    emitAmmoExplosionEvent(
+      input.output,
       input.targetId,
       input.location,
       selectExplosiveAmmoForVehicle(
@@ -112,30 +112,28 @@ export function resolveVehicleCriticalIfTriggered(
   }
 
   return {
-    session: currentSession,
     unitDestroyed: critResult.state.destroyed,
     destructionCause: critResult.state.destructionCause,
   };
 }
 
 function emitVehicleCriticalEvents(
-  session: IGameSession,
+  output: INativeHitEventWriter,
   targetId: string,
   location: VehicleLocation | VTOLLocation,
   crit: IVehicleCritRollResult,
   destroyed: boolean,
   altitude: number,
-): IGameSession {
+): void {
   if (crit.kind === 'none') {
-    return session;
+    return;
   }
 
-  let currentSession = appendEvent(
-    session,
+  output.emit(
     createCriticalHitResolvedEvent(
-      session.id,
-      session.events.length,
-      session.currentState.turn,
+      output.gameId,
+      output.nextSequence,
+      output.turn,
       GamePhase.WeaponAttack,
       targetId,
       location,
@@ -152,12 +150,11 @@ function emitVehicleCriticalEvents(
     crit.kind === 'commander_hit' ||
     crit.kind === 'copilot_hit'
   ) {
-    currentSession = appendEvent(
-      currentSession,
+    output.emit(
       createVehicleCrewStunnedEvent(
-        currentSession.id,
-        currentSession.events.length,
-        currentSession.currentState.turn,
+        output.gameId,
+        output.nextSequence,
+        output.turn,
         GamePhase.WeaponAttack,
         targetId,
         2,
@@ -166,12 +163,11 @@ function emitVehicleCriticalEvents(
   }
 
   if (crit.kind === 'turret_locked') {
-    currentSession = appendEvent(
-      currentSession,
+    output.emit(
       createTurretLockedEvent(
-        currentSession.id,
-        currentSession.events.length,
-        currentSession.currentState.turn,
+        output.gameId,
+        output.nextSequence,
+        output.turn,
         GamePhase.WeaponAttack,
         targetId,
         false,
@@ -180,12 +176,11 @@ function emitVehicleCriticalEvents(
   }
 
   if (crit.kind === 'weapon_destroyed') {
-    currentSession = appendEvent(
-      currentSession,
+    output.emit(
       createComponentDestroyedEvent(
-        currentSession.id,
-        currentSession.events.length,
-        currentSession.currentState.turn,
+        output.gameId,
+        output.nextSequence,
+        output.turn,
         targetId,
         location,
         'weapon',
@@ -196,24 +191,22 @@ function emitVehicleCriticalEvents(
   }
 
   if (crit.kind === 'rotor_destroyed') {
-    currentSession = appendEvent(
-      currentSession,
+    output.emit(
       createVehicleImmobilizedEvent(
-        currentSession.id,
-        currentSession.events.length,
-        currentSession.currentState.turn,
+        output.gameId,
+        output.nextSequence,
+        output.turn,
         GamePhase.WeaponAttack,
         targetId,
         'rotor_destroyed',
       ),
     );
 
-    currentSession = appendEvent(
-      currentSession,
+    output.emit(
       createVTOLCrashCheckEvent(
-        currentSession.id,
-        currentSession.events.length,
-        currentSession.currentState.turn,
+        output.gameId,
+        output.nextSequence,
+        output.turn,
         GamePhase.WeaponAttack,
         targetId,
         altitude,
@@ -221,22 +214,19 @@ function emitVehicleCriticalEvents(
       ),
     );
   }
-
-  return currentSession;
 }
 
 function emitAmmoExplosionEvent(
-  session: IGameSession,
+  output: INativeHitEventWriter,
   targetId: string,
   location: VehicleLocation | VTOLLocation,
   explodedAmmo: IAmmoSlotState | undefined,
-): IGameSession {
-  return appendEvent(
-    session,
+): void {
+  output.emit(
     createAmmoExplosionEvent(
-      session.id,
-      session.events.length,
-      session.currentState.turn,
+      output.gameId,
+      output.nextSequence,
+      output.turn,
       GamePhase.WeaponAttack,
       targetId,
       location,
