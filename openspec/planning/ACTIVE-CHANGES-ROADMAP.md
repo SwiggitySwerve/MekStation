@@ -1,11 +1,83 @@
-# Active OpenSpec roadmap
+# MekStation rework
 
-Current roadmap: [2026-09-12 implementation and completion program](2026-09-12-roadmap-completion/README.md).
+**Phases 0–2 are complete in the worktree. Phases 3–6 are waiting.** The first playable milestone is a full campaign battle. A player takes their force into an encounter, plays to an outcome, closes the app and comes back to the correct roster, damage, pilots and accounts.
 
-The preserved admission inventory contains 220 canonical specifications and 13 original change packages. The local active ledger now contains 12 packages after routing was archived; the three original archive moves remain local and this is not a fetched-main package count. The completion program accounts for 376 original task occurrences and 73 dependency nodes. The original 173 checked and 203 open counts are historical bookkeeping. All 40 finite inventory rows have recorded dispositions; their remaining implementation, publication and runtime gates retain separate owners. None of these counts establishes runtime completion.
+## Decisions · 12 December 2026
 
-Use the current program's [dependency and task ledger](2026-09-12-roadmap-completion/roadmap.json), [progress](2026-09-12-roadmap-completion/PROGRESS.md), [delivery contract](2026-09-12-roadmap-completion/DELIVERY.md), and [worker policy](2026-09-12-roadmap-completion/WORKERS.md). The [inventory overview](../../docs/audits/2026-09-12-customizer-spec-reconciliation/inventory-overview.md) lists all canonical capabilities and active packages.
+- Follow clear published tabletop rules, including applicable errata. Cite edition and page. Where unclear, use the [pinned MegaMek reference](../../config/reference-policy/derivation.json) with revision and file lines. Record intentional differences beside the owning rule with an example. If neither settles a case, mark it unresolved.
+- Keep the app. Build the replacement inside this repository behind the existing points where the app loads units and submits actions. Share only facts that mean the same thing across unit families. A design, a campaign unit and its state during battle have different lifetimes.
+- Make **one production cutover**. Compare old and new behavior offline during development. Convert required records once. Ship one active format and one engine. A failed conversion leaves the original usable. Never invent missing facts or rewrite historical outcomes to make them fit.
+- Support [campaign house rules](CAMPAIGN-HOUSE-RULES.md). Start from versioned defaults. The GM can change supported settings for future battles. Players see the differences before deployment. Each battle keeps the rules it started with.
+- This thread integrates each wave. Use short, parallel Opus tasks for independent work within it. Finish the wave before starting the next. End each phase with a fresh independent check of the combined result. Record revision, checks, discrepancies and retired paths here. Any unexplained difference keeps that phase open. Keep mechanical refactors separate from rule corrections.
 
-The previous June 30 zero-active queue and 211-spec validation were a historical snapshot. They are preserved in [the historical index](2026-09-12-roadmap-completion/evidence/2026-06-30-roadmap-index.md). Older numbered phase plans remain historical context; their queue counts and source claims must be re-grounded before reuse.
+## 0 · Define the minimum rules and capture the current behavior
 
-Existing OpenSpec tasks/deltas remain requirement authority. Implement through independently reviewed, capped PRs, verify exact heads and merged main, synchronize accepted canonical deltas, then archive with durable evidence and update the active ledger. Do not infer completion from this index, an old receipt, or the presence of a source module.
+**0.1 · Rules pass complete.** Revised 98 [game specs](../specs/README.md) and checked headings, links, examples and active change targets against d5b4184e8. The [review notes](../../docs/audits/2026-12-12-mekstation-direction.md#checks-on-the-shortened-rules) distinguish rule corrections, app differences and existing terminology failures. Full rule coverage remains unproved.
+
+**0.2 · Inventory complete.** The [campaign trace](../../docs/audits/2026-12-12-mekstation-direction.md#campaign-trace-at-d5b4184e8), [seven family checks](../../docs/audits/2026-12-12-mekstation-direction.md#seven-unit-families-at-d5b4184e8) and [storage inventory](../../docs/audits/2026-12-12-mekstation-direction.md#records-to-reconcile-before-cutover) identify conflicting admission rules and records that need reconciliation. No player data was opened.
+
+**0.3 · Reproduced and reviewed.** At d5b4184e8 the [controlled checks](../../docs/audits/2026-12-12-mekstation-direction.md#reproductions-at-d5b4184e8) reproduced lost equipment on save, lost campaign damage at launch and duplicate pilot credit on retry. Both AI paths counted movement cost as distance. A separate player move submitted without a path omitted the cost of a final turn. The probes used synthetic inputs and temporary storage. No production paths have been retired.
+
+**Phase 0 review.** Both independent reviews are complete. The follow-up resolved the reported rule contradictions, checked the save control and added missing stores. All 247 OpenSpec items passed. Strict terminology still reports 16 errors and one warning in seven untouched files. No gameplay fix or conversion is claimed.
+
+## 1 · Give each unit one meaning
+
+**1.1 · Complete.** The [identity rules](../changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md) separate design revisions, individual installations and campaign condition. Against d5b4184e8, 28 of 30 focused tests passed. The two failures show the Locust losing six slots and a new design gaining fixed system cells on its second save. Moving and removing identical equipment copies and swapping roster positions across matches passed.
+
+**1.2 · Complete in the worktree.** The [preservation checks](../../docs/audits/2026-12-12-mekstation-direction.md#phase-1-preservation-checks) cover both original designs and seven family examples. All 144 Triple Strength Myomer designs kept their measured placements and BV on reopen. Campaign adoption, repair limits, force totals, launch and recovery use server-owned copies for bound units. The [legacy policy](../changes/preserve-design-and-campaign-unit-identity/design.md#older-campaigns-and-recordings) preserves older records without assigning them a made-up revision.
+
+**Phase 1 review.** The [independent recheck](../../docs/audits/2026-12-12-mekstation-direction.md#phase-1-independent-review) closed the historical adoption and older draft findings. The [verification record](../../docs/audits/2026-12-12-mekstation-direction.md#phase-1-verification-and-limits) covers 204 Jest suites and six Chromium scenarios on changes based on d5b4184e8. New custom assignments no longer default to version 1. Bound units no longer use live designs as substitutes. No historical path was retired. The [Phase 2 patchwork armor check](../../docs/audits/2026-12-12-mekstation-direction.md#what-the-editor-retained) explains the Aquagladius first-load BV difference.
+
+**Done when** each supported family preserves the design and installed equipment across the cycle, edits affect only intended facts, two instances can diverge safely and unsupported input fails before a write.
+
+## 2 · Calculate once
+
+**2.1 · Examples established.** The [first run](../changes/verify-shared-unit-calculations/tasks.md) of 429 cases exposed 194 failures in construction, Battle Value (BV), movement and combat. The checks use the pinned MegaMek revision. Published editions and errata still need independent verification.
+
+**2.2 · Complete in the worktree.** The [December 14 verification](../../docs/audits/2026-12-12-mekstation-direction.md#integrated-phase-2-verification) on `8c230145b` plus local changes found matching BV and validity on all 9,815 designs. BV survived saving and reopening 9,421 editable designs. All 394 capital views refused writes. Production supplies every additive mass term. BattleMech BV still imports helpers under `scripts/validate-bv-*`. The gyro and fixed-wing support armor ceiling settings remain unmeasured.
+
+**Phase 2 review.** The [combined checks](../../docs/audits/2026-12-12-mekstation-direction.md#final-regression-checks) covered 330,966 movement entries, 7,440 combat comparisons and historical recovery. [Independent reviews](../../docs/audits/2026-12-12-mekstation-direction.md#independent-review-and-retired-paths) checked construction, individual mounts after save, attack decisions and changes to generated games. The shared ProtoMech hit path replaces the obsolete dispatcher and its test. Historical readers remain available. Standalone logs support review and omit some private state. The [MekStation v1 defaults](CAMPAIGN-HOUSE-RULES.md#first-two-settings) are fixed. Configuration belongs to Phase 3.
+
+**Done when** each supported family has measured coverage and all differences have a sourced explanation. Saving an unchanged design preserves its meaning and results. No tolerance hides lost equipment or an incorrect rule.
+
+## 3 · Run a campaign encounter through one engine
+
+**3.1** Feed the same campaign snapshot and commands through one validation and event path. Player, AI and simulation choose actions. The engine resolves them. In parallel, test turn changes, movement, damage and seeded recovery.
+
+**3.2** Run the encounter without the UI through victory or defeat. Reconstruct state at each event and continue from a mid-battle save. Produce the outcome with the original campaign, unit and pilot identities.
+
+**House rules.** [Verify solo ownership, save settings and record effective rules](CAMPAIGN-HOUSE-RULES.md#phase-3--engine-and-authority). Test both snapshot and journal campaigns against the AI. Prove a nondefault setting reaches the playable match and survives recovery after the campaign changes. Exercise new records on the development path only.
+
+**Done when** equal inputs and dice give equal actions, events, state and next turn. Stop and attribute any changed historical replay, digest or committed fixture before proceeding.
+
+## 4 · Play a full campaign battle
+
+**4.1** Connect the existing roster, pilot assignment, scenario, deployment and battle controls. In parallel, implement outcome application, persistent damage, casualties, experience, salvage, finances, readiness and repair eligibility under the applicable rules.
+
+**4.2** Start a real campaign, select the force, play against the AI, close and resume mid-battle, finish and apply the result. Interrupt application, retry it and reopen the campaign. Verify the next deployment. Repeat on a converted campaign copy.
+
+**House rules.** [Add GM controls, reusable presets and a player summary](CAMPAIGN-HOUSE-RULES.md#phase-4--gm-and-player-experience). Verify that resetting a rule changes the next battle while the first keeps its original value.
+
+**Done when** a player can complete the whole loop in the app. Each consequence appears exactly once, the original designs remain intact, and the visible roster, records and next battle agree. This is the first playable milestone.
+
+## 5 · Convert and switch once
+
+**5.1** Connect the remaining callers, including quick battles, multiplayer, reconnect, replay, the editor and sheets. Test server authority and visibility. In parallel, rehearse conversion on copies of designs, campaigns, active matches, recordings and linked records in every supported store. Check counts, IDs, references and recorded outcomes. Prove recovery from interruption and restoration from backup.
+
+**House rules.** [Verify shared GM access, player visibility and hosted launches](CAMPAIGN-HOUSE-RULES.md#phase-5--compatibility-and-cutover). For future battles, automatically pin an older campaign to v1 only when prior behavior matches. Ask the GM when anything differs or is uncertain. Preserve existing battles and verify reader compatibility before enabling new writers.
+
+**5.2** Verify the integrated campaign and other modes on converted copies. Before activation, stop writes, take a verified backup, convert into staging and reconcile every record. Block activation on loss or ambiguity. Switch all readers and writers together and remove superseded runtime paths. Keep conversion tooling outside gameplay.
+
+**Done when** every required record is accounted for, a repeat conversion is safe, restoration has been demonstrated, and all modes use the same rules and current format. No automatic deletion of originals.
+
+## 6 · Simplify the editor and finish the app
+
+**6.1** Simplify the customizer, sheets and previews around the same results. Show which edit is invalid, why and what the player can change. Keep detailed arithmetic available on demand.
+
+**6.2** Check import, edit, save, reload and campaign play on representative screen sizes. Measure feedback time during real actions and address observed delays.
+
+**Done when** each supported family shows the same facts and results throughout, with explicit errors for unsupported cases. Verify the campaign loop again after the UI changes.
+
+## Shelved work
+
+The [previous program](2026-09-12-roadmap-completion/README.md), [ledger](2026-09-12-roadmap-completion/roadmap.json), [progress](2026-09-12-roadmap-completion/PROGRESS.md), [delivery notes](2026-09-12-roadmap-completion/DELIVERY.md), [worker policy](2026-09-12-roadmap-completion/WORKERS.md), [inventory](../../docs/audits/2026-09-12-customizer-spec-reconciliation/inventory-overview.md) and [historical index](2026-09-12-roadmap-completion/evidence/2026-06-30-roadmap-index.md) remain available for evidence. Reconcile relevant unfinished checks from #3602, #3609, #3615 and the #3611 candidate before relying on them. The old queue and CI optimization work remain paused.

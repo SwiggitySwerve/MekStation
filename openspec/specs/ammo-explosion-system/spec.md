@@ -2,224 +2,200 @@
 
 ## Purpose
 
-Defines Ammo Explosion System requirements for Critical Hit Ammo Explosion, CASE Protection, CASE II Protection, and No CASE Explosion Damage, preserving the source-of-truth scope introduced by archived change full-combat-parity.
+Defines ammo and Gauss explosions from critical hits and heat, CASE / CASE II / no-CASE damage handling, automatic Clan CASE, explosion events and injectable dice.
 
 ## Requirements
+
 ### Requirement: Critical Hit Ammo Explosion
 
-When an ammo bin receives a critical hit, the system SHALL calculate explosion damage as `remainingRounds × damagePerRound` and apply it to the internal structure at the bin's location.
+A critical hit on an ammo bin SHALL explode for `remainingRounds × damagePerRound`, applied to internal structure at the bin's location, with excess transferring per normal damage transfer. An empty bin SHALL only be marked destroyed.
 
 #### Scenario: Full ammo bin explosion
 
-- **WHEN** an ammo bin with 15 remaining rounds of AC/10 ammo (10 damage per round) receives a critical hit
-- **THEN** explosion damage SHALL be `15 × 10 = 150`
-- **AND** damage SHALL be applied to internal structure at the bin's location
-- **AND** excess damage SHALL transfer to adjacent locations per normal damage transfer rules
+- **WHEN** a bin with 15 rounds of AC/10 ammo (10/round) is crit
+- **THEN** damage SHALL be 150 to internal structure at that location, excess transferring normally
 
 #### Scenario: Partially depleted ammo bin
 
-- **WHEN** an ammo bin with 3 remaining rounds of SRM-6 ammo (2 damage × 6 missiles = 12 per round) receives a critical hit
-- **THEN** explosion damage SHALL be `3 × 12 = 36`
+- **WHEN** a bin with 3 rounds of SRM-6 ammo (2 × 6 = 12/round) is crit
+- **THEN** damage SHALL be 36
 
 #### Scenario: Empty ammo bin critical hit
 
-- **WHEN** an ammo bin with 0 remaining rounds receives a critical hit
-- **THEN** no explosion damage SHALL occur
-- **AND** the bin SHALL simply be marked as destroyed
+- **WHEN** a bin with 0 rounds is crit
+- **THEN** no explosion SHALL occur and the bin SHALL be marked destroyed
 
 ### Requirement: CASE Protection
 
-CASE (Cellular Ammunition Storage Equipment) SHALL limit ammo explosion damage to the location containing the exploding ammo bin. Standard CASE SHALL apply up to the location's remaining internal structure and VENT all excess to the environment. There SHALL be no arbitrary fixed cap, and no transfer to the adjacent or parent location.
+In Total Warfare, standard CASE SHALL contain the explosion. Apply damage to remaining local structure, vent excess and resolve location loss and any cascade. The fixed 10-point cap belongs to the Core profile (MegaMek 48fcb2f64, CoreRulesExplosions.java:66–70).
+
+For a BattleMech, resolve two pilot hits independently of containment. A working damage interrupt circuit or the optional CASE pilot rule with protection reduces the base to one. Iron Man or Pain Resistance reduces it once by one. Artificial pain shunt prevents the hits. See MegaMek 48fcb2f64, TWRulesPilot.java:56–58 and TWGameManager.java:24662–24694.
 
 #### Scenario: CASE limits explosion to single location
 
-- **WHEN** an ammo bin explodes in a side torso equipped with CASE
-- **THEN** explosion damage SHALL be applied only to that side torso location
-- **AND** excess damage SHALL NOT transfer to adjacent locations (center torso)
-- **AND** the pilot SHALL take no damage from the explosion
-- **AND** the side torso SHALL be destroyed if structure is exceeded
+- **WHEN** a bin explodes in a side torso with CASE
+- **THEN** damage SHALL apply only there, nothing SHALL transfer to CT, the pilot SHALL take two hits absent modifiers, and the torso SHALL be destroyed if its structure is exhausted
 
 #### Scenario: Standard CASE vents all excess beyond internal structure
 
-- **GIVEN** a side torso with CASE and 18 remaining internal structure
-- **WHEN** an ammo bin explodes for 40 damage in that location
-- **THEN** up to 18 damage SHALL be applied to that location's internal structure
-- **AND** the remaining 22 damage SHALL be vented to the environment, not capped at 10 and not transferred to the center torso
-- **AND** the side torso SHALL be destroyed because internal structure is exhausted
+- **GIVEN** a CASE side torso with 18 internal structure
+- **WHEN** a bin there explodes for 40
+- **THEN** 18 SHALL apply, 22 SHALL vent (not capped at 10, not transferred to CT), and the torso SHALL be destroyed
 
 #### Scenario: CASE does not prevent location destruction
 
-- **WHEN** CASE-protected location takes ammo explosion damage exceeding its structure
-- **THEN** the location SHALL be destroyed
-- **AND** the arm attached to that side torso SHALL be destroyed (cascade)
-- **AND** no further damage transfer SHALL occur
+- **WHEN** CASE-protected explosion damage exceeds the location's structure
+- **THEN** the location SHALL be destroyed, the attached arm SHALL cascade-destroy, and no further transfer SHALL occur
 
 ### Requirement: CASE II Protection
 
-CASE II SHALL provide superior protection, transferring only 1 point of damage to adjacent locations.
+For a BattleMech, CASE II SHALL apply one point to remaining local internal structure and prevent transfer. Apply the remainder to torso rear armor or, on the head or a limb, to at most half its original armor rounded up. Armor loss counts toward the 20-point piloting check. A 2d6 roll of 8+ suppresses critical slot damage. Resolve pilot hits as under CASE Protection. See MegaMek 48fcb2f64, TWRulesExplosions.java:75–135.
 
 #### Scenario: CASE II limits damage transfer
 
-- **WHEN** an ammo bin explodes in a location equipped with CASE II
-- **THEN** only 1 point of damage SHALL transfer to adjacent locations
-- **AND** the pilot SHALL take no damage from the explosion
+- **WHEN** a bin explodes in a CASE II location
+- **THEN** at most one internal point SHALL apply locally and none SHALL transfer
 
 ### Requirement: No CASE Explosion Damage
 
-When ammo explodes in a location without CASE, damage SHALL transfer normally and the pilot SHALL take 2 points of damage, the canonical unprotected ammo cook-off crew-wound value.
+Without CASE, explosion damage SHALL apply to internal structure at the location, transfer excess internally and use the pilot rule under CASE Protection.
 
 #### Scenario: Unprotected ammo explosion
 
-- **WHEN** an ammo bin explodes in a location without CASE
-- **THEN** explosion damage SHALL apply to internal structure at that location
-- **AND** excess damage SHALL transfer to adjacent locations per standard damage transfer rules
-- **AND** the pilot SHALL take 2 points of damage
+- **WHEN** a bin explodes in a location without CASE
+- **THEN** damage SHALL apply to internal structure, excess SHALL transfer normally, and an unmodified BattleMech pilot SHALL take 2 hits
 
 ### Requirement: Heat-Induced Ammo Explosion
 
-At heat level 19 or above, the system SHALL check for heat-induced ammo explosions during the heat phase.
+On the standard heat scale a BattleMech at final heat 19+ SHALL make one 2d6 check per heat phase. The base target is 4 at 19–22, 6 at 23–27 and 8 at 28+. Subtract the Hot Dog modifier from the target. Add 2 to the roll for an active tech officer and 1 for laser heat sinks. Meeting the target avoids an explosion.
+
+On failure select one eligible ammunition slot. Skip empty, destroyed, missing, hit, nonexplosive and coolant bins. Rank by damage per shot × rack size, then remaining explosion damage, retaining the first exact tie in location and slot order. Combine both eligible mounts in a shared slot. With no eligible slot there is no explosion.
+
+MegaMek 48fcb2f64, HeatResolver.java:804–842, TWGameManager.java:24711–24769 and TWRulesHeat.java:110–153 (Total Warfare p. 160).
 
 #### Scenario: Ammo explosion check at heat 19-22
 
-- **WHEN** a unit's heat level is 19-22 during the heat phase
-- **THEN** the system SHALL roll 2d6 per ammo bin
-- **AND** a roll of 4 or higher SHALL avoid explosion (target number 4)
-- **AND** a roll below 4 SHALL cause that ammo bin to explode
+- **WHEN** heat is 19-22 in the heat phase
+- **THEN** an unmodified total of 4 SHALL avoid explosion and 3 SHALL trigger selection
 
 #### Scenario: Ammo explosion check at heat 23-27
 
-- **WHEN** a unit's heat level is 23-27 during the heat phase
-- **THEN** the ammo explosion target number SHALL be 6
+- **WHEN** heat is 23-27
+- **THEN** TN SHALL be 6
 
 #### Scenario: Ammo explosion check at heat 28+
 
-- **WHEN** a unit's heat level is 28 or above during the heat phase
-- **THEN** the ammo explosion target number SHALL be 8
+- **WHEN** heat is 28+
+- **THEN** TN SHALL be 8
 
-#### Scenario: Auto-explosion at heat 30+
+#### Scenario: Automatic shutdown and ammunition at heat 30+
 
-- **WHEN** a unit's heat level is 30 or above
-- **THEN** all ammo bins SHALL automatically explode without a roll
+- **WHEN** heat is 30+
+- **THEN** shutdown SHALL be automatic and an unmodified roll of 8 SHALL still save the ammunition
 
-#### Scenario: Random bin selection for heat-induced explosion
+#### Scenario: Tied racks in a heat-induced explosion
 
-- **WHEN** a heat-induced ammo explosion check fails
-- **THEN** a random non-empty ammo bin SHALL be selected for the explosion
+- **WHEN** a check fails with two eligible single bins of equal rack damage
+- **THEN** the bin with greater remaining explosion damage SHALL explode
 
 ### Requirement: Gauss Rifle Explosion
 
-A Gauss rifle SHALL explode for 20 damage when it receives a critical hit, independent of ammo.
+A critical hit on a Gauss rifle SHALL deal 20 explosion damage to its location regardless of ammo and destroy the rifle.
 
 #### Scenario: Gauss rifle critical hit explosion
 
-- **WHEN** a Gauss rifle receives a critical hit
-- **THEN** 20 points of explosion damage SHALL be applied to the Gauss rifle's location
-- **AND** this explosion SHALL occur regardless of ammo state
-- **AND** the Gauss rifle SHALL be destroyed
+- **WHEN** a Gauss rifle is crit
+- **THEN** 20 damage SHALL apply to its location regardless of ammo and it SHALL be destroyed
 
 ### Requirement: Clan OmniMech Default CASE
 
-Clan OmniMech side torsos SHALL have CASE by default.
+When loading a Clan BattleMech or one already equipped with Clan CASE, the loader SHALL add Clan CASE at each location containing explosive equipment unless opted out or already protected by CASE or CASE II. Check both locations of split equipment. Omit zero-slot CASE from MTF only where Clan chassis and Clan internal structure guarantee regeneration. Preserve it explicitly with Inner Sphere structure.
+
+MegaMek `48fcb2f64`, `MekFileParser.java:706` and `Mek.java:3379–3422`, citing TechManual p. 210 and errata v8 p. 18.
 
 #### Scenario: Clan OmniMech CASE in side torsos
 
-- **WHEN** a Clan OmniMech unit has ammo in a side torso
-- **THEN** CASE protection SHALL apply to that side torso by default
-- **AND** ammo explosions SHALL be contained per standard CASE rules
+- **WHEN** a Clan OmniMech has explosive ammunition in a side torso with no other protection or opt-out
+- **THEN** standard CASE SHALL contain explosions there
 
 ### Requirement: Ammo Explosion Events
 
-Ammo explosions SHALL produce appropriate game events.
+Every ammo explosion SHALL emit `AmmoExplosion` with binId, location, totalDamage, isCASEProtected and pilotDamage.
 
 #### Scenario: AmmoExplosion event emitted
 
-- **WHEN** an ammo bin explodes
-- **THEN** an AmmoExplosion event SHALL be emitted
-- **AND** the event SHALL include binId, location, totalDamage, isCASEProtected, and pilotDamage
+- **WHEN** a bin explodes
+- **THEN** `AmmoExplosion` SHALL include binId, location, totalDamage, isCASEProtected, pilotDamage
 
 ### Requirement: Injectable Randomness for Ammo Explosions
 
-All ammo explosion resolution SHALL use injectable DiceRoller for deterministic testing.
+All ammo explosion resolution SHALL use the injectable DiceRoller.
 
 #### Scenario: Deterministic ammo explosion resolution
 
-- **WHEN** resolving heat-induced ammo explosion checks with a seeded DiceRoller
-- **THEN** identical inputs and seeds SHALL produce identical explosion outcomes
+- **WHEN** heat-induced checks run with a seeded DiceRoller
+- **THEN** identical inputs and seeds SHALL give identical outcomes
 
 ### Requirement: Ammo Explosion Triggered by Critical Hit on Loaded Bin
 
-When a critical hit lands on an ammo slot AND the bin contains at least one loaded round, the engine SHALL emit `AmmoExplosion { unitId, ammoBinId, location, damage, source: 'critical_hit' }`. The damage value MUST equal the sum of `roundsRemaining × damagePerRound` for the bin. The explosion damage MUST be applied to the bin's location BEFORE any cascade transfer.
+A crit on an ammo slot with ≥1 loaded round SHALL emit `AmmoExplosion { unitId, ammoBinId, location, damage, source: 'critical_hit' }` with damage = `roundsRemaining × damagePerRound`, applied to the bin's location BEFORE any cascade transfer.
 
 #### Scenario: AC/20 ammo crit with 5 rounds remaining
 
-- **GIVEN** an Atlas with an AC/20 ammo bin in RT containing 5 rounds (1 round = 20 damage)
-- **AND** a critical hit lands on the bin slot
-- **WHEN** the runner processes the crit
-- **THEN** `AmmoExplosion { ammoBinId: 'ac20-ammo', location: 'RT', damage: 100, source: 'critical_hit' }` MUST emit
-- **AND** the resulting `DamageApplied { location: 'RT', damage: 100 }` MUST follow
+- **GIVEN** an Atlas AC/20 bin in RT with 5 rounds (20/round)
+- **WHEN** the runner processes a crit on it
+- **THEN** `AmmoExplosion { ammoBinId: 'ac20-ammo', location: 'RT', damage: 100, source: 'critical_hit' }` MUST emit, followed by local internal damage and any permitted transfer
 
 #### Scenario: Empty ammo bin crit produces no explosion
 
-- **GIVEN** an Atlas with an AC/20 ammo bin in RT with `roundsRemaining: 0`
-- **AND** a critical hit lands on the empty bin slot
-- **WHEN** the runner processes the crit
-- **THEN** `ComponentDestroyed { component: 'ac20-ammo' }` MUST emit
-- **AND** NO `AmmoExplosion` event MUST emit
+- **GIVEN** that bin with `roundsRemaining: 0`
+- **WHEN** the crit is processed
+- **THEN** `ComponentDestroyed { component: 'ac20-ammo' }` MUST emit and no `AmmoExplosion`
 
 ### Requirement: Heat-Triggered Ammo Explosion
 
-When a unit's heat reaches 19+ on the post-attack heat phase, the engine SHALL roll an ammo-explosion check using the canonical BattleTech Total Warfare table (1d6 per loaded ammo bin in the unit). On any roll meeting or exceeding the threshold for that heat level, `AmmoExplosion { source: 'heat_overflow' }` MUST emit. The check MUST use the injected `D6Roller` per the determinism requirement in `simulation-system`.
+The post-attack heat phase SHALL use the injected `D6Roller` for Heat-Induced Ammo Explosion. Only an exploding slot produces the heat event.
 
 #### Scenario: Heat 19 with seeded roller producing trigger roll
 
-- **GIVEN** an Atlas at heat 19 with an AC/20 ammo bin containing 5 rounds
-- **AND** a `SeededD6Roller` that returns a roll meeting the heat-19 ammo-explosion threshold
+- **GIVEN** an Atlas at heat 19 with a 5-round AC/20 bin and a `SeededD6Roller` giving an unmodified total of 3
 - **WHEN** the heat phase resolves
-- **THEN** `AmmoExplosion { source: 'heat_overflow' }` MUST emit before any other heat-effect events
+- **THEN** `AmmoExplosion { source: 'heat_overflow' }` MUST emit before applying the explosion damage
 
 #### Scenario: Heat 19 with safe roll produces no explosion
 
-- **GIVEN** the same Atlas state but a roller returning below threshold
-- **WHEN** the heat phase resolves
-- **THEN** NO `AmmoExplosion` event MUST emit
+- **WHEN** the unmodified total is 4 at heat 19
+- **THEN** no `AmmoExplosion` MUST emit
 
 ### Requirement: CASE Confines Ammo Explosion Damage
 
-When an `AmmoExplosion` fires in a location that has standard CASE installed, the explosion damage MUST be confined to that location. NO `TransferDamage` event MUST follow. Standard CASE SHALL apply explosion damage up to the location's remaining internal structure and SHALL vent all excess with no fixed cap, so the source location is destroyed exactly when the explosion exhausts its remaining internal structure.
+With standard CASE, `AmmoExplosion` damage MUST stay in the location with no `TransferDamage`; it applies up to remaining internal structure and vents all excess with no cap, so the location is destroyed exactly when its structure is exhausted.
 
 #### Scenario: AC/20 ammo cookoff in RT with CASE
 
-- **GIVEN** an Atlas with AC/20 ammo bin in RT (5 rounds = 100 damage)
-- **AND** CASE installed in the same RT location
-- **WHEN** the bin takes a critical hit triggering an explosion
-- **THEN** `AmmoExplosion { location: 'RT', damage: 100, caseProtection: 'case' }` MUST emit
-- **AND** local runner damage MUST apply up to RT's remaining internal structure and vent the rest
-- **AND** NO `TransferDamage { from: 'RT', to: 'CT' }` MUST emit
-- **AND** the unit MUST survive (CT untouched), even though RT is destroyed
+- **GIVEN** an Atlas RT AC/20 bin (5 rounds = 100) with CASE in RT
+- **WHEN** the bin is crit
+- **THEN** `AmmoExplosion { location: 'RT', damage: 100, caseProtection: 'case' }` MUST emit, damage MUST apply up to RT's structure and vent the rest
+- **AND** no `TransferDamage { from: 'RT', to: 'CT' }` MUST emit, and the unit MUST survive with CT untouched though RT is destroyed
 
 ### Requirement: CASE-II Confines Ammo Damage Within Location Without Destroying
 
-When CASE-II is installed, `AmmoExplosion` damage MUST be capped to 1 point before local runner damage resolution. `LocationDestroyed` MUST NOT emit unless the capped damage, or other concurrent damage, destroyed the location.
+The engine SHALL apply CASE II Protection and emit `LocationDestroyed` only when structure is exhausted.
 
 #### Scenario: AC/20 ammo cookoff in RT with CASE-II
 
-- **GIVEN** a Clan-tech Mad Cat with LB-X/20 ammo bin in RT (3 rounds)
-- **AND** CASE-II installed in RT
-- **WHEN** the bin takes a critical hit triggering explosion
-- **THEN** `AmmoExplosion { source: 'critical_hit' }` MUST emit
-- **AND** `ComponentDestroyed { component: 'lbx20-ammo' }` MUST emit
-- **AND** local runner damage MUST be capped to 1 point before transfer is considered
-- **AND** `LocationDestroyed { location: 'RT' }` MUST NOT emit unless the location was already destroyed by other damage
+- **GIVEN** a Clan Mad Cat with a 3-round LB-X/20 bin and CASE-II in RT
+- **WHEN** the bin is crit
+- **THEN** `AmmoExplosion { source: 'critical_hit' }` and `ComponentDestroyed { component: 'lbx20-ammo' }` MUST emit
+- **AND** one point MUST hit remaining RT structure, the remainder can strip RT rear armor, and no damage SHALL transfer to CT
 
 ### Requirement: Ammo Explosion Without CASE Cascades Per Damage Transfer Chain
 
-When `AmmoExplosion` fires in a location WITHOUT CASE or CASE-II, the explosion damage MUST follow the canonical damage transfer chain — overflow propagates to the parent location (LT/RT → CT, LA → LT, RA → RT, LL → LT, RL → RT) per `combat-resolution`'s `LocationDestroyed` + `TransferDamage` rules. HD damage does NOT transfer.
+Without CASE or CASE-II, explosion damage MUST follow the combat-resolution transfer chain (LT/RT → CT, LA → LT, RA → RT, LL → LT, RL → RT) via `LocationDestroyed` + `TransferDamage`. HD damage does not transfer.
 
 #### Scenario: Side-torso ammo explosion without CASE destroys CT
 
-- **GIVEN** an Atlas with AC/20 ammo in RT (5 rounds = 100 damage)
-- **AND** RT has 22 armor + 20 structure remaining = 42 total
-- **AND** NO CASE in RT
+- **GIVEN** an Atlas RT AC/20 bin (100 damage), RT at 22 armor and 20 structure, CT at 30 structure, no CASE
 - **WHEN** the explosion fires
-- **THEN** events MUST emit in order: `AmmoExplosion { damage: 100 }`, `DamageApplied { location: 'RT', damage: 42 }`, `LocationDestroyed { location: 'RT' }`, `TransferDamage { from: 'RT', to: 'CT', damage: 58 }`, `DamageApplied { location: 'CT', damage: 58 }`
-- **AND** if CT armor + structure < 58, `LocationDestroyed { location: 'CT' }` and `UnitDestroyed { cause: 'ct_destroyed' }` MUST follow
+- **THEN** the 100-point `AmmoExplosion` MUST bypass armor, consume 20 RT structure, emit `LocationDestroyed` for RT and transfer 80 internally to CT
+- **AND** loss of the remaining 30 CT structure, `LocationDestroyed` for CT and `UnitDestroyed { cause: 'ct_destroyed' }` MUST follow

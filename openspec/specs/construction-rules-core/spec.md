@@ -17,14 +17,15 @@ The system SHALL implement 12-step construction sequence.
 
 ### Requirement: Weight Budget
 
-Total component weight MUST equal mech tonnage exactly.
+Total component weight SHALL stay within the BattleMech's declared tonnage.
 
 #### Scenario: Weight validation
 
-- **WHEN** validating construction
-- **THEN** sum of all weights MUST equal tonnage
-- **AND** overweight SHALL produce error
-- **AND** underweight SHALL produce warning
+- **WHEN** comparing total component weight with declared tonnage
+- **THEN** excess weight SHALL produce an error
+- **AND** unused tonnage SHALL produce a warning and SHALL NOT by itself invalidate the design
+
+The warning is MekStation feedback. The [reference settings](../../../config/reference-policy/expected-reference-policy.json) disable rejection for unused tonnage. See MegaMek `48fcb2f64`, `TestMek.java:1814–1821`, `TestEntity.java:1064,1078–1094` and `TestXMLOption.java:64,158–159`.
 
 ### Requirement: Minimum Requirements
 
@@ -104,7 +105,7 @@ The system SHALL provide bidirectional mapping between full location names and s
 - **GIVEN** a full location name (e.g., "Center Torso")
 - **WHEN** requesting shorthand via `getLocationShorthand()`
 - **THEN** return standard abbreviation ("CT")
-- **AND** support all 12 locations: HD, CT, LT, RT, LA, RA, LL, RL, FLL, FRL, RLL, RRL
+- **AND** support all 12 locations via `LOCATION_SHORTCUTS`: Head HD, Center Torso CT, Left/Right Torso LT/RT, Left/Right Arm LA/RA, Left/Right Leg LL/RL, and quad Front Left/Front Right/Rear Left/Rear Right Leg FLL/FRL/RLL/RRL
 
 #### Scenario: Location full name reverse lookup
 
@@ -130,7 +131,7 @@ The system SHALL define centralized layout constants for responsive design and z
 #### Scenario: Sidebar dimension constants
 
 - **WHEN** accessing `SIDEBAR` constants
-- **THEN** provide `COLLAPSED_WIDTH: 64` (pixels, Tailwind w-16)
+- **THEN** provide `as const` `COLLAPSED_WIDTH: 64` (pixels, Tailwind w-16)
 - **AND** provide `EXPANDED_WIDTH: 224` (pixels, Tailwind w-56)
 - **AND** provide Tailwind margin classes: `MARGIN_COLLAPSED: 'lg:ml-16'`, `MARGIN_EXPANDED: 'lg:ml-56'`
 - **AND** provide Tailwind width classes: `WIDTH_COLLAPSED: 'w-16'`, `WIDTH_EXPANDED: 'w-56'`
@@ -138,84 +139,9 @@ The system SHALL define centralized layout constants for responsive design and z
 #### Scenario: Z-index layer constants
 
 - **WHEN** accessing `Z_INDEX` constants
-- **THEN** provide layered values from BASE (0) to TOAST (80)
+- **THEN** provide nine `as const` layers in steps of 10 from BASE (0) to TOAST (80)
 - **AND** include: BASE, DROPDOWN, STICKY, SIDEBAR_DESKTOP, MOBILE_NAV, SIDEBAR_MOBILE, MODAL, TOOLTIP, TOAST
 - **AND** ensure higher values render above lower values
-
-## Data Model Requirements
-
-### LOCATION_SHORTCUTS Record
-
-**Source**: `src/utils/locationUtils.ts#LOCATION_SHORTCUTS`
-
-```typescript
-const LOCATION_SHORTCUTS: Record<string, string> = {
-  Head: 'HD',
-  'Center Torso': 'CT',
-  'Left Torso': 'LT',
-  'Right Torso': 'RT',
-  'Left Arm': 'LA',
-  'Right Arm': 'RA',
-  'Left Leg': 'LL',
-  'Right Leg': 'RL',
-  'Front Left Leg': 'FLL', // Quad mech
-  'Front Right Leg': 'FRL', // Quad mech
-  'Rear Left Leg': 'RLL', // Quad mech
-  'Rear Right Leg': 'RRL', // Quad mech
-};
-```
-
-**Requirements**:
-
-- SHALL include all 12 BattleMech locations (8 biped + 4 quad)
-- SHALL use consistent abbreviation format (uppercase, 2-3 letters)
-- SHALL support quad mech leg locations (FLL, FRL, RLL, RRL)
-
-### SIDEBAR Constants Object
-
-**Source**: `src/constants/layout.ts#SIDEBAR`
-
-```typescript
-export const SIDEBAR = {
-  COLLAPSED_WIDTH: 64, // pixels
-  EXPANDED_WIDTH: 224, // pixels
-  MARGIN_COLLAPSED: 'lg:ml-16',
-  MARGIN_EXPANDED: 'lg:ml-56',
-  WIDTH_COLLAPSED: 'w-16',
-  WIDTH_EXPANDED: 'w-56',
-} as const;
-```
-
-**Requirements**:
-
-- SHALL provide pixel values matching Tailwind width classes
-- SHALL provide Tailwind utility classes for responsive layout
-- SHALL use `as const` for type safety
-
-### Z_INDEX Constants Object
-
-**Source**: `src/constants/layout.ts#Z_INDEX`
-
-```typescript
-export const Z_INDEX = {
-  BASE: 0,
-  DROPDOWN: 10,
-  STICKY: 20,
-  SIDEBAR_DESKTOP: 30,
-  MOBILE_NAV: 40,
-  SIDEBAR_MOBILE: 50,
-  MODAL: 60,
-  TOOLTIP: 70,
-  TOAST: 80,
-} as const;
-```
-
-**Requirements**:
-
-- SHALL define 9 distinct z-index layers
-- SHALL use increments of 10 for extensibility
-- SHALL order from lowest (BASE) to highest (TOAST)
-- SHALL use `as const` for type safety
 
 ## Non-Goals
 

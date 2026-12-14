@@ -5,7 +5,7 @@ consistency, derived running, internal structure and armor limits. Existing
 weight-class labels, tonnage/MP caps and default-speed choices
 are retained below to keep modified requirements complete; their fidelity is
 not independently established by this slice. Native source projection is specified
-in the unit-services delta. Other component mass, equipment, production serialization and
+in the unit-services delta. Other component weight, equipment, production serialization and
 complete numerical/BV parity remain open. The Chassis Variants and Main Gun
 System requirements are modified only to replace the quad main-gun ban with the
 pinned slot limit.

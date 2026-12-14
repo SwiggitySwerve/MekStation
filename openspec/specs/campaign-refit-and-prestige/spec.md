@@ -2,254 +2,164 @@
 
 ## Purpose
 
-Defines Campaign Refit And Prestige requirements for Refit Order Model, Refit Classification, Refit Cost and Hours Estimation, and Refit Construction Validation Gate, preserving the source-of-truth scope introduced by archived change add-campaign-refit-and-prestige.
+Defines refit and prestige rules: refit orders, classification, estimates, construction gate, daily progress, admission and cancellation; per-unit prestige; the company morale state machine; and the applied-outcome time domain.
+
 ## Requirements
 ### Requirement: Refit Order Model
 
-The system SHALL define an `IRefitOrder` describing a target configuration for
-an owned campaign unit, carrying a refit class, cost and hour estimates,
-progress, and a status lifecycle.
+The system SHALL model `IRefitOrder` with `unitId`, `targetConfiguration`, `refitClass`, `estimatedCost`, `estimatedHours`, `hoursCompleted`, and `status`, starting `proposed`.
 
 #### Scenario: A refit order carries the required fields
 
-- **GIVEN** the player commits a refit of an owned campaign unit
-- **WHEN** an `IRefitOrder` is created
-- **THEN** it SHALL carry `unitId`, `targetConfiguration`, `refitClass`, `estimatedCost`, `estimatedHours`, `hoursCompleted`, and `status`
-- **AND** its initial status SHALL be `proposed`
+- **THEN** a committed refit creates an order with those fields in `proposed`
 
 ### Requirement: Refit Classification
 
-The system SHALL classify a refit by diffing the unit's current configuration
-against the target and returning the least-disruptive refit class that covers
-the change.
+`classifyRefit` SHALL diff current against target configuration and return the least-disruptive class covering the change.
 
 #### Scenario: An equipment swap classifies as equipment-swap
 
-- **GIVEN** a target configuration differing from the current only in mounted equipment
-- **WHEN** `classifyRefit` runs
-- **THEN** the refit class SHALL be `EquipmentSwap`
+- **THEN** an equipment-only difference is `EquipmentSwap`
 
 #### Scenario: A structural change classifies as chassis-conversion
 
-- **GIVEN** a target configuration that changes the engine or internal structure
-- **WHEN** `classifyRefit` runs
-- **THEN** the refit class SHALL be `ChassisConversion`
+- **THEN** an engine or internal-structure change is `ChassisConversion`
 
 ### Requirement: Refit Cost and Hours Estimation
 
-The system SHALL estimate a refit's C-bill cost and tech-hours from the
-configuration diff and a per-refit-class multiplier, fixing the estimate when
-the order is committed.
+The system SHALL estimate C-bill cost and tech-hours deterministically from the configuration diff and a per-class multiplier, fixing the estimate at commit.
 
 #### Scenario: A heavier refit class costs more
 
-- **GIVEN** an equipment-swap order and a chassis-conversion order on comparable units
-- **WHEN** both are estimated
-- **THEN** the chassis-conversion estimate SHALL exceed the equipment-swap estimate in both cost and hours
+- **THEN** chassis conversion exceeds equipment swap in both cost and hours on comparable units
 
 #### Scenario: Estimation is deterministic
 
-- **GIVEN** the same configuration diff
-- **WHEN** the refit is estimated twice
-- **THEN** both estimates SHALL be identical
+- **THEN** the same diff always gives the same estimate
 
 ### Requirement: Refit Construction Validation Gate
 
-The system SHALL block a refit order from advancing to `in-progress` unless its
-target configuration passes the existing construction-rules validation.
+A refit order SHALL advance to `in-progress` only if its target passes construction validation; otherwise it stays `proposed` and surfaces the errors.
 
 #### Scenario: A valid target advances the order
 
-- **GIVEN** a `proposed` refit order whose target configuration is a valid unit
-- **WHEN** the order is submitted to advance
-- **THEN** its status SHALL become `in-progress`
+- **THEN** a valid target moves the order to `in-progress`
 
 #### Scenario: An invalid target blocks the order
 
-- **GIVEN** a `proposed` refit order whose target configuration fails construction validation
-- **WHEN** the order is submitted to advance
-- **THEN** its status SHALL remain `proposed`
-- **AND** the construction validation errors SHALL be surfaced
+- **THEN** an invalid target stays `proposed` with its validation errors shown
 
 ### Requirement: Refit Day Processor
 
-The system SHALL provide a refit day processor that advances each in-progress
-refit by the day's available tech-hours and completes a refit when its hour
-budget is met.
+Each day the refit processor SHALL add the day's available tech-hours to each in-progress order; on reaching `estimatedHours` the order SHALL become `completed`, the unit's configuration SHALL become `targetConfiguration`, and a day event SHALL be emitted.
 
 #### Scenario: A refit advances each day
 
-- **GIVEN** an `in-progress` refit order with `hoursCompleted` below `estimatedHours`
-- **WHEN** the player advances the day
-- **THEN** `hoursCompleted` SHALL increase by the day's available tech-hours
+- **THEN** `hoursCompleted` grows by the day's tech-hours
 
 #### Scenario: A refit completes and swaps the configuration
 
-- **GIVEN** an `in-progress` refit order whose `hoursCompleted` reaches `estimatedHours`
-- **WHEN** the day processor runs
-- **THEN** the order status SHALL become `completed`
-- **AND** the unit's campaign configuration SHALL be replaced with the `targetConfiguration`
-- **AND** a day event SHALL be emitted
+- **THEN** at the budget the order completes, the configuration is replaced, and an event is emitted
 
 #### Scenario: No active refits is a no-op
 
-- **GIVEN** a campaign with no in-progress refit orders
-- **WHEN** the refit day processor runs
-- **THEN** the campaign SHALL be unchanged
+- **THEN** without in-progress orders the campaign is unchanged
 
 ### Requirement: Refit Launch from the Mech Bay
 
-The system SHALL provide a refit launch flow reachable from the mech bay that
-classifies and estimates the refit and commits a refit order.
+The Mech Bay SHALL offer a refit flow that shows the class and estimate for a chosen target and commits a `proposed` order, which advances to `in-progress` on passing validation.
 
 #### Scenario: Launching a refit shows class and estimate
 
-- **GIVEN** an owned campaign unit in the mech bay
-- **WHEN** the player opens the refit launch flow and selects a target configuration
-- **THEN** the classified refit class SHALL be shown
-- **AND** the estimated cost and hours SHALL be shown
+- **THEN** selecting a target shows its class, cost, and hours
 
 #### Scenario: Committing a refit creates an order
 
-- **GIVEN** a refit launch flow with a target configuration selected
-- **WHEN** the player commits the refit
-- **THEN** a `proposed` `IRefitOrder` SHALL be created
-- **AND** on construction-validation pass the order SHALL advance to `in-progress`
+- **THEN** committing creates a `proposed` order that advances on validation pass
 
 ### Requirement: Unit Prestige Score
 
-The system SHALL track a per-unit prestige score that rises with victories and
-notable performance and falls with heavy damage and crew loss, updated when a
-battle outcome is applied.
+The system SHALL keep a bounded per-unit prestige score, updated when an outcome is applied: raised by victories and notable performance, lowered by heavy damage and crew loss, never past its bounds.
 
 #### Scenario: A victory raises prestige
 
-- **GIVEN** a unit with a current prestige score
-- **WHEN** a battle outcome in which the unit's side won is applied
-- **THEN** the unit's prestige score SHALL increase
+- **THEN** a win raises the unit's prestige
 
 #### Scenario: Heavy damage lowers prestige
 
-- **GIVEN** a unit with a current prestige score
-- **WHEN** a battle outcome in which the unit took heavy damage is applied
-- **THEN** the unit's prestige score SHALL decrease
+- **THEN** heavy damage lowers it
 
 #### Scenario: Prestige stays within bounds
 
-- **GIVEN** a unit whose prestige is at its maximum or minimum
-- **WHEN** a prestige-raising or prestige-lowering signal is applied
-- **THEN** the score SHALL not exceed its bounds
+- **THEN** signals at the maximum or minimum do not exceed the bounds
 
 ### Requirement: Company Morale State Machine
 
-The system SHALL model company morale as an ordered state machine that applies
-at most one step transition per day, driven by an enumerated set of
-morale-affecting signals. Paying the company's daily costs SHALL be the
-baseline and SHALL NOT by itself raise morale; a missed payment SHALL lower it.
-Each applied battle outcome SHALL move morale once. The pay rule is an
-application design rule (Root ruling for K-M4), not a port of MekHQ.
+The system SHALL model company morale as an ordered state machine moving at most one step per day from enumerated signals. Victories raise morale one step; defeats, missed pay, or desertions lower it one step. Paying daily costs SHALL be the baseline and never raise morale or offset a defeat or desertion; a day with no daily-costs event gives no pay signal. Each applied outcome SHALL move morale exactly once, on its first evaluation, even across save/load. This pay rule is an application design rule (Root ruling K-M4), not a MekHQ port.
 
 #### Scenario: Morale moves at most one step per day
 
-- **GIVEN** a campaign at a given morale state
-- **WHEN** the morale processor evaluates a day with multiple negative signals
-- **THEN** the morale state SHALL move by at most one step
+- **THEN** several negative signals in a day move morale one step
 
 #### Scenario: Victories raise morale
 
-- **GIVEN** a campaign at a non-maximum morale state
-- **WHEN** the day's signals include a recent victory
-- **THEN** the morale state SHALL move up by one step
-- **AND** whether or not the day's costs were paid SHALL NOT change that result
+- **THEN** a recent victory below maximum moves up one step, whether or not costs were paid
 
 #### Scenario: Defeats and missed pay lower morale
 
-- **GIVEN** a campaign at a non-minimum morale state
-- **WHEN** the day's signals include recent defeats, missed pay, or desertions
-- **THEN** the morale state SHALL move down by one step
-- **AND** paid costs SHALL NOT offset a defeat or a desertion
+- **THEN** defeats, missed pay, or desertions above minimum move down one step, and paid costs do not offset them
 
 #### Scenario: Paid costs are the baseline
 
-- **GIVEN** a solvent campaign that pays its daily costs each day and has no battle outcome or desertion
-- **WHEN** the morale processor evaluates many consecutive days
-- **THEN** the morale state SHALL remain unchanged on every day
-- **AND** the company SHALL NOT drift toward the maximum state by paying its way
+- **THEN** a solvent company paying daily with no battles or desertions never changes morale
 
 #### Scenario: A day with no costs event is neutral
 
-- **GIVEN** a campaign whose day carries no daily-costs event
-- **WHEN** the morale processor runs
-- **THEN** that day SHALL contribute no pay signal in either direction
+- **THEN** no costs event gives no pay signal
 
 #### Scenario: No signal yields no transition
 
-- **GIVEN** a campaign with no morale-affecting signals on a given day
-- **WHEN** the morale processor runs
-- **THEN** the morale state SHALL be unchanged
+- **THEN** no signals leaves morale unchanged
 
 #### Scenario: Each applied outcome counts once
 
-- **GIVEN** a battle outcome that remains in the recently-applied window for many days
-- **WHEN** the morale processor evaluates each of those days, including after the campaign is saved and reloaded
-- **THEN** the outcome SHALL move morale only on the first evaluation after it was applied
+- **THEN** an outcome staying in the recently-applied window moves morale only on its first evaluation, including after reload
 
 #### Scenario: A morale change emits a day event
 
-- **GIVEN** a day on which the morale state transitions
-- **WHEN** the morale processor completes
-- **THEN** a day event describing the transition SHALL be emitted
-- **AND** the stated reason SHALL name only signals that moved morale (victories, defeats, missed pay, desertions) and SHALL NOT cite paid costs
+- **THEN** each transition emits an event whose reason names only the moving signals (victories, defeats, missed pay, desertions), never paid costs
 
 ### Requirement: Prestige and Morale UI Surface
 
-The system SHALL provide a read-only Prestige & Morale page showing the current
-company morale state, recent morale transitions, and per-unit prestige scores.
+The system SHALL provide a read-only Prestige & Morale page showing current morale, recent transitions, and per-unit prestige, with no editing controls.
 
 #### Scenario: The surface shows morale and prestige
 
-- **GIVEN** a campaign with a morale state, transition history, and units with prestige scores
-- **WHEN** the Prestige & Morale page renders
-- **THEN** the current morale state SHALL be shown
-- **AND** recent morale transitions SHALL be listed
-- **AND** each unit's prestige score SHALL be shown
+- **THEN** current morale, recent transitions, and each unit's prestige are shown
 
 #### Scenario: The surface exposes no mutation controls
 
-- **GIVEN** the Prestige & Morale page is rendered
-- **WHEN** the player inspects the page
-- **THEN** no control SHALL allow editing morale or prestige directly
+- **THEN** morale and prestige cannot be edited there
 
 ### Requirement: Applied Outcome Time Domain
 
-The system SHALL treat `ICombatOutcome.capturedAt` as a wall-clock instant that records when the outcome was derived, and SHALL NOT compare it with a campaign date. When a combat outcome is applied to a campaign, the system SHALL record the in-game application day (`appliedOn`, the campaign date at application) on the entry it keeps in `recentlyAppliedOutcomes`, on every application path. Retention of applied outcomes SHALL be counted in calendar days from `appliedOn`. The field SHALL be additive: a save without it SHALL load, and a reader that does not know it SHALL ignore it.
+`ICombatOutcome.capturedAt` SHALL be treated as a wall-clock derivation instant and never compared with a campaign date. Every application path SHALL stamp `appliedOn` (the campaign date at application) on the `recentlyAppliedOutcomes` entry, and retention SHALL count calendar days from `appliedOn`. The field is additive: saves without it load, and readers that do not know it ignore it.
 
 #### Scenario: A battle counts on an era campaign
 
-- **GIVEN** a campaign dated in an era far from the wall clock
-- **WHEN** a won battle derived with the production wall-clock `capturedAt` is applied and the morale processor runs
-- **THEN** company morale SHALL move up one step, and a lost battle SHALL move it down one step
-- **AND** the outcome SHALL remain in `recentlyAppliedOutcomes`
+- **THEN** in a campaign dated far from the wall clock, a won battle raises morale one step (a lost one lowers it) and stays in `recentlyAppliedOutcomes`
 
 #### Scenario: A battle counts on a new campaign's first day and on a lagging campaign
 
-- **GIVEN** a campaign created at the wall clock, or one whose date lags the wall clock
-- **WHEN** a battle fought after the campaign's current instant is applied
-- **THEN** it SHALL be counted once, however the campaign date compares with the wall clock
+- **THEN** a battle fought after the campaign's current instant counts once, whatever the date comparison
 
 #### Scenario: Applied outcomes are retained for 31 in-game days
 
-- **GIVEN** an outcome applied on day 0
-- **WHEN** the morale processor runs on day 31
-- **THEN** the outcome SHALL still be in `recentlyAppliedOutcomes`
-- **AND WHEN** it runs on day 32 the outcome SHALL be removed
-- **AND** the outcome SHALL be counted for morale once
+- **THEN** an outcome applied on day 0 is retained on day 31, removed on day 32, and counted for morale once
 
 #### Scenario: An old save loads
 
-- **GIVEN** a save whose applied outcomes have no `appliedOn`
-- **WHEN** it is loaded
-- **THEN** each such entry SHALL be stamped with the loaded campaign's date, none SHALL be dropped, and `capturedAt` SHALL NOT be read to date it
+- **THEN** entries lacking `appliedOn` are stamped with the loaded campaign date, none dropped, without reading `capturedAt`
 
 ### Requirement: Single Open Refit Admission
 

@@ -2,224 +2,162 @@
 
 ## Purpose
 
-Defines Financial Management requirements for Role-Based Salary Calculation, Loan Amortization, Tax Calculation, and Price Multipliers, preserving the source-of-truth scope introduced by archived change add-financial-system.
+Defines financial rules: role-based salaries, loan amortization, taxes, price multipliers, overhead, food and housing, transaction types and the financial summary.
 
 ## Requirements
 
 ### Requirement: Role-Based Salary Calculation
 
-The system SHALL calculate monthly salaries based on personnel role and experience level using base salary tables and XP multipliers.
+The system SHALL compute monthly salary as role base salary × experience multiplier × campaign `salaryMultiplier`. With `payForSecondaryRole`, the secondary role adds half its base. The campaign total SHALL sum all salaries with a breakdown by role category.
 
 #### Scenario: Calculate pilot salary at regular experience
 
-- **GIVEN** a pilot with regular experience level
-- **WHEN** monthly salary is calculated
-- **THEN** salary equals base pilot salary (1500 C-bills) × 1.0 XP multiplier = 1500 C-bills
+- **THEN** pilot base 1500 × 1.0 (regular) = 1500 C-bills
 
 #### Scenario: Calculate pilot salary at elite experience
 
-- **GIVEN** a pilot with elite experience level
-- **WHEN** monthly salary is calculated
-- **THEN** salary equals base pilot salary (1500 C-bills) × 1.5 XP multiplier = 2250 C-bills
+- **THEN** 1500 × 1.5 (elite) = 2250 C-bills
 
 #### Scenario: Apply salary multiplier option
 
-- **GIVEN** a pilot with regular experience and campaign salaryMultiplier 2.0
-- **WHEN** monthly salary is calculated
-- **THEN** salary equals 1500 × 1.0 × 2.0 = 3000 C-bills
+- **THEN** 1500 × 1.0 × `salaryMultiplier` 2.0 = 3000 C-bills
 
 #### Scenario: Calculate secondary role salary
 
-- **GIVEN** a pilot with secondary role tech and payForSecondaryRole enabled
-- **WHEN** monthly salary is calculated
-- **THEN** salary equals pilot base (1500) + tech base × 0.5 (1000 × 0.5 = 500) = 2000 C-bills
+- **THEN** pilot 1500 + tech 1000 × 0.5 = 2000 C-bills
 
 #### Scenario: Calculate total monthly salary for campaign
 
-- **GIVEN** a campaign with 10 personnel of various roles and experience levels
-- **WHEN** total monthly salary is calculated
-- **THEN** sum of all individual salaries is returned with breakdown by role category
+- **THEN** the sum of all salaries is returned with a per-role-category breakdown
 
 ### Requirement: Loan Amortization
 
-The system SHALL calculate monthly loan payments using standard fixed-rate amortization formula.
+The system SHALL compute monthly loan payments with the standard fixed-rate amortization formula. Each payment SHALL split into interest and principal, reduce remaining principal and decrement payments remaining. A missed payment SHALL incur a default penalty under the loan terms.
 
 #### Scenario: Calculate monthly payment for 100,000 C-bill loan
 
-- **GIVEN** a loan of 100,000 C-bills at 5% annual rate for 12 months
-- **WHEN** monthly payment is calculated
-- **THEN** payment equals approximately 8,560.75 C-bills per month
+- **THEN** 100,000 at 5% annual over 12 months ≈ 8,560.75 per month
 
 #### Scenario: Make loan payment
 
-- **GIVEN** an active loan with remaining principal 100,000 C-bills
-- **WHEN** a monthly payment is made
-- **THEN** payment is split into interest portion and principal portion, remaining principal is reduced, and payments remaining is decremented
+- **THEN** the payment splits into interest and principal, principal falls and payments remaining decrements
 
 #### Scenario: Detect loan paid off
 
-- **GIVEN** a loan with 1 payment remaining
-- **WHEN** final payment is made
-- **THEN** loan is marked as paid off with remaining principal 0
+- **THEN** after the last payment the loan is paid off with principal 0
 
 #### Scenario: Calculate loan default penalty
 
-- **GIVEN** a loan with missed payment
-- **WHEN** default penalty is calculated
-- **THEN** penalty fee is assessed based on loan terms
+- **THEN** a missed payment is assessed a penalty fee per the loan terms
 
 ### Requirement: Tax Calculation
 
-The system SHALL calculate taxes on campaign profits using a flat tax rate.
+The system SHALL tax positive profit at a flat rate. Losses SHALL pay 0, and no tax applies when `useTaxes` is false.
 
 #### Scenario: Calculate tax on positive profits
 
-- **GIVEN** a campaign with 10,000 C-bills profit and 10% tax rate
-- **WHEN** taxes are calculated
-- **THEN** tax amount is 1,000 C-bills
+- **THEN** 10,000 profit at 10% = 1,000
 
 #### Scenario: No tax on negative profits
 
-- **GIVEN** a campaign with -5,000 C-bills profit (loss)
-- **WHEN** taxes are calculated
-- **THEN** tax amount is 0 C-bills
+- **THEN** a −5,000 loss pays 0
 
 #### Scenario: No tax when disabled
 
-- **GIVEN** a campaign with useTaxes set to false
-- **WHEN** taxes are calculated
-- **THEN** tax amount is 0 C-bills
+- **THEN** `useTaxes` false pays 0
 
 ### Requirement: Price Multipliers
 
-The system SHALL apply price multipliers based on tech base and equipment condition.
+The system SHALL multiply unit price by a tech-base multiplier (Clan 2.0, Mixed 1.5) and a condition multiplier (used 0.5, damaged 0.33). The multipliers combine by product.
 
 #### Scenario: Clan equipment price multiplier
 
-- **GIVEN** a Clan unit with base price 1,000,000 C-bills and Clan multiplier 2.0
-- **WHEN** unit price is calculated
-- **THEN** price is 2,000,000 C-bills
+- **THEN** 1,000,000 × 2.0 = 2,000,000
 
 #### Scenario: Mixed tech price multiplier
 
-- **GIVEN** a Mixed tech unit with base price 1,000,000 C-bills and Mixed multiplier 1.5
-- **WHEN** unit price is calculated
-- **THEN** price is 1,500,000 C-bills
+- **THEN** 1,000,000 × 1.5 = 1,500,000
 
 #### Scenario: Used equipment condition multiplier
 
-- **GIVEN** a used unit with base price 1,000,000 C-bills and used multiplier 0.5
-- **WHEN** unit price is calculated
-- **THEN** price is 500,000 C-bills
+- **THEN** 1,000,000 × 0.5 = 500,000
 
 #### Scenario: Damaged equipment condition multiplier
 
-- **GIVEN** a damaged unit with base price 1,000,000 C-bills and damaged multiplier 0.33
-- **WHEN** unit price is calculated
-- **THEN** price is 330,000 C-bills
+- **THEN** 1,000,000 × 0.33 = 330,000
 
 #### Scenario: Combined tech and condition multipliers
 
-- **GIVEN** a used Clan unit with base price 1,000,000 C-bills
-- **WHEN** unit price is calculated
-- **THEN** price is 1,000,000 × 2.0 (Clan) × 0.5 (used) = 1,000,000 C-bills
+- **THEN** used Clan: 1,000,000 × 2.0 × 0.5 = 1,000,000
 
 ### Requirement: Monthly Overhead Costs
 
-The system SHALL calculate monthly overhead as a percentage of total salary costs.
+The system SHALL compute monthly overhead as total monthly salary × overhead percent.
 
 #### Scenario: Calculate 5% overhead
 
-- **GIVEN** a campaign with total monthly salary 50,000 C-bills and overhead percent 5
-- **WHEN** monthly overhead is calculated
-- **THEN** overhead is 2,500 C-bills
+- **THEN** 50,000 × 5% = 2,500
 
 #### Scenario: Overhead scales with salary
 
-- **GIVEN** a campaign with total monthly salary 100,000 C-bills and overhead percent 5
-- **WHEN** monthly overhead is calculated
-- **THEN** overhead is 5,000 C-bills
+- **THEN** 100,000 × 5% = 5,000
 
 ### Requirement: Food and Housing Costs
 
-The system SHALL calculate monthly food and housing costs per person based on rank tier.
+The system SHALL charge monthly food and housing per person by tier: officer 1,260 (780 housing + 480 food), enlisted 552 (312 + 240), prisoner 348 (228 + 120).
 
 #### Scenario: Officer food and housing
 
-- **GIVEN** a commander (officer tier)
-- **WHEN** monthly food and housing is calculated
-- **THEN** cost is 1,260 C-bills (780 housing + 480 food)
+- **THEN** a commander costs 1,260
 
 #### Scenario: Enlisted food and housing
 
-- **GIVEN** an enlisted pilot
-- **WHEN** monthly food and housing is calculated
-- **THEN** cost is 552 C-bills (312 housing + 240 food)
+- **THEN** an enlisted pilot costs 552
 
 #### Scenario: Prisoner food and housing
 
-- **GIVEN** a prisoner of war
-- **WHEN** monthly food and housing is calculated
-- **THEN** cost is 348 C-bills (228 housing + 120 food)
+- **THEN** a prisoner of war costs 348
 
 #### Scenario: Total food and housing for campaign
 
-- **GIVEN** a campaign with 5 officers, 20 enlisted, and 2 prisoners
-- **WHEN** total monthly food and housing is calculated
-- **THEN** cost is (5 × 1260) + (20 × 552) + (2 × 348) = 17,736 C-bills
+- **THEN** 5 officers, 20 enlisted and 2 prisoners cost 5×1260 + 20×552 + 2×348 = 17,736
 
 ### Requirement: Extended Transaction Types
 
-The system SHALL support 10 additional transaction types for financial operations.
+The system SHALL support 10 additional transaction types, including Salary, LoanPayment (split into interest and principal), LoanDisbursement (principal credited), Tax and Overhead (debited).
 
 #### Scenario: Record salary transaction
 
-- **GIVEN** monthly salaries are processed
-- **WHEN** transaction is recorded
-- **THEN** transaction type is Salary with total amount and date
+- **THEN** processed salaries record a Salary transaction with total and date
 
 #### Scenario: Record loan payment transaction
 
-- **GIVEN** a loan payment is made
-- **WHEN** transaction is recorded
-- **THEN** transaction type is LoanPayment with payment amount split into interest and principal
+- **THEN** a LoanPayment transaction records the interest and principal split
 
 #### Scenario: Record loan disbursement transaction
 
-- **GIVEN** a new loan is created
-- **WHEN** transaction is recorded
-- **THEN** transaction type is LoanDisbursement with principal amount credited
+- **THEN** a new loan records a LoanDisbursement crediting the principal
 
 #### Scenario: Record tax transaction
 
-- **GIVEN** taxes are calculated and paid
-- **WHEN** transaction is recorded
-- **THEN** transaction type is Tax with tax amount deducted
+- **THEN** paid taxes record a Tax debit
 
 #### Scenario: Record overhead transaction
 
-- **GIVEN** monthly overhead is processed
-- **WHEN** transaction is recorded
-- **THEN** transaction type is Overhead with overhead amount deducted
+- **THEN** processed overhead records an Overhead debit
 
 ### Requirement: Financial Summary
 
-The system SHALL generate comprehensive financial summaries with income, expenses, and net profit.
+The system SHALL produce a summary with income, per-category and total expenses, net profit (income − expenses) and current balance.
 
 #### Scenario: Calculate net profit
 
-- **GIVEN** a campaign with 100,000 C-bills income and 60,000 C-bills expenses
-- **WHEN** financial summary is generated
-- **THEN** net profit is 40,000 C-bills
+- **THEN** 100,000 income − 60,000 expenses = 40,000
 
 #### Scenario: Summary includes all expense categories
 
-- **GIVEN** a campaign with salary, maintenance, loan, and tax expenses
-- **WHEN** financial summary is generated
-- **THEN** summary includes totals for each expense category and overall total
+- **THEN** salary, maintenance, loan and tax totals appear with an overall total
 
 #### Scenario: Summary includes current balance
 
-- **GIVEN** a campaign with current balance 500,000 C-bills
-- **WHEN** financial summary is generated
-- **THEN** summary includes balance field with 500,000 C-bills
+- **THEN** the balance field shows the current balance

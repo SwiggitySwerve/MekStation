@@ -2,146 +2,110 @@
 
 ## Purpose
 
-Defines Random Events requirements for Random Event Framework, Probability Engine, Prisoner Events, and Life Events, preserving the source-of-truth scope introduced by archived change add-random-events.
+Defines random events: the event framework, probability engine, prisoner and life events, the Gray Monday historical event, the daily processor, effect application and option toggles.
 
 ## Requirements
 
 ### Requirement: Random Event Framework
 
-The system SHALL provide a typed random event framework with categories, severity levels, and effect types.
+The system SHALL type each random event with a category (PRISONER, LIFE, CONTRACT, HISTORICAL), a severity (MINOR, MAJOR, CRITICAL) and effects applied to campaign state (morale, finances, personnel status, etc.).
 
 #### Scenario: Event has category and severity
 
-- **GIVEN** a random event is generated
-- **WHEN** the event is created
-- **THEN** the event has a category (PRISONER, LIFE, CONTRACT, HISTORICAL) and severity (MINOR, MAJOR, CRITICAL)
+- **THEN** every generated event has one category and one severity from those sets
 
 #### Scenario: Event has effects
 
-- **GIVEN** a random event with effects
-- **WHEN** the event is processed
-- **THEN** effects are applied to campaign state (morale, finances, personnel status, etc.)
+- **THEN** processing an event applies its effects to campaign state
 
 ### Requirement: Probability Engine
 
-The system SHALL provide probability functions for event generation with injectable random function for testing.
+The system SHALL provide `rollForEvent(probability)` and `selectRandomEvent(list)` over an injectable random function, so seeded runs are deterministic.
 
 #### Scenario: Roll for event with probability
 
-- **GIVEN** a probability of 0.5 and a random function
-- **WHEN** rollForEvent is called
-- **THEN** the function returns true approximately 50% of the time
+- **THEN** probability 0.5 returns true about 50% of the time
 
 #### Scenario: Select random event from list
 
-- **GIVEN** a list of 10 events and a seeded random function
-- **WHEN** selectRandomEvent is called
-- **THEN** the function returns a deterministic event based on the seed
+- **THEN** a seeded random function selects a deterministic event
 
 ### Requirement: Prisoner Events
 
-The system SHALL generate ~30 prisoner events (minor and major) based on prisoner capacity and overflow.
+The system SHALL generate about 30 prisoner events (minor and major). Prisoner capacity is 5 per conventional infantry unit plus 20 per battle armor unit. Overflow above capacity raises event probability by the overflow percentage. A major breakout lets 20% of prisoners escape.
 
 #### Scenario: Calculate prisoner capacity
 
-- **GIVEN** a campaign with 2 conventional infantry units and 1 battle armor unit
-- **WHEN** calculatePrisonerCapacity is called
-- **THEN** capacity is 30 (2×5 + 1×20)
+- **THEN** 2 infantry + 1 battle armor = 2×5 + 1×20 = 30
 
 #### Scenario: Prisoner overflow increases event probability
 
-- **GIVEN** a campaign with 40 prisoners and capacity 30 (33% overflow)
-- **WHEN** prisoner events are processed on Monday
-- **THEN** event probability is increased by overflow percentage
+- **THEN** 40 prisoners at capacity 30 (33% overflow) raises Monday event probability by the overflow percentage
 
 #### Scenario: Major prisoner event has escape effect
 
-- **GIVEN** a major prisoner event (breakout)
-- **WHEN** the event is processed
-- **THEN** 20% of prisoners escape
+- **THEN** a breakout lets 20% of prisoners escape
 
 ### Requirement: Life Events
 
-The system SHALL generate life events including 4 calendar celebrations and coming-of-age at age 16.
+The system SHALL generate life events, including 4 calendar celebrations (such as New Year's Day on 01-01) and coming-of-age on a person's 16th birthday, which awards 5 XP.
 
 #### Scenario: New Year's Day celebration
 
-- **GIVEN** a campaign with currentDate 3025-01-01
-- **WHEN** life events are processed
-- **THEN** a New Year's Day celebration event is generated
+- **THEN** on 3025-01-01 a New Year's Day event is generated
 
 #### Scenario: Coming-of-age at 16
 
-- **GIVEN** a person with birthDate 3009-06-15 and currentDate 3025-06-15
-- **WHEN** life events are processed
-- **THEN** a coming-of-age event is generated with 5 XP award
+- **THEN** born 3009-06-15, on 3025-06-15 a coming-of-age event awards 5 XP
 
 ### Requirement: Gray Monday Historical Event
 
-The system SHALL optionally simulate the Gray Monday financial collapse (3132.08.03-12) with 99% balance loss.
+The system SHALL, when `simulateGrayMonday` is enabled, simulate the Gray Monday collapse (3132-08-03 to 3132-08-12). On day 7 (3132-08-09) the bankruptcy debits 99% of the balance.
 
 #### Scenario: Bankruptcy on Gray Monday day 7
 
-- **GIVEN** a campaign with currentDate 3132-08-09 and simulateGrayMonday enabled
-- **WHEN** Gray Monday is processed
-- **THEN** 99% of campaign balance is debited
+- **THEN** on 3132-08-09 with the option on, 99% of the balance is debited
 
 #### Scenario: No Gray Monday when disabled
 
-- **GIVEN** a campaign with currentDate 3132-08-09 and simulateGrayMonday disabled
-- **WHEN** Gray Monday is processed
-- **THEN** no event is generated
+- **THEN** with the option off, no event is generated
 
 ### Requirement: Random Events Day Processor
 
-The system SHALL process random events daily with frequency-based routing (daily, weekly, monthly).
+The system SHALL route random events by frequency: life events daily, prisoner events on Mondays and contract events on the 1st of the month for every active contract, each gated by its option.
 
 #### Scenario: Life events fire daily
 
-- **GIVEN** a campaign with useLifeEvents enabled
-- **WHEN** the random events processor runs
-- **THEN** life events are checked every day
+- **THEN** with `useLifeEvents`, life events are checked every day
 
 #### Scenario: Prisoner events fire on Mondays
 
-- **GIVEN** a campaign with usePrisonerEvents enabled and currentDate is Monday
-- **WHEN** the random events processor runs
-- **THEN** prisoner events are processed
+- **THEN** with `usePrisonerEvents`, prisoner events run on Mondays
 
 #### Scenario: Contract events fire on 1st of month
 
-- **GIVEN** a campaign with useContractEvents enabled and currentDate is 1st of month
-- **WHEN** the random events processor runs
-- **THEN** contract events are processed for all active contracts
+- **THEN** with `useContractEvents`, contract events run on the 1st for all active contracts
 
 ### Requirement: Event Effects Application
 
-The system SHALL apply event effects to campaign state including morale, finances, personnel status, and XP awards.
+The system SHALL apply event effects to morale, finances, personnel status and XP.
 
 #### Scenario: Financial effect updates balance
 
-- **GIVEN** a campaign with balance 100,000 and a financial effect of -10,000
-- **WHEN** the effect is applied
-- **THEN** campaign balance is 90,000
+- **THEN** balance 100,000 with a −10,000 effect becomes 90,000
 
 #### Scenario: Prisoner escape effect reduces prisoner count
 
-- **GIVEN** a campaign with 50 prisoners and an escape effect of 20%
-- **WHEN** the effect is applied
-- **THEN** prisoner count is reduced by 10
+- **THEN** 50 prisoners with a 20% escape lose 10
 
 ### Requirement: Campaign Options Integration
 
-The system SHALL provide 5 campaign options for event category toggles and Gray Monday simulation.
+The system SHALL provide 5 options: the `useRandomEvents` master toggle, category toggles (e.g. `usePrisonerEvents`, `useLifeEvents`, `useContractEvents`) and `simulateGrayMonday`.
 
 #### Scenario: useRandomEvents master toggle
 
-- **GIVEN** a campaign with useRandomEvents disabled
-- **WHEN** the random events processor runs
-- **THEN** no events are generated
+- **THEN** with `useRandomEvents` off, no events are generated
 
 #### Scenario: Category-specific toggles
 
-- **GIVEN** a campaign with usePrisonerEvents disabled but useLifeEvents enabled
-- **WHEN** the random events processor runs
-- **THEN** only life events are generated
+- **THEN** with prisoner events off and life events on, only life events are generated

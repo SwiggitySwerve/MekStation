@@ -71,7 +71,7 @@ SHALL preserve the domain facts of every supported source family through import,
 - **GIVEN** an MTF source declaring an XL gyro
 - **WHEN** it is parsed, saved through the unit API and reloaded
 - **THEN** the shared MTF component vocabulary SHALL preserve the declared XL identity in the existing serialized gyro field
-- **AND** the editor SHALL calculate with that identity when recovering source equipment mass
+- **AND** the editor SHALL calculate with that identity when recovering source equipment weight
 
 #### Scenario: Preserve declared MTF components through import
 

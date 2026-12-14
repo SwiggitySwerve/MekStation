@@ -2,433 +2,394 @@
 
 ## Purpose
 
-Defines Quirk Combat Integration requirements for Targeting Quirk - Improved Targeting, Targeting Quirk - Poor Targeting, Piloting Quirk - Easy to Pilot, and Piloting Quirk - Stable, preserving the source-of-truth scope introduced by archived change full-combat-parity.
+Defines unit and weapon design quirk effects on to-hit, PSRs, physical attacks, initiative, heat and campaign maintenance, plus the quirk ID constants, catalog, parsing and helper functions (`src/utils/gameplay/quirkModifiers/`).
 
 ## Requirements
 
 ### Requirement: Targeting Quirk — Improved Targeting
 
-Improved Targeting quirks SHALL grant -1 to-hit at the specified range bracket.
+Improved Targeting (Short/Medium/Long) SHALL give -1 to-hit in its range bracket.
 
 #### Scenario: Improved Targeting Short
 
-- **WHEN** a unit with Improved Targeting (Short) attacks at short range
-- **THEN** the attack SHALL receive a -1 to-hit modifier
+- **THEN** Improved Targeting (Short) SHALL give -1 at short range
 
 #### Scenario: Improved Targeting Medium
 
-- **WHEN** a unit with Improved Targeting (Medium) attacks at medium range
-- **THEN** the attack SHALL receive a -1 to-hit modifier
+- **THEN** Improved Targeting (Medium) SHALL give -1 at medium range
 
 #### Scenario: Improved Targeting Long
 
-- **WHEN** a unit with Improved Targeting (Long) attacks at long range
-- **THEN** the attack SHALL receive a -1 to-hit modifier
+- **THEN** Improved Targeting (Long) SHALL give -1 at long range
 
 ### Requirement: Targeting Quirk — Poor Targeting
 
-Poor Targeting quirks SHALL impose +1 to-hit at the specified range bracket.
+Poor Targeting (Short/Medium/Long) SHALL give +1 to-hit in its range bracket.
 
 #### Scenario: Poor Targeting Short
 
-- **WHEN** a unit with Poor Targeting (Short) attacks at short range
-- **THEN** the attack SHALL receive a +1 to-hit modifier
+- **THEN** Poor Targeting (Short) SHALL give +1 at short range
 
 #### Scenario: Poor Targeting Medium
 
-- **WHEN** a unit with Poor Targeting (Medium) attacks at medium range
-- **THEN** the attack SHALL receive a +1 to-hit modifier
+- **THEN** Poor Targeting (Medium) SHALL give +1 at medium range
 
 #### Scenario: Poor Targeting Long
 
-- **WHEN** a unit with Poor Targeting (Long) attacks at long range
-- **THEN** the attack SHALL receive a +1 to-hit modifier
+- **THEN** Poor Targeting (Long) SHALL give +1 at long range
 
 ### Requirement: Piloting Quirk — Easy to Pilot
 
-The Easy to Pilot quirk SHALL grant -1 to PSRs triggered by terrain.
+Easy to Pilot SHALL give -1 to terrain-triggered PSRs.
 
 #### Scenario: Easy to Pilot terrain PSR
 
-- **WHEN** a unit with Easy to Pilot makes a PSR triggered by terrain entry
-- **THEN** the PSR target number SHALL be reduced by 1
+- **WHEN** the unit makes a terrain-entry PSR
+- **THEN** its TN SHALL drop by 1
 
 ### Requirement: Piloting Quirk — Stable
 
-The Stable quirk SHALL grant -1 to all PSRs.
+Stable SHALL give -1 to all PSRs.
 
 #### Scenario: Stable unit PSR bonus
 
-- **WHEN** a unit with the Stable quirk makes any PSR
-- **THEN** the PSR target number SHALL be reduced by 1
+- **THEN** any PSR TN SHALL drop by 1
 
 ### Requirement: Piloting Quirk — Hard to Pilot
 
-The Hard to Pilot quirk SHALL impose +1 to all PSRs.
+Hard to Pilot SHALL give +1 to all PSRs.
 
 #### Scenario: Hard to Pilot PSR penalty
 
-- **WHEN** a unit with Hard to Pilot makes any PSR
-- **THEN** the PSR target number SHALL be increased by 1
+- **THEN** any PSR TN SHALL rise by 1
 
 ### Requirement: Piloting Quirk — Unbalanced
 
-The Unbalanced quirk SHALL impose +1 to PSRs triggered by terrain.
+Unbalanced SHALL give +1 to terrain-triggered PSRs.
 
 #### Scenario: Unbalanced terrain PSR penalty
 
-- **WHEN** a unit with Unbalanced makes a PSR triggered by terrain entry
-- **THEN** the PSR target number SHALL be increased by 1
+- **WHEN** the unit makes a terrain-entry PSR
+- **THEN** its TN SHALL rise by 1
 
 ### Requirement: Piloting Quirk — Cramped Cockpit
 
-The Cramped Cockpit quirk SHALL impose +1 to all piloting rolls.
+Cramped Cockpit SHALL give +1 to all piloting rolls.
 
 #### Scenario: Cramped Cockpit piloting penalty
 
-- **WHEN** a pilot in a unit with Cramped Cockpit makes any piloting roll
-- **THEN** the piloting roll target number SHALL be increased by 1
+- **THEN** any piloting roll TN SHALL rise by 1
 
 ### Requirement: Physical Quirk — Battle Fist
 
-The Battle Fist quirk SHALL add +1 damage to punch attacks with the equipped arm.
+Battle Fist SHALL add +1 damage to punches with the equipped arm.
 
 #### Scenario: Battle Fist punch damage bonus
 
-- **WHEN** a unit with Battle Fist punches with the equipped arm
-- **THEN** punch damage SHALL be increased by 1
+- **WHEN** the unit punches with the equipped arm
+- **THEN** punch damage SHALL rise by 1
 
 ### Requirement: Physical Quirk — No Arms
 
-The No Arms quirk SHALL prevent the unit from performing punch attacks.
+No Arms SHALL forbid punches.
 
 #### Scenario: No Arms prevents punching
 
-- **WHEN** a unit with the No Arms quirk attempts a physical attack
-- **THEN** punch attacks SHALL NOT be permitted
+- **THEN** a No Arms unit SHALL NOT punch
 
 ### Requirement: Physical Quirk — Low Arms
 
-The Low Arms quirk SHALL remain registry-only out-of-scope audit evidence until a source-backed combat resolver is identified.
+Low Arms SHALL remain registry-only out-of-scope audit evidence until a source-backed combat resolver exists, adding no local elevation restriction.
 
 #### Scenario: Low Arms registry-only combat boundary
 
-- **WHEN** a unit with Low Arms attempts a physical attack
-- **THEN** Low Arms SHALL NOT add a local elevation restriction
-- **AND** the combat validation catalog SHALL mark Low Arms as registry-only out-of-scope audit evidence
+- **WHEN** a Low Arms unit makes a physical attack
+- **THEN** no elevation restriction SHALL be added, and the catalog SHALL mark Low Arms registry-only out-of-scope
 
 ### Requirement: Initiative Quirk — Command Mech
 
-The Command Mech quirk SHALL grant +1 to initiative rolls.
+Command Mech SHALL give the force +1 initiative.
 
 #### Scenario: Command Mech initiative bonus
 
-- **WHEN** a force includes a unit with the Command Mech quirk
-- **THEN** the initiative roll SHALL receive a +1 modifier
+- **THEN** a force with a Command Mech SHALL get +1 initiative
 
 ### Requirement: Initiative Quirk — Battle Computer
 
-The Battle Computer quirk SHALL grant +2 to initiative rolls, not cumulative with Command Mech.
+Battle Computer SHALL give the force +2 initiative, not stacking with Command Mech.
 
 #### Scenario: Battle Computer initiative bonus
 
-- **WHEN** a force includes a unit with the Battle Computer quirk
-- **THEN** the initiative roll SHALL receive a +2 modifier
+- **THEN** a force with a Battle Computer SHALL get +2 initiative
 
 #### Scenario: Battle Computer does not stack with Command Mech
 
-- **WHEN** a force includes a unit with Battle Computer and another with Command Mech
-- **THEN** only the +2 from Battle Computer SHALL apply (not +3)
+- **WHEN** a force has both
+- **THEN** only +2 SHALL apply, not +3
 
 ### Requirement: Defensive Quirk — Distracting
 
-The Distracting quirk SHALL impose +1 to-hit for all enemy attacks against the unit.
+Attacks against a Distracting unit SHALL get +1 to-hit.
 
 #### Scenario: Distracting modifier
 
-- **WHEN** an enemy attacks a unit with the Distracting quirk
-- **THEN** the attack SHALL receive a +1 to-hit modifier
+- **THEN** enemy attacks on the unit SHALL get +1
 
 ### Requirement: Defensive Quirk — Low Profile
 
-The Low Profile quirk SHALL provide a partial cover effect for the unit.
+A successful ranged attack on a Low Profile unit SHALL glance when the roll equals the target number or exceeds it by one. The quirk itself does not supply terrain cover. Apply the glancing adjustment before transferring a hit to [damageable cover](../../../src/utils/gameplay/damageableCover.RULES.md).
 
-#### Scenario: Low Profile partial cover
+MekStation also retains its local +1 to-hit modifier when the target lacks actual partial cover. This separate modifier does not redirect leg hits.
 
-- **WHEN** an enemy attacks a unit with the Low Profile quirk
-- **THEN** the unit SHALL be treated as if it has partial cover for hit location purposes
+#### Scenario: Glancing direct hit
+
+- **WHEN** a five-point laser glances
+- **THEN** the resolver SHALL halve damage, rounding down to two, even when a building or grounded DropShip absorbs the hit
+
+#### Scenario: Glancing missile hit
+
+- **WHEN** a missile salvo glances
+- **THEN** the cluster roll SHALL take −4 when applicable
+- **AND** the resolver SHALL NOT halve the damage again after determining the missile count, including Streak and anti-missile system results
+- **AND** an applicable BattleMech critical check SHALL retain the glancing −2
+
+See MegaMek `48fcb2f64a1b`, `WeaponHandler.java:920,1038,1403,1627–1645,1716,1758–1764,2345–2347,2445–2449`, `MissileWeaponHandler.java:308–319` and `StreakHandler.java:80–89`. The [local aerospace critical table](../../../src/utils/gameplay/aerospace/groundedDropshipHit.RULES.md#local-limits) has no corresponding glancing modifier.
 
 ### Requirement: Combat Quirk — Sensor Ghosts
 
-The Sensor Ghosts quirk SHALL impose +1 to the unit's own attacks.
+Sensor Ghosts SHALL give the unit's own attacks +1 to-hit.
 
 #### Scenario: Sensor Ghosts attack penalty
 
-- **WHEN** a unit with Sensor Ghosts makes an attack
-- **THEN** the attack SHALL receive a +1 to-hit modifier (penalty to own accuracy)
+- **THEN** the unit's attacks SHALL get +1
 
 ### Requirement: Combat Quirk — Multi-Trac
 
-The Multi-Trac quirk SHALL eliminate the secondary target penalty for front-arc targets.
+Multi-Trac SHALL remove the secondary-target penalty in the front arc only. Outside the front arc the normal +2 applies.
 
 #### Scenario: Multi-Trac eliminates front-arc secondary penalty
 
-- **WHEN** a unit with Multi-Trac fires at a secondary target in the front arc
-- **THEN** no secondary target penalty SHALL apply
+- **THEN** a front-arc secondary target SHALL have no penalty
 
 #### Scenario: Multi-Trac does not affect non-front-arc secondary targets
 
-- **WHEN** a unit with Multi-Trac fires at a secondary target outside the front arc
-- **THEN** the normal +2 secondary target penalty SHALL apply
+- **THEN** a secondary target outside the front arc SHALL have +2
 
 ### Requirement: Campaign Quirk — Rugged
 
-The Rugged quirk SHALL extend campaign maintenance cycle duration.
+Rugged 1 SHALL double the campaign maintenance cycle duration, and Rugged 2 SHALL triple it.
 
 #### Scenario: Rugged 1 maintenance cycle
 
-- **WHEN** a unit has Rugged 1
-- **THEN** its campaign maintenance cycle duration SHALL be doubled
+- **THEN** Rugged 1 SHALL double the cycle
 
 #### Scenario: Rugged 2 maintenance cycle
 
-- **WHEN** a unit has Rugged 2
-- **THEN** its campaign maintenance cycle duration SHALL be tripled
+- **THEN** Rugged 2 SHALL triple the cycle
 
 ### Requirement: Anti-Mek Quirk — Protected Actuators
 
-The Protected Actuators quirk SHALL impose +1 on enemy anti-Mek Leg and Swarm attack target numbers.
+Protected Actuators SHALL add +1 to infantry and battle armor anti-Mek Leg and Swarm attack TNs against the unit.
 
 #### Scenario: Protected Actuators anti-Mek defense
 
-- **WHEN** infantry or battle armor makes an anti-Mek Leg or Swarm attack against a unit with Protected Actuators
-- **THEN** the attack target number SHALL receive a +1 modifier
+- **THEN** an anti-Mek Leg or Swarm attack on the unit SHALL get +1
 
 ### Requirement: Anti-Mek Quirk — Exposed Actuators
 
-The Exposed Actuators quirk SHALL impose -1 on enemy anti-Mek Leg and Swarm attack target numbers.
+Exposed Actuators SHALL give -1 to infantry and battle armor anti-Mek Leg and Swarm attack TNs against the unit.
 
 #### Scenario: Exposed Actuators anti-Mek vulnerability
 
-- **WHEN** infantry or battle armor makes an anti-Mek Leg or Swarm attack against a unit with Exposed Actuators
-- **THEN** the attack target number SHALL receive a -1 modifier
+- **THEN** an anti-Mek Leg or Swarm attack on the unit SHALL get -1
 
 ### Requirement: Weapon Quirk — Accurate
 
-The Accurate weapon quirk SHALL grant -1 to-hit for the specific weapon.
+An Accurate weapon SHALL get -1 to-hit.
 
 #### Scenario: Accurate weapon bonus
 
-- **WHEN** a weapon with the Accurate quirk is fired
-- **THEN** the attack SHALL receive a -1 to-hit modifier for that weapon
+- **THEN** that weapon's attacks SHALL get -1
 
 ### Requirement: Weapon Quirk — Inaccurate
 
-The Inaccurate weapon quirk SHALL impose +1 to-hit for the specific weapon.
+An Inaccurate weapon SHALL get +1 to-hit.
 
 #### Scenario: Inaccurate weapon penalty
 
-- **WHEN** a weapon with the Inaccurate quirk is fired
-- **THEN** the attack SHALL receive a +1 to-hit modifier for that weapon
+- **THEN** that weapon's attacks SHALL get +1
 
 ### Requirement: Weapon Quirk — Stable Weapon
 
-The Stable Weapon quirk SHALL grant -1 to the running movement to-hit penalty for the specific weapon.
+A Stable Weapon SHALL reduce the running to-hit penalty by 1 for that weapon.
 
 #### Scenario: Stable Weapon reduces running penalty
 
-- **WHEN** a weapon with the Stable Weapon quirk is fired after running
-- **THEN** the running movement to-hit modifier SHALL be reduced by 1 for that weapon
+- **WHEN** it fires after running
+- **THEN** the running modifier SHALL be 1 lower for that weapon
 
 ### Requirement: Weapon Quirk — Improved/Poor/No Cooling
 
-Weapon cooling quirks SHALL modify the heat generated by the specific weapon.
+Weapon heat SHALL be -1 with Improved Cooling, +1 with Poor Cooling, and doubled with No Cooling.
 
 #### Scenario: Improved Cooling weapon
 
-- **WHEN** a weapon with the Improved Cooling quirk is fired
-- **THEN** the weapon SHALL generate 1 less heat than normal
+- **THEN** the weapon SHALL generate 1 less heat
 
 #### Scenario: Poor Cooling weapon
 
-- **WHEN** a weapon with the Poor Cooling quirk is fired
-- **THEN** the weapon SHALL generate 1 more heat than normal
+- **THEN** the weapon SHALL generate 1 more heat
 
 #### Scenario: No Cooling weapon
 
-- **WHEN** a weapon with the No Cooling quirk is fired
-- **THEN** the weapon SHALL generate double its normal heat
+- **THEN** the weapon SHALL generate double heat
 
 ### Requirement: Weapon Quirk Parsing from MTF/BLK
 
-The system SHALL parse weapon quirks from MTF and BLK unit files during unit loading.
+Unit loading SHALL parse weapon quirks into a record mapping weapon name to its quirk array. MTF lines use `weapon_quirk:quirk_name:weapon_name:location`, and BLK entries use `quirk_name:weapon_name`.
 
 #### Scenario: Weapon quirks parsed from MTF format
 
-- **WHEN** a unit is loaded from MTF format
-- **THEN** weapon quirk lines with format `weapon_quirk:quirk_name:weapon_name:location` SHALL be parsed
-- **AND** the quirks SHALL be stored in a record mapping weapon name to quirk array
+- **THEN** MTF `weapon_quirk:quirk_name:weapon_name:location` lines SHALL populate the weapon-name → quirks record
 
 #### Scenario: Weapon quirks parsed from BLK format
 
-- **WHEN** a unit is loaded from BLK format
-- **THEN** weapon quirk entries with format `quirk_name:weapon_name` SHALL be parsed
-- **AND** the quirks SHALL be stored in a record mapping weapon name to quirk array
+- **THEN** BLK `quirk_name:weapon_name` entries SHALL populate the weapon-name → quirks record
 
 ### Requirement: Quirk Fields in State Interfaces
 
-The system SHALL add `unitQuirks` and `weaponQuirks` fields to state interfaces.
+`IAttackerState` SHALL carry optional `unitQuirks` (a readonly array of quirk IDs) and `weaponQuirks` (weapon ID → quirk array). `ITargetState` SHALL carry optional `unitQuirks`.
 
 #### Scenario: unitQuirks field on IAttackerState
 
-- **WHEN** constructing an attacker state for to-hit calculation
-- **THEN** the `unitQuirks` field SHALL contain a readonly array of quirk identifiers
-- **AND** the field SHALL be optional for backward compatibility
+- **THEN** the attacker's optional `unitQuirks` SHALL list its quirk IDs
 
 #### Scenario: weaponQuirks field on IAttackerState
 
-- **WHEN** constructing an attacker state for to-hit calculation
-- **THEN** the `weaponQuirks` field SHALL contain a record mapping weapon IDs to their quirk arrays
-- **AND** the field SHALL be optional for backward compatibility
+- **THEN** the attacker's optional `weaponQuirks` SHALL map weapon IDs to quirk arrays
 
 #### Scenario: unitQuirks field on ITargetState
 
-- **WHEN** constructing a target state for to-hit calculation
-- **THEN** the `unitQuirks` field SHALL contain a readonly array of quirk identifiers for the target unit
-- **AND** the field SHALL be optional for backward compatibility
+- **THEN** the target's optional `unitQuirks` SHALL list the target unit's quirk IDs
 
 ### Requirement: Quirk ID Constants
 
-The system SHALL define constants for all quirk identifiers matching MTF/BLK format.
+Quirk ID constants SHALL use the MTF/BLK string values.
 
 #### Scenario: Unit quirk ID constants
 
-- **WHEN** accessing `UNIT_QUIRK_IDS`
-- **THEN** it SHALL contain constants for all 20 unit quirks with string values matching MTF/BLK format:
-  - `improved_targeting_short`, `improved_targeting_medium`, `improved_targeting_long`
-  - `poor_targeting_short`, `poor_targeting_medium`, `poor_targeting_long`
-  - `distracting`, `low_profile`
+- **THEN** `UNIT_QUIRK_IDS` SHALL hold these 28 IDs:
+  - `anti_air`, `improved_targeting_short`, `improved_targeting_medium`, `improved_targeting_long`, `poor_targeting_short`, `poor_targeting_medium`, `poor_targeting_long`
+  - `distracting`, `low_profile`, `prototype`, `weak_legs`
   - `easy_to_pilot`, `stable`, `hard_to_pilot`, `unbalanced`, `cramped_cockpit`
   - `battle_fists_la`, `battle_fists_ra`, `no_arms`, `low_arms`
-  - `command_mech`, `battle_computer`
-  - `sensor_ghosts`, `multi_trac`
+  - `command_mech`, `battle_computer`, `sensor_ghosts`, `multi_trac`
   - `rugged_1`, `rugged_2`, `protected_actuators`, `exposed_actuators`
 
 #### Scenario: Weapon quirk ID constants
 
-- **WHEN** accessing `WEAPON_QUIRK_IDS`
-- **THEN** it SHALL contain constants for all 6 weapon quirks with string values matching MTF/BLK format:
-  - `accurate`, `inaccurate`, `stable_weapon`
-  - `improved_cooling`, `poor_cooling`, `no_cooling`
+- **THEN** `WEAPON_QUIRK_IDS` SHALL hold these 6 IDs: `accurate`, `inaccurate`, `stable_weapon`, `improved_cooling`, `poor_cooling`, `no_cooling`
 
 ### Requirement: Quirk Catalog
 
-The system SHALL maintain a complete catalog of all unit and weapon quirks with metadata.
+`QUIRK_CATALOG` SHALL hold one entry for every unit and weapon quirk ID, 34 in total. Each entry SHALL have:
+
+- `id`: the MTF/BLK ID
+- `name`
+- `category`: targeting, defensive, piloting, physical, initiative, combat, crit, campaign or weapon
+- `pipelines`: any of to-hit, psr, initiative, physical, damage, heat, crit and campaign
+- `combatEffect`
+- `isPositive`
 
 #### Scenario: Quirk catalog structure
 
-- **WHEN** accessing the quirk catalog
-- **THEN** each quirk entry SHALL contain:
-  - `id`: unique quirk identifier matching MTF/BLK format
-  - `name`: human-readable display name
-  - `category`: quirk category (targeting, defensive, piloting, physical, initiative, combat, crit, campaign, weapon)
-  - `pipelines`: array of combat pipelines affected (to-hit, psr, initiative, physical, damage, heat, crit, campaign)
-  - `combatEffect`: description of the combat effect
-  - `isPositive`: whether the quirk is beneficial (true) or detrimental (false)
+- **THEN** every entry SHALL have `id`, `name`, `category`, `pipelines`, `combatEffect` and `isPositive`
 
 #### Scenario: Quirk catalog completeness
 
-- **WHEN** the quirk catalog is initialized
-- **THEN** it SHALL contain all 26 quirks:
-  - 6 targeting quirks (Improved/Poor Targeting × 3 ranges)
-  - 2 defensive quirks (Distracting, Low Profile)
-  - 5 piloting quirks (Easy to Pilot, Stable, Hard to Pilot, Unbalanced, Cramped Cockpit)
-  - 4 physical quirks (Battle Fists LA/RA, No Arms, Low Arms)
-  - 2 initiative quirks (Command Mech, Battle Computer)
-  - 2 combat quirks (Sensor Ghosts, Multi-Trac)
-  - 2 campaign quirks (Rugged 1/2)
-  - 2 anti-Mek physical quirks (Protected/Exposed Actuators)
-  - 6 weapon quirks (Accurate, Inaccurate, Stable Weapon, Improved/Poor/No Cooling)
+- **THEN** the catalog SHALL hold 34 quirks by category:
+  - 7 targeting (Anti-Air, plus Improved and Poor Targeting at three ranges)
+  - 2 crit (Weak Legs, Prototype)
+  - 2 defensive (Distracting, Low Profile)
+  - 5 piloting (Easy to Pilot, Stable, Hard to Pilot, Unbalanced, Cramped Cockpit)
+  - 6 physical (Battle Fists LA/RA, No Arms, Low Arms, Protected and Exposed Actuators)
+  - 2 initiative (Command Mech, Battle Computer)
+  - 2 combat (Sensor Ghosts, Multi-Trac)
+  - 2 campaign (Rugged 1/2)
+  - 6 weapon (Accurate, Inaccurate, Stable Weapon, Improved/Poor/No Cooling)
 
 ### Requirement: Quirk Aggregation Function
 
-The system SHALL provide an aggregation function to calculate all quirk-based to-hit modifiers.
+`calculateAttackerQuirkModifiers(attacker, target, rangeBracket, weaponId?)` SHALL return every applicable modifier detail:
+
+- attacker targeting quirks, Sensor Ghosts, and Multi-Trac (using secondary-target state)
+- target Distracting, and Low Profile only when the target has no partial cover
+- weapon quirks (Accurate, Inaccurate, Stable Weapon), only when a weapon ID is given
+
+Empty quirk arrays SHALL return an empty array.
 
 #### Scenario: calculateAttackerQuirkModifiers aggregates all quirk modifiers
 
-- **WHEN** `calculateAttackerQuirkModifiers` is called with attacker state, target state, range bracket, and optional weapon ID
-- **THEN** the function SHALL:
-  - Calculate targeting quirk modifiers from attacker quirks
-  - Calculate Sensor Ghosts modifier from attacker quirks
-  - Calculate Multi-Trac modifier from attacker quirks and secondary target state
-  - Calculate Distracting modifier from target quirks
-  - Calculate Low Profile modifier from target quirks (only if no partial cover)
-  - Calculate weapon quirk modifiers (Accurate, Inaccurate, Stable Weapon) if weapon ID provided
-- **AND** return an array of all applicable modifier details
+- **WHEN** it is called with attacker, target, bracket and weapon ID
+- **THEN** it SHALL return every applicable modifier listed above
 
 #### Scenario: Empty quirk arrays return no modifiers
 
-- **WHEN** `calculateAttackerQuirkModifiers` is called with empty attacker and target quirk arrays
-- **THEN** the function SHALL return an empty array
+- **THEN** empty attacker and target quirks SHALL return `[]`
 
 #### Scenario: Weapon quirks only applied when weapon ID provided
 
-- **WHEN** `calculateAttackerQuirkModifiers` is called without a weapon ID
-- **THEN** weapon-specific quirk modifiers SHALL NOT be included in the result
+- **WHEN** no weapon ID is given
+- **THEN** weapon quirk modifiers SHALL be omitted
 
 ### Requirement: Quirk Utility Functions
 
-The system SHALL provide utility functions for quirk lookup and filtering.
+The utilities SHALL behave as follows:
+
+- `getQuirkCatalogSize()` returns the catalog entry count.
+- `getQuirksForPipeline(p)` and `getQuirksByCategory(c)` filter the catalog.
+- `hasQuirk(unitQuirks, id)` reports membership.
 
 #### Scenario: Get quirk catalog size
 
-- **WHEN** `getQuirkCatalogSize()` is called
-- **THEN** it SHALL return 26 (total number of quirks in catalog)
+- **THEN** `getQuirkCatalogSize()` SHALL return the number of catalog entries (34)
 
 #### Scenario: Get quirks by pipeline
 
-- **WHEN** `getQuirksForPipeline('to-hit')` is called
-- **THEN** it SHALL return all quirks affecting the to-hit pipeline:
-  - 6 targeting quirks
-  - 2 defensive quirks (Distracting, Low Profile)
-  - 2 combat quirks (Sensor Ghosts, Multi-Trac)
-  - 3 weapon quirks (Accurate, Inaccurate, Stable Weapon)
+- **THEN** `getQuirksForPipeline('to-hit')` SHALL return every quirk whose `pipelines` include `'to-hit'`, among them the Improved and Poor Targeting, Distracting, Low Profile, Sensor Ghosts, Multi-Trac, Accurate, Inaccurate and Stable Weapon quirks
 
 #### Scenario: Get quirks by category
 
-- **WHEN** `getQuirksByCategory('piloting')` is called
-- **THEN** it SHALL return all 5 piloting quirks
+- **THEN** `getQuirksByCategory('piloting')` SHALL return the 5 piloting quirks
 
 #### Scenario: Check if unit has quirk
 
-- **WHEN** `hasQuirk(unitQuirks, 'stable')` is called
-- **THEN** it SHALL return true if 'stable' is in the unitQuirks array, false otherwise
+- **THEN** `hasQuirk(unitQuirks, 'stable')` SHALL return true only if `'stable'` is present
 
 ### Requirement: Weapon Quirk Lookup
 
-The system SHALL provide a function to retrieve weapon quirks by weapon ID.
+`getWeaponQuirks(weaponQuirks, weaponId)` SHALL return that weapon's quirks, or `[]` when the weapon ID is missing or `weaponQuirks` is undefined.
 
 #### Scenario: Get weapon quirks by ID
 
-- **WHEN** `getWeaponQuirks(weaponQuirks, weaponId)` is called
-- **THEN** it SHALL return the quirk array for the specified weapon ID
-- **AND** return an empty array if the weapon ID is not found or weaponQuirks is undefined
+- **THEN** it SHALL return the weapon's quirk array, or `[]` when not found or undefined
 
 ### Requirement: Quirk Helper Functions
 
-The system SHALL provide helper functions for quirk-based combat logic.
+The helpers SHALL behave as follows:
+
+- `hasLowProfile(unitQuirks)` reports Low Profile.
+- `hasNoArms(unitQuirks)` reports No Arms.
+- `isLowArmsRestricted(unitQuirks, elevationDifference)` returns false until a source-backed Low Arms resolver exists.
 
 #### Scenario: hasLowProfile helper
 
-- **WHEN** `hasLowProfile(unitQuirks)` is called
-- **THEN** it SHALL return true if the unit has the Low Profile quirk, false otherwise
+- **THEN** `hasLowProfile` SHALL return true only with Low Profile
 
 #### Scenario: hasNoArms helper
 
-- **WHEN** `hasNoArms(unitQuirks)` is called
-- **THEN** it SHALL return true if the unit has the No Arms quirk, false otherwise
+- **THEN** `hasNoArms` SHALL return true only with No Arms
 
 #### Scenario: isLowArmsRestricted helper
 
-- **WHEN** `isLowArmsRestricted(unitQuirks, elevationDifference)` is called
-- **THEN** it SHALL return false until a source-backed Low Arms combat resolver exists
+- **THEN** `isLowArmsRestricted` SHALL return false

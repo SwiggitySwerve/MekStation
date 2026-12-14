@@ -5,6 +5,7 @@
 Defines Weapon System requirements for Weapon Classification, Range Brackets, Weapon Stats, and Weapon Range from IWeaponData, preserving the source-of-truth scope introduced by archived change implement-phase3-equipment.
 
 ## Requirements
+
 ### Requirement: Weapon Classification
 
 The system SHALL classify weapons by type and category.
@@ -24,7 +25,7 @@ Weapons SHALL define range brackets for to-hit modifiers.
 - **WHEN** weapon has ranged attack
 - **THEN** weapon SHALL define minimum range from `IWeaponData` (optional, 0 if absent)
 - **AND** weapon SHALL define short, medium, long ranges from `IWeaponData`
-- **AND** range modifiers SHALL be: short +0, medium +2, long +4, minimum range +1 per hex inside minimum
+- **AND** each mount SHALL use the [range and minimum-range modifiers](../to-hit-resolution/spec.md#requirement-range-bracket-modifiers) for its own profile
 
 ### Requirement: Weapon Stats
 
@@ -54,7 +55,7 @@ Combat resolution SHALL use actual per-weapon range brackets from `IWeaponData` 
 #### Scenario: Minimum range penalty
 
 - **WHEN** a weapon has a minimum range defined in IWeaponData
-- **THEN** attacks at or below minimum range SHALL receive the minimum range penalty (+1 per hex below minimum)
+- **THEN** standard ground-to-ground attacks SHALL apply the [inclusive minimum-range penalty](../to-hit-resolution/spec.md#requirement-minimum-range-penalty) to that mount
 
 ### Requirement: Cluster Table Corrections
 
@@ -147,28 +148,28 @@ NARC pods and Thunderbolt-style single missiles SHALL use the single-missile AMS
 
 ### Requirement: Artemis IV/V Cluster Bonus
 
-Artemis IV SHALL add +2 to the cluster hit table roll, and Artemis V SHALL add +3 to the cluster hit table roll.
+The system SHALL apply the [Artemis eligibility and bonus rules](../weapon-resolution-system/spec.md#requirement-artemis-ivv-cluster-bonus).
 
 #### Scenario: Artemis IV bonus
 
-- **WHEN** a weapon equipped with Artemis IV fires cluster weapons
+- **WHEN** a direct attack qualifies for Artemis IV
 - **THEN** the cluster hit table roll SHALL receive a +2 bonus
 - **AND** this bonus SHALL be nullified by enemy ECM
 
 #### Scenario: Artemis V bonus
 
-- **WHEN** a weapon equipped with Artemis V fires cluster weapons
+- **WHEN** a direct attack qualifies for Artemis V
 - **THEN** the cluster hit table roll SHALL receive a +3 bonus
 - **AND** Artemis V SHALL NOT stack with Artemis IV on the same attack
 
 ### Requirement: Narc/iNarc Target Marking
 
-A unit hit by a Narc or iNarc beacon SHALL receive a +2 bonus for all subsequent missile attacks against it.
+Attached beacons SHALL enable the [Narc bonus](../weapon-resolution-system/spec.md#requirement-narc-beacon-cluster-bonus) for eligible attacks.
 
 #### Scenario: Narc beacon on target
 
 - **WHEN** a target has been hit by a Narc beacon
-- **THEN** all missile attacks against that target SHALL receive a +2 to the cluster hit table roll
+- **THEN** eligible direct attacks with Narc-capable ammunition SHALL receive +2 on the cluster roll
 - **AND** this bonus SHALL be nullified by enemy ECM
 - **AND** a newly attached standard Narc marker SHALL emit `DesignatorMarkerApplied` with persistent `true`
 
@@ -189,14 +190,14 @@ TAG SHALL designate targets for semi-guided LRM and artillery attacks.
 - **AND** semi-guided LRMs and Arrow IV SHALL receive targeting bonuses
 - **AND** a newly set TAG designation SHALL emit `DesignatorMarkerApplied` with persistent `false`
 
-### Requirement: MRM Cluster Column Modifier
+### Requirement: MRM Cluster Roll Modifier
 
-MRM (Medium Range Missile) weapons SHALL use a -1 cluster column modifier.
+MRM attacks SHALL use the [MRM modifier for the rules and guidance in use](../weapon-resolution-system/spec.md#requirement-mrm-cluster-roll-modifier).
 
-#### Scenario: MRM cluster column shift
+#### Scenario: MRM rack size stays fixed
 
 - **WHEN** resolving an MRM attack on the cluster hit table
-- **THEN** the cluster roll SHALL receive a -1 column modifier (fewer hits than standard)
+- **THEN** the rack size SHALL remain unchanged when applying a roll modifier
 
 ### Requirement: Weapon Indirect Mode Toggle
 

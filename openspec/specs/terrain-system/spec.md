@@ -1,683 +1,252 @@
 # Terrain System Specification
 
-**Status**: Draft
-**Version**: 1.0
-**Last Updated**: 2025-01-31
-**Dependencies**: [hex-grid-interfaces, movement-system]
-**Affects**: [tactical-map-interface, combat-resolution, movement-validation]
+## Purpose
 
----
+Terrain types and their mechanical effects in tactical combat: per-motive movement cost, to-hit modifiers, cover, heat, LOS blocking, feature stacking and elevation change. A hex is `{ coordinate, elevation, features[] }` and each feature is `{ type, level, constructionFactor?, isOnFire?, isFrozen? }`. Advanced TacOps terrain (magma, ultra-heavy woods), weather and terrain transformation are out of scope; rendering belongs to `tactical-map-interface`.
 
-## Overview
+Sources: TechManual pp.25-35; Total Warfare pp.58-72; Tactical Operations pp.55-68.
 
-### Purpose
+## Terrain Properties Table
 
-Defines the terrain type system for BattleTech tactical combat, including movement costs, combat modifiers, heat effects, and line-of-sight blocking. This specification encodes TechManual terrain rules as machine-readable data.
+To-hit, heat, cover and LOS values per `src/types/gameplay/TerrainProperties.ts` (movement costs are in the requirements below):
 
-### Scope
+| Terrain    | To-Hit Intervening | To-Hit Target In | Heat | Cover   | Blocks LOS |
+| ---------- | ------------------ | ---------------- | ---- | ------- | ---------- |
+| LightWoods | +1                 | +1               | 0    | Partial | No         |
+| HeavyWoods | +2                 | +2               | 0    | Full    | Yes        |
+| Water      | +0                 | -1               | -2   | Partial | No         |
+| Swamp      | +0                 | +1               | 0    | None    | No         |
+| Building   | +1                 | +1               | 0    | Partial | Yes        |
+| Fire       | +0                 | +0               | +5   | None    | No         |
+| Smoke      | +1                 | +1               | 0    | Partial | No         |
 
-**In Scope:**
+All other types have no to-hit, heat, cover or LOS effect. A feature's level must fit its type: light woods is always level 1, and water depth runs 0-10. Fire cannot coexist with water. Partial hexes at the map edge are impassable.
 
-- Terrain type enumeration with mechanical properties
-- Movement cost calculation per terrain and unit movement type
-- To-hit modifiers (intervening and target-in-terrain)
-- Heat effects (water cooling, environmental modifiers)
-- Line-of-sight blocking rules
-- Terrain feature stacking (multiple features per hex)
-
-**Out of Scope:**
-
-- Visual rendering (see tactical-map-interface)
-- Tactical Operations advanced terrain (magma, ultra-heavy woods)
-- Weather effects
-- Terrain transformation (fire spreading, building collapse)
-
-### Key Concepts
-
-- **Terrain Type**: An enumerated type representing a terrain category (woods, water, building, etc.)
-- **Terrain Level**: A numeric modifier indicating intensity/depth (water depth 1 vs 2, light vs heavy woods)
-- **Terrain Feature**: A specific terrain instance with type and level
-- **Movement Type**: How a unit moves (walk, run, jump, tracked, wheeled, hover, VTOL)
-- **LOS Blocking**: Whether terrain prevents line-of-sight at given elevation
-
----
 ## Requirements
+
 ### Requirement: Terrain Type Enumeration
 
 The system SHALL define an enumeration of terrain types matching TechManual categories.
 
-**Priority**: Critical
-
 #### Scenario: All TechManual terrain types present
 
-**GIVEN** the TerrainType enumeration
-**WHEN** listing all terrain types
-**THEN** the following types SHALL be included:
-
-- Clear, Pavement, Road
-- LightWoods, HeavyWoods
-- Rough, Rubble
-- Water
-- Building
-- Sand, Mud, Snow, Ice, Swamp
-- Bridge
-- Fire, Smoke
-
----
+- **GIVEN** the TerrainType enumeration
+- **THEN** it SHALL include Clear, Pavement, Road, LightWoods, HeavyWoods, Rough, Rubble, Water, Building, Sand, Mud, Snow, Ice, Swamp, Bridge, Fire and Smoke
 
 ### Requirement: Movement Cost by Terrain
 
-The system SHALL calculate movement point cost based on terrain type, terrain level, and unit movement type. Per-motive entry costs SHALL mirror MegaMek `Terrain.movementCost`: swamp charges +1 to biped/quad meks and +2 to tracked/wheeled vehicles with hover/WiGE exempt; sand charges +1 only to non-dune-buggy wheeled vehicles; mud charges +1 with hover/WiGE/naval exempt; ice charges +1 with hover/WiGE exempt; level-1 snow charges +1 to wheeled vehicles only while level-2 snow charges +1 to all motives except hover/WiGE; ultra rough (level 2) and ultra rubble (level 6) charge +2 instead of +1.
-
-**Rationale**: TechManual specifies different MP costs per terrain per movement mode.
-
-**Priority**: Critical
+The system SHALL compute MP cost as 1 base + terrain entry cost + elevation change, by terrain type, level and movement type. Per-motive entry costs SHALL mirror MegaMek `Terrain.movementCost`: swamp charges +1 to biped/quad meks and +2 to tracked/wheeled vehicles with hover/WiGE exempt; sand charges +1 only to non-dune-buggy wheeled vehicles; mud charges +1 with hover/WiGE/naval exempt; ice charges +1 with hover/WiGE exempt; level-1 snow charges +1 to wheeled vehicles only while level-2 snow charges +1 to all motives except hover/WiGE; ultra rough (level 2) and ultra rubble (level 6) charge +2 instead of +1. Light woods +1, heavy woods +2, water +1 and rough/rubble +1 apply to walking units. Jumping ignores ground terrain (1 MP per hex).
 
 #### Scenario: Clear terrain base cost
 
-**GIVEN** a hex with terrain type Clear
-**WHEN** calculating movement cost for any movement type
-**THEN** the cost SHALL be 1 MP
+- **THEN** Clear SHALL cost 1 MP for any movement type
 
 #### Scenario: Light Woods walking cost
 
-**GIVEN** a hex with terrain type LightWoods (level 1)
-**WHEN** calculating movement cost for Walk movement
-**THEN** the cost SHALL be 2 MP (1 base + 1 woods)
+- **THEN** walking into LightWoods (level 1) SHALL cost 2 MP
 
 #### Scenario: Heavy Woods walking cost
 
-**GIVEN** a hex with terrain type HeavyWoods (level 2)
-**WHEN** calculating movement cost for Walk movement
-**THEN** the cost SHALL be 3 MP (1 base + 2 woods)
+- **THEN** walking into HeavyWoods (level 2) SHALL cost 3 MP
 
 #### Scenario: Jump ignores terrain
 
-**GIVEN** a hex with terrain type HeavyWoods
-**WHEN** calculating movement cost for Jump movement
-**THEN** the cost SHALL be 1 MP (jumping ignores ground terrain)
+- **THEN** jumping into HeavyWoods SHALL cost 1 MP
 
 #### Scenario: Water walking cost
 
-**GIVEN** a hex with terrain type Water
-**WHEN** calculating movement cost for Walk movement
-**THEN** the cost SHALL be 2 MP (1 base + 1 water)
+- **THEN** walking into Water SHALL cost 2 MP
 
 #### Scenario: Rough terrain cost
 
-**GIVEN** a hex with terrain type Rough
-**WHEN** calculating movement cost for Walk movement
-**THEN** the cost SHALL be 2 MP (1 base + 1 rough)
+- **THEN** walking into Rough SHALL cost 2 MP
 
 #### Scenario: Wheeled vehicles on sand
 
-**GIVEN** a hex with terrain type Sand
-**WHEN** calculating movement cost for Wheeled movement
-**THEN** the cost SHALL be 2 MP (1 base + 1 sand penalty for non-dune-buggy wheeled)
+- **THEN** non-dune-buggy Wheeled movement into Sand SHALL cost 2 MP
 
 #### Scenario: Meks cross sand freely
 
-**GIVEN** a hex with terrain type Sand
-**WHEN** calculating movement cost for Walk, Tracked, or Hover movement
-**THEN** the cost SHALL be 1 MP (sand penalises only wheeled vehicles and foot-bound infantry)
+- **THEN** Walk, Tracked or Hover movement into Sand SHALL cost 1 MP (sand penalizes only wheeled vehicles and foot-bound infantry)
 
 #### Scenario: Swamp costs per motive
 
-**GIVEN** a hex with terrain type Swamp
-**WHEN** calculating movement cost per movement type
-**THEN** the cost SHALL be 2 MP for Walk/Run (biped/quad meks pay base 2 reduced by 1)
-**AND** 3 MP for Tracked/Wheeled movement
-**AND** 1 MP for Hover movement (hover/WiGE are exempt)
+- **THEN** Swamp SHALL cost 2 MP for Walk/Run, 3 MP for Tracked/Wheeled and 1 MP for Hover
 
 #### Scenario: Hover ignores swamp and mud
 
-**GIVEN** a hex with terrain type Swamp or Mud
-**WHEN** calculating movement cost for Hover movement
-**THEN** the cost SHALL be 1 MP (no terrain penalty)
+- **THEN** Hover movement into Swamp or Mud SHALL cost 1 MP
 
 #### Scenario: Ice charges ground motives
 
-**GIVEN** a hex with terrain type Ice
-**WHEN** calculating movement cost for Walk or Tracked movement
-**THEN** the cost SHALL be 2 MP (1 base + 1 ice)
-**AND** Hover movement SHALL cost 1 MP (hover/WiGE are exempt)
-
----
+- **THEN** Walk or Tracked movement into Ice SHALL cost 2 MP and Hover SHALL cost 1 MP
 
 ### Requirement: To-Hit Modifiers
 
-The system SHALL calculate to-hit modifiers based on terrain between attacker and target, and terrain the target occupies.
-
-**Priority**: Critical
+The system SHALL total the intervening modifier of each hex on the line of fire plus the target-hex modifier, per the Terrain Properties Table.
 
 #### Scenario: Intervening light woods
 
-**GIVEN** an attack where the line of fire passes through light woods hexes
-**WHEN** calculating the to-hit modifier
-**THEN** each light woods hex SHALL add +1 to the target number
+- **THEN** each intervening light woods hex SHALL add +1
 
 #### Scenario: Intervening heavy woods
 
-**GIVEN** an attack where the line of fire passes through heavy woods hexes
-**WHEN** calculating the to-hit modifier
-**THEN** each heavy woods hex SHALL add +2 to the target number
+- **THEN** each intervening heavy woods hex SHALL add +2
 
 #### Scenario: Target in light woods
 
-**GIVEN** a target standing in a light woods hex
-**WHEN** calculating the to-hit modifier for attacks against that target
-**THEN** +1 SHALL be added to the target number
+- **THEN** a target in light woods SHALL add +1
 
 #### Scenario: Target in heavy woods
 
-**GIVEN** a target standing in a heavy woods hex
-**WHEN** calculating the to-hit modifier for attacks against that target
-**THEN** +2 SHALL be added to the target number
+- **THEN** a target in heavy woods SHALL add +2
 
 #### Scenario: Target in water
 
-**GIVEN** a target standing in water
-**WHEN** calculating the to-hit modifier for attacks against that target
-**THEN** -1 SHALL be applied (easier to hit due to restricted movement)
+- **THEN** a target standing in water SHALL apply -1
 
 #### Scenario: Smoke intervening
 
-**GIVEN** an attack where the line of fire passes through smoke
-**WHEN** calculating the to-hit modifier
-**THEN** each smoke hex SHALL add +1 to the target number
-
----
+- **THEN** each intervening smoke hex SHALL add +1
 
 ### Requirement: Cover Levels
 
 The system SHALL classify terrain into cover levels for partial/full cover determination. Swamp SHALL NOT grant cover: MegaMek's partial-cover sources are intervening elevation, buildings, and depth-1 water — swamp is not among them.
 
-**Priority**: High
-
 #### Scenario: No cover in clear terrain
 
-**GIVEN** a unit in Clear terrain
-**WHEN** determining cover level
-**THEN** cover SHALL be NONE
+- **THEN** Clear SHALL give cover NONE
 
 #### Scenario: Partial cover in light woods
 
-**GIVEN** a unit in LightWoods terrain
-**WHEN** determining cover level
-**THEN** cover SHALL be PARTIAL
+- **THEN** LightWoods SHALL give cover PARTIAL
 
 #### Scenario: Full cover in heavy woods
 
-**GIVEN** a unit in HeavyWoods terrain
-**WHEN** determining cover level
-**THEN** cover SHALL be FULL
+- **THEN** HeavyWoods SHALL give cover FULL
 
 #### Scenario: Partial cover in water
 
-**GIVEN** a unit standing in Water
-**WHEN** determining cover level
-**THEN** cover SHALL be PARTIAL
+- **THEN** standing in Water SHALL give cover PARTIAL
 
 #### Scenario: No cover in swamp
 
-**GIVEN** a unit in Swamp terrain
-**WHEN** determining cover level
-**THEN** cover SHALL be NONE
-**AND** the unit SHALL NOT receive the +1 partial-cover to-hit modifier
-**AND** the unit SHALL NOT benefit from partial-cover leg-hit conversion
-
----
+- **THEN** Swamp SHALL give cover NONE, with no +1 partial-cover modifier and no partial-cover leg-hit conversion
 
 ### Requirement: Heat Effects
 
-The system SHALL calculate heat modifiers based on terrain, particularly water cooling.
-
-**Priority**: High
+The system SHALL apply terrain heat effects in the Heat Phase.
 
 #### Scenario: Water cooling
 
-**GIVEN** a BattleMech standing in Water
-**WHEN** calculating heat dissipation for the Heat Phase
-**THEN** heat sink capacity SHALL be increased by 2
+- **THEN** a BattleMech standing in Water SHALL gain 2 heat sink capacity
 
 #### Scenario: Fire hex heat
 
-**GIVEN** a BattleMech standing in a Fire hex
-**WHEN** calculating heat accumulation for the Heat Phase
-**THEN** 5 heat points SHALL be added
-
----
+- **THEN** a BattleMech standing in a Fire hex SHALL gain 5 heat
 
 ### Requirement: Line of Sight Blocking
 
-The system SHALL determine if terrain blocks line of sight based on terrain type, level, and elevation differences.
-
-**Priority**: High
+The system SHALL determine LOS blocking from terrain type, level and elevation.
 
 #### Scenario: Heavy woods blocks LOS
 
-**GIVEN** an attack where the line of fire passes through a HeavyWoods hex
-**WHEN** checking line of sight
-**THEN** LOS SHALL be blocked
-**UNLESS** the attacker or target is at a higher elevation that sees over the woods
+- **THEN** an intervening HeavyWoods hex SHALL block LOS unless the attacker or target is high enough to see over it
 
 #### Scenario: Building blocks LOS
 
-**GIVEN** an attack where the line of fire passes through a Building hex
-**WHEN** checking line of sight
-**THEN** LOS SHALL be blocked based on building height vs unit elevations
+- **THEN** an intervening Building SHALL block LOS based on building height against the unit elevations
 
 #### Scenario: Elevation allows seeing over
 
-**GIVEN** an attacker at elevation 3, target at elevation 0, with level 2 woods in between
-**WHEN** checking line of sight
-**THEN** LOS SHALL NOT be blocked (attacker can see over the woods)
+- **GIVEN** an attacker at elevation 3, a target at elevation 0 and level 2 woods between them
+- **THEN** LOS SHALL NOT be blocked
 
 #### Scenario: Light woods does not block
 
-**GIVEN** an attack where the line of fire passes through LightWoods hexes
-**WHEN** checking line of sight
-**THEN** LOS SHALL NOT be blocked (light woods provides concealment, not blocking)
-
----
+- **THEN** intervening LightWoods SHALL NOT block LOS
 
 ### Requirement: Terrain Feature Stacking
 
-The system SHALL support multiple terrain features per hex (e.g., road through woods). Movement cost SHALL sum the entry costs of every terrain feature in the hex (per MegaMek `Hex.movementCost`), except that a pavement, road, or bridge surface bypasses the terrain sum entirely and water depth costs are applied separately.
-
-**Priority**: Medium
+The system SHALL support multiple terrain features per hex (e.g., road through woods). Movement cost SHALL sum the entry costs of every terrain feature in the hex (per MegaMek `Hex.movementCost`), except that a pavement, road, or bridge surface bypasses the terrain sum entirely and water depth costs are applied separately. To-hit modifiers stay cumulative.
 
 #### Scenario: Road through woods
 
-**GIVEN** a hex with both Road and LightWoods features
-**WHEN** calculating movement cost using the road
-**THEN** the road cost SHALL apply (0 additional MP)
-**BUT** to-hit modifiers for woods SHALL still apply
+- **GIVEN** a hex with Road and LightWoods
+- **THEN** movement along the road SHALL add 0 MP, but woods to-hit modifiers SHALL still apply
 
 #### Scenario: Water under ice
 
-**GIVEN** a hex with both Water and Ice features
-**WHEN** determining terrain effects
-**THEN** the Ice SHALL be the primary terrain for movement
-**AND** ice breaking rules SHALL apply based on unit weight
+- **GIVEN** a hex with Water and Ice
+- **THEN** Ice SHALL be the primary terrain for movement and ice-breaking rules SHALL apply by unit weight
 
 #### Scenario: Building with basement
 
-**GIVEN** a hex with a Building feature at elevation 2 and basement at depth 1
-**WHEN** determining terrain properties
-**THEN** both above-ground and below-ground features SHALL be tracked
+- **GIVEN** a Building at elevation 2 with a basement at depth 1
+- **THEN** both above- and below-ground features SHALL be tracked
 
 #### Scenario: Multi-feature hexes sum entry costs
 
-**GIVEN** a hex with both Rough (level 1) and LightWoods (level 1) features
-**WHEN** calculating movement cost for Walk movement
-**THEN** the cost SHALL be 3 MP (1 base + 1 rough + 1 woods)
-**AND** a hex carrying a pavement, road, or bridge surface feature SHALL bypass the terrain sum (1 MP base only)
-
----
+- **GIVEN** a hex with Rough (level 1) and LightWoods (level 1)
+- **THEN** walking SHALL cost 3 MP
+- **AND** a hex with a pavement, road or bridge surface SHALL cost 1 MP base only
 
 ### Requirement: Elevation Change Cost
 
-The system SHALL add movement cost for elevation changes.
-
-**Priority**: High
+The system SHALL add 1 MP per level of elevation change; Walk/Run SHALL NOT climb 3 or more levels (jump is required).
 
 #### Scenario: One level elevation change
 
-**GIVEN** movement from elevation 0 to elevation 1
-**WHEN** calculating movement cost
-**THEN** +1 MP SHALL be added for the elevation change
+- **THEN** elevation 0 to 1 SHALL add +1 MP
 
 #### Scenario: Two level elevation change
 
-**GIVEN** movement from elevation 0 to elevation 2
-**WHEN** calculating movement cost
-**THEN** +2 MP SHALL be added for the elevation change
+- **THEN** elevation 0 to 2 SHALL add +2 MP
 
 #### Scenario: Three+ level elevation prohibited
 
-**GIVEN** movement from elevation 0 to elevation 3
-**WHEN** determining if movement is valid for Walk/Run
-**THEN** the movement SHALL be prohibited (must use Jump)
-
----
+- **THEN** elevation 0 to 3 SHALL be prohibited for Walk/Run
 
 ### Requirement: Combat Sessions Use Configured Terrain Grid
 
 Playable tactical combat sessions SHALL resolve against a canonical `IHexGrid` derived from generated/imported terrain or encounter presets.
 
-**Priority**: Critical
-
 #### Scenario: Generated quick-game terrain feeds the engine
 
-**GIVEN** a quick game has a generated scenario with `generatedMap`
-**WHEN** auto-resolve or spectator mode starts
-**THEN** `GameEngine` SHALL be created with an `IHexGrid` converted from that generated map
-**AND** movement, LOS, heat, and AI pathing SHALL resolve against that grid
+- **GIVEN** a quick game whose generated scenario has `generatedMap`
+- **WHEN** auto-resolve or spectator mode starts
+- **THEN** `GameEngine` SHALL use an `IHexGrid` converted from that map for movement, LOS, heat and AI pathing
 
 #### Scenario: Encounter terrain presets feed the engine
 
-**GIVEN** an encounter or skirmish has a map radius and terrain preset
-**WHEN** interactive, spectator, auto-resolve, or skirmish launch starts
-**THEN** `GameEngine` SHALL receive a deterministic grid for that radius and preset
-**AND** the rendered map SHALL derive terrain visuals from the same session grid
+- **GIVEN** an encounter or skirmish with a map radius and terrain preset
+- **WHEN** interactive, spectator, auto-resolve or skirmish launch starts
+- **THEN** `GameEngine` SHALL receive a deterministic grid for that radius and preset, and the rendered map SHALL use the same grid
 
 #### Scenario: Missing terrain falls back to clear grid
 
-**GIVEN** no generated map or preset is available
-**WHEN** a tactical session starts
-**THEN** the engine MAY fall back to a clear axial grid
-**AND** the fallback SHALL still use the configured map radius when present
+- **GIVEN** no generated map or preset
+- **THEN** the engine MAY fall back to a clear axial grid that still uses the configured radius
 
 ### Requirement: Integrated Terrain And Elevation Projection
 
-Terrain and elevation projection SHALL come from shared battlefield state for
-movement, combat, LOS, visibility, top-down labels, and isometric stack
-rendering rather than duplicated view-only interpretations.
+Terrain and elevation projection SHALL come from shared battlefield state for movement, combat, LOS, visibility, top-down labels, and isometric stack rendering rather than duplicated view-only interpretations.
 
 #### Scenario: Terrain and elevation remain consistent across projections
 
-- **GIVEN** a battlefield hex has represented terrain features, water depth,
-  building levels, smoke/fire levels, wreck state, or elevation
-- **WHEN** movement, combat, LOS, top-down labels, hover explanations, or
-  isometric rendering inspect that hex
-- **THEN** each surface SHALL report compatible terrain/elevation facts
-- **AND** top-down labels SHALL keep the elevation number readable
-- **AND** isometric layers and occluder/depth metadata SHALL reflect the same
-  represented vertical facts.
+- **GIVEN** a hex with terrain features, water depth, building levels, smoke/fire levels, wreck state or elevation
+- **WHEN** movement, combat, LOS, top-down labels, hover explanations or isometric rendering inspect it
+- **THEN** each SHALL report compatible terrain/elevation facts, top-down labels SHALL keep the elevation readable, and isometric layers and occluder/depth metadata SHALL reflect the same vertical facts
 
 ### Requirement: Terrain Type Visual Metadata
 
-Each terrain type SHALL declare a `visualKey` that identifies the art
-asset used for rendering.
+Each terrain type SHALL declare a `visualKey` that identifies the art asset used for rendering.
 
 #### Scenario: visualKey present on every terrain type
 
-- **GIVEN** the terrain registry
-- **WHEN** listing terrain types
-- **THEN** every type SHALL expose a `visualKey` string
-- **AND** the key SHALL match an entry in `terrainVisualMap`
-- **AND** the key SHALL be stable across persistence (saved games still
-  render correctly after art updates)
+- **THEN** every terrain type SHALL expose a `visualKey` that matches a `terrainVisualMap` entry and stays stable across persistence
 
 #### Scenario: Density variants expose distinct visualKeys
 
-- **GIVEN** a terrain type with density variants (woods: light/heavy;
-  building: light/medium/heavy/hardened)
-- **WHEN** retrieving its `visualKey`
-- **THEN** each density variant SHALL map to its own key
-- **AND** the key SHALL NOT depend on runtime state
-
-## Data Model Requirements
-
-### Required Interfaces
-
-```typescript
-/**
- * Enumeration of all terrain types per TechManual.
- */
-enum TerrainType {
-  Clear = 'clear',
-  Pavement = 'pavement',
-  Road = 'road',
-  LightWoods = 'light_woods',
-  HeavyWoods = 'heavy_woods',
-  Rough = 'rough',
-  Rubble = 'rubble',
-  Water = 'water',
-  Sand = 'sand',
-  Mud = 'mud',
-  Snow = 'snow',
-  Ice = 'ice',
-  Swamp = 'swamp',
-  Building = 'building',
-  Bridge = 'bridge',
-  Fire = 'fire',
-  Smoke = 'smoke',
-}
-
-/**
- * Cover level classification.
- */
-enum CoverLevel {
-  None = 'none',
-  Partial = 'partial',
-  Full = 'full',
-}
-
-/**
- * A terrain feature with type and level.
- */
-interface ITerrainFeature {
-  /** The terrain type */
-  readonly type: TerrainType;
-
-  /** Level/depth/intensity (0 = none, 1+ = increasing) */
-  readonly level: number;
-
-  /** For buildings: Construction Factor */
-  readonly constructionFactor?: number;
-
-  /** Whether this terrain is currently on fire */
-  readonly isOnFire?: boolean;
-
-  /** Whether water/ice is frozen */
-  readonly isFrozen?: boolean;
-}
-
-/**
- * Mechanical properties for a terrain type.
- */
-interface ITerrainProperties {
-  /** Base movement cost modifier (added to 1) */
-  readonly movementCostModifier: {
-    walk: number;
-    run: number;
-    jump: number;
-    tracked: number;
-    wheeled: number;
-    hover: number;
-    vtol: number;
-  };
-
-  /** To-hit modifier when intervening */
-  readonly toHitInterveningModifier: number;
-
-  /** To-hit modifier when target is in this terrain */
-  readonly toHitTargetInModifier: number;
-
-  /** Heat effect per turn (negative = cooling) */
-  readonly heatEffect: number;
-
-  /** Cover level provided */
-  readonly coverLevel: CoverLevel;
-
-  /** Whether this terrain blocks LOS */
-  readonly blocksLOS: boolean;
-
-  /** Height for LOS calculations (0 = ground level) */
-  readonly losBlockHeight: number;
-
-  /** Whether PSR is required to enter */
-  readonly requiresPSR: boolean;
-
-  /** Special rules that apply */
-  readonly specialRules: readonly string[];
-}
-
-/**
- * Complete hex terrain definition.
- */
-interface IHexTerrain {
-  /** Hex coordinate */
-  readonly coordinate: IHexCoordinate;
-
-  /** Base elevation level */
-  readonly elevation: number;
-
-  /** All terrain features in this hex */
-  readonly features: readonly ITerrainFeature[];
-}
-```
-
-### Required Properties
-
-| Property             | Type          | Required      | Description      | Valid Values     | Default |
-| -------------------- | ------------- | ------------- | ---------------- | ---------------- | ------- |
-| `type`               | `TerrainType` | Yes           | Terrain category | Enum values      | -       |
-| `level`              | `number`      | Yes           | Intensity/depth  | >= 0             | 0       |
-| `elevation`          | `number`      | Yes           | Hex elevation    | -5 to 10 typical | 0       |
-| `constructionFactor` | `number`      | For Buildings | Building CF      | 1-120+           | -       |
-
----
-
-## Calculation Formulas
-
-### Movement Cost Formula
-
-**Formula**:
-
-```
-totalCost = baseCost + terrainModifier + elevationChange
-```
-
-**Where**:
-
-- `baseCost` = 1 (all terrain)
-- `terrainModifier` = lookup from TERRAIN_PROPERTIES[type][movementType]
-- `elevationChange` = abs(targetElevation - sourceElevation)
-
-**Example**:
-
-```
-Walking into Heavy Woods at +1 elevation:
-  baseCost = 1
-  terrainModifier = 2 (heavy woods)
-  elevationChange = 1
-  totalCost = 1 + 2 + 1 = 4 MP
-```
-
-### To-Hit Modifier Formula
-
-**Formula**:
-
-```
-totalModifier = sumInterveningModifiers + targetTerrainModifier
-```
-
-**Where**:
-
-- `sumInterveningModifiers` = sum of toHitInterveningModifier for each hex in LOS
-- `targetTerrainModifier` = toHitTargetInModifier for target hex
-
----
-
-## Terrain Properties Table
-
-| Terrain    | Walk Cost | To-Hit Intervening | To-Hit Target In | Heat | Cover   | Blocks LOS |
-| ---------- | --------- | ------------------ | ---------------- | ---- | ------- | ---------- |
-| Clear      | +0        | +0                 | +0               | 0    | None    | No         |
-| Pavement   | +0        | +0                 | +0               | 0    | None    | No         |
-| Road       | +0        | +0                 | +0               | 0    | None    | No         |
-| LightWoods | +1        | +1                 | +1               | 0    | Partial | No         |
-| HeavyWoods | +2        | +2                 | +2               | 0    | Full    | Yes        |
-| Rough      | +1        | +0                 | +0               | 0    | None    | No         |
-| Rubble     | +1        | +0                 | +0               | 0    | None    | No         |
-| Water      | +1        | +0                 | -1               | -2   | Partial | No         |
-| Sand       | +1        | +0                 | +0               | 0    | None    | No         |
-| Mud        | +1        | +0                 | +0               | 0    | None    | No         |
-| Snow       | +0        | +0                 | +0               | 0    | None    | No         |
-| Ice        | +0        | +0                 | +0               | 0    | None    | No         |
-| Swamp      | +2        | +0                 | +1               | 0    | Partial | No         |
-| Building   | +1        | +1                 | +1               | 0    | Partial | Yes        |
-| Fire       | +0        | +0                 | +0               | +5   | None    | No         |
-| Smoke      | +0        | +1                 | +1               | 0    | Partial | No         |
-
----
-
-## Validation Rules
-
-### Validation: Valid Terrain Level
-
-**Rule**: Terrain level MUST be appropriate for terrain type.
-**Severity**: Error
-
-**Condition**:
-
-```typescript
-if (type === TerrainType.Water && (level < 0 || level > 10)) {
-  // invalid
-}
-if (type === TerrainType.LightWoods && level !== 1) {
-  // invalid - light woods is always level 1
-}
-```
-
-**Error Message**: "Invalid terrain level {level} for terrain type {type}"
-
-### Validation: Stacking Compatibility
-
-**Rule**: Certain terrain features cannot coexist.
-**Severity**: Error
-
-**Condition**:
-
-```typescript
-if (hasFeature(TerrainType.Fire) && hasFeature(TerrainType.Water)) {
-  // invalid - fire cannot exist in water
-}
-```
-
-**Error Message**: "Incompatible terrain features: {feature1} and {feature2}"
-
----
-
-## Dependencies
-
-### Depends On
-
-- **hex-grid-interfaces**: IHexCoordinate for hex positions
-- **movement-system**: MovementType enumeration
-
-### Used By
-
-- **tactical-map-interface**: Renders terrain visually
-- **combat-resolution**: Uses to-hit modifiers
-- **movement-validation**: Uses movement costs
-- **heat-management**: Uses heat effects
-
----
-
-## Implementation Notes
-
-### Performance Considerations
-
-- Pre-calculate and cache terrain properties at map load time
-- Use lookup tables rather than conditionals for property access
-
-### Edge Cases
-
-- Stacked terrain (road + woods): Use most restrictive for movement, cumulative for modifiers
-- Partial hexes at map edge: Treat as impassable
-- Underwater combat: Most weapons cannot fire
-
----
-
----
-
-## References
-
-### Official BattleTech Rules
-
-- **TechManual**: Pages 25-35 - Terrain Effects
-- **Total Warfare**: Pages 58-72 - Terrain Rules
-- **Tactical Operations**: Pages 55-68 - Advanced Terrain
-
----
-
-## Changelog
-
-### Version 1.0 (2025-01-31)
-
-- Initial specification based on TechManual terrain rules
-- Covers core terrain types, movement costs, combat modifiers, heat effects
+- **GIVEN** density variants (woods light/heavy; building light/medium/heavy/hardened)
+- **THEN** each variant SHALL map to its own key independent of runtime state

@@ -2,364 +2,261 @@
 
 ## Purpose
 
-Defines Campaign Finances requirements for Money Value Object, Money Arithmetic Operations, Money Formatting, and Money Comparison, preserving the source-of-truth scope introduced by archived change implement-comprehensive-campaign-system.
+Defines campaign finance rules: the cents-based Money value object, transactions and balance, daily salary and maintenance costs with rank pay, contract payments, transaction types, acquisition delivery into inventory, and travel/time cost projection.
+
 ## Requirements
 ### Requirement: Money Value Object
 
-The system SHALL represent monetary amounts as an immutable Money class storing cents to prevent floating-point errors.
+The system SHALL represent money as an immutable `Money` storing integer cents, so arithmetic has no floating-point error.
 
 #### Scenario: Create money from C-bills
 
-- **GIVEN** an amount of 1234.56 C-bills
-- **WHEN** new Money(1234.56) is created
-- **THEN** Money object stores 123456 cents internally
+- **THEN** `new Money(1234.56)` stores 123456 cents
 
 #### Scenario: Money arithmetic is immutable
 
-- **GIVEN** Money objects m1 (1000 C-bills) and m2 (500 C-bills)
-- **WHEN** m1.add(m2) is called
-- **THEN** a new Money object with 1500 C-bills is returned and m1 remains 1000 C-bills
+- **THEN** `m1.add(m2)` (1000 + 500) returns 1500 and leaves `m1` at 1000
 
 #### Scenario: No floating-point errors
 
-- **GIVEN** Money objects for 0.1 and 0.2 C-bills
-- **WHEN** they are added together
-- **THEN** result is exactly 0.3 C-bills (not 0.30000000000000004)
+- **THEN** 0.1 + 0.2 is exactly 0.3
 
 ### Requirement: Money Arithmetic Operations
 
-The system SHALL provide arithmetic operations (add, subtract, multiply, divide) that return new Money instances.
+The system SHALL provide add, subtract, multiply (scalar), and divide (scalar), each returning a new `Money`.
 
 #### Scenario: Add money amounts
 
-- **GIVEN** Money(1000) and Money(500)
-- **WHEN** add is called
-- **THEN** Money(1500) is returned
+- **THEN** 1000 + 500 = 1500
 
 #### Scenario: Subtract money amounts
 
-- **GIVEN** Money(1000) and Money(300)
-- **WHEN** subtract is called
-- **THEN** Money(700) is returned
+- **THEN** 1000 − 300 = 700
 
 #### Scenario: Multiply by scalar
 
-- **GIVEN** Money(100) and multiplier 1.5
-- **WHEN** multiply is called
-- **THEN** Money(150) is returned
+- **THEN** 100 × 1.5 = 150
 
 #### Scenario: Divide by scalar
 
-- **GIVEN** Money(1000) and divisor 4
-- **WHEN** divide is called
-- **THEN** Money(250) is returned
+- **THEN** 1000 ÷ 4 = 250
 
 ### Requirement: Money Formatting
 
-The system SHALL format money amounts as human-readable strings with thousand separators.
+`format` SHALL render thousand separators, two decimals, a leading minus for negatives, and the suffix " C-bills".
 
 #### Scenario: Format with thousand separators
 
-- **GIVEN** Money(1234567.89)
-- **WHEN** format is called
-- **THEN** "1,234,567.89 C-bills" is returned
+- **THEN** 1234567.89 → "1,234,567.89 C-bills"
 
 #### Scenario: Format with two decimal places
 
-- **GIVEN** Money(100)
-- **WHEN** format is called
-- **THEN** "100.00 C-bills" is returned
+- **THEN** 100 → "100.00 C-bills"
 
 #### Scenario: Format negative amounts
 
-- **GIVEN** Money(-500.50)
-- **WHEN** format is called
-- **THEN** "-500.50 C-bills" is returned
+- **THEN** −500.50 → "-500.50 C-bills"
 
 ### Requirement: Money Comparison
 
-The system SHALL provide comparison methods for money amounts.
+The system SHALL provide `equals` and `compareTo` (1 greater, −1 less).
 
 #### Scenario: Compare equal amounts
 
-- **GIVEN** Money(1000) and Money(1000)
-- **WHEN** equals is called
-- **THEN** true is returned
+- **THEN** 1000 equals 1000
 
 #### Scenario: Compare greater than
 
-- **GIVEN** Money(1500) and Money(1000)
-- **WHEN** compareTo is called
-- **THEN** 1 is returned (first is greater)
+- **THEN** 1500 vs 1000 → 1
 
 #### Scenario: Compare less than
 
-- **GIVEN** Money(500) and Money(1000)
-- **WHEN** compareTo is called
-- **THEN** -1 is returned (first is less)
+- **THEN** 500 vs 1000 → −1
 
 ### Requirement: Money Predicates
 
-The system SHALL provide predicate methods for common money checks.
+The system SHALL provide `isZero`, `isPositive`, and `isNegative`.
 
 #### Scenario: Check if zero
 
-- **GIVEN** Money(0)
-- **WHEN** isZero is called
-- **THEN** true is returned
+- **THEN** 0 is zero
 
 #### Scenario: Check if positive
 
-- **GIVEN** Money(100)
-- **WHEN** isPositive is called
-- **THEN** true is returned
+- **THEN** 100 is positive
 
 #### Scenario: Check if negative
 
-- **GIVEN** Money(-50)
-- **WHEN** isNegative is called
-- **THEN** true is returned
+- **THEN** −50 is negative
 
 ### Requirement: Transaction Recording
 
-The system SHALL record financial transactions with type, amount, date, and description.
+`recordTransaction` SHALL append transactions with type, signed amount (expenses negative), ISO 8601 date, and description.
 
 #### Scenario: Record income transaction
 
-- **GIVEN** a transaction with type CONTRACT_PAYMENT, amount 100000, and description "Monthly payment"
-- **WHEN** recordTransaction is called
-- **THEN** transaction is added to finances.transactions array
+- **THEN** CONTRACT_PAYMENT +100000 "Monthly payment" is appended
 
 #### Scenario: Record expense transaction
 
-- **GIVEN** a transaction with type SALARY, amount -5000, and description "Daily salaries"
-- **WHEN** recordTransaction is called
-- **THEN** transaction is added with negative amount
+- **THEN** SALARY −5000 "Daily salaries" is appended with a negative amount
 
 #### Scenario: Transaction has timestamp
 
-- **GIVEN** a transaction is recorded
-- **WHEN** the transaction is inspected
-- **THEN** it has a date field with ISO 8601 timestamp
+- **THEN** every transaction has an ISO 8601 date
 
 ### Requirement: Balance Calculation
 
-The system SHALL calculate current balance from all transactions.
+`getBalance` SHALL return the sum of all transaction amounts (0 when none).
 
 #### Scenario: Calculate balance from transactions
 
-- **GIVEN** transactions [+100000, -5000, -800, +50000]
-- **WHEN** getBalance is called
-- **THEN** balance is 144200 C-bills
+- **THEN** +100000 −5000 −800 +50000 = 144200
 
 #### Scenario: Empty transactions have zero balance
 
-- **GIVEN** no transactions
-- **WHEN** getBalance is called
-- **THEN** balance is 0 C-bills
+- **THEN** no transactions → 0
 
 #### Scenario: Balance reflects all transaction types
 
-- **GIVEN** transactions of various types (income, expenses, salvage)
-- **WHEN** getBalance is called
-- **THEN** balance is sum of all transaction amounts
+- **THEN** every type contributes to the sum
 
 ### Requirement: Daily Cost Calculation
 
-The system SHALL calculate daily costs for salaries and maintenance based on
-campaign state. Per-person salary SHALL include the personnel rank pay
-multiplier (the dominant MekHQ salary driver) in addition to the experience-level
-multiplier and any secondary-role base, so that two personnel of the same
-experience level but different rank SHALL be billed different salaries.
+`calculateDailyCosts` SHALL compute salaries (base per person × `salaryMultiplier`) plus maintenance (base per unit × `maintenanceCostMultiplier`). Each person's salary SHALL include the rank pay multiplier (MekHQ's dominant salary driver) as well as the experience-level multiplier and any secondary-role base, so equal experience at different ranks costs different amounts.
 
 #### Scenario: Calculate salary costs
 
-- **GIVEN** 10 active personnel with base salary 500 C-bills/day
-- **WHEN** calculateDailyCosts is called
-- **THEN** salary cost is 5000 C-bills
+- **THEN** 10 personnel at 500/day cost 5000
 
 #### Scenario: Calculate maintenance costs
 
-- **GIVEN** 8 units with base maintenance 100 C-bills/day
-- **WHEN** calculateDailyCosts is called
-- **THEN** maintenance cost is 800 C-bills
+- **THEN** 8 units at 100/day cost 800
 
 #### Scenario: Apply cost multipliers
 
-- **GIVEN** 10 personnel, salaryMultiplier 1.5, 8 units, maintenanceCostMultiplier 0.8
-- **WHEN** calculateDailyCosts is called
-- **THEN** total cost is (10 × 500 × 1.5) + (8 × 100 × 0.8) = 8140 C-bills
+- **THEN** (10 × 500 × 1.5) + (8 × 100 × 0.8) = 8140
 
 #### Scenario: Rank multiplier raises senior personnel salary
 
-- **GIVEN** two personnel of the same experience level, one holding a senior rank with a
-  rank pay multiplier above 1.0 and one at the base rank
-- **WHEN** calculateDailyCosts is called
-- **THEN** the senior-rank person's salary contribution SHALL be the base experience-level
-  salary multiplied by the rank pay multiplier
-- **AND** it SHALL exceed the base-rank person's salary contribution.
+- **THEN** a senior rank with pay multiplier > 1.0 costs experience salary × that multiplier, more than the base-rank peer
 
 ### Requirement: Contract Payment Processing
 
-The system SHALL process contract payments crediting amounts to campaign finances.
+`processContractPayment` SHALL credit each payment as its own transaction whose description names the contract and payment type.
 
 #### Scenario: Credit contract payment
 
-- **GIVEN** a contract with monthly payment 50000 C-bills
-- **WHEN** processContractPayment is called
-- **THEN** 50000 C-bills are added to balance and transaction is recorded
+- **THEN** a 50000 monthly payment adds 50000 and records it
 
 #### Scenario: Payment includes description
 
-- **GIVEN** a contract payment
-- **WHEN** processContractPayment is called
-- **THEN** transaction description includes contract name and payment type
+- **THEN** the description includes contract name and payment type
 
 #### Scenario: Multiple payments are tracked
 
-- **GIVEN** multiple contracts with payments
-- **WHEN** processContractPayment is called for each
-- **THEN** all payments are recorded as separate transactions
+- **THEN** each payment is a separate transaction
 
 ### Requirement: Transaction Types
 
-The system SHALL support 10 transaction types for categorizing financial activity.
+The system SHALL support 10 transaction types, including CONTRACT_PAYMENT, SALARY, MAINTENANCE, and SALVAGE.
 
 #### Scenario: Contract payment transaction
 
-- **GIVEN** a contract payment
-- **WHEN** transaction is recorded
-- **THEN** type is CONTRACT_PAYMENT
+- **THEN** contract payments are CONTRACT_PAYMENT
 
 #### Scenario: Salary transaction
 
-- **GIVEN** daily salary costs
-- **WHEN** transaction is recorded
-- **THEN** type is SALARY
+- **THEN** salaries are SALARY
 
 #### Scenario: Maintenance transaction
 
-- **GIVEN** daily maintenance costs
-- **WHEN** transaction is recorded
-- **THEN** type is MAINTENANCE
+- **THEN** maintenance is MAINTENANCE
 
 #### Scenario: Salvage transaction
 
-- **GIVEN** battle salvage
-- **WHEN** transaction is recorded
-- **THEN** type is SALVAGE
+- **THEN** salvage is SALVAGE
 
 ### Requirement: Financial Service
 
-The system SHALL provide a FinanceService with methods for all financial operations.
+The system SHALL provide `FinanceService` with `recordTransaction`, `getBalance`, and `calculateDailyCosts`.
 
 #### Scenario: Service records transactions
 
-- **GIVEN** FinanceService instance
-- **WHEN** recordTransaction is called
-- **THEN** transaction is added to finances
+- **THEN** `recordTransaction` appends to finances
 
 #### Scenario: Service calculates balance
 
-- **GIVEN** FinanceService instance with transactions
-- **WHEN** getBalance is called
-- **THEN** correct balance is returned
+- **THEN** `getBalance` returns the correct balance
 
 #### Scenario: Service calculates daily costs
 
-- **GIVEN** FinanceService instance and campaign state
-- **WHEN** calculateDailyCosts is called
-- **THEN** total daily costs are returned
+- **THEN** `calculateDailyCosts` returns total daily costs
 
 ### Requirement: Immutable Finances
 
-The system SHALL use readonly fields on IFinances interface to prevent accidental mutations.
+`IFinances` (transactions, balance) SHALL be readonly; adding a transaction creates a new finances object, and `Money` operations never mutate.
 
 #### Scenario: Finances fields are readonly
 
-- **GIVEN** an IFinances interface
-- **WHEN** the interface is inspected
-- **THEN** transactions array and balance are marked readonly
+- **THEN** transactions and balance are readonly
 
 #### Scenario: Updates require new objects
 
-- **GIVEN** a finances object
-- **WHEN** a transaction needs to be added
-- **THEN** a new finances object must be created with the updated transactions array
+- **THEN** adding a transaction produces a new finances object
 
 #### Scenario: Money objects are immutable
 
-- **GIVEN** a Money object in finances
-- **WHEN** operations are performed
-- **THEN** new Money objects are returned and original is unchanged
+- **THEN** operations return new `Money` values
 
 ### Requirement: Test Coverage
 
-The system SHALL have comprehensive test coverage for financial operations.
+The system SHALL test Money arithmetic, comparison and formatting, every transaction type, balance combinations, and edge cases (zero, negative, large amounts, rounding).
 
 #### Scenario: Money class fully tested
 
-- **GIVEN** Money class tests
-- **WHEN** tests are run
-- **THEN** all arithmetic, comparison, and formatting operations are covered
+- **THEN** all Money operations are covered
 
 #### Scenario: Transaction recording tested
 
-- **GIVEN** FinanceService tests
-- **WHEN** tests are run
-- **THEN** all transaction types and recording scenarios are covered
+- **THEN** every transaction type is covered
 
 #### Scenario: Balance calculation tested
 
-- **GIVEN** balance calculation tests
-- **WHEN** tests are run
-- **THEN** various transaction combinations and edge cases are covered
+- **THEN** varied transaction combinations are covered
 
 #### Scenario: Edge cases tested
 
-- **GIVEN** financial tests
-- **WHEN** tests are run
-- **THEN** edge cases (zero balance, negative balance, large amounts, rounding) are covered
+- **THEN** zero, negative, large, and rounding cases are covered
 
 ### Requirement: Parts Acquisition Delivery Destination
 
-When an acquisition request reaches its delivery date, the system SHALL increment
-the campaign parts inventory by the delivered part(s), not merely flip the
-request's status to `delivered`. A part purchased with C-bills SHALL become a
-usable asset that the repair-ticket completion processor can consume.
+On its delivery date an acquisition SHALL become `delivered` and add its part(s) to the parts inventory, where repair tickets can consume them.
 
 #### Scenario: A delivered part enters the inventory
 
-- **GIVEN** an in-transit acquisition request whose delivery date has arrived
-- **WHEN** the acquisition processor processes deliveries
-- **THEN** the request status SHALL become `delivered`
-- **AND** the campaign parts inventory SHALL be incremented by the delivered part(s).
+- **THEN** delivery sets `delivered` and increments the inventory
 
 #### Scenario: A delivered part is consumable by repair
 
-- **GIVEN** a delivered acquisition part now in the parts inventory and a repair ticket
-  requiring that part
-- **WHEN** the repair-progress processor advances the ticket
-- **THEN** the ticket SHALL be able to consume the delivered part from the inventory to
-  reach completion.
+- **THEN** a ticket needing that part can consume it and complete
 
 ### Requirement: GM Funds Transaction Correction Proof
 
-Campaign finances SHALL remain covered by the Wave 8 campaign ledger QC proof for GM funds transaction corrections, including merchant reversal scenarios.
+The Wave 8 campaign ledger QC proof SHALL continue to cover GM funds corrections, including merchant reversals.
 
 #### Scenario: Funds correction proof covers net balance and transaction history
 
-- **GIVEN** a GM reverses or corrects a campaign funds transaction
-- **WHEN** the campaign ledger QC validator runs
-- **THEN** it SHALL validate focused test anchors proving the resulting balance and transaction history are projected before approval and applied only after approval
+- **THEN** the validator checks test anchors proving the resulting balance and history are projected before approval and applied only after it
 
 ### Requirement: Travel and time cost projection
-Campaign finances SHALL project travel fees, daily upkeep, payroll, loan, maintenance, repair, and other configured time-passage costs before travel or time cascade commands are committed.
+
+Campaign finances SHALL project travel fees, daily upkeep, payroll, loans, maintenance, repair, and other time-passage costs before travel or time-cascade commands commit.
 
 #### Scenario: Travel preview shows funds delta
-- **WHEN** a travel preview spans one or more days
-- **THEN** the preview SHALL show itemized expected costs and the projected funds balance after arrival
+
+- **THEN** a multi-day travel preview itemises costs and the projected balance on arrival
 
 #### Scenario: Committed ledger matches preview
-- **WHEN** travel or time passage is committed
-- **THEN** the finance ledger and activity entries SHALL match the previewed cost categories or record an explicit drift/reconciliation warning
+
+- **THEN** committed ledger and activity entries match the previewed categories or record an explicit drift warning

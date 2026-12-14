@@ -2,22 +2,21 @@
 
 ## Purpose
 
-Defines Movement System requirements for Walk/Run MP Calculation, Jump Jets, Movement Enhancements, and Variable Equipment Context, preserving the source-of-truth scope introduced by archived change implement-phase2-construction.
+Movement rules for construction and play: walk/run/jump MP, movement enhancements, heat effects on MP and movement heat, terrain/elevation/posture legality, aerospace 2D flight, movement events and step chains, projection/commit agreement and per-turn movement reset. Construction sources: `src/hooks/useMovementCalculations.ts` and `src/utils/construction/movementCalculations.ts`. The construction hook's jump-jet types are `Standard`, `Improved` and `Mechanical Jump Boosters`, and its enhancements are `masc`, `tsm` and `supercharger`.
+
 ## Requirements
+
 ### Requirement: Walk/Run MP Calculation
 
-Movement points SHALL be calculated from engine rating and tonnage.
+Movement points SHALL be calculated from engine rating and tonnage: `walkMP = floor(engineRating / tonnage)` (minimum 1) and `runMP = ceil(walkMP × 1.5)`.
 
 #### Scenario: Walk MP
 
-- **WHEN** calculating walk MP
-- **THEN** walkMP = floor(engineRating / tonnage)
-- **AND** minimum walk MP = 1
+- **THEN** walkMP SHALL be floor(engineRating / tonnage), minimum 1
 
 #### Scenario: Run MP
 
-- **WHEN** calculating run MP
-- **THEN** runMP = ceil(walkMP × 1.5)
+- **THEN** runMP SHALL be ceil(walkMP × 1.5)
 
 ### Requirement: Jump Jets
 
@@ -25,66 +24,40 @@ The system SHALL support 8 jump jet types.
 
 #### Scenario: Standard jump jets
 
-- **WHEN** using standard jump jets
-- **THEN** jump MP = number of jump jets
-- **AND** jump jets SHALL not exceed walk MP
-- **AND** weight varies by tonnage class
+- **THEN** standard jump MP SHALL equal the number of jump jets, SHALL NOT exceed walk MP, and jet weight SHALL vary by tonnage class
 
 ### Requirement: Movement Enhancements
 
-The system SHALL support MASC, TSM, Supercharger, and Partial Wing with accurate variable calculations using the `EquipmentCalculatorService`.
+The system SHALL support MASC, TSM, Supercharger, and Partial Wing with accurate variable calculations using the `EquipmentCalculatorService`. Context SHALL supply `mechTonnage`, `engineRating`, `engineWeight` and `directFireWeaponTonnage`.
 
 #### Scenario: MASC weight calculation (IS)
 
-- **WHEN** calculating Inner Sphere MASC weight
-- **THEN** weight = round(tonnage / 20) to nearest whole ton
-- **AND** criticalSlots = weight
-- **AND** cost = tonnage × 1000 C-Bills
-- **AND** example: 85t mech = 4 tons (4.25 rounds to 4), 90t mech = 5 tons (4.5 rounds to 5)
-- **AND** calculation SHALL use `EquipmentCalculatorService.calculateProperties('masc-is', context)`
+- **THEN** IS MASC weight SHALL be round(tonnage / 20) (85t → 4, 90t → 5), slots = weight, cost = tonnage × 1000 C-Bills, via `EquipmentCalculatorService.calculateProperties('masc-is', context)`
 
 #### Scenario: MASC weight calculation (Clan)
 
-- **WHEN** calculating Clan MASC weight
-- **THEN** weight = round(tonnage / 25) to nearest whole ton
-- **AND** criticalSlots = weight
-- **AND** cost = tonnage × 1000 C-Bills
-- **AND** calculation SHALL use `EquipmentCalculatorService.calculateProperties('masc-clan', context)`
+- **THEN** Clan MASC weight SHALL be round(tonnage / 25), slots = weight, cost = tonnage × 1000 C-Bills, via `EquipmentCalculatorService.calculateProperties('masc-clan', context)`
 
 #### Scenario: Supercharger weight calculation
 
-- **WHEN** calculating Supercharger weight
-- **THEN** weight = ceil(engineWeight / 10) rounded to 0.5 tons
-- **AND** criticalSlots = 1 (fixed, does not vary)
-- **AND** cost = engineWeight × 10000 C-Bills
-- **AND** calculation SHALL use `EquipmentCalculatorService.calculateProperties('supercharger', context)`
+- **THEN** Supercharger weight SHALL be ceil(engineWeight / 10) rounded to 0.5 t, 1 fixed slot, cost = engineWeight × 10000 C-Bills, via `EquipmentCalculatorService.calculateProperties('supercharger', context)`
 
 #### Scenario: Supercharger placement restrictions
 
-- **WHEN** placing Supercharger on mech
-- **THEN** Supercharger MUST be adjacent to engine
-- **AND** Supercharger MUST be in torso location
+- **THEN** a Supercharger MUST be in a torso location adjacent to the engine
 
 #### Scenario: Partial Wing weight calculation
 
-- **WHEN** calculating Partial Wing weight
-- **THEN** weight = mechTonnage × 0.05 rounded to 0.5 tons
-- **AND** criticalSlots = 3 per side torso (6 total)
-- **AND** cost = weight × 50000 C-Bills
+- **THEN** Partial Wing weight SHALL be mechTonnage × 0.05 rounded to 0.5 t, 3 slots per side torso (6 total), cost = weight × 50000 C-Bills
 
 #### Scenario: TSM cost calculation
 
-- **WHEN** calculating Triple Strength Myomer cost
-- **THEN** cost = mechTonnage × 16000 C-Bills
-- **AND** weight = 0 (replaces standard myomer)
-- **AND** criticalSlots = 6 distributed across torso/legs
+- **THEN** TSM cost SHALL be mechTonnage × 16000 C-Bills, weight 0 (replaces standard myomer), 6 slots across torso/legs
 
 #### Scenario: Enhancement recalculation on engine change
 
-- **WHEN** engine rating or engine type changes
-- **AND** MASC or Supercharger is equipped
-- **THEN** enhancement weight and slots SHALL be recalculated
-- **AND** equipment instances SHALL be updated with new values
+- **WHEN** engine rating or type changes with MASC or Supercharger equipped
+- **THEN** their weight and slots SHALL be recalculated and the equipment instances updated
 
 ### Requirement: Variable Equipment Context
 
@@ -92,78 +65,55 @@ The system SHALL provide calculation context for variable equipment.
 
 #### Scenario: Context availability
 
-- **WHEN** calculating variable equipment properties
-- **THEN** context SHALL provide mechTonnage
-- **AND** context SHALL provide engineRating
-- **AND** context SHALL provide engineWeight
-- **AND** context SHALL provide directFireWeaponTonnage
+- **THEN** the context SHALL provide mechTonnage, engineRating, engineWeight and directFireWeaponTonnage
 
 ### Requirement: Heat MP Reduction
 
-Heat SHALL reduce available walking movement points using the formula `floor(heat / 5)`. Available running and sprinting MP SHALL be re-derived from the heat-adjusted walk MP (`run = ceil(adjustedWalk * 1.5)`; `sprint = adjustedWalk * 2` without active MP boosters), never by subtracting the penalty from the pre-derived run or sprint values. Jump MP SHALL NOT be reduced by heat.
+Heat SHALL reduce available walking movement points using the formula `floor(heat / 5)`. Available running and sprinting MP SHALL be re-derived from the heat-adjusted walk MP (`run = ceil(adjustedWalk * 1.5)`; `sprint = adjustedWalk * 2` without active MP boosters), never by subtracting the penalty from the pre-derived run or sprint values. Jump MP SHALL NOT be reduced by heat. Walk MP SHALL NOT drop below 0.
 
 #### Scenario: Heat 9 reduces MP by 1
 
-- **WHEN** a unit has heat level 9
-- **THEN** available walking MP SHALL be reduced by `floor(9 / 5) = 1`
-- **AND** available running MP SHALL be re-derived from the reduced walk MP
+- **THEN** heat 9 SHALL reduce walk by `floor(9 / 5) = 1`, with run re-derived
 
 #### Scenario: Heat 15 reduces MP by 3
 
-- **WHEN** a unit has heat level 15
-- **THEN** available walking MP SHALL be reduced by `floor(15 / 5) = 3`
-- **AND** available running MP SHALL be re-derived from the reduced walk MP
+- **THEN** heat 15 SHALL reduce walk by `floor(15 / 5) = 3`, with run re-derived
 
 #### Scenario: Heat does not reduce MP below 0
 
-- **WHEN** a unit with Walk 2 has heat level 15 (reduction of 3)
-- **THEN** available Walk MP SHALL be 0 (not negative)
-- **AND** the unit SHALL be unable to walk or run
+- **THEN** walk 2 at heat 15 SHALL give walk 0, and the unit cannot walk or run
 
 #### Scenario: Run MP derives from heat-adjusted walk, not raw subtraction
 
-- **WHEN** a unit with walk 5 and run 8 has heat level 10 (penalty 2)
-- **THEN** available walk MP SHALL be 3
-- **AND** available run MP SHALL be `ceil(3 * 1.5) = 5` (not `8 - 2 = 6`)
+- **THEN** walk 5 / run 8 at heat 10 SHALL give walk 3 and run `ceil(3 * 1.5) = 5` (not `8 - 2 = 6`)
 
 #### Scenario: Jump MP is heat-immune
 
-- **WHEN** a unit with jump 4 has heat level 15 (penalty 3)
-- **THEN** available jump MP SHALL remain 4
+- **THEN** jump 4 at heat 15 SHALL stay 4
 
 ### Requirement: Movement Generates Heat
 
-Movement SHALL generate heat per the canonical rules and add it to the unit's heat accumulator for the current turn.
+Movement SHALL add heat per [Per-Turn Heat Generation](../heat-management-system/spec.md#requirement-per-turn-heat-generation). Standard jump heat uses hexes jumped, with a minimum of 3.
 
 #### Scenario: Walking adds 1 heat
 
-- **GIVEN** a unit that walked any distance this turn
-- **WHEN** movement resolves
-- **THEN** +1 heat SHALL be added
+- **THEN** walking any distance SHALL add +1
 
 #### Scenario: Running adds 2 heat
 
-- **GIVEN** a unit that ran this turn
-- **WHEN** movement resolves
-- **THEN** +2 heat SHALL be added
+- **THEN** running SHALL add +2
 
-#### Scenario: Jump heat is max(3, jumpMP used)
+#### Scenario: Standard jump heat uses hexes jumped
 
-- **GIVEN** a unit that jumped using 5 jump MP
-- **WHEN** movement resolves
-- **THEN** +5 heat SHALL be added
+- **THEN** jumping 5 hexes with 7 jump MP available SHALL add +5
 
 #### Scenario: Minimum jump heat of 3
 
-- **GIVEN** a unit that jumped using 2 jump MP
-- **WHEN** movement resolves
-- **THEN** +3 heat SHALL be added (clamped at 3)
+- **THEN** jumping 2 hexes SHALL add +3
 
 #### Scenario: Stationary unit generates no movement heat
 
-- **GIVEN** a unit that did not move
-- **WHEN** movement resolves
-- **THEN** no heat SHALL be added from movement
+- **THEN** a unit that did not move SHALL add no movement heat
 
 ### Requirement: Heat Reduces Effective Movement
 
@@ -171,90 +121,59 @@ Effective walk MP SHALL be reduced by `floor(heat / 5)` each turn the unit has h
 
 #### Scenario: Heat 9 reduces effective MP by 1
 
-- **GIVEN** a unit with walk 5, run 8, heat 9
-- **WHEN** effective MP is computed
-- **THEN** effective walk SHALL be 4
-- **AND** effective run SHALL be `ceil(4 * 1.5) = 6`
+- **THEN** walk 5 / run 8 at heat 9 SHALL give walk 4 and run `ceil(4 * 1.5) = 6`
 
 #### Scenario: Heat 15 reduces effective MP by 3
 
-- **GIVEN** a unit with walk 5, heat 15
-- **WHEN** effective MP is computed
-- **THEN** effective walk SHALL be 2
+- **THEN** walk 5 at heat 15 SHALL give walk 2
 
 #### Scenario: TSM interaction
 
-- **GIVEN** a unit with walk 5 and TSM active at heat 9
-- **WHEN** effective MP is computed
-- **THEN** effective walk SHALL be 6 (5 base + 2 TSM - 1 heat)
+- **THEN** walk 5 with active TSM at heat 9 SHALL give walk 6 (5 + 2 TSM - 1 heat)
 
 #### Scenario: Run derives from heat-adjusted walk at heat 10
 
-- **GIVEN** a unit with walk 5, run 8, heat 10
-- **WHEN** effective MP is computed
-- **THEN** effective walk SHALL be 3
-- **AND** effective run SHALL be `ceil(3 * 1.5) = 5` (not `8 - 2 = 6`)
+- **THEN** walk 5 / run 8 at heat 10 SHALL give walk 3 and run `ceil(3 * 1.5) = 5` (not `8 - 2 = 6`)
 
 #### Scenario: Jump MP unaffected by heat
 
-- **GIVEN** a unit with walk 5, jump 5, heat 10
-- **WHEN** effective MP is computed
-- **THEN** effective jump SHALL remain 5
+- **THEN** jump 5 at heat 10 SHALL stay 5
 
 ### Requirement: Terrain PSR Triggers
 
-The movement system SHALL trigger piloting skill rolls when entering specific terrain types.
+The movement system SHALL trigger a PSR when a unit enters rubble, runs into rough terrain, or enters or exits water of depth 1+.
 
 #### Scenario: Entering rubble triggers PSR
 
-- **WHEN** a unit enters a rubble hex during movement
-- **THEN** a PSR SHALL be triggered
+- **THEN** entering rubble SHALL trigger a PSR
 
 #### Scenario: Running through rough terrain triggers PSR
 
-- **WHEN** a unit running enters a rough terrain hex
-- **THEN** a PSR SHALL be triggered
+- **THEN** running into rough terrain SHALL trigger a PSR
 
 #### Scenario: Entering water triggers PSR
 
-- **WHEN** a unit enters a water hex (depth 1+) during movement
-- **THEN** a PSR SHALL be triggered
+- **THEN** entering depth 1+ water SHALL trigger a PSR
 
 #### Scenario: Exiting water triggers PSR
 
-- **WHEN** a unit exits a water hex (depth 1+) during movement
-- **THEN** a PSR SHALL be triggered
+- **THEN** exiting depth 1+ water SHALL trigger a PSR
 
 ### Requirement: Prone/Standing-Up Movement Costs
 
-Standing up from prone SHALL cost the represented stand-up MP and require a
-successful PSR unless represented unit rules make the stand-up automatic or
-impossible.
+Standing up from prone SHALL cost the represented stand-up MP and require a successful PSR unless represented unit rules make the stand-up automatic or impossible.
 
 #### Scenario: Playtest3 three-hit heavy-duty gyro stand-up remains rollable
 
-- **GIVEN** `playtest_3` is enabled
-- **AND** a prone Mek has a represented heavy-duty gyro with three gyro hits
-- **WHEN** movement projection or committed movement evaluates a ground
-  stand-up attempt
-- **THEN** the destination SHALL remain reachable when the path is otherwise
-  legal and within budget
-- **AND** the projection SHALL expose a finite stand-up PSR target
-- **AND** the projection SHALL include the represented heavy-duty gyro damage
-  modifier
-- **AND** committed movement SHALL resolve the same finite stand-up PSR instead
-  of treating the gyro as destroyed
+- **GIVEN** `playtest_3` and a prone Mek with a heavy-duty gyro at three hits
+- **WHEN** projection or committed movement evaluates a ground stand-up
+- **THEN** a legal, in-budget destination SHALL stay reachable, the projection SHALL show a finite stand-up PSR target including the heavy-duty gyro damage modifier, and commit SHALL roll that same PSR rather than treat the gyro as destroyed
 
 #### Scenario: Playtest3 four-hit heavy-duty gyro stand-up is impossible
 
-- **GIVEN** `playtest_3` is enabled
-- **AND** a prone Mek has a represented heavy-duty gyro with four gyro hits
-- **WHEN** movement projection or committed movement evaluates a ground
-  stand-up attempt
-- **THEN** the destination SHALL be marked unreachable before commit
-- **AND** the projection SHALL expose `Cannot stand with a destroyed gyro`
-- **AND** committed movement SHALL keep the unit at its origin and prone
-- **AND** committed movement SHALL NOT emit `UnitStood`
+- **GIVEN** `playtest_3` and a prone Mek with a heavy-duty gyro at four hits
+- **THEN** the destination SHALL be unreachable before commit with `Cannot stand with a destroyed gyro`
+- **AND** committed movement SHALL keep the unit prone at its origin without emitting `UnitStood`
 
 ### Requirement: Shutdown Prevents Movement
 
@@ -262,177 +181,115 @@ A shutdown unit SHALL be unable to move during the movement phase.
 
 #### Scenario: Shutdown unit cannot move
 
-- **WHEN** a unit is in shutdown state during the movement phase
-- **THEN** the unit SHALL NOT be permitted to move
-- **AND** the unit SHALL skip the movement phase entirely
+- **THEN** a shutdown unit SHALL NOT move and SHALL skip the movement phase
 
 #### Scenario: Shutdown unit remains in place
 
-- **WHEN** a shutdown unit's movement phase begins
-- **THEN** the unit SHALL remain in its current hex
-- **AND** movement type SHALL be set to "Stationary"
+- **THEN** it SHALL stay in its hex with movement type "Stationary"
 
 ### Requirement: Movement Calculations Hook
 
-The system SHALL provide a React hook for deriving movement statistics from unit configuration.
-
-**Source**: `src/hooks/useMovementCalculations.ts:131-193`
+The system SHALL provide `useMovementCalculations` (`src/hooks/useMovementCalculations.ts:131-193`) to derive movement statistics from unit configuration. Walk MP range is `[ceil(10 / tonnage), floor(400 / tonnage)]`; standard jets cap jump MP at walk MP, while improved jets cap it at run MP.
 
 #### Scenario: Compute Walk/Run MP from engine rating and tonnage
 
-- **GIVEN** a unit with tonnage 50 and engine rating 200
-- **WHEN** useMovementCalculations is called
-- **THEN** walkMP SHALL be 4 (floor(200 / 50))
-- **AND** runMP SHALL be 6 (ceil(4 × 1.5))
+- **THEN** tonnage 50 / rating 200 SHALL give walkMP 4 and runMP 6
 
 #### Scenario: Compute valid Walk MP range from tonnage
 
-- **GIVEN** a unit with tonnage 50
-- **WHEN** useMovementCalculations is called
-- **THEN** walkMPRange.min SHALL be 1 (ceil(10 / 50) = 1)
-- **AND** walkMPRange.max SHALL be 8 (floor(400 / 50) = 8)
+- **THEN** tonnage 50 SHALL give walkMPRange {min: 1, max: 8}
 
 #### Scenario: Compute max Jump MP for standard jump jets
 
-- **GIVEN** a unit with walkMP 4 and jumpJetType STANDARD
-- **WHEN** useMovementCalculations is called
-- **THEN** maxJumpMP SHALL be 4 (standard jets limited to walk MP)
+- **THEN** walkMP 4 with STANDARD jets SHALL give maxJumpMP 4
 
 #### Scenario: Compute max Jump MP for improved jump jets
 
-- **GIVEN** a unit with walkMP 4 and jumpJetType IMPROVED
-- **WHEN** useMovementCalculations is called
-- **THEN** maxJumpMP SHALL be 6 (improved jets can reach run MP = ceil(4 × 1.5))
+- **THEN** walkMP 4 with IMPROVED jets SHALL give maxJumpMP 6 (ceil(4 × 1.5))
 
 #### Scenario: Compute enhanced max Run MP with MASC
 
-- **GIVEN** a unit with walkMP 4 and enhancement MASC
-- **WHEN** useMovementCalculations is called
-- **THEN** maxRunMP SHALL be 8 (floor(4 × 2.0) = 8)
+- **THEN** walkMP 4 with MASC SHALL give maxRunMP 8 (floor(4 × 2.0))
 
 #### Scenario: Compute enhanced max Run MP with TSM
 
-- **GIVEN** a unit with walkMP 4 and enhancement TSM
-- **WHEN** useMovementCalculations is called
-- **THEN** maxRunMP SHALL be 7 (floor(4 × 1.5) + 1 = 7)
+- **THEN** walkMP 4 with TSM SHALL give maxRunMP 7 (floor(4 × 1.5) + 1)
 
 #### Scenario: No enhanced max Run MP without enhancement
 
-- **GIVEN** a unit with walkMP 4 and enhancement null
-- **WHEN** useMovementCalculations is called
-- **THEN** maxRunMP SHALL be undefined
+- **THEN** enhancement null SHALL give maxRunMP undefined
 
 #### Scenario: Detect max engine rating
 
-- **GIVEN** a unit with engine rating 400
-- **WHEN** useMovementCalculations is called
-- **THEN** isAtMaxEngineRating SHALL be true
+- **THEN** rating 400 SHALL set isAtMaxEngineRating true
 
 #### Scenario: Clamp Walk MP to valid range
 
-- **GIVEN** a unit with tonnage 50 (valid range 1-8)
-- **WHEN** clampWalkMP(10) is called
-- **THEN** result SHALL be 8 (clamped to max)
+- **THEN** tonnage 50 with clampWalkMP(10) SHALL return 8
 
 #### Scenario: Clamp Jump MP to max allowed
 
-- **GIVEN** a unit with walkMP 4 and jumpJetType STANDARD (maxJumpMP = 4)
-- **WHEN** clampJumpMP(6) is called
-- **THEN** result SHALL be 4 (clamped to maxJumpMP)
+- **THEN** walkMP 4, STANDARD jets, clampJumpMP(6) SHALL return 4
 
 #### Scenario: Calculate engine rating for desired Walk MP
 
-- **GIVEN** a unit with tonnage 50
-- **WHEN** getEngineRatingForWalkMP(5) is called
-- **THEN** result SHALL be 250 (50 × 5)
+- **THEN** tonnage 50 with getEngineRatingForWalkMP(5) SHALL return 250
 
 ### Requirement: Engine Rating Constraints
 
-Engine rating SHALL be constrained to the range 10-400 per BattleTech TechManual.
-
-**Source**: `src/hooks/useMovementCalculations.ts:26-29`
+Engine rating SHALL be constrained to the range 10-400 per BattleTech TechManual (`MIN_ENGINE_RATING`/`MAX_ENGINE_RATING`, `src/hooks/useMovementCalculations.ts:26-29`).
 
 #### Scenario: Minimum engine rating
 
-- **WHEN** calculating valid Walk MP range
-- **THEN** minimum engine rating SHALL be 10
+- **THEN** the minimum engine rating SHALL be 10
 
 #### Scenario: Maximum engine rating
 
-- **WHEN** calculating valid Walk MP range
-- **THEN** maximum engine rating SHALL be 400
+- **THEN** the maximum engine rating SHALL be 400
 
 #### Scenario: Walk MP range for 100-ton unit
 
-- **GIVEN** a unit with tonnage 100
-- **WHEN** calculating valid Walk MP range
-- **THEN** walkMPRange.min SHALL be 1 (ceil(10 / 100) = 1)
-- **AND** walkMPRange.max SHALL be 4 (floor(400 / 100) = 4)
+- **THEN** tonnage 100 SHALL give walkMPRange {min: 1, max: 4}
 
 ### Requirement: Movement Enhancement Effects
 
-The system SHALL calculate enhanced maximum Run MP based on active movement enhancements.
-
-**Source**: `src/utils/construction/movementCalculations.ts:42-82`
+The system SHALL compute enhanced max run MP as `floor(walkMP × (1.5 + runMultiplierBonus)) + flatMPBonus` (`src/utils/construction/movementCalculations.ts:42-82`). MASC and Supercharger add `runMultiplierBonus` 0.5; TSM adds `flatMPBonus` 1.
 
 #### Scenario: MASC enhancement
 
-- **GIVEN** a unit with walkMP 4 and MASC equipped
-- **WHEN** calculating enhanced max Run MP
-- **THEN** runMultiplierBonus SHALL be 0.5
-- **AND** maxRunMP SHALL be floor(4 × 2.0) = 8
+- **THEN** walkMP 4 with MASC SHALL give bonus 0.5 and maxRunMP 8
 
 #### Scenario: Supercharger enhancement
 
-- **GIVEN** a unit with walkMP 4 and Supercharger equipped
-- **WHEN** calculating enhanced max Run MP
-- **THEN** runMultiplierBonus SHALL be 0.5
-- **AND** maxRunMP SHALL be floor(4 × 2.0) = 8
+- **THEN** walkMP 4 with Supercharger SHALL give bonus 0.5 and maxRunMP 8
 
 #### Scenario: TSM enhancement
 
-- **GIVEN** a unit with walkMP 4 and TSM equipped
-- **WHEN** calculating enhanced max Run MP
-- **THEN** flatMPBonus SHALL be 1
-- **AND** maxRunMP SHALL be floor(4 × 1.5) + 1 = 7
+- **THEN** walkMP 4 with TSM SHALL give flatMPBonus 1 and maxRunMP 7
 
 #### Scenario: Multiple enhancements (MASC + TSM)
 
-- **GIVEN** a unit with walkMP 4, MASC, and TSM equipped
-- **WHEN** calculating enhanced max Run MP
-- **THEN** runMultiplierBonus SHALL be 0.5
-- **AND** flatMPBonus SHALL be 1
-- **AND** maxRunMP SHALL be floor(4 × 2.0) + 1 = 9
+- **THEN** walkMP 4 with MASC and TSM SHALL give maxRunMP floor(4 × 2.0) + 1 = 9
 
 ### Requirement: Hook Memoization
 
-The hook SHALL memoize all computed values to prevent unnecessary recalculations.
-
-**Source**: `src/hooks/useMovementCalculations.ts:137-180`
+The hook SHALL memoize all computed values to prevent unnecessary recalculations (`src/hooks/useMovementCalculations.ts:137-180`).
 
 #### Scenario: Memoize walkMP
 
-- **GIVEN** a unit with engineRating and tonnage
-- **WHEN** useMovementCalculations is called multiple times with same inputs
-- **THEN** walkMP SHALL be computed only once (useMemo dependency: [engineRating, tonnage])
+- **THEN** walkMP SHALL depend only on [engineRating, tonnage]
 
 #### Scenario: Memoize runMP
 
-- **GIVEN** a unit with walkMP
-- **WHEN** useMovementCalculations is called multiple times with same walkMP
-- **THEN** runMP SHALL be computed only once (useMemo dependency: [walkMP])
+- **THEN** runMP SHALL depend only on [walkMP]
 
 #### Scenario: Memoize maxRunMP
 
-- **GIVEN** a unit with walkMP and enhancement
-- **WHEN** useMovementCalculations is called multiple times with same inputs
-- **THEN** maxRunMP SHALL be computed only once (useMemo dependency: [enhancement, walkMP])
+- **THEN** maxRunMP SHALL depend only on [enhancement, walkMP]
 
 #### Scenario: Memoize helper functions
 
-- **GIVEN** a unit with tonnage
-- **WHEN** useMovementCalculations is called multiple times with same tonnage
-- **THEN** getEngineRatingForWalkMP, clampWalkMP, clampJumpMP SHALL be stable references
+- **THEN** getEngineRatingForWalkMP, clampWalkMP and clampJumpMP SHALL be stable references for the same tonnage
 
 ### Requirement: Aerospace 2D Simplified Movement
 
@@ -440,24 +297,17 @@ Aerospace movement SHALL use a 2D-simplified flight model: a path on the hex map
 
 #### Scenario: 2D-simplified mode — legacy flying unit range
 
-- **GIVEN** an ASF with safeThrust 6
-- **WHEN** computing legal movement for the turn
-- **THEN** the unit SHALL be allowed to move up to `2 × safeThrust = 12 hexes`
-- **AND** the path SHALL be a straight line from the current hex plus at most one ≤ 60° turn
+- **THEN** an ASF with safeThrust 6 SHALL move up to `2 × safeThrust = 12 hexes` in a straight line plus at most one ≤ 60° turn
 
 #### Scenario: 2D-simplified mode — reaching board edge exits unit
 
-- **GIVEN** a flying unit whose path reaches a board-edge hex
-- **WHEN** movement is resolved
-- **THEN** an `AerospaceExited` event SHALL fire
-- **AND** the unit SHALL enter off-map state for the scenario-defined return delay (default 2 turns)
+- **WHEN** a flying unit's path reaches a board-edge hex
+- **THEN** `AerospaceExited` SHALL fire and the unit SHALL go off-map for the scenario return delay (default 2 turns)
 
 #### Scenario: 2D-simplified mode — re-entry from off-map
 
-- **GIVEN** a flying unit in off-map state whose return delay has elapsed
-- **WHEN** its owner chooses a board-edge re-entry hex
-- **THEN** an `AerospaceEntered` event SHALL fire
-- **AND** the unit SHALL resume movement with the facing it had at exit
+- **WHEN** the return delay has elapsed and the owner picks a board-edge hex
+- **THEN** `AerospaceEntered` SHALL fire and the unit SHALL resume with its exit facing
 
 ### Requirement: Fuel Consumption per Turn
 
@@ -465,11 +315,8 @@ Flying units SHALL consume fuel equal to the thrust used each turn.
 
 #### Scenario: Fuel burn
 
-- **GIVEN** an ASF that moves its full 2 × safeThrust during a turn
 - **WHEN** end-of-turn cleanup runs
-- **THEN** fuel points SHALL decrease by the thrust actually used that turn
-- **AND** when fuel reaches 0 a `FuelDepleted` event SHALL fire
-- **AND** the unit SHALL leave the board at the next movement phase (cannot re-enter this scenario)
+- **THEN** fuel SHALL drop by the thrust used; at 0 `FuelDepleted` SHALL fire and the unit SHALL leave the board next movement phase without re-entry this scenario
 
 ### Requirement: Fly-Over Strafe Movement
 
@@ -477,107 +324,59 @@ The system SHALL allow a flying unit to declare a strafe path during movement, a
 
 #### Scenario: 2D-simplified strafe — base +2 only
 
-- **GIVEN** an ASF strafing 4 hexes, 2 of which contain enemy ground units
-- **WHEN** the player declares strafe on those hexes
-- **THEN** Nose or Wing weapons SHALL fire at ground units in those hexes during movement
-- **AND** each strafed shot SHALL add +2 to-hit penalty
-- **AND** an `AerospaceFlyOver` event SHALL record affected hexes and damage applied
+- **GIVEN** an ASF strafing 4 hexes, 2 with enemy ground units
+- **THEN** Nose or Wing weapons SHALL fire at those units during movement, each shot at +2, and `AerospaceFlyOver` SHALL record affected hexes and damage
 
 ### Requirement: Planned Movement UI Projection
 
-The movement system SHALL expose a `plannedMovement` projection shape on the
-gameplay store that represents the player's in-progress (uncommitted)
-movement plan for a selected unit, so UI surfaces can render path previews
-and facing pickers without mutating session state.
+The movement system SHALL expose a `plannedMovement` projection shape on the gameplay store that represents the player's in-progress (uncommitted) movement plan for a selected unit, so UI surfaces can render path previews and facing pickers without mutating session state.
 
 #### Scenario: Planned movement records destination, path, and facing
 
-- **GIVEN** a selected Player-side unit during Movement phase
-- **WHEN** the player hovers a reachable hex and commits it as destination
-- **THEN** `plannedMovement` SHALL contain `unitId`, `destination`, `path`,
-  `mpType`, and `facing`
-- **AND** `facing` SHALL default to the travel direction of the final path
-  segment
+- **WHEN** the player commits a reachable hex as destination for a selected Player unit in Movement
+- **THEN** `plannedMovement` SHALL hold `unitId`, `destination`, `path`, `mpType` and `facing`, with `facing` defaulting to the last segment's travel direction
 
 #### Scenario: Planned movement cleared on phase exit
 
-- **GIVEN** `plannedMovement` is set for the current Movement phase
-- **WHEN** the phase transitions to Weapon Attack
-- **THEN** `plannedMovement` SHALL be cleared to `null`
+- **THEN** entering Weapon Attack SHALL set `plannedMovement` to `null`
 
 #### Scenario: Planned movement cleared on deselection
 
-- **GIVEN** `plannedMovement` is set for unit A
-- **WHEN** the player selects unit B
-- **THEN** `plannedMovement` for A SHALL be cleared
-- **AND** the store SHALL hold at most one `plannedMovement` at a time
+- **THEN** selecting another unit SHALL clear the plan; the store holds at most one `plannedMovement`
 
 ### Requirement: Reachable Hex Derivation by MP Type
 
-The movement system SHALL provide a `deriveReachableHexes(unit, mpType)`
-function that returns every hex reachable with the given movement type
-(Walk, Run, Jump), including the MP cost to each hex, using the existing A*
-pathfinder.
+The movement system SHALL provide a `deriveReachableHexes(unit, mpType)` function that returns every hex reachable with the given movement type (Walk, Run, Jump), including the MP cost to each hex, using the existing A* pathfinder.
 
 #### Scenario: Imported unit height feeds bridge clearance
 
-- **GIVEN** a represented unit has an explicit imported entity height or a
-  source-derived entity height for a supported Mek, VTOL, tank, small craft,
-  dropship, or conventional infantry mount class
-- **AND** LAM and QuadVee conversion-mode data, when represented, can change the
-  source-derived entity height
-- **AND** represented conventional infantry mount height, beast-size, or
-  MegaMek mount identity data can source-derive the infantry entity height
-- **AND** later runtime state may override the imported height directly, switch
-  a LAM/QuadVee conversion mode, or mount/dismount conventional infantry
-- **AND** the unit's movement capability is used for movement projection
-- **WHEN** naval, hydrofoil, or submarine bridge-clearance movement is projected
-  across represented water and bridge terrain
-- **THEN** the projection SHALL use the runtime-resolved entity height, falling
-  back to the imported entity height when no runtime override is present, for
-  the bridge-clearance decision
-- **AND** the committed movement validation SHALL reject or accept the same
-  supplied path with the same bridge-clearance result
+- **GIVEN** a unit with an imported or source-derived entity height (supported Mek, VTOL, tank, small craft, dropship or conventional infantry mount class; LAM/QuadVee conversion mode and infantry mount height, beast-size or MegaMek mount identity can change it; runtime state may override the height, switch mode or mount/dismount)
+- **WHEN** naval, hydrofoil or submarine bridge-clearance movement is projected across water and bridge terrain
+- **THEN** projection SHALL use the runtime-resolved height, falling back to the imported height
+- **AND** committed validation SHALL give the same bridge-clearance result for the same path
 
 ### Requirement: Movement Commit Event Emission
 
-The movement system SHALL, on player-confirmed movement commit, append a
-`MovementLocked` event to the session event stream whose payload contains
-the committed path, final facing, and declared MP type.
+The movement system SHALL, on player-confirmed movement commit, append a `MovementLocked` event to the session event stream whose payload contains the committed path, final facing, and declared MP type.
 
 #### Scenario: Commit path emits MovementLocked event
 
-- **GIVEN** a valid `plannedMovement` for a Player-side unit
-- **WHEN** the player clicks "Commit Move"
-- **THEN** a `MovementLocked` event SHALL be appended with
-  `{unitId, path, facing, mpType}`
-- **AND** the unit's position SHALL update to the path's terminal hex
-- **AND** the unit's facing SHALL update to the planned facing
+- **WHEN** the player clicks "Commit Move" on a valid plan
+- **THEN** `MovementLocked` `{unitId, path, facing, mpType}` SHALL be appended and the unit SHALL move to the terminal hex with the planned facing
 
 #### Scenario: Commit with invalid destination rejected
 
-- **GIVEN** a `plannedMovement` whose destination is now unreachable
-  because an intervening event blocked the path
-- **WHEN** the player clicks "Commit Move"
-- **THEN** the commit SHALL be rejected
-- **AND** no `MovementLocked` event SHALL be appended
-- **AND** an error toast `"Destination no longer reachable"` SHALL
-  display
+- **GIVEN** an intervening event made the destination unreachable
+- **THEN** the commit SHALL be rejected with no `MovementLocked` and the toast `"Destination no longer reachable"`
 
 ### Requirement: Movement Animation Replay Backfill
 
-The movement event consumers (animation layer, replay) SHALL handle
-legacy event streams that lack full path data without crashing, so
-older sessions remain replayable after the path-bearing event
-contract (`MovementLocked` / `MovementCommitted`) lands.
+The movement event consumers (animation layer, replay) SHALL handle legacy event streams that lack full path data without crashing, so older sessions remain replayable after the path-bearing event contract (`MovementLocked` / `MovementCommitted`) lands.
 
 #### Scenario: Backfill for legacy events
 
-- **GIVEN** a replay stream with older events that only store
-  destination
-- **WHEN** the animation layer plays them back
-- **THEN** the animation SHALL use an instant-snap fallback
-- **AND** no crash SHALL occur from missing path data
+- **GIVEN** legacy events storing only the destination
+- **THEN** animation SHALL snap instantly without crashing
 
 ### Requirement: Movement Phase Step Chain Emission
 
@@ -601,42 +400,23 @@ The runner MAY skip emitting a step type that is not yet implemented in the engi
 
 #### Scenario: A walk-only move emits forward steps and turn steps in commit order
 
-- **GIVEN** a unit committing a 5-MP walk that consists of: forward 2 hexes, turn right, forward 2 hexes, turn right, forward 1 hex
-- **WHEN** the runner emits the `movement_declared` event
-- **THEN** `payload.steps` SHALL be exactly:
-  ```
-  [{kind:'forward', index:0, ...}, {kind:'forward', index:1, ...},
-   {kind:'turn', index:2, ...},
-   {kind:'forward', index:3, ...}, {kind:'forward', index:4, ...},
-   {kind:'turn', index:5, ...},
-   {kind:'forward', index:6, ...}]
-  ```
-- **AND** the sum of `step.mpCost` SHALL equal `payload.mpUsed`
+- **GIVEN** a 5-MP walk: forward 2, turn right, forward 2, turn right, forward 1
+- **THEN** `payload.steps` SHALL be forward(0), forward(1), turn(2), forward(3), forward(4), turn(5), forward(6), and the `step.mpCost` sum SHALL equal `payload.mpUsed`
 
 #### Scenario: A jump move emits a single jump step (not a chain of forward steps)
 
-- **GIVEN** a unit jumping 4 hexes from `(q=0, r=0)` to `(q=4, r=0)` for 4 MP
-- **WHEN** the runner emits the `movement_declared` event
-- **THEN** `payload.steps` SHALL contain exactly one entry with `kind: 'jump'`
-- **AND** that entry's `from` and `to` SHALL match the move's `from` and `to`
-- **AND** that entry's `mpCost` SHALL equal `payload.mpUsed`
-- **AND** `payload.movementType` SHALL be `'jump'`
+- **GIVEN** a 4-MP jump from `(q=0, r=0)` to `(q=4, r=0)`
+- **THEN** `payload.steps` SHALL hold exactly one `kind: 'jump'` entry with the move's `from`/`to` and `mpCost` equal to `payload.mpUsed`, and `payload.movementType` SHALL be `'jump'`
 
 #### Scenario: A charge declaration produces a chargeDeclared step at the end of the chain
 
-- **GIVEN** a unit declaring a charge attack against opponent-1 at the end of a 3-hex straight-line forward move
-- **WHEN** the runner emits the `movement_declared` event
-- **THEN** the last entry in `payload.steps` SHALL have `kind: 'chargeDeclared'`
-- **AND** that entry's `targetId` SHALL be `'opponent-1'`
-- **AND** that entry's `straightLineHexes` SHALL be `3`
+- **GIVEN** a charge on opponent-1 after a 3-hex straight forward move
+- **THEN** the last step SHALL be `kind: 'chargeDeclared'` with `targetId` `'opponent-1'` and `straightLineHexes` `3`
 
 #### Scenario: A stand-up step records its MP cost and PSR trigger
 
 - **GIVEN** a prone unit attempting to stand
-- **WHEN** the runner emits the `movement_declared` event
-- **THEN** `payload.steps` SHALL begin with a `kind: 'standUp'` entry
-- **AND** that entry's `mpCost` SHALL be 2 (per Total Warfare Errata)
-- **AND** that entry's `psrTriggered` SHALL be `true` (the AttemptStand PSR fires regardless of stand outcome)
+- **THEN** `payload.steps` SHALL begin with `kind: 'standUp'`, `mpCost` 2 (Total Warfare Errata) and `psrTriggered` `true` (the AttemptStand PSR fires regardless of outcome)
 
 ### Requirement: Movement Decomposition Fields
 
@@ -651,17 +431,13 @@ These fields SHALL be derived deterministically from the `steps` array when both
 
 #### Scenario: Decomposition fields satisfy the conservation invariant
 
-- **GIVEN** a `movement_declared` event with `mpUsed: 5`, `straightHexes: 4`, `turningMpCost: 1`, no jump steps
-- **WHEN** consumers read the event
-- **THEN** `straightHexes + turningMpCost` SHALL equal `mpUsed`
-- **AND** `straightHexes` SHALL equal the count of `kind: 'forward' | 'backward' | 'lateral'` entries in `payload.steps`
+- **GIVEN** `mpUsed: 5`, `straightHexes: 4`, `turningMpCost: 1`, no jump steps
+- **THEN** `straightHexes + turningMpCost` SHALL equal `mpUsed`, and `straightHexes` SHALL equal the count of `kind: 'forward' | 'backward' | 'lateral'` steps
 
 #### Scenario: Net displacement equals hexDistance regardless of path
 
-- **GIVEN** a unit moving from `(q=0, r=0)` to `(q=3, r=0)` via a winding path of 5 hex transitions
-- **WHEN** the runner emits the event
-- **THEN** `payload.hexesMoved` SHALL be 5
-- **AND** `payload.netDisplacement` SHALL be 3 (= `hexDistance({q:0,r:0}, {q:3,r:0})`)
+- **GIVEN** a move from `(q=0, r=0)` to `(q=3, r=0)` over 5 hex transitions
+- **THEN** `payload.hexesMoved` SHALL be 5 and `payload.netDisplacement` 3 (= `hexDistance({q:0,r:0}, {q:3,r:0})`)
 
 ### Requirement: Hex Coordinate Board Label Utility
 
@@ -671,421 +447,152 @@ The function SHALL be the inverse of the existing `convertOffsetToAxial(col, row
 
 #### Scenario: Axial origin maps to 4-digit `0101`
 
-- **GIVEN** an axial coordinate `{q: 0, r: 0}`
-- **WHEN** `coordToBoardLabel` is called
-- **THEN** the return value SHALL be `'0101'`
+- **THEN** `{q: 0, r: 0}` SHALL map to `'0101'`
 
 #### Scenario: A typical board hex round-trips through axial and back
 
-- **GIVEN** a MegaMek board hex at column 12, row 7 (`'1207'`)
-- **AND** the axial coordinate produced by `convertOffsetToAxial(12, 7)`
-- **WHEN** `coordToBoardLabel` is called on that axial coordinate
-- **THEN** the return value SHALL be `'1207'`
+- **THEN** `coordToBoardLabel(convertOffsetToAxial(12, 7))` SHALL return `'1207'`
 
 ### Requirement: Destroyed Gyro Nontracked Movement Projection
 
-Movement projection and movement commit validation SHALL reject represented
-non-prone destroyed-gyro movement when the active movement mode is not tracked
-or wheeled.
+Movement projection and movement commit validation SHALL reject represented non-prone destroyed-gyro movement when the active movement mode is not tracked or wheeled.
 
 #### Scenario: Standing destroyed-gyro Mek cannot use ordinary movement
 
-- **GIVEN** a non-prone unit has represented destroyed-gyro damage
-- **AND** the selected movement mode resolves to ordinary walk, run, jump, or
-  another non-tracked/non-wheeled mode
-- **WHEN** the player previews or commits movement to a destination hex
-- **THEN** the destination SHALL be invalid
-- **AND** the projection and commit rejection SHALL explain that destroyed gyro
-  movement only permits tracked or wheeled movement.
+- **GIVEN** a non-prone unit with a destroyed gyro using walk, run, jump or another non-tracked/non-wheeled mode
+- **THEN** preview and commit SHALL reject the destination, explaining that destroyed-gyro movement only permits tracked or wheeled movement
 
 #### Scenario: Tracked and wheeled destroyed-gyro movement remains legal
 
-- **GIVEN** a non-prone unit has represented destroyed-gyro damage
-- **AND** the active movement capability resolves to tracked or wheeled
-  movement
-- **WHEN** the player previews and commits a legal destination
-- **THEN** the destination SHALL remain reachable when terrain and MP allow it
-- **AND** committed movement SHALL use the same MP/path outcome as the preview.
+- **GIVEN** the same unit with tracked or wheeled movement
+- **THEN** destinations SHALL stay reachable when terrain and MP allow, and commit SHALL match the preview's MP and path
 
 ### Requirement: Movement Declaration Captures Go-Prone Posture Attempts
 
-The movement event model SHALL capture same-hex hull-down `GO_PRONE`
-posture attempts as replay-safe movement declarations.
+The movement event model SHALL capture same-hex hull-down `GO_PRONE` posture attempts as replay-safe movement declarations.
 
 #### Scenario: Go-prone declaration carries posture metadata
 
-- **GIVEN** a hull-down Mek-style unit commits the go-prone posture action
-- **WHEN** the movement event is serialized
-- **THEN** the `MovementDeclared` payload SHALL include `goProneAttempt: true`
-- **AND** the payload SHALL include a `goProne` movement step at the unit's
-  current hex with `mpCost: 0`
-- **AND** the declaration SHALL preserve zero hex displacement and zero
-  movement heat.
+- **GIVEN** a hull-down Mek-style unit commits go-prone
+- **THEN** `MovementDeclared` SHALL include `goProneAttempt: true` and a `goProne` step at the current hex with `mpCost: 0`, with zero displacement and zero movement heat
 
 ### Requirement: Movement Declaration Captures Hull-Down Entry Attempts
 
-The movement event model SHALL capture same-hex standing `HULL_DOWN` posture
-attempts as replay-safe movement declarations.
+The movement event model SHALL capture same-hex standing `HULL_DOWN` posture attempts as replay-safe movement declarations.
 
 #### Scenario: Hull-down entry declaration carries posture metadata
 
-- **GIVEN** a standing Mek-style unit commits the hull-down posture action
-- **WHEN** the movement event is serialized
-- **THEN** the `MovementDeclared` payload SHALL include
-  `hullDownEntryAttempt: true`
-- **AND** the payload SHALL include a `hullDown` movement step at the unit's
-  current hex with the entry MP cost
-- **AND** the declaration SHALL preserve zero hex displacement and walking
-  movement heat.
+- **GIVEN** a standing Mek-style unit commits hull-down
+- **THEN** `MovementDeclared` SHALL include `hullDownEntryAttempt: true` and a `hullDown` step at the current hex with the entry MP cost, with zero displacement and walking heat
 
 ### Requirement: Prone Hull-Down Entry Uses Source-Backed Location Costs
 
-Movement declaration SHALL price a prone Mek-style unit's `HULL_DOWN` posture
-entry from represented per-location leg/support damage.
+Movement declaration SHALL price a prone Mek-style unit's `HULL_DOWN` posture entry from represented per-location leg/support damage.
 
 #### Scenario: Prone hull-down entry pays actuator and hip costs
 
-- **GIVEN** a prone Mek-style unit has represented actuator critical damage on
-  its support locations
-- **WHEN** it commits the hull-down posture action
-- **THEN** the movement declaration SHALL stay in the current hex/facing
-- **AND** the declaration SHALL include `hullDownEntryAttempt: true`
-- **AND** the hull-down step MP cost SHALL be 1 MP plus one MP per represented
-  non-hip leg actuator crit and one MP per represented hip crit
-- **AND** replay SHALL clear prone and set hull-down without emitting a stand-up
-  PSR.
+- **GIVEN** a prone Mek-style unit with actuator crits on support locations commits hull-down
+- **THEN** the declaration SHALL stay in place, include `hullDownEntryAttempt: true`, and cost 1 MP + 1 per non-hip leg actuator crit + 1 per hip crit
+- **AND** replay SHALL clear prone and set hull-down without a stand-up PSR
 
 #### Scenario: Destroyed support location blocks prone hull-down entry
 
-- **GIVEN** a prone Mek-style unit has a destroyed required support location
-- **WHEN** it attempts the hull-down posture action
-- **THEN** no movement declaration SHALL be emitted
-- **AND** movement invalid metadata SHALL report an impossible-cost 99 MP
-  support-location blocker.
+- **GIVEN** a destroyed required support location
+- **THEN** no declaration SHALL be emitted and invalid metadata SHALL report a 99 MP impossible-cost support-location blocker
 
 ### Requirement: Automatic WiGE Landing
 
-Represented positive-altitude WiGE movement SHALL apply MegaMek's automatic
-landing rule when a WiGE vehicle, Glider ProtoMek, or LAM AirMek moves below
-its source-backed minimum airborne distance.
+Represented positive-altitude WiGE movement SHALL apply MegaMek's automatic landing rule when a WiGE vehicle, Glider ProtoMek, or LAM AirMek moves below its source-backed minimum airborne distance.
 
 #### Scenario: Prior movement distance contributes to automatic WiGE landing
 
-- **GIVEN** a represented positive-altitude WiGE unit has already moved hexes
-  this turn
-- **WHEN** the player previews or commits another legal WiGE movement segment
-- **THEN** the automatic landing minimum-distance check SHALL count both the
-  represented hexes already moved this turn and the currently projected path
-- **AND** a unit whose accumulated distance reaches the source-backed minimum
-  SHALL remain airborne
-- **AND** a unit whose accumulated distance stays below the source-backed
-  minimum SHALL receive the same automatic landing projection and runtime state
-  patch as a one-segment short move.
+- **GIVEN** a positive-altitude WiGE unit that already moved this turn previews or commits another segment
+- **THEN** the minimum-distance check SHALL count hexes already moved plus the projected path; reaching the minimum keeps it airborne, while falling short SHALL give the same landing projection and runtime patch as a one-segment short move
 
 #### Scenario: Hover-style represented movement stays airborne
 
-- **GIVEN** a represented positive-altitude WiGE unit can use a hover-style
-  movement mode
-- **WHEN** the player previews or commits a legal hover-style movement segment
-- **THEN** the automatic WiGE landing helper SHALL NOT require a landing
-- **AND** the runtime movement command SHALL NOT append an automatic WiGE
-  landing state patch for that hover-style movement.
+- **GIVEN** a hover-style movement segment
+- **THEN** no landing SHALL be required and no landing state patch appended
 
 ### Requirement: Movement Terrain And Elevation Costs
 
-Movement cost calculation SHALL apply source-backed terrain and elevation MP
-costs for represented unit movement modes while preserving preview and commit
-validation agreement.
+Movement cost calculation SHALL apply source-backed terrain and elevation MP costs for represented unit movement modes while preserving preview and commit validation agreement.
 
 #### Scenario: Directional cliff metadata distinguishes sheer cliffs from hills
 
-- **GIVEN** a represented map hex has terrain-feature metadata identifying
-  cliff-top exits toward one or more adjacent hexes
-- **WHEN** a unit moves across an edge not listed in that cliff-top metadata
-- **THEN** movement cost and legality SHALL follow ordinary non-cliff elevation
-  rules
-- **AND** the system SHALL NOT infer sheer-cliff behavior from elevation delta
-  alone.
+- **WHEN** a unit crosses an edge not listed in a hex's cliff-top exit metadata
+- **THEN** ordinary elevation rules SHALL apply; sheer-cliff behavior SHALL NOT be inferred from elevation delta alone
 
 #### Scenario: WiGE pays the sheer-cliff ascent surcharge
 
-- **GIVEN** a represented WiGE mover crosses upward into a destination hex whose
-  cliff-top metadata exits toward the source hex
-- **WHEN** the player previews or commits that movement
-- **THEN** movement cost SHALL include the source-backed +1 MP sheer-cliff
-  ascent surcharge
-- **AND** preview/pathfinding and committed movement validation SHALL use the
-  same cost.
+- **WHEN** a WiGE mover climbs into a hex whose cliff-top metadata exits toward the source
+- **THEN** cost SHALL include the +1 MP sheer-cliff surcharge, identically in preview/pathfinding and commit
 
 #### Scenario: Vehicles cannot ascend an encoded sheer cliff without road cover
 
-- **GIVEN** a represented tracked, wheeled, or hover vehicle attempts to move
-  upward into a destination hex whose cliff-top metadata exits toward the source
-  hex
-- **AND** the destination does not have a pavement, paved-road, or bridge
-  surface that cancels cliff effects for road-capable movement
-- **WHEN** the player previews or commits that movement
-- **THEN** the movement SHALL be blocked with a terrain-blocked reason before
-  commit.
+- **WHEN** a tracked, wheeled or hover vehicle climbs such a cliff and the destination lacks a pavement, paved-road or bridge surface
+- **THEN** the move SHALL be blocked with a terrain-blocked reason before commit
 
 ### Requirement: Integrated Movement Projection Agreement
 
-Movement projection SHALL represent the same destination legality, MP cost,
-terrain cost, elevation cost, heat impact, stand-up state, and blocked reason
-that committed movement validation and resolution will enforce for represented
-unit movement modes. Turning and facing-change MP SHALL be priced identically
-by the projection and by committed movement validation for the same path, and
-jump candidate selection SHALL agree with engine jump legality. Agreement SHALL
-be enforced by an executable parametrized agreement suite, and any
-`validatorDisagreement` diagnostic raised by committed movement validation
-SHALL be a test-failing condition for represented movement modes.
+Movement projection SHALL represent the same destination legality, MP cost, terrain cost, elevation cost, heat impact, stand-up state, and blocked reason that committed movement validation and resolution will enforce for represented unit movement modes. Turning and facing-change MP SHALL be priced identically by the projection and by committed movement validation for the same path, and jump candidate selection SHALL agree with engine jump legality. Agreement SHALL be enforced by an executable parametrized agreement suite, and any `validatorDisagreement` diagnostic raised by committed movement validation SHALL be a test-failing condition for represented movement modes.
 
 #### Scenario: Represented movement modes stay preview/commit aligned
 
-- **GIVEN** a represented unit previews walk, run, jump, vehicle-style, VTOL,
-  WiGE, naval, hover, tracked, UMU, infantry, prone, or stand-up movement
-- **WHEN** the projection marks a destination legal, costly, blocked, or
-  unreachable
-- **THEN** the committed movement path for the unchanged destination SHALL spend
-  the same MP and heat or reject with the same reason
-- **AND** terrain and elevation contributors SHALL remain inspectable by the
-  player before commit.
+- **GIVEN** walk, run, jump, vehicle-style, VTOL, WiGE, naval, hover, tracked, UMU, infantry, prone or stand-up movement
+- **THEN** a committed path to an unchanged destination SHALL spend the projected MP and heat or reject with the same reason, and terrain/elevation contributors SHALL be inspectable before commit
 
 #### Scenario: Turning MP priced identically by projection and commit validation
 
-- **GIVEN** a represented ground unit previews a bent movement path whose
-  committed validation charges path-alignment or terminal facing-change MP
-- **WHEN** the reachability projection derives the MP cost for that destination
-- **THEN** the projected MP cost SHALL include the same turning charges computed
-  by the shared turning-cost function that committed movement validation applies
-- **AND** a destination whose turning charges exceed the remaining MP SHALL be
-  projected unreachable rather than discovered illegal at commit.
+- **GIVEN** a bent path charged path-alignment or terminal facing-change MP
+- **THEN** the projection SHALL include the same turning charges from the shared turning-cost function, and destinations unaffordable after turning SHALL be projected unreachable
 
 #### Scenario: Jump candidate gate agrees with engine jump legality
 
-- **GIVEN** a represented unit previews jump movement
-- **WHEN** jump candidate hexes are derived for the projection
-- **THEN** every hex projected jump-reachable SHALL be accepted by committed
-  jump validation for the same unit state, including represented elevation,
-  clearance, occupancy/stacking, posture, and availability gates
-- **AND** every hex rejected by committed jump validation SHALL NOT be projected
-  jump-reachable
-- **AND** any distance pre-filter SHALL only ever exclude hexes that committed
-  validation would also reject
-- **AND** prohibited landing-terrain support SHALL be listed as not represented
-  unless and until committed jump validation implements that gate.
+- **THEN** every projected jump-reachable hex SHALL pass committed jump validation (elevation, clearance, occupancy/stacking, posture, availability) and every rejected hex SHALL NOT be projected reachable
+- **AND** distance pre-filters SHALL only exclude hexes validation also rejects, and prohibited landing-terrain support SHALL be listed as not represented until validation implements it
 
 #### Scenario: Validator disagreement is a failing condition in the agreement suite
 
-- **GIVEN** the parametrized movement agreement suite runs a represented
-  movement mode across the shared tactical-map scenario fixtures
-- **WHEN** committed movement validation produces any `validatorDisagreement`
-  diagnostic for a projected destination
-- **THEN** the agreement suite SHALL fail
-- **AND** production commit behavior SHALL remain projection-authoritative with
-  no player-facing hard failure.
+- **WHEN** committed validation emits `validatorDisagreement` for a projected destination in the suite
+- **THEN** the suite SHALL fail, while production commit stays projection-authoritative with no player-facing hard failure
 
 #### Scenario: Unsupported agreement modes are enumerated, not skipped
 
-- **GIVEN** a movement mode has no scenario fixture or no represented runtime
-  support in the agreement suite
-- **WHEN** the agreement suite enumerates its mode coverage
-- **THEN** that mode SHALL appear in an explicit unsupported-agreement-mode list
-  asserted by the suite
-- **AND** removing runtime support for a previously covered mode SHALL fail the
-  suite rather than silently shrinking coverage.
+- **THEN** modes without fixtures or runtime support SHALL be in an asserted unsupported-agreement-mode list, and removing support for a covered mode SHALL fail the suite
 
 ### Requirement: Movement Declaration Runtime State Agreement
 
-Committed positive-altitude WiGE-style movement SHALL replay the automatic
-landing state transition when MegaMek's short-distance landing rule applies, so
-post-movement map projection, combat modifiers, and replay state all observe
-the landed unit state.
+Committed positive-altitude WiGE-style movement SHALL replay the automatic landing state transition when MegaMek's short-distance landing rule applies, so post-movement map projection, combat modifiers, and replay state all observe the landed unit state.
 
 #### Scenario: Short WiGE movement commits automatic landing
 
-- **GIVEN** a positive-altitude WiGE-style unit commits a non-jump movement path
-  shorter than the source-backed minimum airborne distance
-- **AND** the unit did not use represented altitude-control/takeoff steps during
-  this movement declaration
-- **WHEN** the engine accepts the movement declaration
-- **THEN** it SHALL append a replayable runtime movement-state change that
-  clears the represented WiGE altitude after the movement declaration
-- **AND** subsequent movement projection SHALL no longer treat the unit as
-  positive-altitude airborne.
+- **GIVEN** a positive-altitude WiGE-style unit commits a non-jump path shorter than the minimum airborne distance without altitude-control/takeoff steps
+- **THEN** the engine SHALL append a replayable runtime state change clearing its WiGE altitude, and later projection SHALL treat it as landed
 
 #### Scenario: Glider ProtoMek uses four-hex minimum distance
 
-- **GIVEN** a positive-altitude Glider ProtoMek commits represented WiGE
-  movement
-- **WHEN** it moves four or more hexes without jumping or altitude-control
-  takeoff steps
-- **THEN** the automatic landing runtime state SHALL NOT be emitted.
+- **THEN** a positive-altitude Glider ProtoMek moving four or more hexes without jumping or takeoff steps SHALL NOT emit the landing state
 
 ### Requirement: Shared Per-Turn Movement Reset
 
-The reducer and simulation runner SHALL use one movement-owned
-`resetPerTurnMovementState` function. At a new turn it SHALL reset movement
-type to Stationary, hexes moved to zero, backward movement, mechanical jump
-booster use, evade state, evasion bonus, and sprint state. It SHALL remove
-pending conversion and altitude-control step counts and MP costs. Optional
-inactive flags MAY remain absent. It SHALL preserve position, posture,
-equipment, and accumulated heat.
+The reducer and simulation runner SHALL use one movement-owned `resetPerTurnMovementState` function. At a new turn it SHALL reset movement type to Stationary, hexes moved to zero, backward movement, mechanical jump booster use, evade state, evasion bonus, and sprint state. It SHALL remove pending conversion and altitude-control step counts and MP costs. Optional inactive flags MAY remain absent. It SHALL preserve position, posture, equipment, and accumulated heat.
 
 #### Scenario: Prior movement does not affect a skipped next turn
 
-- **GIVEN** a unit ran, jumped, sprinted, or evaded in turn one
-- **WHEN** either execution path starts turn two and the unit skips movement
-- **THEN** prior movement SHALL generate no turn-two movement heat
-- **AND** its prior movement, evasion, and sprint SHALL add no turn-two to-hit modifiers
-- **AND** pending conversion and altitude costs SHALL be absent
+- **GIVEN** a unit ran, jumped, sprinted or evaded in turn one and skips movement in turn two
+- **THEN** turn two SHALL have no movement heat, no movement/evasion/sprint to-hit modifiers, and no pending conversion or altitude costs
 
 ### Requirement: Booster Counters Advance Once Per Turn
 
-At a new turn the shared reset SHALL advance each previously active MASC
-and supercharger prior-use counter by one, up to the represented maximum
-of six, and clear its active flag. An idle booster SHALL decay by two on
-the first turn after escalation and by one subsequently, never below zero.
-The reducer SHALL advance counters once for a genuine turn boundary;
-same-turn Movement entry and repeated turn-start events SHALL NOT advance
-them. The runner SHALL advance them once per `resetTurnState` invocation.
+At a new turn the shared reset SHALL advance each previously active MASC and supercharger prior-use counter by one, up to the represented maximum of six, and clear its active flag. An idle booster SHALL decay by two on the first turn after escalation and by one subsequently, never below zero. The reducer SHALL advance counters once for a genuine turn boundary; same-turn Movement entry and repeated turn-start events SHALL NOT advance them. The runner SHALL advance them once per `resetTurnState` invocation.
 
 #### Scenario: Used boosters escalate and then recover independently
 
-- **GIVEN** MASC and supercharger have independent prior-use counts
-- **WHEN** a used turn ends and either execution path starts the next turn
-- **THEN** only the active boosters SHALL escalate and all active flags SHALL clear
-- **AND** after an idle turn the escalated counters SHALL decay by two
+- **THEN** only boosters active last turn SHALL escalate, all active flags SHALL clear, and after an idle turn escalated counters SHALL decay by two
 
 #### Scenario: Both event forms cannot double-advance a counter
 
-- **GIVEN** the reducer already applied TurnStarted for turn two
-- **WHEN** it receives a repeated TurnStarted or PhaseChanged into Initiative
-- **AND** subsequently enters Movement in turn two
-- **THEN** neither booster counter SHALL advance again
-
-## Data Model Requirements
-
-### JumpJetType
-
-Jump jet type enumeration.
-
-**Source**: `src/utils/construction/movementCalculations.ts:87-91`
-
-```typescript
-enum JumpJetType {
-  STANDARD = 'Standard',
-  IMPROVED = 'Improved',
-  MECHANICAL = 'Mechanical Jump Boosters',
-}
-```
-
-### MovementEnhancementType
-
-Movement enhancement type enumeration.
-
-**Source**: `src/types/construction/MovementEnhancement.ts`
-
-```typescript
-enum MovementEnhancementType {
-  MASC = 'masc',
-  TSM = 'tsm',
-  SUPERCHARGER = 'supercharger',
-}
-```
-
-### MIN_ENGINE_RATING
-
-Minimum engine rating constant.
-
-**Source**: `src/hooks/useMovementCalculations.ts:29`
-
-```typescript
-const MIN_ENGINE_RATING = 10;
-```
-
-### MAX_ENGINE_RATING
-
-Maximum engine rating constant per BattleTech TechManual.
-
-**Source**: `src/hooks/useMovementCalculations.ts:26`
-
-```typescript
-const MAX_ENGINE_RATING = 400;
-```
-
-### MovementCalculationsInput
-
-Input parameters for movement calculations hook.
-
-**Source**: `src/hooks/useMovementCalculations.ts:35-46`
-
-```typescript
-interface MovementCalculationsInput {
-  /** Unit tonnage */
-  readonly tonnage: number;
-  /** Current engine rating */
-  readonly engineRating: number;
-  /** Current jump MP */
-  readonly jumpMP: number;
-  /** Jump jet type */
-  readonly jumpJetType: JumpJetType;
-  /** Movement enhancement (MASC, TSM, etc.) */
-  readonly enhancement: MovementEnhancementType | null;
-}
-```
-
-### MovementCalculationsResult
-
-Result object returned by movement calculations hook.
-
-**Source**: `src/hooks/useMovementCalculations.ts:48-67`
-
-```typescript
-interface MovementCalculationsResult {
-  /** Current Walk MP (derived from engine rating / tonnage) */
-  readonly walkMP: number;
-  /** Current Run MP (ceil of walk × 1.5) */
-  readonly runMP: number;
-  /** Valid Walk MP range for this tonnage */
-  readonly walkMPRange: { min: number; max: number };
-  /** Maximum Jump MP based on walk MP and jump jet type */
-  readonly maxJumpMP: number;
-  /** Enhanced max Run MP when enhancement is active (undefined if no enhancement) */
-  readonly maxRunMP: number | undefined;
-  /** Whether engine is at maximum rating (400) */
-  readonly isAtMaxEngineRating: boolean;
-  /** Calculate new engine rating for a given Walk MP */
-  readonly getEngineRatingForWalkMP: (walkMP: number) => number;
-  /** Clamp Walk MP to valid range */
-  readonly clampWalkMP: (walkMP: number) => number;
-  /** Clamp Jump MP to valid range */
-  readonly clampJumpMP: (jumpMP: number) => number;
-}
-```
-
-### MovementModifiers
-
-Movement enhancement modifiers.
-
-**Source**: `src/utils/construction/movementCalculations.ts:35-40`
-
-```typescript
-interface MovementModifiers {
-  /** Bonus added to base 1.5x run multiplier (e.g., MASC adds 0.5 for 2.0x total) */
-  readonly runMultiplierBonus: number;
-  /** Flat MP added after multiplication (e.g., TSM adds +1) */
-  readonly flatMPBonus: number;
-}
-```
-
-## Non-Goals
-
-This specification does NOT cover:
-
-- **Heat-based movement penalties**: Covered by heat-management spec
-- **Terrain movement costs**: Covered by terrain-system spec
-- **Piloting skill rolls**: Covered by personnel-management spec
-- **Damage-based movement reduction**: Covered by damage-system spec
-- **UI components**: Covered by customizer-tabs spec
-- **Database persistence**: Covered by unit-services spec
+- **GIVEN** TurnStarted for turn two already applied
+- **WHEN** a repeated TurnStarted or PhaseChanged into Initiative arrives, then Movement is entered
+- **THEN** neither counter SHALL advance again

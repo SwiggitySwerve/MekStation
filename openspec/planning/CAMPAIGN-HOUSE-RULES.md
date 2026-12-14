@@ -4,7 +4,7 @@
 
 **Older campaigns.** For future battles, automatically pin an older campaign to v1 only when its prior behavior is demonstrably equivalent. If any rule differs or the evidence is incomplete, ask the GM to review the differences and choose before the next launch. Existing battles retain their original behavior in either case.
 
-**Status.** This plan covers [engine integration](#phase-3--engine-and-authority), [player controls](#phase-4--gm-and-player-experience) and [cutover](#phase-5--compatibility-and-cutover). Phase 2 establishes shared calculations and verifies defaults. The option names, first two settings and storage choices below are recommendations for implementation. No settings, permissions or replay formats change in this planning pass.
+**Status.** This plan covers [engine integration](#phase-3--engine-and-authority), [player controls](#phase-4--gm-and-player-experience) and [cutover](#phase-5--compatibility-and-cutover). Phase 2 fixed the two MekStation v1 defaults in the shared calculations. The option names, alternatives, permissions and storage choices below remain proposals. Campaign configuration starts in Phase 3.
 
 ## What a group can do
 
@@ -14,23 +14,23 @@ Keep battle rules separate from the [Casual, Standard, Full and Custom campaign 
 
 ## First two settings
 
-Start with BattleMech ranged attacks. These defaults follow the [Phase 2 decisions](../../docs/audits/2026-12-12-mekstation-direction.md#combat-decisions) in the working tree. Verify them again when Phase 2 closes. Neither option claims to implement an entire published edition.
+**MekStation v1 defaults were frozen on 14 December 2026 UTC.** The [Phase 2 checks](../../docs/audits/2026-12-12-mekstation-direction.md#cross-engine-attack-checks) verify both defaults for BattleMech ranged attacks. These are local choices. Published editions and errata have not been independently verified.
 
 | Proposed key | MekStation v1 | Allowed alternative | Scope |
 | --- | --- | --- | --- |
-| `rangedPenaltyPerWound` | 1 per wound | 0 | Use the attacking BattleMech pilot's effective wounds. Preserve base gunnery, piloting rolls, consciousness and physical attacks. |
-| `hullDownCover` | `replace` gives +2 total | `stack` gives +2 and the ordinary +1 | Use the target BattleMech's posture and actual partial cover. Hull-down without cover gives 0 in both modes. Cover alone stays +1. |
+| `rangedPenaltyPerWound` | +1 per effective wound | 0 | Use the attacking BattleMech pilot's effective wounds. Preserve base gunnery, piloting rolls, consciousness and physical attacks. |
+| `hullDownCover` | `replace` gives +2 total in place of the ordinary +1 | `stack` gives +2 and the ordinary +1 | Use the target BattleMech's posture and actual partial cover. Hull-down without cover gives 0 in both modes. Cover alone stays +1. |
 
 For gunnery 4 at short range, two wounds, a hull-down target in partial cover and no other modifiers, the required rolls are **8** with defaults, **6** with only the wound penalty off, **9** with only stacking on and **7** with both changes. Test each modifier row as well as the total. A roll of 7 distinguishes the default miss from the combined hit.
 
-The [pinned reference](../../config/reference-policy/derivation.json) at MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587` omits the BattleMech wound penalty (`ComputeAttackerToHitMods.java:424–430`) and adds the two cover terms (`LosEffects.java:1142–1157`, `ComputeTerrainMods.java:155,287–291`). Published editions and errata still need verification. Keep any correction to the default separate from the choice to offer a house rule.
+The [pinned reference](../../config/reference-policy/derivation.json) at MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587` omits the BattleMech wound penalty (`ComputeAttackerToHitMods.java:424–430`) and adds the two cover terms (`LosEffects.java:1142–1157`, `ComputeTerrainMods.java:155,287–291`). A correction to these defaults requires a new version.
 
 ## Phase 3 — engine and authority
 
 ### One definition per rule
 
 1. Create one typed definition per supported key with its stable ID, scope, allowed values, default by version, player label, explanation and owning calculation. Derive validation, the default comparison and UI controls from it. Reuse the [campaign metadata conventions](../../src/types/campaign/options/campaignOptionMeta.ts). Keep calculations in their domain owners. Accept only listed choices and bounded numbers. Exclude scripts, expressions and arbitrary formulas.
-2. Freeze MekStation v1 when Phase 2 closes. Store the campaign's exact default ID and version plus sparse overrides. An omitted override means inherit. An explicit zero is a value. Reset removes the key. Remove redundant overrides equal to the pinned default. A later correction requires a new version. Existing campaigns stay pinned. When another version exists, offer an explicit upgrade with a before-and-after review, including inherited changes and any incompatible choices.
+2. Use the frozen MekStation v1 defaults. Store the campaign's exact default ID and version plus sparse overrides. An omitted override means inherit. An explicit zero is a value. Reset removes the key. Remove redundant overrides equal to the pinned default. A later correction requires a new version. Existing campaigns stay pinned. When another version exists, offer an explicit upgrade with a before-and-after review, including inherited changes and any incompatible choices.
 3. Give the resolver a strict, pure input and return either all effective settings or field-specific errors. Reject unknown new keys, unsupported versions, invalid combinations, strings posing as numbers and out-of-range values on edit, import and launch. Preserve a failed draft for correction. Never silently substitute today's default.
 4. Continue to carry existing `optionalRules` flags separately. Keep the four controls in [ScenarioRulesEditor](../../src/components/gameplay/pages/ScenarioRulesEditor.tsx) working. Neither a flag nor an encounter patch may override the same typed choice a second time. Before promoting any flag, inventory aliases and consumers, consolidate parsing and prove equivalent behavior. Preserve historical tokens, including non-rule data such as `terrain:*`. Keep forced withdrawal, visibility and victory conditions in their existing fields.
 
@@ -90,7 +90,7 @@ Implement the [strict creation schema](../../src/lib/events/replay/CombatLifecyc
 | Supported producer requiring a block | Use its validated, complete values. A missing or malformed block is an error, including on default games. |
 | Unsupported version or unresolved historical behavior | Preserve the original. Allow review of recorded facts where supported. Refuse continuation that would require guessing and explain the recovery or upgrade needed. |
 
-Use `d5b4184e8` as a historical test case. At that commit [the hull-down calculation](../../src/utils/gameplay/toHit/environmentModifiers.ts) gave +2 without cover and [wounds](../../src/utils/gameplay/toHit/damageModifiers.ts) added +1 each. The Phase 2 proposal gives 0 without cover. Test the same next shot after resume in both cases. Verify which producers the historical case represents before applying it to other logs.
+Use `d5b4184e8` as a historical test case. At that commit [the hull-down calculation](../../src/utils/gameplay/toHit/environmentModifiers.ts) gave +2 without cover and [wounds](../../src/utils/gameplay/toHit/damageModifiers.ts) added +1 each. MekStation v1 gives 0 without cover. Test the same next shot after resume in both cases. Verify which producers the historical case represents before applying it to other logs.
 
 ### Solo integration map
 

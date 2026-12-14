@@ -3,7 +3,9 @@
 ## Purpose
 
 Maintains a complete equipment database for BattleTech BattleMechs including weapons, ammunition, electronics, and miscellaneous equipment.
+
 ## Requirements
+
 ### Requirement: Equipment Catalog
 
 The system SHALL maintain a complete equipment database.

@@ -2,152 +2,135 @@
 
 ## Purpose
 
-Defines the complete to-hit calculation system for BattleTech weapon attacks, including all 20+ modifier types (gunnery skill, range, movement, heat, terrain, damage, quirks, SPAs) and hit location determination for all firing arcs. This specification encodes TotalWarfare/TechManual to-hit rules and hit location tables as machine-readable requirements.
+To-hit calculation for weapon attacks and hit-location determination. Modifiers from gunnery, range, movement, heat, unit state, terrain, damage, equipment, quirks, SPAs and environment are summed into a target number for 2d6, and arc-specific tables turn hits into locations. Modifier calculation is pure: each optional modifier returns `IToHitModifierDetail | null`. Quirk, SPA, environment and terrain modifiers come from `quirk-combat-integration`, `spa-combat-integration`, `environmental-combat-modifiers` and `terrain-system`.
 
-The to-hit system aggregates modifiers from multiple sources (base gunnery, environmental conditions, unit state, pilot abilities, unit quirks) into a final target number for 2d6 resolution. Hit location determination uses arc-specific tables to translate successful hits into specific mech locations.
+Sources: Total Warfare pp.43-46; TechManual p.113 (prone), p.115 (TMM). Code: `src/utils/gameplay/toHit/`, `src/utils/gameplay/hitLocation.ts`.
 
-**Cross-references**: quirk-combat-integration, spa-combat-integration, environmental-combat-modifiers, terrain-system, combat-resolution
-
----
 ## Requirements
+
 ### Requirement: Base Gunnery Skill Modifier
 
 The system SHALL use the pilot's gunnery skill as the base to-hit target number.
 
 #### Scenario: Gunnery 4 pilot base to-hit
 
-- **WHEN** a pilot with gunnery skill 4 makes an attack
-- **THEN** the base to-hit modifier SHALL be 4
+- **THEN** gunnery 4 SHALL give a base of 4
 
 #### Scenario: Gunnery 2 elite pilot base to-hit
 
-- **WHEN** a pilot with gunnery skill 2 makes an attack
-- **THEN** the base to-hit modifier SHALL be 2
-
----
+- **THEN** gunnery 2 SHALL give a base of 2
 
 ### Requirement: Range Bracket Modifiers
 
-The system SHALL apply range modifiers based on weapon range brackets.
+The system SHALL calculate each mount's bracket separately. Short adds 0, Medium adds 2, Long adds 4 and Extreme adds 6. Beyond the last represented bracket the range modifier is infinite and the attack is impossible. A shared volley summary SHALL NOT replace an individual mount's recorded number. Historical events without per-mount results retain their shared number.
+
+On a ground map, use the shortest distance between occupied hexes. A grounded DropShip occupies its center and six neighbors. The [line of sight](../../../src/utils/gameplay/lineOfSight.RULES.md) may use a different pair of hexes. See MegaMek `48fcb2f64a1b`, `Compute.java:1311–1319,1562–1587,1600–1657,2003–2017,2114–2124` and `Dropship.java:581–589`. Extreme range remains a MekStation option choice.
+
+#### Scenario: Two mounts in one category have different brackets
+
+- **GIVEN** gunnery 4, range 7, profiles 3/6/9 and 5/10/15 and no other modifiers
+- **THEN** the first mount requires 8 and the second requires 6 in either declaration order
+- **AND** an eligible C3 spotter four hexes from the target changes those numbers to 6 and 4
+
+#### Scenario: Zero range against a different unit
+
+- **WHEN** the closest distance is zero
+- **THEN** a conventional platoon's personal weapon and a Battle Armor mount can fire
+- **AND** a conventional field piece, a TAG designator or an ordinary BattleMech laser cannot use the personal-weapon exception
+- **AND** the personal weapon uses the infantry range table, including any applicable point-blank and support penalties from the recorded secondary
+- **AND** a regular suit mount keeps its own minimum range
+
+See MegaMek `48fcb2f64a1b`, `Compute.java:1317,1538–1548,1676–1686,1724–1875`. The [represented cases and limits](../../../src/utils/gameplay/weaponAttackBuilder.RULES.md#declared-trajectory-and-family-inputs) exclude disposable-weapon encumbrance and other zero-range exceptions.
 
 #### Scenario: Short range no modifier
 
-- **WHEN** attacking at short range (≤ weapon's short range)
-- **THEN** the range modifier SHALL be +0
+- **THEN** short range SHALL add +0
 
 #### Scenario: Medium range modifier
 
-- **WHEN** attacking at medium range (> short, ≤ medium)
-- **THEN** the range modifier SHALL be +2
+- **THEN** medium range (> short, ≤ medium) SHALL add +2
 
 #### Scenario: Long range modifier
 
-- **WHEN** attacking at long range (> medium, ≤ long)
-- **THEN** the range modifier SHALL be +4
+- **THEN** long range (> medium, ≤ long) SHALL add +4
 
 #### Scenario: Extreme range modifier
 
-- **WHEN** attacking at extreme range (> long, ≤ extreme)
-- **THEN** the range modifier SHALL be +6
+- **THEN** extreme range (> long, ≤ extreme) SHALL add +6
 
 #### Scenario: Out of range impossible
 
-- **WHEN** attacking beyond extreme range
-- **THEN** the attack SHALL be impossible (to-hit = Infinity)
-
----
+- **THEN** beyond extreme range the range term SHALL be infinite and the mount unavailable
 
 ### Requirement: Minimum Range Penalty
 
-The system SHALL apply penalties for weapons with minimum range when firing inside that range.
+For a ground-to-ground attack using standard weapon ranges, the system SHALL add `minimumRange - distance + 1` when the mount has a positive minimum and the actual distance is at or below it. A better C3 bracket does not change that distance. See MegaMek `48fcb2f64a1b`, `Compute.java:1653–1657,1669–1686`.
 
 #### Scenario: Inside minimum range penalty
 
-- **WHEN** a weapon with minimum range 3 fires at range 1
-- **THEN** the minimum range penalty SHALL be +2 (3 - 1 = 2)
+- **THEN** minimum range 3 at range 1 SHALL add +3
 
-#### Scenario: At minimum range no penalty
+#### Scenario: At minimum range
 
-- **WHEN** a weapon with minimum range 3 fires at range 3
-- **THEN** no minimum range penalty SHALL apply
+- **THEN** minimum range 3 at range 3 SHALL add +1
 
 #### Scenario: Beyond minimum range no penalty
 
-- **WHEN** a weapon with minimum range 3 fires at range 5
-- **THEN** no minimum range penalty SHALL apply
-
----
+- **THEN** minimum range 3 at range 5 SHALL add nothing
 
 ### Requirement: Attacker Movement Modifiers
 
-The system SHALL apply to-hit penalties based on the attacker's movement type.
+The system SHALL apply attacker movement modifiers: stationary +0, walked +1, ran +2, jumped +3.
 
 #### Scenario: Stationary attacker no penalty
 
-- **WHEN** the attacker did not move (stationary)
-- **THEN** the attacker movement modifier SHALL be +0
+- **THEN** a stationary attacker SHALL add +0
 
 #### Scenario: Walking attacker penalty
 
-- **WHEN** the attacker walked this turn
-- **THEN** the attacker movement modifier SHALL be +1
+- **THEN** a walking attacker SHALL add +1
 
 #### Scenario: Running attacker penalty
 
-- **WHEN** the attacker ran this turn
-- **THEN** the attacker movement modifier SHALL be +2
+- **THEN** a running attacker SHALL add +2
 
 #### Scenario: Jumping attacker penalty
 
-- **WHEN** the attacker jumped this turn
-- **THEN** the attacker movement modifier SHALL be +3
-
----
+- **THEN** a jumping attacker SHALL add +3
 
 ### Requirement: Target Movement Modifier (TMM)
 
 The system SHALL apply a target-movement modifier based on the number of hexes the target moved this turn, using the TechManual p.115 bracket table.
 
-The bracket table SHALL be: 0-2 hexes → +0, 3-4 → +1, 5-6 → +2, 7-9 → +3, 10-17 → +4, 18-24 → +5, 25 or more → +6.
+The standard bracket table SHALL be 0–2 hexes → +0, 3–4 → +1, 5–6 → +2, 7–9 → +3, 10–17 → +4, 18–24 → +5, 25 or more → +6. A jumping or airborne non-aerospace target adds +1 once.
+
+MegaMek `48fcb2f64`, `Compute.java:3123–3145`, citing Total Warfare p. 117.
 
 The previous approximation `ceil(hexesMoved / 5)` SHALL NOT be used.
 
 #### Scenario: Target moved 0 hexes
 
-- **GIVEN** a target that did not move this turn
-- **WHEN** computing the TMM
-- **THEN** the modifier SHALL be +0
+- **THEN** 0 hexes SHALL give +0
 
 #### Scenario: Target moved 3 hexes
 
-- **GIVEN** a target that moved 3 hexes this turn
-- **WHEN** computing the TMM
-- **THEN** the modifier SHALL be +1 (from bracket 3-4)
+- **THEN** 3 hexes SHALL give +1
 
 #### Scenario: Target moved 9 hexes
 
-- **GIVEN** a target that moved 9 hexes this turn
-- **WHEN** computing the TMM
-- **THEN** the modifier SHALL be +3 (from bracket 7-9)
+- **THEN** 9 hexes SHALL give +3
 
 #### Scenario: Target moved 17 hexes
 
-- **GIVEN** a target that moved 17 hexes this turn
-- **WHEN** computing the TMM
-- **THEN** the modifier SHALL be +4 (from bracket 10-17)
+- **THEN** 17 hexes SHALL give +4
 
 #### Scenario: Target moved 25 hexes
 
-- **GIVEN** a target that moved 25 hexes this turn
-- **WHEN** computing the TMM
-- **THEN** the modifier SHALL be +6 (from bracket 25+)
+- **THEN** 25 hexes SHALL give +6
 
 #### Scenario: Bracket boundary transitions
 
-- **GIVEN** a target that moved 2 hexes (last value in +0 bracket)
-- **WHEN** computing the TMM
-- **THEN** the modifier SHALL be +0
-- **AND** a target that moved 3 hexes (first value in +1 bracket) SHALL yield +1
+- **THEN** 2 hexes SHALL give +0 and 3 hexes SHALL give +1
 
 ### Requirement: Heat Modifiers
 
@@ -159,358 +142,259 @@ The duplicate threshold tables previously defined in `src/utils/gameplay/toHit.t
 
 #### Scenario: Heat 7 (below first threshold)
 
-- **GIVEN** an attacker with heat 7
-- **WHEN** computing the heat to-hit modifier
-- **THEN** the modifier SHALL be +0
+- **THEN** heat 7 SHALL give +0
 
 #### Scenario: Heat 8 (first threshold)
 
-- **GIVEN** an attacker with heat 8
-- **WHEN** computing the heat to-hit modifier
-- **THEN** the modifier SHALL be +1
+- **THEN** heat 8 SHALL give +1
 
 #### Scenario: Heat 13 (second threshold)
 
-- **GIVEN** an attacker with heat 13
-- **WHEN** computing the heat to-hit modifier
-- **THEN** the modifier SHALL be +2
+- **THEN** heat 13 SHALL give +2
 
 #### Scenario: Heat 17 (third threshold)
 
-- **GIVEN** an attacker with heat 17
-- **WHEN** computing the heat to-hit modifier
-- **THEN** the modifier SHALL be +3
+- **THEN** heat 17 SHALL give +3
 
 #### Scenario: Heat 24 (fourth threshold)
 
-- **GIVEN** an attacker with heat 24
-- **WHEN** computing the heat to-hit modifier
-- **THEN** the modifier SHALL be +4
+- **THEN** heat 24 SHALL give +4
 
 #### Scenario: Heat 40 (above all thresholds)
 
-- **GIVEN** an attacker with heat 40
-- **WHEN** computing the heat to-hit modifier
-- **THEN** the modifier SHALL be +4 (max bracket only, not cumulative)
+- **THEN** heat 40 SHALL give +4
 
 ### Requirement: Target Prone Modifier
 
-The system SHALL apply the target-prone modifier based on the attacker's range to the prone target, per TechManual p.113.
-
-When the attacker is in a hex adjacent to the prone target (range ≤ 1 hex), the attacker SHALL receive a -2 to-hit modifier (the prone target is an easier target at melee range). When the attacker is more than 1 hex away, the attacker SHALL receive a +1 to-hit modifier (the prone target is harder to hit at range).
+The system SHALL apply the target-prone modifier based on the attacker's range to the prone target, per TechManual p.113: -2 when the attacker is adjacent (range ≤ 1), +1 when farther away, and 0 for a standing target.
 
 #### Scenario: Adjacent attacker against prone target
 
-- **GIVEN** a target in prone state at hex distance 1 from the attacker
-- **WHEN** computing the target-prone modifier
-- **THEN** the modifier SHALL be -2
+- **THEN** a prone target at distance 1 SHALL give -2
 
 #### Scenario: Attacker 2 hexes away from prone target
 
-- **GIVEN** a target in prone state at hex distance 2 from the attacker
-- **WHEN** computing the target-prone modifier
-- **THEN** the modifier SHALL be +1
+- **THEN** a prone target at distance 2 SHALL give +1
 
 #### Scenario: Attacker at long range against prone target
 
-- **GIVEN** a target in prone state at hex distance 12 from the attacker
-- **WHEN** computing the target-prone modifier
-- **THEN** the modifier SHALL be +1
+- **THEN** a prone target at distance 12 SHALL give +1
 
 #### Scenario: Standing target receives no prone modifier
 
-- **GIVEN** a target that is NOT in the prone state
-- **WHEN** computing the target-prone modifier
-- **THEN** the modifier SHALL be 0
+- **THEN** a non-prone target SHALL give 0
 
 ### Requirement: Target Immobile Modifier
 
-The system SHALL apply a bonus when the target is immobile.
+The system SHALL apply -4 against an immobile target (shutdown, unconscious pilot).
 
 #### Scenario: Immobile target easier to hit
 
-- **WHEN** the target is immobile (shutdown, unconscious pilot)
-- **THEN** the immobile modifier SHALL be -4
-
----
+- **THEN** an immobile target SHALL give -4
 
 ### Requirement: Partial Cover Modifier
 
-The system SHALL apply a penalty when the target is in partial cover.
+Ordinary partial cover SHALL add +1 for an eligible standing BattleMech. Under the [MekStation defaults](../../planning/CAMPAIGN-HOUSE-RULES.md#first-two-settings), hull-down replaces that modifier with +2 when cover qualifies.
 
-The simulation runner's weapon-attack phase SHALL derive whether the target is
-in partial cover from the encounter board — the target occupying a hex whose
-terrain (level-1 hill, building, depth-1 water, rubble) provides cover — and
-SHALL supply that value to the to-hit calculation. When no board is loaded, the
-target SHALL NOT be treated as in partial cover.
+The engines SHALL derive cover from the effective board. Depth-one water or a level-one building in the target hex can supply it. On a direct line an adjacent obstruction must reach the target's height, and the attacker must be no higher. Prone and non-Mech targets cannot receive this standing cover. See MegaMek `48fcb2f64a1b`, `PartialCover.java:44–48,59–64,83–93`, `WeaponAttackAction.java:783–804`, `ComputeToHit.java:699–710` and `LosEffects.java:1142–1157,1770–1809`.
 
 #### Scenario: Partial cover penalty
 
-- **WHEN** the target is in partial cover
-- **THEN** the partial cover modifier SHALL be +1
+- **THEN** a target in partial cover SHALL give +1
 
 #### Scenario: Runner derives partial cover from target-hex terrain
 
-- **GIVEN** a simulated weapon attack and an encounter board
-- **WHEN** the target occupies a hex whose terrain provides cover
-- **THEN** the weapon-attack phase SHALL mark the target as in partial cover
-- **AND** the +1 partial-cover modifier SHALL appear in the `AttackDeclared`
-  modifier breakdown
+- **GIVEN** a simulated attack and a board where the target hex provides cover
+- **THEN** the target SHALL be marked in partial cover and the +1 SHALL appear in the `AttackDeclared` modifier breakdown
 
 #### Scenario: No board means no partial cover
 
-- **GIVEN** a simulated weapon attack with no encounter board loaded
-- **WHEN** the weapon-attack phase builds the target state
-- **THEN** the target SHALL NOT be treated as in partial cover
-
----
+- **GIVEN** no encounter board
+- **THEN** the target SHALL NOT be in partial cover
 
 ### Requirement: Partial Cover Leg-Hit Conversion
 
-A hit on a partial-cover target whose hit-location roll yields a leg location SHALL be converted to a miss. The cover absorbs the shot (Total Warfare p. 53): the attack SHALL resolve as a miss and SHALL NOT apply damage to the target.
+After any hull-down redirection, a covered leg hit SHALL resolve as a miss against the intended target. The firing unit still spends its resources. Apply the resolved damage once to the identified [damageable cover](../../../src/utils/gameplay/damageableCover.RULES.md), if any. See Total Warfare p. 53 and MegaMek `48fcb2f64a1b`, `WeaponHandler.java:1607–1645,1668–1692,1716`.
 
 #### Scenario: Leg hit on a covered target becomes a miss
 
-- **GIVEN** a target in partial cover and a confirmed weapon hit
-- **WHEN** the hit-location roll yields `left_leg` or `right_leg`
-- **THEN** the attack SHALL resolve as a miss
-- **AND** the `AttackResolved` event SHALL report `hit: false` with no
-  `hitLocation`
-- **AND** no `DamageApplied` event SHALL be emitted for that weapon
+- **GIVEN** a confirmed hit on a partial-cover target rolling `left_leg` or `right_leg`
+- **THEN** `AttackResolved` SHALL report `hit: false` and the intended target SHALL take no damage
+
+#### Scenario: An intervening grounded DropShip absorbs a leg hit
+
+- **WHEN** the selected line identifies a grounded DropShip with known hull and armor as the cover
+- **THEN** the resolver SHALL apply a native hit to the ship, retaining the original shooter for credit
+- **AND** a second hit SHALL use the remaining armor and SHALL NOT credit another destruction of the same ship
+- **AND** a legacy blocker missing its required damage data SHALL still protect the target, with no damage assigned to either unit
 
 #### Scenario: Non-leg hit on a covered target still applies
 
-- **GIVEN** a target in partial cover and a confirmed weapon hit
-- **WHEN** the hit-location roll yields a non-leg location
-- **THEN** the attack SHALL resolve as a hit and damage SHALL be applied
-  normally
+- **THEN** a non-leg location SHALL resolve as a hit with normal damage
 
 #### Scenario: Attack-event count invariant preserved
 
-- **WHEN** a leg hit on a covered target is converted to a miss
-- **THEN** the conversion SHALL still emit one `AttackResolved` event
-- **AND** the `AttackDeclared` and `AttackResolved` event counts SHALL remain
-  equal at end of match
-
----
+- **THEN** the conversion SHALL still emit one `AttackResolved`, keeping `AttackDeclared` and `AttackResolved` counts equal at match end
 
 ### Requirement: Terrain Modifiers
 
-The system SHALL calculate to-hit modifiers from terrain features (intervening and target-in-terrain).
+The system SHALL add terrain modifiers cumulatively: +1 per intervening light woods hex, +2 per intervening heavy woods hex, +1 for a target in light woods and +2 for a target in heavy woods.
 
 #### Scenario: Intervening light woods
 
-- **WHEN** the line of fire passes through 1 hex of light woods
-- **THEN** the terrain modifier SHALL be +1
+- **THEN** 1 intervening light woods hex SHALL add +1
 
 #### Scenario: Intervening heavy woods
 
-- **WHEN** the line of fire passes through 1 hex of heavy woods
-- **THEN** the terrain modifier SHALL be +2
+- **THEN** 1 intervening heavy woods hex SHALL add +2
 
 #### Scenario: Target in light woods
 
-- **WHEN** the target occupies a hex with light woods
-- **THEN** the terrain modifier SHALL be +1
+- **THEN** a target in light woods SHALL add +1
 
 #### Scenario: Target in heavy woods
 
-- **WHEN** the target occupies a hex with heavy woods
-- **THEN** the terrain modifier SHALL be +2
+- **THEN** a target in heavy woods SHALL add +2
 
 #### Scenario: Multiple intervening hexes cumulative
 
-- **WHEN** the line of fire passes through 2 hexes of light woods
-- **THEN** the terrain modifier SHALL be +2 (1 + 1)
-
----
+- **THEN** 2 intervening light woods hexes SHALL add +2
 
 ### Requirement: Pilot Wound Modifier
 
-The system SHALL apply +1 to-hit per pilot wound.
+The system SHALL apply +1 per effective pilot wound; Pain Resistance reduces effective wounds by 1.
 
 #### Scenario: 1 wound penalty
 
-- **WHEN** the attacker's pilot has 1 wound
-- **THEN** the pilot wound modifier SHALL be +1
+- **THEN** 1 wound SHALL add +1
 
 #### Scenario: 3 wounds penalty
 
-- **WHEN** the attacker's pilot has 3 wounds
-- **THEN** the pilot wound modifier SHALL be +3
+- **THEN** 3 wounds SHALL add +3
 
 #### Scenario: Pain Resistance SPA reduces wounds
 
-- **WHEN** the attacker's pilot has 2 wounds and Pain Resistance SPA
-- **THEN** the effective wounds SHALL be 1 (2 - 1)
-- **AND** the pilot wound modifier SHALL be +1
-
----
+- **THEN** 2 wounds with Pain Resistance SHALL add +1
 
 ### Requirement: Secondary Target Modifier
 
-The system SHALL apply penalties for attacking secondary targets.
+The system SHALL apply +1 for a secondary target in the front arc and +2 outside it.
 
 #### Scenario: Secondary target front arc penalty
 
-- **WHEN** attacking a secondary target in the front arc
-- **THEN** the secondary target modifier SHALL be +1
+- **THEN** a front-arc secondary target SHALL add +1
 
 #### Scenario: Secondary target other arc penalty
 
-- **WHEN** attacking a secondary target outside the front arc
-- **THEN** the secondary target modifier SHALL be +2
-
----
+- **THEN** a secondary target outside the front arc SHALL add +2
 
 ### Requirement: Targeting Computer Modifier
 
-The system SHALL apply a bonus when the attacker has a targeting computer.
+The system SHALL apply -1 when the attacker has a targeting computer.
 
 #### Scenario: Targeting computer bonus
 
-- **WHEN** the attacker has a targeting computer
-- **THEN** the targeting computer modifier SHALL be -1
-
----
+- **THEN** a targeting computer SHALL give -1
 
 ### Requirement: Sensor Damage Modifier
 
-The system SHALL apply +1 to-hit per sensor hit.
+The system SHALL apply +1 per sensor hit. For a ProtoMech, cap effective head hits at two and count a destroyed head as two. Use the [sensor restrictions](../../../src/utils/gameplay/protomech/sensorRestrictions.RULES.md) for each mount. See MegaMek `48fcb2f64a1b`, `ProtoMek.java:178–179,316–326`, `Entity.java:13871–13928` and `Compute.java:1562–1587,1600–1650,2519–2526`.
 
 #### Scenario: 1 sensor hit penalty
 
-- **WHEN** the attacker has 1 sensor hit
-- **THEN** the sensor damage modifier SHALL be +1
+- **THEN** 1 sensor hit SHALL add +1
 
 #### Scenario: 2 sensor hits penalty
 
-- **WHEN** the attacker has 2 sensor hits
-- **THEN** the sensor damage modifier SHALL be +2
+- **THEN** 2 sensor hits SHALL add +2
 
----
+#### Scenario: A ProtoMech loses its head sensors
+
+- **WHEN** the attacker has two effective head hits
+- **THEN** Short and Medium remain available at +2
+- **AND** Long and Extreme are unavailable unless C3 actually improves the bracket after any Extreme adjustment
+- **AND** an indirect spotter cannot grant that C3 benefit
+
+The optional LOS bracket and the separate arm and main-gun restrictions in `Compute.java:2528–2547` are not represented by this head-sensor rule.
 
 ### Requirement: Actuator Damage Modifier
 
-The system SHALL apply penalties for destroyed actuators.
+The system SHALL apply cumulative arm actuator penalties: shoulder +4, upper arm +1, lower arm +1.
 
 #### Scenario: Shoulder destroyed penalty
 
-- **WHEN** the attacker's shoulder actuator is destroyed
-- **THEN** the actuator damage modifier SHALL be +4
+- **THEN** a destroyed shoulder SHALL add +4
 
 #### Scenario: Upper arm destroyed penalty
 
-- **WHEN** the attacker's upper arm actuator is destroyed
-- **THEN** the actuator damage modifier SHALL be +1
+- **THEN** a destroyed upper arm actuator SHALL add +1
 
 #### Scenario: Lower arm destroyed penalty
 
-- **WHEN** the attacker's lower arm actuator is destroyed
-- **THEN** the actuator damage modifier SHALL be +1
+- **THEN** a destroyed lower arm actuator SHALL add +1
 
 #### Scenario: All arm actuators destroyed cumulative
 
-- **WHEN** the attacker's shoulder, upper arm, and lower arm actuators are all destroyed
-- **THEN** the actuator damage modifier SHALL be +6 (4 + 1 + 1)
-
----
+- **THEN** all three destroyed SHALL add +6
 
 ### Requirement: Attacker Prone Modifier
 
-The system SHALL apply a penalty when the attacker is prone.
+The system SHALL apply +2 when the attacker is prone.
 
 #### Scenario: Attacker prone penalty
 
-- **WHEN** the attacker is prone
-- **THEN** the attacker prone modifier SHALL be +2
-
----
+- **THEN** a prone attacker SHALL add +2
 
 ### Requirement: Indirect Fire Modifier
 
-The system SHALL apply penalties for indirect fire attacks.
+The system SHALL apply +1 for indirect fire, plus +1 if the spotter walked.
 
 #### Scenario: Indirect fire base penalty
 
-- **WHEN** making an indirect fire attack with stationary spotter
-- **THEN** the indirect fire modifier SHALL be +1
+- **THEN** indirect fire with a stationary spotter SHALL add +1
 
 #### Scenario: Indirect fire with spotter walked
 
-- **WHEN** making an indirect fire attack and the spotter walked
-- **THEN** the indirect fire modifier SHALL be +2 (+1 base + 1 spotter walked)
-
----
+- **THEN** indirect fire with a walking spotter SHALL add +2
 
 ### Requirement: Called Shot Modifier
 
-The system SHALL apply a penalty for called shots.
+The system SHALL apply +3 for a called shot, or +2 with the Sharpshooter SPA.
 
 #### Scenario: Called shot penalty
 
-- **WHEN** making a called shot
-- **THEN** the called shot modifier SHALL be +3
+- **THEN** a called shot SHALL add +3
 
 #### Scenario: Sharpshooter SPA reduces called shot penalty
 
-- **WHEN** making a called shot with Sharpshooter SPA
-- **THEN** the called shot modifier SHALL be +2 (reduced from +3)
-
----
+- **THEN** a called shot with Sharpshooter SHALL add +2
 
 ### Requirement: Called Shot via Teammate Spotter (OPTIONAL)
 
 When a friendly teammate with line of sight to the target designates a called shot location, the to-hit resolution system SHALL allow the shooter to fire a called shot at that location with NO called shot to-hit penalty. The standard called shot penalty of +3 SHALL be waived entirely when a valid teammate spotter designates the location. This mechanic is OPTIONAL — implementations MAY leave the `teammateCalledShot` flag disabled to fall back to the standard +3 penalty.
 
-> **Priority**: OPTIONAL / MEDIUM
->
-> **Canonical Status**: No confirmed canonical BattleTech rule source (TotalWarfare, TechManual, TacOps) defines this mechanic. The only spotter mechanic in BattleTech applies to indirect fire (TW p. 111), not to called shots. MegaMek does not implement this mechanic either. This is implemented as an optional house rule for gameplay enrichment.
->
-> **Prerequisites**:
->
-> - The spotter MUST be a friendly unit on the same team as the shooter
-> - The spotter MUST have line of sight (LOS) to the target
-> - The shooter MUST have a valid attack against the target (LOS or indirect fire)
-> - The spotter and shooter MUST be different units
-> - The `teammateCalledShot` flag on `IAttackerState` activates this mechanic
+This is a house rule: no TotalWarfare, TechManual or TacOps source defines it (the only spotter rule is indirect fire, TW p. 111), and MegaMek does not implement it. Prerequisites: the spotter is a different, friendly unit on the shooter's team with LOS to the target; the shooter has a valid attack (LOS or indirect); and `teammateCalledShot` is set on `IAttackerState`.
 
 #### Scenario: Teammate designates called shot location — no penalty
 
-- **GIVEN** a friendly teammate has LOS to the target
-- **AND** the teammate designates a called shot location on the target
-- **WHEN** the shooter fires a called shot at the designated location
-- **THEN** the called shot to-hit penalty SHALL be +0 (waived entirely)
-- **AND** the hit location SHALL be the designated location (per normal called shot resolution)
+- **GIVEN** a teammate with LOS designates a location
+- **THEN** the called-shot penalty SHALL be +0 and the hit SHALL land on the designated location per normal called-shot resolution
 
 #### Scenario: No teammate spotter — standard called shot penalty
 
-- **GIVEN** no friendly teammate has designated a called shot location
-- **WHEN** the shooter fires a called shot
-- **THEN** the standard called shot penalty of +3 SHALL apply
+- **THEN** without a designation the called-shot penalty SHALL be +3
 
 #### Scenario: Sharpshooter SPA with teammate spotter
 
-- **GIVEN** a friendly teammate has designated a called shot location
-- **AND** the shooter has the Sharpshooter SPA
-- **WHEN** the shooter fires a called shot at the designated location
-- **THEN** the called shot penalty SHALL be +0 (teammate spotter already waives the penalty)
-- **AND** the Sharpshooter SPA SHALL have no additional effect (penalty cannot go below +0)
+- **THEN** with a designation and Sharpshooter the penalty SHALL be +0; it cannot go below +0
 
 #### Scenario: Sharpshooter SPA without teammate spotter
 
-- **GIVEN** no friendly teammate has designated a called shot location
-- **AND** the shooter has the Sharpshooter SPA
-- **WHEN** the shooter fires a called shot
-- **THEN** the called shot penalty SHALL be +2 (standard +3, reduced by -1 from Sharpshooter)
+- **THEN** Sharpshooter without a designation SHALL give +2
 
 #### Scenario: Indirect fire spotter does not grant called shot benefit
 
-- **WHEN** a spotter designates a target for indirect fire
-- **THEN** the spotter designation SHALL NOT automatically grant called shot location targeting
-- **AND** called shot via teammate spotter requires explicit `teammateCalledShot` activation
-
----
+- **THEN** an indirect-fire spotter designation SHALL NOT grant called-shot targeting without explicit `teammateCalledShot`
 
 ### Requirement: Quirk Modifiers Integration
 
@@ -518,56 +402,43 @@ The system SHALL integrate quirk-based to-hit modifiers from quirk-combat-integr
 
 #### Scenario: Improved Targeting Short quirk
 
-- **WHEN** the attacker has Improved Targeting (Short) and attacks at short range
-- **THEN** a -1 quirk modifier SHALL be applied
+- **THEN** Improved Targeting (Short) at short range SHALL give -1
 
 #### Scenario: Poor Targeting Medium quirk
 
-- **WHEN** the attacker has Poor Targeting (Medium) and attacks at medium range
-- **THEN** a +1 quirk modifier SHALL be applied
+- **THEN** Poor Targeting (Medium) at medium range SHALL give +1
 
 #### Scenario: Distracting target quirk
 
-- **WHEN** the target has the Distracting quirk
-- **THEN** a +1 quirk modifier SHALL be applied to attacks against it
+- **THEN** attacks against a Distracting target SHALL add +1
 
 #### Scenario: Sensor Ghosts attacker quirk
 
-- **WHEN** the attacker has the Sensor Ghosts quirk
-- **THEN** a +1 quirk modifier SHALL be applied to its own attacks
+- **THEN** an attacker with Sensor Ghosts SHALL add +1 to its own attacks
 
 #### Scenario: Multi-Trac eliminates front arc secondary penalty
 
-- **WHEN** the attacker has Multi-Trac and fires at a secondary target in the front arc
-- **THEN** the secondary target penalty SHALL be 0 (quirk eliminates +1 penalty)
-
----
+- **THEN** Multi-Trac SHALL reduce the front-arc secondary-target penalty to 0
 
 ### Requirement: SPA Modifiers Integration
 
-The system SHALL integrate SPA-based to-hit modifiers from spa-combat-integration.
+The system SHALL integrate SPA-based to-hit modifiers from spa-combat-integration. Quirk and SPA reductions of the same penalty (e.g. Multi-Trac and Multi-Tasker on the secondary-target penalty) may both apply.
 
 #### Scenario: Weapon Specialist SPA
 
-- **WHEN** the attacker has Weapon Specialist (Medium Laser) and fires a Medium Laser
-- **THEN** a -2 SPA modifier SHALL be applied
+- **THEN** Weapon Specialist (Medium Laser) firing a Medium Laser SHALL give -2
 
 #### Scenario: Range Master SPA zeroes range modifier
 
-- **WHEN** the attacker has Range Master (Medium) and fires at medium range
-- **THEN** the range modifier SHALL be 0 (instead of +2)
+- **THEN** Range Master (Medium) at medium range SHALL make the range modifier 0
 
 #### Scenario: Sniper SPA halves range modifiers
 
-- **WHEN** the attacker has Sniper SPA and fires at long range (normally +4)
-- **THEN** the range modifier SHALL be +2 (halved)
+- **THEN** Sniper at long range SHALL make the range modifier +2
 
 #### Scenario: Multi-Tasker SPA reduces secondary penalty
 
-- **WHEN** the attacker has Multi-Tasker SPA and fires at a secondary target in front arc
-- **THEN** the secondary target penalty SHALL be 0 (reduced from +1)
-
----
+- **THEN** Multi-Tasker SHALL reduce the front-arc secondary-target penalty to 0
 
 ### Requirement: Environmental Modifiers Integration
 
@@ -575,42 +446,32 @@ The system SHALL integrate environmental modifiers from environmental-combat-mod
 
 #### Scenario: Night combat modifier
 
-- **WHEN** combat takes place during nighttime conditions
-- **THEN** a +2 environmental modifier SHALL be applied
+- **THEN** night SHALL add +2
 
 #### Scenario: Light rain modifier
 
-- **WHEN** combat takes place during light rain
-- **THEN** a +1 environmental modifier SHALL be applied
+- **THEN** light rain SHALL add +1
 
 #### Scenario: Heavy fog modifier
 
-- **WHEN** combat takes place in heavy fog
-- **THEN** a +2 environmental modifier SHALL be applied
-
----
+- **THEN** heavy fog SHALL add +2
 
 ### Requirement: Modifier Aggregation
 
-The system SHALL aggregate all applicable modifiers into a final to-hit target number.
+The system SHALL sum all applicable modifiers into the final target number, capping it at 13 (impossible).
 
 #### Scenario: Simple attack aggregation
 
-- **WHEN** a gunnery 4 pilot fires at medium range while walking
-- **THEN** the final to-hit SHALL be 4 (gunnery) + 2 (medium range) + 1 (walking) = 7
+- **THEN** gunnery 4 + medium range 2 + walking 1 SHALL give 7
 
 #### Scenario: Complex attack aggregation
 
-- **WHEN** a gunnery 4 pilot with 1 wound fires at long range while running at heat 15, targeting a unit that moved 5 hexes in light woods
-- **THEN** the final to-hit SHALL be 4 (gunnery) + 4 (long range) + 2 (running) + 2 (heat 15) + 1 (wound) + 2 (TMM for 5 hexes) + 1 (light woods) = 16
+- **GIVEN** gunnery 4, 1 wound, long range, running, heat 15, target moved 5 hexes into light woods
+- **THEN** the to-hit SHALL be 4 + 4 + 2 + 2 + 1 + 2 + 1 = 16
 
 #### Scenario: To-hit capped at 13 (impossible)
 
-- **WHEN** the aggregated modifiers total 15
-- **THEN** the final to-hit SHALL be capped at 13
-- **AND** the attack SHALL be marked as impossible
-
----
+- **THEN** a total of 15 SHALL be capped at 13 and marked impossible
 
 ### Requirement: Probability Calculation
 
@@ -618,342 +479,259 @@ The system SHALL calculate hit probability using the 2d6 PROBABILITY_TABLE.
 
 #### Scenario: To-hit 2 probability 100%
 
-- **WHEN** the final to-hit is 2
-- **THEN** the hit probability SHALL be 1.0 (100%)
+- **THEN** TN 2 SHALL give 1.0
 
 #### Scenario: To-hit 7 probability 58.3%
 
-- **WHEN** the final to-hit is 7
-- **THEN** the hit probability SHALL be 21/36 (58.3%)
+- **THEN** TN 7 SHALL give 21/36
 
 #### Scenario: To-hit 10 probability 16.7%
 
-- **WHEN** the final to-hit is 10
-- **THEN** the hit probability SHALL be 6/36 (16.7%)
+- **THEN** TN 10 SHALL give 6/36
 
 #### Scenario: To-hit 12 probability 2.8%
 
-- **WHEN** the final to-hit is 12
-- **THEN** the hit probability SHALL be 1/36 (2.8%)
+- **THEN** TN 12 SHALL give 1/36
 
 #### Scenario: To-hit 13+ probability 0%
 
-- **WHEN** the final to-hit is 13 or higher
-- **THEN** the hit probability SHALL be 0 (impossible)
-
----
+- **THEN** TN 13 or higher SHALL give 0
 
 ### Requirement: Front Arc Hit Location Table
 
-The system SHALL use the front arc hit location table for attacks from the front.
+The system SHALL use the front table (2d6): 2 CT (critical), 3-4 RA, 5 RL, 6 RT, 7 CT, 8 LT, 9 LL, 10-11 LA, 12 head (critical).
 
 #### Scenario: Front arc roll 2 center torso critical
 
-- **WHEN** a front arc attack rolls 2 on 2d6
-- **THEN** the hit location SHALL be center_torso
-- **AND** the hit SHALL be marked as critical
+- **THEN** roll 2 SHALL hit center_torso, marked critical
 
 #### Scenario: Front arc roll 3-4 right arm
 
-- **WHEN** a front arc attack rolls 3 or 4 on 2d6
-- **THEN** the hit location SHALL be right_arm
+- **THEN** roll 3 or 4 SHALL hit right_arm
 
 #### Scenario: Front arc roll 5 right leg
 
-- **WHEN** a front arc attack rolls 5 on 2d6
-- **THEN** the hit location SHALL be right_leg
+- **THEN** roll 5 SHALL hit right_leg
 
 #### Scenario: Front arc roll 6 right torso
 
-- **WHEN** a front arc attack rolls 6 on 2d6
-- **THEN** the hit location SHALL be right_torso
+- **THEN** roll 6 SHALL hit right_torso
 
 #### Scenario: Front arc roll 7 center torso
 
-- **WHEN** a front arc attack rolls 7 on 2d6
-- **THEN** the hit location SHALL be center_torso
+- **THEN** roll 7 SHALL hit center_torso
 
 #### Scenario: Front arc roll 8 left torso
 
-- **WHEN** a front arc attack rolls 8 on 2d6
-- **THEN** the hit location SHALL be left_torso
+- **THEN** roll 8 SHALL hit left_torso
 
 #### Scenario: Front arc roll 9 left leg
 
-- **WHEN** a front arc attack rolls 9 on 2d6
-- **THEN** the hit location SHALL be left_leg
+- **THEN** roll 9 SHALL hit left_leg
 
 #### Scenario: Front arc roll 10-11 left arm
 
-- **WHEN** a front arc attack rolls 10 or 11 on 2d6
-- **THEN** the hit location SHALL be left_arm
+- **THEN** roll 10 or 11 SHALL hit left_arm
 
 #### Scenario: Front arc roll 12 head
 
-- **WHEN** a front arc attack rolls 12 on 2d6
-- **THEN** the hit location SHALL be head
-- **AND** the hit SHALL be marked as critical
-
----
+- **THEN** roll 12 SHALL hit head, marked critical
 
 ### Requirement: Left Side Arc Hit Location Table
 
-The system SHALL use the left side arc hit location table for attacks from the left.
+The system SHALL use the left table (2d6): 2 LT (critical), 3 LL, 4-5 LA, 6 LL, 7 LT, 8 CT, 9 RT, 10 RA, 11 RL, 12 head (critical).
 
 #### Scenario: Left arc roll 2 left torso critical
 
-- **WHEN** a left arc attack rolls 2 on 2d6
-- **THEN** the hit location SHALL be left_torso
-- **AND** the hit SHALL be marked as critical
+- **THEN** roll 2 SHALL hit left_torso, marked critical
 
 #### Scenario: Left arc roll 3 left leg
 
-- **WHEN** a left arc attack rolls 3 on 2d6
-- **THEN** the hit location SHALL be left_leg
+- **THEN** roll 3 SHALL hit left_leg
 
 #### Scenario: Left arc roll 4-5 left arm
 
-- **WHEN** a left arc attack rolls 4 or 5 on 2d6
-- **THEN** the hit location SHALL be left_arm
+- **THEN** roll 4 or 5 SHALL hit left_arm
 
 #### Scenario: Left arc roll 6 left leg
 
-- **WHEN** a left arc attack rolls 6 on 2d6
-- **THEN** the hit location SHALL be left_leg
+- **THEN** roll 6 SHALL hit left_leg
 
 #### Scenario: Left arc roll 7 left torso
 
-- **WHEN** a left arc attack rolls 7 on 2d6
-- **THEN** the hit location SHALL be left_torso
+- **THEN** roll 7 SHALL hit left_torso
 
 #### Scenario: Left arc roll 8 center torso
 
-- **WHEN** a left arc attack rolls 8 on 2d6
-- **THEN** the hit location SHALL be center_torso
+- **THEN** roll 8 SHALL hit center_torso
 
 #### Scenario: Left arc roll 9 right torso
 
-- **WHEN** a left arc attack rolls 9 on 2d6
-- **THEN** the hit location SHALL be right_torso
+- **THEN** roll 9 SHALL hit right_torso
 
 #### Scenario: Left arc roll 10 right arm
 
-- **WHEN** a left arc attack rolls 10 on 2d6
-- **THEN** the hit location SHALL be right_arm
+- **THEN** roll 10 SHALL hit right_arm
 
 #### Scenario: Left arc roll 11 right leg
 
-- **WHEN** a left arc attack rolls 11 on 2d6
-- **THEN** the hit location SHALL be right_leg
+- **THEN** roll 11 SHALL hit right_leg
 
 #### Scenario: Left arc roll 12 head
 
-- **WHEN** a left arc attack rolls 12 on 2d6
-- **THEN** the hit location SHALL be head
-- **AND** the hit SHALL be marked as critical
-
----
+- **THEN** roll 12 SHALL hit head, marked critical
 
 ### Requirement: Right Side Arc Hit Location Table
 
-The system SHALL use the right side arc hit location table for attacks from the right.
+The system SHALL use the right table (2d6): 2 RT (critical), 3 RL, 4-5 RA, 6 RL, 7 RT, 8 CT, 9 LT, 10 LA, 11 LL, 12 head (critical).
 
 #### Scenario: Right arc roll 2 right torso critical
 
-- **WHEN** a right arc attack rolls 2 on 2d6
-- **THEN** the hit location SHALL be right_torso
-- **AND** the hit SHALL be marked as critical
+- **THEN** roll 2 SHALL hit right_torso, marked critical
 
 #### Scenario: Right arc roll 3 right leg
 
-- **WHEN** a right arc attack rolls 3 on 2d6
-- **THEN** the hit location SHALL be right_leg
+- **THEN** roll 3 SHALL hit right_leg
 
 #### Scenario: Right arc roll 4-5 right arm
 
-- **WHEN** a right arc attack rolls 4 or 5 on 2d6
-- **THEN** the hit location SHALL be right_arm
+- **THEN** roll 4 or 5 SHALL hit right_arm
 
 #### Scenario: Right arc roll 6 right leg
 
-- **WHEN** a right arc attack rolls 6 on 2d6
-- **THEN** the hit location SHALL be right_leg
+- **THEN** roll 6 SHALL hit right_leg
 
 #### Scenario: Right arc roll 7 right torso
 
-- **WHEN** a right arc attack rolls 7 on 2d6
-- **THEN** the hit location SHALL be right_torso
+- **THEN** roll 7 SHALL hit right_torso
 
 #### Scenario: Right arc roll 8 center torso
 
-- **WHEN** a right arc attack rolls 8 on 2d6
-- **THEN** the hit location SHALL be center_torso
+- **THEN** roll 8 SHALL hit center_torso
 
 #### Scenario: Right arc roll 9 left torso
 
-- **WHEN** a right arc attack rolls 9 on 2d6
-- **THEN** the hit location SHALL be left_torso
+- **THEN** roll 9 SHALL hit left_torso
 
 #### Scenario: Right arc roll 10 left arm
 
-- **WHEN** a right arc attack rolls 10 on 2d6
-- **THEN** the hit location SHALL be left_arm
+- **THEN** roll 10 SHALL hit left_arm
 
 #### Scenario: Right arc roll 11 left leg
 
-- **WHEN** a right arc attack rolls 11 on 2d6
-- **THEN** the hit location SHALL be left_leg
+- **THEN** roll 11 SHALL hit left_leg
 
 #### Scenario: Right arc roll 12 head
 
-- **WHEN** a right arc attack rolls 12 on 2d6
-- **THEN** the hit location SHALL be head
-- **AND** the hit SHALL be marked as critical
-
----
+- **THEN** roll 12 SHALL hit head, marked critical
 
 ### Requirement: Rear Arc Hit Location Table
 
-The system SHALL use the rear arc hit location table for attacks from the rear, using rear armor values.
+The system SHALL use the rear table (2d6) against rear armor: 2 CT rear (critical), 3-4 RA, 5 RL, 6 RT rear, 7 CT rear, 8 LT rear, 9 LL, 10-11 LA, 12 head (critical).
 
 #### Scenario: Rear arc roll 2 center torso rear critical
 
-- **WHEN** a rear arc attack rolls 2 on 2d6
-- **THEN** the hit location SHALL be center_torso_rear
-- **AND** the hit SHALL be marked as critical
+- **THEN** roll 2 SHALL hit center_torso_rear, marked critical
 
 #### Scenario: Rear arc roll 3-4 right arm
 
-- **WHEN** a rear arc attack rolls 3 or 4 on 2d6
-- **THEN** the hit location SHALL be right_arm
+- **THEN** roll 3 or 4 SHALL hit right_arm
 
 #### Scenario: Rear arc roll 5 right leg
 
-- **WHEN** a rear arc attack rolls 5 on 2d6
-- **THEN** the hit location SHALL be right_leg
+- **THEN** roll 5 SHALL hit right_leg
 
 #### Scenario: Rear arc roll 6 right torso rear
 
-- **WHEN** a rear arc attack rolls 6 on 2d6
-- **THEN** the hit location SHALL be right_torso_rear
+- **THEN** roll 6 SHALL hit right_torso_rear
 
 #### Scenario: Rear arc roll 7 center torso rear
 
-- **WHEN** a rear arc attack rolls 7 on 2d6
-- **THEN** the hit location SHALL be center_torso_rear
+- **THEN** roll 7 SHALL hit center_torso_rear
 
 #### Scenario: Rear arc roll 8 left torso rear
 
-- **WHEN** a rear arc attack rolls 8 on 2d6
-- **THEN** the hit location SHALL be left_torso_rear
+- **THEN** roll 8 SHALL hit left_torso_rear
 
 #### Scenario: Rear arc roll 9 left leg
 
-- **WHEN** a rear arc attack rolls 9 on 2d6
-- **THEN** the hit location SHALL be left_leg
+- **THEN** roll 9 SHALL hit left_leg
 
 #### Scenario: Rear arc roll 10-11 left arm
 
-- **WHEN** a rear arc attack rolls 10 or 11 on 2d6
-- **THEN** the hit location SHALL be left_arm
+- **THEN** roll 10 or 11 SHALL hit left_arm
 
 #### Scenario: Rear arc roll 12 head
 
-- **WHEN** a rear arc attack rolls 12 on 2d6
-- **THEN** the hit location SHALL be head
-- **AND** the hit SHALL be marked as critical
-
----
+- **THEN** roll 12 SHALL hit head, marked critical
 
 ### Requirement: Punch Hit Location Table
 
-The system SHALL use the punch hit location table (1d6) for punch attacks.
+The system SHALL use the punch table (1d6): 1 LA, 2 LT, 3 CT, 4 RT, 5 RA, 6 head.
 
 #### Scenario: Punch roll 1 left arm
 
-- **WHEN** a punch attack rolls 1 on 1d6
-- **THEN** the hit location SHALL be left_arm
+- **THEN** roll 1 SHALL hit left_arm
 
 #### Scenario: Punch roll 2 left torso
 
-- **WHEN** a punch attack rolls 2 on 1d6
-- **THEN** the hit location SHALL be left_torso
+- **THEN** roll 2 SHALL hit left_torso
 
 #### Scenario: Punch roll 3 center torso
 
-- **WHEN** a punch attack rolls 3 on 1d6
-- **THEN** the hit location SHALL be center_torso
+- **THEN** roll 3 SHALL hit center_torso
 
 #### Scenario: Punch roll 4 right torso
 
-- **WHEN** a punch attack rolls 4 on 1d6
-- **THEN** the hit location SHALL be right_torso
+- **THEN** roll 4 SHALL hit right_torso
 
 #### Scenario: Punch roll 5 right arm
 
-- **WHEN** a punch attack rolls 5 on 1d6
-- **THEN** the hit location SHALL be right_arm
+- **THEN** roll 5 SHALL hit right_arm
 
 #### Scenario: Punch roll 6 head
 
-- **WHEN** a punch attack rolls 6 on 1d6
-- **THEN** the hit location SHALL be head
-
----
+- **THEN** roll 6 SHALL hit head
 
 ### Requirement: Kick Hit Location Table
 
-The system SHALL use the kick hit location table (1d6) for kick attacks.
+The system SHALL use the kick table (1d6): 1-3 right leg, 4-6 left leg.
 
 #### Scenario: Kick roll 1-3 right leg
 
-- **WHEN** a kick attack rolls 1, 2, or 3 on 1d6
-- **THEN** the hit location SHALL be right_leg
+- **THEN** roll 1, 2 or 3 SHALL hit right_leg
 
 #### Scenario: Kick roll 4-6 left leg
 
-- **WHEN** a kick attack rolls 4, 5, or 6 on 1d6
-- **THEN** the hit location SHALL be left_leg
-
----
+- **THEN** roll 4, 5 or 6 SHALL hit left_leg
 
 ### Requirement: Cluster Damage Distribution
 
-The system SHALL distribute cluster weapon hits across multiple locations.
+The system SHALL roll a separate hit location for each cluster hit and group damage by location.
 
 #### Scenario: LRM-20 with 10 hits distributes damage
 
-- **WHEN** an LRM-20 scores 10 hits (each dealing 1 damage)
-- **THEN** 10 separate hit location rolls SHALL be made
-- **AND** each hit SHALL apply 1 damage to its rolled location
+- **THEN** 10 LRM-20 hits SHALL make 10 location rolls of 1 damage each
 
 #### Scenario: Cluster hits grouped by location
 
-- **WHEN** cluster hits are distributed and 3 hits land on right torso, 2 on center torso, 5 on left leg
-- **THEN** the grouped damage SHALL be: right_torso = 3, center_torso = 2, left_leg = 5
-
----
+- **THEN** 3 RT, 2 CT and 5 LL hits SHALL group as right_torso = 3, center_torso = 2, left_leg = 5
 
 ### Requirement: Critical Hit Determination
 
-The system SHALL mark hits as critical based on location and roll.
+The system SHALL mark a hit critical when the location roll is 2 or the location is head, center_torso or center_torso_rear.
 
 #### Scenario: Roll of 2 always critical
 
-- **WHEN** any hit location roll is 2
-- **THEN** the hit SHALL be marked as critical
+- **THEN** any location roll of 2 SHALL be critical
 
 #### Scenario: Head hit always critical
 
-- **WHEN** the hit location is head
-- **THEN** the hit SHALL be marked as critical
+- **THEN** a head hit SHALL be critical
 
 #### Scenario: Center torso hit always critical
 
-- **WHEN** the hit location is center_torso or center_torso_rear
-- **THEN** the hit SHALL be marked as critical
-
----
+- **THEN** a center_torso or center_torso_rear hit SHALL be critical
 
 ### Requirement: PROBABILITY_TABLE Documentation
 
@@ -961,11 +739,7 @@ The system SHALL document the complete 2d6 probability table for reference.
 
 #### Scenario: PROBABILITY_TABLE completeness
 
-- **WHEN** accessing the PROBABILITY_TABLE
-- **THEN** it SHALL contain entries for target numbers 2 through 13
-- **AND** probabilities SHALL be: 2 = 36/36, 3 = 35/36, 4 = 33/36, 5 = 30/36, 6 = 26/36, 7 = 21/36, 8 = 15/36, 9 = 10/36, 10 = 6/36, 11 = 3/36, 12 = 1/36, 13 = 0/36
-
----
+- **THEN** PROBABILITY_TABLE SHALL cover TN 2-13: 2 = 36/36, 3 = 35/36, 4 = 33/36, 5 = 30/36, 6 = 26/36, 7 = 21/36, 8 = 15/36, 9 = 10/36, 10 = 6/36, 11 = 3/36, 12 = 1/36, 13 = 0/36
 
 ### Requirement: RANGE_MODIFIERS Table Documentation
 
@@ -973,10 +747,7 @@ The system SHALL document the complete range modifier table.
 
 #### Scenario: RANGE_MODIFIERS table completeness
 
-- **WHEN** accessing the RANGE_MODIFIERS table
-- **THEN** it SHALL contain: Short = 0, Medium = 2, Long = 4, Extreme = 6, OutOfRange = Infinity
-
----
+- **THEN** RANGE_MODIFIERS SHALL be Short = 0, Medium = 2, Long = 4, Extreme = 6, OutOfRange = Infinity
 
 ### Requirement: TMM Bracket Table Documentation
 
@@ -984,400 +755,136 @@ The system SHALL document the canonical TMM bracket table.
 
 #### Scenario: TMM bracket table completeness
 
-- **WHEN** accessing the TMM bracket table
-- **THEN** it SHALL contain: 0-2 hexes = 0, 3-4 hexes = 1, 5-6 hexes = 2, 7-9 hexes = 3, 10-17 hexes = 4, 18-24 hexes = 5, 25+ hexes = 6
-
----
+- **THEN** the TMM table SHALL be 0-2 = 0, 3-4 = 1, 5-6 = 2, 7-9 = 3, 10-17 = 4, 18-24 = 5, 25+ = 6
 
 ### Requirement: To-Hit Forecast Projection
 
-The to-hit resolution system SHALL expose a `forecastToHit(attack)`
-projection that returns the complete modifier breakdown and final target
-number for a prospective weapon attack, without mutating state and without
-rolling dice. The projection SHALL be computed with the SAME semi-guided
-TAG context that the engine commit path (`declareAttack`) and the
-simulation weapon-attack phase pass into `calculateToHit` — including
-semi-guided-ammunition detection, the target's TAG-designated state, the
-target's ECM-protected state, and the indirect-fire determination — so that
-the projected target number equals the number those paths would compute for
-the same attack. The projection SHALL NOT call `calculateToHit` while
-omitting the semi-guided TAG context that the commit path supplies.
+The to-hit resolution system SHALL expose a `forecastToHit(attack)` projection that returns the complete modifier breakdown and final target number for a prospective weapon attack, without mutating state and without rolling dice. The projection SHALL be computed with the SAME semi-guided TAG context that the engine commit path (`declareAttack`) and the simulation weapon-attack phase pass into `calculateToHit` — including semi-guided-ammunition detection, the target's TAG-designated state, the target's ECM-protected state, and the indirect-fire determination — so that the projected target number equals the number those paths would compute for the same attack. The projection SHALL NOT call `calculateToHit` while omitting the semi-guided TAG context that the commit path supplies.
 
 #### Scenario: Forecast returns per-modifier contribution
 
-- **GIVEN** an attacker with gunnery 4, weapon at medium range, attacker
-  moved 2 hexes, target prone, no SPA adjustments, no terrain modifiers
-- **WHEN** `forecastToHit(attack)` is called
-- **THEN** the result SHALL contain entries for
-  `{label, value}` covering base gunnery, range, attacker movement,
-  target movement, terrain, heat, and any active SPAs
-- **AND** the result SHALL contain a `finalTn` equal to the sum of
-  contributions
+- **GIVEN** gunnery 4, medium range, attacker moved 2 hexes, prone target, no SPAs or terrain
+- **THEN** the result SHALL list `{label, value}` entries for base gunnery, range, attacker movement, target movement, terrain, heat and active SPAs, with `finalTn` equal to their sum
 
 #### Scenario: Zero-contribution modifiers omitted
 
-- **GIVEN** an attack with zero terrain modifier and zero heat modifier
-- **WHEN** `forecastToHit(attack)` is called
-- **THEN** the `modifiers` list SHALL omit any entry whose value is 0
-- **AND** the `finalTn` SHALL remain correct
+- **THEN** entries whose value is 0 SHALL be omitted from `modifiers` while `finalTn` stays correct
 
 #### Scenario: SPA modifiers labeled by SPA name
 
-- **GIVEN** the attacker's pilot has Sniper and Weapon Specialist SPAs
-- **WHEN** `forecastToHit(attack)` is called for a weapon matching Weapon
-  Specialist's chosen weapon
-- **THEN** the modifiers list SHALL contain a `{label: "Sniper", value}`
-  entry
-- **AND** a `{label: "Weapon Specialist", value: -2}` entry
+- **GIVEN** Sniper and Weapon Specialist on a matching weapon
+- **THEN** the list SHALL include `{label: "Sniper", value}` and `{label: "Weapon Specialist", value: -2}`
 
 #### Scenario: Semi-guided TAG context cancels TMM in the projection
 
-- **GIVEN** a semi-guided LRM attack at a TAG-designated target that moved
-  enough hexes this turn to earn a positive target-movement modifier, with
-  no ECM protection on the target
-- **WHEN** the projection computes the target number
-- **THEN** the projection SHALL supply the semi-guided TAG context to
-  `calculateToHit`
-- **AND** the positive target-movement modifier SHALL be cancelled by the
-  equal negative semi-guided TAG modifier
-- **AND** the projected `finalTn` SHALL equal the target number the engine
-  commit path computes for the same attack
+- **GIVEN** a semi-guided LRM attack on a TAG-designated, non-ECM-protected target with positive TMM
+- **THEN** the projection SHALL pass the semi-guided TAG context to `calculateToHit`, the equal negative TAG modifier SHALL cancel the TMM, and `finalTn` SHALL equal the commit path's number
 
 #### Scenario: ECM-protected target does not get TMM cancellation in the projection
 
-- **GIVEN** the same semi-guided LRM attack at a TAG-designated moving target
-  whose target IS ECM-protected
-- **WHEN** the projection computes the target number
-- **THEN** the semi-guided TAG cancellation SHALL NOT apply
-- **AND** the positive target-movement modifier SHALL remain in the projected
-  `finalTn`
-- **AND** the projected `finalTn` SHALL still equal the engine commit path's
-  number for the same ECM-protected attack
+- **GIVEN** the same attack against an ECM-protected target
+- **THEN** no TAG cancellation SHALL apply, the TMM SHALL remain, and `finalTn` SHALL still equal the commit path's number
 
 ### Requirement: Hit Probability Derivation
 
-The to-hit resolution system SHALL expose a `hitProbability(finalTn)`
-helper that returns the probability of rolling at least `finalTn` on 2d6,
-so the UI can display expected hit counts without implementing dice
-probability locally.
+The to-hit resolution system SHALL expose a `hitProbability(finalTn)` helper that returns the probability of rolling at least `finalTn` on 2d6, so the UI can display expected hit counts without implementing dice probability locally.
 
 #### Scenario: Probability for TN 7
 
-- **GIVEN** `finalTn = 7`
-- **WHEN** `hitProbability(7)` is called
-- **THEN** the result SHALL equal 21/36 (≈ 0.583)
+- **THEN** `hitProbability(7)` SHALL be 21/36 (≈ 0.583)
 
 #### Scenario: Probability for TN 12
 
-- **GIVEN** `finalTn = 12`
-- **WHEN** `hitProbability(12)` is called
-- **THEN** the result SHALL equal 1/36 (≈ 0.028)
+- **THEN** `hitProbability(12)` SHALL be 1/36 (≈ 0.028)
 
 #### Scenario: Probability clamped for TN below 2
 
-- **GIVEN** `finalTn = 1`
-- **WHEN** `hitProbability(1)` is called
-- **THEN** the result SHALL equal 1.0 (guaranteed hit)
+- **THEN** `hitProbability(1)` SHALL be 1.0
 
 #### Scenario: Probability for TN above 12 returns zero
 
-- **GIVEN** `finalTn = 13`
-- **WHEN** `hitProbability(13)` is called
-- **THEN** the result SHALL equal 0.0 (impossible)
+- **THEN** `hitProbability(13)` SHALL be 0.0
 
 ### Requirement: Attack Preview Projection
 
-The to-hit resolution system SHALL expose `previewAttackOutcome(attack):
-IAttackPreview` that composes the existing `forecastToHit` and
-`hitProbability` helpers with damage and crit probability derivations
-to produce a purely informational snapshot of what the attack would
-likely do if it were fired.
+The to-hit resolution system SHALL expose `previewAttackOutcome(attack): IAttackPreview` that composes the existing `forecastToHit` and `hitProbability` helpers with damage and crit probability derivations to produce a purely informational snapshot of what the attack would likely do if it were fired.
 
 #### Scenario: Preview combines hit, damage, and crit statistics
 
-- **GIVEN** an attacker with gunnery 4, a Medium Laser at medium range
-  vs. a stationary target, and a damage pipeline with standard armor
-  and structure
-- **WHEN** `previewAttackOutcome(attack)` is called
-- **THEN** the returned `IAttackPreview` SHALL contain non-null values
-  for all fields: `{hitProbability, expectedDamage, damageStddev,
-critProbability, clusterHitsMean, clusterHitsStddev}`
-- **AND** `hitProbability` SHALL equal the existing
-  `hitProbability(forecastToHit(attack).finalTn)` result
+- **GIVEN** gunnery 4, a Medium Laser at medium range against a stationary target with standard armor and structure
+- **THEN** every field of `{hitProbability, expectedDamage, damageStddev, critProbability, clusterHitsMean, clusterHitsStddev}` SHALL be non-null
+- **AND** `hitProbability` SHALL equal `hitProbability(forecastToHit(attack).finalTn)`
 
 #### Scenario: Preview is purely informational (no state mutation)
 
-- **GIVEN** a session with no `AttackDeclared` events yet appended
-- **WHEN** `previewAttackOutcome(attack)` is called 1000 times with
-  the same input
-- **THEN** `session.events.length` SHALL remain unchanged
-- **AND** all 1000 returned previews SHALL be deeply equal
-- **AND** no weapon ammo counters SHALL change
+- **WHEN** the preview is called 1000 times with the same input
+- **THEN** `session.events.length` and ammo counters SHALL be unchanged and all results deeply equal
 
 #### Scenario: Out-of-range preview
 
-- **GIVEN** an attack where the weapon is beyond its Long range bracket
-- **WHEN** the preview is computed
-- **THEN** `hitProbability` SHALL equal 0
-- **AND** `expectedDamage` SHALL equal 0
-- **AND** `damageStddev` SHALL equal 0
-- **AND** `critProbability` SHALL equal 0
+- **GIVEN** a weapon beyond its Long bracket
+- **THEN** `hitProbability`, `expectedDamage`, `damageStddev` and `critProbability` SHALL all be 0
 
 #### Scenario: Cluster weapon preview includes cluster statistics
 
-- **GIVEN** an LRM-10 attack at medium range vs. gunnery 4 target
-- **WHEN** the preview is computed
-- **THEN** `clusterHitsMean` SHALL equal 6.14 (standard cluster table
-  expected value for a 10-missile rack)
-- **AND** `clusterHitsStddev` SHALL be a positive number (stddev of
-  the cluster hit distribution)
-- **AND** `expectedDamage` SHALL equal `hitProbability *
-clusterHitsMean * 1` (1 damage per missile)
+- **GIVEN** an LRM-10 at medium range against a gunnery 4 target
+- **THEN** `clusterHitsMean` SHALL be 6.14, `clusterHitsStddev` positive, and `expectedDamage` SHALL equal `hitProbability * clusterHitsMean * 1`
 
 #### Scenario: Non-cluster weapon has zero cluster variance
 
-- **GIVEN** a Medium Laser attack (single-shot, not cluster)
-- **WHEN** the preview is computed
-- **THEN** `clusterHitsMean` SHALL equal 1
-- **AND** `clusterHitsStddev` SHALL equal 0
+- **THEN** a Medium Laser SHALL have `clusterHitsMean` 1 and `clusterHitsStddev` 0
 
 ### Requirement: Critical Hit Probability Derivation
 
-The to-hit resolution system SHALL expose `critProbability(attack):
-number` returning the probability that the attack produces at least
-one critical hit, usable as a standalone helper or internally by
-`previewAttackOutcome`.
+The to-hit resolution system SHALL expose `critProbability(attack): number` returning the probability that the attack produces at least one critical hit, usable as a standalone helper or internally by `previewAttackOutcome`.
 
 #### Scenario: Crit probability on full-armor target
 
-- **GIVEN** an attack on a target with full armor in all locations
-- **WHEN** `critProbability(attack)` is called
-- **THEN** the result SHALL equal the probability of a through-armor
-  critical (TAC): `P(hit) * P(hit location roll = 2) * P(crit on 2d6)`
-- **AND** the result SHALL be less than `P(hit)` (since TAC is strictly
-  rarer than a hit)
+- **GIVEN** a target with full armor everywhere
+- **THEN** the result SHALL equal the TAC probability `P(hit) * P(hit location roll = 2) * P(crit on 2d6)`, which is less than `P(hit)`
 
 #### Scenario: Crit probability with zero hit chance
 
-- **GIVEN** an attack with `hitProbability === 0`
-- **WHEN** `critProbability` is called
-- **THEN** the result SHALL equal 0
+- **THEN** `hitProbability === 0` SHALL give 0
 
 #### Scenario: Crit probability aggregated across cluster hits
 
-- **GIVEN** an LRM-10 attack where each missile independently has a
-  chance to crit
-- **WHEN** `critProbability` is called
-- **THEN** the result SHALL aggregate expected crit occurrences across
-  the expected cluster hit count (per-missile probabilities summed
-  using the union-bound approximation documented in the implementation
-  note)
+- **GIVEN** an LRM-10 whose missiles can each crit
+- **THEN** the result SHALL sum per-missile crit probabilities over the expected cluster hit count (union-bound approximation)
 
 ### Requirement: Preview Determinism
 
-`previewAttackOutcome` SHALL be deterministic for a given input —
-calling it with the same attack descriptor SHALL always return the
-same `IAttackPreview`.
+`previewAttackOutcome` SHALL be deterministic for a given input — calling it with the same attack descriptor SHALL always return the same `IAttackPreview`.
 
 #### Scenario: Repeated calls return identical results
 
-- **GIVEN** a fixed attack descriptor
-- **WHEN** `previewAttackOutcome(attack)` is called twice back-to-back
-- **THEN** the two returned `IAttackPreview` objects SHALL be deeply
-  equal
+- **THEN** two back-to-back calls with the same descriptor SHALL return deeply equal previews
 
 #### Scenario: No DiceRoller consumption
 
-- **GIVEN** a session with a `DiceRoller` backed by `SeededRandom`
-- **WHEN** `previewAttackOutcome(attack)` is called
-- **THEN** the `DiceRoller`'s internal state SHALL NOT advance
-- **AND** the next real dice roll SHALL produce the same value it
-  would have produced without the preview call
+- **GIVEN** a session whose `DiceRoller` is backed by `SeededRandom`
+- **THEN** the preview SHALL NOT advance the roller, so the next real roll is unchanged
 
 ### Requirement: ECM Guidance Suppression
 
-The to-hit and combat pipeline SHALL NOT apply a generic `+1 ECM`
-to-hit modifier. ECM SHALL suppress source-backed electronic guidance
-benefits where MegaMek does: C3 range sharing, Artemis missile cluster
-bonuses, NARC/iNARC missile cluster bonuses, iNARC Homing to-hit relief,
-and optional PLAYTEST_3 NARC to-hit relief. Targeting-computer direct-fire
-modifiers SHALL remain independent of ECM unless a future source-backed
-rule proves otherwise.
-
-**Priority**: High
+The to-hit and combat pipeline SHALL NOT apply a generic `+1 ECM` to-hit modifier. ECM SHALL suppress source-backed electronic guidance benefits where MegaMek does: C3 range sharing, Artemis missile cluster bonuses, NARC/iNARC missile cluster bonuses, iNARC Homing to-hit relief, and optional PLAYTEST_3 NARC to-hit relief. Targeting-computer direct-fire modifiers SHALL remain independent of ECM unless a future source-backed rule proves otherwise.
 
 #### Scenario: C3 range sharing is denied by ECM
 
-**GIVEN** a unit using C3 range sharing
-**AND** its C3 link is disrupted by ECM
-**WHEN** the to-hit calculator resolves the attack
-**THEN** the calculator SHALL use the attacker's own range bracket
-**AND** the calculator SHALL NOT add a generic `ECM` line item
+- **GIVEN** a C3 range-sharing attacker whose link is ECM-disrupted
+- **THEN** the calculator SHALL use the attacker's own range bracket and add no `ECM` line item
 
 #### Scenario: Artemis guidance is suppressed without a generic to-hit penalty
 
-**GIVEN** an Artemis-capable missile weapon firing through ECM-disrupted
-guidance
-**WHEN** the attack is declared or resolved
-**THEN** the pipeline SHALL suppress the Artemis cluster guidance benefit
-**AND** the declared to-hit breakdown SHALL NOT include `ECM (+1)` or any
-generic ECM to-hit modifier
+- **GIVEN** an Artemis-capable missile firing through ECM-disrupted guidance
+- **THEN** the Artemis cluster bonus SHALL be suppressed and the breakdown SHALL NOT include `ECM (+1)` or any generic ECM modifier
 
 #### Scenario: NARC and iNARC guidance is suppressed without a generic to-hit penalty
 
-**GIVEN** a NARC- or iNARC-guided missile attack against a target protected
-by ECM
-**WHEN** the attack is declared or resolved
-**THEN** the pipeline SHALL suppress NARC/iNARC cluster guidance benefits
-and iNARC Homing to-hit relief
-**AND** the declared to-hit breakdown SHALL NOT include `ECM (+1)` or any
-generic ECM to-hit modifier
+- **GIVEN** a NARC- or iNARC-guided missile attack against an ECM-protected target
+- **THEN** NARC/iNARC cluster bonuses and iNARC Homing relief SHALL be suppressed and the breakdown SHALL NOT include `ECM (+1)` or any generic ECM modifier
 
 #### Scenario: Targeting-computer modifier is not ECM-gated
 
-**GIVEN** a targeting-computer-assisted direct-fire weapon
-**AND** the shooter is inside an ECM bubble
-**WHEN** the to-hit calculator resolves the attack
-**THEN** the targeting-computer modifier SHALL be evaluated by the normal
-targeting-computer rules
-**AND** the calculator SHALL NOT add a generic targeting-computer ECM penalty
-
-## Cross-References
-
-### Depends On
-
-- **quirk-combat-integration**: Quirk-based to-hit modifiers (Improved/Poor Targeting, Distracting, Sensor Ghosts, Multi-Trac, weapon quirks)
-- **spa-combat-integration**: SPA-based to-hit modifiers (Weapon Specialist, Range Master, Sniper, Multi-Tasker, Pain Resistance)
-- **environmental-combat-modifiers**: Environmental to-hit modifiers (light, precipitation, fog, wind)
-- **terrain-system**: Terrain-based to-hit modifiers (intervening and target-in-terrain)
-- **combat-resolution**: Attack resolution pipeline integration
-
-### Used By
-
-- **combat-resolution**: Uses to-hit calculation and hit location determination for weapon attack resolution
-- **physical-attack-system**: Uses punch/kick hit location tables for physical attacks
-- **damage-system**: Uses hit location results for damage application
-
----
-
-## Implementation Notes
-
-### Modifier Aggregation Order
-
-1. Base gunnery skill
-2. Range bracket modifier
-3. Minimum range penalty (if applicable)
-4. Attacker movement modifier
-5. Target movement modifier (TMM)
-6. Heat modifier
-7. Target state modifiers (prone, immobile, partial cover)
-8. Terrain modifiers (intervening + target-in-terrain)
-9. Damage modifiers (pilot wounds, sensor hits, actuator damage)
-10. Equipment modifiers (targeting computer)
-11. Attacker state modifiers (prone, secondary target, indirect fire, called shot)
-12. Quirk modifiers (from quirk-combat-integration)
-13. SPA modifiers (from spa-combat-integration)
-14. Environmental modifiers (from environmental-combat-modifiers)
-
-### Performance Considerations
-
-- Modifier calculation is pure functional (no side effects)
-- All modifiers return `IToHitModifierDetail | null` for optional modifiers
-- Aggregation uses `reduce()` for efficient summation
-- Probability lookup is O(1) via PROBABILITY_TABLE
-
-### Edge Cases
-
-- To-hit capped at 13 (impossible) even if modifiers exceed 13
-- Minimum range penalty can stack with other modifiers
-- TMM uses canonical bracket table (not simple division)
-- Jump movement adds +1 to base TMM from hexes moved
-- Quirk and SPA modifiers can cancel each other (e.g., Multi-Trac + Multi-Tasker both reduce secondary penalty)
-
----
-
-## Examples
-
-### Example 1: Simple Attack
-
-```typescript
-const attacker: IAttackerState = {
-  gunnery: 4,
-  movementType: MovementType.Walk,
-  heat: 0,
-  // ... other fields
-};
-
-const target: ITargetState = {
-  movementType: MovementType.Walk,
-  hexesMoved: 5,
-  // ... other fields
-};
-
-const calc = calculateToHit(attacker, target, RangeBracket.Medium, 8);
-// Result: 4 (gunnery) + 2 (medium) + 1 (walk) + 2 (TMM 5 hexes) = 9
-// Probability: 10/36 = 27.8%
-```
-
-### Example 2: Complex Attack with Quirks and SPAs
-
-```typescript
-const attacker: IAttackerState = {
-  gunnery: 3,
-  movementType: MovementType.Run,
-  heat: 15,
-  pilotWounds: 2,
-  sensorHits: 1,
-  unitQuirks: ['improved_targeting_long'],
-  abilities: ['weapon_specialist_medium_laser', 'pain_resistance'],
-  // ... other fields
-};
-
-const target: ITargetState = {
-  movementType: MovementType.Jump,
-  hexesMoved: 6,
-  unitQuirks: ['distracting'],
-  // ... other fields
-};
-
-const calc = calculateToHit(attacker, target, RangeBracket.Long, 12);
-// Result: 3 (gunnery) + 4 (long) + 2 (run) + 2 (heat 15) + 1 (wound after Pain Resistance) + 1 (sensor) + 3 (TMM 6 hexes jump) + 1 (Distracting) - 1 (Improved Targeting Long) - 2 (Weapon Specialist) = 14 → capped at 13
-// Probability: 0% (impossible)
-```
-
-### Example 3: Hit Location Determination
-
-```typescript
-const hitResult = determineHitLocation(FiringArc.Front);
-// Roll: 7 → center_torso
-// isCritical: true (center torso is always critical)
-
-const rearHitResult = determineHitLocation(FiringArc.Rear);
-// Roll: 6 → right_torso_rear
-// isCritical: false (not a 2 or head/CT)
-```
-
-### Example 4: Cluster Damage Distribution
-
-```typescript
-const clusterHits = distributeClusterHits(FiringArc.Front, 10, 1);
-// 10 separate 2d6 rolls for hit location
-// Example result: [
-//   { location: 'right_torso', damage: 1, roll: { total: 6 } },
-//   { location: 'center_torso', damage: 1, roll: { total: 7 } },
-//   { location: 'left_leg', damage: 1, roll: { total: 9 } },
-//   // ... 7 more hits
-// ]
-
-const grouped = groupHitsByLocation(clusterHits);
-// Map: { right_torso: 3, center_torso: 2, left_leg: 5 }
-```
-
----
-
-## References
-
-- **TotalWarfare**: To-hit modifier tables (p. 43-45), hit location tables (p. 46)
-- **TechManual**: Advanced to-hit modifiers, terrain effects
-- **Implementation**: `src/utils/gameplay/toHit.ts` (749 lines), `src/utils/gameplay/hitLocation.ts` (364 lines)
-- **Related Specs**: quirk-combat-integration, spa-combat-integration, environmental-combat-modifiers, terrain-system, combat-resolution
+- **GIVEN** a targeting-computer direct-fire weapon inside an ECM bubble
+- **THEN** the targeting-computer modifier SHALL follow normal rules with no generic ECM penalty

@@ -2,57 +2,44 @@
 
 ## Purpose
 
-Defines Campaign Management requirements for Campaign Creation, Campaign Persistence, Campaign Options, and Personnel Management, preserving the source-of-truth scope introduced by archived change implement-comprehensive-campaign-system.
+Defines campaign-level rules: creation and defaults, campaign types and presets, campaign options, personnel, force, mission and finance collections, market options, wizard funding and roster persistence, plus the campaign store and list contracts.
+
 ## Requirements
 ### Requirement: Campaign Creation
 
-The system SHALL create a new campaign with default values for all required fields including personnel, forces, missions, finances, campaign type, and active preset.
+The system SHALL create a campaign with a unique id, name, faction, current date = now, empty personnel/forces/missions Maps, a unique `rootForceId`, default options merged with any supplied overrides, balance = `startingFunds` (default 0), `campaignType` MERCENARY and `activePreset` CUSTOM unless specified. A preset's overrides SHALL apply on top of the campaign type's defaults.
 
 #### Scenario: Create campaign with minimal parameters
 
-- **GIVEN** a user provides campaign name "First Company" and faction ID "davion"
-- **WHEN** createCampaign is called
-- **THEN** a campaign is created with unique ID, name, faction, current date set to now, empty personnel Map, empty forces Map, empty missions Map, zero balance, default options, campaignType MERCENARY, and activePreset CUSTOM
+- **THEN** "First Company" / "davion" gets the defaults above
 
 #### Scenario: Create campaign with custom options
 
-- **GIVEN** a user provides name, faction, and custom options (startingFunds: 10000000, salaryMultiplier: 1.5)
-- **WHEN** createCampaign is called
-- **THEN** a campaign is created with custom options merged with defaults, and starting balance set to 10000000 C-bills
+- **THEN** `startingFunds` 10000000 and `salaryMultiplier` 1.5 merge with defaults and the balance is 10000000
 
 #### Scenario: Campaign has unique root force
 
-- **GIVEN** a campaign is created
-- **WHEN** the campaign is inspected
-- **THEN** the campaign has a rootForceId field with a unique force ID
+- **THEN** `rootForceId` is a unique force id
 
 #### Scenario: Create campaign with preset
 
-- **GIVEN** a user provides name, faction, campaign type CLAN, and preset FULL
-- **WHEN** createCampaign is called with preset application
-- **THEN** the campaign options reflect the FULL preset overrides applied on top of CLAN type defaults
+- **THEN** CLAN with preset FULL applies FULL overrides over CLAN defaults
 
 ### Requirement: Campaign Persistence
 
-The system SHALL persist campaign state to IndexedDB and restore it on reload.
+The system SHALL persist the campaign to IndexedDB under "mekstation:campaign:{id}" and sub-stores under ":personnel", ":forces", ":missions", restoring Maps from arrays on load.
 
 #### Scenario: Campaign persists to IndexedDB
 
-- **GIVEN** a campaign has been created with personnel, forces, and missions
-- **WHEN** the campaign store is saved
-- **THEN** the campaign data is written to IndexedDB with key "mekstation:campaign:{id}"
+- **THEN** saving writes "mekstation:campaign:{id}"
 
 #### Scenario: Campaign restores from IndexedDB
 
-- **GIVEN** a campaign exists in IndexedDB
-- **WHEN** the campaign store is loaded
-- **THEN** the campaign data is restored with all fields intact including Maps converted from arrays
+- **THEN** loading restores all fields, converting arrays back to Maps
 
 #### Scenario: Sub-stores persist independently
 
-- **GIVEN** a campaign with personnel, forces, and missions
-- **WHEN** the campaign is saved
-- **THEN** personnel persists to "mekstation:campaign:{id}:personnel", forces to "mekstation:campaign:{id}:forces", and missions to "mekstation:campaign:{id}:missions"
+- **THEN** personnel, forces, and missions write to their own suffixed keys
 
 ### Requirement: Multi-Campaign List And Switcher
 
@@ -106,402 +93,291 @@ rather than reading a one-time `getState()` snapshot at render time.
 
 ### Requirement: Campaign Options
 
-The system SHALL support 54 configurable campaign options organized by category (personnel, financial, combat, force, general), including 14 new financial expansion options.
+The system SHALL support 54 options across personnel, financial, combat, force, and general categories (14 of them financial expansion options), each with a valid default; partial overrides SHALL keep defaults for the rest.
 
 #### Scenario: Default options are sensible
 
-- **GIVEN** createDefaultCampaignOptions is called
-- **WHEN** the options are inspected
-- **THEN** healingRateMultiplier is 1.0, salaryMultiplier is 1.0, startingFunds is 0, useAutoResolve is false, maxUnitsPerLance is 4, useRoleBasedSalaries is true, useLoanSystem is true, useTaxes is false, and all 54 options have valid default values
+- **THEN** defaults include `healingRateMultiplier` 1.0, `salaryMultiplier` 1.0, `startingFunds` 0, `useAutoResolve` false, `maxUnitsPerLance` 4, `useRoleBasedSalaries` true, `useLoanSystem` true, `useTaxes` false
 
 #### Scenario: Options can be partially overridden
 
-- **GIVEN** a user provides partial options {startingFunds: 5000000, salaryMultiplier: 2.0, useRoleBasedSalaries: false}
-- **WHEN** createCampaign is called with these options
-- **THEN** the campaign has startingFunds 5000000, salaryMultiplier 2.0, useRoleBasedSalaries false, with all other options set to defaults
+- **THEN** overriding `startingFunds` 5000000, `salaryMultiplier` 2.0, `useRoleBasedSalaries` false keeps every other default
 
 #### Scenario: Options affect campaign behavior
 
-- **GIVEN** a campaign with payForSalaries set to false
-- **WHEN** day advancement processes daily costs
-- **THEN** no salary transactions are recorded
+- **THEN** `payForSalaries` false records no salary transactions
 
 #### Scenario: Financial options control cost processing
 
-- **GIVEN** a campaign with useRoleBasedSalaries set to true
-- **WHEN** day advancement processes monthly costs on 1st of month
-- **THEN** role-based salaries are calculated and deducted, and daily cost processor is skipped for salaries
+- **THEN** `useRoleBasedSalaries` true pays salaries monthly on the 1st and skips daily salary costs
 
 #### Scenario: Loan system options
 
-- **GIVEN** a campaign with useLoanSystem set to true and maxLoanPercent 50
-- **WHEN** maximum loan amount is calculated
-- **THEN** max loan is 50% of total campaign asset value
+- **THEN** `useLoanSystem` with `maxLoanPercent` 50 caps loans at 50% of total campaign asset value
 
 #### Scenario: Tax options
 
-- **GIVEN** a campaign with useTaxes set to true and taxRate 10
-- **WHEN** taxes are calculated on positive profits
-- **THEN** 10% of profits are deducted as taxes
+- **THEN** `useTaxes` with `taxRate` 10 deducts 10% of positive profits
 
 #### Scenario: Price multiplier options
 
-- **GIVEN** a campaign with clanPriceMultiplier 2.0 and usedEquipmentMultiplier 0.5
-- **WHEN** equipment prices are calculated
-- **THEN** Clan equipment costs 2.0× base price and used equipment costs 0.5× base price
+- **THEN** `clanPriceMultiplier` 2.0 and `usedEquipmentMultiplier` 0.5 price Clan gear at 2× and used gear at 0.5× base
 
 ### Requirement: Personnel Management
 
-The system SHALL manage campaign personnel with CRUD operations and queries by status, role, and unit assignment.
+The system SHALL manage campaign personnel by id with `getTotalPersonnel`, `getActivePersonnel`, and `getPersonnelByStatus`.
 
 #### Scenario: Add personnel to campaign
 
-- **GIVEN** a campaign exists
-- **WHEN** a person is added to campaign.personnel Map
-- **THEN** the person is retrievable by ID and appears in getTotalPersonnel count
+- **THEN** an added person is retrievable and counted
 
 #### Scenario: Query active personnel
 
-- **GIVEN** a campaign with 5 ACTIVE personnel and 2 WOUNDED personnel
-- **WHEN** getActivePersonnel is called
-- **THEN** 5 personnel are returned with status ACTIVE
+- **THEN** 5 ACTIVE + 2 WOUNDED returns the 5 ACTIVE
 
 #### Scenario: Query personnel by status
 
-- **GIVEN** a campaign with personnel in various statuses
-- **WHEN** getPersonnelByStatus(campaign, PersonnelStatus.WOUNDED) is called
-- **THEN** only personnel with WOUNDED status are returned
+- **THEN** `getPersonnelByStatus(campaign, PersonnelStatus.WOUNDED)` returns only WOUNDED
 
 ### Requirement: Force Hierarchy Management
 
-The system SHALL manage hierarchical force organization with tree traversal and unit assignment.
+The system SHALL manage the force tree with `getTotalForces`, `getRootForce` (by `rootForceId`), and `getAllUnits` (all unit ids in the tree, deduplicated).
 
 #### Scenario: Add force to campaign
 
-- **GIVEN** a campaign exists
-- **WHEN** a force is added to campaign.forces Map
-- **THEN** the force is retrievable by ID and appears in getTotalForces count
+- **THEN** an added force is retrievable and counted
 
 #### Scenario: Get root force
 
-- **GIVEN** a campaign with rootForceId set to "force-root"
-- **WHEN** getRootForce is called
-- **THEN** the force with ID "force-root" is returned
+- **THEN** `getRootForce` returns the `rootForceId` force
 
 #### Scenario: Get all units from campaign
 
-- **GIVEN** a campaign with force tree containing units ["unit-1", "unit-2", "unit-3"]
-- **WHEN** getAllUnits is called
-- **THEN** all 3 unit IDs are returned without duplicates
+- **THEN** a tree with 3 units returns those 3 ids without duplicates
 
 ### Requirement: Mission Management
 
-The system SHALL manage campaign missions with CRUD operations and queries by status.
+The system SHALL manage campaign missions with `getTotalMissions`, `getActiveMissions`, and `getMissionsByStatus`.
 
 #### Scenario: Add mission to campaign
 
-- **GIVEN** a campaign exists
-- **WHEN** a mission is added to campaign.missions Map
-- **THEN** the mission is retrievable by ID and appears in getTotalMissions count
+- **THEN** an added mission is retrievable and counted
 
 #### Scenario: Query active missions
 
-- **GIVEN** a campaign with 3 ACTIVE missions and 2 SUCCESS missions
-- **WHEN** getActiveMissions is called
-- **THEN** 3 missions are returned with status ACTIVE
+- **THEN** 3 ACTIVE + 2 SUCCESS returns the 3 ACTIVE
 
 #### Scenario: Query missions by status
 
-- **GIVEN** a campaign with missions in various statuses
-- **WHEN** getMissionsByStatus(campaign, MissionStatus.SUCCESS) is called
-- **THEN** only missions with SUCCESS status are returned
+- **THEN** `getMissionsByStatus(campaign, MissionStatus.SUCCESS)` returns only SUCCESS
 
 ### Requirement: Financial Tracking
 
-The system SHALL track campaign finances with transaction history and current balance.
+The system SHALL track balance (Money, initialised from `startingFunds`) and a transaction history of type, amount, date, and description.
 
 #### Scenario: Get campaign balance
 
-- **GIVEN** a campaign with finances.balance set to 1000000 C-bills
-- **WHEN** getBalance is called
-- **THEN** a Money object with 1000000 C-bills is returned
+- **THEN** `getBalance` returns the balance as Money
 
 #### Scenario: Starting funds from options
 
-- **GIVEN** a campaign is created with startingFunds option set to 5000000
-- **WHEN** the campaign is inspected
-- **THEN** finances.balance equals 5000000 C-bills
+- **THEN** `startingFunds` 5000000 gives balance 5000000
 
 #### Scenario: Transactions are recorded
 
-- **GIVEN** a campaign with finances.transactions array
-- **WHEN** transactions are added
-- **THEN** the transactions array contains all transaction records with type, amount, date, and description
+- **THEN** every added transaction is kept with its fields
 
 ### Requirement: Campaign Store Composition
 
-The system SHALL compose independent sub-stores for personnel, forces, and missions within the campaign store.
+The system SHALL compose independent personnel, forces, and missions sub-stores, each with its own CRUD and sharing the campaign id as persistence key prefix.
 
 #### Scenario: Sub-stores are accessible
 
-- **GIVEN** a campaign store is created
-- **WHEN** the store is accessed
-- **THEN** personnel, forces, and missions sub-stores are available with their own CRUD methods
+- **THEN** all three sub-stores expose CRUD
 
 #### Scenario: Sub-stores operate independently
 
-- **GIVEN** a campaign store with sub-stores
-- **WHEN** personnel.addPerson is called
-- **THEN** the person is added to personnel sub-store without affecting forces or missions sub-stores
+- **THEN** `personnel.addPerson` does not touch forces or missions
 
 #### Scenario: Sub-stores share campaign ID
 
-- **GIVEN** a campaign store is created with campaignId "campaign-001"
-- **WHEN** sub-stores are inspected
-- **THEN** all sub-stores use "campaign-001" as their persistence key prefix
+- **THEN** all sub-stores prefix keys with "campaign-001"
 
 ### Requirement: Type Guards and Validation
 
-The system SHALL provide type guards for runtime type checking of campaign entities.
+The system SHALL provide `isCampaign` and `isCampaignOptions` runtime guards.
 
 #### Scenario: Validate campaign object
 
-- **GIVEN** an object with all required campaign fields
-- **WHEN** isCampaign is called
-- **THEN** true is returned
+- **THEN** a complete campaign passes `isCampaign`
 
 #### Scenario: Reject invalid campaign object
 
-- **GIVEN** an object missing required fields (e.g., no personnel Map)
-- **WHEN** isCampaign is called
-- **THEN** false is returned
+- **THEN** a campaign missing required fields (e.g. no personnel Map) fails
 
 #### Scenario: Validate campaign options
 
-- **GIVEN** an object with all required option fields
-- **WHEN** isCampaignOptions is called
-- **THEN** true is returned
+- **THEN** complete options pass `isCampaignOptions`
 
 ### Requirement: Helper Functions
 
-The system SHALL provide helper functions for common campaign queries and operations.
+The system SHALL provide `getPersonById`, `getForceById`, and `getMissionById`, returning `undefined` for unknown ids.
 
 #### Scenario: Get person by ID
 
-- **GIVEN** a campaign with person ID "person-001" in personnel Map
-- **WHEN** getPersonById(campaign, "person-001") is called
-- **THEN** the person object is returned
+- **THEN** "person-001" is returned
 
 #### Scenario: Get force by ID
 
-- **GIVEN** a campaign with force ID "force-001" in forces Map
-- **WHEN** getForceById(campaign, "force-001") is called
-- **THEN** the force object is returned
+- **THEN** "force-001" is returned
 
 #### Scenario: Get mission by ID
 
-- **GIVEN** a campaign with mission ID "mission-001" in missions Map
-- **WHEN** getMissionById(campaign, "mission-001") is called
-- **THEN** the mission object is returned
+- **THEN** "mission-001" is returned
 
 #### Scenario: Return undefined for missing entity
 
-- **GIVEN** a campaign without person ID "person-999"
-- **WHEN** getPersonById(campaign, "person-999") is called
-- **THEN** undefined is returned
+- **THEN** "person-999" returns `undefined`
 
 ### Requirement: Immutable Entity Pattern
 
-The system SHALL use readonly fields on all campaign entity interfaces to prevent accidental mutations.
+The system SHALL make all `ICampaign` and `ICampaignOptions` fields readonly; updates create new objects.
 
 #### Scenario: Campaign fields are readonly
 
-- **GIVEN** an ICampaign interface
-- **WHEN** the interface is inspected
-- **THEN** all fields (id, name, currentDate, personnel, forces, missions, finances, options) are marked readonly
+- **THEN** id, name, currentDate, personnel, forces, missions, finances, options are readonly
 
 #### Scenario: Nested objects are readonly
 
-- **GIVEN** an ICampaignOptions interface
-- **WHEN** the interface is inspected
-- **THEN** all option fields are marked readonly
+- **THEN** every option field is readonly
 
 #### Scenario: Updates require new objects
 
-- **GIVEN** a campaign object
-- **WHEN** a field needs to be updated
-- **THEN** a new campaign object must be created with the updated field (TypeScript prevents direct mutation)
+- **THEN** an update produces a new campaign object
 
 ### Requirement: Map-Based Storage
 
-The system SHALL use Map<string, T> for all entity collections to enable O(1) lookups.
+The system SHALL store personnel, forces, and missions as `Map<string, T>` for O(1) lookup.
 
 #### Scenario: Personnel stored in Map
 
-- **GIVEN** a campaign is created
-- **WHEN** the campaign.personnel field is inspected
-- **THEN** it is a Map<string, IPerson> instance
+- **THEN** `personnel` is a Map
 
 #### Scenario: Forces stored in Map
 
-- **GIVEN** a campaign is created
-- **WHEN** the campaign.forces field is inspected
-- **THEN** it is a Map<string, IForce> instance
+- **THEN** `forces` is a Map
 
 #### Scenario: Missions stored in Map
 
-- **GIVEN** a campaign is created
-- **WHEN** the campaign.missions field is inspected
-- **THEN** it is a Map<string, IMission> instance
+- **THEN** `missions` is a Map
 
 #### Scenario: O(1) lookup performance
 
-- **GIVEN** a campaign with 100 personnel
-- **WHEN** getPersonById is called
-- **THEN** the person is retrieved in constant time O(1) regardless of Map size
+- **THEN** lookup time is constant regardless of size
 
 ### Requirement: Timestamp Tracking
 
-The system SHALL track creation and update timestamps for campaigns in ISO 8601 format.
+The system SHALL keep campaign `createdAt` and `updatedAt` as ISO 8601 strings.
 
 #### Scenario: Campaign has creation timestamp
 
-- **GIVEN** a campaign is created
-- **WHEN** the campaign is inspected
-- **THEN** createdAt field contains an ISO 8601 timestamp string
+- **THEN** `createdAt` is ISO 8601
 
 #### Scenario: Campaign has update timestamp
 
-- **GIVEN** a campaign is created
-- **WHEN** the campaign is inspected
-- **THEN** updatedAt field contains an ISO 8601 timestamp string
+- **THEN** `updatedAt` is ISO 8601
 
 #### Scenario: Timestamps are ISO 8601 format
 
-- **GIVEN** a campaign with timestamps
-- **WHEN** the timestamps are parsed
-- **THEN** they are valid ISO 8601 strings (e.g., "2026-01-26T10:00:00.000Z")
+- **THEN** both parse as ISO 8601 (e.g. "2026-01-26T10:00:00.000Z")
 
 ### Requirement: Market Configuration Options
 
-The system SHALL provide 3 campaign options for market configuration.
+The system SHALL provide `unitMarketMethod`, `personnelMarketStyle`, and `contractMarketMethod`.
 
 #### Scenario: Unit market method option
 
-- **GIVEN** a campaign with unitMarketMethod='atb_monthly'
-- **WHEN** the unit market processor runs
-- **THEN** unit offers are generated monthly
+- **THEN** 'atb_monthly' generates unit offers monthly
 
 #### Scenario: Personnel market style option
 
-- **GIVEN** a campaign with personnelMarketStyle='mekhq'
-- **WHEN** the personnel market processor runs
-- **THEN** personnel offers are generated daily
+- **THEN** 'mekhq' generates personnel offers daily
 
 #### Scenario: Contract market method option
 
-- **GIVEN** a campaign with contractMarketMethod='atb_monthly'
-- **WHEN** the contract market processor runs
-- **THEN** contract offers are generated monthly
+- **THEN** 'atb_monthly' generates contract offers monthly
 
 ### Requirement: Market Offer Storage
 
-The system SHALL store market offers on the campaign state.
+The system SHALL store `unitMarketOffers` and `personnelMarketOffers` on the campaign and persist them.
 
 #### Scenario: Unit market offers stored
 
-- **GIVEN** a campaign with unit market enabled
-- **WHEN** unit offers are generated
-- **THEN** campaign.unitMarketOffers contains the generated offers
+- **THEN** generated unit offers are on `unitMarketOffers`
 
 #### Scenario: Personnel market offers stored
 
-- **GIVEN** a campaign with personnel market enabled
-- **WHEN** personnel offers are generated
-- **THEN** campaign.personnelMarketOffers contains the generated offers
+- **THEN** generated personnel offers are on `personnelMarketOffers`
 
 #### Scenario: Market offers persist across days
 
-- **GIVEN** a campaign with market offers
-- **WHEN** the campaign is saved and loaded
-- **THEN** market offers are restored
+- **THEN** offers survive save and load
 
 ### Requirement: Campaign Type Classification
 
-The system SHALL define a CampaignType enum with values MERCENARY, HOUSE_COMMAND, CLAN, PIRATE, and COMSTAR, each with display name and description metadata.
+The system SHALL define `CampaignType` with exactly mercenary, house_command, clan, pirate, comstar, each with display name and description in `CAMPAIGN_TYPE_DISPLAY`.
 
 #### Scenario: All campaign types defined
 
-- **GIVEN** the CampaignType enum is imported
-- **WHEN** all values are enumerated
-- **THEN** exactly 5 types exist: mercenary, house_command, clan, pirate, comstar
+- **THEN** exactly those 5 values exist
 
 #### Scenario: Campaign type display metadata
 
-- **GIVEN** CampaignType.MERCENARY
-- **WHEN** CAMPAIGN_TYPE_DISPLAY is queried
-- **THEN** the display name is "Mercenary Company" and a description string is available
+- **THEN** MERCENARY displays "Mercenary Company" with a description
 
 ### Requirement: Campaign Type and Preset on Campaign Entity
 
-The system SHALL add `campaignType` (required CampaignType) and `activePreset` (optional CampaignPreset) fields to ICampaign. Existing campaigns default campaignType to MERCENARY and activePreset to CUSTOM.
+The system SHALL add required `campaignType` and optional `activePreset` to `ICampaign`; campaigns without them default to MERCENARY and CUSTOM.
 
 #### Scenario: New campaign has campaign type
 
-- **GIVEN** a campaign is created with campaignType CLAN
-- **WHEN** the campaign is inspected
-- **THEN** campaignType is CampaignType.CLAN
+- **THEN** a CLAN campaign has `campaignType` CLAN
 
 #### Scenario: Existing campaigns default to MERCENARY
 
-- **GIVEN** a campaign created before this feature exists
-- **WHEN** campaignType is not set
-- **THEN** it defaults to CampaignType.MERCENARY
+- **THEN** a campaign without `campaignType` is MERCENARY
 
 ### Requirement: Creation Wizard Preset Funding
 
-The campaign creation wizard SHALL apply the selected preset's option overrides (via applyPreset, including startingFunds) when creating the campaign, so the created campaign's starting balance reflects the chosen preset rather than defaulting to zero.
+The creation wizard SHALL pass the selected preset's `applyPreset` options (including `startingFunds`) to `createCampaign`, so the starting balance equals the preset's `startingFunds`.
 
 #### Scenario: Wizard passes preset options into creation
 
-- **GIVEN** a user completes the creation wizard with the STANDARD preset selected
-- **WHEN** the campaign is created
-- **THEN** createCampaign SHALL receive the applied preset options including startingFunds
-- **AND** the campaign's starting balance SHALL equal the preset's startingFunds
+- **THEN** with STANDARD selected the balance equals STANDARD's `startingFunds`
 
 ### Requirement: Creation Wizard Roster Persistence
 
-Units and pilots added on the wizard's Roster step SHALL persist into the created campaign: the campaign dashboard Force Snapshot SHALL count them, and mission launch readiness SHALL see them. When the wizard roster contains exactly one unit and exactly one pilot, the pilot SHALL be auto-assigned to the unit. A unit missing its required pilot SHALL be blocked from launch, following [MekHQ `Unit.checkDeployment()` at pinned e7adc2c](https://github.com/MegaMek/mekhq/blob/e7adc2c6f3b17ec8ad243d30843e22207fe935e4/MekHQ/src/mekhq/campaign/unit/Unit.java#L1660-L1691).
+Units and pilots added on the wizard Roster step SHALL persist into the campaign and be counted by the dashboard Force Snapshot and seen by launch readiness. With exactly one unit and one pilot, the pilot SHALL be auto-assigned. A unit without its required pilot SHALL be blocked from launch, per [MekHQ `Unit.checkDeployment()` at e7adc2c](https://github.com/MegaMek/mekhq/blob/e7adc2c6f3b17ec8ad243d30843e22207fe935e4/MekHQ/src/mekhq/campaign/unit/Unit.java#L1660-L1691).
 
 #### Scenario: Wizard pilot appears in the created campaign
 
-- **GIVEN** a user adds one unit and one pilot ("MechWarrior 1") on the wizard Roster step
-- **WHEN** the campaign is created and the dashboard renders
-- **THEN** the Force Snapshot SHALL report 1 mech and 1 pilot
+- **THEN** one unit and pilot "MechWarrior 1" show as 1 mech and 1 pilot
 
 #### Scenario: Lone pilot auto-assigns to lone unit
 
-- **GIVEN** a wizard roster with exactly one unit and exactly one pilot
-- **WHEN** the campaign is created
-- **THEN** the pilot SHALL be assigned to the unit
-- **AND** mission launch readiness for that unit SHALL NOT report a missing pilot
+- **THEN** the pilot is assigned and readiness reports no missing pilot
 
 #### Scenario: Multi-unit roster leaves assignment explicit
 
-- **GIVEN** a wizard roster with two units and one pilot with no assignment chosen
-- **WHEN** the campaign is created
-- **THEN** the pilot SHALL persist unassigned
-- **AND** readiness SHALL surface `pilot_unassigned` exactly once per affected unit as a blocker, never as a warning
-- **AND** the reason SHALL retain "No pilot assigned. Assign one before launch." and an "Assign pilot" action linking to `/gameplay/campaigns/<campaignId>/personnel?intent=assign-pilot&unit=<unitId>`
-- **AND** the dashboard, Mech Bay and mission launch page SHALL show the reason and assignment action
+- **GIVEN** two units, one pilot, no assignment chosen
+- **THEN** the pilot stays unassigned and readiness reports `pilot_unassigned` once per affected unit as a blocker, never a warning
+- **AND** the reason reads "No pilot assigned. Assign one before launch." with an "Assign pilot" action to `/gameplay/campaigns/<campaignId>/personnel?intent=assign-pilot&unit=<unitId>`, shown on the dashboard, Mech Bay, and mission launch page
 
 #### Scenario: Fresh assigned roster is ready after facts load
 
-- **GIVEN** a fresh wizard roster with distinct unit instances, assigned active pilots, Ready construction condition and no deployment combat states
-- **WHEN** snapshot authority and the canonical catalog have loaded
-- **THEN** each unit SHALL be eligible and selected by default, whether construction maxima are present or absent
-- **AND** missing combat states SHALL NOT imply destruction
-- **AND** pending authority or catalog reads SHALL show a loading state before presenting the readiness selection panel
+- **GIVEN** distinct unit instances, assigned active pilots, Ready construction, no deployment combat states
+- **THEN** once snapshot authority and the canonical catalog load, each unit is eligible and selected by default, with or without construction maxima
+- **AND** missing combat states do not imply destruction, and pending reads show a loading state before the readiness panel
 
 ### Requirement: Campaign List Merges Server And Local Sources
 
@@ -554,4 +430,3 @@ true union of what is persisted and what is live in the store.
 - **WHEN** the campaigns list page renders
 - **THEN** a campaign card SHALL appear for each server summary
 - **AND** no additional local-only card SHALL be rendered
-

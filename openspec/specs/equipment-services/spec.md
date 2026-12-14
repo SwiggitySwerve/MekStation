@@ -3,14 +3,12 @@
 ## Purpose
 
 Provides services for equipment lookup, filtering, and variable property calculations. Uses a data-driven formula registry to calculate weight, slots, cost, and damage for variable equipment like Targeting Computers, MASC, and physical weapons.
+
 ## Requirements
+
 ### Requirement: Equipment Lookup by ID
 
 The system SHALL retrieve equipment by unique identifier.
-
-**Rationale**: Core operation for loading equipment details.
-
-**Priority**: Critical
 
 #### Scenario: Get existing equipment
 
@@ -24,15 +22,9 @@ The system SHALL retrieve equipment by unique identifier.
 - **WHEN** getById("nonexistent") is called
 - **THEN** return undefined
 
----
-
 ### Requirement: Equipment Lookup by Category
 
 The system SHALL retrieve all equipment in a given category.
-
-**Rationale**: Users need to browse equipment by type (e.g., all energy weapons).
-
-**Priority**: High
 
 #### Scenario: Get energy weapons
 
@@ -46,15 +38,9 @@ The system SHALL retrieve all equipment in a given category.
 - **WHEN** getByCategory(emptyCategory) is called
 - **THEN** return empty array
 
----
-
 ### Requirement: Equipment Lookup by Tech Base
 
 The system SHALL retrieve equipment compatible with a tech base.
-
-**Rationale**: Users building IS or Clan mechs need filtered equipment lists.
-
-**Priority**: High
 
 #### Scenario: Get Clan equipment
 
@@ -68,15 +54,9 @@ The system SHALL retrieve equipment compatible with a tech base.
 - **WHEN** getByTechBase(TechBase.INNER_SPHERE) is called
 - **THEN** return only equipment with Inner Sphere tech base
 
----
-
 ### Requirement: Equipment Lookup by Era
 
 The system SHALL retrieve equipment available in a given year.
-
-**Rationale**: Era-appropriate builds require filtering by introduction year.
-
-**Priority**: High
 
 #### Scenario: Get 3050 equipment
 
@@ -90,15 +70,9 @@ The system SHALL retrieve equipment available in a given year.
 - **WHEN** getByEra(year) is called
 - **THEN** exclude equipment where extinctionYear < year AND reintroductionYear > year
 
----
-
 ### Requirement: Equipment Name Search
 
 The system SHALL search equipment by name substring.
-
-**Rationale**: Users need to find equipment quickly by typing part of the name.
-
-**Priority**: High
 
 #### Scenario: Search by name
 
@@ -118,15 +92,9 @@ The system SHALL search equipment by name substring.
 - **WHEN** search("xyznonexistent") is called
 - **THEN** return empty array
 
----
-
 ### Requirement: Combined Equipment Filter
 
 The system SHALL filter equipment by multiple criteria simultaneously.
-
-**Rationale**: Users need to narrow down equipment lists by tech base, category, era, and name together.
-
-**Priority**: High
 
 #### Scenario: Filter by tech base and category
 
@@ -152,15 +120,9 @@ The system SHALL filter equipment by multiple criteria simultaneously.
 - **WHEN** query({ category: EquipmentCategory.MISSILE_WEAPON, techBase: TechBase.INNER_SPHERE, year: 3050, nameQuery: "LRM" }) is called
 - **THEN** return only IS LRM weapons available in 3050
 
----
-
 ### Requirement: Get All Weapons
 
 The system SHALL provide access to all weapon definitions.
-
-**Rationale**: Construction UI needs complete weapon lists.
-
-**Priority**: High
 
 #### Scenario: Get all weapons
 
@@ -168,30 +130,18 @@ The system SHALL provide access to all weapon definitions.
 - **THEN** return array of all IWeapon objects
 - **AND** include energy, ballistic, missile, artillery, and capital weapons
 
----
-
 ### Requirement: Get All Ammunition
 
 The system SHALL provide access to all ammunition definitions.
-
-**Rationale**: Ammunition selection depends on equipped weapons.
-
-**Priority**: High
 
 #### Scenario: Get all ammunition
 
 - **WHEN** getAllAmmunition() is called
 - **THEN** return array of all IAmmunition objects
 
----
-
 ### Requirement: Variable Equipment Property Calculation
 
 The system SHALL calculate properties for equipment whose values depend on mech context, using the formula registry and evaluator.
-
-**Rationale**: Data-driven calculation replaces hardcoded switch statements. Extended to support physical weapon damage.
-
-**Priority**: Critical
 
 #### Scenario: Calculate Targeting Computer weight
 
@@ -240,15 +190,9 @@ The system SHALL calculate properties for equipment whose values depend on mech 
 - **WHEN** calculateProperties("unknown-equipment", context) is called
 - **THEN** throw ValidationError "Unknown variable equipment: unknown-equipment"
 
----
-
 ### Requirement: Check Variable Equipment
 
 The system SHALL identify whether equipment has variable properties by checking registry presence.
-
-**Rationale**: Derived from registry rather than hardcoded list.
-
-**Priority**: Medium
 
 #### Scenario: Builtin variable equipment
 
@@ -266,15 +210,9 @@ The system SHALL identify whether equipment has variable properties by checking 
 - **WHEN** isVariable("weapon-medium-laser-is") is called
 - **THEN** return false (no formulas in registry)
 
----
-
 ### Requirement: Get Required Context
 
 The system SHALL report what context fields are needed for variable equipment, extracted from formula definitions.
-
-**Rationale**: Required context defined alongside formulas, not separately.
-
-**Priority**: Medium
 
 #### Scenario: Targeting Computer context
 
@@ -291,15 +229,9 @@ The system SHALL report what context fields are needed for variable equipment, e
 - **WHEN** getRequiredContext("unknown-equipment") is called
 - **THEN** return empty array []
 
----
-
 ### Requirement: Formula Type System
 
 The system SHALL define a structured formula type system for variable equipment calculations.
-
-**Rationale**: Data-driven formulas enable extensibility without code changes. Extended to support physical weapon damage calculations.
-
-**Priority**: Critical
 
 #### Scenario: Define formula types
 
@@ -325,15 +257,9 @@ The system SHALL define a structured formula type system for variable equipment 
 - **WHEN** evaluating the formula
 - **THEN** return the maximum value of all sub-formula evaluations
 
----
-
 ### Requirement: Formula Evaluator
 
 The system SHALL provide a generic formula evaluator that interprets formula definitions.
-
-**Rationale**: Single evaluation engine for all variable equipment.
-
-**Priority**: Critical
 
 #### Scenario: Evaluate CEIL_DIVIDE formula
 
@@ -363,15 +289,9 @@ The system SHALL provide a generic formula evaluator that interprets formula def
 - **WHEN** evaluating the formula
 - **THEN** throw ValidationError with message indicating missing field
 
----
-
 ### Requirement: Formula Registry
 
 The system SHALL provide a layered formula registry supporting both builtin and custom formulas.
-
-**Rationale**: Builtin formulas are versioned with code; custom formulas support user-defined equipment.
-
-**Priority**: Critical
 
 #### Scenario: Get builtin formulas
 
@@ -399,15 +319,9 @@ The system SHALL provide a layered formula registry supporting both builtin and 
 - **WHEN** FormulaRegistry.getFormulas("unknown-equipment") is called
 - **THEN** return undefined
 
----
-
 ### Requirement: Custom Formula Registration
 
 The system SHALL allow runtime registration of custom equipment formulas.
-
-**Rationale**: Users can define variable formulas for custom equipment.
-
-**Priority**: High
 
 #### Scenario: Register custom formulas
 
@@ -429,15 +343,9 @@ The system SHALL allow runtime registration of custom equipment formulas.
 - **THEN** formulas are removed from memory
 - **AND** formulas are removed from IndexedDB
 
----
-
 ### Requirement: Custom Formula Persistence
 
 The system SHALL persist custom formulas in IndexedDB across sessions.
-
-**Rationale**: User-defined formulas must survive page refresh.
-
-**Priority**: High
 
 #### Scenario: Load custom formulas on initialization
 
@@ -451,166 +359,81 @@ The system SHALL persist custom formulas in IndexedDB across sessions.
 - **WHEN** registerCustomFormulas is called
 - **THEN** save formulas to IndexedDB 'custom-formulas' store
 
----
-
 ### Requirement: Builtin Variable Equipment Formulas
 
-The system SHALL define data-driven formulas for all standard variable equipment.
-
-**Rationale**: Replaces hardcoded calculation methods with declarative definitions.
-
-**Priority**: Critical
+The system SHALL define data-driven formulas for all standard variable equipment. Each scenario lists weight; slots; cost; requiredContext.
 
 #### Scenario: Targeting Computer IS formula
 
-- **GIVEN** builtin formulas include "targeting-computer-is"
-- **THEN** weight formula = CEIL_DIVIDE(directFireWeaponTonnage, 4)
-- **AND** slots formula = EQUALS_WEIGHT
-- **AND** cost formula = MULTIPLY(weight, 10000)
-- **AND** requiredContext = ["directFireWeaponTonnage"]
+- **THEN** "targeting-computer-is": CEIL_DIVIDE(directFireWeaponTonnage, 4); EQUALS_WEIGHT; MULTIPLY(weight, 10000); ["directFireWeaponTonnage"]
 
 #### Scenario: Targeting Computer Clan formula
 
-- **GIVEN** builtin formulas include "targeting-computer-clan"
-- **THEN** weight formula = CEIL_DIVIDE(directFireWeaponTonnage, 5)
-- **AND** slots formula = EQUALS_WEIGHT
-- **AND** cost formula = MULTIPLY(weight, 10000)
+- **THEN** "targeting-computer-clan": CEIL_DIVIDE(directFireWeaponTonnage, 5); EQUALS_WEIGHT; MULTIPLY(weight, 10000)
 
 #### Scenario: MASC IS formula
 
-- **GIVEN** builtin formulas include "masc-is"
-- **THEN** weight formula = ROUND_DIVIDE(tonnage, 20)
-- **AND** slots formula = EQUALS_WEIGHT
-- **AND** cost formula = MULTIPLY(tonnage, 1000)
-- **AND** requiredContext = ["tonnage"]
-- **AND** example: 85t → 4 tons, 90t → 5 tons (rounds to nearest)
+- **THEN** "masc-is": ROUND_DIVIDE(tonnage, 20), rounding to nearest (85 t → 4, 90 t → 5); EQUALS_WEIGHT; MULTIPLY(tonnage, 1000); ["tonnage"]
 
 #### Scenario: MASC Clan formula
 
-- **GIVEN** builtin formulas include "masc-clan"
-- **THEN** weight formula = ROUND_DIVIDE(tonnage, 25)
-- **AND** slots formula = EQUALS_WEIGHT
-- **AND** cost formula = MULTIPLY(tonnage, 1000)
-- **AND** requiredContext = ["tonnage"]
+- **THEN** "masc-clan": ROUND_DIVIDE(tonnage, 25); EQUALS_WEIGHT; MULTIPLY(tonnage, 1000); ["tonnage"]
 
 #### Scenario: Supercharger formula
 
-- **GIVEN** builtin formulas include "supercharger"
-- **THEN** weight formula = MULTIPLY_ROUND(engineWeight, 0.1, roundTo: 0.5)
-- **AND** slots formula = FIXED(1)
-- **AND** cost formula = MULTIPLY(engineWeight, 10000)
-- **AND** requiredContext = ["engineWeight"]
+- **THEN** "supercharger": MULTIPLY_ROUND(engineWeight, 0.1, roundTo 0.5); FIXED(1); MULTIPLY(engineWeight, 10000); ["engineWeight"]
 
 #### Scenario: Partial Wing formula
 
-- **GIVEN** builtin formulas include "partial-wing"
-- **THEN** weight formula = MULTIPLY_ROUND(tonnage, 0.05, roundTo: 0.5)
-- **AND** slots formula = FIXED(6)
-- **AND** cost formula = MULTIPLY(weight, 50000)
-- **AND** requiredContext = ["tonnage"]
+- **THEN** "partial-wing": MULTIPLY_ROUND(tonnage, 0.05, roundTo 0.5); FIXED(6); MULTIPLY(weight, 50000); ["tonnage"]
 
 #### Scenario: TSM formula
 
-- **GIVEN** builtin formulas include "tsm"
-- **THEN** weight formula = FIXED(0)
-- **AND** slots formula = FIXED(6)
-- **AND** cost formula = MULTIPLY(tonnage, 16000)
-- **AND** requiredContext = ["tonnage"]
-
----
+- **THEN** "tsm": FIXED(0); FIXED(6); MULTIPLY(tonnage, 16000); ["tonnage"]
 
 ### Requirement: Physical Weapon Formula Definitions
 
-The system SHALL define data-driven formulas for all standard physical weapons.
-
-**Rationale**: Physical weapons have variable weight, slots, and damage based on mech tonnage. Using the unified formula system enables custom physical weapons.
-
-**Priority**: High
+The system SHALL define data-driven formulas for all standard physical weapons. Each scenario lists weight; slots; cost (when defined); damage. Every physical weapon requires ["tonnage"].
 
 #### Scenario: Hatchet formula
 
-- **GIVEN** builtin formulas include "hatchet"
-- **THEN** weight formula = CEIL_DIVIDE(tonnage, 15)
-- **AND** slots formula = EQUALS_WEIGHT
-- **AND** cost formula = MULTIPLY(weight, 5000)
-- **AND** damage formula = FLOOR_DIVIDE(tonnage, 5)
-- **AND** requiredContext = ["tonnage"]
+- **THEN** "hatchet": CEIL_DIVIDE(tonnage, 15); EQUALS_WEIGHT; MULTIPLY(weight, 5000); FLOOR_DIVIDE(tonnage, 5)
 
 #### Scenario: Sword formula
 
-- **GIVEN** builtin formulas include "sword"
-- **THEN** weight formula = CEIL_DIVIDE(tonnage, 15)
-- **AND** slots formula = EQUALS_WEIGHT
-- **AND** cost formula = MULTIPLY(weight, 10000)
-- **AND** damage formula = PLUS(FLOOR_DIVIDE(tonnage, 10), 1)
-- **AND** requiredContext = ["tonnage"]
+- **THEN** "sword": CEIL_DIVIDE(tonnage, 15); EQUALS_WEIGHT; MULTIPLY(weight, 10000); PLUS(FLOOR_DIVIDE(tonnage, 10), 1)
 
 #### Scenario: Mace formula
 
-- **GIVEN** builtin formulas include "mace"
-- **THEN** weight formula = CEIL_DIVIDE(tonnage, 10)
-- **AND** slots formula = EQUALS_WEIGHT
-- **AND** cost formula = MULTIPLY(weight, 7500)
-- **AND** damage formula = FLOOR_DIVIDE(tonnage, 4)
-- **AND** requiredContext = ["tonnage"]
+- **THEN** "mace": CEIL_DIVIDE(tonnage, 10); EQUALS_WEIGHT; MULTIPLY(weight, 7500); FLOOR_DIVIDE(tonnage, 4)
 
 #### Scenario: Claws formula (Clan)
 
-- **GIVEN** builtin formulas include "claws"
-- **THEN** weight formula = CEIL_DIVIDE(tonnage, 15)
-- **AND** slots formula = EQUALS_WEIGHT
-- **AND** damage formula = FLOOR_DIVIDE(tonnage, 7)
-- **AND** requiredContext = ["tonnage"]
+- **THEN** "claws": CEIL_DIVIDE(tonnage, 15); EQUALS_WEIGHT; FLOOR_DIVIDE(tonnage, 7)
 
 #### Scenario: Lance formula
 
-- **GIVEN** builtin formulas include "lance"
-- **THEN** weight formula = CEIL_DIVIDE(tonnage, 20)
-- **AND** slots formula = EQUALS_WEIGHT
-- **AND** damage formula = PLUS(FLOOR_DIVIDE(tonnage, 5), 1)
-- **AND** requiredContext = ["tonnage"]
+- **THEN** "lance": CEIL_DIVIDE(tonnage, 20); EQUALS_WEIGHT; PLUS(FLOOR_DIVIDE(tonnage, 5), 1)
 
 #### Scenario: Talons formula (Clan)
 
-- **GIVEN** builtin formulas include "talons"
-- **THEN** weight formula = CEIL_DIVIDE(tonnage, 15)
-- **AND** slots formula = EQUALS_WEIGHT
-- **AND** damage formula = FLOOR_DIVIDE(tonnage, 7)
-- **AND** requiredContext = ["tonnage"]
+- **THEN** "talons": CEIL_DIVIDE(tonnage, 15); EQUALS_WEIGHT; FLOOR_DIVIDE(tonnage, 7)
 
 #### Scenario: Retractable Blade formula
 
-- **GIVEN** builtin formulas include "retractable-blade"
-- **THEN** weight formula = MULTIPLY_ROUND(tonnage, 0.05, 0.5)
-- **AND** slots formula = FIXED(1) per arm
-- **AND** damage formula = FLOOR_DIVIDE(tonnage, 10)
-- **AND** requiredContext = ["tonnage"]
+- **THEN** "retractable-blade": MULTIPLY_ROUND(tonnage, 0.05, 0.5); FIXED(1) per arm; FLOOR_DIVIDE(tonnage, 10)
 
 #### Scenario: Flail formula
 
-- **GIVEN** builtin formulas include "flail"
-- **THEN** weight formula = CEIL_DIVIDE(tonnage, 5)
-- **AND** slots formula = EQUALS_WEIGHT
-- **AND** damage formula = PLUS(FLOOR_DIVIDE(tonnage, 4), 2)
-- **AND** requiredContext = ["tonnage"]
+- **THEN** "flail": CEIL_DIVIDE(tonnage, 5); EQUALS_WEIGHT; PLUS(FLOOR_DIVIDE(tonnage, 4), 2)
 
 #### Scenario: Wrecking Ball formula
 
-- **GIVEN** builtin formulas include "wrecking-ball"
-- **THEN** weight formula = CEIL_DIVIDE(tonnage, 10)
-- **AND** slots formula = EQUALS_WEIGHT
-- **AND** damage formula = PLUS(FLOOR_DIVIDE(tonnage, 5), 3)
-- **AND** requiredContext = ["tonnage"]
-
----
+- **THEN** "wrecking-ball": CEIL_DIVIDE(tonnage, 10); EQUALS_WEIGHT; PLUS(FLOOR_DIVIDE(tonnage, 5), 3)
 
 ### Requirement: Damage Formula Support
 
 The system SHALL support optional damage calculation in variable equipment formulas.
-
-**Rationale**: Physical weapons require damage calculation based on mech tonnage, fitting the same pattern as weight/slots/cost.
-
-**Priority**: High
 
 #### Scenario: Formula set with damage
 
@@ -626,15 +449,9 @@ The system SHALL support optional damage calculation in variable equipment formu
 - **THEN** do not include damage in returned properties
 - **AND** return undefined for damage field
 
----
-
 ### Requirement: JSON Equipment Loading
 
 The system SHALL load equipment definitions from JSON files at runtime.
-
-**Rationale**: Data-driven equipment enables updates without code changes and supports user customization.
-
-**Priority**: Critical
 
 #### Scenario: Load official equipment
 
@@ -719,15 +536,9 @@ The system SHALL load equipment definitions from JSON files at runtime.
 - **AND** `getIsLoaded()` SHALL equal `result.success` (true)
 - **AND** `getLoadErrors()` SHALL be empty
 
----
-
 ### Requirement: Custom Equipment Loading
 
 The system SHALL load user-defined equipment from custom JSON files.
-
-**Rationale**: Users can extend the equipment database with custom or homebrew items.
-
-**Priority**: High
 
 #### Scenario: Load custom equipment from file
 
@@ -752,15 +563,9 @@ The system SHALL load user-defined equipment from custom JSON files.
 - **THEN** custom equipment SHALL override official equipment
 - **AND** log a warning about the override
 
----
-
 ### Requirement: Equipment Registry
 
 The system SHALL maintain an in-memory registry of all loaded equipment.
-
-**Rationale**: Fast lookup by ID or name without repeated file access.
-
-**Priority**: Critical
 
 #### Scenario: Register equipment
 
@@ -790,15 +595,9 @@ The system SHALL maintain an in-memory registry of all loaded equipment.
 - **THEN** return array of matching equipment
 - **AND** support filtering by category, techBase, rulesLevel, and name
 
----
-
 ### Requirement: Equipment Name Mapping
 
 The system SHALL map MTF equipment names to canonical IDs.
-
-**Rationale**: MegaMek files use various naming conventions that must resolve to canonical equipment.
-
-**Priority**: High
 
 #### Scenario: Load name mappings
 
@@ -830,8 +629,6 @@ The system SHALL map MTF equipment names to canonical IDs.
 - **GIVEN** a user wants to add a custom name mapping
 - **WHEN** EquipmentNameMapper.addMapping("Custom Laser", "custom-laser-id") is called
 - **THEN** store the mapping for future lookups
-
----
 
 ### Requirement: Canonical Equipment ID Normalization
 
@@ -881,15 +678,9 @@ re-export shim that delegates to the canonical function.
 - **THEN** the catalog SHALL be available, loaded, or pre-warmed so normalization
   resolves against the catalog rather than degrading to a lossy fallback
 
----
-
 ### Requirement: Equipment Schema Validation
 
 The system SHALL validate equipment data against JSON Schema definitions.
-
-**Rationale**: Schema validation ensures data integrity and catches errors early.
-
-**Priority**: Medium
 
 #### Scenario: Validate weapon data
 
@@ -910,15 +701,9 @@ The system SHALL validate equipment data against JSON Schema definitions.
 - **WHEN** returning validation result
 - **THEN** return IEquipmentValidationResult with isValid boolean and errors array
 
----
-
 ### Requirement: Equipment Loader Initialization State
 
 The EquipmentLoaderService SHALL track its loading state and provide status information.
-
-**Rationale**: Consumers need to know if equipment data is available before querying.
-
-**Priority**: High
 
 #### Scenario: Check loaded state
 
@@ -947,15 +732,9 @@ The EquipmentLoaderService SHALL track its loading state and provide status info
   mapped files fail
 - **AND** return an empty array after a clean successful load or retry
 
----
-
 ### Requirement: Equipment Lookup Service Initialization
 
 The EquipmentLookupService SHALL support async initialization and track data source.
-
-**Rationale**: Service must coordinate JSON loading and fallback selection.
-
-**Priority**: High
 
 #### Scenario: Initialize service
 
@@ -988,107 +767,61 @@ The EquipmentLookupService SHALL support async initialization and track data sou
 - **THEN** return the IEquipmentLoadResult from the loader
 - **AND** return null if not yet initialized
 
----
-
 ### Requirement: Equipment Lookup Fallback Behavior
 
 Equipment utility functions SHALL fall back to hardcoded definitions when JSON
 data is unavailable.
-
-**Rationale**: Construction utilities must work immediately without waiting for async loading.
-
-**Priority**: Critical
 
 This fallback is limited to runtime utility lookup. It is not official catalog
 data and SHALL NOT be used to satisfy official equipment validation, combat
 parity, or catalog completeness checks. Those checks must report a missing
 source-backed row as a gap.
 
+Each lookup SHALL call `getEquipmentLoader()`, use JSON data only when `getIsLoaded()` is true by trying the typed getter, and otherwise, or when the ID is missing, return the fallback map entry.
+
 #### Scenario: Heat sink equipment lookup
 
-- **GIVEN** heat sink equipment is requested
 - **WHEN** calling `getHeatSinkEquipment(type)`
-- **THEN** system SHALL call `getEquipmentLoader()` and use JSON data only when
-  `getIsLoaded()` is true
-- **AND** then try `getMiscEquipmentById(id)`
-- **AND** if the loader is not loaded or the ID is missing, return from
-  `HEAT_SINK_FALLBACKS[id]`
-- **AND** fallback SHALL include all standard heat sink types
+- **THEN** it SHALL try `getMiscEquipmentById(id)` then `HEAT_SINK_FALLBACKS[id]`, which covers all standard heat sink types
 
 #### Scenario: Jump jet equipment lookup
 
-- **GIVEN** jump jet equipment is requested
 - **WHEN** calling `getJumpJetEquipment(tonnage, type)`
-- **THEN** system SHALL call `getEquipmentLoader()` and use JSON data only when
-  `getIsLoaded()` is true
-- **AND** then try `getMiscEquipmentById(id)`
-- **AND** if the loader is not loaded or the ID is missing, return from
-  `JUMP_JET_FALLBACKS[id]`
-- **AND** fallback SHALL include light/medium/heavy standard and improved jets
+- **THEN** it SHALL try `getMiscEquipmentById(id)` then `JUMP_JET_FALLBACKS[id]`, which covers light/medium/heavy standard and improved jets
 
 #### Scenario: Targeting computer equipment lookup
 
-- **GIVEN** targeting computer equipment is requested
 - **WHEN** calling `getTargetingComputerEquipment(techBase)`
-- **THEN** system SHALL call `getEquipmentLoader()` and use JSON data only when
-  `getIsLoaded()` is true
-- **AND** then try `getElectronicsById(id)`
-- **AND** if the loader is not loaded or the ID is missing, return from
-  `TARGETING_COMPUTER_FALLBACKS[id]`
-- **AND** fallback SHALL include IS and Clan targeting computers
+- **THEN** it SHALL try `getElectronicsById(id)` then `TARGETING_COMPUTER_FALLBACKS[id]`, which covers IS and Clan targeting computers
 
 #### Scenario: Enhancement equipment lookup
 
-- **GIVEN** movement enhancement equipment is requested (MASC, TSM, Supercharger)
-- **WHEN** calling `getEnhancementEquipment(type, techBase)`
-- **THEN** system SHALL call `getEquipmentLoader()` and use JSON data only when
-  `getIsLoaded()` is true
-- **AND** then try `getMiscEquipmentById(id)`
-- **AND** if the loader is not loaded or the ID is missing, return from
-  `ENHANCEMENT_FALLBACKS[id]`
-- **AND** fallback SHALL include MASC (IS/Clan), TSM, and Supercharger
-
----
+- **WHEN** calling `getEnhancementEquipment(type, techBase)` for MASC, TSM or Supercharger
+- **THEN** it SHALL try `getMiscEquipmentById(id)` then `ENHANCEMENT_FALLBACKS[id]`, which covers MASC (IS/Clan), TSM and Supercharger
 
 ### Requirement: Equipment Filter Functions with Hardcoded IDs
 
-Equipment filter functions SHALL use hardcoded ID lists for filtering equipment from unit loadouts.
-
-**Rationale**: Filter functions need to identify equipment types without async loading.
-
-**Priority**: High
+Equipment filter functions SHALL use hardcoded ID lists for filtering equipment from unit loadouts, returning the equipment array without matching entries.
 
 #### Scenario: Filter out heat sinks
 
-- **GIVEN** a unit's equipment list
 - **WHEN** calling `filterOutHeatSinks(equipment)`
-- **THEN** system SHALL use `HEAT_SINK_EQUIPMENT_IDS` constant
-- **AND** constant SHALL include all heat sink IDs
-- **AND** return equipment array without heat sink entries
+- **THEN** entries in `HEAT_SINK_EQUIPMENT_IDS` (all heat sink IDs) SHALL be removed
 
 #### Scenario: Filter out jump jets
 
-- **GIVEN** a unit's equipment list
 - **WHEN** calling `filterOutJumpJets(equipment)`
-- **THEN** system SHALL use `JUMP_JET_EQUIPMENT_IDS` constant
-- **AND** constant SHALL include all jump jet IDs
-- **AND** return equipment array without jump jet entries
+- **THEN** entries in `JUMP_JET_EQUIPMENT_IDS` (all jump jet IDs) SHALL be removed
 
 #### Scenario: Filter out targeting computers
 
-- **GIVEN** a unit's equipment list
 - **WHEN** calling `filterOutTargetingComputer(equipment)`
-- **THEN** system SHALL use `TARGETING_COMPUTER_IDS` constant
-- **AND** constant SHALL include IS and Clan targeting computer IDs
-- **AND** return equipment array without targeting computer entries
+- **THEN** entries in `TARGETING_COMPUTER_IDS` (IS and Clan) SHALL be removed
 
 #### Scenario: Filter out enhancements
 
-- **GIVEN** a unit's equipment list
 - **WHEN** calling `filterOutEnhancementEquipment(equipment)`
-- **THEN** system SHALL use `ENHANCEMENT_EQUIPMENT_IDS` constant
-- **AND** constant SHALL include MASC, TSM, and Supercharger IDs
-- **AND** return equipment array without enhancement entries
+- **THEN** entries in `ENHANCEMENT_EQUIPMENT_IDS` (MASC, TSM, Supercharger) SHALL be removed
 
 ### Requirement: MegaMek Ammunition Name Resolution
 

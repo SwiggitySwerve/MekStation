@@ -10,7 +10,9 @@ Define the construction, state management, serialization, and customizer UI rule
 - Pilot/warrior skill progression is OUT OF SCOPE
 - Campaign-level ProtoMech repair and replacement is OUT OF SCOPE
 - Inner Sphere ProtoMech variants are OUT OF SCOPE (ProtoMechs are Clan-only)
+
 ## Requirements
+
 ### Requirement: Clan-Only Tech Base
 
 The system SHALL enforce ProtoMechs as Clan-exclusive technology.
@@ -419,23 +421,36 @@ The system SHALL support aggregating up to 5 proto BVs into a point BV for force
 
 ### Requirement: ProtoMech Combat State
 
-Each ProtoMech SHALL carry combat state covering per-location armor / structure and pilot status.
+Each ProtoMech in a battle SHALL carry a `proto` combat-state envelope seeded from `protoMechInit` (`src/utils/gameplay/gameState/combatStateInitialization.ts:120–146`). Its armor and structure maps SHALL use the MegaMek locations (`ProtoMek.java:102-108,787-789` at MegaMek `48fcb2f64`): Head, Torso and Legs always, Left Arm and Right Arm except on a quad, and Main Gun only when `hasMainGun`. A quad SHALL have one `Legs` location. The envelope is only a seed. Weapon hits SHALL update the reduced unit state, which is authoritative (`src/utils/gameplay/protomech/state.ts:34-49`). Hit, damage and critical rules belong to `combat-resolution`.
 
-#### Scenario: Combat state initialization
+Before a ProtoMech can be fired on, `isSupportedProtoMechDamageState` (`src/utils/gameplay/protomech/structure.ts:64-87`) SHALL hold. It requires:
 
-- **GIVEN** a Medium Biped ProtoMech entering combat
+- a non-negative integer armor value at every location the hit table can reach;
+- a positive integer structure value at each of those locations, or 0 only on a destroyed location;
+- no key for any other location.
+
+**Current limits.** Initialization requires both maps but copies their entries without checking location completeness (`src/utils/gameplay/protomech/state.ts:147–168`). The replay fixture `src/lib/events/replay/__fixtures__/CombatLifecycleBaselineSchemaPack.fixture.ts:155-160` has a main gun with no Main Gun structure and no arm or leg values, so attacks on it are refused.
+
+#### Scenario: Biped combat state initialization
+
+- **GIVEN** a biped ProtoMech with a main gun entering combat
 - **WHEN** combat state is initialized
-- **THEN** `unit.combatState.proto.armorByLocation` SHALL contain entries for Head, Torso, LeftArm, RightArm, Legs, and MainGun (if present)
-- **AND** `unit.combatState.proto.structureByLocation` SHALL mirror the armor keys
-- **AND** `unit.combatState.proto.pilotWounded` SHALL be `false`
-- **AND** `unit.combatState.proto.destroyed` SHALL be `false`
+- **THEN** the armor and structure maps SHALL hold Head, Torso, Left Arm, Right Arm, Legs and Main Gun
+- **AND** `destroyedLocations` SHALL be empty
+- **AND** the seed fields `pilotWounded` and `destroyed` SHALL be `false`
 
-#### Scenario: Quad proto legs layout
+#### Scenario: Quad combat state
 
-- **GIVEN** a Quad ProtoMech
-- **WHEN** combat state is initialized
-- **THEN** the leg entries SHALL be `FrontLegs` and `RearLegs` instead of `Legs`
-- **AND** no Arm entries SHALL be present
+- **GIVEN** a quad ProtoMech
+- **WHEN** its damage state is checked
+- **THEN** it SHALL be supported with a single `Legs` location and no arm entries
+- **AND** a state keyed with `Front Legs` or `Rear Legs` SHALL NOT be supported
+
+#### Scenario: Main gun without structure
+
+- **GIVEN** `hasMainGun` is true and Main Gun structure is missing
+- **WHEN** its damage state is checked
+- **THEN** it SHALL NOT be supported
 
 ### Requirement: ProtoMech Heat Rules
 
@@ -456,373 +471,66 @@ The system SHALL apply simplified proto heat rules separate from the mech heat t
 
 ### Requirement: Quad ProtoMech Hit-Location Remapping
 
-The system SHALL remap arm and leg hit-location slots on Quad ProtoMechs (chassis configuration with four legs and no arms) to the quad-specific leg locations defined in the protomech location enum: BOTH `left_arm` and `right_arm` slot rolls resolve to `FRONT_LEGS`, and the `legs` slot resolves to `REAR_LEGS`. This matches the canonical MegaMek/TechManual treatment where Quad protos replace arms with front legs and replace the standard `Legs` location with rear legs.
+On a quad ProtoMech, hit-table results that name an arm SHALL hit the single `Legs` location, and the Legs result SHALL stay `Legs` (`ProtoMek.java:107,685-735` at MegaMek `48fcb2f64`). MegaMek has no front or rear leg location on a ProtoMech. The owner is `mapSlotToLocation` (`src/utils/gameplay/protomech/hitLocation.ts:56-78`).
 
-This requirement makes explicit a remapping noted in archived `wire-piloting-skill-rolls` and `add-protomech-combat-behavior` learnings but never covered by an end-to-end test. Implementation lives at `src/utils/gameplay/protomech/hitLocation.ts::mapSlotToLocation`.
+**Current limits.** The `ProtoLocation.FRONT_LEGS` and `REAR_LEGS` values and `IProtoQuadArmorByLocation` (`src/types/unit/ProtoMechInterfaces.ts:76-106`) are types with no MegaMek location. A combat state that uses them is refused before firing.
 
-#### Scenario: Quad ProtoMech right-arm slot resolves to front-legs
+#### Scenario: Quad ProtoMech arm slots resolve to Legs
 
-- **WHEN** `mapSlotToLocation('right_arm', ProtoChassis.QUAD, hasMainGun)` is called
-- **THEN** the resolver returns `ProtoLocation.FRONT_LEGS`
-- **AND** subsequent damage application targets the front-leg armor/structure pool
+- **WHEN** `mapSlotToLocation('right_arm', ProtoChassis.QUAD, hasMainGun)` or `mapSlotToLocation('left_arm', ProtoChassis.QUAD, hasMainGun)` is called
+- **THEN** the resolver SHALL return `ProtoLocation.LEGS`
 
-#### Scenario: Quad ProtoMech left-arm slot also resolves to front-legs
-
-- **WHEN** `mapSlotToLocation('left_arm', ProtoChassis.QUAD, hasMainGun)` is called
-- **THEN** the resolver returns `ProtoLocation.FRONT_LEGS`
-- **AND** the result intentionally matches the right-arm remap (Quad protos do not distinguish left vs right front-leg hits at the slot-mapping layer)
-
-#### Scenario: Quad ProtoMech legs slot resolves to rear-legs
+#### Scenario: Quad ProtoMech legs slot stays Legs
 
 - **WHEN** `mapSlotToLocation('legs', ProtoChassis.QUAD, hasMainGun)` is called
-- **THEN** the resolver returns `ProtoLocation.REAR_LEGS`
-- **AND** subsequent damage application targets the rear-leg armor/structure pool
+- **THEN** the resolver SHALL return `ProtoLocation.LEGS`
 
 #### Scenario: Biped ProtoMech location resolution preserves left/right distinction
 
 - **WHEN** `mapSlotToLocation('right_arm', ProtoChassis.BIPED, hasMainGun)` is called
-- **THEN** the resolver returns `ProtoLocation.RIGHT_ARM` (no remap)
-- **AND** the symmetric `'left_arm'` call returns `ProtoLocation.LEFT_ARM`
-- **AND** the `'legs'` slot returns `ProtoLocation.LEGS` (no remap)
+- **THEN** the resolver SHALL return `ProtoLocation.RIGHT_ARM`
+- **AND** the symmetric `'left_arm'` call SHALL return `ProtoLocation.LEFT_ARM`
+- **AND** the `'legs'` slot SHALL return `ProtoLocation.LEGS`
 
-## Data Model
+## Reference Data
 
-### State Shape: ProtoMechState
+### State and Model
 
-The store state SHALL conform to the following shape:
+`ProtoMechState`: identity (`id`, `name`, `chassis`, `model`, `mulId` "-1" for custom, `year` default 3060, `rulesLevel`); classification (`techBase` always Clan, `unitType` PROTOMECH, `tonnage` 2–9, `pointSize` 1–5, `isQuad`, `isGlider`); movement (`engineRating` = tonnage × cruiseMP, `cruiseMP` ≥ 1, `flankMP` = ceil(cruiseMP × 1.5) derived, `jumpMP` ≥ 0); `structureByLocation` and `armorByLocation` keyed by Head, Torso, Left Arm, Right Arm, Legs, Main Gun; `armorType` (0 = Standard ProtoMech armor); `hasMainGun`; `hasMyomerBooster`, `hasMagneticClamps`, `hasExtendedTorsoTwist`; `equipment` (`id`, `equipmentId`, `name`, `location`, optional `linkedAmmoId`); `isModified`, `createdAt`, `lastModifiedAt`. The parsed `IProtoMech` extends `ISquadUnit` with `weightPerUnit` (2–9) and `pointSize` (typically 5).
 
-```typescript
-interface ProtoMechState {
-  // Identity
-  readonly id: string;
-  name: string;
-  chassis: string;
-  model: string;
-  mulId: string; // MUL ID, "-1" for custom
-  year: number; // Introduction year, default 3060
-  rulesLevel: RulesLevel;
+### Validation Rules
 
-  // Classification
-  techBase: TechBase; // Always Clan
-  unitType: UnitType.PROTOMECH; // Always PROTOMECH
-  tonnage: number; // 2-9 tons per individual unit
-  pointSize: number; // 1-5 units per point
-  isQuad: boolean;
-  isGlider: boolean;
+| Rule                     | Applies to     | Severity | Condition                                                                                                                   | Message                                                  |
+| ------------------------ | -------------- | -------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| ProtoMech Weight Range   | ProtoMech      | ERROR    | `weightPerUnit` 2–9 inclusive                                                                                               | `ProtoMech must be at least 2 tons` / `ProtoMech cannot exceed 9 tons` |
+| Minimum Cruise MP        | ProtoMech      | ERROR    | `cruiseMP` ≥ 1                                                                                                              | `ProtoMech must have at least 1 cruise MP`               |
+| Quad Main Gun Limit      | Quad ProtoMech | ERROR    | A quad MAY set `hasMainGun`; its Main Gun holds at most one slot-taking mount, or two when ultraheavy (above 9 t)           | the `VAL-PROTO-MAIN-GUN` finding (`TestProtoMek.java:594,620-621` at `48fcb2f64`) |
+| Glider Jump MP           | Glider         | ERROR    | `isGlider` requires `jumpMP` ≥ 2                                                                                            | `Glider ProtoMechs require at least 2 jump MP`           |
+| Clan-Only Tech Base      | ProtoMech      | WARNING  | `techBase` SHOULD be Clan                                                                                                   | `ProtoMechs are Clan-only technology`                    |
+| Point Size Range         | ProtoMech      | WARNING  | `pointSize` SHOULD be 1–6                                                                                                   | `Unusual point size (standard is 5)`                     |
 
-  // Movement
-  engineRating: number; // tonnage * cruiseMP
-  cruiseMP: number; // min 1
-  flankMP: number; // ceil(cruiseMP * 1.5), derived
-  jumpMP: number; // min 0
+VAL-PERS-001 (squad size) applies to Infantry and Battle Armor only; ProtoMech point size is checked by the handler's `validateTypeSpecificRules`, which holds all ProtoMech validation.
 
-  // Structure & Armor
-  structureByLocation: IProtoMechArmorAllocation;
-  armorByLocation: IProtoMechArmorAllocation;
-  armorType: number; // 0 = Standard ProtoMech armor
+### Store
 
-  // Main Gun
-  hasMainGun: boolean;
+- `createProtoMechStore(initialState)` / `createNewProtoMechStore(options)`: Zustand persist store, key `megamek-protomech-{id}`, `skipHydration: true`, `partialize` persists all state fields and no actions.
+- Registry: `getProtoMechStore`, `hasProtoMechStore`, `getAllProtoMechIds`, `getProtoMechStoreCount`, `hydrateOrCreateProtoMech(id, fallback)`, `createAndRegisterProtoMech`, `duplicateProtoMech(sourceId, newName?)` (deep copy with new ID, including movement, armor and special systems), `deleteProtoMech` (also clears localStorage), `clearAllProtoMechStores(clearStorage?)`, `createProtoMechFromFullState`. Invalid UUIDs are replaced with generated ones and a warning is logged.
+- Every action sets `isModified: true` and `lastModifiedAt: Date.now()`. `setChassis`/`setModel` update `name`; `setTonnage` clamps to 2–9 and recalculates cruise, flank and engine rating; `setPointSize` clamps to 1–5; `setEngineRating` recalculates cruise and flank; `setCruiseMP` (min 1) recalculates flank and engine rating; `setJumpMP` min 0; location armor and structure min 0; `addEquipment` returns the instance ID. Other actions: setQuad, setGlider, setArmorType, autoAllocateArmor, clearAllArmor, setMainGun, the three special-system setters, removeEquipment, updateEquipmentLocation, linkAmmo, clearAllEquipment, markModified.
+- `ProtoMechStoreContext`, `useProtoMechStore(selector)` (throws outside a provider), `useProtoMechStoreApi()`.
 
-  // Special Systems
-  hasMyomerBooster: boolean;
-  hasMagneticClamps: boolean;
-  hasExtendedTorsoTwist: boolean;
+### Customizer
 
-  // Equipment
-  equipment: IProtoMechMountedEquipment[];
+The shared registry tab shell exposes Overview, Structure, Armor, Main Gun, Equipment (placeholder body until `add-protomech-construction`), conditional Glider, Preview (store-backed record sheet with print toolbar) and Fluff; the default tab is `structure` and the header reads "ProtoMech Configuration". `ProtoMechCustomizer` takes `store: StoreApi<ProtoMechStore>`. The Structure tab holds identity (chassis, model), chassis (tonnage select 2–9, Quad, Glider, Main Gun Mount), movement (cruise 1–10, read-only flank, jump 0–cruise) and armor (Auto, red Clear, total, per-location inputs with structure maximum; Main Gun hidden without a main gun). Read-only mode disables every input and the armor buttons.
 
-  // Metadata
-  isModified: boolean;
-  createdAt: number;
-  lastModifiedAt: number;
-}
-```
+### Handler
 
-### Interface: IProtoMechArmorAllocation
+`ProtoMechUnitHandler` extends `AbstractUnitTypeHandler<IProtoMech>`: `displayName` "ProtoMech", all six locations, `canHandle` when `mappedUnitType === PROTOMECH`. Parsing runs `parseCommonFields` → `parseTypeSpecificFields` → `combineFields`, which forces `techBase: Clan` and `rulesLevel: Advanced`. Raw boolean tags accept `"true"` or `"1"`; arrays use the first element. Weight class: 2–4 t Light, 5–6 t Medium, 7–9 t Heavy.
 
-```typescript
-interface IProtoMechArmorAllocation {
-  [key: string]: number;
-  [ProtoMechLocation.HEAD]: number;
-  [ProtoMechLocation.TORSO]: number;
-  [ProtoMechLocation.LEFT_ARM]: number;
-  [ProtoMechLocation.RIGHT_ARM]: number;
-  [ProtoMechLocation.LEGS]: number;
-  [ProtoMechLocation.MAIN_GUN]: number;
-}
-```
+### Known Limitations
 
-### Interface: IProtoMech
-
-The parsed domain model SHALL extend `ISquadUnit`:
-
-```typescript
-interface IProtoMech extends ISquadUnit {
-  readonly unitType: UnitType.PROTOMECH;
-  readonly weightPerUnit: number; // Individual tonnage (2-9)
-  readonly pointSize: number; // Units per point (typically 5)
-  readonly engineRating: number;
-  readonly cruiseMP: number;
-  readonly jumpMP: number;
-  readonly hasMainGun: boolean;
-  readonly armorByLocation: Record<ProtoMechLocation, number>;
-  readonly structureByLocation: Record<ProtoMechLocation, number>;
-  readonly equipment: readonly IProtoMechMountedEquipment[];
-
-  // Chassis variants
-  readonly isGlider: boolean;
-  readonly isQuad: boolean;
-
-  // Special systems
-  readonly hasMyomerBooster: boolean;
-  readonly hasMagneticClamps: boolean;
-  readonly hasExtendedTorsoTwist: boolean;
-}
-```
-
-### Interface: IProtoMechMountedEquipment
-
-```typescript
-interface IProtoMechMountedEquipment {
-  readonly id: string;
-  readonly equipmentId: string;
-  readonly name: string;
-  readonly location: ProtoMechLocation;
-  readonly linkedAmmoId?: string;
-}
-```
-
-### Enum: ProtoMechLocation
-
-```typescript
-enum ProtoMechLocation {
-  HEAD = 'Head',
-  TORSO = 'Torso',
-  LEFT_ARM = 'Left Arm',
-  RIGHT_ARM = 'Right Arm',
-  LEGS = 'Legs',
-  MAIN_GUN = 'Main Gun',
-}
-```
-
-## Validation Rules
-
-### Rule: ProtoMech Weight Range
-
-- **Applies to**: ProtoMech only
-- **Severity**: ERROR
-- **Condition**: `weightPerUnit` MUST be between 2 and 9 tons inclusive
-- **Error (under)**: "ProtoMech must be at least 2 tons"
-- **Error (over)**: "ProtoMech cannot exceed 9 tons"
-
-### Rule: ProtoMech Minimum Cruise MP
-
-- **Applies to**: ProtoMech only
-- **Severity**: ERROR
-- **Condition**: `cruiseMP` MUST be at least 1
-- **Error**: "ProtoMech must have at least 1 cruise MP"
-
-### Rule: Quad Main Gun Limit
-
-- **Applies to**: Quad ProtoMech only
-- **Severity**: ERROR
-- **Condition**: A quad MAY set `hasMainGun`; its Main Gun MUST hold at most one slot-taking mount, or two when the quad is ultraheavy (above 9 tons)
-- **Error**: the Main Gun and arm placement finding of `VAL-PROTO-MAIN-GUN` (`TestProtoMek.java:594,620-621` at `48fcb2f64`)
-
-### Rule: Glider Jump MP Requirement
-
-- **Applies to**: Glider ProtoMech only
-- **Severity**: ERROR
-- **Condition**: If `isGlider` is `true`, `jumpMP` MUST be at least 2
-- **Error**: "Glider ProtoMechs require at least 2 jump MP"
-
-### Rule: Clan-Only Tech Base
-
-- **Applies to**: ProtoMech only
-- **Severity**: WARNING
-- **Condition**: `techBase` SHOULD be `Clan`
-- **Warning**: "ProtoMechs are Clan-only technology"
-
-### Rule: Point Size Range
-
-- **Applies to**: ProtoMech only
-- **Severity**: WARNING
-- **Condition**: `pointSize` SHOULD be between 1 and 6 inclusive
-- **Warning**: "Unusual point size (standard is 5)"
-
-### Rule: VAL-PERS-001 - Squad Size Valid (shared)
-
-- **Applies to**: Infantry, Battle Armor (ProtoMech uses `pointSize` instead)
-- **Note**: ProtoMechs share the `PersonnelInterfaces.ts` file but use `pointSize` rather than `squadSize` for point composition. The VAL-PERS-001 rule applies to Infantry and Battle Armor; ProtoMech point size is validated by the handler's own `validateTypeSpecificRules`.
-
-## Store Architecture
-
-### Store Factory Pattern
-
-The ProtoMech store SHALL use the same factory pattern as other unit types:
-
-- `createProtoMechStore(initialState)` - Creates a Zustand store with persist middleware
-- `createNewProtoMechStore(options)` - Creates with default state from options
-- Storage key: `megamek-protomech-{id}`
-- `skipHydration: true` for SSR safety
-- `partialize` SHALL serialize all state fields (not actions)
-
-### Store Registry
-
-The registry SHALL manage active ProtoMech store instances:
-
-- `getProtoMechStore(id)` - Retrieve store by ID
-- `hasProtoMechStore(id)` - Check existence
-- `getAllProtoMechIds()` - List all registered IDs
-- `getProtoMechStoreCount()` - Count of active stores
-- `hydrateOrCreateProtoMech(id, fallback)` - Load from localStorage or create new
-- `createAndRegisterProtoMech(options)` - Create and register in one step
-- `duplicateProtoMech(sourceId, newName?)` - Deep copy with new ID (copies movement, armor, special systems)
-- `deleteProtoMech(id)` - Remove from registry and localStorage
-- `clearAllProtoMechStores(clearStorage?)` - Full cleanup
-- `createProtoMechFromFullState(state)` - Register from complete state (e.g., after BLK parsing)
-- Invalid UUIDs SHALL be replaced with generated valid UUIDs (with warning log)
-
-### Store Actions
-
-Actions SHALL set the relevant fields plus `isModified: true` and `lastModifiedAt: Date.now()`:
-
-- **Identity**: setName, setChassis (also updates `name`), setModel (also updates `name`), setMulId, setYear, setRulesLevel
-- **Classification**: setTonnage (clamped 2-9, recalculates cruiseMP/flankMP/engineRating), setPointSize (clamped 1-5), setQuad, setGlider
-- **Movement**: setEngineRating (recalculates cruiseMP/flankMP), setCruiseMP (min 1, recalculates flankMP/engineRating), setJumpMP (min 0)
-- **Armor**: setArmorType, setLocationArmor (min 0), setLocationStructure (min 0), autoAllocateArmor, clearAllArmor
-- **Main Gun**: setMainGun
-- **Special Systems**: setMyomerBooster, setMagneticClamps, setExtendedTorsoTwist
-- **Equipment**: addEquipment (returns instance ID), removeEquipment, updateEquipmentLocation, linkAmmo, clearAllEquipment
-- **Metadata**: markModified
-
-### React Context
-
-- `ProtoMechStoreContext` provides the active store
-- `useProtoMechStore(selector)` hook with mandatory context check
-- `useProtoMechStoreApi()` returns full store API
-
-## Customizer UI
-
-### Component Hierarchy
-
-The ProtoMech customizer SHALL use the shared registry-driven tab shell. The
-current registry exposes Overview, Structure, Armor, Main Gun, Equipment,
-conditional Glider, Preview, and Fluff tabs. Equipment construction remains a
-planned follow-up while its registered tab body is a placeholder.
-
-- `ProtoMechCustomizer` - Root component, wraps children in store context and renders the active registered tab
-- `ProtoMechStructureTab` - Structure/chassis/armor configuration panel
-- `ProtoMechEquipmentTab` - Registered equipment surface; construction body remains planned
-- `ProtoMechPreviewTab` - Store-backed record-sheet preview and print toolbar
-
-### ProtoMechCustomizer
-
-- **WHEN** rendered
-- **THEN** it SHALL accept a `store: StoreApi<ProtoMechStore>` prop
-- **AND** wrap children in `ProtoMechStoreContext.Provider`
-- **AND** display a header with "ProtoMech Configuration"
-- **AND** render the active registry-selected tab, defaulting to `structure`
-
-### ProtoMechStructureTab Sections
-
-#### Section: Identity
-
-- Chassis Name (text input)
-- Model/Variant (text input)
-
-#### Section: Chassis Configuration
-
-- Tonnage (select: 2-9 tons)
-- Quad (checkbox)
-- Glider (checkbox)
-- Main Gun Mount (checkbox)
-
-#### Section: Movement
-
-- Cruise MP (number input, min 1, max 10)
-- Flank MP (read-only computed display)
-- Jump MP (number input, min 0, max cruiseMP)
-
-#### Section: Armor Allocation
-
-- Auto button (triggers `autoAllocateArmor`)
-- Clear button (triggers `clearAllArmor`, styled red)
-- Total Armor display
-- Per-location armor inputs (number) with structure maximum display
-- Main Gun location hidden when `hasMainGun` is `false`
-
-### Read-Only Mode
-
-- **WHEN** `readOnly` is `true`
-- **THEN** all inputs SHALL be disabled
-- **AND** armor auto/clear buttons SHALL be disabled
-
-## Handler Architecture
-
-### ProtoMechUnitHandler
-
-The handler SHALL extend `AbstractUnitTypeHandler<IProtoMech>`:
-
-- `unitType`: `UnitType.PROTOMECH`
-- `displayName`: `"ProtoMech"`
-- `getLocations()`: Returns all 6 `ProtoMechLocation` values
-- `canHandle(doc)`: Returns `true` when `mappedUnitType === PROTOMECH`
-
-### Parsing Pipeline
-
-1. `parseCommonFields(doc)` - Extracts name, model, year, tonnage, tech base (from parent)
-2. `parseTypeSpecificFields(doc)` - Extracts all ProtoMech-specific fields including point size, movement, armor by location, structure, equipment, special systems
-3. `combineFields(common, specific)` - Merges into final `IProtoMech`, forces `techBase: Clan` and `rulesLevel: Advanced`
-
-### Boolean Tag Parsing
-
-- Raw tags are parsed as booleans: `"true"` or `"1"` -> `true`, anything else -> `false`
-- Array values use the first element
-
-### Weight Class Determination
-
-- **WHEN** determining weight class from `weightPerUnit`
-- **THEN**: 2-4 tons -> `Light`, 5-6 tons -> `Medium`, 7-9 tons -> `Heavy`
-
-## Dependencies
-
-- **PersonnelInterfaces** (`src/types/unit/PersonnelInterfaces.ts`): Shared with Infantry and Battle Armor - defines `IProtoMech`, `IProtoMechMountedEquipment`, type guards
-- **BaseUnitInterfaces** (`src/types/unit/BaseUnitInterfaces.ts`): `ISquadUnit`, `SquadMotionType`, `ISquadMovement`
-- **UnitLocation** (`src/types/construction/UnitLocation.ts`): `ProtoMechLocation` enum
-- **PersonnelCategoryRules** (`src/services/validation/rules/personnel/`): Shared validation rules (VAL-PERS-001 through VAL-PERS-003) — primarily Infantry/BattleArmor; ProtoMech validation is handler-specific
-- **AbstractUnitTypeHandler**: Base handler class for BLK parsing/serialization
-- **createStoreRegistry / clientSafeStorage**: Shared store infrastructure
-- **BattleMechInterfaces**: `UnitType.PROTOMECH` enum value
-
-## Implementation Files
-
-| File                                                                | Purpose                                              |
-| ------------------------------------------------------------------- | ---------------------------------------------------- |
-| `src/types/unit/PersonnelInterfaces.ts`                             | IProtoMech, IProtoMechMountedEquipment, type guards  |
-| `src/stores/protoMechState.ts`                                      | State interface, armor allocation, defaults, factory |
-| `src/stores/useProtoMechStore.ts`                                   | Zustand store factory, context, hooks                |
-| `src/stores/protoMechStoreRegistry.ts`                              | Registry for active store instances                  |
-| `src/services/units/handlers/ProtoMechUnitHandler.ts`               | BLK parsing, validation, calculations                |
-| `src/components/customizer/protomech/ProtoMechCustomizer.tsx`       | Registry-driven customizer with store context        |
-| `src/components/customizer/protomech/ProtoMechStructureTab.tsx`     | Structure/chassis/armor tab UI                       |
-| `src/components/customizer/protomech/ProtoMechEquipmentTab.tsx`     | Registered equipment tab; construction placeholder    |
-| `src/components/customizer/protomech/ProtoMechPreviewTab.tsx`       | Store-backed record-sheet preview and print toolbar  |
-| `src/services/validation/rules/personnel/PersonnelCategoryRules.ts` | Shared validation rules (Infantry/BA focused)        |
-
-## Known Limitations
-
-- Deserialization from standard format is not yet implemented (returns failure)
-- BV calculation is simplified (armor + movement only, no equipment BV contribution)
-- Unit C-Bill cost is not computed until the MegaMek cost calculators are ported
-- Internal structure calculation differs between handler (BLK parsing) and store (factory default) — both are simplified approximations
-- The `isSquadUnit` type guard in `BaseUnitInterfaces.ts` does not include `PROTOMECH`, though `IProtoMech` extends `ISquadUnit`
-- No ProtoMech-specific validation rules in `PersonnelCategoryRules.ts` — all ProtoMech validation is in the handler's `validateTypeSpecificRules`
-- No additional Glider movement or weight penalties are modeled
-- Equipment is registered as a tab but remains a placeholder pending
-  `add-protomech-construction`; the Preview tab is available through the
-  shared record-sheet preview path
-- The active store clamps tonnage to 2-9 tons. Structure UI options for
-  Ultraheavy 10-15 ton variants remain outside the supported store contract
-  until their construction rules are resolved
+- Standard-format deserialization returns failure.
+- Handler BV is simplified (armor + movement, no equipment BV); unit C-Bill cost is not computed until the MegaMek cost calculators are ported.
+- Handler and store structure defaults are separate simplified approximations.
+- `isSquadUnit` does not include PROTOMECH although `IProtoMech` extends `ISquadUnit`.
+- No extra Glider movement or weight penalties are modeled.
+- The store clamps tonnage to 2–9; Ultraheavy 10–15 t structure options stay outside the store contract until their construction rules are resolved.

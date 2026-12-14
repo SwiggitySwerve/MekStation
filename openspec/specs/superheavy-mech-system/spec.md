@@ -1,58 +1,14 @@
 # Superheavy Mech System Specification
 
-**Status**: Draft
-**Version**: 1.0
-**Last Updated**: 2026-02-07
-**Dependencies**: critical-slot-allocation, battle-value-system, mech-configuration-system, engine-system, gyro-system, cockpit-system
-**Affects**: construction-rules-core, equipment-placement, critical-slots-display
+## Purpose
 
----
-
-## Overview
-
-### Purpose
-
-Defines the rules, data model, and UI behavior for Superheavy BattleMechs (105-200 tons). Superheavy mechs use a double-slot critical system where each critical entry can hold two single-crit items, require dedicated cockpit and gyro types, and have distinct BV calculation rules due to altered engine side-torso slot counts.
-
-### Scope
-
-**In Scope:**
-
-- Superheavy detection (tonnage > 100 threshold)
-- Double-slot critical system (CritEntry composition model)
-- Equipment slot calculation (ceil(N/2) rule)
-- Superheavy-specific construction constraints (cockpit, gyro, tonnage)
-- BV calculation variants (engine multiplier, ammo counting, gyro normalization)
-- Structure points for 105-200 ton range
-- Customizer UI for double-slot rendering and pairing interactions
-- Data loading for pipe-separated critical slot entries
-
-**Out of Scope:**
-
-- Standard mech (20-100t) construction rules (see `construction-rules-core`)
-- Tripod/Quad/LAM/QuadVee configuration rules (see `mech-configuration-system`)
-- General BV2 calculation algorithm (see `battle-value-system`)
-- Aerospace or vehicle superheavy rules
-
-### Key Concepts
-
-- **Superheavy Mech**: A BattleMech weighing 105-200 tons (exclusive of the 100t boundary)
-- **Double-Slot**: A critical entry that can hold two single-crit items (ammo bins or single heat sinks) in one physical slot position
-- **CritEntry**: The composition wrapper that models one slot position containing a primary mount and an optional secondary mount
-- **Pipe-Separated Crit**: The MTF/JSON notation (e.g., `"IS Gauss Ammo|IS Gauss Ammo"`) representing two items paired in one double-slot
-- **Side-Torso Crit Reduction**: Superheavy engines use fewer side-torso critical slots than standard counterparts, which changes the BV engine multiplier
-
----
+Defines the rules, data model, and UI behavior for Superheavy BattleMechs (105-200 tons). Superheavy mechs use a double-slot critical system where each critical entry can hold two single-crit items, require dedicated cockpit and gyro types, and have distinct BV calculation rules due to altered engine side-torso slot counts. Sources: TechManual pp. 48–53 (construction) and pp. 302–307 (BV2); MegaMek `Mek.java` (`addEquipment(etype, etype2, ...)` double slots), `Engine.java` (`getSideTorsoCriticalSlots()`, `getBVMultiplier()`), `MekBVCalculator.java` (superheavy explosive crit counting). Standard-mech construction, other mech configurations, the general BV2 algorithm and aerospace or vehicle superheavies are out of scope.
 
 ## Requirements
 
 ### Requirement: Superheavy Detection
 
 The system SHALL classify any BattleMech with tonnage greater than 100 as a Superheavy Mech.
-
-**Rationale**: All superheavy-specific rules (double-slots, cockpit/gyro restrictions, BV multipliers) are gated on this classification.
-
-**Priority**: Critical
 
 #### Scenario: Tonnage boundary
 
@@ -75,37 +31,22 @@ The system SHALL classify any BattleMech with tonnage greater than 100 as a Supe
 - **THEN** a single canonical `isSuperHeavy(tonnage: number): boolean` function SHALL be used
 - **AND** all tonnage-conditional code SHALL reference this function rather than ad-hoc comparisons
 
----
-
 ### Requirement: Double-Slot Critical System
 
-Superheavy mechs SHALL use a double-slot critical system where each critical entry position can hold up to two single-crit items.
-
-**Rationale**: Superheavy mechs have the same number of critical entry positions per location as standard mechs (12 for torsos/arms, 6 for head/legs), but each position is a "double-slot" that can accommodate two single-crit items (ammo bins or single heat sinks). Multi-crit equipment uses ceil(N/2) entries.
-
-**Priority**: Critical
+Superheavy mechs SHALL use a double-slot critical system where each critical entry position can hold up to two single-crit items (ammo bins or single heat sinks).
 
 #### Scenario: Entry count per location
 
 - **GIVEN** a superheavy mech
 - **WHEN** determining critical entry positions for a location
-- **THEN** Head SHALL have 6 entries
-- **AND** Center Torso SHALL have 12 entries
-- **AND** Side Torsos SHALL have 12 entries each
-- **AND** Arms SHALL have 12 entries each
-- **AND** Legs SHALL have 6 entries each
-- **AND** entry counts SHALL be identical to standard mech slot counts
+- **THEN** entry counts SHALL equal standard mech slot counts: Head 6, Center Torso 12, each Side Torso 12, each Arm 12, each Leg 6
 
 #### Scenario: Equipment entry calculation
 
 - **GIVEN** a piece of equipment requiring N critical slots
 - **WHEN** determining how many critical entries it consumes on a superheavy
-- **THEN** entries consumed SHALL equal ceil(N / 2)
-- **AND** a 1-crit item SHALL consume 1 entry
-- **AND** a 2-crit item SHALL consume 1 entry
-- **AND** a 3-crit item SHALL consume 2 entries
-- **AND** a 6-crit item SHALL consume 3 entries
-- **AND** a 7-crit item SHALL consume 4 entries
+- **THEN** entries consumed SHALL equal ceil(N / 2): 1 or 2 crits → 1 entry, 3 → 2, 6 → 3, 7 → 4, 10 (AC/20) → 5
+- **AND** the spare half of an odd-crit item's last entry SHALL NOT be pairable
 
 #### Scenario: Double-slot pairing eligibility
 
@@ -124,23 +65,15 @@ Superheavy mechs SHALL use a double-slot critical system where each critical ent
 - **AND** secondary mount SHALL be undefined
 - **AND** no behavioral change from current system SHALL occur
 
----
-
 ### Requirement: CritEntry Data Model
 
 The system SHALL use a CritEntry composition type to wrap SlotContent for all mech types.
 
-**Rationale**: The CritEntry wrapper cleanly separates the double-slot concept from the per-item SlotContent, preventing pollution of the standard mech codebase while sharing the common foundation.
-
-**Priority**: Critical
-
 #### Scenario: CritEntry interface
 
 - **WHEN** defining the CritEntry type
-- **THEN** CritEntry SHALL have an `index` field (0-based slot position)
-- **AND** CritEntry SHALL have a `primary` field of type SlotContent (always present)
-- **AND** CritEntry SHALL have an optional `secondary` field of type SlotContent
-- **AND** CritEntry SHALL have an `isDoubleSlot` boolean field
+- **THEN** CritEntry SHALL have `index` (0-based, equal to `primary.index`), `primary: SlotContent` (always present), optional `secondary: SlotContent`, and `isDoubleSlot: boolean`
+- **AND** `secondary` SHALL be set only when `isDoubleSlot` is true and SHALL hold only a single-crit ammo bin or single heat sink
 
 #### Scenario: LocationData update
 
@@ -154,17 +87,11 @@ The system SHALL use a CritEntry composition type to wrap SlotContent for all me
 - **WHEN** any code needs to count all equipment across entries (BV scanning, tonnage accounting, validation)
 - **THEN** a `flattenEntries(entries: CritEntry[]): SlotContent[]` utility SHALL be used
 - **AND** the utility SHALL return both primary and secondary mounts from all entries
-- **AND** consumers SHALL NOT iterate entries manually to check secondary mounts
-
----
+- **AND** consumers SHALL NOT iterate `entries[].primary` manually
 
 ### Requirement: Superheavy Construction Constraints
 
 Superheavy mechs SHALL have specific construction constraints distinct from standard mechs.
-
-**Rationale**: Per TechManual and MegaMek implementation, superheavy mechs require dedicated cockpit and gyro types and operate within a different tonnage range.
-
-**Priority**: Critical
 
 #### Scenario: Cockpit type restriction
 
@@ -201,26 +128,23 @@ Superheavy mechs SHALL have specific construction constraints distinct from stan
 - **THEN** cockpit type SHALL be automatically set to SUPERHEAVY
 - **AND** gyro type SHALL be automatically set to SUPERHEAVY
 - **AND** a warning banner SHALL be displayed about superheavy construction rules
-
----
+- **AND** slot data SHALL migrate to CritEntry format; crossing back to 100 t or below SHALL strip secondary mounts and lift the cockpit/gyro restriction
 
 ### Requirement: Superheavy BV Calculation
 
 BV calculations for superheavy mechs SHALL account for altered engine multipliers, double-slot ammo counting, and gyro type normalization.
 
-**Rationale**: Superheavy engines have fewer side-torso critical slots than standard counterparts, which changes the engine BV multiplier used in structure BV calculation. Double-slot ammo entries represent two tons of ammo, not one.
-
-**Priority**: High
-
 #### Scenario: Superheavy engine BV multiplier
 
 - **WHEN** calculating structure BV for a superheavy mech
-- **THEN** the engine BV multiplier SHALL be determined by actual side-torso critical slot count
-- **AND** IS XL Engine (superheavy) SHALL use multiplier 0.75 (2 side-torso crits instead of 3)
-- **AND** Clan XL Engine (superheavy) SHALL use multiplier 1.0 (1 side-torso crit instead of 2)
-- **AND** IS XXL Engine (superheavy) SHALL use multiplier 0.5 (3 side-torso crits instead of 6)
-- **AND** Standard and Compact engines SHALL retain multiplier 1.0
-- **AND** Light Engine (superheavy) SHALL use multiplier 1.0 (1 side-torso crit instead of 2)
+- **THEN** the engine BV multiplier SHALL come from `getEngineBVMultiplier(engineType, isSuperHeavy)`, keyed on the actual side-torso critical count, never `ENGINE_BV_MULTIPLIERS` directly
+- **AND** IS XL SHALL use 0.75 (2 side-torso crits instead of 3)
+- **AND** Clan XL SHALL use 1.0 (1 instead of 2)
+- **AND** IS XXL SHALL use 0.5 (3 instead of 6)
+- **AND** Light SHALL use 1.0 (1 instead of 2)
+- **AND** Standard and Compact SHALL retain 1.0
+- **AND** changing engine type on a superheavy SHALL re-resolve the multiplier from this table
+- **AND** the Omega SHP-4X (150 t, IS XL 300) SHALL reach BV 3001, matching MegaMek
 
 #### Scenario: Standard engine multiplier unaffected
 
@@ -254,15 +178,9 @@ BV calculations for superheavy mechs SHALL account for altered engine multiplier
 - **AND** each slot of explosive equipment SHALL subtract from defensive BV per standard rules
 - **AND** double-mounted ammo SHALL count both bins for penalty purposes
 
----
-
 ### Requirement: Structure Points
 
 Superheavy mechs SHALL use a dedicated structure points table for tonnages 105-200.
-
-**Rationale**: Structure point values differ from the standard table and are already defined in `STRUCTURE_POINTS_TABLE` in `InternalStructureType.ts`.
-
-**Priority**: High
 
 #### Scenario: Structure points lookup
 
@@ -280,15 +198,9 @@ Superheavy mechs SHALL use a dedicated structure points table for tonnages 105-2
 - **AND** Endo Steel SHALL use tonnage / 10.0
 - **AND** rounding rules SHALL follow standard construction rules
 
----
-
 ### Requirement: Customizer UI - Double-Slot Display
 
 The customizer critical slots grid SHALL render superheavy double-slots with clear visual distinction.
-
-**Rationale**: Users need to understand that each row can hold two items, and need intuitive interactions for pairing and unpairing equipment.
-
-**Priority**: High
 
 #### Scenario: DoubleSlotRow rendering - single mount
 
@@ -313,15 +225,9 @@ The customizer critical slots grid SHALL render superheavy double-slots with cle
 - **THEN** standard SlotRow rendering SHALL be used
 - **AND** no double-slot visual indicators SHALL appear
 
----
-
 ### Requirement: Customizer UI - Double-Slot Pairing
 
 The customizer SHALL support pairing compatible single-crit items in superheavy double-slots via drag-and-drop and click-to-assign.
-
-**Rationale**: MegaMekLab supports this via drag-and-drop of compatible ammo/heat sink items onto occupied slots. MekStation should provide the same functionality with clearer affordances.
-
-**Priority**: High
 
 #### Scenario: Drag-and-drop pairing
 
@@ -362,15 +268,9 @@ The customizer SHALL support pairing compatible single-crit items in superheavy 
 - **AND** "Unpair" SHALL remove only the secondary mount
 - **AND** "Unassign" SHALL remove both mounts from the entry
 
----
-
 ### Requirement: Tonnage Selector Update
 
 The StructureTab tonnage selector SHALL support the superheavy tonnage range with appropriate warnings.
-
-**Rationale**: Users need to be able to create superheavy mechs from the customizer with clear feedback about the constraints that will be applied.
-
-**Priority**: Medium
 
 #### Scenario: Extended tonnage range
 
@@ -393,15 +293,9 @@ The StructureTab tonnage selector SHALL support the superheavy tonnage range wit
 - **AND** gyro type SHALL be automatically set to SUPERHEAVY
 - **AND** cockpit and gyro type selectors SHALL be locked to SUPERHEAVY
 
----
-
 ### Requirement: Data Loading - Pipe-Separated Crits
 
 The unit loading layer SHALL parse pipe-separated critical slot entries into CritEntry primary and secondary mounts.
-
-**Rationale**: MegaMek's MTF format uses pipe notation (e.g., `"IS Gauss Ammo|IS Gauss Ammo"`) to represent two items sharing one superheavy double-slot. This must be parsed at load time, not deferred to UI rendering.
-
-**Priority**: High
 
 #### Scenario: Pipe-separated ammo parsing
 
@@ -428,15 +322,9 @@ The unit loading layer SHALL parse pipe-separated critical slot entries into Cri
 - **THEN** total SHALL equal 8 tons (4 entries x 2 tons each)
 - **AND** `flattenEntries()` SHALL return 8 SlotContent items for the ammo
 
----
-
 ### Requirement: Gyro Type Mapping
 
 The system SHALL support SUPERHEAVY as a gyro type and normalize gyro type keys for BV lookup.
-
-**Rationale**: Unit JSON files store gyro types in `UPPER_SNAKE_CASE` (e.g., `"HEAVY_DUTY"`) but BV multiplier maps use `kebab-case` (e.g., `"heavy-duty"`). A normalization layer prevents silent lookup failures and incorrect fallback values.
-
-**Priority**: High
 
 #### Scenario: Superheavy gyro type
 
@@ -460,22 +348,16 @@ The system SHALL support SUPERHEAVY as a gyro type and normalize gyro type keys 
 - **THEN** `enum_mappings.py` SHALL include `SUPERHEAVY` in the gyro type mapping
 - **AND** converted unit files SHALL use the normalized gyro type key
 
----
-
 ### Requirement: Superheavy Validation Rules
 
 The system SHALL provide validation rules specific to superheavy mech construction.
-
-**Rationale**: Following the pattern of `TripodValidationRules.ts` and `QuadVeeValidationRules.ts`, superheavy-specific rules are isolated in their own module.
-
-**Priority**: High
 
 #### Scenario: Cockpit type validation
 
 - **GIVEN** a mech with tonnage > 100
 - **WHEN** running validation
 - **THEN** a validation error SHALL be raised if cockpit type is not SUPERHEAVY
-- **AND** error message SHALL state "Superheavy mechs require SUPERHEAVY cockpit"
+- **AND** error message SHALL state "Superheavy mechs (>100 tons) require a Superheavy cockpit (current: {cockpitType})"
 - **AND** severity SHALL be ERROR
 
 #### Scenario: Gyro type validation
@@ -483,7 +365,7 @@ The system SHALL provide validation rules specific to superheavy mech constructi
 - **GIVEN** a mech with tonnage > 100
 - **WHEN** running validation
 - **THEN** a validation error SHALL be raised if gyro type is not SUPERHEAVY
-- **AND** error message SHALL state "Superheavy mechs require SUPERHEAVY gyro"
+- **AND** error message SHALL state "Superheavy mechs (>100 tons) require a Superheavy gyro (current: {gyroType})"
 - **AND** severity SHALL be ERROR
 
 #### Scenario: Standard mech exclusion
@@ -498,311 +380,4 @@ The system SHALL provide validation rules specific to superheavy mech constructi
 - **WHEN** validating critical slot allocation
 - **THEN** equipment crit entries SHALL be calculated using ceil(N/2)
 - **AND** total entries per location SHALL NOT exceed location entry count
-- **AND** overflow SHALL generate a validation error
-
----
-
-## Data Model Requirements
-
-### Required Interfaces
-
-The implementation MUST provide the following TypeScript interfaces:
-
-```typescript
-/**
- * Composition wrapper for one critical slot position.
- * Standard mechs use only primary; superheavy mechs can pair a secondary.
- */
-interface CritEntry {
-  /** Slot index in the location (0-based) */
-  readonly index: number;
-  /** Primary mount (always present) */
-  readonly primary: SlotContent;
-  /** Secondary mount (superheavy double-slot only) */
-  readonly secondary?: SlotContent;
-  /** Whether this entry supports double-mounting */
-  readonly isDoubleSlot: boolean;
-}
-```
-
-### Required Properties
-
-| Property       | Type          | Required | Description                                | Valid Values     | Default     |
-| -------------- | ------------- | -------- | ------------------------------------------ | ---------------- | ----------- |
-| `index`        | `number`      | Yes      | 0-based position in the location           | 0 to slotCount-1 | N/A         |
-| `primary`      | `SlotContent` | Yes      | The primary (or only) mounted item         | Any SlotContent  | N/A         |
-| `secondary`    | `SlotContent` | No       | Paired item in superheavy double-slot      | Single-crit only | `undefined` |
-| `isDoubleSlot` | `boolean`     | Yes      | Whether pairing is supported at this entry | true/false       | false       |
-
-### Type Constraints
-
-- `secondary` MUST only be set when `isDoubleSlot` is true
-- `secondary` MUST only contain single-crit items (ammo bins or single heat sinks)
-- When `isDoubleSlot` is false, `secondary` SHALL be undefined
-- `index` MUST match `primary.index`
-
----
-
-## Calculation Formulas
-
-### Equipment Crit Entries
-
-**Formula**:
-
-```
-critEntries = isSuperHeavy ? ceil(criticalSlots / 2) : criticalSlots
-```
-
-**Where**:
-
-- `criticalSlots` = standard critical slot count for the equipment
-- `isSuperHeavy` = true when unit tonnage > 100
-
-**Example**:
-
-```
-Input: criticalSlots = 6, isSuperHeavy = true
-Calculation: critEntries = ceil(6 / 2) = 3
-Output: 3 entries consumed
-
-Input: criticalSlots = 1, isSuperHeavy = true
-Calculation: critEntries = ceil(1 / 2) = 1
-Output: 1 entry consumed (can be paired with another single-crit)
-```
-
-### Superheavy Engine BV Multiplier
-
-**Formula**:
-
-```
-multiplier = lookup(engineType, sideTorsoCritSlots)
-```
-
-**Where**:
-
-- `sideTorsoCritSlots` = reduced crit slot count for superheavy variant of the engine
-
-**Lookup Table**:
-
-| Engine Type | Standard Side Crits | Superheavy Side Crits | Standard Multiplier | Superheavy Multiplier |
-| ----------- | ------------------- | --------------------- | ------------------- | --------------------- |
-| Standard    | 0                   | 0                     | 1.0                 | 1.0                   |
-| Compact     | 0                   | 0                     | 1.0                 | 1.0                   |
-| Light       | 2                   | 1                     | 0.75                | 1.0                   |
-| XL (IS)     | 3                   | 2                     | 0.5                 | 0.75                  |
-| XL (Clan)   | 2                   | 1                     | 0.75                | 1.0                   |
-| XXL (IS)    | 6                   | 3                     | 0.25                | 0.5                   |
-
----
-
-## Validation Rules
-
-### Validation: Superheavy Cockpit Required
-
-**Rule**: Mechs with tonnage > 100 must have SUPERHEAVY cockpit
-
-**Severity**: Error
-
-**Condition**:
-
-```typescript
-if (tonnage > 100 && cockpitType !== 'SUPERHEAVY') {
-  // invalid - emit error
-}
-```
-
-**Error Message**: "Superheavy mechs (>100 tons) require a Superheavy cockpit"
-
-**User Action**: Change cockpit type to SUPERHEAVY or reduce tonnage to 100 or below
-
-### Validation: Superheavy Gyro Required
-
-**Rule**: Mechs with tonnage > 100 must have SUPERHEAVY gyro
-
-**Severity**: Error
-
-**Condition**:
-
-```typescript
-if (tonnage > 100 && gyroType !== 'SUPERHEAVY') {
-  // invalid - emit error
-}
-```
-
-**Error Message**: "Superheavy mechs (>100 tons) require a Superheavy gyro"
-
-**User Action**: Change gyro type to SUPERHEAVY or reduce tonnage to 100 or below
-
-### Validation: Superheavy Slot Overflow
-
-**Rule**: Equipment crit entries must not exceed location capacity
-
-**Severity**: Error
-
-**Condition**:
-
-```typescript
-const entries = getEquipmentCritEntries(equipment.criticalSlots, true);
-if (usedEntries + entries > locationEntryCount) {
-  // invalid - not enough room
-}
-```
-
-**Error Message**: "Location {name} has {used}/{max} crit entries used; {equipment} requires {needed} entries"
-
-**User Action**: Remove equipment or move to a location with available entries
-
----
-
-## Dependencies
-
-### Depends On
-
-- **critical-slot-allocation**: Slot counts per location, fixed component placement, MechLocation enum
-- **battle-value-system**: Base BV2 calculation algorithm, speed factor formulas, pilot skill matrix
-- **mech-configuration-system**: Configuration registry, location definitions, actuator rules
-- **engine-system**: Engine types, side-torso crit slot counts, engine rating calculations
-- **gyro-system**: Gyro types, gyro weight formula, gyro slot placement
-- **cockpit-system**: Cockpit types, head slot layout
-
-### Used By
-
-- **construction-rules-core**: Tonnage validation, equipment placement validation
-- **equipment-placement**: Slot assignment logic, drag-and-drop handlers
-- **critical-slots-display**: CritEntry rendering, DoubleSlotRow component
-
-### Construction Sequence
-
-1. User selects tonnage > 100 in StructureTab
-2. System detects superheavy, auto-sets cockpit and gyro types
-3. CritEntry model activates double-slot support for all locations
-4. Equipment placement uses ceil(N/2) for entry calculation
-5. BV calculation uses superheavy engine multipliers and counts double-slot ammo correctly
-
----
-
-## Implementation Notes
-
-### Performance Considerations
-
-- `flattenEntries()` creates a new array on each call; cache results when iterating multiple times in tight loops (e.g., BV calculation)
-- Standard mechs incur zero overhead: CritEntry with `isDoubleSlot: false` and no secondary is structurally identical to the current model
-
-### Edge Cases
-
-- **Odd-crit equipment on superheavy**: A 3-crit weapon uses ceil(3/2) = 2 entries. The second entry has one slot "wasted" (cannot be paired with another item since the weapon occupies it)
-- **Engine type change while superheavy**: Changing engine type must recalculate the BV engine multiplier using the superheavy lookup table, not the standard one
-- **Tonnage change across boundary**: Transitioning from 100t to 105t must migrate all slot data to CritEntry format and auto-set cockpit/gyro. Transitioning from 105t to 100t must strip any secondary mounts and revert cockpit/gyro restrictions
-
-### Common Pitfalls
-
-- **Pitfall**: Using `ENGINE_BV_MULTIPLIERS` directly for superheavy mechs
-  - **Solution**: Always use `getEngineBVMultiplier(engineType, isSuperHeavy)` which selects the correct lookup table
-
-- **Pitfall**: Counting pipe-separated ammo as 1 ton instead of 2
-  - **Solution**: Split crit slot strings on `|` before processing; each segment is a separate item
-
-- **Pitfall**: Gyro type key mismatch (`HEAVY_DUTY` vs `heavy-duty`)
-  - **Solution**: Normalize all gyro type keys to lowercase-hyphenated before lookup
-
-- **Pitfall**: Forgetting to check secondary mounts when iterating equipment
-  - **Solution**: Always use `flattenEntries()` rather than iterating `entries[].primary` directly
-
----
-
-## Examples
-
-### Example 1: Omega SHP-4X (150 tons, IS XL Engine)
-
-**Input**:
-
-```typescript
-const unit = {
-  tonnage: 150,
-  engine: { type: 'XL_IS', rating: 300 },
-  gyro: { type: 'SUPERHEAVY' },
-  // criticalSlots includes: "IS Gauss Ammo|IS Gauss Ammo" entries
-};
-```
-
-**BV Calculation**:
-
-```typescript
-// Structure BV
-const engineMultiplier = getEngineBVMultiplier('XL_IS', true); // 0.75 (not 0.5)
-const structureBV = totalStructurePoints * 1.5 * structureMultiplier * 0.75;
-const gyroBV = 150 * 0.5; // superheavy gyro = 75
-
-// Ammo counting
-// "IS Gauss Ammo|IS Gauss Ammo" -> 2 tons -> 2 * ammoPerTonBV
-```
-
-**Output**: BV = 3001 (matches MegaMek reference)
-
-### Example 2: Equipment Slot Allocation
-
-**Input**: AC/20 (10 critical slots) on a superheavy mech
-
-```typescript
-const critEntries = getEquipmentCritEntries(10, true);
-// Result: ceil(10/2) = 5 entries
-```
-
-**Visual**:
-
-```
-Entry 0: [AC/20 ...........]  (double-width, 2 crits)
-Entry 1: [AC/20 ...........]  (double-width, 2 crits)
-Entry 2: [AC/20 ...........]  (double-width, 2 crits)
-Entry 3: [AC/20 ...........]  (double-width, 2 crits)
-Entry 4: [AC/20 ...........]  (double-width, 2 crits)
-```
-
-### Example 3: Ammo Double-Slot Pairing
-
-**Input**: Two IS Gauss Ammo bins in one entry
-
-```typescript
-const entry: CritEntry = {
-  index: 5,
-  primary: {
-    index: 5,
-    type: 'equipment',
-    name: 'IS Gauss Ammo',
-    equipmentId: 'ammo-1',
-  },
-  secondary: {
-    index: 5,
-    type: 'equipment',
-    name: 'IS Gauss Ammo',
-    equipmentId: 'ammo-2',
-  },
-  isDoubleSlot: true,
-};
-
-// flattenEntries returns both:
-// [{ name: 'IS Gauss Ammo', equipmentId: 'ammo-1' }, { name: 'IS Gauss Ammo', equipmentId: 'ammo-2' }]
-```
-
----
-
-## References
-
-### Official BattleTech Rules
-
-- **TechManual**: Pages 48-53 - Superheavy BattleMech construction rules
-- **TechManual**: Pages 302-307 - Battle Value 2 calculation
-
-### Related Documentation
-
-- MegaMek source: `megamek/src/megamek/common/units/Mek.java` - Double-slot handling via `addEquipment(etype, etype2, ...)`
-- MegaMek source: `megamek/src/megamek/common/equipment/Engine.java` - `getSideTorsoCriticalSlots()` and `getBVMultiplier()`
-- MegaMek source: `megamek/src/megamek/common/battleValue/MekBVCalculator.java` - Superheavy explosive crit counting
-
----
-
-## Changelog
-
-### Version 1.0 (2026-02-07)
-
-- Initial specification covering double-slot critical system, BV calculation variants, construction constraints, and UI requirements
+- **AND** overflow SHALL generate an ERROR: "Location {name} has {used}/{max} crit entries used; {equipment} requires {needed} entries"
