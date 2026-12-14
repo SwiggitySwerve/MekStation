@@ -1,0 +1,400 @@
+/**
+ * Browser-side oracle for the private campaign loop. Observe only the public
+ * response delivered to this player. No app imports, local store seeding or
+ * simulation shortcuts.
+ * @spec openspec/specs/campaign-combat-loop/spec.md
+ */
+import { expect, type Page, type Response } from '@playwright/test';
+
+type Amounts = Record<string, number>;
+interface ICondition {
+  currentArmorPerLocation: Amounts;
+  currentStructurePerLocation: Amounts;
+  ammoRemaining: Amounts;
+  heatEnd: number;
+  lastCombatOutcomeId: string | null;
+}
+interface ISeat {
+  unit: { unitId: string; pilotId: string; unitName: string };
+  status: string;
+  condition?: ICondition;
+  limits?: {
+    maxArmorPerLocation: Amounts;
+    maxStructurePerLocation: Amounts;
+    maxAmmoPerBin: Amounts;
+  };
+}
+interface IReceipt {
+  campaignId: string;
+  matchId: string;
+  payment: number;
+  salvageValue: number;
+  pilotIds: string[];
+  unitIds: string[];
+  repairTickets: number;
+}
+interface IRules {
+  values: { rangedPenaltyPerWound: number; hullDownCover: string };
+}
+export interface IDesk {
+  campaignId: string;
+  name: string;
+  head: { kind: string };
+  units: ISeat[];
+  pilots: {
+    pilotId: string;
+    pilotName: string;
+    wounds: number;
+    xp: number;
+    campaignMissions: number;
+    assignedUnitId?: string;
+  }[];
+  balance: number;
+  offers: { id: string; name: string }[];
+  missions: { gameSessionId?: string; result: string }[];
+  operation: { kind: string; matchId?: string } | null;
+  receipts: IReceipt[];
+  salvage: Record<string, { totalValueMercenary: number }>;
+  repairs: {
+    ticketId: string;
+    unitId: string;
+    matchId: string;
+    kind: string;
+    location?: string;
+    ammoBinId?: string;
+    pointsToRestore?: number;
+  }[];
+  transactions: unknown[];
+  rules: { recorded: IRules };
+}
+export interface IBattle {
+  expectedEvents: number;
+  session: {
+    id: string;
+    config: { campaignId: string; houseRules: IRules };
+    events: { type: string }[];
+    currentState: { turn: number; phase: string; status: string };
+    units: {
+      id: string;
+      name: string;
+      pilotRef?: string;
+      campaignCondition?: {
+        armor: Amounts;
+        structure: Amounts;
+        ammo: Amounts;
+        heat: number;
+        pilotWounds: number;
+      };
+    }[];
+  };
+  receipt?: IReceipt;
+}
+type DeskRequest =
+  | 'Desk'
+  | 'Prepare'
+  | 'Cancel'
+  | 'SetHouseRules'
+  | 'AssignPilot';
+type BattleRequest =
+  | 'Battle'
+  | 'Launch'
+  | 'StepOpponent'
+  | 'Action'
+  | 'Simulate';
+type RequestKind = DeskRequest | BattleRequest | 'Apply' | 'Create';
+type Reply<Kind extends RequestKind, Status extends number> = Status extends 200
+  ? Kind extends DeskRequest
+    ? { desk: IDesk }
+    : Kind extends BattleRequest
+      ? { battle: IBattle }
+      : Kind extends 'Apply'
+        ? { receipt: IReceipt }
+        : { campaignId: string }
+  : { code?: string; error: string };
+export const button = (page: Page, name: string) =>
+  page.getByRole('button', { name, exact: true });
+export const summary = (page: Page, name: string) =>
+  page.getByRole('region', { name, exact: true });
+export const changedRules = {
+  rangedPenaltyPerWound: 0,
+  hullDownCover: 'stack',
+};
+
+function isResponse(response: Response, kind: string) {
+  const request = response.request();
+  if (!/^\/api\/campaigns\/[^/]+\/solo$/.test(new URL(response.url()).pathname))
+    return false;
+  if (request.method() === 'GET')
+    return (
+      kind ===
+      (new URL(response.url()).searchParams.has('matchId') ? 'Battle' : 'Desk')
+    );
+  return request.method() === 'POST' && request.postDataJSON().kind === kind;
+}
+
+export async function after<
+  Kind extends RequestKind,
+  Status extends number = 200,
+>(page: Page, kind: Kind, act: () => Promise<unknown>, status?: Status) {
+  const [response] = await Promise.all([
+    page.waitForResponse((r) => isResponse(r, kind), { timeout: 60_000 }),
+    act(),
+  ]);
+  expect(response.status(), kind + ' response').toBe(status ?? 200);
+  expect(response.headers()['cache-control']).toContain('no-store');
+  const data = await response.json();
+  expect(
+    JSON.stringify(data).match(
+      /"(seed|diceState|unitManifest|commands|opponentAdapted|credential|rolls)":/g,
+    ),
+  ).toBeNull();
+  return data as Reply<Kind, Status>;
+}
+
+export function command<Kind extends RequestKind, Status extends number = 200>(
+  page: Page,
+  kind: Kind,
+  label: string,
+  status?: Status,
+) {
+  return after(page, kind, () => button(page, label).click(), status);
+}
+
+export async function createCompany(page: Page) {
+  await page.goto('/gameplay/campaigns/create', {
+    waitUntil: 'domcontentloaded',
+    timeout: 90_000,
+  });
+  await page.getByTestId('campaign-name-input').fill('Frost Valley Company');
+  await page.getByTestId('solo-battles-toggle').check();
+  const next = page.getByTestId('wizard-next-btn');
+  await next.click();
+  await next.click();
+  await page.getByRole('radio', { name: '0', exact: true }).check();
+  await page.getByRole('radio', { name: 'Stack', exact: true }).check();
+  await page.getByRole('textbox', { name: 'Preset name' }).fill('Valley rules');
+  await button(page, 'Save as preset').click();
+  await next.click();
+  await button(page, 'Add stock template Atlas AS7-D').click();
+  await button(page, 'Add stock template Hunchback HBK-4G').click();
+  for (let i = 0; i < 3; i++) await page.getByTestId('add-pilot-btn').click();
+  const seats = page.getByRole('combobox', { name: /Assign pilot to/ });
+  await seats.nth(0).selectOption({ index: 2 });
+  await seats.nth(1).selectOption({ index: 1 });
+  await next.click();
+  await expect(summary(page, 'Solo battle rules')).toContainText('Stack');
+  const { desk } = await after(page, 'Desk', () =>
+    after(page, 'Create', () => page.getByTestId('wizard-submit-btn').click()),
+  );
+  expect(desk.head.kind).toBe('head');
+  expect(desk.units.map((u) => u.unit.pilotId)).toEqual([
+    desk.pilots[1].pilotId,
+    desk.pilots[0].pilotId,
+  ]);
+  expect(desk.pilots[2].assignedUnitId).toBeUndefined();
+  await expect(summary(page, 'Roster and Readiness')).toContainText(
+    'MechWarrior 3',
+  );
+  return desk;
+}
+
+export async function openCompany(page: Page, campaignId: string) {
+  await page.goto('/gameplay/campaigns', {
+    waitUntil: 'domcontentloaded',
+    timeout: 90_000,
+  });
+  const { desk } = await after(page, 'Desk', () =>
+    page.getByTestId('campaign-card-' + campaignId).click(),
+  );
+  await expect(summary(page, 'Roster and Readiness')).toBeVisible();
+  expect(desk.campaignId).toBe(campaignId);
+  return desk;
+}
+
+export async function stage(page: Page, desk: IDesk, unitId: string) {
+  const form = page.getByTestId('solo-deploy-form');
+  await form.getByRole('radio').first().check();
+  await form
+    .getByRole('combobox', { name: 'Force', exact: true })
+    .selectOption({ index: 0 });
+  for (const { unit, status } of desk.units) {
+    const choice = page.getByTestId('solo-deploy-unit-' + unit.unitId);
+    if (status === 'blocked') {
+      await expect(choice).toBeDisabled();
+      continue;
+    }
+    await choice.setChecked(unit.unitId === unitId);
+  }
+  await form
+    .getByRole('combobox', { name: 'Opponent' })
+    .selectOption('locust-lct-1v');
+  await form.getByRole('spinbutton', { name: 'Map radius (hexes)' }).fill('4');
+  await form.getByRole('spinbutton', { name: 'Turn limit' }).fill('3');
+  const prepared = await command(page, 'Prepare', 'Review deployment');
+  expect(prepared.desk.operation?.kind).toBe('review');
+  await expect(
+    page.getByRole('list', { name: 'Your lineup' }).getByRole('listitem'),
+  ).toHaveCount(1);
+  await expect(summary(page, 'Rules for this battle')).toContainText(
+    desk.rules.recorded.values.hullDownCover === 'stack'
+      ? 'Stack'
+      : 'Using defaults',
+  );
+  return prepared.desk;
+}
+
+export async function launch(page: Page) {
+  const { battle } = await command(page, 'Launch', 'Launch battle');
+  await expect(page.getByTestId('solo-battle-board')).toBeVisible();
+  await expect(page).toHaveURL(/\?matchId=/);
+  expect(battle.session.units).toHaveLength(2);
+  return battle;
+}
+
+export async function playManually(page: Page, opening: IBattle) {
+  let moved = false;
+  let opponent = false;
+  let fired = false;
+  let current = opening;
+  for (let step = 0; step < 16 && !(moved && opponent && fired); step++) {
+    const board = page.getByTestId('solo-battle-board');
+    const control = board.getByRole('button', {
+      name: /^(Advance Phase|Move Unit|Fire Weapons|Resolve Enemy Activation|Declare Physical Attack)$/,
+    });
+    await expect(control).toHaveCount(1);
+    const label = (await control.innerText()).trim();
+    let action = label;
+    switch (label) {
+      case 'Move Unit':
+        await page
+          .getByRole('combobox', { name: 'Destination' })
+          .selectOption({ index: 1 });
+        moved = true;
+        break;
+      case 'Fire Weapons':
+        await page
+          .getByRole('radiogroup', { name: 'Target', exact: true })
+          .getByRole('radio')
+          .first()
+          .check();
+        await expect(
+          board.getByRole('checkbox', { checked: true }).first(),
+        ).toBeEnabled();
+        await expect(board).toContainText(/TN \d+/);
+        fired = true;
+        break;
+      case 'Declare Physical Attack':
+        action = 'Pass Activation';
+        break;
+      case 'Resolve Enemy Activation':
+        opponent = true;
+        break;
+    }
+    const { battle } = await command(
+      page,
+      label === 'Resolve Enemy Activation' ? 'StepOpponent' : 'Action',
+      action,
+    );
+    expect(battle.expectedEvents).toBeGreaterThan(current.expectedEvents);
+    current = battle;
+    await expect(button(page, 'Finish with AI')).toBeEnabled();
+  }
+  expect({ moved, opponent, fired }).toEqual({
+    moved: true,
+    opponent: true,
+    fired: true,
+  });
+  return current;
+}
+
+export async function reviewReplay(page: Page, battle: IBattle) {
+  const cursor = page.getByTestId('solo-review-event-cursor');
+  await expect(
+    page.getByRole('heading', { name: 'Battle complete' }),
+  ).toBeVisible();
+  const length = battle.session.events.length;
+  await expect(cursor).toContainText('Event 1 of ' + length);
+  await button(page, 'Next event').click();
+  await expect(cursor).toContainText('Event 2 of ' + length);
+  await button(page, 'Last event').click();
+  await expect(cursor).toContainText('Event ' + length + ' of ' + length);
+  await expect(button(page, 'Last event')).toBeDisabled();
+  await expect(page.getByTestId('solo-review-rules')).toContainText(
+    battle.session.config.houseRules.values.hullDownCover === 'stack'
+      ? 'Stack'
+      : 'Using defaults',
+  );
+}
+
+export async function finish(page: Page) {
+  await button(page, 'Finish with AI').click();
+  const { battle } = await command(page, 'Simulate', 'Confirm Finish with AI');
+  await reviewReplay(page, battle);
+  return battle;
+}
+
+export async function checkNarrowReview(page: Page) {
+  const size = page.viewportSize()!;
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+      .toBe(390);
+    for (const name of ['Unit results table', 'Recorded unit state table']) {
+      const region = page.getByRole('group', { name, exact: true });
+      await expect(region).toHaveAttribute('tabindex', '0');
+      await region.focus();
+      await expect(region).toBeFocused();
+      expect(
+        await region.evaluate(
+          (element) => element.scrollWidth > element.clientWidth,
+        ),
+      ).toBe(true);
+      await page.keyboard.press('ArrowRight');
+      await expect
+        .poll(() => region.evaluate((element) => element.scrollLeft))
+        .toBeGreaterThan(0);
+    }
+  } finally {
+    await page.setViewportSize(size);
+  }
+}
+
+export function checkOpening(desk: IDesk, unitId: string, battle: IBattle) {
+  const { unit, condition } = desk.units.find(
+    (row) => row.unit.unitId === unitId,
+  )!;
+  const pilot = desk.pilots.find((p) => p.pilotId === unit.pilotId)!;
+  const deployed = battle.session.units.find(
+    (row) => row.pilotRef === unit.pilotId,
+  )!;
+  expect(deployed.campaignCondition?.pilotWounds).toBe(pilot.wounds);
+  if (condition)
+    expect(deployed.campaignCondition).toMatchObject({
+      armor: condition.currentArmorPerLocation,
+      structure: condition.currentStructurePerLocation,
+      ammo: condition.ammoRemaining,
+      heat: condition.heatEnd,
+    });
+}
+
+export async function resetRules(page: Page) {
+  await button(page, 'Edit battle rules').click();
+  await button(page, 'Reset all choices').click();
+  await button(page, 'Reset all').click();
+  await expect(
+    page
+      .getByTestId('battle-rules-editor')
+      .getByRole('heading', { name: 'Battle rules', exact: true }),
+  ).toBeFocused();
+  await button(page, 'Review rule changes').click();
+  const { desk } = await command(page, 'SetHouseRules', 'Save battle rules');
+  expect(desk.rules.recorded.values).toMatchObject({
+    rangedPenaltyPerWound: 1,
+    hullDownCover: 'replace',
+  });
+  await expect(summary(page, 'Saved rules for future battles')).toContainText(
+    'Using defaults',
+  );
+  return desk;
+}

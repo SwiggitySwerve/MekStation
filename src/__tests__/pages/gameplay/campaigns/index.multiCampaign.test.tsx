@@ -1,3 +1,4 @@
+/** @spec openspec/specs/campaign-authority/spec.md */
 import {
   act,
   fireEvent,
@@ -83,6 +84,37 @@ describe('CampaignsListPage multi-campaign backend list', () => {
     mockRouterPush.mockReset();
     mockLoadCampaign.mockClear();
     mockCampaignStoreState.campaign = null;
+  });
+
+  it('opens a server-owned solo campaign without replacing a local roster', async () => {
+    globalThis.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => [
+        {
+          id: 'solo-lance',
+          name: 'Storm Lance',
+          factionId: 'mercenary',
+          currentDate: '3025-02-01T00:00:00.000Z',
+          balance: 4500,
+          updatedAt: '2026-12-14T12:00:00.000Z',
+          instanceId: TEST_HOST_INSTANCE_ID,
+          authority: { role: 'source' },
+          solo: { personnel: 6, forces: 2, missions: 3 },
+        },
+      ],
+    });
+    await act(async () => {
+      render(<CampaignsListPage />);
+    });
+    const card = await screen.findByTestId('campaign-card-solo-lance');
+    expect(card).toHaveTextContent('6 Personnel');
+    expect(card).toHaveTextContent('2 Forces');
+    expect(card).toHaveTextContent('3 Missions');
+    fireEvent.click(card);
+    expect(mockRouterPush).toHaveBeenCalledWith(
+      '/gameplay/campaigns/solo-lance/operations',
+    );
+    expect(mockLoadCampaign).not.toHaveBeenCalled();
   });
 
   it('renders multiple campaign summaries from GET /api/campaigns and switches by id', async () => {

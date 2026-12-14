@@ -11,6 +11,10 @@ import {
   type IUnitDamageState,
 } from '@/stores/campaign/useCampaignRosterStore';
 import { GameSide } from '@/types/gameplay';
+import {
+  battleResultForSide,
+  BATTLE_RESULT_LABEL,
+} from '@/types/gameplay/BattleResult';
 
 export function GameLoading(): React.ReactElement {
   return (
@@ -35,22 +39,11 @@ interface CompletedGameProps {
   unitStates?: Record<string, IUnitGameState>;
 }
 
-function getWinnerText(winner: GameSide | 'draw'): string {
-  if (winner === 'draw') return 'Draw';
-  return winner === GameSide.Player ? 'Victory' : 'Defeat';
-}
-
-function getWinnerColor(winner: GameSide | 'draw'): string {
-  if (winner === 'draw') return 'text-amber-400';
-  return winner === GameSide.Player ? 'text-emerald-400' : 'text-red-400';
-}
-
-function getMissionResult(
-  winner: GameSide | 'draw',
-): 'victory' | 'defeat' | 'draw' {
-  if (winner === GameSide.Player) return 'victory';
-  return winner === GameSide.Opponent ? 'defeat' : 'draw';
-}
+const winnerColors = {
+  draw: 'text-amber-400',
+  victory: 'text-emerald-400',
+  defeat: 'text-red-400',
+};
 
 function calculateLocationDamage(
   values: Record<string, number | undefined>,
@@ -103,8 +96,9 @@ export function CompletedGame({
   const router = useRouter();
   const rosterStore = useCampaignRosterStore;
 
-  const winnerText = getWinnerText(winner);
-  const winnerColor = getWinnerColor(winner);
+  const result = battleResultForSide(winner);
+  const winnerText = BATTLE_RESULT_LABEL[result];
+  const winnerColor = winnerColors[result];
 
   const handleReturnToCampaign = useCallback(() => {
     if (!campaignId || !missionId) {
@@ -118,15 +112,10 @@ export function CompletedGame({
 
     rosterStore
       .getState()
-      .completeMission(
-        missionId,
-        getMissionResult(winner),
-        damageStates,
-        gameId,
-      );
+      .completeMission(missionId, result, damageStates, gameId);
 
     void router.push(`/gameplay/campaigns/${campaignId}`);
-  }, [campaignId, missionId, winner, unitStates, rosterStore, gameId, router]);
+  }, [campaignId, missionId, result, unitStates, rosterStore, gameId, router]);
 
   return (
     <div

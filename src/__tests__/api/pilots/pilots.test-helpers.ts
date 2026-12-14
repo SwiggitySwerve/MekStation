@@ -8,7 +8,7 @@
  * - POST /api/pilots/[id]/improve-piloting - Skill improvement
  * - POST /api/pilots/[id]/purchase-ability - Special abilities
  *
- * @spec openspec/changes/add-pilot-system/specs/pilot-system/spec.md
+ * @spec openspec/specs/pilot-system/spec.md
  */
 
 import { NextApiRequest, NextApiResponse } from 'next';
@@ -36,6 +36,11 @@ import {
 
 jest.mock('@/services/persistence/SQLiteService');
 jest.mock('@/services/pilots');
+// No enrolled solo workspace here; soloWorkspaceLegacyIsolation covers one.
+jest.mock('@/pages-modules/api/legacySoloWorkspaceGuard', () => ({
+  ...jest.requireActual('@/pages-modules/api/legacySoloWorkspaceGuard'),
+  pilotHeldBySoloWorkspace: () => false,
+}));
 jest.mock('@/types/pilot', () => {
   const actual =
     jest.requireActual<typeof import('@/types/pilot')>('@/types/pilot');
@@ -48,6 +53,7 @@ jest.mock('@/types/pilot', () => {
 
 const mockSQLiteService = {
   initialize: jest.fn(),
+  getDatabase: jest.fn(),
 };
 
 const mockPilotService = {

@@ -5,11 +5,15 @@
  * PATCH /api/forces/[id] - Update a force
  * DELETE /api/forces/[id] - Delete a force
  *
- * @spec openspec/changes/add-force-management/proposal.md
+ * @spec openspec/specs/force-management/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import {
+  forceHoldsSoloLink,
+  SOLO_WORKSPACE_REFUSAL,
+} from '@/pages-modules/api/legacySoloWorkspaceGuard';
 import {
   initializeApiDatabase as initForceDb,
   rejectMissingQueryString as readForceId,
@@ -23,6 +27,7 @@ import {
   INVALID_FORCE_STATUS_ERROR,
   parseForceStatus,
 } from '@/services/forces/forceStatus';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { IForce, IUpdateForceRequest } from '@/types/force';
 
 const FORCES_ID_TS_FAILED_TO_GET_FORCE_1 = 'Failed to get force';
@@ -105,6 +110,10 @@ function handlePatch(
   res: NextApiResponse<UpdateResponse | ApiErrorResponse>,
 ) {
   try {
+    // Edits to an enrolled workspace's force belong to its solo route.
+    if (forceHoldsSoloLink(getSQLiteService().getDatabase(), id)) {
+      return res.status(403).json({ error: SOLO_WORKSPACE_REFUSAL });
+    }
     const input: unknown = req.body;
     if (typeof input !== 'object' || input === null || Array.isArray(input)) {
       return res.status(400).json({ error: 'Invalid force update.' });
@@ -137,6 +146,10 @@ function handleDelete(
   res: NextApiResponse<DeleteResponse | ApiErrorResponse>,
 ) {
   try {
+    // Deleting the force would drop its protected roster links.
+    if (forceHoldsSoloLink(getSQLiteService().getDatabase(), id)) {
+      return res.status(403).json({ error: SOLO_WORKSPACE_REFUSAL });
+    }
     const result = forceService.deleteForce(id);
 
     if (result.success) {

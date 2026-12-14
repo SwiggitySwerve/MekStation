@@ -3,9 +3,13 @@
  *
  * Layout choice by archetype:
  *   - humanoid / lam: 8 pip groups → Head, CT, LT, RT, LA, RA, LL, RL
- *     arranged clockwise from 12 o'clock (head) around the silhouette.
+ *     arranged clockwise from the head around the silhouette.
  *   - quad:           6 pip groups → Head, CT, Front-Left, Front-Right,
  *                      Rear-Left, Rear-Right.
+ *
+ * The pips ride a hexagonal track inside the unit's own flat-top hex, and the
+ * vertical axis stays clear: the side marker owns 12 o'clock and the
+ * designation owns 6 o'clock, so the head sits at 1 and the centre torso at 7.
  *
  * Each pip group is ONE dot; state controls fill/outline/pattern. This
  * keeps the ring legible at 80% hex diameter (~64px total) where 3 sub-
@@ -15,7 +19,7 @@
  * it is distinguishable from `partial` (yellow) by shape as well as hue,
  * matching the accessibility requirement.
  *
- * @spec openspec/changes/add-mech-silhouette-sprite-set/specs/unit-sprite-system/spec.md
+ * @spec openspec/specs/unit-sprite-system/spec.md
  *        §Armor Pip Damage Overlay
  */
 
@@ -28,51 +32,86 @@ import type {
   QuadPipLocation,
 } from '@/types/gameplay';
 
+import {
+  MECH_HEX_INRADIUS_IN_VIEWBOX,
+  MECH_SPRITE_VIEWBOX_SCALE,
+} from './spriteGeometry';
+
 // =============================================================================
 // Geometry — pip positions (in viewBox units, centered on sprite)
 // =============================================================================
 
-/**
- * Radius of the pip ring in sprite-viewBox units (viewBox = 200).
- * @why 108 sits just outside the 200×200 silhouette, which is already padded
- *      inward to ~180 max extent — gives clean separation from the body.
- */
-const RING_RADIUS = 108;
-
 /** Pip dot radius — two-ish pixels at hex scale, readable at zoom 1.0. */
 const PIP_RADIUS = 7;
 
+/** Outline width of a destroyed pip — the widest stroke any pip paints. */
+const DESTROYED_PIP_STROKE_WIDTH = 2.5;
+
 /**
- * Biped pip positions around the silhouette. Clock-face layout starting at
- * 12 o'clock (head) and marching clockwise. Coordinates are viewBox-centered:
- * (0,0) is the sprite center; the enclosing <g> translates by +100,+100.
+ * Gap between a pip's painted edge and its hex edge (~1.3 map units at zoom
+ * 1.0), so pips of units in adjacent hexes never touch across the shared edge.
+ */
+const PIP_HEX_EDGE_CLEARANCE = 4;
+
+/**
+ * Inradius of the hexagonal pip track (≈96 viewBox units): the unit's hex
+ * inradius less the widest painted pip and the edge clearance. It stays
+ * outside the silhouette, which is padded to ~90 units from the centre.
+ */
+const PIP_TRACK_INRADIUS =
+  MECH_HEX_INRADIUS_IN_VIEWBOX -
+  PIP_RADIUS -
+  DESTROYED_PIP_STROKE_WIDTH / 2 -
+  PIP_HEX_EDGE_CLEARANCE;
+
+/**
+ * Point on the pip track at a clock bearing in degrees (0 = 12 o'clock,
+ * clockwise), in viewBox units centred on the sprite. The track is concentric
+ * with the flat-top hex: edge midpoints lie at 0°, 60°, … and corners at
+ * 30°, 90°, … sit further out, so every pip keeps the same clearance to its
+ * nearest edge.
+ */
+function onPipTrack(clockDeg: number): { x: number; y: number } {
+  const offEdgeNormalDeg = ((((clockDeg + 30) % 60) + 60) % 60) - 30;
+  const distance =
+    PIP_TRACK_INRADIUS / Math.cos((offEdgeNormalDeg * Math.PI) / 180);
+  const rad = (clockDeg * Math.PI) / 180;
+  return { x: distance * Math.sin(rad), y: -distance * Math.cos(rad) };
+}
+
+/**
+ * Biped pip positions, clockwise from the head. Limbs and torsos are mirrored
+ * pairs at 2/10, 3/9 and 4/8 o'clock; the head (1 o'clock) and centre torso
+ * (7 o'clock) step off the vertical axis to clear the side marker and the
+ * designation. The ring's <g> scales these viewBox units to token-local units
+ * by `MECH_SPRITE_VIEWBOX_SCALE`.
  */
 const BIPED_POSITIONS: Readonly<
   Record<BipedPipLocation, { x: number; y: number }>
 > = {
-  head: { x: 0, y: -RING_RADIUS }, // 12
-  rightArm: { x: RING_RADIUS * 0.72, y: -RING_RADIUS * 0.66 }, // 1-2
-  rightTorso: { x: RING_RADIUS * 0.95, y: 0 }, // 3
-  rightLeg: { x: RING_RADIUS * 0.72, y: RING_RADIUS * 0.66 }, // 4-5
-  centerTorso: { x: 0, y: RING_RADIUS }, // 6
-  leftLeg: { x: -RING_RADIUS * 0.72, y: RING_RADIUS * 0.66 }, // 7-8
-  leftTorso: { x: -RING_RADIUS * 0.95, y: 0 }, // 9
-  leftArm: { x: -RING_RADIUS * 0.72, y: -RING_RADIUS * 0.66 }, // 10-11
+  head: onPipTrack(30), // 1
+  rightArm: onPipTrack(60), // 2
+  rightTorso: onPipTrack(90), // 3
+  rightLeg: onPipTrack(120), // 4
+  centerTorso: onPipTrack(210), // 7
+  leftLeg: onPipTrack(240), // 8
+  leftTorso: onPipTrack(270), // 9
+  leftArm: onPipTrack(300), // 10
 };
 
 /**
- * Quad pip positions. Head at 12, CT at 6, four legs at the cardinal-ish
- * corners (front pair near 2/10, rear pair near 4/8).
+ * Quad pip positions: the biped head/CT slots, with the front legs in the
+ * arm slots (2/10) and the rear legs in the leg slots (4/8).
  */
 const QUAD_POSITIONS: Readonly<
   Record<QuadPipLocation, { x: number; y: number }>
 > = {
-  head: { x: 0, y: -RING_RADIUS }, // 12
-  frontRightLeg: { x: RING_RADIUS * 0.85, y: -RING_RADIUS * 0.4 }, // 2
-  rearRightLeg: { x: RING_RADIUS * 0.85, y: RING_RADIUS * 0.4 }, // 4
-  centerTorso: { x: 0, y: RING_RADIUS }, // 6
-  rearLeftLeg: { x: -RING_RADIUS * 0.85, y: RING_RADIUS * 0.4 }, // 8
-  frontLeftLeg: { x: -RING_RADIUS * 0.85, y: -RING_RADIUS * 0.4 }, // 10
+  head: BIPED_POSITIONS.head, // 1
+  frontRightLeg: BIPED_POSITIONS.rightArm, // 2
+  rearRightLeg: BIPED_POSITIONS.rightLeg, // 4
+  centerTorso: BIPED_POSITIONS.centerTorso, // 7
+  rearLeftLeg: BIPED_POSITIONS.leftLeg, // 8
+  frontLeftLeg: BIPED_POSITIONS.leftArm, // 10
 };
 
 // =============================================================================
@@ -155,8 +194,15 @@ export const ArmorPipRing = React.memo(function ArmorPipRing({
   const locations = resolveLocations(state);
   const stripeId = stripePatternId(patternKey);
 
+  // Pip geometry is authored in sprite-viewBox units; map it to token-local
+  // units with the same factor the silhouette uses so the ring hugs its unit.
   return (
-    <g data-testid="armor-pip-ring" aria-hidden="true" pointerEvents="none">
+    <g
+      data-testid="armor-pip-ring"
+      aria-hidden="true"
+      pointerEvents="none"
+      transform={`scale(${MECH_SPRITE_VIEWBOX_SCALE})`}
+    >
       {/* <defs> scope is local to this <g> — pattern fill resolves via url(#id). */}
       {!simplified && (
         <defs>
@@ -183,6 +229,7 @@ export const ArmorPipRing = React.memo(function ArmorPipRing({
       {locations.map(({ name, pos, pipState }) => (
         <PipDot
           key={name}
+          location={name}
           cx={pos.x}
           cy={pos.y}
           state={pipState}
@@ -234,6 +281,7 @@ function resolveLocations(state: ArmorPipState | undefined): ResolvedPip[] {
 }
 
 interface PipDotProps {
+  readonly location: string;
   readonly cx: number;
   readonly cy: number;
   readonly state: PipLocationState;
@@ -246,6 +294,7 @@ interface PipDotProps {
  * stroke — no fill — so the location reads as "gone" even at small sizes.
  */
 function PipDot({
+  location,
   cx,
   cy,
   state,
@@ -262,7 +311,8 @@ function PipDot({
         r={PIP_RADIUS}
         fill="none"
         stroke="#dc2626"
-        strokeWidth={2.5}
+        strokeWidth={DESTROYED_PIP_STROKE_WIDTH}
+        data-pip-location={location}
         data-pip-state="destroyed"
       />
     );
@@ -283,6 +333,7 @@ function PipDot({
       fill={fill}
       stroke="#1e293b"
       strokeWidth={1}
+      data-pip-location={location}
       data-pip-state={state}
     />
   );

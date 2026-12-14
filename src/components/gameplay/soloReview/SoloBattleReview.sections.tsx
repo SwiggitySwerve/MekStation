@@ -1,0 +1,169 @@
+/**
+ * Report and receipt panels for the solo battle review. They show the
+ * server-derived report and the applied receipt exactly as given.
+ *
+ * @spec openspec/specs/campaign-combat-loop/spec.md
+ */
+import { useId, type ReactElement } from 'react';
+
+import type { SoloSettlementReceipt } from '@/types/campaign/SoloSettlement';
+import type { IGameState } from '@/types/gameplay';
+import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
+
+import { formatCostFull } from '@/utils/formatting/gameValueFormatters';
+
+import { cellClass, panelClass } from '../soloUnitDisplay';
+import { sideLabel, unitStatusLabel, OUTCOME_LABEL } from './soloReviewModel';
+
+export { panelClass } from '../soloUnitDisplay';
+
+export function ReviewTableViewport({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactElement;
+}): ReactElement {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      tabIndex={0}
+      className="focus-visible:ring-text-theme-primary mt-3 overflow-x-auto rounded-sm focus-visible:ring-2 focus-visible:outline-none"
+    >
+      {children}
+    </div>
+  );
+}
+
+export function UnitReportTable({
+  report,
+  finalState,
+}: {
+  readonly report: IPostBattleReport;
+  readonly finalState: IGameState;
+}): ReactElement {
+  const headingId = useId();
+  const numeric = `${cellClass} text-right`;
+  return (
+    <section
+      aria-labelledby={headingId}
+      className={panelClass}
+      data-testid="solo-review-units"
+    >
+      <h2 id={headingId} className="text-text-theme-primary font-semibold">
+        Unit results
+      </h2>
+      <ReviewTableViewport label="Unit results table">
+        <table className="w-full text-sm">
+          <thead className="text-text-theme-secondary text-xs">
+            <tr>
+              <th scope="col" className={`${cellClass} text-left`}>
+                Unit
+              </th>
+              <th scope="col" className={`${cellClass} text-left`}>
+                Side
+              </th>
+              <th scope="col" className={numeric}>
+                Damage Dealt
+              </th>
+              <th scope="col" className={numeric}>
+                Damage Taken
+              </th>
+              <th scope="col" className={numeric}>
+                Kills
+              </th>
+              <th scope="col" className={numeric}>
+                Heat Problems
+              </th>
+              <th scope="col" className={numeric}>
+                Physical Attacks
+              </th>
+              <th scope="col" className={numeric}>
+                Pilot Wounds
+              </th>
+              <th scope="col" className={`${cellClass} text-left`}>
+                Final Status
+              </th>
+            </tr>
+          </thead>
+          <tbody className="text-text-theme-primary">
+            {report.units.map((unit) => {
+              const state = finalState.units[unit.unitId];
+              return (
+                <tr
+                  key={unit.unitId}
+                  className="border-border-theme-subtle border-t"
+                  data-testid={`solo-review-unit-${unit.unitId}`}
+                >
+                  <th scope="row" className={`${cellClass} text-left`}>
+                    {unit.designation}
+                  </th>
+                  <td className={cellClass}>{sideLabel(unit.side)}</td>
+                  <td className={numeric}>{unit.damageDealt}</td>
+                  <td className={numeric}>{unit.damageReceived}</td>
+                  <td className={numeric}>{unit.kills}</td>
+                  <td className={numeric}>{unit.heatProblems}</td>
+                  <td className={numeric}>{unit.physicalAttacks}</td>
+                  <td className={numeric}>
+                    {state ? state.pilotWounds : 'Not recorded'}
+                  </td>
+                  <td className={cellClass}>{unitStatusLabel(state)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </ReviewTableViewport>
+    </section>
+  );
+}
+
+function appliedAtLabel(appliedAt: string): string {
+  const iso = new Date(appliedAt).toISOString();
+  return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+}
+
+export function SettlementReceiptPanel({
+  receipt,
+}: {
+  readonly receipt: SoloSettlementReceipt;
+}): ReactElement {
+  const headingId = useId();
+  const entries: readonly (readonly [string, string])[] = [
+    ['Result', OUTCOME_LABEL[receipt.result]],
+    ['Payment', formatCostFull(receipt.payment)],
+    ['Salvage Value', formatCostFull(receipt.salvageValue)],
+    ['Repair Tickets', String(receipt.repairTickets)],
+    ['Pilots Updated', String(receipt.pilotIds.length)],
+    ['Units Updated', String(receipt.unitIds.length)],
+  ];
+  return (
+    <section
+      aria-labelledby={headingId}
+      className={panelClass}
+      data-testid="solo-review-receipt"
+    >
+      <h2 id={headingId} className="text-text-theme-primary font-semibold">
+        Battle result applied
+      </h2>
+      <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-3">
+        {entries.map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-text-theme-secondary text-xs">{label}</dt>
+            <dd className="text-text-theme-primary text-sm font-medium">
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-text-theme-muted mt-3 text-xs wrap-anywhere">
+        Applied{' '}
+        <time dateTime={receipt.appliedAt}>
+          {appliedAtLabel(receipt.appliedAt)}
+        </time>
+        {` · Receipt for ${receipt.matchId}`}
+      </p>
+    </section>
+  );
+}

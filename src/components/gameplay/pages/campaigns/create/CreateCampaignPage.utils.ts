@@ -1,14 +1,10 @@
-import type {
-  PilotAssignments,
-  SelectedPilot,
-  SelectedUnit,
-} from './CreateCampaignPage.types';
+import type { PilotAssignments } from './CreateCampaignPage.types';
 
-interface ResolvePilotAssignmentsInput {
-  pilotAssignments: PilotAssignments;
-  selectedPilots: SelectedPilot[];
-  selectedUnits: SelectedUnit[];
-}
+// Domain owner: the server enrollment resolves assignments the same way.
+export {
+  getAssignedUnitIdForPilot,
+  resolvePilotAssignmentsForSubmit,
+} from '@/lib/campaign/wizard/wizardEnrollment';
 
 export function createEntityId(prefix: 'unit' | 'pilot'): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -53,31 +49,4 @@ export function assignPilotToUnit(
   }
 
   return next;
-}
-
-export function getAssignedUnitIdForPilot(
-  assignments: PilotAssignments,
-  pilotId: string,
-): string | undefined {
-  return Object.entries(assignments).find(([, assignedPilotId]) => {
-    return assignedPilotId === pilotId;
-  })?.[0];
-}
-
-export function resolvePilotAssignmentsForSubmit({
-  pilotAssignments,
-  selectedPilots,
-  selectedUnits,
-}: ResolvePilotAssignmentsInput): PilotAssignments {
-  if (
-    Object.keys(pilotAssignments).length === 0 &&
-    selectedUnits.length === 1 &&
-    selectedPilots.length === 1
-  ) {
-    return {
-      [selectedUnits[0].id]: selectedPilots[0].id,
-    };
-  }
-
-  return pilotAssignments;
 }

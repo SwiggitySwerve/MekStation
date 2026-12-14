@@ -1,3 +1,4 @@
+/** @spec openspec/specs/unit-services/spec.md */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 /**
@@ -20,6 +21,7 @@ interface ApiResponse {
 // Mock the server Node canonical unit service
 jest.mock('@/services/units/NodeCanonicalUnitService', () => {
   const _mock_nodeCanonicalUnitService = {
+    getIndex: jest.fn(),
     getIndexWithBV: jest.fn(),
   };
   return {
@@ -27,6 +29,7 @@ jest.mock('@/services/units/NodeCanonicalUnitService', () => {
   };
 });
 
+const mockGetIndex = getNodeCanonicalUnitService().getIndex as jest.Mock;
 const mockGetIndexWithBV = getNodeCanonicalUnitService()
   .getIndexWithBV as jest.Mock;
 
@@ -246,6 +249,163 @@ describe('/api/catalog', () => {
       const data = JSON.parse(res._getData() as string) as ApiResponse;
       expect(data.count).toBe(0);
       expect(data.data).toHaveLength(0);
+    });
+  });
+
+  describe('GET countOnly mode', () => {
+    it('returns exact count without BV enrichment or data array for countOnly=true', async () => {
+      const mockIndex = [
+        { id: '1', name: 'Atlas AS7-D', chassis: 'Atlas', variant: 'AS7-D' },
+        {
+          id: '2',
+          name: 'Locust LCT-1V',
+          chassis: 'Locust',
+          variant: 'LCT-1V',
+        },
+      ];
+      mockGetIndex.mockResolvedValue(mockIndex);
+
+      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+        method: 'GET',
+        query: { countOnly: 'true' },
+      });
+
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(200);
+      expect(mockGetIndex).toHaveBeenCalledWith({ family: 'battlemechs' });
+      expect(mockGetIndexWithBV).not.toHaveBeenCalled();
+      const data = JSON.parse(res._getData() as string) as ApiResponse;
+      expect(data).toEqual({ success: true, count: 2 });
+      expect(Object.prototype.hasOwnProperty.call(data, 'data')).toBe(false);
+    });
+
+    it('supports countOnly=1 and family parameter without BV enrichment', async () => {
+      const mockIndex = [
+        {
+          id: 'ac-2-carrier',
+          family: 'vehicles',
+          name: 'AC/2 Carrier ',
+          chassis: 'AC/2 Carrier',
+          variant: '',
+        },
+      ];
+      mockGetIndex.mockResolvedValue(mockIndex);
+
+      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+        method: 'GET',
+        query: { countOnly: '1', family: 'vehicles' },
+      });
+
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(200);
+      expect(mockGetIndex).toHaveBeenCalledWith({ family: 'vehicles' });
+      expect(mockGetIndexWithBV).not.toHaveBeenCalled();
+      expect(JSON.parse(res._getData() as string)).toEqual({
+        success: true,
+        count: 1,
+      });
+    });
+
+    it('applies the same case-insensitive search filtering in countOnly mode', async () => {
+      const mockIndex = [
+        { id: '1', name: 'Atlas AS7-D', chassis: 'Atlas', variant: 'AS7-D' },
+        { id: '2', name: 'Atlas AS7-K', chassis: 'Atlas', variant: 'AS7-K' },
+        {
+          id: '3',
+          name: 'Marauder MAD-3R',
+          chassis: 'Marauder',
+          variant: 'MAD-3R',
+        },
+      ];
+      mockGetIndex.mockResolvedValue(mockIndex);
+
+      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+        method: 'GET',
+        query: { countOnly: 'true', search: 'MAD' },
+      });
+
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(200);
+      expect(mockGetIndex).toHaveBeenCalledWith({ family: 'battlemechs' });
+      expect(mockGetIndexWithBV).not.toHaveBeenCalled();
+      expect(JSON.parse(res._getData() as string)).toEqual({
+        success: true,
+        count: 1,
+      });
+    });
+
+    it.each(['false', '0'] as const)(
+      'keeps full catalog response when countOnly=%s',
+      async (countOnly) => {
+        const mockIndex = [
+          {
+            id: '1',
+            name: 'Atlas AS7-D',
+            chassis: 'Atlas',
+            variant: 'AS7-D',
+            bv: 1897,
+          },
+        ];
+        mockGetIndexWithBV.mockResolvedValue(mockIndex);
+
+        const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+          method: 'GET',
+          query: { countOnly },
+        });
+
+        await handler(req, res);
+
+        expect(res._getStatusCode()).toBe(200);
+        expect(mockGetIndexWithBV).toHaveBeenCalledWith({
+          family: 'battlemechs',
+        });
+        expect(mockGetIndex).not.toHaveBeenCalled();
+        expect(JSON.parse(res._getData() as string)).toEqual({
+          success: true,
+          data: mockIndex,
+          count: 1,
+        });
+      },
+    );
+
+    it.each(['yes', '', ['true', 'false']] as const)(
+      'rejects invalid countOnly=%j with 400',
+      async (countOnly) => {
+        const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+          method: 'GET',
+          query: { countOnly: countOnly as string | string[] },
+        });
+
+        await handler(req, res);
+
+        expect(res._getStatusCode()).toBe(400);
+        expect(mockGetIndex).not.toHaveBeenCalled();
+        expect(mockGetIndexWithBV).not.toHaveBeenCalled();
+        expect(JSON.parse(res._getData() as string)).toEqual({
+          success: false,
+          error: 'Invalid countOnly parameter',
+        });
+      },
+    );
+
+    it('returns 500 on service error in countOnly mode', async () => {
+      mockGetIndex.mockRejectedValue(new Error('Index unavailable'));
+
+      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+        method: 'GET',
+        query: { countOnly: 'true' },
+      });
+
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(500);
+      expect(JSON.parse(res._getData() as string)).toEqual({
+        success: false,
+        error: 'Index unavailable',
+      });
     });
   });
 

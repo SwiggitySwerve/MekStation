@@ -19,11 +19,11 @@
  * damage-feedback overlays (CritHit, PilotWound, DamageFloater) compose in
  * the same order.
  *
- * @spec openspec/changes/add-mech-silhouette-sprite-set/specs/unit-sprite-system/spec.md
+ * @spec openspec/specs/unit-sprite-system/spec.md
  *        §Side Tint and Selection Ring
  *        §Armor Pip Damage Overlay
  *        §Sprite Scaling
- * @spec openspec/changes/add-mech-silhouette-sprite-set/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  *        §Mech silhouette replaces flat disc marker
  */
 
@@ -193,7 +193,9 @@ export const MechToken = React.memo(function MechToken({
 
       {/* Designation label — sits just below the sprite. Font size floors
           at 10px per spec scenario "text labels scale with zoom but never
-          below 10px"; we compute once at the current zoom and clamp. */}
+          below 10px"; we compute once at the current zoom and clamp. The
+          dark halo (painted under the fill) keeps the light text legible on
+          pale terrain. */}
       <text
         y={MECH_TOKEN_RADIUS + 14}
         textAnchor="middle"
@@ -201,7 +203,8 @@ export const MechToken = React.memo(function MechToken({
         fontWeight="bold"
         fill="#f8fafc"
         stroke="#0f172a"
-        strokeWidth={0.6}
+        strokeWidth={3}
+        strokeLinejoin="round"
         paintOrder="stroke fill"
         pointerEvents="none"
       >

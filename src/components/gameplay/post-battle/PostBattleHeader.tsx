@@ -9,7 +9,7 @@
  * Pure presentational — caller resolves contract name + outcome label
  * before passing them in.
  *
- * @spec openspec/changes/add-post-battle-review-ui § 2 (Outcome Summary Header)
+ * @spec openspec/specs/campaign-combat-loop/spec.md
  * @module components/gameplay/post-battle/PostBattleHeader
  */
 
@@ -20,6 +20,8 @@ import {
   CombatEndReason,
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+
+import { battleResultBanner } from './battleResultBanner';
 
 export interface PostBattleHeaderProps {
   /** Hand-off shape from the engine. */
@@ -57,27 +59,11 @@ export function PostBattleHeader({
   playerSide = GameSide.Player,
   contractName = null,
 }: PostBattleHeaderProps): React.ReactElement {
-  // Outcome from the player's perspective. The composed Phase 1 report
-  // carries the canonical `winner` field so we don't recompute it.
-  const winner = outcome.report.winner;
-  const outcomeKey: 'victory' | 'defeat' | 'draw' =
-    winner === 'draw' ? 'draw' : winner === playerSide ? 'victory' : 'defeat';
-
-  const outcomeLabel =
-    outcomeKey === 'victory'
-      ? 'VICTORY'
-      : outcomeKey === 'defeat'
-        ? 'DEFEAT'
-        : 'DRAW';
-
-  // Tailwind colors are explicit per outcome so screenreaders get the
-  // semantic word AND sighted users get the visual cue.
-  const outcomeColorClass =
-    outcomeKey === 'victory'
-      ? 'text-emerald-400'
-      : outcomeKey === 'defeat'
-        ? 'text-red-500'
-        : 'text-text-theme-secondary';
+  const {
+    result: outcomeKey,
+    label: outcomeLabel,
+    color: outcomeColorClass,
+  } = battleResultBanner(outcome.report.winner, playerSide);
 
   return (
     <div

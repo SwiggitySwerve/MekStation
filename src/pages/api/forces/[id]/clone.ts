@@ -3,11 +3,15 @@
  *
  * POST /api/forces/[id]/clone - Clone a force
  *
- * @spec openspec/changes/add-force-management/proposal.md
+ * @spec openspec/specs/force-management/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import {
+  forceHoldsSoloLink,
+  SOLO_WORKSPACE_REFUSAL,
+} from '@/pages-modules/api/legacySoloWorkspaceGuard';
 import {
   initializeApiDatabase as initCloneForceDb,
   rejectMissingQueryString as readCloneForceId,
@@ -18,6 +22,7 @@ import {
 } from '@/pages-modules/api/routeHelpers';
 import { IForceOperationResult } from '@/services/forces/ForceRepository';
 import { getForceService } from '@/services/forces/ForceService';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { IForce } from '@/types/force';
 
 const FORCES_ID_CLONE_TS_FAILED_TO_CLONE_FORCE_1 = 'Failed to clone force';
@@ -60,6 +65,10 @@ export default async function handler(
   const forceService = getForceService();
 
   try {
+    // A clone would copy an enrolled workspace's roster links.
+    if (forceHoldsSoloLink(getSQLiteService().getDatabase(), id)) {
+      return res.status(403).json({ error: SOLO_WORKSPACE_REFUSAL });
+    }
     const result = forceService.cloneForce(id, body.newName);
 
     if (result.success && result.id) {

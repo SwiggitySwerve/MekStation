@@ -11,7 +11,7 @@
  * this component is purely presentational so the same MVP record
  * can be reused in campaign / replay surfaces later.
  *
- * @spec openspec/changes/add-victory-and-post-battle-summary/tasks.md § 8
+ * @spec openspec/specs/combat-analytics/spec.md
  */
 
 import React from 'react';
@@ -27,6 +27,9 @@ export interface MvpDisplayProps {
   readonly report: IPostBattleReport;
   /** Pilot name lookup keyed by unit id. Falls back to "Unknown Pilot". */
   readonly pilotNames?: Record<string, string>;
+  /** Some battle reports already use the pilot's name as the designation. */
+  readonly designationOnly?: boolean;
+  readonly heading?: 'h2' | 'h3';
   /** Optional className for layout overrides. */
   readonly className?: string;
 }
@@ -42,6 +45,8 @@ export interface MvpDisplayProps {
 export function MvpDisplay({
   report,
   pilotNames = {},
+  heading: Heading = 'h3',
+  designationOnly = false,
   className = '',
 }: MvpDisplayProps): React.ReactElement {
   const mvp = report.mvpUnitId
@@ -54,9 +59,9 @@ export function MvpDisplay({
         className={`bg-surface-base border-border-theme-subtle rounded-lg border p-6 text-center ${className}`}
         data-testid="mvp-display-empty"
       >
-        <h3 className="text-text-theme-secondary mb-2 text-sm font-medium tracking-wider uppercase">
+        <Heading className="text-text-theme-secondary mb-2 text-sm font-medium tracking-wider uppercase">
           Match MVP
-        </h3>
+        </Heading>
         <p className="text-text-theme-muted text-sm">
           No MVP — no damage dealt by the winning side.
         </p>
@@ -71,18 +76,24 @@ export function MvpDisplay({
       className={`bg-surface-base border-accent rounded-lg border-2 p-6 shadow-lg ${className}`}
       data-testid="mvp-display"
     >
-      <h3 className="text-accent mb-4 text-sm font-bold tracking-wider uppercase">
+      <Heading className="text-accent mb-4 text-sm font-bold tracking-wider uppercase">
         Match MVP
-      </h3>
+      </Heading>
       <div className="mb-4">
+        {!designationOnly && (
+          <div
+            className="text-text-theme-primary text-2xl font-bold"
+            data-testid="mvp-pilot-name"
+          >
+            {pilot}
+          </div>
+        )}
         <div
-          className="text-text-theme-primary text-2xl font-bold"
-          data-testid="mvp-pilot-name"
-        >
-          {pilot}
-        </div>
-        <div
-          className="text-text-theme-secondary text-base"
+          className={
+            designationOnly
+              ? 'text-text-theme-primary text-2xl font-bold'
+              : 'text-text-theme-secondary text-base'
+          }
           data-testid="mvp-unit-name"
         >
           {mvp.designation}

@@ -23,6 +23,12 @@ interface BuildPhysicalAttackOptionsParams {
   readonly combatGrid: IHexGrid | null;
   readonly unitWeapons?: Readonly<Record<string, readonly IWeaponStatus[]>>;
   readonly events?: readonly IGameEvent[];
+  /**
+   * Engine tonnage per unit (`buildInteractiveSessionUnitMaps`). When given,
+   * the attacker uses its entry and a target without one gets no tonnage,
+   * as in the engine's physical command. Omitted: the 65-ton stand-in.
+   */
+  readonly tonnageByUnitId?: ReadonlyMap<string, number>;
 }
 
 export function buildPhysicalAttackOptionsByTargetId({
@@ -33,6 +39,7 @@ export function buildPhysicalAttackOptionsByTargetId({
   combatGrid,
   unitWeapons,
   events,
+  tonnageByUnitId,
 }: BuildPhysicalAttackOptionsParams): Readonly<
   Record<string, readonly IPhysicalAttackOption[]>
 > {
@@ -66,10 +73,10 @@ export function buildPhysicalAttackOptionsByTargetId({
           attackerState,
           targetState,
           {
-            attackerTonnage: 65,
+            attackerTonnage: tonnageByUnitId?.get(selectedUnitId) ?? 65,
             attackerPilotingSkill:
               attackerState.piloting ?? attackerBinding?.piloting ?? 5,
-            targetTonnage: 65,
+            targetTonnage: tonnageByUnitId ? tonnageByUnitId.get(targetId) : 65,
             attackerUnitType: attackerBinding?.unitType,
             attackerMovementMode: attackerBinding?.movementMode,
             optionalRules,
