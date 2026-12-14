@@ -7,6 +7,7 @@ import type { IWeapon } from '@/simulation/ai/types';
 import type { CustomCombatSnapshot } from '@/types/contracts/CustomCombatSnapshot';
 import type { IAmmoConstructionData } from '@/types/gameplay/AmmoTypes';
 import type {
+  IGameConfig,
   IGameUnit,
   IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
@@ -49,6 +50,8 @@ export interface IGameEngineConfig {
   readonly grid?: IHexGrid;
   /** Optional rule flags enabled for this match. */
   readonly optionalRules?: readonly string[];
+  /** When present, stamp the match conditions into GameCreated for replay. */
+  readonly environmentalConditions?: IGameConfig['environmentalConditions'];
 }
 
 // =============================================================================

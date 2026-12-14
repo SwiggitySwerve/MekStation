@@ -55,12 +55,14 @@ export interface IForceService {
     assignmentId: string,
     unitId: string,
     rosterUnitId?: string,
+    campaignId?: string,
   ): IForceOperationResult;
   assignPilotAndUnit(
     assignmentId: string,
     pilotId: string,
     unitId: string,
     rosterUnitId?: string,
+    campaignId?: string,
   ): IForceOperationResult;
   clearAssignment(assignmentId: string): IForceOperationResult;
   swapAssignments(
@@ -207,10 +209,12 @@ export class ForceService implements IForceService {
     assignmentId: string,
     unitId: string,
     rosterUnitId?: string,
+    campaignId?: string,
   ): IForceOperationResult => {
     return this.repository.updateAssignment(assignmentId, {
       unitId,
       rosterUnitId,
+      campaignId,
     });
   };
 
@@ -219,6 +223,7 @@ export class ForceService implements IForceService {
     pilotId: string,
     unitId: string,
     rosterUnitId?: string,
+    campaignId?: string,
   ): IForceOperationResult => {
     const pilotRepo = getPilotRepository();
     const pilot = pilotRepo.getById(pilotId);
@@ -254,6 +259,7 @@ export class ForceService implements IForceService {
       pilotId,
       unitId,
       rosterUnitId,
+      campaignId,
     });
   };
 
@@ -365,6 +371,7 @@ export class ForceService implements IForceService {
             // The clone keeps the same unit in the slot, so its roster link
             // (T1) still names the same campaign roster unit.
             rosterUnitId: sourceAssignment.rosterUnitId,
+            campaignId: sourceAssignment.campaignId,
             position: sourceAssignment.position,
             notes: sourceAssignment.notes,
           });

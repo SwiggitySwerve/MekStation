@@ -46,6 +46,7 @@ import type {
   IActiveBranchHead,
   IExpectedBranchHead,
 } from '@/lib/events/journal/EventHistoryExpectedHead';
+import type { AssignedDesignUnit } from '@/types/campaign/AssignedDesign';
 
 import { playerSlotPlaceholderId } from '@/lib/campaign/authority/campaignCreationCheckpoint';
 import {
@@ -83,8 +84,10 @@ import {
   readCampaignSessionForcesHeldBy,
 } from '@/services/campaignPersistence/CampaignSessionForceClaimStore';
 import { listActiveCampaignSessionParticipants } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedDesign';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getUnitRepository } from '@/services/units/UnitRepository';
+import { getVersionRepository } from '@/services/units/VersionRepository';
 
 export type CampaignLaunchAuthorityResponse =
   /** Head is current; no co-op session, so no owned forces to resolve. */
@@ -224,6 +227,10 @@ function ownedForcePorts(currentRevision: number) {
     readCampaign,
     resolveCustomUnit: (unitRef: string) =>
       getUnitRepository().getById(unitRef),
+    resolveCustomUnitVersion: (unitRef: string, version: number) =>
+      getVersionRepository().getVersion(unitRef, version),
+    readAssignedDesign: (campaignId: string, unit: AssignedDesignUnit) =>
+      readAssignedDesign(campaignId, unit),
     currentRevision,
   };
 }

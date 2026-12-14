@@ -1,10 +1,12 @@
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
 
 export interface SavedDesignOption {
   readonly id: string;
   readonly name: string;
   readonly tonnage: number;
-  readonly currentVersion: number;
+  /** Absent when the row cannot prove which saved revision it lists. */
+  readonly currentVersion?: number;
 }
 export type SavedDesignRejection = {
   readonly reason:
@@ -32,13 +34,14 @@ function mapRow(
   ) {
     return { reason: 'invalid-tonnage' };
   }
-  const currentVersion =
-    typeof row.currentVersion === 'number' &&
-    Number.isInteger(row.currentVersion) &&
-    row.currentVersion > 0
-      ? row.currentVersion
-      : 1;
-  return { id: row.id, name: row.name, tonnage, currentVersion };
+  return {
+    id: row.id,
+    name: row.name,
+    tonnage,
+    ...(isSavedDesignVersion(row.currentVersion)
+      ? { currentVersion: row.currentVersion }
+      : {}),
+  };
 }
 export function validateSavedBattleMechIndex(rows: unknown): {
   readonly options: readonly SavedDesignOption[];

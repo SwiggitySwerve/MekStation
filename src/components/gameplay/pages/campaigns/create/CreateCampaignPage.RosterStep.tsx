@@ -44,6 +44,7 @@ export function RosterStep({
   onRemovePilot,
   onAssignPilot,
   loadSavedDesignIndex = listSavedDesignIndex,
+  enrollmentRefusal = null,
 }: RosterStepProps): React.ReactElement {
   return (
     <Card className="mx-auto max-w-2xl">
@@ -109,6 +110,12 @@ export function RosterStep({
           }
         />
 
+        {enrollmentRefusal ? (
+          <p className="mb-4 text-sm text-red-400" role="alert">
+            {enrollmentRefusal}
+          </p>
+        ) : null}
+
         {selectedUnits.length > 0 && (
           <div className="space-y-2">
             {selectedUnits.map((unit) => (
@@ -118,6 +125,7 @@ export function RosterStep({
                 data-testid={`roster-unit-${unit.id}`}
                 data-unit-ref={unit.unitRef ?? ''}
                 data-unit-source={unit.unitSource ?? ''}
+                data-source-version={unit.sourceVersion ?? ''}
               >
                 <div className="flex items-center gap-3">
                   <Badge variant="emerald" size="sm">

@@ -20,6 +20,7 @@ import { JOURNAL_BRANCH_PIN_MIGRATION } from './SQLiteService.branchPin.migratio
 import { CAMPAIGN_GRANTS_MIGRATION } from './SQLiteService.campaignGrants.migration';
 import { CAMPAIGN_HOST_INSTANCE_MIGRATION } from './SQLiteService.campaignHostInstance.migration';
 import { CAMPAIGN_COMBAT_OUTCOME_INBOX_MIGRATION } from './SQLiteService.campaignOutcomeInbox.migration';
+import { CAMPAIGN_UNIT_CONSTRUCTION_MIGRATION } from './SQLiteService.campaignUnitConstruction.migration';
 import { EVENT_HISTORY_CORRECTION_LEASES_MIGRATION } from './SQLiteService.correctionLeases.migration';
 import { DELIVERY_EPOCHS_MIGRATION } from './SQLiteService.deliveryEpochs.migration';
 import { EVENT_JOURNAL_MIGRATION } from './SQLiteService.eventJournal.migration';
@@ -444,4 +445,5 @@ export const MIGRATIONS: readonly IMigration[] = [
       );
     },
   },
+  CAMPAIGN_UNIT_CONSTRUCTION_MIGRATION,
 ];

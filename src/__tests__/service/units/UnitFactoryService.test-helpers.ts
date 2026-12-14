@@ -26,6 +26,7 @@ import { ISerializedUnit } from '@/types/unit/UnitSerialization';
 // Mock the equipment registry
 jest.mock('@/services/equipment/EquipmentRegistry', () => ({
   getEquipmentRegistry: jest.fn().mockReturnValue({
+    isReady: jest.fn().mockReturnValue(false),
     lookup: jest.fn().mockReturnValue({
       found: true,
       equipment: { name: 'Test Equipment' },
@@ -91,7 +92,7 @@ describe('UnitFactoryService', () => {
         'Life Support',
         'Sensors',
         'Cockpit',
-        'null',
+        null,
         'Sensors',
         'Life Support',
       ],
@@ -107,7 +108,7 @@ describe('UnitFactoryService', () => {
         'Engine',
         'Engine',
         'Medium Laser',
-        'null',
+        null,
       ],
       LEFT_TORSO: [
         null,

@@ -17,6 +17,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { AssignedDesignUnit } from '@/types/campaign/AssignedDesign';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type {
   SerializedCampaign,
@@ -56,11 +57,13 @@ import {
   bindCampaignSessionParticipant,
   listActiveCampaignSessionParticipants,
 } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedDesign';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { getUnitRepository } from '@/services/units/UnitRepository';
+import { getVersionRepository } from '@/services/units/VersionRepository';
 
 const SESSION_ID = 'match-1';
 const MISSION_ID = 'mission-1';
@@ -143,6 +146,10 @@ function ports() {
     readCampaign,
     resolveCustomUnit: (unitRef: string) =>
       getUnitRepository().getById(unitRef),
+    resolveCustomUnitVersion: (unitRef: string, version: number) =>
+      getVersionRepository().getVersion(unitRef, version),
+    readAssignedDesign: (campaignId: string, unit: AssignedDesignUnit) =>
+      readAssignedDesign(campaignId, unit),
   };
 }
 
@@ -200,8 +207,12 @@ async function buildWorld(): Promise<IWorld> {
   };
 }
 
-function materialize(world: IWorld, overrides: Record<string, unknown> = {}) {
-  return materializeOwnedPlayerForces(ports(), {
+function materialize(
+  world: IWorld,
+  overrides: Record<string, unknown> = {},
+  readers = ports(),
+) {
+  return materializeOwnedPlayerForces(readers, {
     campaignId: world.campaign.id,
     sessionId: SESSION_ID,
     missionId: MISSION_ID,
@@ -399,26 +410,181 @@ describe('authoritative owned-force materialization', () => {
   it('refuses a custom design the vault cannot resolve rather than substituting', async () => {
     const world = await buildWorld();
     const roster = rosterFor(world.campaign);
-    const resaved = saveCampaign(
-      buildSerializedCampaign(world.campaign, 'device-1', 1, {
-        ...roster,
-        units: roster.units.map((unit, index) =>
-          index === 0
-            ? {
-                ...unit,
-                unitSource: 'custom' as const,
-                unitRef: 'custom-never-saved',
-              }
-            : unit,
-        ),
-      }),
-      1,
-    );
-    expect(resaved.kind).toBe('ok');
+    const historical = buildSerializedCampaign(world.campaign, 'device-1', 1, {
+      ...roster,
+      units: roster.units.map((unit, index) =>
+        index === 0
+          ? {
+              ...unit,
+              unitSource: 'custom' as const,
+              unitRef: 'custom-never-saved',
+            }
+          : unit,
+      ),
+    });
+    // A historical roster can lack a pin. Current saves refuse it.
+    getSQLiteService()
+      .getDatabase()
+      .prepare('UPDATE campaigns SET payload = ? WHERE id = ?')
+      .run(JSON.stringify(historical), world.campaign.id);
 
     const result = materialize(world);
 
     expect(result).toMatchObject({
+      kind: 'refused',
+      code: 'UNRESOLVED_SLOT_UNIT',
+    });
+  });
+
+  it('fields the assigned construction after library deletion and refuses a corrupt copy', async () => {
+    const created = getUnitRepository().create({
+      chassis: 'Atlas',
+      variant: 'AS7-CUSTOM',
+      data: {
+        chassis: 'Atlas',
+        model: 'AS7-CUSTOM',
+        unitType: 'BattleMech',
+        configuration: 'Biped',
+        techBase: 'Inner Sphere',
+        rulesLevel: 'Standard',
+        era: 'Clan Invasion',
+        year: 3051,
+        tonnage: 95,
+        engine: { type: 'XL', rating: 285 },
+        gyro: { type: 'Compact' },
+        structure: { type: 'Endo Steel' },
+        armor: { type: 'Ferro-Fibrous', allocation: { Head: 9 } },
+        equipment: [],
+        criticalSlots: { Head: ['Cockpit'] },
+      },
+    });
+    if (!created.success) throw new Error('fixture create failed');
+    const world = await buildWorld();
+    const roster = rosterFor(world.campaign);
+    const resaved = saveCampaign(
+      buildSerializedCampaign(world.campaign, 'device-1', 1, {
+        ...roster,
+        units: roster.units.map((unit) => ({
+          ...unit,
+          unitSource: 'custom' as const,
+          unitRef: created.data.id,
+          sourceVersion: 1,
+        })),
+      }),
+      1,
+    );
+    expect(resaved.kind).toBe('ok');
+    expect(getUnitRepository().delete(created.data.id).success).toBe(true);
+
+    const result = materialize(world);
+
+    if (result.kind !== 'materialized') throw new Error(JSON.stringify(result));
+    expect(
+      result.slots.flatMap((slot) =>
+        slot.units.map(({ reference }) => [
+          reference.unitRef,
+          reference.sourceRecordVersion,
+          reference.customization?.engine.rating,
+        ]),
+      ),
+    ).toEqual([
+      [created.data.id, 1, 285],
+      [created.data.id, 1, 285],
+    ]);
+
+    const db = getSQLiteService().getDatabase();
+    // Bypass the write-once trigger to simulate on-disk tampering.
+    db.exec('DROP TRIGGER campaign_unit_construction_no_update');
+    const changed = db
+      .prepare(
+        `UPDATE campaign_unit_construction SET data = data || ' '
+          WHERE campaign_id = ? AND unit_id = ?`,
+      )
+      .run(world.campaign.id, roster.units[1]?.unitId);
+    expect(changed.changes).toBe(1);
+    expect(materialize(world)).toMatchObject({
+      kind: 'refused',
+      code: 'UNRESOLVED_SLOT_UNIT',
+    });
+  });
+
+  it('fields the pinned custom version after the library saves another', async () => {
+    const payload = {
+      chassis: 'Atlas',
+      model: 'AS7-CUSTOM',
+      unitType: 'BattleMech',
+      configuration: 'Biped',
+      techBase: 'Inner Sphere',
+      rulesLevel: 'Standard',
+      era: 'Clan Invasion',
+      year: 3051,
+      tonnage: 95,
+      engine: { type: 'XL', rating: 285 },
+      gyro: { type: 'Compact' },
+      structure: { type: 'Endo Steel' },
+      armor: { type: 'Ferro-Fibrous', allocation: { Head: 9 } },
+      equipment: [],
+      criticalSlots: { Head: ['Cockpit'] },
+    };
+    const created = getUnitRepository().create({
+      chassis: 'Atlas',
+      variant: 'AS7-CUSTOM',
+      data: payload,
+    });
+    if (!created.success) throw new Error('fixture create failed');
+    const edited = getUnitRepository().update(created.data.id, {
+      data: { ...payload, engine: { type: 'XL', rating: 300 } },
+    });
+    if (!edited.success) throw new Error('fixture update failed');
+    const world = await buildWorld();
+    const roster = rosterFor(world.campaign);
+    // Slot 1's force pins version 1, slot 2's the second number given.
+    const slotOneUnits = world.campaign.forces.get(
+      world.forceIds[0] ?? '',
+    )?.unitIds;
+    if (!slotOneUnits) throw new Error('slot 1 force is missing');
+    const recordWith = (secondPin: number, revision: number) =>
+      buildSerializedCampaign(world.campaign, 'device-1', revision, {
+        ...roster,
+        units: roster.units.map((unit) => ({
+          ...unit,
+          unitSource: 'custom' as const,
+          unitRef: created.data.id,
+          sourceVersion: slotOneUnits.includes(unit.unitId) ? 1 : secondPin,
+        })),
+      });
+    expect(saveCampaign(recordWith(2, 1), 1).kind).toBe('ok');
+
+    const result = materialize(world);
+
+    if (result.kind !== 'materialized') throw new Error('expected slots');
+    const fielded = result.slots.flatMap((slot) =>
+      slot.units.map(({ reference }) => [
+        reference.sourceVersion,
+        reference.customization?.engine.rating,
+      ]),
+    );
+    expect(fielded).toEqual([
+      [1, 285],
+      [2, 300],
+    ]);
+
+    const historical = recordWith(6, 2);
+    expect(() => saveCampaign(historical, 2)).toThrow(
+      /cannot change its assigned design/,
+    );
+    expect(materialize(world).kind).toBe('materialized');
+    // Exercise downstream refusal separately for a pre-feature record.
+    expect(
+      materialize(
+        world,
+        {},
+        {
+          ...ports(),
+          readCampaign: () => ({ kind: 'ok', record: historical }),
+        },
+      ),
+    ).toMatchObject({
       kind: 'refused',
       code: 'UNRESOLVED_SLOT_UNIT',
     });

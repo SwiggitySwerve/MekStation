@@ -16,6 +16,7 @@ import { RefitOrdersPanel } from '@/components/campaign/bays/RefitOrdersPanel';
 import { resolveMechBayLoadout } from '@/lib/campaign/bays/resolveMechBayUnit';
 import { buildCampaignCustomizerHref } from '@/lib/campaign/customizer/campaignCustomizerRoute';
 import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
+import { useAssignedDesignAdmissions } from '@/lib/campaign/readiness/useAssignedDesignAdmissions';
 import { useCombatCatalog } from '@/lib/campaign/readiness/useCombatCatalog';
 import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuthority';
 import * as CampaignShell from '@/pages-modules/gameplay/campaigns/campaignPageShell';
@@ -103,6 +104,11 @@ export default function MechBayPage(): React.ReactElement {
   const catalog = useCombatCatalog(shell.routeCampaignId ?? undefined);
   const units = useCampaignRosterStore((state) => state.units);
   const pilots = useCampaignRosterStore((state) => state.pilots);
+  const assignedDesigns = useAssignedDesignAdmissions(
+    shell.campaign?.id,
+    units,
+    catalog,
+  );
   const activeMissionRecord = useCampaignRosterStore((state) =>
     state.getActiveMission(),
   );
@@ -152,6 +158,7 @@ export default function MechBayPage(): React.ReactElement {
     : undefined;
   const readinessProjection = buildMissionReadinessProjection({
     catalog,
+    assignedDesigns,
     campaignId: campaign.id,
     mission: activeMission,
     units,

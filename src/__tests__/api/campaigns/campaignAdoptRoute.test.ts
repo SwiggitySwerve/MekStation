@@ -21,7 +21,9 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import adoptHandler from '@/pages/api/campaigns/[id]/adopt';
+import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
+import { readCampaignUnitConstruction } from '@/services/campaignPersistence/CampaignUnitConstructionStore';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -97,6 +99,80 @@ describe('campaign adopt route', () => {
     if (stored.kind !== 'ok') throw new Error('unreachable');
     // The server now sources the campaign the browser was holding.
     expect(stored.record.authority).toEqual({ role: 'source' });
+  });
+
+  it.each([
+    ['canonical', 'atlas-as7-d', 1],
+    ['custom', 'custom-no-version', undefined],
+    ['custom', 'custom-pruned', 7],
+  ] as const)(
+    'preserves historical %s reference %s without first-time capture',
+    async (unitSource, unitRef, sourceVersion) => {
+      const old = browserEnvelope();
+      const unit = {
+        unitId: 'unit-0',
+        unitRef,
+        unitSource,
+        sourceVersion,
+        unitName: 'Old unit',
+        chassisVariant: 'Atlas',
+        readiness: 'Ready',
+      };
+      const units = Array.from(
+        buildPopulatedCampaign().forces.keys(),
+        (_, index) => ({ ...unit, unitId: `unit-${index}` }),
+      );
+      const rosterProjection = {
+        campaignId: CAMPAIGN_ID,
+        units,
+        pilots: [],
+        missions: [],
+        activeMissionId: null,
+        missionCount: 0,
+      };
+      const envelope = { ...old, body: { ...old.body, rosterProjection } };
+      const result = await call('POST', { envelope });
+      if (result.status !== 201) throw new Error(JSON.stringify(result));
+      expect(readCampaign(CAMPAIGN_ID)).toMatchObject({
+        kind: 'ok',
+        record: {
+          body: {
+            rosterProjection: JSON.parse(JSON.stringify(rosterProjection)),
+          },
+        },
+      });
+      expect(readCampaignMigrationMarker(CAMPAIGN_ID).kind).toBe('ok');
+      expect(
+        readCampaignUnitConstruction(
+          getSQLiteService().getDatabase(),
+          CAMPAIGN_ID,
+          unit.unitId,
+        ),
+      ).toBeNull();
+    },
+  );
+
+  it('rejects invalid historical roster claims before importing the journal', async () => {
+    const old = browserEnvelope();
+    const unit = {
+      unitId: 'unit-0',
+      unitRef: 'atlas-as7-d',
+      unitName: 'Old unit',
+      chassisVariant: 'Atlas',
+      readiness: 'Ready',
+    };
+    const rosterProjection = {
+      campaignId: CAMPAIGN_ID,
+      units: [unit, unit],
+      pilots: [],
+      missions: [],
+      activeMissionId: null,
+      missionCount: 0,
+    };
+    const envelope = { ...old, body: { ...old.body, rosterProjection } };
+    expect((await call('POST', { envelope })).status).toBe(422);
+    expect(readCampaign(CAMPAIGN_ID).kind).toBe('not_found');
+    expect(readCampaignMigrationMarker(CAMPAIGN_ID).kind).not.toBe('ok');
   });
 
   it('refuses to import over a campaign the server already holds', async () => {

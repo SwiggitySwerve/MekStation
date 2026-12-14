@@ -52,9 +52,16 @@ import type {
 import type { ICampaignParticipationRecord } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import type { ICampaignSessionForceClaim } from '@/services/campaignPersistence/CampaignSessionForceClaimStore';
 import type { ICampaignSessionMembership } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import type {
+  AssignedDesignResult,
+  AssignedDesignUnit,
+} from '@/types/campaign/AssignedDesign';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
-import type { ICustomUnitRecord } from '@/types/persistence/UnitPersistence';
+import type {
+  ICustomUnitRecord,
+  IVersionRecord,
+} from '@/types/persistence/UnitPersistence';
 
 import { adoptRosterUnitReference } from '@/lib/campaign/authority/campaignAdoptedUnitReference';
 import {
@@ -165,6 +172,19 @@ export interface IOwnedForceMaterializationPorts {
   }) => string | null;
   readonly readCampaign: (campaignId: string) => CampaignReadLike;
   readonly resolveCustomUnit: (unitRef: string) => ICustomUnitRecord | null;
+  readonly resolveCustomUnitVersion: (
+    unitRef: string,
+    version: number,
+  ) => IVersionRecord | null;
+  /**
+   * The campaign's recorded assignment for a roster unit. A bound design
+   * fields from the stored construction and a refused one fails the
+   * launch; only an unbound unit falls through to the library reads.
+   */
+  readonly readAssignedDesign: (
+    campaignId: string,
+    unit: AssignedDesignUnit,
+  ) => AssignedDesignResult;
   readonly readMissionContext?: (
     input: IOwnedForceMaterializationInput,
   ) => OwnedMissionContext;
@@ -250,6 +270,9 @@ function unitsForForce(
       projection,
       adoptedAt: materializedAt,
       resolveCustomUnit: ports.resolveCustomUnit,
+      resolveCustomUnitVersion: ports.resolveCustomUnitVersion,
+      readAssignedDesign: (unit) =>
+        ports.readAssignedDesign(record.campaignId, unit),
     });
     if (result.kind === 'unresolved') return null;
     adopted.push({

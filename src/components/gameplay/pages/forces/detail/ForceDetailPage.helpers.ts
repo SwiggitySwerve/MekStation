@@ -1,12 +1,69 @@
 import type { UnitInfo } from '@/components/force';
 import type { IForce, IForceValidation } from '@/types/force';
-import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
+import { getFamilyForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
 import { type IPilot, PilotStatus } from '@/types/pilot';
+import {
+  formatUnitReference,
+  isUnitFamily,
+  parseUnitReference,
+  type IUnitIndexEntry,
+  type UnitFamily,
+} from '@/types/unit/UnitIndex';
+import {
+  normalizeUnitReferenceSafe,
+  toKnownNonNegativeStat,
+} from '@/types/unit/UnitReference';
 
 import { mapTechBase, mapWeightClass } from './ForceDetailPage.utils';
 
-type UnitMapEntry = { name: string; bv: number; tonnage: number };
+export type UnitMapEntry = { name: string; bv?: number; tonnage: number };
+
+function resolveUnitReference(unit: IUnitIndexEntry): {
+  readonly reference: string;
+  readonly family?: UnitFamily;
+} {
+  let explicitFamily: UnitFamily | undefined;
+  if (unit.family !== undefined) {
+    if (!isUnitFamily(unit.family)) {
+      throw new Error(
+        `Invalid unit family for "${unit.id}": ${String(unit.family)}`,
+      );
+    }
+    explicitFamily = unit.family;
+  }
+
+  const unitTypeFamily =
+    explicitFamily === undefined &&
+    typeof unit.unitType === 'string' &&
+    unit.unitType.trim().length > 0
+      ? getFamilyForUnitType(unit.unitType)
+      : undefined;
+
+  const parsed = parseUnitReference(unit.id, explicitFamily ?? unitTypeFamily);
+  const family =
+    parsed.family && parsed.family !== 'battlemechs'
+      ? parsed.family
+      : undefined;
+  return {
+    reference: formatUnitReference(parsed.id, family),
+    ...(family ? { family } : {}),
+  };
+}
+
+function resolveOptionalBV(
+  bv: number | undefined,
+  unitRef: string,
+): number | undefined {
+  if (bv === undefined) {
+    return undefined;
+  }
+  const validBV = toKnownNonNegativeStat(bv);
+  if (validBV === null) {
+    throw new Error(`Invalid BV for unit ${unitRef}: ${String(bv)}`);
+  }
+  return validBV;
+}
 
 interface ForceDetailRefreshDeps {
   readonly forceId: string | null;
@@ -30,9 +87,11 @@ export function buildUnitMap(
 ): Map<string, UnitMapEntry> {
   const map = new Map<string, UnitMapEntry>();
   for (const unit of allUnits) {
-    map.set(unit.id, {
+    const { reference } = resolveUnitReference(unit);
+    const bv = resolveOptionalBV(unit.bv, reference);
+    map.set(reference, {
       name: unit.name,
-      bv: unit.bv ?? 0,
+      ...(bv !== undefined ? { bv } : {}),
       tonnage: unit.tonnage,
     });
   }
@@ -48,24 +107,38 @@ export function getAssignedPilotIds(force: IForce | null): string[] {
 
 export function getAssignedUnitIds(force: IForce | null): string[] {
   if (!force) return [];
-  return force.assignments
-    .filter((assignment) => assignment.unitId)
-    .map((assignment) => assignment.unitId as string);
+  const assignedIds: string[] = [];
+  for (const assignment of force.assignments) {
+    if (!assignment.unitId) {
+      continue;
+    }
+    const canonicalRef = normalizeUnitReferenceSafe(assignment.unitId);
+    if (canonicalRef !== null) {
+      assignedIds.push(canonicalRef);
+    }
+  }
+  return assignedIds;
 }
 
 export function buildAvailableUnits(
   allUnits: readonly IUnitIndexEntry[],
 ): UnitInfo[] {
-  return allUnits.map((unit) => ({
-    id: unit.id,
-    name: unit.name,
-    chassis: unit.chassis,
-    model: unit.variant,
-    tonnage: unit.tonnage,
-    bv: unit.bv ?? 0,
-    techBase: mapTechBase(unit.techBase),
-    weightClass: mapWeightClass(unit.weightClass),
-  }));
+  return allUnits.map((unit) => {
+    const { reference, family } = resolveUnitReference(unit);
+    const bv = resolveOptionalBV(unit.bv, reference);
+    return {
+      id: reference,
+      ...(family ? { family } : {}),
+      ...(unit.unitType ? { unitType: unit.unitType } : {}),
+      name: unit.name,
+      chassis: unit.chassis,
+      model: unit.variant,
+      tonnage: unit.tonnage,
+      ...(bv !== undefined ? { bv } : {}),
+      techBase: mapTechBase(unit.techBase),
+      weightClass: mapWeightClass(unit.weightClass),
+    };
+  });
 }
 
 export function getActivePilotCount(pilots: readonly IPilot[]): number {

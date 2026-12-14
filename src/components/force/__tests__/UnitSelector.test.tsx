@@ -1,0 +1,169 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import React from 'react';
+
+import { UnitSelector, type UnitInfo } from '../UnitSelector';
+
+const sampleUnits: readonly UnitInfo[] = [
+  {
+    id: 'tomahawk-c',
+    name: 'Tomahawk C',
+    chassis: 'Tomahawk',
+    model: 'C',
+    tonnage: 100,
+    bv: 2985,
+    techBase: 'Clan',
+    weightClass: 'Assault',
+  },
+  {
+    id: 'aerospace:tomahawk-c',
+    family: 'aerospace',
+    unitType: 'Aerospace',
+    name: "Tomahawk 'C'",
+    chassis: 'Tomahawk',
+    model: "'C'",
+    tonnage: 45,
+    bv: 2210,
+    techBase: 'Clan',
+    weightClass: 'Light',
+  },
+  {
+    id: 'battlemechs:atlas-as7-d',
+    name: 'Atlas AS7-D',
+    chassis: 'Atlas',
+    model: 'AS7-D',
+    tonnage: 100,
+    bv: 1897,
+    techBase: 'IS',
+    weightClass: 'Assault',
+  },
+  {
+    id: 'infantry:zero-bv-platoon',
+    family: 'infantry',
+    unitType: 'Infantry',
+    name: 'Zero BV Platoon',
+    chassis: 'Zero BV',
+    model: 'Platoon',
+    tonnage: -0,
+    bv: -0,
+    techBase: 'IS',
+    weightClass: 'Light',
+  },
+  {
+    id: 'vehicles:absent-bv-tank',
+    family: 'vehicles',
+    unitType: 'Vehicle',
+    name: 'Absent BV Tank',
+    chassis: 'Absent BV',
+    model: 'Tank',
+    tonnage: 60,
+    techBase: 'IS',
+    weightClass: 'Heavy',
+  },
+];
+
+describe('UnitSelector — alias normalization, duplicate ID isolation, malformed IDs, and zero stats', () => {
+  it('matches explicit battlemechs: aliases in assignedUnitIds against bare unit IDs in both filtering and Assigned badges', () => {
+    const onSelect = jest.fn();
+    const onClose = jest.fn();
+
+    render(
+      <UnitSelector
+        isOpen={true}
+        onClose={onClose}
+        onSelect={onSelect}
+        units={sampleUnits}
+        assignedUnitIds={['battlemechs:tomahawk-c', 'atlas-as7-d']}
+      />,
+    );
+
+    // Both tomahawk-c (via explicit battlemechs: alias) and battlemechs:atlas-as7-d (via bare alias) are hidden by default
+    expect(screen.queryByText('Tomahawk C')).not.toBeInTheDocument();
+    expect(screen.queryByText('Atlas AS7-D')).not.toBeInTheDocument();
+    // Aerospace duplicate ID tomahawk-c remains available (isolated by family)
+    expect(screen.getAllByText("Tomahawk 'C'").length).toBeGreaterThanOrEqual(
+      1,
+    );
+    expect(screen.getByText('Showing 3 of 5 units')).toBeInTheDocument();
+
+    // Toggle "Show assigned": both assigned mechs appear with Assigned badges and ignore click
+    fireEvent.click(screen.getByLabelText('Show assigned'));
+    expect(screen.getByText('Showing 5 of 5 units')).toBeInTheDocument();
+    expect(screen.getAllByText('Assigned')).toHaveLength(2);
+
+    fireEvent.click(screen.getAllByText('Tomahawk C')[0]);
+    fireEvent.click(screen.getAllByText('Atlas AS7-D')[0]);
+    expect(onSelect).not.toHaveBeenCalled();
+
+    // Aerospace Tomahawk 'C' is NOT assigned and remains selectable
+    fireEvent.click(screen.getAllByText("Tomahawk 'C'")[0]);
+    expect(onSelect).toHaveBeenCalledWith('aerospace:tomahawk-c');
+  });
+
+  it('isolates bare unit IDs carrying an explicit non-Mech family and ignores malformed assignedUnitIds without throwing', () => {
+    const onSelect = jest.fn();
+    const unitsWithBareAero: readonly UnitInfo[] = [
+      sampleUnits[0],
+      {
+        ...sampleUnits[1],
+        id: 'tomahawk-c',
+        family: 'aerospace',
+      },
+    ];
+
+    expect(() =>
+      render(
+        <UnitSelector
+          isOpen={true}
+          onClose={jest.fn()}
+          onSelect={onSelect}
+          units={unitsWithBareAero}
+          assignedUnitIds={['aerospace:', 'battlemechs:tomahawk-c']}
+        />,
+      ),
+    ).not.toThrow();
+
+    // BattleMech Tomahawk C is assigned; Aerospace Tomahawk 'C' (same bare id, different family) stays available
+    expect(screen.queryByText('Tomahawk C')).not.toBeInTheDocument();
+    expect(screen.getAllByText("Tomahawk 'C'").length).toBeGreaterThanOrEqual(
+      1,
+    );
+    expect(screen.getByText('Showing 1 of 2 units')).toBeInTheDocument();
+  });
+
+  it('renders legitimate explicit zero BV and 0t tonnage distinctly from unavailable/invalid BV', () => {
+    const unitsWithInvalidBV: readonly UnitInfo[] = [
+      sampleUnits[3], // bv: -0, tonnage: -0
+      sampleUnits[4], // bv: undefined, tonnage: 60
+      {
+        id: 'vehicles:nan-bv-tank',
+        family: 'vehicles',
+        unitType: 'Vehicle',
+        name: 'NaN BV Tank',
+        chassis: 'NaN BV',
+        model: 'Tank',
+        tonnage: 50,
+        bv: Number.NaN,
+        techBase: 'IS',
+        weightClass: 'Medium',
+      },
+    ];
+
+    render(
+      <UnitSelector
+        isOpen={true}
+        onClose={jest.fn()}
+        onSelect={jest.fn()}
+        units={unitsWithInvalidBV}
+      />,
+    );
+
+    expect(screen.getByText('0')).toBeInTheDocument();
+    expect(screen.getByText('0t')).toBeInTheDocument();
+    expect(screen.queryByText('-0')).not.toBeInTheDocument();
+    expect(screen.queryByText('-0t')).not.toBeInTheDocument();
+    expect(screen.getAllByLabelText('Battle Value unavailable')).toHaveLength(
+      2,
+    );
+    expect(screen.queryByText('NaN')).not.toBeInTheDocument();
+  });
+});

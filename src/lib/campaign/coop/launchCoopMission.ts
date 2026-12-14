@@ -35,6 +35,7 @@ import { readCampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLau
  * @module lib/campaign/coop/launchCoopMission
  */
 import { resolveLaunchForces } from '@/lib/campaign/encounter/requestLaunchAuthority';
+import { readLaunchAssignedDesigns } from '@/lib/campaign/readiness/assignedDesignAdmission';
 import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import {
   type CampaignLaunchExpectedIdentity,
@@ -325,6 +326,26 @@ function rejectionMessage(reason: CoopCompositionRejection): string {
   }
 }
 
+/**
+ * The runtime selection carries no pinned version. Take it from the roster
+ * unit only when both name the same design, so a stored-copy verdict can
+ * match this exact instance and nothing else.
+ */
+function withRosterVersion(
+  unit: CampaignLaunchSelectionUnit,
+  roster: IRosterUnitProjection | undefined,
+): CampaignLaunchSelectionUnit {
+  if (
+    !roster ||
+    unit.sourceVersion !== undefined ||
+    roster.sourceVersion === undefined ||
+    roster.unitRef !== unit.unitRef ||
+    (roster.unitSource ?? 'canonical') !== (unit.unitSource ?? 'canonical')
+  )
+    return unit;
+  return { ...unit, sourceVersion: roster.sourceVersion };
+}
+
 interface IPrepareCoopMissionLaunchInput {
   readonly campaign: ICampaign;
   readonly missionKey: string;
@@ -366,6 +387,21 @@ export async function prepareCoopMissionLaunch({
     });
   const progress: ICoopMissionLaunchProgress = {};
   const catalog = await fetchCanonicalCatalogSnapshot();
+  const byId = new Map(roster.units.map((unit) => [unit.unitId, unit]));
+  // Composition rejects a unit contributed twice; read each one once.
+  const deployingIds = new Set(
+    contributions
+      .filter((entry) => entry.participation === 'deploy')
+      .flatMap((entry) => entry.force.unitIds),
+  );
+  const deploying = [...deployingIds]
+    .map((unitId) => byId.get(unitId))
+    .filter((unit): unit is IRosterUnitProjection => unit !== undefined);
+  // Stored copies are re-read now, before any launch request or write.
+  const assignedDesigns = await readLaunchAssignedDesigns(
+    campaign.id,
+    deploying,
+  );
   const launchHead = await readCampaignLaunchHead(campaign.id);
   const ownedForces = await resolveLaunchForces({
     campaignId: campaign.id,
@@ -374,7 +410,6 @@ export async function prepareCoopMissionLaunch({
     sessionId: matchId,
   });
   assertOwnedForcesCurrent(ownedForces);
-  const byId = new Map(roster.units.map((unit) => [unit.unitId, unit]));
   for (const contribution of contributions.filter(
     (entry) => entry.participation === 'deploy',
   )) {
@@ -408,9 +443,12 @@ export async function prepareCoopMissionLaunch({
           matchId,
           revision,
           catalog,
+          assignedDesigns,
         },
         expected: { campaignId: campaign.id, matchId, revision },
-        selectedUnits,
+        selectedUnits: selectedUnits.map((unit) =>
+          withRosterVersion(unit, byId.get(unit.unitId)),
+        ),
         ...(launchHead.kind === 'head'
           ? {
               mission: {

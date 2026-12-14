@@ -47,6 +47,12 @@ import {
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { logger } from '@/utils/logger';
 
+import { deleteCampaignUnitConstructions } from './CampaignUnitConstructionStore';
+import {
+  captureAssignedConstructions,
+  validateAssignmentClaims,
+} from './captureAssignedConstructions';
+
 export type CampaignSaveResult =
   | { readonly kind: 'ok'; readonly record: SerializedCampaign }
   | { readonly kind: 'conflict'; readonly current: SerializedCampaign }
@@ -112,6 +118,21 @@ export function saveCampaign(
   envelope: SerializedCampaign,
   baseVersion: number,
 ): CampaignSaveResult {
+  return persistSourceRecord(envelope, baseVersion, 'save');
+}
+
+/** A browser copy predates this database. Import can only create a row. */
+export function adoptLegacyCampaignRecord(
+  envelope: SerializedCampaign,
+): CampaignSaveResult {
+  return persistSourceRecord(envelope, 0, 'legacy-adoption');
+}
+
+function persistSourceRecord(
+  envelope: SerializedCampaign,
+  baseVersion: number,
+  origin: 'save' | 'legacy-adoption',
+): CampaignSaveResult {
   const db = getSQLiteService().getDatabase();
   const hostInstanceId = getOrCreateHostInstanceId(db);
 
@@ -122,7 +143,7 @@ export function saveCampaign(
       baseVersion,
       hostInstanceId,
     );
-    if (plan.kind === 'ok') campaignRecordRow.write(db, plan.record);
+    if (plan.kind === 'ok') campaignRecordRow.write(db, plan.record, origin);
     return plan;
   });
 
@@ -187,6 +208,7 @@ export const campaignRecordRow = {
       return conflictFromStoredRow(row, prepared.record, hostInstanceId);
     }
 
+    validateAssignmentClaims(prepared.record);
     const nextVersion = baseVersion + 1;
     const stored: SerializedCampaign = {
       ...withoutClientFence(prepared.record),
@@ -199,7 +221,12 @@ export const campaignRecordRow = {
   },
 
   /** INSERT OR REPLACE the planned record's row. */
-  write(db: Database.Database, stored: SerializedCampaign): void {
+  write(
+    db: Database.Database,
+    stored: SerializedCampaign,
+    origin: 'save' | 'legacy-adoption' = 'save',
+  ): void {
+    if (origin === 'save') captureAssignedConstructions(db, stored);
     db.prepare(
       `INSERT OR REPLACE INTO campaigns
          (id, version, schema_version, name, faction_id, campaign_date,
@@ -304,6 +331,10 @@ export function storeRedeemedReplica(
  */
 export function deleteCampaign(id: string): CampaignDeleteResult {
   const db = getSQLiteService().getDatabase();
+  const remove = db.transaction(() => {
+    deleteCampaignUnitConstructions(db, id);
+    db.prepare('DELETE FROM campaigns WHERE id = ?').run(id);
+  });
   const row = db
     .prepare('SELECT payload FROM campaigns WHERE id = ?')
     .get(id) as ICampaignRow | undefined;
@@ -314,7 +345,7 @@ export function deleteCampaign(id: string): CampaignDeleteResult {
   try {
     parsedJson = JSON.parse(row.payload);
   } catch {
-    db.prepare('DELETE FROM campaigns WHERE id = ?').run(id);
+    remove();
     return { kind: 'ok' };
   }
   const hostInstanceId = getOrCreateHostInstanceId(db);
@@ -326,7 +357,7 @@ export function deleteCampaign(id: string): CampaignDeleteResult {
   if (gate.kind !== 'ok') {
     return gate;
   }
-  db.prepare('DELETE FROM campaigns WHERE id = ?').run(id);
+  remove();
   return { kind: 'ok' };
 }
 

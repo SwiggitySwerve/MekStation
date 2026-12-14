@@ -48,6 +48,7 @@ export interface RosterStepProps {
     sourceVersion?: number,
   ) => void;
   loadSavedDesignIndex?: () => Promise<readonly unknown[]>;
+  enrollmentRefusal?: string | null;
   onRemoveUnit: (unitId: string) => void;
   onAddPilot: () => void;
   onRemovePilot: (pilotId: string) => void;

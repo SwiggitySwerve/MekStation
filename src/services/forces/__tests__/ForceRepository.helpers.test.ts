@@ -28,7 +28,7 @@ import {
 } from '@/services/forces/ForceRepository.helpers';
 import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 
-const PROJECT_ROOT = path.resolve(__dirname, '../../../../');
+import { resolveNodeCanonicalUnitStats } from '../ForceRepository.helpers.server';
 
 function makeTempCatalogWithBVReport(): {
   readonly baseDir: string;
@@ -213,11 +213,12 @@ describe('ForceRepository.helpers unit stat resolution', () => {
     expect(mockCalculateBV).not.toHaveBeenCalled();
   });
 
-  it('resolves the clean starter roster from the authoritative MegaMek cache', () => {
+  it('resolves the starter roster from its four live canonical definitions', () => {
     mockCustomUnitGet.mockReturnValue(undefined);
-    const resolver = canonicalStatsResolver(
-      new NodeCanonicalUnitService(PROJECT_ROOT),
-    );
+    const live = jest.requireActual<
+      typeof import('@/utils/construction/bvAdapter')
+    >('@/utils/construction/bvAdapter');
+    mockCalculateBV.mockImplementation(live.calculateUnitBV);
 
     const stats = calculateStats(
       [
@@ -226,11 +227,68 @@ describe('ForceRepository.helpers unit stat resolution', () => {
         assignment('marauder-mad-3r', 3),
         assignment('atlas-as7-d', 4),
       ],
-      { canonicalUnitStatsResolver: resolver },
+      { canonicalUnitStatsResolver: resolveNodeCanonicalUnitStats },
     );
 
+    expect(stats.complete).toBe(true);
     expect(stats.totalBV).toBe(4733);
     expect(stats.totalTonnage).toBe(245);
-    expect(mockCalculateBV).not.toHaveBeenCalled();
+    expect(mockCalculateBV.mock.results.map(({ value }) => value)).toEqual([
+      432, 1041, 1363, 1897,
+    ]);
+  });
+
+  it('preserves legitimate zero BV while rejecting unavailable non-finite or negative BV', () => {
+    mockCustomUnitGet.mockReturnValue({
+      data: JSON.stringify({
+        family: 'vehicles',
+        unitType: 'Support Vehicle',
+        tonnage: 20,
+      }),
+      tonnage: 20,
+      unit_type: 'Support Vehicle',
+    });
+    mockCalculateBV.mockReturnValueOnce(0);
+
+    const zeroSaved = calculateStats([
+      assignment('vehicles:custom-trailer', 1),
+    ]);
+    expect(zeroSaved).toMatchObject({
+      complete: true,
+      missingUnits: [],
+      totalBV: 0,
+      totalTonnage: 20,
+      assignedUnits: 1,
+    });
+
+    mockCalculateBV.mockReturnValueOnce(Number.NaN);
+    expect(() => calculateUnitBV('vehicles:custom-trailer')).toThrow(
+      /Unavailable BV/i,
+    );
+
+    mockCalculateBV.mockReturnValueOnce(-1);
+    expect(() => calculateUnitBV('vehicles:custom-trailer')).toThrow(
+      /Unavailable BV/i,
+    );
+
+    mockCustomUnitGet.mockReturnValue(undefined);
+    const zeroCanonical = calculateStats(
+      [assignment('vehicles:trailer-1', 1)],
+      {
+        canonicalUnitStatsResolver: () => ({ bv: 0, tonnage: 15 }),
+      },
+    );
+    expect(zeroCanonical).toMatchObject({
+      complete: true,
+      missingUnits: [],
+      totalBV: 0,
+      totalTonnage: 15,
+    });
+
+    expect(() =>
+      calculateStats([assignment('vehicles:broken-canonical', 1)], {
+        canonicalUnitStatsResolver: () => ({ bv: Number.NaN, tonnage: 15 }),
+      }),
+    ).toThrow(/Unavailable BV/i);
   });
 });

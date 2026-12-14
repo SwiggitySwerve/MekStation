@@ -416,10 +416,11 @@ describe('CreateCampaignPage submit roster persistence', () => {
       tonnage: 70,
       unitRef: savedId,
       unitSource: 'custom',
+      sourceVersion: 1,
     };
     const { result } = renderHook(() => useCampaignRosterDraft());
     const add = (): void => {
-      result.current.handleAddTemplateUnit(name, 70, savedId, 'custom');
+      result.current.handleAddTemplateUnit(name, 70, savedId, 'custom', 1);
     };
     act(() => {
       add();

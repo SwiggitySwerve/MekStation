@@ -76,6 +76,7 @@ import {
   readCampaign,
   saveCampaign,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
+import { CampaignAssignmentError } from '@/services/campaignPersistence/captureAssignedConstructions';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 /**
@@ -505,6 +506,10 @@ export default async function handler(
       } catch (error) {
         if (error === sessionChanged && live !== null) {
           refuseLiveWrite(res, live.matchId, 403, 'live-session-changed');
+          return;
+        }
+        if (error instanceof CampaignAssignmentError) {
+          res.status(422).json({ error: error.message });
           return;
         }
         sendCampaignError(res, error, 'failed to persist campaign');

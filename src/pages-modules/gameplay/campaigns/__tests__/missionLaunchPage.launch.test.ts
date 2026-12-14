@@ -37,6 +37,12 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
 
+// Stored copies have their own suite (*.assignedDesign.test.ts); these
+// units are unbound, so launch keeps the catalog rules this suite pins.
+jest.mock('@/services/campaignPersistence/fetchAssignedDesign', () => ({
+  fetchAssignedDesign: jest.fn(async () => ({ kind: 'unbound' })),
+}));
+
 jest.mock('@/lib/campaign/coop/launchCoopMission', () => ({
   ...jest.requireActual<typeof import('@/lib/campaign/coop/launchCoopMission')>(
     '@/lib/campaign/coop/launchCoopMission',

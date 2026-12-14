@@ -10,9 +10,13 @@
  *
  * Called at the two points a roster unit can appear without an entry:
  * when a unit joins the roster (campaign creation) and when an existing
- * campaign is loaded from the server. Idempotent — an entry that already
- * exists is left alone, so a repeat call resolves nothing and writes
- * nothing.
+ * campaign is loaded from the server. Reuse verified limits and recheck
+ * custom limits whose origin was never recorded.
+ *
+ * A campaign whose roster the server already stores reads each unit's
+ * assigned design copy (task 1.2.2), so library and catalog changes cannot
+ * move its limits. The creation wizard resolves before that row exists and
+ * keeps the exact-version path.
  *
  * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
@@ -20,9 +24,17 @@
 import type { IMaxStateRosterUnit } from '@/lib/campaign/maxState/unitMaxStateResolver';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
-import { resolveMissingUnitMaxStates } from '@/lib/campaign/maxState/unitMaxStateResolver';
+import {
+  matchesAssignedMaxima,
+  reconcileAssignedUnitMaxStates,
+  resolveMissingUnitMaxStates,
+} from '@/lib/campaign/maxState/unitMaxStateResolver';
+import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
 
-import { getCampaignStoreForRoster } from './campaignStoreAccessor';
+import {
+  getCampaignStoreForRoster,
+  installProjectedServerCampaign,
+} from './campaignStoreAccessor';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
 /**
@@ -32,16 +44,39 @@ import { useCampaignRosterStore } from './useCampaignRosterStore';
  * gone stale (the guarded saved-record refresh) checks after this await
  * and adopts the result with the record, so no `updateCampaign` or PUT
  * runs on its behalf.
+ *
+ * `persistedCampaignId` names a campaign whose roster the server stores;
+ * its units' limits then come from their assigned copies.
  */
 export async function prepareCampaignUnitMaxStates(
   units: readonly IMaxStateRosterUnit[],
   existing: ICampaign['unitMaxStates'],
+  persistedCampaignId?: string,
 ): Promise<ICampaign['unitMaxStates']> {
   if (units.length === 0) return existing;
+  if (persistedCampaignId) {
+    const changes = await reconcileAssignedUnitMaxStates(
+      units,
+      existing,
+      (unit) => fetchAssignedDesign(persistedCampaignId, unit),
+    );
+    if (changes.size === 0) return existing;
+    const next = { ...existing };
+    for (const [unitId, limits] of changes) {
+      if (limits) next[unitId] = limits;
+      else delete next[unitId];
+    }
+    return next;
+  }
   const resolved = await resolveMissingUnitMaxStates(units, existing);
-  return Object.keys(resolved).length === 0
-    ? existing
-    : { ...existing, ...resolved };
+  const stale = units.filter((unit) => {
+    const limits = existing?.[unit.unitId];
+    return limits && !matchesAssignedMaxima(unit, limits);
+  });
+  if (!stale.length && !Object.keys(resolved).length) return existing;
+  const next = { ...existing };
+  for (const unit of stale) delete next[unit.unitId];
+  return { ...next, ...resolved };
 }
 
 /**
@@ -51,25 +86,41 @@ export async function prepareCampaignUnitMaxStates(
  * afterwards: if the campaign was switched or cleared while resolving,
  * the result belongs to a campaign that is no longer loaded and is
  * discarded rather than written onto whatever replaced it.
+ *
+ * Pass `persistedCampaignId` only once the server stores this roster.
  */
-export async function ensureCampaignUnitMaxStates(): Promise<void> {
+export async function ensureCampaignUnitMaxStates(
+  persistedCampaignId?: string,
+): Promise<void> {
   const store = getCampaignStoreForRoster();
   const campaign = store?.getState().campaign;
   if (!store || !campaign) return;
+  if (persistedCampaignId && campaign.id !== persistedCampaignId) return;
 
   const units = useCampaignRosterStore.getState().units;
   if (units.length === 0) return;
 
-  const resolved = await resolveMissingUnitMaxStates(
+  const unitMaxStates = await prepareCampaignUnitMaxStates(
     units,
     campaign.unitMaxStates,
+    persistedCampaignId,
   );
-  if (Object.keys(resolved).length === 0) return;
+  if (unitMaxStates === campaign.unitMaxStates) return;
 
   const live = store.getState().campaign;
-  if (!live || live.id !== campaign.id) return;
+  if (
+    !live ||
+    live.id !== campaign.id ||
+    live.unitMaxStates !== campaign.unitMaxStates ||
+    units !== useCampaignRosterStore.getState().units
+  )
+    return;
 
-  store.getState().updateCampaign({
-    unitMaxStates: { ...live.unitMaxStates, ...resolved },
-  });
+  if (persistedCampaignId) {
+    // Verifying the server row is part of loading, even when a failed
+    // lookup means a cached limit must be withheld.
+    installProjectedServerCampaign(store, { ...live, unitMaxStates });
+  } else {
+    store.getState().updateCampaign({ unitMaxStates });
+  }
 }

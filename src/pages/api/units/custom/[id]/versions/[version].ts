@@ -14,8 +14,10 @@ import {
   sendCaughtApiError,
   type ApiErrorResponse,
 } from '@/pages-modules/api/routeHelpers';
+import { readCustomRevisionData } from '@/services/units/customCombatRevision';
 import { getVersionRepository } from '@/services/units/VersionRepository';
 import { IVersionRecord } from '@/types/persistence/UnitPersistence';
+import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
 
 /**
  * Response types
@@ -40,8 +42,8 @@ export default async function handler(
     return res.status(400).json({ error: 'Missing version number' });
   }
 
-  const versionNum = parseInt(version, 10);
-  if (isNaN(versionNum) || versionNum < 1) {
+  const versionNum = Number(version);
+  if (!/^\d+$/.test(version) || !isSavedDesignVersion(versionNum)) {
     return res.status(400).json({ error: 'Invalid version number' });
   }
 
@@ -56,16 +58,9 @@ export default async function handler(
       });
     }
 
-    // Parse the JSON data for client convenience
-    const parsedData = JSON.parse(versionRecord.data) as Record<
-      string,
-      unknown
-    >;
-
-    return res.status(200).json({
-      ...versionRecord,
-      parsedData,
-    });
+    const parsedData = readCustomRevisionData(versionRecord, id, versionNum);
+    if (!parsedData) throw new Error('Invalid stored unit revision');
+    return res.status(200).json({ ...versionRecord, parsedData });
   } catch (error) {
     sendCaughtApiError(res, error, 'Failed to get version');
     return;

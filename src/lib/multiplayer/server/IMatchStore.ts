@@ -25,9 +25,11 @@ import type {
   IEventHistoryBranchPort,
   IParticipantDeliveryCursorPort,
 } from '@/lib/events/storeCapabilityPorts';
+import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 import type { GmArbitrationMode } from '@/types/campaign/CoopCampaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { IMatchSeat, TeamLayout } from '@/types/multiplayer/Lobby';
@@ -72,6 +74,7 @@ export interface IMatchConfig {
   readonly turnLimit: number;
   readonly fogOfWar?: boolean;
   readonly optionalRules?: readonly string[];
+  readonly environmentalConditions?: IEnvironmentalConditions;
   readonly contractId?: string | null;
   readonly scenarioId?: string | null;
   readonly encounterId?: string | null;
@@ -117,6 +120,12 @@ export interface IMatchCoopMission {
   };
   readonly requestFingerprint: string;
   readonly deployingPlayerIds?: readonly string[];
+  /**
+   * Roster identity and assigned-copy digest of each bound player built-in,
+   * so recovery reads the server's copy instead of today's catalog. Never
+   * construction. Absent on matches launched before it or with none bound.
+   */
+  readonly assignedCatalogUnits?: readonly IAssignedCatalogUnit[];
 }
 
 /**

@@ -120,6 +120,7 @@ export class ForceRepository implements IForceRepository {
         slot INTEGER NOT NULL,
         notes TEXT,
         roster_unit_id TEXT,
+        campaign_id TEXT,
         FOREIGN KEY (force_id) REFERENCES forces(id) ON DELETE CASCADE,
         FOREIGN KEY (pilot_id) REFERENCES pilots(id) ON DELETE SET NULL
       )
@@ -136,6 +137,9 @@ export class ForceRepository implements IForceRepository {
     }[];
     if (!assignmentColumns.some((column) => column.name === 'roster_unit_id')) {
       db.exec('ALTER TABLE force_assignments ADD COLUMN roster_unit_id TEXT');
+    }
+    if (!assignmentColumns.some((column) => column.name === 'campaign_id')) {
+      db.exec('ALTER TABLE force_assignments ADD COLUMN campaign_id TEXT');
     }
     db.exec(
       `CREATE INDEX IF NOT EXISTS idx_assignments_force ON force_assignments(force_id)`,
@@ -304,7 +308,7 @@ export class ForceRepository implements IForceRepository {
 
     try {
       db.prepare(
-        'UPDATE force_assignments SET pilot_id = NULL, unit_id = NULL, roster_unit_id = NULL WHERE id = ?',
+        'UPDATE force_assignments SET pilot_id = NULL, unit_id = NULL, roster_unit_id = NULL, campaign_id = NULL WHERE id = ?',
       ).run(assignmentId);
 
       return { success: true, id: assignmentId };

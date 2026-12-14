@@ -16,8 +16,10 @@ import { readCampaignMigrationMarker } from '@/services/campaignPersistence/Camp
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { claimCampaignSessionForce } from '@/services/campaignPersistence/CampaignSessionForceClaimStore';
 import { bindCampaignSessionParticipant } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedDesign';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getUnitRepository } from '@/services/units/UnitRepository';
+import { getVersionRepository } from '@/services/units/VersionRepository';
 
 import type { ICampaignCreationCheckpointPorts } from './campaignCreationCheckpoint';
 
@@ -39,5 +41,9 @@ export function campaignCreationCheckpointPorts(): ICampaignCreationCheckpointPo
     bindParticipant: bindCampaignSessionParticipant,
     claimForce: claimCampaignSessionForce,
     resolveCustomUnit: (unitRef) => getUnitRepository().getById(unitRef),
+    resolveCustomUnitVersion: (unitRef, version) =>
+      getVersionRepository().getVersion(unitRef, version),
+    readAssignedDesign: (campaignId, unit) =>
+      readAssignedDesign(campaignId, unit),
   };
 }

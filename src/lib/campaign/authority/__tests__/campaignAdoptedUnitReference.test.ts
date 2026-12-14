@@ -28,6 +28,7 @@ import {
   readCampaign,
   saveCampaign,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
+import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedDesign';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -36,6 +37,10 @@ import {
   getUnitRepository,
   resetUnitRepository,
 } from '@/services/units/UnitRepository';
+import {
+  getVersionRepository,
+  resetVersionRepository,
+} from '@/services/units/VersionRepository';
 
 import { adoptRosterUnitReference } from '../campaignAdoptedUnitReference';
 
@@ -110,7 +115,7 @@ function customProjection(unitRef: string): IRosterUnitProjection {
     unitId: 'roster-unit-1',
     unitRef,
     unitSource: 'custom',
-    sourceVersion: 4,
+    sourceVersion: 1,
     unitName: 'Atlas AS7-CUSTOM',
     chassisVariant: 'AS7-CUSTOM',
     readiness: 'Ready',
@@ -123,7 +128,21 @@ function adopt(projection: IRosterUnitProjection) {
     projection,
     adoptedAt: ADOPTED_AT,
     resolveCustomUnit: (unitRef) => getUnitRepository().getById(unitRef),
+    resolveCustomUnitVersion: (unitRef, version) =>
+      getVersionRepository().getVersion(unitRef, version),
   });
+}
+
+/** Save an edit through the shipped update path, which writes version 2. */
+function saveEditedVersion(unitRef: string): void {
+  const edited = getUnitRepository().update(unitRef, {
+    data: {
+      ...customizedPayload(),
+      engine: { type: 'XL', rating: 300 },
+      gyro: { type: 'Heavy Duty' },
+    },
+  });
+  if (!edited.success) throw new Error('fixture update failed');
 }
 
 describe('canonical adoption of a customized unit', () => {
@@ -133,10 +152,12 @@ describe('canonical adoption of a customized unit', () => {
     dir = await mkdtemp(path.join(tmpdir(), 'adopt-unit-'));
     resetSQLiteService();
     resetUnitRepository();
+    resetVersionRepository();
     getSQLiteService({ path: path.join(dir, 'adopt.db') }).initialize();
   });
 
   afterEach(async () => {
+    resetVersionRepository();
     resetUnitRepository();
     resetSQLiteService();
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
@@ -151,7 +172,7 @@ describe('canonical adoption of a customized unit', () => {
     expect(result.reference.unitId).toBe('roster-unit-1');
     expect(result.reference.unitRef).toBe(unitRef);
     expect(result.reference.unitSource).toBe('custom');
-    expect(result.reference.sourceVersion).toBe(4);
+    expect(result.reference.sourceVersion).toBe(1);
     expect(result.reference.designation).toBe('Atlas AS7-CUSTOM');
     expect(result.reference.customization?.chassis).toBe('Atlas');
     expect(result.reference.customization?.model).toBe('AS7-CUSTOM');
@@ -253,7 +274,7 @@ describe('canonical adoption of a customized unit', () => {
     const saved = saveCampaign(
       buildSerializedCampaign(campaign, 'device-1', 0, {
         campaignId: campaign.id,
-        units: [customProjection(unitRef)],
+        units: [{ ...customProjection(unitRef), sourceVersion: 2 }],
         pilots: [],
         missions: [],
         activeMissionId: null,
@@ -272,8 +293,8 @@ describe('canonical adoption of a customized unit', () => {
     expect(result.reference.sourceCreatedAt).toBe(CUSTOM_UNIT_CREATED_AT);
     expect(result.reference.sourceUpdatedAt).toBe(CUSTOM_UNIT_UPDATED_AT);
     expect(result.reference.sourceRecordVersion).toBe(2);
-    // Adoption reads the CURRENT record, not the version it was enrolled
-    // at - the edit's engine and gyro come through with the timestamps.
+    // The projection pins version 2, so the edit's engine and gyro come
+    // through with the timestamps.
     expect(result.reference.customization?.engine.rating).toBe(300);
     expect(result.reference.customization?.gyro.type).toBe('Heavy Duty');
   });
@@ -305,7 +326,7 @@ describe('canonical adoption of a customized unit', () => {
     const custom = result.reference.customization;
     expect(result.reference.unitRef).toBe(unitRef);
     expect(result.reference.unitSource).toBe('custom');
-    expect(result.reference.sourceVersion).toBe(4);
+    expect(result.reference.sourceVersion).toBe(1);
     expect(custom?.tonnage).toBe(95);
     expect(custom?.techBase).toBe('Mixed (IS Chassis)');
     expect(custom?.engine.rating).toBe(285);
@@ -320,6 +341,103 @@ describe('canonical adoption of a customized unit', () => {
       'Shoulder',
       'ISERMediumLaser',
     ]);
+  });
+
+  it('resolves pinned version 1 after the library saves version 2', () => {
+    const unitRef = persistCustomUnit();
+    saveEditedVersion(unitRef);
+    expect(getUnitRepository().getById(unitRef)?.currentVersion).toBe(2);
+
+    const campaign = buildPopulatedCampaign();
+    const saved = saveCampaign(
+      buildSerializedCampaign(campaign, 'device-1', 0, {
+        campaignId: campaign.id,
+        units: [
+          customProjection(unitRef),
+          {
+            ...customProjection(unitRef),
+            unitId: 'roster-unit-2',
+            sourceVersion: 2,
+          },
+        ],
+        pilots: [],
+        missions: [],
+        activeMissionId: null,
+        missionCount: 0,
+      }),
+      0,
+    );
+    expect(saved.kind).toBe('ok');
+    const read = readCampaign(campaign.id);
+    if (read.kind !== 'ok') throw new Error(`campaign read was ${read.kind}`);
+    const [original, edited] = read.record.body.rosterProjection?.units ?? [];
+    if (!original || !edited) throw new Error('roster projection was lost');
+
+    const first = adopt(original);
+    const second = adopt(edited);
+
+    if (first.kind !== 'adopted' || second.kind !== 'adopted') {
+      throw new Error('expected both references to adopt');
+    }
+    expect(first.reference.sourceVersion).toBe(1);
+    expect(first.reference.sourceRecordVersion).toBe(1);
+    expect(first.reference.sourceUpdatedAt).toBe(
+      getVersionRepository().getVersion(unitRef, 1)?.savedAt,
+    );
+    expect(first.reference.customization?.engine.rating).toBe(285);
+    expect(first.reference.customization?.gyro.type).toBe('Compact');
+    expect(second.reference.sourceVersion).toBe(2);
+    expect(second.reference.customization?.engine.rating).toBe(300);
+    expect(second.reference.customization?.gyro.type).toBe('Heavy Duty');
+  });
+
+  it('refuses a pinned version the library does not hold', () => {
+    const unitRef = persistCustomUnit();
+    saveEditedVersion(unitRef);
+
+    const result = adopt({ ...customProjection(unitRef), sourceVersion: 7 });
+
+    expect(result).toEqual({
+      kind: 'unresolved',
+      unitId: 'roster-unit-1',
+      reason: 'custom-unit-version-absent',
+    });
+  });
+
+  it('refuses a version record for another unit or revision', () => {
+    const unitRef = persistCustomUnit();
+    saveEditedVersion(unitRef);
+    const other = getUnitRepository().create({
+      chassis: 'Atlas',
+      variant: 'AS7-OTHER',
+      data: customizedPayload(),
+    });
+    if (!other.success) throw new Error('fixture create failed');
+    const resolveWith = (
+      answer: (unitRef: string, version: number) => unknown,
+    ) =>
+      adoptRosterUnitReference({
+        projection: customProjection(unitRef),
+        adoptedAt: ADOPTED_AT,
+        resolveCustomUnit: (ref) => getUnitRepository().getById(ref),
+        resolveCustomUnitVersion: answer as never,
+      });
+
+    const wrongRevision = resolveWith((ref) =>
+      getVersionRepository().getVersion(ref, 2),
+    );
+    const wrongUnit = resolveWith((_ref, version) =>
+      getVersionRepository().getVersion(other.data.id, version),
+    );
+
+    expect(wrongRevision).toMatchObject({
+      kind: 'unresolved',
+      reason: 'custom-unit-version-mismatch',
+    });
+    expect(wrongUnit).toMatchObject({
+      kind: 'unresolved',
+      reason: 'custom-unit-version-mismatch',
+    });
   });
 
   it('refuses a custom reference the vault cannot resolve rather than substituting', () => {
@@ -363,6 +481,170 @@ describe('canonical adoption of a customized unit', () => {
     if (result.kind !== 'adopted') throw new Error('expected an adoption');
     expect(result.reference.unitSource).toBe('canonical');
     expect(result.reference.customization).toBeUndefined();
+  });
+
+  describe('against the campaign assignment', () => {
+    /** Save a campaign whose roster pins `pins`, capturing each design. */
+    function assignCampaign(units: readonly IRosterUnitProjection[]): string {
+      const campaign = buildPopulatedCampaign();
+      const saved = saveCampaign(
+        buildSerializedCampaign(campaign, 'device-1', 0, {
+          campaignId: campaign.id,
+          units: [...units],
+          pilots: [],
+          missions: [],
+          activeMissionId: null,
+          missionCount: 0,
+        }),
+        0,
+      );
+      expect(saved.kind).toBe('ok');
+      return campaign.id;
+    }
+
+    function adoptAssigned(
+      campaignId: string,
+      projection: IRosterUnitProjection,
+    ) {
+      return adoptRosterUnitReference({
+        projection,
+        adoptedAt: ADOPTED_AT,
+        resolveCustomUnit: (unitRef) => getUnitRepository().getById(unitRef),
+        resolveCustomUnitVersion: (unitRef, version) =>
+          getVersionRepository().getVersion(unitRef, version),
+        readAssignedDesign: (unit) => readAssignedDesign(campaignId, unit),
+      });
+    }
+
+    function corruptAssignedData(campaignId: string, unitId: string): void {
+      const db = getSQLiteService().getDatabase();
+      // Bypass the write-once trigger to simulate on-disk tampering.
+      db.exec('DROP TRIGGER campaign_unit_construction_no_update');
+      const changed = db
+        .prepare(
+          // Still valid JSON, so only the digest can catch it.
+          `UPDATE campaign_unit_construction SET data = data || ' '
+            WHERE campaign_id = ? AND unit_id = ?`,
+        )
+        .run(campaignId, unitId);
+      expect(changed.changes).toBe(1);
+    }
+
+    const canonical: IRosterUnitProjection = {
+      unitId: 'roster-canonical',
+      unitRef: 'atlas-as7-d',
+      unitSource: 'canonical',
+      unitName: 'Atlas AS7-D',
+      chassisVariant: 'AS7-D',
+      readiness: 'Ready',
+    };
+
+    it('adopts the stored custom construction after the library deletes the design', () => {
+      const unitRef = persistCustomUnit();
+      const projection = customProjection(unitRef);
+      const campaignId = assignCampaign([projection]);
+      expect(getUnitRepository().delete(unitRef).success).toBe(true);
+      expect(getUnitRepository().getById(unitRef)).toBeNull();
+
+      const result = adoptAssigned(campaignId, projection);
+
+      if (result.kind !== 'adopted') throw new Error(JSON.stringify(result));
+      const custom = result.reference.customization;
+      expect(result.reference.unitRef).toBe(unitRef);
+      expect(result.reference.sourceVersion).toBe(1);
+      expect(result.reference.sourceRecordVersion).toBe(1);
+      expect(custom?.engine).toEqual({ type: 'XL', rating: 285 });
+      expect(custom?.gyro.type).toBe('Compact');
+      expect(custom?.armor.allocation.CenterTorso).toEqual({
+        front: 41,
+        rear: 14,
+      });
+      expect(custom?.criticalSlots.LeftArm).toEqual([
+        'Shoulder',
+        'ISERMediumLaser',
+      ]);
+      // The library rows are gone, so no timestamp is claimed for them.
+      expect(result.reference).not.toHaveProperty('sourceCreatedAt');
+      expect(result.reference).not.toHaveProperty('sourceUpdatedAt');
+    });
+
+    it('keeps the library timestamps while the pinned version still exists', () => {
+      const unitRef = persistCustomUnit();
+      const projection = customProjection(unitRef);
+      const campaignId = assignCampaign([projection]);
+      saveEditedVersion(unitRef);
+
+      const result = adoptAssigned(campaignId, projection);
+
+      if (result.kind !== 'adopted') throw new Error(JSON.stringify(result));
+      expect(result.reference.customization?.engine.rating).toBe(285);
+      expect(result.reference.sourceCreatedAt).toBe(
+        getUnitRepository().getById(unitRef)?.createdAt,
+      );
+      expect(result.reference.sourceUpdatedAt).toBe(
+        getVersionRepository().getVersion(unitRef, 1)?.savedAt,
+      );
+    });
+
+    it('refuses a roster version the assignment does not hold, even when the library does', () => {
+      const unitRef = persistCustomUnit();
+      const projection = customProjection(unitRef);
+      const campaignId = assignCampaign([projection]);
+      saveEditedVersion(unitRef);
+
+      const result = adoptAssigned(campaignId, {
+        ...projection,
+        sourceVersion: 2,
+      });
+
+      expect(result).toMatchObject({
+        kind: 'unresolved',
+        unitId: 'roster-unit-1',
+        reason: 'assigned-design-refused',
+      });
+    });
+
+    it('refuses a stored custom construction that fails its digest', () => {
+      const unitRef = persistCustomUnit();
+      const projection = customProjection(unitRef);
+      const campaignId = assignCampaign([projection]);
+      corruptAssignedData(campaignId, projection.unitId);
+
+      expect(adoptAssigned(campaignId, projection)).toMatchObject({
+        kind: 'unresolved',
+        reason: 'assigned-design-refused',
+      });
+    });
+
+    it('adopts a canonical reference only after its assignment validates', () => {
+      const campaignId = assignCampaign([canonical]);
+      const bound = adoptAssigned(campaignId, canonical);
+      if (bound.kind !== 'adopted') throw new Error(JSON.stringify(bound));
+      expect(bound.reference).toMatchObject({
+        unitRef: 'atlas-as7-d',
+        unitSource: 'canonical',
+      });
+      expect(bound.reference.customization).toBeUndefined();
+
+      corruptAssignedData(campaignId, canonical.unitId);
+      expect(adoptAssigned(campaignId, canonical)).toMatchObject({
+        kind: 'unresolved',
+        reason: 'assigned-design-refused',
+      });
+    });
+
+    it('keeps the earlier library behaviour only for an unbound unit', () => {
+      const unitRef = persistCustomUnit();
+      const projection = customProjection(unitRef);
+
+      const unbound = adoptAssigned('campaign-never-saved', projection);
+
+      if (unbound.kind !== 'adopted') throw new Error(JSON.stringify(unbound));
+      expect(unbound.reference.customization?.engine.rating).toBe(285);
+      expect(unbound.reference.sourceCreatedAt).toBe(
+        getUnitRepository().getById(unitRef)?.createdAt,
+      );
+    });
   });
 
   it('refuses an unparseable roster source and a reference-less unit', () => {

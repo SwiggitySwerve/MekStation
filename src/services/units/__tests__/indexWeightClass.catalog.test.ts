@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { toAerospaceCatalogWeightClassToken } from '@/utils/construction/aerospace/weightClass';
+import { getBattleArmorUnitWeightClass } from '@/utils/construction/battlearmor/weightClass';
 import { toVehicleCatalogWeightClassToken } from '@/utils/construction/vehicle/weightClass';
 
 import { mapRawIndexEntry, type RawUnitIndexEntry } from '../unitIndexMapper';
@@ -69,4 +70,29 @@ it('maps every vehicle index row to its catalog weightClass', () => {
   ]);
   expect(found).toHaveLength(1444);
   expect(mismatches(found)).toEqual([]);
+});
+
+it('maps every battle armor index row to its catalog weightClass', () => {
+  // Battle Armor tonnage is squad transport tonnage (BLKBattleArmorFile.java:86-90
+  // at 48fcb2f64), so each row carries the suit weightClass explicitly.
+  const entries = rows('battlearmor');
+  expect(entries).toHaveLength(1188);
+  expect(
+    mismatches(
+      entries.map(({ row, unit }) => [
+        row.id,
+        row.weightClass,
+        unit.weightClass,
+      ]),
+    ),
+  ).toEqual([]);
+  expect(
+    mismatches(
+      entries.map(({ row, unit }) => [
+        row.id,
+        mapRawIndexEntry(row, 'battlearmor').weightClass,
+        getBattleArmorUnitWeightClass(unit.weightClass),
+      ]),
+    ),
+  ).toEqual([]);
 });

@@ -34,6 +34,7 @@ import {
   getAssignedUnitIdForPilot,
   resolvePilotAssignmentsForSubmit,
 } from './CreateCampaignPage.utils';
+import { customEnrollmentRefusal } from './customEnrollmentVersion';
 
 export { resolvePilotAssignmentsForSubmit };
 
@@ -240,6 +241,16 @@ export async function submitCampaignCreation({
   setIsSubmitting(true);
 
   try {
+    // Refuse before any campaign, pilot or roster write.
+    const refusal = selectedUnits
+      .map((unit) => customEnrollmentRefusal(unit))
+      .find((reason) => reason !== null);
+    if (refusal) {
+      setLocalError(refusal);
+      showToast({ message: refusal, variant: 'error' });
+      return;
+    }
+
     const existingCampaign = store.getState().campaign;
     const reusePending =
       pendingCreatedCampaignId !== null &&

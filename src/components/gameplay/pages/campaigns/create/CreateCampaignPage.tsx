@@ -41,6 +41,7 @@ interface StepContentInput {
   selectedPreset: CampaignPreset;
   selectedPresetDef?: (typeof ALL_PRESETS)[number];
   selectedUnits: SelectedUnit[];
+  enrollmentRefusal: string | null;
   onAddPilot: () => void;
   onAddTemplateUnit: (
     templateName: string,
@@ -77,6 +78,7 @@ function renderStepContent({
   selectedPreset,
   selectedPresetDef,
   selectedUnits,
+  enrollmentRefusal,
   onAddPilot,
   onAddTemplateUnit,
   onAssignPilot,
@@ -118,6 +120,7 @@ function renderStepContent({
           selectedPilots={selectedPilots}
           pilotAssignments={pilotAssignments}
           onAddTemplateUnit={onAddTemplateUnit}
+          enrollmentRefusal={enrollmentRefusal}
           onRemoveUnit={onRemoveUnit}
           onAddPilot={onAddPilot}
           onRemovePilot={onRemovePilot}
@@ -207,6 +210,7 @@ export default function CreateCampaignPage(): React.ReactElement {
     selectedUnits,
     selectedPilots,
     pilotAssignments,
+    enrollmentRefusal,
     handleAddTemplateUnit,
     handleRemoveUnit,
     handleAddPilot,
@@ -269,6 +273,7 @@ export default function CreateCampaignPage(): React.ReactElement {
     selectedPreset,
     selectedPresetDef,
     selectedUnits,
+    enrollmentRefusal,
     onAddPilot: handleAddPilot,
     onAddTemplateUnit: handleAddTemplateUnit,
     onAssignPilot: handleAssignPilot,
