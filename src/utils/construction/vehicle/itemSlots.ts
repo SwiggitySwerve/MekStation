@@ -1,12 +1,21 @@
 import { blkEngineName } from '@/services/conversion/blkEngineIdentity';
-import { getEquipmentEntry } from '@/utils/construction/equipmentBV';
+import {
+  getMechDiagnosticAmmoBVGroup,
+  getNativeAmmoBVGroup,
+} from '@/utils/construction/battleValueAmmo';
+import {
+  getAmmunitionEntry,
+  getEquipmentEntry,
+} from '@/utils/construction/equipmentBV';
 import {
   AMMUNITION_CATALOG_FILES,
   ELECTRONICS_CATALOG_FILES,
   MISCELLANEOUS_CATALOG_FILES,
   WEAPON_CATALOG_FILES,
 } from '@/utils/construction/equipmentBV/catalogData';
+import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalogLoader';
 
+import { isNativeMegaMekArmorTypeId } from '../catalogWeight';
 import { resolveVehicleClanArmor } from './armor';
 import { isSmallSupportVehicle } from './engine';
 import { isClanCaseSourceId } from './equipmentMounts';
@@ -18,8 +27,9 @@ import { isClanCaseSourceId } from './equipmentMounts';
  * catalog `vehicleSlots`. A report must hold in Java too, so every term is
  * exact or a lower bound, so the reported count can be below Java's: crew
  * seats/quarters, patchwork and SV armor count 0, seat and quarters bays and
- * cross-tech mounts are not counted, and ammo bins sharing a weapon (or with no
- * known weapon) count once. A mount that is unresolved or whose Java cost needs the unit
+ * cross-tech mounts are not counted, and ammo bins sharing a Java
+ * ammoType:rackSize group or compatible weapon (or with no known ammo group)
+ * count once. A mount that is unresolved or whose Java cost needs the unit
  * (null) makes the check abstain.
  */
 export interface VehicleSlotUnit {
@@ -27,6 +37,7 @@ export interface VehicleSlotUnit {
   readonly equipment: readonly {
     readonly equipmentId: string;
     readonly location: string;
+    readonly isAmmo?: boolean;
   }[];
   readonly movement: { readonly jumpMP: number };
   /** BLK engine_type and armor_type codes. */
@@ -49,6 +60,7 @@ interface SlotRecord {
     readonly supportVehicle: number | null;
   };
   readonly compatibleWeaponIds?: readonly string[];
+  readonly special?: readonly string[];
 }
 
 // Catalog records of the Java types with F_JUMP_JET, F_FUEL and F_CARGO
@@ -60,16 +72,9 @@ const JUMP_JETS = new Set(
 );
 const FUEL = new Set(['extended-fuel-tank']);
 const CARGO = new Set(['cargo', 'cargo-registry', 'cargo-container-10-tons']);
-// Catalog records of Java ArmorType types: skipped as items (Tank.java:2604-2606,
-// TestSupportVehicle.java:1650-1653); armor is charged once by its code.
-const ARMOR = new Set(
-  'reactive-armor is-reflective-registry clan-reflective-registry stealth-armor is-vehicular-stealth-registry clan-ferro-lamellor-registry clan-electric-discharge-protomech is-ba-advanced-registry is-ba-stealth-basic-registry clan-ba-stealth-basic-registry is-ba-stealth-standard-registry clan-ba-stealth-standard-registry is-ba-stealth-improved-registry clan-ba-stealth-improved-registry is-ba-stealth-prototype-registry clan-ba-fire-resistant-registry is-ba-mimetic-registry is-ba-laser-reflective-reflec-glazed-registry clan-ba-laser-reflective-reflec-glazed-registry is-ba-reactive-blazer-registry clan-ba-reactive-blazer-registry'.split(
-    ' ',
-  ),
-);
 /** Shared identity of Java ArmorType records, which do not enter mechanism mass. */
 export function isVehicleArmorEquipment(id: string): boolean {
-  return ARMOR.has(id);
+  return isNativeMegaMekArmorTypeId(id);
 }
 let catalog: { items: Map<string, SlotRecord>; ammo: Map<string, SlotRecord> };
 function records() {
@@ -92,6 +97,11 @@ function records() {
   return catalog;
 }
 
+interface AmmoMount {
+  readonly name: string;
+  readonly record?: SlotRecord;
+}
+
 interface Mounts {
   readonly items: {
     readonly record: SlotRecord;
@@ -99,16 +109,32 @@ interface Mounts {
     /** The record is the other tech base's type (CLCASE -> IS `case`): cost unknown, 0. */
     readonly crossTech: boolean;
   }[];
-  readonly ammo: (SlotRecord | undefined)[];
+  readonly ammo: AmmoMount[];
 }
 function resolve(source: VehicleSlotUnit): Mounts | undefined {
   const items: Mounts['items'] = [],
     ammo: Mounts['ammo'] = [];
-  for (const { equipmentId, location } of source.equipment) {
+  for (const {
+    equipmentId,
+    location,
+    isAmmo: explicitAmmo,
+  } of source.equipment) {
     const name = equipmentId.replace(/:OMNI$/i, '').trim();
+    if (explicitAmmo === true) {
+      const ammoId = getAmmunitionEntry(name)?.id;
+      ammo.push({
+        name,
+        record: ammoId ? records().ammo.get(ammoId) : undefined,
+      });
+      continue;
+    }
     const id = getEquipmentEntry(name)?.id;
-    if (/\bammo\b/i.test(name)) {
-      ammo.push(id ? records().ammo.get(id) : undefined);
+    const isAmmo =
+      explicitAmmo !== false &&
+      isAmmunitionEquipmentId(name) &&
+      !(id && records().items.has(id) && !records().ammo.has(id));
+    if (isAmmo) {
+      ammo.push({ name, record: id ? records().ammo.get(id) : undefined });
       continue;
     }
     const record = id ? records().items.get(id) : undefined;
@@ -122,13 +148,43 @@ function resolve(source: VehicleSlotUnit): Mounts | undefined {
   return { items, ammo };
 }
 
+const JAVA_AMMO_GROUP_PREFIX = 'Java ammoType:rackSize ';
+
+function javaRegistryAmmoGroup(record?: SlotRecord): string | undefined {
+  const line = record?.special?.find((value) =>
+    value.startsWith(JAVA_AMMO_GROUP_PREFIX),
+  );
+  const group = line?.slice(JAVA_AMMO_GROUP_PREFIX.length).trim();
+  return group || undefined;
+}
+
+function sharedAmmoGroup(token: string): string | undefined {
+  return getNativeAmmoBVGroup(token) ?? getMechDiagnosticAmmoBVGroup(token);
+}
+
+/**
+ * Shared Java `ammoType:rackSize` keys for an ammo bin: pinned `java-registry.json`
+ * metadata first, then `battleValueAmmo.ts` shared group owners, then compatible
+ * weapons projected into that same key space so rack-agnostic editor bins merge
+ * with rack-specific bins rather than over-counting.
+ */
+function ammoGroupKeys({ name, record }: AmmoMount): string[] {
+  const direct =
+    javaRegistryAmmoGroup(record) ??
+    sharedAmmoGroup(name) ??
+    (record ? sharedAmmoGroup(record.id) : undefined) ??
+    (record?.name ? sharedAmmoGroup(record.name) : undefined);
+  if (direct) return [direct];
+  return (record?.compatibleWeaponIds ?? []).map(
+    (id) => sharedAmmoGroup(id) ?? id.replace(/^clan-/, ''),
+  );
+}
+
 /** One slot per Java ammoType:rackSize; bins sharing a weapon count once. */
 function ammoSlots(ammo: Mounts['ammo']): number {
-  const keys = (record?: SlotRecord) =>
-    (record?.compatibleWeaponIds ?? []).map((id) => id.replace(/^clan-/, ''));
   const groups: Set<string>[] = [];
-  for (const record of ammo) {
-    const own = new Set(keys(record));
+  for (const mount of ammo) {
+    const own = new Set(ammoGroupKeys(mount));
     if (!own.size) continue;
     for (const group of groups.filter((g) => [...own].some((k) => g.has(k)))) {
       group.forEach((key) => own.add(key));
@@ -190,7 +246,7 @@ export function combatVehicleSlotErrors(
   let used = 0,
     cargo = false;
   for (const { record, crossTech } of mounts.items) {
-    if (crossTech || ARMOR.has(record.id)) continue;
+    if (crossTech || isNativeMegaMekArmorTypeId(record.id)) continue;
     const tank = record.vehicleSlots?.tank;
     if (tank === null || tank === undefined) return [];
     if (JUMP_JETS.has(record.id) || FUEL.has(record.id)) continue;
@@ -213,7 +269,7 @@ export function supportVehicleSlotErrors(source: VehicleSlotUnit): string[] {
   if (!mounts) return [];
   let used = 0;
   for (const { record, crossTech } of mounts.items) {
-    if (crossTech || ARMOR.has(record.id)) continue;
+    if (crossTech || isNativeMegaMekArmorTypeId(record.id)) continue;
     const slots = record.vehicleSlots?.supportVehicle;
     if (slots === null || slots === undefined) return [];
     // getMiscEquipSlots:1646-1660: jump jets take one slot together.

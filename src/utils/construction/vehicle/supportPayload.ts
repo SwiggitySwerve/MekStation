@@ -12,8 +12,13 @@ import {
 import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalogLoader';
 import { getAmmunitionWeightEntry } from '@/utils/construction/equipmentBV/resolution';
 import { isFireWeaponCategory } from '@/utils/equipment/ammunitionCompatibility';
+import { isValidWeight } from '@/utils/physical/weightUtils';
 
-import { isNativeMegaMekWeaponMount } from '../catalogWeight';
+import {
+  isExcludedTestEntityMiscEquip,
+  isNativeMegaMekMiscAmmoId,
+  isNativeMegaMekWeaponMount,
+} from '../catalogWeight';
 import { isSmallSupportVehicle } from './engine';
 import { getVehicleHeatNeutralWeaponHeat } from './mountedWeight';
 import {
@@ -107,15 +112,18 @@ export function computeSupportPayloadWeights(
   const small = isSmallSupportVehicle(unit.tonnage);
   let clips = 0;
   const mounts = unit.equipment.map((mount) => {
-    const ammo = isAmmunitionEquipmentId(mount.equipmentId);
+    const ammoToken = isAmmunitionEquipmentId(mount.equipmentId);
     const lookupId =
-      small && !ammo
+      small && !ammoToken
         ? smallSupportEquipmentId(mount.equipmentId)
         : mount.equipmentId;
-    const catalogItem = ammo
+    const catalogItem = ammoToken
       ? getAmmunitionWeightEntry(mount.equipmentId)
       : (getEquipmentEntry(lookupId) ??
         getEquipmentEntry(mount.equipmentId.replace(/[ /]+/g, '-')));
+    const ammo =
+      ammoToken ||
+      (catalogItem !== undefined && isNativeMegaMekMiscAmmoId(catalogItem.id));
     // Ammunition keeps its own path; only a launcher can be a name stub.
     const registryMass =
       ammo || !catalogItem ? undefined : registryMassOf?.(lookupId, mount.name);
@@ -150,6 +158,7 @@ export function computeSupportPayloadWeights(
         energy: false,
         laser: false,
         miscHeatExcluded: true,
+        excludedMisc: false,
         known: false,
       };
     }
@@ -189,8 +198,10 @@ export function computeSupportPayloadWeights(
           engineWeight,
           isSupportVehicle: true,
         });
-    if (resolvedWeight === undefined) unresolved.push(mount.equipmentId);
-    const weight = resolvedWeight ?? item.weight;
+    const validWeight =
+      resolvedWeight !== undefined && isValidWeight(resolvedWeight);
+    if (!validWeight) unresolved.push(mount.equipmentId);
+    const weight = validWeight ? resolvedWeight : 0;
     // TestEntity.java:938-982: heat-neutral weapon load; small SVs need no sinks.
     const heat = weapon ? (getCatalogHeatNeutralWeaponHeat(item) ?? 0) : 0;
     return {
@@ -205,7 +216,8 @@ export function computeSupportPayloadWeights(
       id: item.id,
       laser: isInsulatorLinkableLaser(item),
       miscHeatExcluded: ammo || weapon,
-      known: resolvedWeight !== undefined,
+      excludedMisc: isExcludedTestEntityMiscEquip(item),
+      known: validWeight,
     };
   });
   // MiscType.java:563-603: the sponson and pintle mechanisms, one owner shared
@@ -264,7 +276,7 @@ export function computeSupportPayloadWeights(
             isSupportVehicle: true,
           },
         ) ?? mount.weight;
-  const miscEquipment = sum((m) => !m.ammo && !m.weapon);
+  const miscEquipment = sum((m) => !m.ammo && !m.weapon && !m.excludedMisc);
   // TestSupportVehicle.java:917-931: no free sinks, none for a small vehicle.
   // The load is the one shared with the combat/editor path (insulators,
   // capacitors and miscellaneous heat included).
@@ -296,9 +308,7 @@ export function computeSupportPayloadWeights(
       : computePowerAmplifierWeight(sum((m) => m.energy)); // TestSupportVehicle.java:871-901
   const turret = (location: string) => {
     const weight = sum((m) => !m.ammo && m.location === location);
-    return isSmallSupportVehicle(unit.tonnage)
-      ? Math.ceil((weight / 10) * 1000) / 1000
-      : computeTurretWeight(TurretType.SINGLE, weight);
+    return computeTurretWeight(TurretType.SINGLE, weight, small);
   };
   const misc = turret('Turret') + turret('Turret 2'); // TestTank.java:178-235; SV :837-854
   return {

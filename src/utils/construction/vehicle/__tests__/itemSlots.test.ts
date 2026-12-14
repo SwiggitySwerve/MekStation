@@ -1,11 +1,68 @@
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
+import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
+import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
+
+import { projectEditorVehicleSourceRuleInput } from '../editorSourceRules';
 import {
   combatVehicleSlotErrors,
   supportVehicleSlotErrors,
   type VehicleSlotUnit,
 } from '../itemSlots';
 import { validateSupportVehicleEquipment } from '../vehicleValidation';
+
+jest.mock('@/services/equipment/EquipmentFileReader', () => ({
+  readJsonFile: async (file: string) =>
+    JSON.parse(
+      readFileSync(
+        join(process.cwd(), 'public/data/equipment/official', file),
+        'utf8',
+      ),
+    ),
+}));
+
+beforeAll(async () => {
+  await getEquipmentRegistry().initialize();
+  await getEquipmentLookupService().initialize();
+});
+
+function loadCanonicalVehicleSlots(
+  file: string,
+  stripSourceIdentity: 'none' | 'ammo' | 'all' = 'none',
+): string[] {
+  const raw = JSON.parse(
+    readFileSync(
+      join(process.cwd(), 'public/data/units/vehicles', file),
+      'utf8',
+    ),
+  );
+  const state = mapToVehicleState(raw);
+  const projected = projectEditorVehicleSourceRuleInput(
+    stripSourceIdentity === 'none'
+      ? state
+      : {
+          ...state,
+          equipment: state.equipment.map((mount) => {
+            if (stripSourceIdentity === 'all' || mount.isAmmo) {
+              const { sourceIdentity: _drop, ...rest } = mount;
+              return rest;
+            }
+            return mount;
+          }),
+        },
+  );
+  if (projected.unitType === UnitType.SUPPORT_VEHICLE) {
+    return supportVehicleSlotErrors(projected);
+  }
+  return combatVehicleSlotErrors(
+    projected,
+    projected.unitType === UnitType.VTOL,
+  );
+}
 
 // Bandit (C) Hovercraft G (mm-data 3058Uu): pinned Java reports
 // "Using 2 slot(s) too many" against 15 available (TestTank.java:331-337).
@@ -60,11 +117,11 @@ const brunel: VehicleSlotUnit = {
 };
 
 describe('vehicle item slots (Tank.getFreeSlots, TestSupportVehicle)', () => {
-  it('reports the Bandit (C) G overrun with Java wording, never above Java', () => {
-    // Java 2: its Clan HMG ammo record has no compatibleWeaponIds, so the two
-    // bins are not provably distinct types and count as one (lower bound).
+  it('reports the Bandit (C) G overrun with exact Java ammo grouping', () => {
+    // MegaMek 48fcb2f64 Tank.java:2650-2662: Clan HMG ammo (MG_HEAVY:3) and
+    // Clan LMG ammo (MG_LIGHT:1) are distinct ammoType:rackSize slots -> 2 too many.
     expect(combatVehicleSlotErrors(bandit)).toEqual([
-      'Not enough item slots available! Using 1 slot(s) too many.',
+      'Not enough item slots available! Using 2 slot(s) too many.',
     ]);
   });
 
@@ -240,10 +297,249 @@ describe('vehicle item slots (Tank.getFreeSlots, TestSupportVehicle)', () => {
         ...at('Rear', [flamer, flamer, mg]),
       ],
     };
-    // Java 10 (20 weapons + 3 ammo types, fire control 0). The SRM 2 ammo
-    // record has no compatibleWeaponIds, so it is not counted (lower bound 9).
+    // MegaMek 48fcb2f64 TestSupportVehicle.java:1032-1037,1570-1663: 20 weapons
+    // + 3 distinct ammoType:rackSize groups (SRM:2, VEHICLE_FLAMER:2, MG:2),
+    // fire control 0 -> 23 used vs 13 available = 10 too many.
     expect(supportVehicleSlotErrors(debbie)).toEqual([
-      'Not enough item slots available! Using 9 slot(s) too many.',
+      'Not enough item slots available! Using 10 slot(s) too many.',
     ]);
+  });
+
+  it('matches pinned Java on canonical overrun vehicles in loaded and resolved editor forms', () => {
+    const cases: readonly (readonly [string, string])[] = [
+      [
+        "Debbie 'The Warcrime Wagon'.json",
+        'Not enough item slots available! Using 10 slot(s) too many.',
+      ],
+      [
+        'Bandit (C) Hovercraft G.json',
+        'Not enough item slots available! Using 2 slot(s) too many.',
+      ],
+      [
+        'Brunel Dump Truck (LRM).json',
+        'Not enough item slots available! Using 4 slot(s) too many.',
+      ],
+      [
+        'Brunel Dump Truck (AC).json',
+        'Not enough item slots available! Using 14 slot(s) too many.',
+      ],
+    ];
+    for (const [file, expected] of cases) {
+      expect(loadCanonicalVehicleSlots(file, 'none')).toEqual([expected]);
+      expect(loadCanonicalVehicleSlots(file, 'ammo')).toEqual([expected]);
+    }
+    // Debbie, Brunel LRM and Brunel AC have no Clan CASE source-identity-only mount,
+    // so stripping every mount's sourceIdentity also yields the exact Java overrun.
+    expect(
+      loadCanonicalVehicleSlots("Debbie 'The Warcrime Wagon'.json", 'all'),
+    ).toEqual(['Not enough item slots available! Using 10 slot(s) too many.']);
+    expect(
+      loadCanonicalVehicleSlots('Brunel Dump Truck (LRM).json', 'all'),
+    ).toEqual(['Not enough item slots available! Using 4 slot(s) too many.']);
+    expect(
+      loadCanonicalVehicleSlots('Brunel Dump Truck (AC).json', 'all'),
+    ).toEqual(['Not enough item slots available! Using 14 slot(s) too many.']);
+  });
+
+  it.each([
+    'Ranger Armored Fighting Vehicle VV1.json',
+    'Asher Hover Scout.json',
+    'Shoden Assault Vehicle (LB-X).json',
+    'Joust Medium Tank BE700.json',
+    'Dreadnought Mk II Land Trailer Configuration #1.json',
+    'Odin Scout Tank (Spotter).json',
+    'Ballista Artillery Trailer.json',
+    'Behemoth Heavy Tank (Refit).json',
+    'Maxim Heavy Hover Transport (Escort).json',
+    'Sturmvogel Maritime Patrol WiGE (LB-2X).json',
+    'Swallow Attack WiGE (Spotter).json',
+    'Yasha VTOL (Interdictor).json',
+  ])(
+    'produces zero false-positive slot errors on tight legal unit %s (loaded and resolved editor)',
+    (file) => {
+      expect(loadCanonicalVehicleSlots(file, 'none')).toEqual([]);
+      expect(loadCanonicalVehicleSlots(file, 'ammo')).toEqual([]);
+      expect(loadCanonicalVehicleSlots(file, 'all')).toEqual([]);
+    },
+  );
+
+  describe('Java ammoType:rackSize grouping and bin distinctions (Tank.java:2650-2662, TestSupportVehicle.java:1618-1641)', () => {
+    // 10 t combat vehicle: 5 + floor(10/5) = 7 available slots.
+    // With 6 1-slot weapons, 1 ammo slot fits (7/7 -> []) and 2 ammo slots
+    // overrun by 1 (8/7 -> "Using 1 slot(s) too many.").
+    const sixSlotHull: VehicleSlotUnit = {
+      tonnage: 10,
+      equipment: Array(6).fill({
+        equipmentId: 'Medium Laser',
+        location: 'Front',
+      }),
+      movement: { jumpMP: 0 },
+      engineType: 0,
+      engineRating: 100,
+      clanEngine: false,
+      armorType: 0,
+      techBase: 'INNER_SPHERE',
+      transporters: [],
+    };
+    const withAmmo = (ids: readonly string[]) =>
+      combatVehicleSlotErrors({
+        ...sixSlotHull,
+        equipment: [
+          ...sixSlotHull.equipment,
+          ...ids.map((equipmentId) => ({ equipmentId, location: 'Body' })),
+        ],
+      });
+
+    it.each([
+      [
+        'SRM-2 + SRM-2 Inferno (native)',
+        ['IS Ammo SRM-2', 'IS Ammo SRM-2 Inferno'],
+      ],
+      [
+        'ammo-srm-2 + generic srm-inferno-ammo (editor)',
+        ['ammo-srm-2', 'srm-inferno-ammo'],
+      ],
+      [
+        'ammo-lrm-15 + generic lrm-swarm-ammo (editor)',
+        ['ammo-lrm-15', 'lrm-swarm-ammo'],
+      ],
+      [
+        'clan-ammo-atm-6 + generic atm-he-ammo (editor)',
+        ['clan-ammo-atm-6', 'atm-he-ammo'],
+      ],
+      ['IS + Clan SRM-2 (same SRM:2)', ['IS Ammo SRM-2', 'Clan Ammo SRM-2']],
+      ['IS + Clan AMS (same AMS:2)', ['ISAMS Ammo', 'CLAMS Ammo']],
+      [
+        'MG full + half (same MG:2)',
+        ['IS Ammo MG - Full', 'IS Machine Gun Ammo - Half'],
+      ],
+      [
+        'LMG full + half (same MG_LIGHT:1)',
+        [
+          'IS Light Machine Gun Ammo - Full',
+          'IS Light Machine Gun Ammo - Half',
+        ],
+      ],
+      [
+        'MML-7 LRM + SRM (same MML:7)',
+        ['IS Ammo MML-7 LRM', 'IS Ammo MML-7 SRM'],
+      ],
+      [
+        'LB 10-X slug + cluster (same AC_LBX:10)',
+        ['IS LB 10-X AC Ammo', 'IS LB 10-X Cluster Ammo'],
+      ],
+      [
+        'ATM-6 standard + ER + HE (same ATM:6)',
+        ['Clan Ammo ATM-6', 'Clan Ammo ATM-6 ER', 'Clan Ammo ATM-6 HE'],
+      ],
+      [
+        'Arrow IV standard + homing (same ARROW_IV:20)',
+        ['ISArrowIVAmmo', 'ISArrowIVHomingAmmo'],
+      ],
+      [
+        'unknown ammo bin alongside known bin keeps conservative lower bound',
+        ['IS Ammo SRM-2', 'IS Ammo Mysterious Unknown'],
+      ],
+    ])('merges same-group bins into 1 slot: %s', (_label, ammoIds) => {
+      expect(withAmmo(ammoIds)).toEqual([]);
+    });
+
+    it.each([
+      ['SRM-2 vs SRM-4 (native)', ['IS Ammo SRM-2', 'IS Ammo SRM-4']],
+      ['ammo-srm-2 vs ammo-srm-4 (editor)', ['ammo-srm-2', 'ammo-srm-4']],
+      [
+        'SRM-2 vs Vehicle Flamer vs MG (resolved editor Debbie bins)',
+        ['ammo-srm-2', 'is-vehicle-flamer-ammo-registry', 'ammo-mg-full'],
+      ],
+      [
+        'HMG full vs LMG half (resolved editor Bandit bins)',
+        ['heavy-machine-gun-ammo-full', 'light-machine-gun-ammo-half'],
+      ],
+      [
+        'LRM-20 vs MG full (resolved editor Brunel LRM bins)',
+        ['ammo-lrm-20', 'ammo-mg-full'],
+      ],
+      [
+        'Long Tom artillery vs Long Tom cannon',
+        ['ISLongTomAmmo', 'ISLongTomCannonAmmo'],
+      ],
+    ])(
+      'counts distinct ammoType:rackSize groups separately: %s',
+      (_label, ammoIds) => {
+        expect(withAmmo(ammoIds)).toEqual([
+          `Not enough item slots available! Using ${ammoIds.length - 1} slot(s) too many.`,
+        ]);
+      },
+    );
+
+    it.each(['ISAntiPersonnelPod', 'antipersonnelpod', 'ISBPod', 'b-pod'])(
+      'keeps non-ammo pod %s counted as equipment, not ammunition',
+      (podId) => {
+        // 7 available slots: 6 lasers + 1 pod (1 tank slot) + 1 SRM-2 ammo (1 slot) = 8 -> 1 too many.
+        expect(
+          combatVehicleSlotErrors({
+            ...sixSlotHull,
+            equipment: [
+              ...sixSlotHull.equipment,
+              { equipmentId: podId, location: 'Body' },
+              { equipmentId: 'ammo-srm-2', location: 'Body' },
+            ],
+          }),
+        ).toEqual([
+          'Not enough item slots available! Using 1 slot(s) too many.',
+        ]);
+      },
+    );
+    it('groups shared launcher/ammo catalog IDs as ammo when explicit isAmmo is supplied', () => {
+      // Hwacha HW1 (50 t SV, 10 slots): 3x MRM 20 (9 slots) + 5x mrm-20 ammo bins (1 slot) = 10 -> valid.
+      expect(
+        supportVehicleSlotErrors({
+          ...brunel,
+          tonnage: 50,
+          equipment: [
+            ...Array(3).fill({
+              equipmentId: 'mrm-20',
+              location: 'Turret',
+              isAmmo: false,
+            }),
+            {
+              equipmentId: 'advanced-fire-control',
+              location: 'Body',
+              isAmmo: false,
+            },
+            ...Array(5).fill({
+              equipmentId: 'mrm-20',
+              location: 'Body',
+              isAmmo: true,
+            }),
+          ],
+        }),
+      ).toEqual([]);
+      // Adding a distinct MRM 10 ammo bin (MRM:10) pushes it to 11/10 -> 1 too many.
+      expect(
+        supportVehicleSlotErrors({
+          ...brunel,
+          tonnage: 50,
+          equipment: [
+            ...Array(3).fill({
+              equipmentId: 'mrm-20',
+              location: 'Turret',
+              isAmmo: false,
+            }),
+            {
+              equipmentId: 'advanced-fire-control',
+              location: 'Body',
+              isAmmo: false,
+            },
+            ...Array(5).fill({
+              equipmentId: 'mrm-20',
+              location: 'Body',
+              isAmmo: true,
+            }),
+            { equipmentId: 'mrm-10', location: 'Body', isAmmo: true },
+          ],
+        }),
+      ).toEqual(['Not enough item slots available! Using 1 slot(s) too many.']);
+    });
   });
 });

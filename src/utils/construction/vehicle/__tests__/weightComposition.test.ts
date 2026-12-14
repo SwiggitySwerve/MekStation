@@ -108,7 +108,12 @@ it('keeps unsupported carrying-space mass unavailable', () => {
       },
       () => undefined,
     ),
-  ).toMatchObject({ carryingSpace: null, remaining: null, isComplete: false });
+  ).toMatchObject({
+    carryingSpace: null,
+    exact: null,
+    remaining: null,
+    isComplete: false,
+  });
 });
 
 it('preserves the facade and every support composition output', () => {
@@ -143,6 +148,8 @@ it('preserves the facade and every support composition output', () => {
     secondaryTurretEquipment: 0,
     turretMounted: 0,
     energyWeapons: 0,
+    exact: 20.5,
+    verifierRounded: null,
     remaining: 29.5,
     secondaryTurretMounted: 0,
     primaryAllowanceOverloaded: false,
@@ -256,6 +263,13 @@ it('rounds the two turrets independently when composing weight', () => {
     },
     () => ({ weight: 2.5 }) as IEquipmentItem,
   );
+  // A mass-only resolver cannot establish Java equipment classes. Keep
+  // those unmeasured while preserving the independently priced turrets.
+  expect(result).toMatchObject({
+    weapons: null,
+    ammo: null,
+    miscEquipment: null,
+  });
   // 0.25 t each rounds to 0.5 t each (1 t total); summing first would give 0.5 t.
   expect(result).toMatchObject({
     turretEquipment: 2.5,
@@ -439,11 +453,35 @@ it('retains structural tech A through mapping and persistence', () => {
   ).toBe(0);
 });
 
-it('rounds the complete represented subtotal after adding fractional source fuel', () => {
-  const parsed = new BlkParserService().parse(supportSources[0].content);
-  if (!parsed.success) throw new Error('fixture parse');
-  const handler = new SupportVehicleUnitHandler();
-  const result = handler.parse({ ...parsed.data.document, fuel: 7.5001 });
-  if (!result.success) throw new Error('handler parse');
-  expect(handler.calculateWeight(result.data.unit)).toBe(150.5);
+it('does not charge an extra half ton when the 150 t WiGE structure is exactly 25.5 t', () => {
+  const base = {
+    tonnage: 150,
+    motionType: M.WIGE,
+    structuralTechRating: 3,
+    equipment: [],
+  };
+  expect(computeSupportStructureWeight(base)).toBe(25.5);
+  expect(computeSupportStructureWeight({ ...base, tonnage: 150.00001 })).toBe(
+    26,
+  );
 });
+
+it.each([
+  [7.5001, 150],
+  [7.505, 150.01],
+  [7.75, 150.25],
+])(
+  'retains the native subtotal for %s t of fuel and applies local precision only before the final charge',
+  (fuel, charge) => {
+    const parsed = new BlkParserService().parse(supportSources[0].content);
+    if (!parsed.success) throw new Error('fixture parse');
+    const handler = new SupportVehicleUnitHandler();
+    const result = handler.parse({ ...parsed.data.document, fuel });
+    if (!result.success) throw new Error('handler parse');
+    const weights = computeSupportVehicleWeight(result.data.unit);
+    expect(weights.exact).toBeCloseTo(142.5 + fuel, 10);
+    expect(weights.total).toBe(150.5);
+    expect(handler.calculateWeight(result.data.unit)).toBe(charge);
+    expect(result.data.unit.totalWeight).toBe(charge);
+  },
+);

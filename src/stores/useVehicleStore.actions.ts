@@ -13,18 +13,21 @@ import {
 import {
   clampLocationArmor,
   getInstalledArmorAllocation,
+  syncVehicleArmorTonnageAfterPointEdit,
 } from '@/utils/construction/vehicle/armor';
 import { getVehicleArmorProfile } from '@/utils/construction/vehicle/armorLimits';
 import { autoAllocateVehicleArmor } from '@/utils/construction/vehicle/editorArmor';
 import {
   computeStoredVehicleEngineRating,
   computeCruiseMPFromRating,
+  isSmallSupportVehicle,
 } from '@/utils/construction/vehicle/engine';
 import {
   computePowerAmplifierWeight,
   isPowerAmplifierEnergyWeapon,
   requiresPowerAmplifiers,
 } from '@/utils/construction/vehicle/powerAmplifier';
+import { isValidWeight } from '@/utils/physical/weightUtils';
 
 import { calculateFlankMP } from './useVehicleStore.helpers';
 import {
@@ -33,6 +36,45 @@ import {
   createEmptyVehicleArmorAllocation,
   createEmptyVTOLArmorAllocation,
 } from './vehicleState';
+
+export function setIsOmniLogic(
+  state: VehicleStore,
+  isOmni: boolean,
+): Partial<VehicleStore> {
+  return {
+    isOmni,
+    ...(!isOmni && state.baseChassisFireConWeight !== undefined
+      ? { baseChassisFireConWeight: undefined }
+      : {}),
+    isModified: true,
+    lastModifiedAt: Date.now(),
+  };
+}
+
+/**
+ * Set or clear support-vehicle Omni base-chassis fire-control weight (tons).
+ * Preserves explicit 0 vs undefined omission and exact amount precision;
+ * ignores combat vehicles and rejects non-finite or negative inputs.
+ */
+export function setBaseChassisFireConWeightLogic(
+  state: VehicleStore,
+  weight: number | undefined,
+): Partial<VehicleStore> {
+  if (state.unitType !== UnitType.SUPPORT_VEHICLE) return {};
+  if (weight === undefined) {
+    return {
+      baseChassisFireConWeight: undefined,
+      isModified: true,
+      lastModifiedAt: Date.now(),
+    };
+  }
+  if (!isValidWeight(weight)) return {};
+  return {
+    baseChassisFireConWeight: weight === 0 ? 0 : weight,
+    isModified: true,
+    lastModifiedAt: Date.now(),
+  };
+}
 
 export function setEngineRatingLogic(
   state: VehicleStore,
@@ -119,6 +161,17 @@ export function setMotionTypeLogic(
     unitType = UnitType.VEHICLE;
   }
 
+  const nextUnitType =
+    state.unitType === UnitType.SUPPORT_VEHICLE ? state.unitType : unitType;
+  const armorChanged = armorAllocation !== state.armorAllocation;
+  const nextArmorTonnage = armorChanged
+    ? syncVehicleArmorTonnageAfterPointEdit(state, {
+        ...state,
+        unitType: nextUnitType,
+        armorAllocation,
+      })
+    : undefined;
+
   return {
     motionType,
     engineRating: computeStoredVehicleEngineRating(
@@ -128,13 +181,13 @@ export function setMotionTypeLogic(
       state.unitType === UnitType.SUPPORT_VEHICLE,
       state.engineType === VehicleOnlyEngineType.NONE,
     ),
-    unitType:
-      state.unitType === UnitType.SUPPORT_VEHICLE ? state.unitType : unitType,
+    unitType: nextUnitType,
     armorAllocation,
-    // A new layout has no stated source locations; its save writes them all.
-    ...(armorAllocation === state.armorAllocation
+    ...(nextArmorTonnage === undefined
       ? {}
-      : { sourceArmorLocations: undefined }),
+      : { armorTonnage: nextArmorTonnage }),
+    // A new layout has no stated source locations; its save writes them all.
+    ...(armorChanged ? { sourceArmorLocations: undefined } : {}),
     isModified: true,
     lastModifiedAt: Date.now(),
   };
@@ -167,6 +220,7 @@ export function clearAllArmorLogic(state: VehicleStore): Partial<VehicleStore> {
       state.motionType === GroundMotionType.VTOL
         ? createEmptyVTOLArmorAllocation()
         : createEmptyVehicleArmorAllocation(),
+    armorTonnage: 0,
     isModified: true,
     lastModifiedAt: Date.now(),
   };
@@ -178,36 +232,68 @@ export function setLocationArmorLogic(
   points: number,
 ): Partial<VehicleStore> {
   const profile = getVehicleArmorProfile(state);
+  const armorAllocation = {
+    ...state.armorAllocation,
+    [location]: clampLocationArmor(
+      state.tonnage,
+      location,
+      points,
+      profile.hasTurret,
+      profile.isVTOL,
+      profile,
+    ),
+  };
+  const nextArmorTonnage = syncVehicleArmorTonnageAfterPointEdit(state, {
+    ...state,
+    armorAllocation,
+  });
   return {
-    armorAllocation: {
-      ...state.armorAllocation,
-      [location]: clampLocationArmor(
-        state.tonnage,
-        location,
-        points,
-        profile.hasTurret,
-        profile.isVTOL,
-        profile,
-      ),
-    },
+    armorAllocation,
+    ...(nextArmorTonnage === undefined
+      ? {}
+      : { armorTonnage: nextArmorTonnage }),
     isModified: true,
     lastModifiedAt: Date.now(),
   };
 }
 
 export function setTurretTypeLogic(
-  state: Pick<VehicleState, 'turret' | 'tonnage' | 'armorAllocation'>,
+  state: Pick<VehicleState, 'turret' | 'tonnage' | 'armorAllocation'> &
+    Partial<
+      Pick<
+        VehicleState,
+        | 'unitType'
+        | 'armorType'
+        | 'armorTonnage'
+        | 'usesBarArmor'
+        | 'barRating'
+        | 'barMaterialRating'
+        | 'armorTechRating'
+        | 'structuralTechRating'
+        | 'secondaryTurret'
+      >
+    >,
   type: TurretType,
 ): Partial<VehicleStore> {
   if (type === TurretType.NONE) {
+    const armorAllocation = getInstalledArmorAllocation(
+      state.armorAllocation,
+      false,
+      false,
+    );
+    const nextArmorTonnage = syncVehicleArmorTonnageAfterPointEdit(state, {
+      ...state,
+      turret: null,
+      secondaryTurret: null,
+      armorAllocation,
+    });
     return {
       turret: null,
       secondaryTurret: null,
-      armorAllocation: getInstalledArmorAllocation(
-        state.armorAllocation,
-        false,
-        false,
-      ),
+      armorAllocation,
+      ...(nextArmorTonnage === undefined
+        ? {}
+        : { armorTonnage: nextArmorTonnage }),
       isModified: true,
       lastModifiedAt: Date.now(),
     };
@@ -250,9 +336,17 @@ export function setHasSecondaryTurretLogic(
       true,
       false,
     );
+    const nextArmorTonnage = syncVehicleArmorTonnageAfterPointEdit(state, {
+      ...state,
+      secondaryTurret: null,
+      armorAllocation: nextAllocation,
+    });
     return {
       secondaryTurret: null,
       armorAllocation: nextAllocation,
+      ...(nextArmorTonnage === undefined
+        ? {}
+        : { armorTonnage: nextArmorTonnage }),
       isModified: true,
       lastModifiedAt: Date.now(),
     };
@@ -328,8 +422,17 @@ export function derivePowerAmpWeightLogic(
   state: VehicleStore,
   resolvedItems?: IEquipmentItem[],
 ): Partial<VehicleStore> {
-  if (!requiresPowerAmplifiers(state.engineType) || !resolvedItems) {
-    // Fusion engines need no power amps; also reset when items unavailable
+  // TestSupportVehicle.java:871-875 & TestTank.java:740-742 (MegaMek 48fcb2f64a1b):
+  // small support vehicles (< 5 t) use infantry weapons and need 0 t power amps.
+  const isSmallSupport =
+    state.unitType === UnitType.SUPPORT_VEHICLE &&
+    isSmallSupportVehicle(state.tonnage);
+  if (
+    isSmallSupport ||
+    !requiresPowerAmplifiers(state.engineType) ||
+    !resolvedItems
+  ) {
+    // Fusion/fission engines and small support vehicles need no power amps; also reset when items unavailable
     return {
       powerAmpWeight: 0,
       isModified: true,

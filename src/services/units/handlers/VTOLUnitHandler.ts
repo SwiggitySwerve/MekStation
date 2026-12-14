@@ -6,6 +6,7 @@
  *
  * @see openspec/changes/add-multi-unit-type-support/tasks.md
  */
+import { blkEngineName } from '@/services/conversion/blkEngineIdentity';
 import {
   blkVehicleArmorLengthError,
   resolveBlkVehicleArmor,
@@ -55,9 +56,17 @@ import {
   withConstructionDiagnostics,
 } from './unitHandlerShared';
 import {
-  rejectIncompleteCombatVehicleWeight,
+  calculateGroundVehicleHandlerBV,
+  extractCombatVehiclePatchwork,
+} from './vehicleHandlerBV';
+import {
+  nativeVehicleTechnology,
   withNativeVTOLWeight,
 } from './vehicleHandlerWeight';
+import {
+  calculateVTOLUnitWeight,
+  validateVTOLReportedWeight,
+} from './vehicleUnitHandlerWeight';
 
 // ============================================================================
 // Constants
@@ -133,6 +142,12 @@ export class VTOLUnitHandler extends AbstractUnitTypeHandler<IVTOL> {
     // Armor
     const armorType = document.armorType || 0;
     const armor = document.armor || [];
+    const layoutArmor = resolveBlkVehicleArmor(
+      'VTOL',
+      document.motionType,
+      document.tonnage,
+      armor,
+    );
     const armorByLocation = this.parseArmorByLocation(armor);
     const totalArmorPoints = armor.reduce((sum, val) => sum + val, 0);
     const armorLayoutError = blkVehicleArmorLengthError(
@@ -141,6 +156,7 @@ export class VTOLUnitHandler extends AbstractUnitTypeHandler<IVTOL> {
       document.tonnage,
       armor,
     );
+    const patchwork = extractCombatVehiclePatchwork(document, layoutArmor);
 
     // Chin turret configuration
     const chinTurret = this.parseChinTurret(document);
@@ -158,6 +174,7 @@ export class VTOLUnitHandler extends AbstractUnitTypeHandler<IVTOL> {
     return withNativeVTOLWeight(document, {
       unitType: UnitType.VTOL,
       ...turretSource.facts,
+      ...nativeVehicleTechnology(document, 'VTOL'),
       internalStructureType: document.internalType ?? 0,
       structureLocations: BLK_VTOL_ARMOR_LOCATIONS.slice(0, armor.length),
       motionType,
@@ -165,6 +182,7 @@ export class VTOLUnitHandler extends AbstractUnitTypeHandler<IVTOL> {
       engineType,
       engineRating,
       armorType,
+      ...patchwork,
       armor,
       armorByLocation,
       armorLayoutError,
@@ -315,31 +333,37 @@ export class VTOLUnitHandler extends AbstractUnitTypeHandler<IVTOL> {
   /**
    * Validate VTOL-specific rules
    */
-  protected validateTypeSpecificRules(unit: IVTOL): UnitValidationMessages {
-    return validateVehicleSourceRules(unit);
+  protected validateTypeSpecificRules(
+    unit: IVTOL,
+    validationYear?: number,
+  ): UnitValidationMessages {
+    if (
+      unit.unitType !== UnitType.VTOL ||
+      !unit.movement ||
+      !Array.isArray(unit.equipment)
+    ) {
+      return { errors: [], warnings: [], infos: [] };
+    }
+    try {
+      blkEngineName(unit.engineType);
+    } catch {
+      return { errors: [], warnings: [], infos: [] };
+    }
+    return validateVehicleSourceRules(unit, validationYear);
   }
+
+  protected override validateReportedWeight = validateVTOLReportedWeight;
 
   /**
    * Calculate VTOL weight
    */
-  protected calculateTypeSpecificWeight(_unit: IVTOL): number {
-    return rejectIncompleteCombatVehicleWeight();
-  }
+  protected calculateTypeSpecificWeight = calculateVTOLUnitWeight;
 
   /**
    * Calculate VTOL BV
    */
   protected calculateTypeSpecificBV(unit: IVTOL): number {
-    let bv = 0;
-
-    // Armor BV (lower than ground vehicles due to fragility)
-    bv += unit.totalArmorPoints * 2;
-
-    // Movement modifier (VTOLs get bonus for speed)
-    const movementMod = 1 + (unit.movement.cruiseMP - 1) * 0.15;
-    bv *= movementMod;
-
-    return Math.round(bv);
+    return calculateGroundVehicleHandlerBV(unit);
   }
 }
 

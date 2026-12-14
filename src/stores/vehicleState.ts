@@ -9,6 +9,7 @@ import type { StoreEquipmentActions } from '@/stores/equipmentStoreActions';
  */
 import type { UnitIdentityActions } from '@/stores/unitStoreIdentityActions';
 import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
+import type { IUnitPublicationSource } from '@/types/unit/UnitPublication';
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import {
@@ -29,7 +30,7 @@ import {
   TurretType,
   ITurretConfiguration,
   IVehicleMountedEquipment,
-  IVehicleTurretSourceContext,
+  IVehicleAllowanceSourceContext,
 } from '@/types/unit/VehicleInterfaces';
 import {
   computeFlankMP,
@@ -138,9 +139,10 @@ export function createVehicleMountedEquipment(
  */
 export interface VehicleState
   extends
-    IVehicleTurretSourceContext,
+    IVehicleAllowanceSourceContext,
     IUnitSaveMetadata,
-    IUnitTechBaseIdentity {
+    IUnitTechBaseIdentity,
+    IUnitPublicationSource {
   // =========================================================================
   // Identity
   // =========================================================================
@@ -292,8 +294,14 @@ export interface VehicleState
   /** Canonical carrying bays; omitted legacy saves have no represented bays. */
   transporters?: readonly string[];
 
-  /** BAR rating for support vehicles (1–10); null for combat vehicles */
+  /** Support-vehicle fuel allocation in tons (BLK `<fuel>`); omitted when unstated. */
+  fuelTonnage?: number;
+
+  /** Explicit support protection (2–10). Null means no authored rating. */
   barRating: number | null;
+
+  /** Installed BAR material if protection is different or absent. */
+  barMaterialRating?: number;
 
   /** Power amplifier weight (tons) — required on ICE/Fuel Cell vehicles with energy weapons */
   powerAmpWeight: number;
@@ -365,7 +373,11 @@ export interface VehicleActions
   // Construction fields
   setStructureType: (structureType: VehicleStructureType) => void;
   setPassengerSlots: (passengerSlots: number) => void;
+  setTransporters: (transporters: readonly string[] | undefined) => void;
+  setBaseChassisFireConWeight: (weight: number | undefined) => void;
+  setFuelTonnage: (fuelTonnage: number | undefined) => void;
   setBarRating: (barRating: number | null) => void;
+  setBarMaterialRating: (barMaterialRating: number | undefined) => void;
   /**
    * Recompute powerAmpWeight from current equipment list and engine type.
    * Caller may pass resolved catalog items to determine energy weapon weights;
@@ -401,7 +413,7 @@ export type VehicleStore = VehicleState & VehicleActions;
 /**
  * Options for creating a new vehicle
  */
-export interface CreateVehicleOptions extends IVehicleTurretSourceContext {
+export interface CreateVehicleOptions extends IVehicleAllowanceSourceContext {
   hasNoControlSystems?: boolean;
   id?: string;
   name: string;
@@ -471,6 +483,10 @@ export function createDefaultVehicleState(
     baseChassisTurretWeight: options.baseChassisTurretWeight,
     baseChassisSecondaryTurretWeight: options.baseChassisSecondaryTurretWeight,
     baseChassisSponsonPintleWeight: options.baseChassisSponsonPintleWeight,
+    ...(unitType === UnitType.SUPPORT_VEHICLE &&
+    options.baseChassisFireConWeight !== undefined
+      ? { baseChassisFireConWeight: options.baseChassisFireConWeight }
+      : {}),
     hasNoControlSystems: options.hasNoControlSystems ?? false,
 
     // Engine & Movement

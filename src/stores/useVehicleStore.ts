@@ -23,8 +23,16 @@ import {
   createUnitIdentityActions,
   modificationPatch,
 } from '@/stores/unitStoreIdentityActions';
+import {
+  editSupportArmorType,
+  editSupportBarMaterialRating,
+  editSupportProtectionRating,
+} from '@/types/construction/supportArmorEdit';
 import { IEquipmentItem } from '@/types/equipment';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { getSupportArmorBarRating } from '@/utils/construction/vehicle/armor';
 import { computeFlankMP } from '@/utils/construction/vehicle/engine';
+import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
 
 import {
   pickPersistedVehicleState,
@@ -40,15 +48,16 @@ import {
 
 // Re-export types for convenience
 export type { VehicleStore } from './vehicleState';
-import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
 
 import {
   autoAllocateArmorLogic,
   clearAllArmorLogic,
   derivePowerAmpWeightLogic,
+  setBaseChassisFireConWeightLogic,
   setCruiseMPLogic,
   setEngineRatingLogic,
   setHasSecondaryTurretLogic,
+  setIsOmniLogic,
   setLocationArmorLogic,
   setMotionTypeLogic,
   setSecondaryTurretTypeLogic,
@@ -99,12 +108,10 @@ export function createVehicleStore(
 
         setHasNoControlSystems: (hasNoControlSystems) =>
           set({ hasNoControlSystems, ...modificationPatch() }),
-        setIsOmni: (isOmni) =>
-          set({
-            isOmni,
-            isModified: true,
-            lastModifiedAt: Date.now(),
-          }),
+        setIsOmni: (isOmni) => set((state) => setIsOmniLogic(state, isOmni)),
+
+        setBaseChassisFireConWeight: (weight) =>
+          set((state) => setBaseChassisFireConWeightLogic(state, weight)),
 
         // =================================================================
         // Engine & Movement Actions
@@ -141,11 +148,19 @@ export function createVehicleStore(
         // =================================================================
 
         setArmorType: (type) =>
-          set({
-            armorType: type,
-            usesBarArmor: false,
-            isModified: true,
-            lastModifiedAt: Date.now(),
+          set((state) => {
+            const patch = editSupportArmorType(
+              {
+                isSupport: state.unitType === UnitType.SUPPORT_VEHICLE,
+                armorType: state.armorType,
+                usesBarArmor: state.usesBarArmor,
+                barRating: state.barRating,
+                barMaterialRating: state.barMaterialRating,
+              },
+              type,
+              getSupportArmorBarRating,
+            );
+            return patch ? { ...patch, ...modificationPatch() } : state;
           }),
 
         setArmorTonnage: (tonnage) =>
@@ -180,11 +195,47 @@ export function createVehicleStore(
             lastModifiedAt: Date.now(),
           }),
 
-        setBarRating: (barRating: number | null) =>
+        setTransporters: (transporters) =>
           set({
-            barRating,
-            isModified: true,
-            lastModifiedAt: Date.now(),
+            transporters:
+              transporters === undefined ? undefined : [...transporters],
+            ...modificationPatch(),
+          }),
+
+        setFuelTonnage: (fuelTonnage) =>
+          set({
+            fuelTonnage,
+            ...modificationPatch(),
+          }),
+
+        setBarRating: (barRating: number | null) =>
+          set((state) => {
+            const patch = editSupportProtectionRating(
+              {
+                isSupport: state.unitType === UnitType.SUPPORT_VEHICLE,
+                armorType: state.armorType,
+                usesBarArmor: state.usesBarArmor === true,
+                barRating: state.barRating,
+                barMaterialRating: state.barMaterialRating,
+              },
+              barRating,
+            );
+            return patch ? { ...patch, ...modificationPatch() } : state;
+          }),
+
+        setBarMaterialRating: (barMaterialRating: number | undefined) =>
+          set((state) => {
+            const patch = editSupportBarMaterialRating(
+              {
+                isSupport: state.unitType === UnitType.SUPPORT_VEHICLE,
+                armorType: state.armorType,
+                usesBarArmor: state.usesBarArmor === true,
+                barRating: state.barRating,
+                barMaterialRating: state.barMaterialRating,
+              },
+              barMaterialRating,
+            );
+            return patch ? { ...patch, ...modificationPatch() } : state;
           }),
 
         derivePowerAmpWeight: (resolvedItems?: IEquipmentItem[]) =>

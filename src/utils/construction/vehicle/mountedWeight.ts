@@ -3,7 +3,7 @@ import type { IEquipmentItem } from '@/types/equipment';
 import type {
   IVehicleMountedEquipment,
   ITurretConfiguration,
-  IVehicleTurretSourceContext,
+  IVehicleAllowanceSourceContext,
 } from '@/types/unit/VehicleInterfaces';
 
 import { formulaEvaluator } from '@/services/equipment/FormulaEvaluator';
@@ -13,14 +13,16 @@ import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
-import {
-  isFireWeaponCategory,
-  isWeaponCategory,
-} from '@/utils/equipment/ammunitionCompatibility';
+import { isFireWeaponCategory } from '@/utils/equipment/ammunitionCompatibility';
+import { atTonnageBoundary } from '@/utils/physical/tonnage';
 import { isValidWeight } from '@/utils/physical/weightUtils';
 
 import type { VehicleControlsLiftContext } from './controlsLift';
 
+import {
+  isNativeMegaMekMiscAmmoId,
+  isNativeMegaMekWeaponMount,
+} from '../catalogWeight';
 import { countsTowardTargetingComputer } from '../targetingComputerMass';
 import {
   computeVehicleInstalledEngineWeight,
@@ -28,14 +30,20 @@ import {
   type VehicleInstalledEngineState,
 } from './engine';
 import {
-  computeTurretEquipmentWeight,
   getVehicleSourceIdentity,
   isClanCaseSourceId,
 } from './equipmentMounts';
+import {
+  computeTestTankMountedTerms,
+  sumMountedWeights,
+  type TestTankMountedEquipmentTerms,
+} from './mountedEquipmentTerms';
+export type { TestTankMountedEquipmentTerms } from './mountedEquipmentTerms';
 import { isPowerAmplifierEnergyWeapon } from './powerAmplifier';
 import { smallSupportClipWeight } from './smallSupportWeapons';
 import {
   applyVehicleMountMechanismWeights,
+  computeTurretWeight,
   getVehicleTurretMechanismFigures,
   isSponsonMechanismPayload,
   isVehicleMechanismMountId,
@@ -79,7 +87,7 @@ export function getVehicleHeatNeutralWeaponHeat(
 
 export interface VehicleMountedWeightState
   extends
-    IVehicleTurretSourceContext,
+    IVehicleAllowanceSourceContext,
     Pick<VehicleControlsLiftContext, 'unitType'>,
     Partial<Omit<VehicleInstalledEngineState, 'unitType'>> {
   equipment: readonly IVehicleMountedEquipment[];
@@ -87,6 +95,126 @@ export interface VehicleMountedWeightState
   secondaryTurret: ITurretConfiguration | null;
   year?: number;
   engineWeight?: number;
+}
+
+/** One owner for Basic/Advanced Fire Control catalog identities. */
+export function isFireControlMountId(id: string): boolean {
+  return id === 'basic-fire-control' || id === 'advanced-fire-control';
+}
+
+export interface SupportFireControlAllowanceContext {
+  readonly isSupportVehicle: boolean;
+  readonly isOmni?: boolean;
+  /** Whether Basic or Advanced Fire Control is mounted; null while unresolved. */
+  readonly hasFireControl?: boolean | null;
+  /** Total mounted weapon tonnage (`supportVee.getWeaponList()`); null while unresolved. */
+  readonly weaponWeight?: number | null;
+  /** Omni support base-chassis fire-control weight (tons); omitted defaults to 0.0 (Entity.java:344). */
+  readonly baseChassisFireConWeight?: number;
+  /** Precomputed overload state from mountedWeight when raw facts are not re-supplied. */
+  readonly precomputedOverloaded?: boolean | null;
+}
+
+export interface SupportFireControlAllowanceResult {
+  readonly overloaded: boolean | null;
+  readonly issues: readonly string[];
+}
+
+/**
+ * Derive fire-control presence and total mounted weapon weight (`getWeaponList()`)
+ * from resolved mounts (`TestSupportVehicle.java:1144-1161`, MegaMek `48fcb2f64a1b`).
+ */
+export function getSupportFireControlFactsFromMounts(
+  mounts: readonly Pick<
+    VehicleMountFigure,
+    'id' | 'item' | 'weapon' | 'isAmmunition' | 'weight'
+  >[],
+): { hasFireControl: boolean | null; weaponWeight: number | null } {
+  const hasUnresolvedNonAmmo = mounts.some(
+    (m) => m.item === undefined && !m.isAmmunition,
+  );
+  const resolvedHasFireControl = mounts.some(
+    (m) => m.item !== undefined && isFireControlMountId(m.id),
+  );
+  const hasFireControl = resolvedHasFireControl
+    ? true
+    : hasUnresolvedNonAmmo
+      ? null
+      : false;
+  if (hasUnresolvedNonAmmo) {
+    return { hasFireControl, weaponWeight: null };
+  }
+  let weaponWeight = 0;
+  for (const mount of mounts) {
+    if (!mount.weapon) continue;
+    if (mount.weight === null || !isValidWeight(mount.weight)) {
+      return { hasFireControl, weaponWeight: null };
+    }
+    weaponWeight += mount.weight;
+  }
+  return {
+    hasFireControl,
+    weaponWeight: Number.isFinite(weaponWeight) ? weaponWeight : null,
+  };
+}
+
+/**
+ * One owner for Omni support-vehicle base-chassis fire-control capacity
+ * (`TestSupportVehicle.java:1144-1161` at MegaMek `48fcb2f64a1b`; `Entity.java:344`
+ * default `0.0`). Checks `weaponWeight / 10.0 > baseChassisFireConWeight` without
+ * hundredths truncation so small-SV kilogram/sub-kilogram limits remain exact,
+ * while `atTonnageBoundary` prevents IEEE-754 sum noise from false overloads.
+ */
+export function evaluateSupportFireControlAllowance(
+  context: SupportFireControlAllowanceContext,
+): SupportFireControlAllowanceResult {
+  if (!context.isSupportVehicle) {
+    return { overloaded: false, issues: [] };
+  }
+  if (
+    context.baseChassisFireConWeight !== undefined &&
+    !isValidWeight(context.baseChassisFireConWeight)
+  ) {
+    return {
+      overloaded: null,
+      issues: ['Base chassis fire control mass is invalid'],
+    };
+  }
+  if (!context.isOmni || context.hasFireControl === false) {
+    return { overloaded: false, issues: [] };
+  }
+  if (
+    context.hasFireControl === undefined &&
+    context.weaponWeight === undefined
+  ) {
+    return {
+      overloaded:
+        context.precomputedOverloaded === undefined
+          ? false
+          : context.precomputedOverloaded,
+      issues: [],
+    };
+  }
+  if (
+    context.hasFireControl === null ||
+    context.hasFireControl === undefined ||
+    context.weaponWeight === null ||
+    context.weaponWeight === undefined
+  ) {
+    return { overloaded: null, issues: [] };
+  }
+  if (!isValidWeight(context.weaponWeight)) {
+    return {
+      overloaded: null,
+      issues: ['Fire control weapon mass is invalid'],
+    };
+  }
+  const required = context.weaponWeight / 10;
+  const allowed = context.baseChassisFireConWeight ?? 0;
+  return {
+    overloaded: required > allowed && !atTonnageBoundary(required, allowed),
+    issues: [],
+  };
 }
 
 /** One mount as this owner resolved and weighed it (final mass, after variable rules). */
@@ -104,7 +232,7 @@ export interface VehicleMountFigure {
   readonly pintleMounted: boolean;
 }
 
-export interface VehicleMountedWeightBreakdown {
+export interface VehicleMountedWeightBreakdown extends Partial<TestTankMountedEquipmentTerms> {
   equipment: number | null;
   /** Non-ammunition mechanism basis; armor-type mount facts remain unrepresented. */
   turretEquipment: number | null;
@@ -118,6 +246,8 @@ export interface VehicleMountedWeightBreakdown {
   secondaryTurret: number | null;
   primaryAllowanceOverloaded: boolean | null;
   secondaryAllowanceOverloaded: boolean | null;
+  /** Omni support vehicles only (`TestSupportVehicle.java:1155-1161`). */
+  fireControlAllowanceOverloaded?: boolean | null;
   unresolvedMountIds: readonly string[];
   issues: readonly string[];
 }
@@ -168,6 +298,12 @@ export function computeVehicleMountedWeightFigures(
   const mounted = state.equipment.map((mount, order) => {
     const item = resolve(mount.equipmentId, mount.isAmmo === true);
     const equipmentId = item?.id ?? mount.equipmentId;
+    const isAmmunition =
+      mount.isAmmo === true ||
+      item?.category === EquipmentCategory.AMMUNITION ||
+      isNativeMegaMekMiscAmmoId(equipmentId);
+    const weapon =
+      item !== undefined && !isAmmunition && isNativeMegaMekWeaponMount(item);
     const clanCase = isClanCaseMount(mount, item);
     const accessoryMass =
       item &&
@@ -197,7 +333,7 @@ export function computeVehicleMountedWeightFigures(
       clanCase,
       instanceId: mount.id,
       sourceId: getVehicleSourceIdentity(mount)?.sourceId ?? mount.equipmentId,
-      weapon: item !== undefined && isFireWeaponCategory(item.category),
+      weapon,
       id: equipmentId,
       location: mount.location,
       order,
@@ -218,14 +354,11 @@ export function computeVehicleMountedWeightFigures(
         countsTowardTargetingComputer(equipmentId, item.category),
       heat: item === undefined ? null : getVehicleHeatNeutralWeaponHeat(item),
       // Native MiscType includes electronics (Nova CEWS), but never weapons/ammo.
-      miscHeatExcluded:
-        item === undefined ||
-        item.category === EquipmentCategory.AMMUNITION ||
-        isWeaponCategory(item.category),
-      isAmmunition: item?.category === EquipmentCategory.AMMUNITION,
+      miscHeatExcluded: item === undefined || isAmmunition || weapon,
+      isAmmunition,
       sponsonPayload: isSponsonMechanismPayload({
         isSponsonMounted: mount.isSponsonMounted,
-        isAmmunition: item?.category === EquipmentCategory.AMMUNITION,
+        isAmmunition,
         id: item?.id ?? mount.equipmentId,
       }),
       pintleMounted: mount.isPintleTurretMounted === true,
@@ -236,46 +369,84 @@ export function computeVehicleMountedWeightFigures(
         mount.isTurretMounted && mount.location !== VehicleLocation.TURRET_2,
     };
   });
-  const sum = (group: typeof mounted, label: string): number | null => {
-    const resolved: Array<{ isTurretMounted: boolean; weight: number }> = [];
-    for (const mount of group) {
-      if (mount.weight === null) return null;
-      resolved.push({ isTurretMounted: true, weight: mount.weight });
-    }
-    const result = computeTurretEquipmentWeight(resolved);
-    if (Number.isFinite(result)) return result;
-    issues.push(`${label}: summed mass is nonfinite`);
-    return null;
-  };
-  if (state.tonnage !== undefined) {
-    // MiscType.java:714-722: AMS and non-support infantry weapons are not basis.
-    const weaponWeight = sum(
-      mounted.filter(
-        (m) =>
-          m.item !== undefined && m.weapon && isFireControlBasisWeapon(m.item),
-      ),
-      'Fire control basis',
-    );
-    for (const mount of mounted)
-      if (mount.item && !mount.clanCase) {
-        const weight = resolveVehicleVariableMass(mount.item, mount.sourceId, {
-          tonnage: state.tonnage,
-          engineWeight,
-          weaponWeight: weaponWeight ?? undefined,
-          isSupportVehicle: state.unitType === UnitType.SUPPORT_VEHICLE,
-        });
-        // Keep the existing unsupported-rule policy; the complete handler total
-        // remains reserved. Newly computed invalid mass is explicitly unavailable.
-        if (weight !== undefined) {
-          mount.weight = isValidWeight(weight) ? weight : null;
-          if (mount.weight === null) {
-            unresolvedMountIds.push(mount.instanceId);
-            issues.push(
-              `Mount ${mount.instanceId}: invalid variable equipment mass`,
-            );
-          }
+  const sum = (group: typeof mounted, label: string): number | null =>
+    sumMountedWeights(group, label, issues);
+  const isSupport = state.unitType === UnitType.SUPPORT_VEHICLE;
+  // MiscType.java:707-711 (48fcb2f64a1b): baseChassisFireConWeight applies to
+  // support vehicles only; reuse the single allowance owner for invalid-input fail-closed.
+  const baseChassisFireConIssues = evaluateSupportFireControlAllowance({
+    isSupportVehicle: isSupport,
+    baseChassisFireConWeight: state.baseChassisFireConWeight,
+  }).issues;
+  const invalidBaseChassisFireConWeight = baseChassisFireConIssues.length > 0;
+  if (invalidBaseChassisFireConWeight) {
+    issues.push(...baseChassisFireConIssues);
+  }
+  const baseChassisFireConWeight =
+    isSupport && !invalidBaseChassisFireConWeight
+      ? state.baseChassisFireConWeight
+      : undefined;
+  const hasUnresolvedFireControlBasisMount = mounted.some(
+    (m) => m.item === undefined && state.equipment[m.order].isAmmo !== true,
+  );
+  // MiscType.java:714-722: AMS and non-support infantry weapons are not basis.
+  const weaponWeight = hasUnresolvedFireControlBasisMount
+    ? null
+    : sum(
+        mounted.filter(
+          (m) =>
+            m.item !== undefined &&
+            m.weapon &&
+            isFireControlBasisWeapon(m.item),
+        ),
+        'Fire control basis',
+      );
+  const hasPositiveTonnage =
+    state.tonnage !== undefined &&
+    Number.isFinite(state.tonnage) &&
+    state.tonnage > 0;
+  for (const mount of mounted) {
+    if (!mount.item || mount.clanCase) continue;
+    const isFireControl = isFireControlMountId(mount.item.id);
+    if (isFireControl) {
+      if (invalidBaseChassisFireConWeight) {
+        mount.weight = null;
+        unresolvedMountIds.push(mount.instanceId);
+        continue;
+      }
+      if ((baseChassisFireConWeight ?? 0) === 0) {
+        if (!hasPositiveTonnage || weaponWeight === null) {
+          mount.weight = null;
+          unresolvedMountIds.push(mount.instanceId);
+          issues.push(
+            !hasPositiveTonnage
+              ? `Mount ${mount.instanceId}: missing tonnage for fire control mass`
+              : `Mount ${mount.instanceId}: unresolved fire control weapon basis`,
+          );
+          continue;
         }
       }
+    } else if (state.tonnage === undefined) {
+      continue;
+    }
+    const weight = resolveVehicleVariableMass(mount.item, mount.sourceId, {
+      tonnage: state.tonnage ?? 0,
+      engineWeight,
+      weaponWeight: weaponWeight ?? undefined,
+      baseChassisFireConWeight,
+      isSupportVehicle: isSupport,
+    });
+    // Keep the existing unsupported-rule policy; the complete handler total
+    // remains reserved. Newly computed invalid mass is explicitly unavailable.
+    if (weight !== undefined) {
+      mount.weight = isValidWeight(weight) ? weight : null;
+      if (mount.weight === null) {
+        unresolvedMountIds.push(mount.instanceId);
+        issues.push(
+          `Mount ${mount.instanceId}: invalid variable equipment mass`,
+        );
+      }
+    }
   }
   // MiscType.java:614-616: reuse the formula owner after variable weapon mass;
   // TestTank.java:178-226 derives turret mechanism mass from mounted tonnage.
@@ -363,17 +534,24 @@ export function computeVehicleMountedWeightFigures(
     'Power amplifier basis',
   );
   const mechanism = (
-    configuration: ITurretConfiguration | null,
+    cfg: ITurretConfiguration | null,
     basis: number | null,
-    allowance: number | undefined,
-  ) =>
-    getVehicleTurretMechanismFigures({
-      type: configuration?.type ?? TurretType.NONE,
+    baseChassisWeight: number | undefined,
+  ) => {
+    const type = cfg?.type ?? TurretType.NONE;
+    const s = getVehicleTurretMechanismFigures({
+      type,
       equipmentWeight: basis,
       isOmni: state.isOmni,
-      baseChassisWeight: allowance,
+      baseChassisWeight,
       isSupportVehicle: state.unitType === UnitType.SUPPORT_VEHICLE,
     });
+    // TestTank.java:198-203,858-865 (48fcb2f64a1b): small SV turrets ceil to kg.
+    if (!smallSupport || basis === null || s.issues.length) return s;
+    const w = computeTurretWeight(type, basis, true);
+    if (Number.isFinite(w)) return { ...s, weight: w, required: w };
+    return getVehicleTurretMechanismFigures({ type, equipmentWeight: NaN });
+  };
   const primaryMechanism = mechanism(
     state.turret,
     turretEquipment,
@@ -388,9 +566,40 @@ export function computeVehicleMountedWeightFigures(
     ...primaryMechanism.issues.map((issue) => `Primary turret: ${issue}`),
     ...secondaryMechanism.issues.map((issue) => `Secondary turret: ${issue}`),
   );
+  const mounts: VehicleMountFigure[] = mounted.map((mount) => ({
+    instanceId: mount.instanceId,
+    id: mount.id,
+    sourceId: mount.sourceId,
+    item: mount.item,
+    weapon: mount.weapon,
+    isAmmunition: mount.isAmmunition,
+    weight: mount.weight,
+    location: String(mount.location),
+    pintleMounted: mount.pintleMounted,
+  }));
+  const fireControlAllowance =
+    isSupport && state.isOmni
+      ? evaluateSupportFireControlAllowance({
+          isSupportVehicle: true,
+          isOmni: true,
+          ...getSupportFireControlFactsFromMounts(mounts),
+          baseChassisFireConWeight: state.baseChassisFireConWeight,
+        })
+      : undefined;
+  const combatTerms = isSupport
+    ? undefined
+    : computeTestTankMountedTerms(
+        mounted.map((mount) => ({
+          item: mount.item,
+          isExplicitAmmo: state.equipment[mount.order].isAmmo === true,
+          weight: mount.weight,
+        })),
+        issues,
+      );
   return {
     rawWeaponHeat: heatLoad,
     equipment,
+    ...(combatTerms ?? {}),
     turretEquipment,
     secondaryTurretEquipment,
     turretMounted,
@@ -402,21 +611,12 @@ export function computeVehicleMountedWeightFigures(
     secondarySummary: secondaryMechanism,
     primaryAllowanceOverloaded: primaryMechanism.allowanceOverloaded,
     secondaryAllowanceOverloaded: secondaryMechanism.allowanceOverloaded,
+    ...(fireControlAllowance === undefined
+      ? {}
+      : { fireControlAllowanceOverloaded: fireControlAllowance.overloaded }),
     unresolvedMountIds,
     issues,
-    mounts: mounted.map((mount) => ({
-      instanceId: mount.instanceId,
-      id: mount.id,
-      sourceId: mount.sourceId,
-      item: mount.item,
-      weapon: mount.weapon,
-      // An unresolved bin keeps the stored explicit ammunition kind.
-      isAmmunition:
-        mount.isAmmunition || state.equipment[mount.order].isAmmo === true,
-      weight: mount.weight,
-      location: String(mount.location),
-      pintleMounted: mount.pintleMounted,
-    })),
+    mounts,
   };
 }
 
