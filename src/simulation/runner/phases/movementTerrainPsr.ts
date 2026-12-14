@@ -5,6 +5,7 @@ import {
   type IHexGrid,
   MovementType,
   type MovementMotiveMode,
+  type MovementUnitHeightProfile,
 } from '@/types/gameplay';
 import {
   createPSRTriggeredEvent,
@@ -31,10 +32,21 @@ export function queueMovementTerrainPSRs(options: {
   unitId: string;
   movementType: MovementType;
   movementMode?: MovementMotiveMode;
+  unitHeightProfile?: MovementUnitHeightProfile;
+  convertingNow?: boolean;
   steps: readonly TerrainBearingMovementStep[];
 }): IGameState {
-  const { events, gameId, grid, movementMode, movementType, steps, unitId } =
-    options;
+  const {
+    convertingNow,
+    events,
+    gameId,
+    grid,
+    movementMode,
+    movementType,
+    steps,
+    unitHeightProfile,
+    unitId,
+  } = options;
   let currentState = options.currentState;
   const effects = planMovementTerrainEffects({
     grid,
@@ -42,6 +54,8 @@ export function queueMovementTerrainPSRs(options: {
     unit: currentState.units[unitId],
     movementType,
     movementMode,
+    unitHeightProfile,
+    convertingNow,
     steps,
   });
 

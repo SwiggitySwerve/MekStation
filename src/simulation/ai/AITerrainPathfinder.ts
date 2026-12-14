@@ -32,13 +32,18 @@ import type {
 } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
-import { getHex, isInBounds, isOccupied } from '@/utils/gameplay/hexGrid';
+import { getHex, isInBounds } from '@/utils/gameplay/hexGrid';
 import {
   coordToKey,
   hexDistance,
   hexNeighbors,
 } from '@/utils/gameplay/hexMath';
 import { getSprintMPForCapability } from '@/utils/gameplay/movement';
+import {
+  canEndMovementAt,
+  canLeaveMovementHex,
+  canPassMovementHex,
+} from '@/utils/gameplay/movement/movementAccess';
 import { getHexMovementCostFromTerrainTag } from '@/utils/gameplay/terrainMovementCost';
 
 /** A single legal path from origin to a destination hex. */
@@ -113,6 +118,8 @@ interface DijkstraNode {
   readonly cost: number;
   /** Canonical key of the predecessor hex, or `null` at the origin. */
   readonly parent: string | null;
+  /** Transit-only nodes can be parents but never returned as destinations. */
+  readonly canEnd: boolean;
 }
 
 /**
@@ -139,7 +146,12 @@ function dijkstraSweep(
   const frontier = new Map<string, DijkstraNode>();
 
   const originKey = coordToKey(origin);
-  frontier.set(originKey, { coord: origin, cost: 0, parent: null });
+  frontier.set(originKey, {
+    coord: origin,
+    cost: 0,
+    parent: null,
+    canEnd: true,
+  });
 
   while (frontier.size > 0) {
     // Select the lowest-cost frontier node. On a cost tie the FIRST such
@@ -162,7 +174,12 @@ function dijkstraSweep(
     // A node already past the budget is recorded (for best-effort partial
     // paths) but never expanded — beyond the budget every onward hex is
     // also out of budget, so expansion would only grow the sweep.
-    if (bestNode.cost >= maxCost) {
+    if (
+      bestNode.cost >= maxCost ||
+      !(bestNode.parent === null
+        ? canLeaveMovementHex(grid, bestNode.coord, movementType)
+        : canPassMovementHex(grid, bestNode.coord, movementType))
+    ) {
       continue;
     }
 
@@ -170,10 +187,9 @@ function dijkstraSweep(
       const neighborKey = coordToKey(neighbor);
       if (settled.has(neighborKey)) continue;
       if (!isInBounds(grid, neighbor)) continue;
-      // Occupied hexes cannot be entered or passed through. The origin is
-      // never re-evaluated (it is settled first), so the unit's own hex
-      // does not block its outbound search.
-      if (isOccupied(grid, neighbor)) continue;
+      const canEnd = canEndMovementAt(grid, neighbor, movementType);
+      if (!canEnd && !canPassMovementHex(grid, neighbor, movementType))
+        continue;
 
       const stepCost = hexEntryCost(grid, neighbor, movementType);
       const tentativeCost = bestNode.cost + stepCost;
@@ -184,6 +200,7 @@ function dijkstraSweep(
           coord: neighbor,
           cost: tentativeCost,
           parent: bestKey,
+          canEnd,
         });
       }
     }
@@ -234,7 +251,7 @@ function pathFromSweep(
   const destinationKey = coordToKey(destination);
   const node = settled.get(destinationKey);
 
-  if (!node) {
+  if (!node?.canEnd) {
     return {
       destination,
       hexes: [],
@@ -317,7 +334,7 @@ export function findAllPaths(
 
   const settled = dijkstraSweep(grid, origin, movementType, budget);
   for (const [key, node] of Array.from(settled.entries())) {
-    if (node.cost > budget) continue;
+    if (!node.canEnd || node.cost > budget) continue;
     if (node.cost === 0) continue; // origin already inserted above
     result.set(key, {
       destination: node.coord,

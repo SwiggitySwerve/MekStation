@@ -6,8 +6,10 @@ import type {
 import type { Facing } from '@/types/gameplay';
 
 import type { IMovementCostContext } from './calculations';
+import type { IGroundTurnOptions, IGroundTurnRules } from './groundTurnRules';
 
 import { coordToKey } from '../hexMath';
+import { groundTurnOptionsKey } from './groundTurnRules';
 import {
   createPathSearchSpace,
   floodSearchSpace,
@@ -22,13 +24,15 @@ import { TurnAwareGroundSearch } from './turnAwareGroundSearch';
  */
 export type GroundSearchKind = 'budget' | 'roadBonus' | 'diagnostic';
 
-export interface IGroundSearchBinding {
+export interface IGroundSearchBinding extends IGroundTurnOptions {
   readonly grid: IHexGrid;
   readonly origin: IHexCoordinate;
   readonly movementMode: MovementTravelMode;
   readonly pathBudget: number;
   readonly maxPathCost: number;
   readonly costContext: IMovementCostContext;
+  readonly turnRules?: IGroundTurnRules;
+  readonly startsAfterStanding?: boolean;
 }
 
 export function groundSearchBounds(
@@ -54,9 +58,20 @@ export function createTurnAwareGroundSearch(
   kind: GroundSearchKind,
   space: IPathSearchSpace,
   fromFacing: Facing,
+  turnOptions?: IGroundTurnOptions,
 ): TurnAwareGroundSearch {
   const { maxCost, options } = groundSearchBounds(binding, kind);
-  return new TurnAwareGroundSearch({ space, fromFacing, maxCost, options });
+  const turnRules = turnOptions?.turnRules ?? binding.turnRules;
+  const startsAfterStanding =
+    turnOptions?.startsAfterStanding ?? binding.startsAfterStanding;
+  return new TurnAwareGroundSearch({
+    space,
+    fromFacing,
+    maxCost,
+    options,
+    ...(turnRules !== undefined ? { turnRules } : {}),
+    ...(startsAfterStanding === true ? { startsAfterStanding: true } : {}),
+  });
 }
 
 /**
@@ -90,8 +105,14 @@ export class GroundSearches {
   turnAwareSearch(
     kind: GroundSearchKind,
     fromFacing: Facing,
+    turnOptions?: IGroundTurnOptions,
   ): TurnAwareGroundSearch {
-    const key = `${kind}|${fromFacing}`;
+    const effectiveTurnOptions: IGroundTurnOptions = {
+      turnRules: turnOptions?.turnRules ?? this.binding.turnRules,
+      startsAfterStanding:
+        turnOptions?.startsAfterStanding ?? this.binding.startsAfterStanding,
+    };
+    const key = `${kind}|${fromFacing}|${groundTurnOptionsKey(effectiveTurnOptions)}`;
     let search = this.turnAwareSearches.get(key);
     if (!search) {
       search = createTurnAwareGroundSearch(
@@ -99,6 +120,7 @@ export class GroundSearches {
         kind,
         this.space,
         fromFacing,
+        effectiveTurnOptions,
       );
       this.turnAwareSearches.set(key, search);
     }
@@ -138,6 +160,7 @@ export class GroundSearchCache {
       binding.pathBudget,
       binding.maxPathCost,
       binding.costContext,
+      groundTurnOptionsKey(binding),
     ]);
     let searches = this.searches.get(key);
     if (!searches) {

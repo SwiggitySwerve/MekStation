@@ -1,6 +1,5 @@
 import type { IMovementWaterCapability } from '@/types/gameplay';
 
-import { MovementType } from '@/types/gameplay';
 import {
   TerrainType,
   type ITerrainFeature,
@@ -8,6 +7,8 @@ import {
 
 import type { IMovementCostContext } from './costContext';
 import type { UnitMovementType } from './types';
+
+import { isRunningMovementStep } from './mode';
 
 function hasAmphibiousWaterMovement(
   waterCapability: IMovementWaterCapability | undefined,
@@ -65,8 +66,10 @@ export function blocksWaterMovement(
   movementType: UnitMovementType,
   context: IMovementCostContext,
 ): boolean {
-  const isRunningWaterEntry =
-    context.declaredMovementType === MovementType.Run || movementType === 'run';
+  const isRunningWaterEntry = isRunningMovementStep(
+    movementType,
+    context.declaredMovementType,
+  );
 
   if (
     isRunningWaterEntry &&

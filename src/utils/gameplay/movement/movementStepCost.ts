@@ -13,6 +13,7 @@ import {
   directionalCliffBlockedReason,
   wigeSheerCliffAscentCost,
 } from './cliffTerrain';
+import { isRunningMovementStep } from './mode';
 import {
   blocksWaterMovement,
   bridgeClearanceBlockedReason,
@@ -155,7 +156,11 @@ export function movementTerrainEntryBlockedReason(input: {
   if (
     representedLowLightMovementPenalty(input.context) > 0 &&
     hasNightwalkerMovementRelief(input.context) &&
-    input.movementType === 'run'
+    isBattleMechGroundMovement(input.movementType) &&
+    isRunningMovementStep(
+      input.movementType,
+      input.context.declaredMovementType,
+    )
   ) {
     return 'Terrain Master: Nightwalker prohibits running in represented low-light conditions';
   }

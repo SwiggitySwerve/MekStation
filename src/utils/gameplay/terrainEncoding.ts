@@ -15,7 +15,7 @@ function cacheTerrainFeatures(
   return frozenFeatures;
 }
 
-function hasFeatureMetadata(feature: ITerrainFeature): boolean {
+export function hasFeatureMetadata(feature: ITerrainFeature): boolean {
   return (
     feature.constructionFactor !== undefined ||
     feature.buildingId !== undefined ||

@@ -22,6 +22,8 @@
  * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-map-interface/spec.md
  */
 
+import type { IGroundTurnRules } from '@/utils/gameplay/movement/groundTurnRules';
+
 import { resolveWaypointClick } from '@/components/gameplay/pages/gameSession/GameSessionPage.movementIntent';
 import {
   appendWaypointReducer,
@@ -44,6 +46,8 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
   makeUnitAtOrigin,
   setHex,
+  setOccupant,
+  terrainStringFromFeatures,
 } from '@/utils/gameplay/movement/__tests__/reachable.test-helpers';
 import { calculatePathMovementCost } from '@/utils/gameplay/movement/calculations';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
@@ -59,6 +63,7 @@ import {
   type IRouteLegRequest,
 } from '@/utils/gameplay/movement/intentRouting';
 import { findPath } from '@/utils/gameplay/movement/pathfinding';
+import { deriveMovementRangeHexForDestination } from '@/utils/gameplay/movement/reachable';
 
 // Walk 4 / Run 6 / no jump — the spec's Live Intersection scenario budget.
 const WALK4_RUN6: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 0 };
@@ -595,5 +600,418 @@ describe('Live Intersection — unaffordable waypoint is unplaceable by construc
     expect(isPlaceableWaypoint(context, northHex(4))).toBe(false);
     // A hex within the remaining 3 MP is still placeable.
     expect(isPlaceableWaypoint(context, northHex(3))).toBe(true);
+  });
+});
+
+describe('routeLeg — turn-aware ground search, jump pricing, context & memoization', () => {
+  const ORIGIN = { q: 0, r: 0 };
+  const S = (n: number) => ({ q: 0, r: n });
+  const SE = (n: number) => ({ q: n, r: 0 });
+  const LIGHT_WOODS = terrainStringFromFeatures([
+    { type: TerrainType.LightWoods, level: 1 },
+  ]);
+  const ROUGH = terrainStringFromFeatures([
+    { type: TerrainType.Rough, level: 1 },
+  ]);
+  const WATER_1 = terrainStringFromFeatures([
+    { type: TerrainType.Water, level: 1 },
+  ]);
+  const TRIPOD_TURN_RULES: IGroundTurnRules = {
+    turnsAreFree: false,
+    onlyFirstOfConsecutiveTurnsCosts: true,
+  };
+
+  function twoCorridorGrid(): IHexGrid {
+    let grid = clearGrid(4);
+    for (const hex of grid.hexes.values()) {
+      grid = setHex(grid, hex.coord, '', 5);
+    }
+    grid = setHex(grid, ORIGIN, '', 0);
+    grid = setHex(grid, S(2), '', 0);
+    // Straight South hill: 2 + 2 = 4 entry MP.
+    grid = setHex(grid, S(1), '', 1);
+    // Flat clear arc: 1 + 1 + 1 = 3 entry MP.
+    grid = setHex(grid, SE(1), '', 0);
+    grid = setHex(grid, { q: 1, r: 1 }, '', 0);
+    return grid;
+  }
+
+  it('picks the 6 MP straight hill+woods route instead of returning null from an 8 MP flanking detour', () => {
+    let grid = clearGrid(6);
+    grid = setHex(grid, northHex(1), LIGHT_WOODS, 1);
+    grid = setHex(grid, northHex(2), ROUGH, 2);
+    const capability: IMovementCapability = { walkMP: 6, runMP: 9, jumpMP: 0 };
+    const unit = makeUnitAtOrigin();
+
+    const leg = routeLeg(
+      baseLegRequest(grid, {
+        to: northHex(2),
+        mode: MovementType.Walk,
+        capability,
+      }),
+    );
+    const projected = deriveMovementRangeHexForDestination(
+      unit,
+      MovementType.Walk,
+      grid,
+      capability,
+      northHex(2),
+    );
+
+    expect(leg).toMatchObject({
+      path: [northHex(1), northHex(2)],
+      mpCost: 6,
+      to: { hex: northHex(2), facingChange: 0 },
+    });
+    expect(leg?.mpCost).toBe(projected?.mpCost);
+    expect(
+      validateCommittedMovement({
+        grid,
+        unit,
+        to: northHex(2),
+        facing: Facing.North,
+        movementType: MovementType.Walk,
+        capability,
+        path: [ORIGIN, ...(leg?.path ?? [])],
+      }),
+    ).toMatchObject({ valid: true, mpCost: 6 });
+  });
+
+  it('picks the 5 MP intact tripod hill corridor at Walk 5 and Walk 6 instead of the 6 MP clear arc', () => {
+    const grid = twoCorridorGrid();
+    const walk5: IMovementCapability = { walkMP: 5, runMP: 8, jumpMP: 0 };
+    const walk6: IMovementCapability = { walkMP: 6, runMP: 9, jumpMP: 0 };
+
+    const legAtWalk5 = routeLeg(
+      baseLegRequest(grid, {
+        to: S(2),
+        mode: MovementType.Walk,
+        capability: walk5,
+        turnRules: TRIPOD_TURN_RULES,
+      }),
+    );
+    expect(legAtWalk5).toMatchObject({
+      path: [S(1), S(2)],
+      mpCost: 5,
+    });
+
+    const legAtWalk6 = routeLeg(
+      baseLegRequest(grid, {
+        to: S(2),
+        mode: MovementType.Walk,
+        capability: walk6,
+        turnRules: TRIPOD_TURN_RULES,
+      }),
+    );
+    expect(legAtWalk6).toMatchObject({
+      path: [S(1), S(2)],
+      mpCost: 5,
+    });
+
+    // Control: biped (no tripod discount) pays 7 MP for either corridor -> null at Walk 6.
+    expect(
+      routeLeg(
+        baseLegRequest(grid, {
+          to: S(2),
+          mode: MovementType.Walk,
+          capability: walk6,
+        }),
+      ),
+    ).toBeNull();
+
+    // Deterministic tie-break: at Walk 7, biped ROUTE_E (3 entry + 4 turns = 7) ties ROUTE_S (4 + 3 = 7);
+    // routeLeg preserves the entry-only A* tie-break, matching deriveMovementRangeHexForDestination.
+    const walk7: IMovementCapability = { walkMP: 7, runMP: 11, jumpMP: 0 };
+    const tiedLeg = routeLeg(
+      baseLegRequest(grid, {
+        to: S(2),
+        mode: MovementType.Walk,
+        capability: walk7,
+      }),
+    );
+    const tiedProjection = deriveMovementRangeHexForDestination(
+      makeUnitAtOrigin(),
+      MovementType.Walk,
+      grid,
+      walk7,
+      S(2),
+    );
+    expect(tiedLeg?.mpCost).toBe(7);
+    expect([ORIGIN, ...(tiedLeg?.path ?? [])]).toEqual(tiedProjection?.path);
+  });
+
+  it('picks the 4 MP straight hill corridor after standing (startsAfterStanding) only on startsMove', () => {
+    const grid = twoCorridorGrid();
+    const walk6: IMovementCapability = { walkMP: 6, runMP: 9, jumpMP: 0 };
+
+    // Remaining 4 MP after 2 MP stand-up: ROUTE_S = 4 entry + 0 free turn = 4 MP;
+    // ROUTE_E = 3 entry + 2 post-step-1 turns = 5 MP > 4.
+    const firstLeg = routeLeg(
+      baseLegRequest(grid, {
+        to: S(2),
+        mode: MovementType.Walk,
+        capability: walk6,
+        consumedMp: 2,
+        startsMove: true,
+        startsAfterStanding: true,
+      }),
+    );
+    expect(firstLeg).toMatchObject({
+      path: [S(1), S(2)],
+      mpCost: 4,
+    });
+
+    // Later leg (`startsMove: false`) never receives free standing turns (MoveStep.java:575).
+    const laterLeg = routeLeg(
+      baseLegRequest(grid, {
+        to: S(2),
+        mode: MovementType.Walk,
+        capability: walk6,
+        consumedMp: 2,
+        startsMove: false,
+        startsAfterStanding: true,
+      }),
+    );
+    expect(laterLeg).toBeNull();
+  });
+
+  it('prices Jump legs at distance MP with 0 ground turn cost (TurnStep.java:77, MoveStep.java:3382) and enforces jump legality', () => {
+    let grid = clearGrid(6);
+    // Occupied + rough intermediate hex between ORIGIN and S(2) must not block or charge Jump.
+    grid = setHex(grid, S(1), ROUGH, 1);
+    grid = setOccupant(grid, S(1), 'ally-1');
+    const capability: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 6 };
+
+    const jumpLeg = routeLeg(
+      baseLegRequest(grid, {
+        from: { hex: ORIGIN, facing: Facing.North },
+        to: S(2),
+        mode: MovementType.Jump,
+        capability,
+      }),
+    );
+    expect(jumpLeg).toMatchObject({
+      from: { hex: ORIGIN, facingChange: 0 },
+      to: { hex: S(2), facingChange: 0 },
+      path: [S(1), S(2)],
+      mpCost: 2,
+    });
+
+    // Honest illegal jump cases: occupied destination, out of bounds, elevation rise, clearance.
+    const occupiedGrid = setOccupant(clearGrid(6), S(2), 'enemy-1');
+    expect(
+      routeLeg(
+        baseLegRequest(occupiedGrid, {
+          to: S(2),
+          mode: MovementType.Jump,
+          capability,
+        }),
+      ),
+    ).toBeNull();
+
+    expect(
+      routeLeg(
+        baseLegRequest(clearGrid(2), {
+          to: S(4),
+          mode: MovementType.Jump,
+          capability,
+        }),
+      ),
+    ).toBeNull();
+
+    const tallDestGrid = setHex(clearGrid(6), S(2), '', 7);
+    expect(
+      routeLeg(
+        baseLegRequest(tallDestGrid, {
+          to: S(2),
+          mode: MovementType.Jump,
+          capability,
+        }),
+      ),
+    ).toBeNull();
+
+    const tallMidGrid = setHex(clearGrid(6), S(1), '', 7);
+    expect(
+      routeLeg(
+        baseLegRequest(tallMidGrid, {
+          to: S(2),
+          mode: MovementType.Jump,
+          capability,
+        }),
+      ),
+    ).toBeNull();
+  });
+
+  it('blocks later-leg Run water entry inside TurnAwareGroundSearch even for a real Mek with movementMode walk', () => {
+    // Straight South has water on step 1 of a later leg; a flat dry arc exists to the East.
+    let grid = twoCorridorGrid();
+    grid = setHex(grid, S(1), WATER_1, 0);
+    const mekCapability: IMovementCapability = {
+      walkMP: 5,
+      runMP: 8,
+      jumpMP: 0,
+      movementMode: 'walk',
+    };
+
+    // First leg (`startsMove: true`): step 1 water is legal -> straight South (2 + 1 entry + 3 turns = 6 MP).
+    const firstLeg = routeLeg(
+      baseLegRequest(grid, {
+        to: S(2),
+        mode: MovementType.Run,
+        capability: mekCapability,
+        startsMove: true,
+      }),
+    );
+    expect(firstLeg).toMatchObject({
+      path: [S(1), S(2)],
+      mpCost: 6,
+    });
+
+    // Later leg (`startsMove: false`): step 1 water is ILLEGAL -> must detour via dry ROUTE_E (3 entry + 4 turns = 7 MP).
+    const laterLeg = routeLeg(
+      baseLegRequest(grid, {
+        to: S(2),
+        mode: MovementType.Run,
+        capability: mekCapability,
+        startsMove: false,
+      }),
+    );
+    expect(laterLeg).not.toBeNull();
+    expect(laterLeg!.path.map(coordToKey)).not.toContain(coordToKey(S(1)));
+    expect(laterLeg!.mpCost).toBe(7);
+
+    // Three-corridor mutant killer: when an illegal step-1 water shortcut (4 MP)
+    // would beat a legal turn-aware hill route (6 MP) that beats entry-only A*
+    // (7 MP), TurnAwareGroundSearch itself must honor `startsMove: false` or it
+    // returns the illegal water path and hides the legal 6 MP route at Run 6.
+    let threeCorridor = clearGrid(4);
+    for (const hex of threeCorridor.hexes.values()) {
+      threeCorridor = setHex(threeCorridor, hex.coord, '', 5);
+    }
+    threeCorridor = setHex(threeCorridor, ORIGIN, '', 0);
+    threeCorridor = setHex(threeCorridor, northHex(2), '', 0);
+    // Illegal shortcut on later Run leg: water on step 1 -> 2 + 1 entry + 1 turn = 4 MP.
+    threeCorridor = setHex(threeCorridor, northHex(1), WATER_1, 0);
+    // Legal woods corridor: ORIGIN -> (1,-1)[NE, Light Woods] -> (1,-2)[N] -> (0,-2)[NW] = 4 entry + 2 turns = 6 MP.
+    threeCorridor = setHex(threeCorridor, { q: 1, r: -1 }, LIGHT_WOODS, 0);
+    threeCorridor = setHex(threeCorridor, { q: 1, r: -2 }, '', 0);
+    // Entry-only A* detour: ORIGIN -> (-1,0)[NW] -> (-1,-1)[N] -> (0,-2)[NE] = 3 entry + 4 turns = 7 MP.
+    threeCorridor = setHex(threeCorridor, { q: -1, r: 0 }, '', 0);
+    threeCorridor = setHex(threeCorridor, { q: -1, r: -1 }, '', 0);
+
+    const run6Mek: IMovementCapability = {
+      walkMP: 4,
+      runMP: 6,
+      jumpMP: 0,
+      movementMode: 'walk',
+    };
+    const legalWoodsLeg = routeLeg(
+      baseLegRequest(threeCorridor, {
+        from: { hex: ORIGIN, facing: Facing.Northeast },
+        to: northHex(2),
+        mode: MovementType.Run,
+        capability: run6Mek,
+        startsMove: false,
+      }),
+    );
+    expect(legalWoodsLeg).toMatchObject({
+      path: [{ q: 1, r: -1 }, { q: 1, r: -2 }, northHex(2)],
+      mpCost: 6,
+    });
+  });
+
+  it('separates routeLegMemoKey across movementContext, capability movementMode/profile, and jump clearance', () => {
+    const grid = clearGrid(4);
+    const base = baseLegRequest(grid, {
+      to: northHex(2),
+      mode: MovementType.Walk,
+    });
+    const keys = new Set([
+      routeLegMemoKey(base),
+      routeLegMemoKey({
+        ...base,
+        capability: { ...base.capability, movementMode: 'tracked' },
+      }),
+      routeLegMemoKey({
+        ...base,
+        capability: {
+          ...base.capability,
+          movementTerrainProfile: 'infantry',
+        },
+      }),
+      routeLegMemoKey({
+        ...base,
+        capability: {
+          ...base.capability,
+          waterCapability: { fullyAmphibious: true },
+        },
+      }),
+      routeLegMemoKey({
+        ...base,
+        movementContext: { pilotAbilities: ['tm_mountaineer'] },
+      }),
+      routeLegMemoKey({
+        ...base,
+        movementContext: { optionalRules: ['playtest2'] },
+      }),
+      routeLegMemoKey({
+        ...base,
+        movementContext: {
+          environmentalConditions: {
+            light: 'night',
+            precipitation: 'none',
+            fog: 'none',
+            blowingSand: false,
+            wind: 'none',
+            gravity: 1,
+            atmosphere: 'standard',
+            temperature: 'normal',
+          },
+        },
+      }),
+    ]);
+    expect(keys.size).toBe(7);
+
+    // Memo cache must not serve stale route when pilotAbilities / optionalRules change.
+    const roughGrid = setHex(clearGrid(4), northHex(1), ROUGH, 0);
+    const cache = new Map<string, ILocomotionLeg | null>();
+    const normal = routeLegMemoized(
+      baseLegRequest(roughGrid, {
+        to: northHex(1),
+        mode: MovementType.Walk,
+      }),
+      cache,
+    );
+    const mountaineer = routeLegMemoized(
+      baseLegRequest(roughGrid, {
+        to: northHex(1),
+        mode: MovementType.Walk,
+        movementContext: { pilotAbilities: ['tm_mountaineer'] },
+      }),
+      cache,
+    );
+    expect(normal?.mpCost).toBe(2);
+    expect(mountaineer?.mpCost).toBe(1);
+
+    // Later-leg Jump with same remainingMp (3) but different total jumpMP (3 vs 5) must not collide.
+    const jumpKey3 = routeLegMemoKey(
+      baseLegRequest(grid, {
+        to: northHex(2),
+        mode: MovementType.Jump,
+        capability: { walkMP: 4, runMP: 6, jumpMP: 3 },
+        consumedMp: 0,
+        startsMove: false,
+      }),
+    );
+    const jumpKey5 = routeLegMemoKey(
+      baseLegRequest(grid, {
+        to: northHex(2),
+        mode: MovementType.Jump,
+        capability: { walkMP: 4, runMP: 6, jumpMP: 5 },
+        consumedMp: 2,
+        startsMove: false,
+      }),
+    );
+    expect(jumpKey3).not.toBe(jumpKey5);
   });
 });

@@ -21,12 +21,12 @@ import {
 } from './calculations';
 import { pendingConversionMovementCost } from './conversionAccounting';
 import { GroundSearchCache } from './groundSearchCache';
-import { getHullDownExitCost } from './hullDownExit';
 import { movementModeForRange } from './mode';
 import { compareRangeHexes } from './rangeHexProjection';
 import { projectMovementRangeHexForDestination } from './reachableDestination';
 import { resolveRuntimeMovementCapability } from './runtimeCapability';
-import { getStandingCost } from './validation';
+import { resolveStandingPostureAccounting } from './standaloneStandUp';
+import { getEnvironmentalMaxMP } from './validation';
 
 export function deriveReachableHexes(
   unit: IUnitGameState,
@@ -48,6 +48,12 @@ export function deriveReachableHexes(
   );
   if (mp <= 0) return [];
 
+  const environmentalMp = getEnvironmentalMaxMP(
+    resolvedCapability,
+    mpType,
+    getHeatMovementPenalty(unit.heat),
+    ruleOptions.environmentalConditions,
+  );
   const candidates = hexesInRange(
     unit.position,
     reachableCandidateRange({
@@ -56,7 +62,7 @@ export function deriveReachableHexes(
       capability: resolvedCapability,
       standUpMode,
       ruleOptions,
-      mp,
+      mp: Math.max(mp, environmentalMp),
     }),
   );
   const results: IMovementRangeHex[] = [];
@@ -97,10 +103,13 @@ function reachableCandidateRange(input: {
       pilotAbilities: input.unit.abilities,
     },
   );
-  const standingCost =
-    input.unit.prone && input.mpType !== MovementType.Jump
-      ? getStandingCost(input.capability, input.standUpMode)
-      : getHullDownExitCost(input.unit, input.capability, input.mpType);
+  const { standingCost } = resolveStandingPostureAccounting({
+    unit: input.unit,
+    capability: input.capability,
+    movementType: input.mpType,
+    standUpMode: input.standUpMode,
+    hasJustStood: input.ruleOptions.hasJustStood,
+  });
   const pendingConversion = pendingConversionMovementCost(input.unit);
   const pendingAltitudeControl = pendingAltitudeControlMovementCost(input.unit);
   const reservedCost =

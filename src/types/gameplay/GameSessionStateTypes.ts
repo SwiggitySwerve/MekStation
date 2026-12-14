@@ -737,7 +737,7 @@ export interface IUnitGameState {
 export interface IGameTerrainOverride {
   readonly hex: IHexCoordinate;
   readonly terrain: string;
-  readonly elevation: number;
+  readonly elevation?: number;
   readonly reason?: 'battlefield_wreckage' | 'damageable_cover_hit';
   readonly sourceEventId?: string;
   readonly sourceUnitId?: string;

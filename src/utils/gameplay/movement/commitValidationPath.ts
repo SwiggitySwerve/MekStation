@@ -9,9 +9,9 @@ import type { IMovementInvalidPayload } from '@/types/gameplay/GameSessionMoveme
 
 import { MovementType } from '@/types/gameplay';
 
+import type { ILateralShiftUnitContext } from './costContext';
 import type { IGroundTurnRules } from './groundTurnRules';
 
-import { isOccupied } from '../hexGrid';
 import { hexDistance, hexEquals } from '../hexMath';
 import {
   getMovementStepCostBreakdown,
@@ -20,7 +20,9 @@ import {
   movementCostContextForStep,
 } from './calculations';
 import { calculateGroundPathTurningMpCost } from './eventPath';
+import { lateralShiftMpSurcharge } from './eventPathDecomposition';
 import { movementModeForPath } from './mode';
+import { canPassMovementHex } from './movementAccess';
 import { hexHasPavementRoadBonusSurface } from './pathfinding';
 
 export type ISuppliedMovementPathValidation =
@@ -54,6 +56,7 @@ export function directTerrainBlockedStep(input: {
   readonly pendingAltitudeControlCost?: number;
   readonly environmentalConditions?: IEnvironmentalConditions;
   readonly optionalRules?: readonly string[] | undefined;
+  readonly pilotAbilities?: readonly string[];
 }): { readonly blockedReason: string; readonly mpCost: number } | null {
   if (input.movementType === MovementType.Jump) return null;
   if (hexDistance(input.from, input.to) !== 1) return null;
@@ -68,6 +71,7 @@ export function directTerrainBlockedStep(input: {
     {
       environmentalConditions: input.environmentalConditions,
       optionalRules: input.optionalRules,
+      pilotAbilities: input.pilotAbilities,
     },
   );
   const step = getMovementStepCostBreakdown(
@@ -107,6 +111,8 @@ export function validateSuppliedMovementPath(input: {
   readonly optionalRules?: readonly string[];
   /** Terrain-master abilities change entry MP, as in the projection. */
   readonly pilotAbilities?: readonly string[];
+  /** Explicit typed unit/chassis facts for lateral shift legality. */
+  readonly lateralShiftUnit?: ILateralShiftUnitContext;
 }): ISuppliedMovementPathValidation {
   if (input.path.length === 0) {
     return {
@@ -149,6 +155,7 @@ export function validateSuppliedMovementPath(input: {
       environmentalConditions: input.environmentalConditions,
       optionalRules: input.optionalRules,
       pilotAbilities: input.pilotAbilities,
+      lateralShiftUnit: input.lateralShiftUnit,
     },
   );
   const pavementRoadBonusMP = getPavementRoadBonusMP(movementMode, costContext);
@@ -175,7 +182,10 @@ export function validateSuppliedMovementPath(input: {
       };
     }
 
-    if (i < input.path.length - 1 && isOccupied(input.grid, current)) {
+    if (
+      i < input.path.length - 1 &&
+      !canPassMovementHex(input.grid, current, input.movementType)
+    ) {
       return {
         valid: false,
         reason: 'DestinationOccupied',
@@ -226,23 +236,41 @@ export function validateSuppliedMovementPath(input: {
     }
   }
 
-  const turningCost = calculateGroundPathTurningMpCost({
-    path: input.path,
+  const lateralSurcharge = lateralShiftMpSurcharge({
+    from: input.from,
+    to: input.to,
     fromFacing: input.fromFacing,
     toFacing: input.toFacing,
-    startsAfterStanding: input.startsAfterStanding,
+    movementType: input.movementType,
+    path: input.path,
+    movementCapability: input.capability,
     turnRules: input.turnRules,
+    startsAfterStanding: input.startsAfterStanding,
+    movementContext: costContext,
   });
+  const turningCost =
+    lateralSurcharge ??
+    calculateGroundPathTurningMpCost({
+      path: input.path,
+      fromFacing: input.fromFacing,
+      toFacing: input.toFacing,
+      startsAfterStanding: input.startsAfterStanding,
+      turnRules: input.turnRules,
+    });
   totalCost += turningCost;
   const maxAllowedCost =
     input.maxCost + (isPavementRoadBonusPath ? pavementRoadBonusMP : 0);
   if (totalCost > maxAllowedCost) {
     const reserved =
       input.standingCost > 0 ? ` including ${input.reservedCostLabel}` : '';
+    const surchargeLabel =
+      lateralSurcharge !== null
+        ? `lateral shift +${lateralSurcharge}`
+        : `turning +${turningCost}`;
     return {
       valid: false,
       reason: 'InsufficientMP',
-      details: `Committed movement path costs ${totalCost} MP including turning +${turningCost}${reserved}, but only ${maxAllowedCost} MP is available`,
+      details: `Committed movement path costs ${totalCost} MP including ${surchargeLabel}${reserved}, but only ${maxAllowedCost} MP is available`,
       mpCost: totalCost,
     };
   }

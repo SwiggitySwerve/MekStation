@@ -20,6 +20,48 @@ export interface IGroundTurnRules {
 }
 
 /**
+ * Shared ground turning options across search, cache, projection, validation
+ * and leg routing.
+ */
+export interface IGroundTurnOptions {
+  readonly turnRules?: IGroundTurnRules;
+  /**
+   * The unit stood up (GET_UP / CAREFUL_STAND) at the start of this movement,
+   * so turns before the first hex are free (MegaMek 48fcb2f64
+   * `GetUpStep.java:63`, `CarefulStandStep.java:67`, `TurnStep.java:78`,
+   * cleared on moving step by `MoveStep.java:575`).
+   */
+  readonly startsAfterStanding?: boolean;
+}
+
+/**
+ * Resolve effective unit-type turn rules from explicit rules or a capability's
+ * `turnsAreFree` flag. Returns `undefined` for unchanged defaults.
+ */
+export function resolveGroundTurnRules(
+  capability: Pick<IMovementCapability, 'turnsAreFree'> | null | undefined,
+  turnRules?: IGroundTurnRules,
+): IGroundTurnRules | undefined {
+  if (turnRules !== undefined) return turnRules;
+  if (capability?.turnsAreFree === true) {
+    return {
+      turnsAreFree: true,
+      onlyFirstOfConsecutiveTurnsCosts: false,
+    };
+  }
+  return undefined;
+}
+
+/** Canonical cache-key suffix for `IGroundTurnOptions`. */
+export function groundTurnOptionsKey(options?: IGroundTurnOptions): string {
+  return [
+    options?.turnRules?.turnsAreFree === true ? '1' : '0',
+    options?.turnRules?.onlyFirstOfConsecutiveTurnsCosts === true ? '1' : '0',
+    options?.startsAfterStanding === true ? '1' : '0',
+  ].join(':');
+}
+
+/**
  * The turn rules for a unit's represented state.
  *
  * - Free turns: the movement capability's `turnsAreFree`, which the compendium

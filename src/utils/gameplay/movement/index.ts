@@ -25,13 +25,32 @@ export {
 } from './runtimeCapability';
 export {
   validateMovement,
+  planMovement,
   canStand,
   calculateGroundPathMpCost,
   prepareGroundPathMpCost,
+  getEnvironmentalMaxMP,
   getFacingChangeCost,
   getStandingCost,
   getValidDestinations,
 } from './validation';
+export {
+  hasPendingStandaloneStandUp,
+  jumpPostureBlockedReason,
+  resolveStandingPostureAccounting,
+} from './standaloneStandUp';
+export type { IStandingPostureAccounting } from './standaloneStandUp';
+export type {
+  IGetValidDestinationsInput,
+  IPlannedMovement,
+  IValidateMovementInput,
+} from './validation';
+export {
+  groundTurnOptionsKey,
+  groundTurnRulesForUnit,
+  resolveGroundTurnRules,
+} from './groundTurnRules';
+export type { IGroundTurnOptions, IGroundTurnRules } from './groundTurnRules';
 export {
   getHullDownEntryCost,
   getHullDownExitCost,

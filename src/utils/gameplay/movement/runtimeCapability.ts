@@ -15,7 +15,11 @@ import {
   runtimeCapabilityHasChanges,
   type IRuntimeMovementCapabilityAdjustments,
 } from './runtimeCapabilityAdjustments';
-import { normalizedConversionMode } from './runtimeConversionMode';
+import {
+  isRuntimeConversionInProgress,
+  normalizedConversionMode,
+  quadVeeRuntimeMovementHeatProfile,
+} from './runtimeConversionMode';
 
 function normalizedHeight(value: number | undefined): number | undefined {
   return value === undefined ? undefined : Math.max(0, Math.floor(value));
@@ -276,6 +280,14 @@ function conversionModeMovementMode(
   if (profile.kind === 'quadvee' && mode === 'vehicle') {
     return quadVeeVehicleMovementMode(unit, capability);
   }
+  if (
+    profile.kind === 'quadvee' &&
+    mode === 'mek' &&
+    (capability.movementMode === 'tracked' ||
+      capability.movementMode === 'wheeled')
+  ) {
+    return 'walk';
+  }
   return undefined;
 }
 
@@ -313,15 +325,22 @@ function conversionModeJumpMP(
 ): number | undefined {
   const mode = normalizedConversionMode(unit.conversionMode, profile);
   if (profile.kind === 'lam' && mode === 'fighter') return 0;
-  return profile.kind === 'quadvee' && mode === 'vehicle' ? 0 : undefined;
+  // MegaMek 48fcb2f64 `QuadVee.getJumpMP` (QuadVee.java:266-273): no jumping
+  // in vehicle mode or while `convertingNow`.
+  return profile.kind === 'quadvee' &&
+    (mode === 'vehicle' || isRuntimeConversionInProgress(unit))
+    ? 0
+    : undefined;
 }
 
 function conversionModeMovementHeatProfile(
   unit: IUnitGameState,
+  capability: IMovementCapability,
   profile: MovementUnitHeightProfile,
 ): IMovementCapability['movementHeatProfile'] | undefined {
   const mode = normalizedConversionMode(unit.conversionMode, profile);
-  return profile.kind === 'lam' && mode === 'airmek' ? 'airmek' : undefined;
+  if (profile.kind === 'lam' && mode === 'airmek') return 'airmek';
+  return quadVeeRuntimeMovementHeatProfile(unit, capability, profile);
 }
 
 function infantryMountHeight(
@@ -405,7 +424,7 @@ function runtimeMovementCapabilityAdjustments(
       : undefined,
     runtimeJumpMP: profile ? conversionModeJumpMP(unit, profile) : undefined,
     runtimeMovementHeatProfile: profile
-      ? conversionModeMovementHeatProfile(unit, profile)
+      ? conversionModeMovementHeatProfile(unit, capability, profile)
       : undefined,
   };
 }
