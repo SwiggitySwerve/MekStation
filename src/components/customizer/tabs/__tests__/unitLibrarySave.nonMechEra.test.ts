@@ -1,6 +1,6 @@
 /**
- * Row 2.2.35: non-mech library fingerprints take their era from the save's era
- * owner (getSaveEra), so a receipt fingerprints the era the save writes.
+ * Both the library writer and its fingerprint use the editor's loaded
+ * publication when choosing the era.
  */
 import {
   clearNonMechSaveCases,
@@ -8,7 +8,7 @@ import {
 } from '@/stores/__tests__/nonMechSaveState.test-support';
 import { getEditorLibraryFingerprint } from '@/stores/unitSaveStateAdapters';
 import { Era } from '@/types/temporal/Era';
-import { getSaveEra } from '@/utils/serialization/CustomUnitSerializer';
+import { getEditorSaveEra } from '@/utils/serialization/CustomUnitSerializer';
 
 import { getLibrarySaveEditor } from '../MultiUnitTabsUnitState';
 import { serializeCustomLibraryState } from '../unitLibrarySave';
@@ -17,15 +17,15 @@ jest.mock('@/utils/serialization/CustomUnitSerializer', () => {
   const actual = jest.requireActual(
     '@/utils/serialization/CustomUnitSerializer',
   );
-  return { ...actual, getSaveEra: jest.fn(actual.getSaveEra) };
+  return { ...actual, getEditorSaveEra: jest.fn(actual.getEditorSaveEra) };
 });
 
 const ownerRule = jest.requireActual(
   '@/utils/serialization/CustomUnitSerializer',
-).getSaveEra;
+).getEditorSaveEra;
 
 afterEach(() => {
-  jest.mocked(getSaveEra).mockImplementation(ownerRule);
+  jest.mocked(getEditorSaveEra).mockImplementation(ownerRule);
   clearNonMechSaveCases();
 });
 
@@ -48,8 +48,8 @@ describe.each(nonMechSaveCases)('$family library fingerprint', ({ create }) => {
     expect(eras(create, year)).toEqual({ saved: era, fingerprint: era });
   });
 
-  it('follows the save era owner, not a copy of its rule', () => {
-    jest.mocked(getSaveEra).mockImplementation(() => Era.JIHAD);
+  it('uses the same editor era for the save and the receipt', () => {
+    jest.mocked(getEditorSaveEra).mockImplementation(() => Era.JIHAD);
     expect(eras(create, 2850)).toEqual({
       saved: Era.JIHAD,
       fingerprint: Era.JIHAD,

@@ -115,7 +115,7 @@ export function describeIssue(error: IUnitValidationError): {
     message.length > 0
   )
     return {
-      heading: /\d+\.\d t\b/.test(message)
+      heading: /\d+\.\d{1,2} t\b/.test(message)
         ? message
         : message.replace(/\.$/, ''),
     };

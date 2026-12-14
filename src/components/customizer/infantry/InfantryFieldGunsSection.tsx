@@ -1,18 +1,19 @@
 import React from 'react';
 
-import type { IInfantryFieldGun } from '@/types/unit/InfantryInterfaces';
+import type { InfantryFieldGunAssignment } from '@/stores/infantryState';
 import type { IFieldGunCatalogEntry } from '@/types/unit/InfantryInterfaces';
 
 import { customizerStyles as cs } from '../styles';
+import { getFieldGunAssignmentRowKey } from './infantryFieldGuns.helpers';
 
 interface InfantryFieldGunsSectionProps {
   readOnly: boolean;
   canUseFieldGuns: boolean;
-  fieldGuns: readonly IInfantryFieldGun[];
+  fieldGuns: readonly InfantryFieldGunAssignment[];
   addedFieldGunIds: ReadonlySet<string>;
   catalog: readonly IFieldGunCatalogEntry[];
   onAddFieldGun: (gunId: string) => void;
-  onRemoveFieldGun: (equipmentId: string) => void;
+  onRemoveFieldGun: (gun: InfantryFieldGunAssignment) => void;
   onFieldGunAmmo: (
     index: number,
     event: React.ChangeEvent<HTMLInputElement>,
@@ -41,7 +42,8 @@ export function InfantryFieldGunsSection({
         <div className="mb-4 space-y-2">
           {fieldGuns.map((gun, idx) => (
             <div
-              key={gun.equipmentId}
+              key={getFieldGunAssignmentRowKey(gun, idx)}
+              data-assignment-id={gun.assignmentId}
               className="bg-surface-raised border-border-theme flex items-center gap-3 rounded border px-3 py-2"
             >
               <span className="text-text-theme-primary flex-1 text-sm">
@@ -64,7 +66,7 @@ export function InfantryFieldGunsSection({
               {!readOnly && (
                 <button
                   type="button"
-                  onClick={() => onRemoveFieldGun(gun.equipmentId)}
+                  onClick={() => onRemoveFieldGun(gun)}
                   className="text-xs text-red-400 hover:text-red-300"
                 >
                   Remove

@@ -124,11 +124,35 @@ describe('bindInfantry', () => {
     }
   });
 
-  it('binds the header type, role, BV, and armor kit', () => {
+  it('binds the header type, role, BV, armor kit, and PrintInfantry transport weight', () => {
     const { texts } = bindInfantry(platoon());
     expect(texts[INFANTRY_TEMPLATE_IDS.type]).toBe('Foot Platoon (Rifle)');
     expect(texts[INFANTRY_TEMPLATE_IDS.bv]).toBe('90');
     expect(texts[INFANTRY_TEMPLATE_IDS.armorKit]).toBe('None');
+    // PrintInfantry.java:128 at megameklab@62bf19360382: "%.1f tons"
+    expect(texts[INFANTRY_TEMPLATE_IDS.transportWt]).toBe('3.0 tons');
+  });
+
+  it('formats fractional transport weight and prints unavailable for non-finite or non-positive tonnage', () => {
+    const fractional = bindInfantry(
+      platoon({
+        header: { ...platoon().header, tonnage: 6.5 },
+      }),
+    );
+    expect(fractional.texts[INFANTRY_TEMPLATE_IDS.transportWt]).toBe(
+      '6.5 tons',
+    );
+
+    for (const invalid of [Number.NaN, 0, -1]) {
+      const bound = bindInfantry(
+        platoon({
+          header: { ...platoon().header, tonnage: invalid },
+        }),
+      );
+      expect(bound.texts[INFANTRY_TEMPLATE_IDS.transportWt]).toBe(
+        'unavailable',
+      );
+    }
   });
 
   it('platoon PipCounts equals platoonSize (28-trooper fixture)', () => {

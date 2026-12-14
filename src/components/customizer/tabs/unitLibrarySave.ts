@@ -24,7 +24,7 @@ import {
 import { logger } from '@/utils/logger';
 import {
   type CustomUnitSaveIdentity,
-  getSaveEra,
+  getEditorSaveEra,
   serializeCustomUnitState,
   serializeCustomVehicleState,
   serializeCustomAerospaceState,
@@ -83,10 +83,7 @@ export function serializeCustomLibraryState(
 ): ISerializedUnit | IUnitContract {
   const saveIdentity = {
     ...identity,
-    era: getSaveEra(
-      state.year,
-      'bvContext' in state ? state.bvContext?.types : undefined,
-    ),
+    era: getEditorSaveEra(state),
   };
   const editor = getLibrarySaveEditor(state);
   switch (editor.store) {

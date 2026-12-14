@@ -2,18 +2,19 @@
  * Aerospace Structure Tab — Engine & Movement Section
  *
  * Engine type (canonical + legacy), safe thrust, max thrust, engine rating,
- * and fuel tonnage. The legacy `fuel` points field was removed in PR2
- * cluster K (hard-cutover): `fuelPoints` is computed from `fuelTons` and
- * the engine type's points-per-ton rate.
+ * and fuel. Fixed-wing support designs store integer points and display
+ * the charge at the current support engine rating.
  *
  * Extracted from AerospaceStructureTab.tsx during section decomposition.
  */
 
-import React, { useCallback } from 'react';
+import React, { useCallback, useId, useState } from 'react';
 
 import { useAerospaceStore } from '@/stores/useAerospaceStore';
 import { EngineType } from '@/types/construction/EngineType';
 import { AerospaceEngineType } from '@/types/unit/AerospaceInterfaces';
+import { fwsEditorFuelMetrics } from '@/utils/construction/aerospace/fixedWingSupportEditorFuel';
+import { isSmallSupportVehicle } from '@/utils/construction/vehicle/engine';
 
 import { customizerStyles as cs } from '../styles';
 import { SelectOptions } from '../tabs/SelectOptions';
@@ -26,9 +27,88 @@ interface EngineSectionProps {
   readOnly: boolean;
 }
 
+function SupportFuelFields({ readOnly }: EngineSectionProps) {
+  const id = useId();
+  const small = useAerospaceStore((state) =>
+    isSmallSupportVehicle(state.tonnage),
+  );
+  const kgPerPoint = useAerospaceStore(
+    (state) => fwsEditorFuelMetrics(state).kgPerPoint,
+  );
+  const points = useAerospaceStore((state) => state.fuelPoints);
+  const tons = useAerospaceStore((state) => state.fuelTons);
+  const setPoints = useAerospaceStore((state) => state.setFuelPoints);
+  const setTons = useAerospaceStore((state) => state.setFuelTons);
+  // Preserve the text while typing a multi-digit kilogram or fractional ton
+  // value. Show the charged quantity when the edit finishes.
+  const [massEdit, setMassEdit] = useState<string>();
+  const disabled = readOnly || kgPerPoint === 0;
+  const mass = tons === undefined ? '' : small ? Math.round(tons * 1000) : tons;
+  return (
+    <div className="mb-4 grid grid-cols-2 gap-2">
+      <div>
+        <label className={cs.text.label} htmlFor={id + '-points'}>
+          Fuel Points
+        </label>
+        <input
+          id={id + '-points'}
+          type="number"
+          min={0}
+          step={1}
+          disabled={disabled}
+          className={`${cs.input.full} mt-1`}
+          value={points}
+          onChange={(event) => {
+            setMassEdit(undefined);
+            setPoints(event.currentTarget.valueAsNumber);
+          }}
+          aria-describedby={id + '-rate'}
+        />
+      </div>
+      <div>
+        <label className={cs.text.label} htmlFor={id + '-mass'}>
+          Fuel Mass ({small ? 'kg' : 't'})
+        </label>
+        <input
+          id={id + '-mass'}
+          type="number"
+          min={0}
+          step={small ? kgPerPoint || 1 : 0.5}
+          disabled={disabled || kgPerPoint === undefined}
+          className={`${cs.input.full} mt-1`}
+          value={
+            disabled || kgPerPoint === undefined ? mass : (massEdit ?? mass)
+          }
+          onChange={(event) => {
+            const { value, valueAsNumber } = event.currentTarget;
+            if (event.currentTarget === document.activeElement)
+              setMassEdit(value);
+            setTons(small ? valueAsNumber / 1000 : valueAsNumber);
+          }}
+          onBlur={() => setMassEdit(undefined)}
+          aria-describedby={id + '-rate'}
+        />
+      </div>
+      <p
+        id={id + '-rate'}
+        className="text-text-theme-secondary col-span-2 text-xs"
+        aria-live="polite"
+      >
+        {kgPerPoint === undefined
+          ? 'Fuel mass unavailable. Check the support engine and its tech rating.'
+          : kgPerPoint === 0
+            ? 'This configuration requires no fuel.'
+            : `${kgPerPoint} kg per fuel point`}
+      </p>
+    </div>
+  );
+}
+
 export function EngineSection({
   readOnly,
 }: EngineSectionProps): React.ReactElement {
+  const id = useId();
+  const isSupport = useAerospaceStore((s) => s.isFixedWingSupport);
   const tonnage = useAerospaceStore((s) => s.tonnage);
   const engineType = useAerospaceStore((s) => s.engineType);
   const aerospaceEngineType = useAerospaceStore((s) => s.aerospaceEngineType);
@@ -91,9 +171,11 @@ export function EngineSection({
         >
           <SelectOptions options={AEROSPACE_ENGINE_TYPE_OPTIONS} />
         </select>
-        <p className="text-text-theme-secondary mt-1 text-xs">
-          Conventional fighters: ICE or Fuel Cell only
-        </p>
+        {!isSupport && (
+          <p className="text-text-theme-secondary mt-1 text-xs">
+            Conventional fighters: ICE or Fuel Cell only
+          </p>
+        )}
       </div>
 
       {/* Legacy Engine Type (for UI compatibility with existing toolchain) */}
@@ -156,24 +238,30 @@ export function EngineSection({
         </div>
       </div>
 
-      {/* Fuel Tonnage */}
-      <div className="mb-4">
-        <label className={cs.text.label}>Fuel Tonnage</label>
-        <input
-          type="number"
-          value={fuelTons}
-          onChange={handleFuelTonsChange}
-          min={0}
-          max={tonnage}
-          step={0.5}
-          disabled={readOnly}
-          className={`${cs.input.full} mt-1`}
-          data-testid="aerospace-fuel-tons-input"
-        />
-        <p className="text-text-theme-secondary mt-1 text-xs">
-          {fuelPoints} fuel points ({aerospaceEngineType})
-        </p>
-      </div>
+      {isSupport ? (
+        <SupportFuelFields readOnly={readOnly} />
+      ) : (
+        <div className="mb-4">
+          <label className={cs.text.label} htmlFor={id}>
+            Fuel Tonnage
+          </label>
+          <input
+            id={id}
+            type="number"
+            value={fuelTons}
+            onChange={handleFuelTonsChange}
+            min={0}
+            max={tonnage}
+            step={0.5}
+            disabled={readOnly}
+            className={`${cs.input.full} mt-1`}
+            data-testid="aerospace-fuel-tons-input"
+          />
+          <p className="text-text-theme-secondary mt-1 text-xs">
+            {fuelPoints} fuel points ({aerospaceEngineType})
+          </p>
+        </div>
+      )}
     </section>
   );
 }

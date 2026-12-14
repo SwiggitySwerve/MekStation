@@ -11,6 +11,7 @@ import React, { useCallback } from 'react';
 import { useBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { IEquipmentItem } from '@/types/equipment';
+import { getBattleArmorMaxArmorPoints } from '@/utils/construction/battlearmor/weightClass';
 
 import { EquipmentBrowser } from '../equipment/EquipmentBrowser';
 import { customizerStyles as cs } from '../styles';
@@ -47,7 +48,11 @@ export function BattleArmorSquadTab({
 }: BattleArmorSquadTabProps): React.ReactElement {
   // Get state from store
   const squadSize = useBattleArmorStore((s) => s.squadSize);
+  const weightClass = useBattleArmorStore((s) => s.weightClass);
   const armorPerTrooper = useBattleArmorStore((s) => s.armorPerTrooper);
+  const maxArmorPoints = getBattleArmorMaxArmorPoints(weightClass);
+  const armorExceedsCap =
+    maxArmorPoints !== undefined && armorPerTrooper > maxArmorPoints;
   const hasAPMount = useBattleArmorStore((s) => s.hasAPMount);
   const hasModularMount = useBattleArmorStore((s) => s.hasModularMount);
   const hasTurretMount = useBattleArmorStore((s) => s.hasTurretMount);
@@ -113,8 +118,11 @@ export function BattleArmorSquadTab({
             <p className={cs.text.secondary}>Number of troopers (1-6)</p>
           </div>
           <div>
-            <label className={cs.text.label}>Armor/Trooper</label>
+            <label htmlFor="ba-armor-per-trooper" className={cs.text.label}>
+              Armor/Trooper
+            </label>
             <input
+              id="ba-armor-per-trooper"
               type="number"
               value={armorPerTrooper}
               onChange={(e) =>
@@ -122,12 +130,28 @@ export function BattleArmorSquadTab({
               }
               disabled={readOnly}
               min={0}
-              max={14}
+              max={maxArmorPoints}
+              step={1}
+              aria-invalid={armorExceedsCap}
               className={cs.input.full}
             />
-            <p className={cs.text.secondary}>
-              Total squad armor: {squadSize * armorPerTrooper}
-            </p>
+            {armorExceedsCap ? (
+              <p
+                role="alert"
+                data-testid="ba-armor-cap-error"
+                className="mt-1 text-xs text-red-400"
+              >
+                Armor per trooper ({armorPerTrooper}) exceeds maximum (
+                {maxArmorPoints}) for {weightClass}
+              </p>
+            ) : (
+              <p className={cs.text.secondary}>
+                Total squad armor: {squadSize * armorPerTrooper}
+                {maxArmorPoints !== undefined
+                  ? ` (max ${maxArmorPoints}/trooper)`
+                  : ''}
+              </p>
+            )}
           </div>
         </div>
       </div>

@@ -16,24 +16,26 @@
  *        Requirement: Aerospace Diagram Geometry
  */
 
-import React, { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useLayoutEffect, useRef } from 'react';
 import { shallow } from 'zustand/vanilla/shallow';
 
 import {
   useAerospaceStore,
   useAerospaceStoreApi,
 } from '@/stores/useAerospaceStore';
-import { getArmorDefinition } from '@/types/construction/ArmorType';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { smallCraftArmor } from '@/utils/construction/aerospace/armor';
 import { maxArcArmorPointsForLocation } from '@/utils/construction/aerospace/armorArcCalculations';
 
 import { ArmorAllocationInput } from '../armor/ArmorAllocationInput';
 import { ArmorLocationBlock } from '../armor/ArmorLocationBlock';
 import { useCustomizerConfirmation } from '../dialogs/CustomizerConfirmationProvider';
 import { getAerospaceArmorArcs } from './aerospaceLocationLabels';
+import {
+  resolveAerospaceArmorBudget,
+  useAerospaceArmorBudget,
+} from './useAerospaceArmorBudget';
 
 // =============================================================================
 // Helpers
@@ -48,6 +50,16 @@ function getArcMax(
   arc: AerospaceLocation,
 ): number | null {
   return maxArcArmorPointsForLocation(arc, tonnage, subType);
+}
+
+function armorTypeByArcEqual(
+  current: Readonly<Record<string, number>> | undefined,
+  requested: Readonly<Record<string, number>> | undefined,
+): boolean {
+  if (current === undefined || requested === undefined) {
+    return current === requested;
+  }
+  return shallow(current, requested);
 }
 
 // =============================================================================
@@ -79,49 +91,17 @@ export function AerospaceArmorDiagram({
     committedStore.current = storeApi;
   }, [storeApi]);
   const { requestConfirmation } = useCustomizerConfirmation();
-  const tonnage = useAerospaceStore((s) => s.tonnage);
-  const armorTonnage = useAerospaceStore((s) => s.armorTonnage);
-  const armorType = useAerospaceStore((s) => s.armorType);
-  const smallCraftArmorType = useAerospaceStore((s) => s.smallCraftArmorType);
-  const techBase = useAerospaceStore((s) => s.techBase);
-  const subType = useAerospaceStore((s) => s.aerospaceSubType);
-  const motionType = useAerospaceStore((s) => s.motionType);
-  const armorAllocation = useAerospaceStore((s) => s.armorAllocation);
-  const setArcArmor = useAerospaceStore((s) => s.setArcArmor);
-
-  const si = useAerospaceStore((s) => s.structuralIntegrity);
+  const state = useAerospaceStore((s) => s);
+  const {
+    tonnage,
+    aerospaceSubType: subType,
+    motionType,
+    armorAllocation,
+    setArcArmor,
+    structuralIntegrity: si,
+  } = state;
   const siMax = si; // structural integrity equals SI rating
-  const craftArmor = useMemo(
-    () =>
-      subType === AerospaceSubType.SMALL_CRAFT
-        ? smallCraftArmor({
-            tonnage,
-            armorType,
-            armorTonnage,
-            smallCraftArmorType,
-            structuralIntegrity: si,
-            motionType,
-            techBase,
-          })
-        : undefined,
-    [
-      subType,
-      tonnage,
-      armorType,
-      armorTonnage,
-      smallCraftArmorType,
-      si,
-      motionType,
-      techBase,
-    ],
-  );
-
-  // Resolve points-per-ton for the configured armor type (defaults to 16).
-  // Fighter display keeps its existing points-per-ton path.
-  const pointsPerTon = useMemo(() => {
-    const def = getArmorDefinition(armorType);
-    return def?.pointsPerTon ?? 16;
-  }, [armorType]);
+  const armorBudget = useAerospaceArmorBudget(state);
 
   const handleChange = useCallback(
     (arc: AerospaceLocation, raw: number) => {
@@ -131,26 +111,42 @@ export function AerospaceArmorDiagram({
     [setArcArmor, tonnage, subType],
   );
 
-  const availablePoints =
-    craftArmor?.availablePoints ?? Math.floor(armorTonnage * pointsPerTon);
-
   const handleAutoAllocate = useCallback(() => {
-    const state = storeApi.getState();
+    const currentState = storeApi.getState();
+    if (!resolveAerospaceArmorBudget(currentState).canAutoAllocate) {
+      return;
+    }
     if (
-      !Object.values(state.armorAllocation).some((value) => (value ?? 0) > 0)
+      !Object.values(currentState.armorAllocation).some(
+        (value) => (value ?? 0) > 0,
+      )
     ) {
-      state.autoAllocateArmor();
+      currentState.autoAllocateArmor();
       return;
     }
     const requested = {
-      id: state.id,
-      unitType: state.unitType,
-      tonnage: state.tonnage,
-      subType: state.aerospaceSubType,
-      armorType: state.armorType,
-      smallCraftArmorType: state.smallCraftArmorType,
-      armorTonnage: state.armorTonnage,
-      allocation: { ...state.armorAllocation },
+      id: currentState.id,
+      unitType: currentState.unitType,
+      tonnage: currentState.tonnage,
+      subType: currentState.aerospaceSubType,
+      isFixedWingSupport: currentState.isFixedWingSupport,
+      techBase: currentState.techBase,
+      techBaseMode: currentState.techBaseMode,
+      chassisTechBase: currentState.chassisTechBase,
+      motionType: currentState.motionType,
+      structuralIntegrity: currentState.structuralIntegrity,
+      armorType: currentState.armorType,
+      smallCraftArmorType: currentState.smallCraftArmorType,
+      smallCraftArmorTechBase: currentState.smallCraftArmorTechBase,
+      armorTonnage: currentState.armorTonnage,
+      usesBarArmor: currentState.usesBarArmor,
+      barRating: currentState.barRating,
+      barMaterialRating: currentState.barMaterialRating,
+      armorTechRating: currentState.armorTechRating,
+      armorTypeByArc: currentState.armorTypeByArc
+        ? { ...currentState.armorTypeByArc }
+        : undefined,
+      allocation: { ...currentState.armorAllocation },
     };
     requestConfirmation({
       title: 'Auto-allocate armor?',
@@ -165,13 +161,34 @@ export function AerospaceArmorDiagram({
           current.unitType === requested.unitType &&
           current.tonnage === requested.tonnage &&
           current.aerospaceSubType === requested.subType &&
+          current.isFixedWingSupport === requested.isFixedWingSupport &&
+          current.techBase === requested.techBase &&
+          current.techBaseMode === requested.techBaseMode &&
+          current.chassisTechBase === requested.chassisTechBase &&
+          current.motionType === requested.motionType &&
+          current.structuralIntegrity === requested.structuralIntegrity &&
           current.armorType === requested.armorType &&
           current.smallCraftArmorType === requested.smallCraftArmorType &&
+          current.smallCraftArmorTechBase ===
+            requested.smallCraftArmorTechBase &&
           current.armorTonnage === requested.armorTonnage &&
-          shallow(current.armorAllocation, requested.allocation)
+          current.usesBarArmor === requested.usesBarArmor &&
+          current.barRating === requested.barRating &&
+          current.barMaterialRating === requested.barMaterialRating &&
+          current.armorTechRating === requested.armorTechRating &&
+          armorTypeByArcEqual(
+            current.armorTypeByArc,
+            requested.armorTypeByArc,
+          ) &&
+          shallow(current.armorAllocation, requested.allocation) &&
+          resolveAerospaceArmorBudget(current).canAutoAllocate
         );
       },
-      onConfirm: () => committedStore.current.getState().autoAllocateArmor(),
+      onConfirm: () => {
+        const current = committedStore.current.getState();
+        if (!resolveAerospaceArmorBudget(current).canAutoAllocate) return;
+        current.autoAllocateArmor();
+      },
     });
   }, [requestConfirmation, storeApi]);
 
@@ -185,13 +202,23 @@ export function AerospaceArmorDiagram({
         <h4 className="text-sm font-semibold text-white">Armor Diagram</h4>
         <button
           onClick={handleAutoAllocate}
-          disabled={availablePoints === 0}
+          disabled={!armorBudget.canAutoAllocate}
+          title={armorBudget.unavailableReason}
           className="rounded bg-blue-600 px-2 py-1 text-xs font-medium text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
           data-testid="aerospace-armor-auto-allocate"
         >
           Auto-Allocate
         </button>
       </div>
+
+      {armorBudget.unavailableReason && (
+        <p
+          className="text-warning text-xs"
+          data-testid="aerospace-armor-diagram-unavailable"
+        >
+          {armorBudget.unavailableReason}
+        </p>
+      )}
 
       {/* SI bar — rendered separately above the arc diagram per spec */}
       <div

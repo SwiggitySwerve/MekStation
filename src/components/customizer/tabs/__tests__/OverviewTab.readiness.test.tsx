@@ -14,7 +14,9 @@ import {
   type ReadinessInput,
 } from '../overview/buildReadiness';
 import { BuildReadinessList } from '../overview/BuildReadinessList';
+import { BuildSummaryCard } from '../overview/BuildSummaryCard';
 import { getTonnageBreakdown } from '../overview/tonnageBreakdown';
+import { TonnageBreakdownBar } from '../overview/TonnageBreakdownBar';
 
 const balanced: ReadinessInput = {
   tonnage: 100,
@@ -512,5 +514,192 @@ describe('Overview tonnage breakdown', () => {
     ]);
     expect(breakdown.free).toBe(0);
     expect(breakdown.over).toBe(7);
+  });
+
+  it('agrees on 0.01 t boundary across readiness and breakdown', () => {
+    const withinNoiseRows = byId(
+      getReadinessRows(
+        {
+          ...balanced,
+          tonnage: 100,
+          weightUsed: 100.004,
+          weightRemaining: -0.004,
+        },
+        null,
+      ),
+    );
+    expect(withinNoiseRows.weight.status).toBe('normal');
+    expect(withinNoiseRows.weight.sentence).toBe('All 100.0 t used.');
+
+    const overHundredthRows = byId(
+      getReadinessRows(
+        {
+          ...balanced,
+          tonnage: 100,
+          weightUsed: 100.005,
+          weightRemaining: -0.005,
+        },
+        null,
+      ),
+    );
+    expect(overHundredthRows.weight.status).toBe('error');
+    expect(overHundredthRows.weight.sentence).toBe(
+      '0.01 t over the 100.0 t limit. Remove equipment or armor.',
+    );
+
+    const freeHundredthRows = byId(
+      getReadinessRows(
+        { ...balanced, tonnage: 100, weightUsed: 99.99, weightRemaining: 0.01 },
+        null,
+      ),
+    );
+    expect(freeHundredthRows.weight.status).toBe('normal');
+    expect(freeHundredthRows.weight.sentence).toBe('0.01 t free of 100.0 t.');
+
+    const zeroCalcs = {
+      structureWeight: 10,
+      engineWeight: 19,
+      gyroWeight: 3,
+      cockpitWeight: 3,
+      heatSinkWeight: 0,
+      jumpJetWeight: 0,
+      conversionWeight: 0,
+      retainedEquipmentWeight: 0,
+      armorWeight: 19,
+    };
+    const withinNoiseBreakdown = getTonnageBreakdown(zeroCalcs, 46.004, {
+      used: 100.004,
+      max: 100,
+      remaining: -0.004,
+    });
+    expect(withinNoiseBreakdown.free).toBe(0);
+    expect(withinNoiseBreakdown.over).toBe(0);
+
+    const overHundredthBreakdown = getTonnageBreakdown(zeroCalcs, 46.005, {
+      used: 100.005,
+      max: 100,
+      remaining: -0.005,
+    });
+    expect(overHundredthBreakdown.free).toBe(0);
+    expect(overHundredthBreakdown.over).toBe(0.01);
+
+    render(
+      <BuildSummaryCard
+        data={{
+          stats: {
+            name: 'Atlas AS7-D',
+            tonnage: 100,
+            techBaseMode: 'inner_sphere' as never,
+            engineRating: 300,
+            walkMP: 3,
+            runMP: 5,
+            jumpMP: 0,
+            weightUsed: 100.01,
+            weightRemaining: -0.01,
+            armorPoints: 304,
+            maxArmorPoints: 307,
+            criticalSlotsUsed: 62,
+            criticalSlotsTotal: 78,
+            heatGenerated: 20,
+            heatDissipation: 20,
+            validationStatus: 'error',
+            errorCount: 1,
+            warningCount: 0,
+          },
+          calculations: zeroCalcs as never,
+          equipmentWeight: 46.01,
+          equipmentCount: 18,
+          unplacedInstanceIds: [],
+          unplacedItemNames: [],
+          validation: {
+            isValid: false,
+            errorCount: 1,
+            warningCount: 0,
+            infoCount: 0,
+            status: 'error',
+            hasCriticalErrors: false,
+            result: null,
+            isLoading: false,
+            isValidating: false,
+          },
+        }}
+      />,
+    );
+    expect(screen.getByText('100.01')).toBeInTheDocument();
+  });
+
+  it('omits phantom 0.0 t segments from sub-hundredth residuals and non-finite weights', () => {
+    const breakdown = getTonnageBreakdown(
+      {
+        structureWeight: 10,
+        engineWeight: 0.004,
+        gyroWeight: 0.001,
+        cockpitWeight: 0.005,
+        heatSinkWeight: Number.NaN,
+        jumpJetWeight: Number.POSITIVE_INFINITY,
+        conversionWeight: -0,
+        retainedEquipmentWeight: 0,
+        armorWeight: 5,
+      },
+      0.004,
+      { used: 15.01, max: 50, remaining: 34.99 },
+    );
+    expect(breakdown.segments.map((s) => [s.id, s.tons])).toEqual([
+      ['structure', 10],
+      ['cockpit', 0.01],
+      ['armor', 5],
+    ]);
+  });
+
+  it('distinguishes invalid weight from zero in breakdown, bar, and readiness without fabricating 0.0 t', () => {
+    const zeroCalcs = {
+      structureWeight: 10,
+      engineWeight: 19,
+      gyroWeight: 3,
+      cockpitWeight: 3,
+      heatSinkWeight: 0,
+      jumpJetWeight: 0,
+      conversionWeight: 0,
+      retainedEquipmentWeight: 0,
+      armorWeight: 19,
+    };
+    const staleRemaining = getTonnageBreakdown(zeroCalcs, 0, {
+      used: 49.995,
+      max: 50,
+      remaining: 50 - 49.995,
+    });
+    expect(staleRemaining.used).toBe(50);
+    expect(staleRemaining.max).toBe(50);
+    expect(staleRemaining.free).toBe(0);
+    expect(staleRemaining.over).toBe(0);
+
+    const invalidBreakdown = getTonnageBreakdown(zeroCalcs, 0, {
+      used: Number.NaN,
+      max: 100,
+      remaining: Number.NaN,
+    });
+    expect(Number.isNaN(invalidBreakdown.used)).toBe(true);
+    expect(Number.isNaN(invalidBreakdown.free)).toBe(true);
+    expect(Number.isNaN(invalidBreakdown.over)).toBe(true);
+
+    render(<TonnageBreakdownBar breakdown={invalidBreakdown} />);
+    expect(screen.getByText('Remaining')).toBeInTheDocument();
+    expect(screen.getByText('—')).toBeInTheDocument();
+    expect(screen.queryByText('Free')).not.toBeInTheDocument();
+    expect(screen.queryByText('0.0 t')).not.toBeInTheDocument();
+
+    const invalidRows = byId(
+      getReadinessRows(
+        {
+          ...balanced,
+          tonnage: 100,
+          weightUsed: Number.NaN,
+          weightRemaining: Number.NaN,
+        },
+        null,
+      ),
+    );
+    expect(invalidRows.weight.status).toBe('error');
+    expect(invalidRows.weight.sentence).toBe('Weight unavailable.');
   });
 });

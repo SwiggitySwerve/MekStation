@@ -36,6 +36,8 @@ export interface IVehicleUnitConfig extends IBaseRecordSheetUnitConfig {
   motionType?: RecordSheetVehicleMotionType;
   /** Construction owner classification, never inferred from tonnage here. */
   isSuperheavy?: boolean;
+  /** Construction owner classification, never inferred from tonnage or BAR here. */
+  isSupportVehicle?: boolean;
   /** Explicit installed turret layout — defaults to None when absent. */
   turretConfig?: RecordSheetVehicleTurretConfig;
   /** Cruise MP (walk equivalent). */
@@ -57,6 +59,21 @@ export interface IVehicleUnitConfig extends IBaseRecordSheetUnitConfig {
   }>;
   equipment?: ISimpleEquipmentInput[];
   barRating?: number;
+}
+
+function resolveIsSupportVehicle(unit: IVehicleUnitConfig): boolean {
+  if (unit.isSupportVehicle !== undefined) {
+    return unit.isSupportVehicle;
+  }
+  const hinted = unit as {
+    readonly type?: unknown;
+    readonly unitType?: unknown;
+  };
+  const rawType = hinted.type ?? hinted.unitType;
+  return (
+    typeof rawType === 'string' &&
+    rawType.trim().toLowerCase().replace(/\s+/g, '') === 'supportvehicle'
+  );
 }
 
 /**
@@ -110,6 +127,7 @@ export function extractVehicleData(
     header: extractHeader(unit),
     motionType,
     isSuperheavy: unit.isSuperheavy ?? false,
+    isSupportVehicle: resolveIsSupportVehicle(unit),
     turretConfig,
     cruiseMP: unit.cruiseMP ?? 0,
     flankMP: unit.flankMP ?? 0,

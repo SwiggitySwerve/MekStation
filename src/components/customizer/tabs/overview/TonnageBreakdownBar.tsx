@@ -28,7 +28,12 @@ export function TonnageBreakdownBar({
   const scale = Math.max(used, max);
   const width = (tons: number) =>
     scale > 0 ? `${(tons / scale) * 100}%` : '0%';
-  const remainderLabel = over > 0 ? 'Over Limit' : 'Free';
+  const unavailable = !Number.isFinite(free);
+  const remainderLabel = unavailable
+    ? 'Remaining'
+    : over > 0
+      ? 'Over Limit'
+      : 'Free';
   const remainderTons = over > 0 ? over : free;
   const description = [
     ...segments.map(
@@ -91,7 +96,9 @@ export function TonnageBreakdownBar({
           </span>
           <span
             className={`ml-auto font-medium tabular-nums ${
-              STAT_STATUS_TEXT_CLASS[over > 0 ? 'error' : 'normal']
+              STAT_STATUS_TEXT_CLASS[
+                unavailable || over > 0 ? 'error' : 'normal'
+              ]
             }`}
           >
             {formatTons(remainderTons)}

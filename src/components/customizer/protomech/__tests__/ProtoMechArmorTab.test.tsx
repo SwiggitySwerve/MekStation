@@ -49,8 +49,9 @@ it('changes armor through the real store, refreshes BV once, and retains a full 
   expect(store.getState().equipment).toEqual(expect.arrayContaining(equipment));
   expect(store.getState().equipment).toHaveLength(3);
   expect(store.getState().bvBreakdown?.offensiveEquipmentBV).toBe(32);
+  // Three EDP points contribute 225 kg to the same budget as the status bar.
   expect(screen.getByTestId('protomech-armor-weight')).toHaveTextContent(
-    '0.225',
+    '225 kg',
   );
   expect(screen.getByTestId('protomech-armor-errors')).toHaveTextContent(
     'Exceeds 2 slot limit in Torso (3 mounted).',

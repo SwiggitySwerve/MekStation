@@ -509,4 +509,24 @@ describe('StructureTab', () => {
       }
     },
   );
+
+  it('formats structural subtotal with 0.01 t precision and no -0.0', () => {
+    const mockedCalcs = jest.requireMock('@/hooks/useUnitCalculations')
+      .useUnitCalculations as jest.Mock;
+    const base = mockedCalcs();
+    mockedCalcs.mockReturnValueOnce({ ...base, totalStructuralWeight: 33.01 });
+    const { rerender } = render(<StructureTab />);
+    expect(screen.getByTestId('structure-subtotal')).toHaveTextContent(
+      '33.01 / 50.0 t',
+    );
+
+    mockedCalcs.mockReturnValueOnce({ ...base, totalStructuralWeight: -0.001 });
+    rerender(<StructureTab />);
+    expect(screen.getByTestId('structure-subtotal')).toHaveTextContent(
+      '0.0 / 50.0 t',
+    );
+    expect(screen.getByTestId('structure-subtotal')).not.toHaveTextContent(
+      '-0.0',
+    );
+  });
 });

@@ -21,6 +21,7 @@ import type {
 import type { PipFill, TextBindings } from '../templateRecordSheetRenderer';
 
 import { formatSheetBattleValue } from '../battleValueText';
+import { formatRecordSheetTonnageText } from '../recordSheetMassText';
 import {
   AEROSPACE_TEMPLATE_IDS,
   VEHICLE_TEMPLATE_IDS,
@@ -118,7 +119,12 @@ export function bindAerospace(
   // --- Text bindings (catalogued IDs only) ---
   const texts: Record<string, string> = {
     [AEROSPACE_TEMPLATE_IDS.type]: `${header.chassis} ${header.model}`,
-    [AEROSPACE_TEMPLATE_IDS.tonnage]: String(header.tonnage),
+    [AEROSPACE_TEMPLATE_IDS.tonnage]: formatRecordSheetTonnageText({
+      tonnage: header.tonnage,
+      isFixedWingSupport:
+        data.smallCraftMotionType === undefined &&
+        data.isFixedWingSupport === true,
+    }),
     [AEROSPACE_TEMPLATE_IDS.techBase]: header.techBase,
     [AEROSPACE_TEMPLATE_IDS.rulesLevel]: header.rulesLevel,
     [AEROSPACE_TEMPLATE_IDS.role]: header.role ?? '',

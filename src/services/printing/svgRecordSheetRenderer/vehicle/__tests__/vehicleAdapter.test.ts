@@ -21,9 +21,11 @@ import { PaperSize } from '@/types/printing';
 import { VehicleRecordSheetDataSchema } from '@/types/printing/RecordSheetSchemas';
 
 import assetConfig from '../../../../../../config/mm-data-assets.json';
+import { extractVehicleData } from '../../../recordsheet/dataExtractors.vehicle';
 import { layoutPipsInGroup } from '../../pipEngine';
 import { renderVehicleTemplated } from '../../renderTemplated';
 import { TemplateRecordSheetRenderer } from '../../templateRecordSheetRenderer';
+import { renderVehicleSVG } from '../../vehicleRenderer';
 import { bindVehicle, computeVehiclePipCounts } from '../bindings';
 import { selectVehicleTemplate } from '../selectTemplate';
 
@@ -386,5 +388,134 @@ describe('vehicle turret SVG identity', () => {
         doc.getElementById(`armorPips${code}`)?.querySelectorAll('circle'),
       ).toHaveLength(0);
     }
+  });
+});
+
+describe('bindVehicle & renderVehicleSVG — small support kg mass formatting (PrintEntity.java:433-438)', () => {
+  it.each([
+    ['Hoodling Sensor HoverJeep', 4.999, '4,999 kg'],
+    ['Beast Riot Car', 4.054, '4,054 kg'],
+    ['Tracked Quad', 2.263, '2,263 kg'],
+    ['Light Hoverbike', 0.15, '150 kg'],
+  ] as const)(
+    'prints genuine < 5 t support vehicle %s (%s t) in native kg without double units',
+    (_label, tonnage, expectedKg) => {
+      const data = vehicle({
+        isSupportVehicle: true,
+        header: header({ tonnage }),
+      });
+      const parsed = VehicleRecordSheetDataSchema.parse(data);
+      expect(parsed.isSupportVehicle).toBe(true);
+      expect(parsed.header.tonnage).toBe(tonnage);
+
+      const { texts } = bindVehicle(parsed);
+      expect(texts.tonnage).toBe(expectedKg);
+
+      const svg = renderVehicleSVG(parsed);
+      expect(svg).toContain(`>${expectedKg} · Inner Sphere · BV 1,247<`);
+      expect(svg).not.toContain(`${expectedKg}t`);
+      expect(svg).not.toContain(`${tonnage}t`);
+    },
+  );
+
+  it('keeps 5 t medium support vehicle in ton-standard formatting, never kg', () => {
+    const data = vehicle({
+      isSupportVehicle: true,
+      header: header({ tonnage: 5 }),
+    });
+    const parsed = VehicleRecordSheetDataSchema.parse(data);
+    expect(bindVehicle(parsed).texts.tonnage).toBe('5');
+    const svg = renderVehicleSVG(parsed);
+    expect(svg).toContain('>5t · Inner Sphere · BV 1,247<');
+    expect(svg).not.toContain('5,000 kg');
+  });
+
+  it.each([false, undefined] as const)(
+    'never falsely classifies non-support vehicle (isSupportVehicle=%s) as kg or exposes sub-hundredth tons',
+    (isSupportVehicle) => {
+      const data = vehicle({
+        isSupportVehicle,
+        barRating: 8,
+        header: header({ tonnage: 4.999 }),
+      });
+      expect(bindVehicle(data).texts.tonnage).toBe('5');
+      const svg = renderVehicleSVG(data);
+      expect(svg).toContain('>5t · Inner Sphere · BV 1,247<');
+      expect(svg).not.toContain('4,999 kg');
+      expect(svg).not.toContain('4.999');
+    },
+  );
+
+  it('hides sub-hundredth tons on non-small-support vehicles while keeping 0.01 t rounding', () => {
+    const mediumSv = vehicle({
+      isSupportVehicle: true,
+      header: header({ tonnage: 5.004 }),
+    });
+    expect(bindVehicle(mediumSv).texts.tonnage).toBe('5');
+    expect(renderVehicleSVG(mediumSv)).toContain('>5t ·');
+    expect(renderVehicleSVG(mediumSv)).not.toContain('5.004');
+
+    const tankDown = vehicle({
+      isSupportVehicle: false,
+      header: header({ tonnage: 50.004 }),
+    });
+    expect(bindVehicle(tankDown).texts.tonnage).toBe('50');
+    expect(renderVehicleSVG(tankDown)).toContain('>50t ·');
+    expect(renderVehicleSVG(tankDown)).not.toContain('50.004');
+
+    const tankUp = vehicle({
+      isSupportVehicle: false,
+      header: header({ tonnage: 50.005 }),
+    });
+    expect(bindVehicle(tankUp).texts.tonnage).toBe('50.01');
+    expect(renderVehicleSVG(tankUp)).toContain('>50.01t ·');
+  });
+
+  it('prints unavailable for non-finite, non-positive, or sub-displayable tonnages', () => {
+    const cases: Array<{ tonnage: number; isSupportVehicle?: boolean }> = [
+      { tonnage: 0, isSupportVehicle: true },
+      { tonnage: -1, isSupportVehicle: true },
+      { tonnage: Number.NaN, isSupportVehicle: true },
+      { tonnage: Number.POSITIVE_INFINITY, isSupportVehicle: true },
+      { tonnage: 0.0004, isSupportVehicle: true },
+      { tonnage: 0, isSupportVehicle: false },
+      { tonnage: -5, isSupportVehicle: false },
+      { tonnage: Number.NaN, isSupportVehicle: false },
+      { tonnage: 0.004, isSupportVehicle: false },
+    ];
+    for (const { tonnage, isSupportVehicle } of cases) {
+      const data = vehicle({
+        isSupportVehicle,
+        header: header({ tonnage }),
+      });
+      expect(bindVehicle(data).texts.tonnage).toBe('unavailable');
+      const svg = renderVehicleSVG(data);
+      expect(svg).toContain('>unavailable · Inner Sphere · BV 1,247<');
+      expect(svg).not.toContain('unavailablet');
+      expect(svg).not.toContain('0 kg');
+    }
+  });
+
+  it('extractVehicleData preserves explicit support classification without inferring from tonnage or BAR', () => {
+    const base = {
+      id: 'v-1',
+      name: 'Hoodling',
+      chassis: 'Hoodling',
+      model: 'Sensor HoverJeep',
+      tonnage: 4.999,
+      techBase: 'Inner Sphere',
+      rulesLevel: 'Standard',
+      era: 'ilClan',
+      motionType: 'Hover' as const,
+      turretConfig: 'None' as const,
+      barRating: 5,
+    };
+    const support = extractVehicleData({ ...base, isSupportVehicle: true });
+    expect(support.isSupportVehicle).toBe(true);
+    expect(bindVehicle(support).texts.tonnage).toBe('4,999 kg');
+
+    const nonSupport = extractVehicleData(base);
+    expect(nonSupport.isSupportVehicle).toBe(false);
+    expect(bindVehicle(nonSupport).texts.tonnage).toBe('5');
   });
 });

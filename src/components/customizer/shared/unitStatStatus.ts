@@ -19,6 +19,9 @@
 
 import type { IHeatGeneration } from '@/services/construction/CalculationService';
 
+import { tonnageDifference } from '@/utils/physical/tonnage';
+import { isValidWeight } from '@/utils/physical/weightUtils';
+
 import type { ValidationNote } from './buildStatusSummary';
 
 import {
@@ -47,9 +50,16 @@ export const STAT_STATUS_FILL_COLOR: Record<StatStatus, string | undefined> = {
   error: BUILD_STATUS_KIND_FILL_COLOR.error,
 };
 
-/** Using the full tonnage is normal; only exceeding it is a problem. */
+/**
+ * Using the full tonnage is normal; only exceeding it at MekStation's
+ * 0.01 t precision boundary is a problem (local contract). Negative used
+ * mass or non-positive/non-finite design capacity fails closed as an error.
+ */
 export function getWeightStatus(used: number, max: number): StatStatus {
-  return used > max ? 'error' : 'normal';
+  if (!isValidWeight(used) || !Number.isFinite(max) || max <= 0) {
+    return 'error';
+  }
+  return tonnageDifference(used, max) <= 0 ? 'normal' : 'error';
 }
 
 /** Used beyond the maximum (slots, armor) is an error; anything else is in budget. */
@@ -200,6 +210,7 @@ export function getHeatStatus(
 
 /** Share of a budget in use, clamped to 0..1 for fill bars. */
 export function getBudgetFill(used: number, max: number): number {
+  if (!Number.isFinite(used) || !Number.isFinite(max)) return 0;
   if (!(max > 0)) return used > 0 ? 1 : 0;
   return Math.min(1, Math.max(0, used / max));
 }

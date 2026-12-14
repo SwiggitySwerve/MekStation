@@ -9,6 +9,9 @@
 
 import React from 'react';
 
+import { computeInfantryStateCarryingWeight } from '@/stores/infantryState';
+import { useInfantryStore } from '@/stores/useInfantryStore';
+
 import {
   useInfantryFieldGunControls,
   useInfantryIdentityControls,
@@ -33,6 +36,8 @@ interface InfantryBuildTabProps {
 export function InfantryBuildTab({
   readOnly = false,
 }: InfantryBuildTabProps): React.ReactElement {
+  const state = useInfantryStore((s) => s);
+  const carryingWeight = computeInfantryStateCarryingWeight(state);
   const identityControls = useInfantryIdentityControls(readOnly);
   const platoonControls = useInfantryPlatoonControls(readOnly);
   const weaponControls = useInfantryWeaponControls(
@@ -90,6 +95,7 @@ export function InfantryBuildTab({
         jumpMP={platoonControls.jumpMP}
         fieldGuns={fieldGunControls.fieldGuns}
         armorKit={protectionControls.armorKit}
+        carryingWeight={carryingWeight}
       />
       <InfantryPlatoonCounter />
     </div>

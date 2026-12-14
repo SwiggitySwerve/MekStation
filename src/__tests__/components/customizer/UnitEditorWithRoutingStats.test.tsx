@@ -172,3 +172,63 @@ test('changing only the LAM type updates both weight displays', () => {
   expect(result.current.unitStats.weightUsed).toBe(initial + 3);
   expect(result.current.mobileLoadoutStats.weightUsed).toBe(initial + 3);
 });
+
+// Local contract: past two decimal places in tons must not surface as problems;
+// sum raw ingredients first without pre-quantizing or mutating source items.
+test('applies 0.01 t precision once after summing raw structural and equipment weights', () => {
+  const base = input();
+  const makeItem = (instanceId: string, weight: number) => ({
+    instanceId,
+    equipmentId: 'micro-sensor',
+    name: 'Micro Sensor',
+    category: EquipmentCategory.ELECTRONICS,
+    weight,
+    criticalSlots: 1,
+    heat: 0,
+    techBase: TechBase.INNER_SPHERE,
+    isRearMounted: false,
+    isRemovable: true,
+    isOmniPodMounted: false,
+  });
+
+  const { result: baseResult } = renderHook(() =>
+    useUnitEditorRoutingStats(base),
+  );
+  const gapToFull =
+    base.tonnage - baseResult.current.calculations.totalStructuralWeight;
+
+  // Sub-0.01 t drift past exact tonnage does not surface as negative remaining.
+  const noiseItems = [makeItem('fill', gapToFull), makeItem('noise', 0.004)];
+  const { result: noiseResult } = renderHook(() =>
+    useUnitEditorRoutingStats({ ...base, equipment: noiseItems }),
+  );
+  expect(noiseResult.current.unitStats.weightUsed).toBe(50);
+  expect(noiseResult.current.unitStats.weightRemaining).toBe(0);
+  expect(Object.is(noiseResult.current.unitStats.weightRemaining, -0)).toBe(
+    false,
+  );
+  expect(noiseResult.current.mobileLoadoutStats.weightUsed).toBe(50);
+  expect(noiseResult.current.calculations.installedMass).toMatchObject({
+    exact:
+      baseResult.current.calculations.totalStructuralWeight +
+      (gapToFull + 0.004),
+    verifierRounded: 50.5,
+    payload: gapToFull + 0.004,
+  });
+  expect(noiseResult.current.equipmentWeight).toBe(gapToFull + 0.004);
+  // Raw item weights stay unmutated.
+  expect(noiseItems[1].weight).toBe(0.004);
+
+  // Two 0.004 t ingredients sum to 0.008 t -> rounds to 0.01 t overweight (no ingredient quantization).
+  const combinedItems = [
+    makeItem('fill', gapToFull),
+    makeItem('part-a', 0.004),
+    makeItem('part-b', 0.004),
+  ];
+  const { result: combinedResult } = renderHook(() =>
+    useUnitEditorRoutingStats({ ...base, equipment: combinedItems }),
+  );
+  expect(combinedResult.current.unitStats.weightUsed).toBe(50.01);
+  expect(combinedResult.current.unitStats.weightRemaining).toBe(-0.01);
+  expect(combinedResult.current.mobileLoadoutStats.weightUsed).toBe(50.01);
+});

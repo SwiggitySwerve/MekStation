@@ -375,4 +375,64 @@ describe('VersionHistoryDialog', () => {
       expect(defaultProps.onClose).toHaveBeenCalledTimes(1);
     });
   });
+
+  it('formats 4.999 t small support vehicle and fixed-wing support previews in kilograms with a Mass label', async () => {
+    const user = userEvent.setup();
+    (customUnitApiService.getVersion as jest.Mock).mockImplementation(
+      (_id: string, version: number) => {
+        if (version === 1) {
+          return Promise.resolve({
+            ...versionPayload(1, 'Hoodling Sensor HoverJeep'),
+            data: {
+              ...versionPayload(1, 'Hoodling Sensor HoverJeep').data,
+              unitType: 'Support Vehicle',
+              tonnage: 4.999,
+            },
+          });
+        }
+        if (version === 2) {
+          return Promise.resolve({
+            ...versionPayload(2, 'Boomerang Spotter Plane'),
+            data: {
+              ...versionPayload(2, 'Boomerang Spotter Plane').data,
+              unitType: 'Conventional Fighter',
+              isFixedWingSupport: true,
+              tonnage: 4.999,
+            },
+          });
+        }
+        return Promise.resolve({
+          ...versionPayload(3, 'Corrupt Draft'),
+          data: {
+            ...versionPayload(3, 'Corrupt Draft').data,
+            unitType: 'Support Vehicle',
+            tonnage: Number.NaN,
+          },
+        });
+      },
+    );
+
+    render(<VersionHistoryDialog {...defaultProps} />);
+
+    await user.click(await screen.findByRole('button', { name: /v1/i }));
+    await screen.findByText('Version 1 Details');
+    expect(screen.getByText('Mass').nextElementSibling).toHaveTextContent(
+      '4,999 kg',
+    );
+    expect(screen.queryByText('Tonnage')).not.toBeInTheDocument();
+    expect(screen.queryByText('5.0 t')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /v2/i }));
+    await screen.findByText('Version 2 Details');
+    expect(screen.getByText('Mass').nextElementSibling).toHaveTextContent(
+      '4,999 kg',
+    );
+    expect(screen.queryByText('Tonnage')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /v3/i }));
+    await screen.findByText('Version 3 Details');
+    expect(screen.getByText('Tonnage').nextElementSibling).toHaveTextContent(
+      'N/A',
+    );
+  });
 });

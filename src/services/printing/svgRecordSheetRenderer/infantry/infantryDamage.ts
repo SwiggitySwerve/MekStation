@@ -34,16 +34,14 @@
  *   (Requirement: Infantry Damage-Per-Trooper Formula)
  */
 
+import { INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP } from '@/utils/construction/infantry/primaryWeaponDamage';
+
 import { INFANTRY_MAX_TROOPERS } from '../templateElementIds';
 
-/**
- * The primary-weapon damage cap, per the 09/2021 errata.
- *
- * Verbatim from MegaMek `MMConstants.INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP`
- * (`E:\Projects\megamek\megamek\src\megamek\MMConstants.java`, line 119:
- * `public static final double INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP = 0.6;`).
- */
-export const INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP = 0.6;
+export {
+  INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP,
+  isPrimaryWeaponDamageCapped,
+} from '@/utils/construction/infantry/primaryWeaponDamage';
 
 /**
  * Inputs to the damage-per-trooper formula. Mirrors the MegaMek
@@ -107,20 +105,6 @@ export function getDamagePerTrooper(input: InfantryDamageInput): number {
   }
   // Java: `return damage / squadSize;`
   return damage / input.squadSize;
-}
-
-/**
- * Whether the primary weapon's damage is being capped by the formula —
- * mirrors MegaMek `Infantry.primaryWeaponDamageCapped()`
- * (`getPrimaryWeaponDamage() > INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP`).
- */
-export function isPrimaryWeaponDamageCapped(
-  primaryWeaponDamage: number | undefined,
-): boolean {
-  return (
-    primaryWeaponDamage !== undefined &&
-    primaryWeaponDamage > INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP
-  );
 }
 
 /**

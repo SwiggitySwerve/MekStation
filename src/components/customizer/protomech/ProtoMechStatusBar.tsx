@@ -1,16 +1,20 @@
 /**
  * ProtoMech Status Bar Component.
  *
- * Displays a compact banner with the key ProtoMech statistics:
- *   - Tonnage and chassis type
+ * Displays a compact banner with the key single-unit ProtoMech statistics plus
+ * Point BV aggregation:
+ *   - Single-unit design tonnage and chassis motive / ultraheavy suffix
+ *   - Live single-unit construction mass remaining / used / overweight / unavailable
+ *     from {@link computeProtoWeightBreakdown} and {@link assessUnitWeight}
+ *     (pinned MegaMek `48fcb2f64a1b`, `RoundWeight.java:84-88`,
+ *     `TestProtoMek.java:135-177`, `TestEntity.java:1011-1033,2069-2074`;
+ *     MegaMekLab `62bf19360382`, `StatusBar.java:182-204`,
+ *     `PMStatusBar.java:46-73`; whole-kg balance via {@link formatKilograms})
  *   - Walk / Flank / Jump MP
- *   - Total armor allocated
- *   - BV 2.0 (single-unit) from {@link calculateProtoMechBV}
- *   - Point BV (5 × single BV) — matches Task 6 point-aggregation semantics
- *
- * Reads the live store via {@link useProtoMechStore}. Uses a synthesised
- * `IProtoMechUnit` shape so the BV calculator can consume the store without
- * a round trip through the persistence layer.
+ *   - Total armor and internal structure allocated
+ *   - Single-unit BV 2.0 from {@link calculateProtoMechBV}
+ *   - Point BV from {@link calculateProtoPointBV} using live `pointSize` (1–5),
+ *     never fabricating a count when missing or invalid
  *
  * @spec openspec/changes/add-protomech-battle-value/tasks.md §8
  * @spec openspec/changes/add-protomech-battle-value/specs/protomech-unit-system/spec.md
@@ -19,19 +23,29 @@
 import React, { useMemo } from 'react';
 
 import { useProtoMechStore } from '@/stores/useProtoMechStore';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   ProtoChassis,
   type IProtoMechUnit,
 } from '@/types/unit/ProtoMechInterfaces';
-import { isProtoUltraheavyTonnage } from '@/utils/construction/protomech/mainGun';
-import { calculateProtoMechBV } from '@/utils/construction/protomech/protoMechBV';
+import {
+  calculateProtoMechBV,
+  calculateProtoPointBV,
+  computeProtoWeightBreakdown,
+  isProtoUltraheavyTonnage,
+} from '@/utils/construction/protomech';
 import { formatTons } from '@/utils/formatting';
+import { assessUnitWeight } from '@/utils/validation/unitWeight';
 
-import { StatusItem } from '../tabs/StatusItem';
+import { formatKilograms } from '../shared/unitMassFormatting';
+import { StatusItem, type StatusLevel } from '../tabs/StatusItem';
 
 // =============================================================================
-// Types
+// Constants & Types
 // =============================================================================
+
+const PROTO_MIN_POINT_SIZE = 1;
+const PROTO_MAX_POINT_SIZE = 5;
 
 interface ProtoMechStatusBarProps {
   /** Additional CSS classes */
@@ -72,16 +86,26 @@ function chassisLabel(c: ProtoChassis, tonnage: number): string {
     : motive;
 }
 
+/**
+ * Return the validated integer Point count (1–5), or `null` when missing or
+ * invalid so callers never fabricate a default Point count.
+ */
+function resolvePointCount(pointSize: unknown): number | null {
+  return typeof pointSize === 'number' &&
+    Number.isSafeInteger(pointSize) &&
+    pointSize >= PROTO_MIN_POINT_SIZE &&
+    pointSize <= PROTO_MAX_POINT_SIZE
+    ? pointSize
+    : null;
+}
+
 // =============================================================================
 // Main Component
 // =============================================================================
 
 /**
- * Compact status bar showing ProtoMech stats + BV.
- *
- * The BV breakdown is recomputed on every relevant store change (tonnage,
- * chassis, MP, equipment, armor, structure). The point BV is `final × 5` per
- * §6 point-aggregation semantics — used for force-level reporting only.
+ * Compact status bar showing single-unit ProtoMech stats, live construction
+ * mass balance, single-unit BV, and Point BV using live `pointSize`.
  */
 export function ProtoMechStatusBar({
   className = '',
@@ -93,6 +117,11 @@ export function ProtoMechStatusBar({
   // re-render (matches the pattern used by the other per-type status bars).
   const tonnage = useProtoMechStore((s) => s.tonnage);
   const chassisType = useProtoMechStore((s) => s.chassisType);
+  const pointSize = useProtoMechStore((s) => s.pointSize);
+  const engineRating = useProtoMechStore((s) => s.engineRating);
+  const armorType = useProtoMechStore((s) => s.armorType);
+  const hasMainGun = useProtoMechStore((s) => s.hasMainGun);
+  const year = useProtoMechStore((s) => s.year);
   const walkMP = useProtoMechStore((s) => s.walkMP);
   const flankMP = useProtoMechStore((s) => s.flankMP);
   const jumpMP = useProtoMechStore((s) => s.jumpMP);
@@ -108,42 +137,164 @@ export function ProtoMechStatusBar({
     [armorByLocation],
   );
 
-  // Synthesise just enough of the `IProtoMechUnit` shape for the calculator.
-  // The BV path only reads tonnage / chassis / MP / equipment / armor /
-  // structure — matching the shape of the persisted proto unit record.
-  const breakdown = useMemo(() => {
-    const unit = {
-      id: mulId,
+  // Live single-unit construction mass from the established ProtoMech weight owner.
+  const weightBreakdown = useMemo(
+    () =>
+      computeProtoWeightBreakdown({
+        weightPerUnit: tonnage,
+        engineRating,
+        armorType,
+        hasMainGun,
+        armorByLocation,
+        equipment,
+        metadata: { year },
+      }),
+    [
+      tonnage,
+      engineRating,
+      armorType,
+      hasMainGun,
+      armorByLocation,
+      equipment,
+      year,
+    ],
+  );
+
+  const completeMass =
+    weightBreakdown.total !== null &&
+    Number.isFinite(weightBreakdown.total) &&
+    weightBreakdown.missingEquipment.length === 0
+      ? weightBreakdown.total
+      : null;
+
+  const protoWeightContext = { unitType: unitType ?? UnitType.PROTOMECH };
+
+  const weightAssessment =
+    completeMass !== null
+      ? assessUnitWeight(completeMass, tonnage, protoWeightContext)
+      : null;
+  const massKnown =
+    weightAssessment !== null &&
+    Number.isFinite(weightAssessment.remaining) &&
+    Number.isFinite(weightAssessment.allocated) &&
+    Number.isFinite(weightAssessment.design);
+
+  const minimumAssessment =
+    !massKnown &&
+    weightBreakdown.minimum !== undefined &&
+    Number.isFinite(weightBreakdown.minimum)
+      ? assessUnitWeight(weightBreakdown.minimum, tonnage, protoWeightContext)
+      : null;
+  const minimumOverweight =
+    minimumAssessment !== null && minimumAssessment.overweight;
+
+  const unavailableReasons = [
+    ...new Set(
+      weightBreakdown.missingEquipment.filter((item) => item.length > 0),
+    ),
+  ];
+  const unavailableReasonText =
+    unavailableReasons.length > 0
+      ? unavailableReasons.join('; ')
+      : 'unresolved ProtoMech mass';
+
+  const weightStatus: StatusLevel = massKnown
+    ? weightAssessment.overweight
+      ? 'error'
+      : weightAssessment.remaining === 0
+        ? 'success'
+        : 'normal'
+    : minimumOverweight
+      ? 'error'
+      : 'warning';
+
+  const weightValue = massKnown
+    ? formatKilograms(weightAssessment.remaining)
+    : 'Unavailable';
+  const weightSubValue = massKnown
+    ? weightAssessment.overweight
+      ? `${formatKilograms(weightAssessment.allocated)} used (Overweight)`
+      : `${formatKilograms(weightAssessment.allocated)} used`
+    : minimumOverweight && minimumAssessment !== null
+      ? `>= ${formatKilograms(minimumAssessment.allocated)} used (Overweight)`
+      : 'Unresolved mass';
+  const weightTitle =
+    massKnown && completeMass !== null
+      ? `${formatKilograms(weightAssessment.allocated)} of ${formatKilograms(weightAssessment.design)} (single ProtoMech)`
+      : `Construction weight unavailable: ${unavailableReasonText}`;
+  const compactWeightText = massKnown
+    ? weightAssessment.overweight
+      ? `${formatKilograms(weightAssessment.remaining)} over`
+      : `${formatKilograms(weightAssessment.remaining)} free`
+    : minimumOverweight
+      ? 'Overweight (mass unavailable)'
+      : 'Mass unavailable';
+  const compactWeightClass =
+    weightStatus === 'error'
+      ? 'text-red-400'
+      : weightStatus === 'warning'
+        ? 'text-warning'
+        : 'text-text-theme-secondary';
+
+  // Synthesise just enough of the `IProtoMechUnit` shape for the BV owner.
+  const bvUnit = useMemo(
+    () =>
+      ({
+        id: mulId,
+        unitType,
+        techBase,
+        tonnage,
+        chassisType,
+        walkMP,
+        runMP: flankMP,
+        jumpMP,
+        armorByLocation,
+        structureByLocation,
+        equipment,
+      }) as never as IProtoMechUnit,
+    [
+      mulId,
       unitType,
       techBase,
       tonnage,
       chassisType,
       walkMP,
-      runMP: flankMP,
+      flankMP,
       jumpMP,
       armorByLocation,
       structureByLocation,
       equipment,
-    } as never as IProtoMechUnit;
-    return calculateProtoMechBV(unit, { gunnery, piloting });
-  }, [
-    mulId,
-    unitType,
-    techBase,
-    tonnage,
-    chassisType,
-    walkMP,
-    flankMP,
-    jumpMP,
-    armorByLocation,
-    structureByLocation,
-    equipment,
-    gunnery,
-    piloting,
-  ]);
+    ],
+  );
 
-  // Point BV = single BV × 5 (standard proto point size).
-  const pointBV = breakdown.final * 5;
+  const breakdown = useMemo(
+    () => calculateProtoMechBV(bvUnit, { gunnery, piloting }),
+    [bvUnit, gunnery, piloting],
+  );
+
+  const validPointCount = resolvePointCount(pointSize);
+  const pointBV = useMemo(
+    () =>
+      validPointCount === null
+        ? null
+        : calculateProtoPointBV(
+            Array.from({ length: validPointCount }, () => bvUnit),
+            { gunnery, piloting },
+          ),
+    [validPointCount, bvUnit, gunnery, piloting],
+  );
+
+  const pointBvValue = pointBV !== null ? pointBV : 'Unavailable';
+  const pointBvSubValue =
+    validPointCount !== null
+      ? `${validPointCount}-proto point`
+      : 'Point count unavailable';
+  const pointBvStatus: StatusLevel =
+    validPointCount !== null ? 'normal' : 'warning';
+  const pointBvTitle =
+    validPointCount !== null
+      ? `${validPointCount} × ${breakdown.final} single-unit BV`
+      : 'Point count is missing or invalid (expected 1–5); no Point BV fabricated';
 
   if (compact) {
     return (
@@ -153,6 +304,9 @@ export function ProtoMechStatusBar({
         <span className="text-text-theme-primary font-medium">
           {formatTons(tonnage)} {chassisLabel(chassisType, tonnage)}
         </span>
+        <span className={compactWeightClass} title={weightTitle}>
+          {compactWeightText}
+        </span>
         <span className="text-text-theme-secondary">
           {walkMP}/{flankMP}
           {jumpMP > 0 ? `/${jumpMP}J` : ''}
@@ -160,8 +314,15 @@ export function ProtoMechStatusBar({
         <span className="text-text-theme-secondary">{totalArmor} armor</span>
         <span className="text-text-theme-primary font-semibold">
           BV {breakdown.final}
-          <span className="text-text-theme-secondary ml-1 font-normal">
-            (pt {pointBV})
+          <span
+            className={`ml-1 font-normal ${
+              pointBV !== null ? 'text-text-theme-secondary' : 'text-warning'
+            }`}
+            title={pointBvTitle}
+          >
+            {pointBV !== null && validPointCount !== null
+              ? `(${validPointCount}-proto pt ${pointBV})`
+              : '(pt unavailable)'}
           </span>
         </span>
       </div>
@@ -177,6 +338,14 @@ export function ProtoMechStatusBar({
         label="Tonnage"
         value={formatTons(tonnage)}
         subValue={chassisLabel(chassisType, tonnage)}
+      />
+
+      <StatusItem
+        label="Weight Free"
+        value={weightValue}
+        subValue={weightSubValue}
+        status={weightStatus}
+        title={weightTitle}
       />
 
       <StatusItem
@@ -206,8 +375,10 @@ export function ProtoMechStatusBar({
 
       <StatusItem
         label="Point BV"
-        value={pointBV}
-        subValue="5-proto aggregate"
+        value={pointBvValue}
+        subValue={pointBvSubValue}
+        status={pointBvStatus}
+        title={pointBvTitle}
       />
     </div>
   );

@@ -13,6 +13,7 @@ import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupS
 import { IEquipmentItem, IWeapon } from '@/types/equipment';
 import { getCategoryColorsLegacy } from '@/utils/colors/equipmentColors';
 import { isWeaponCategory } from '@/utils/equipment/ammunitionCompatibility';
+import { formatTonnage } from '@/utils/physical/tonnage';
 
 interface EquipmentRowProps {
   /** Equipment item data */
@@ -135,7 +136,7 @@ export const EquipmentRow = memo(function EquipmentRow({
           {formatHeat(weaponData)}
         </td>
         <td className="text-text-theme-secondary w-12 px-1 py-0.5 text-right tabular-nums">
-          {equipment.weight.toFixed(1)}
+          {formatTonnage(equipment.weight, 1)}
         </td>
         <td className="text-text-theme-secondary w-10 px-1 py-0.5 text-right tabular-nums">
           {equipment.criticalSlots}
@@ -181,7 +182,7 @@ export const EquipmentRow = memo(function EquipmentRow({
 
       {/* Weight */}
       <td className="text-text-theme-secondary px-3 py-2 text-right">
-        {equipment.weight.toFixed(1)}
+        {formatTonnage(equipment.weight, 1)}
       </td>
 
       {/* Critical Slots */}

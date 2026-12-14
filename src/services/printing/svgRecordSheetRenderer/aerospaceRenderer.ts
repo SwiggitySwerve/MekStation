@@ -11,6 +11,7 @@
 import { IAerospaceRecordSheetData } from '@/types/printing';
 
 import { formatSheetBattleValue } from './battleValueText';
+import { formatRecordSheetSubtitleMass } from './recordSheetMassText';
 import { buildSPASectionString } from './spaSection';
 import {
   EquipmentColumns,
@@ -60,10 +61,16 @@ export function renderAerospaceSVG(data: IAerospaceRecordSheetData): string {
   } = data;
 
   // ── Title block ──────────────────────────────────────────────────────────
+  const massText = formatRecordSheetSubtitleMass({
+    tonnage: header.tonnage,
+    isFixedWingSupport:
+      data.smallCraftMotionType === undefined &&
+      data.isFixedWingSupport === true,
+  });
   let body = renderTitleBlock(
     '#1a2e3a',
     `${header.chassis} ${header.model}`,
-    `${esc(header.tonnage)}t · ${esc(header.techBase)} · BV ${esc(formatSheetBattleValue(header.battleValue))}`,
+    `${esc(massText)} · ${esc(header.techBase)} · BV ${esc(formatSheetBattleValue(header.battleValue))}`,
   );
 
   // ── Thrust / velocity table ──────────────────────────────────────────────

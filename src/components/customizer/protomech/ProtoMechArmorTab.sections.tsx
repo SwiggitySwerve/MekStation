@@ -1,6 +1,7 @@
 import React from 'react';
 
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
+import { formatOptionalNativeKilograms } from '@/utils/physical/unitMassFormatting';
 
 import { customizerStyles as cs } from '../styles';
 import {
@@ -100,6 +101,8 @@ export function ProtoMechArmorPanelSection({
 }: ReadOnlyProps & {
   controls: ArmorControls;
 }): React.ReactElement {
+  const armorWeightText =
+    formatOptionalNativeKilograms(controls.armorWeight) ?? 'Unavailable';
   return (
     <div className={cs.panel.main}>
       <h3 className={cs.text.sectionTitle}>Armor</h3>
@@ -144,9 +147,7 @@ export function ProtoMechArmorPanelSection({
             data-testid="protomech-armor-weight"
             className={`${cs.text.secondary} block`}
           >
-            {controls.armorWeight === null
-              ? 'Unavailable'
-              : `${controls.armorWeight.toFixed(3)} t`}
+            {armorWeightText}
           </output>
         </div>
       </div>
