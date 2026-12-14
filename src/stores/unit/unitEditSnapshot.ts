@@ -23,12 +23,18 @@ export type UnitEditSnapshot = Omit<
   | 'isModified'
   | 'sourceDefinition'
   | 'librarySave'
+  | 'bvContext'
   | 'unrecoveredCriticalSlots'
+  | 'failedEquipment'
 >;
+
+// Every key must be present, even when restoring an optional field to undefined.
+type CompleteUnitEditSnapshot = UnitEditSnapshot &
+  Record<keyof UnitEditSnapshot, unknown>;
 
 /** Explicit fields also clear optional values when restoring an older snapshot. */
 export function getEditableUnitSnapshot(state: UnitState): UnitEditSnapshot {
-  return {
+  const snapshot: CompleteUnitEditSnapshot = {
     name: state.name,
     chassis: state.chassis,
     clanName: state.clanName,
@@ -38,12 +44,14 @@ export function getEditableUnitSnapshot(state: UnitState): UnitEditSnapshot {
     fluff: state.fluff,
     crewSeats: state.crewSeats,
     year: state.year,
+    originalBuildYear: state.originalBuildYear,
     rulesLevel: state.rulesLevel,
     tonnage: state.tonnage,
     techBase: state.techBase,
     unitType: state.unitType,
     configuration: state.configuration,
     lamMode: state.lamMode,
+    lamType: state.lamType,
     quadVeeMode: state.quadVeeMode,
     isOmni: state.isOmni,
     baseChassisHeatSinks: state.baseChassisHeatSinks,
@@ -67,6 +75,7 @@ export function getEditableUnitSnapshot(state: UnitState): UnitEditSnapshot {
     equipment: state.equipment,
     armActuators: state.armActuators,
   };
+  return snapshot;
 }
 
 export function getUnitEditFingerprint(state: UnitState): string {

@@ -80,9 +80,30 @@ is unedited, and its rules level, armor type and Patchwork armor types while
 each is unedited. Version 6 writes the same fixed systems on a new design's
 first save and on reopen. It preserves distributed myomer placements and
 links to individual installations. It also keeps read-only source positions,
-turret markers and explicit vehicle movement and armor values. Receipts
-from earlier writers retain their original bytes. Drafts without a source still compare
-implicit systems using their original receipt bytes.
+turret markers and explicit vehicle movement and armor values.
+
+Version 7 preserves [mixed-tech cell names](../services/units/unitLoaderService/criticalSlotEquipment.RULES.md#mixed-tech-identity)
+when two variants share a display name. The [vehicle writer](../utils/construction/vehicle/vehicleContractProjection.ts)
+keeps the native equipment ID in the portable list and the resolved ID for
+the editor. It preserves the installed engine and armor technology and
+records `hasNoControlSystems` where the native loader reads it. Derived
+crew and weight class do not establish an edit. See MegaMek `48fcb2f64`,
+`Engine.java:1016–1101`, `BLKTankFile.java:143–151,268–274` and
+`BLKVTOLFile.java:140–200`.
+
+The same version writes native [manipulator IDs](../utils/construction/battlearmor/RULES.md#manipulators)
+such as `BABattleClaw`. A [foot platoon](../utils/construction/infantry/RULES.md#legacy-infantry-and-native-kit-identity)
+uses `Leg` and omits the armor kit ID when unequipped. See MegaMek
+`48fcb2f64`, `MiscType.java:11551–11557`, `EntityMovementMode.java:279–280`
+and `BLKInfantryFile.java:183–190`.
+
+Earlier receipts retain their original bytes. A missing draft fingerprint
+gives `unknown`. With a draft fingerprint, an exact library match still
+gives `matched`. If an older writer's library copy differs and the draft
+is clean, show `saved-older-writer`. Otherwise compare the recorded and
+current draft fingerprints to distinguish an unchanged draft from an edit.
+Drafts without a source still compare implicit systems using their original
+receipt bytes.
 
 `unitSaveFingerprints.ts` owns canonical JSON and temporary equipment-ID
 normalization. Its field-extension instructions are part of the persisted

@@ -161,7 +161,10 @@ describe('real vehicle store follows MML CVStructureTab:877 and SVArmorTab:286',
         motionType: GroundMotionType.WHEELED,
         isSuperheavy: true,
       });
-      expect(armor.Front).toBe(18);
+      // TestSupportVehicle.java:630-639, TestEntity.java:1127-1135
+      // (48fcb2f64): 5 t buys floor(5 / 0.063) = 79 support points.
+      const support = unitType === UnitType.SUPPORT_VEHICLE;
+      expect(armor.Front).toBe(support ? 17 : 18);
       expect(armor.Rear).toBe(10);
       for (const location of [
         SuperHeavyVehicleLocation.FRONT_LEFT,
@@ -170,7 +173,7 @@ describe('real vehicle store follows MML CVStructureTab:877 and SVArmorTab:286',
         SuperHeavyVehicleLocation.REAR_RIGHT,
       ])
         expect(armor[location]).toBe(13);
-      expect(total(armor)).toBe(80);
+      expect(total(armor)).toBe(support ? 79 : 80);
       expect(armor.Left).toBe(0);
       expect(armor.Right).toBe(0);
     },

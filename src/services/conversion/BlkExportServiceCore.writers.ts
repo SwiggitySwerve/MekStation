@@ -2,6 +2,10 @@ import type { AerospaceState } from '@/stores/aerospaceState';
 import type { BattleArmorState } from '@/stores/battleArmorState';
 import type { ProtoMechState } from '@/stores/protoMechState';
 import type { VehicleState } from '@/stores/vehicleState';
+import type { IProtoMech } from '@/types/unit/PersonnelInterfaces';
+
+import { VehicleLocation } from '@/types/construction/UnitLocation';
+import { TechBase } from '@/types/enums/TechBase';
 
 import { aerospaceLocationToBlockName } from './BlkExportServiceCore.formatters';
 import { getBlkProtoEquipmentByLocation } from './BlkProtoEquipment';
@@ -26,17 +30,49 @@ export function writeVehicleEquipment(
   lines: string[],
   unit: VehicleState,
 ): void {
+  const equipment = unit.equipment ?? [];
+  const hasSecondTurret =
+    Boolean(unit.secondaryTurret) ||
+    (unit.armorAllocation?.[VehicleLocation.TURRET_2] ?? 0) > 0 ||
+    equipment.some((eq) => String(eq.location) === VehicleLocation.TURRET_2);
+
   const locationMap: Record<string, string[]> = {};
 
-  for (const eq of unit.equipment) {
-    const loc = eq.isTurretMounted ? 'Turret' : eq.location;
+  for (const eq of equipment) {
+    const rawLoc = String(eq.location);
+    let loc: string;
+    if (rawLoc === VehicleLocation.TURRET_2 || rawLoc === 'Front Turret') {
+      loc = 'Front Turret';
+    } else if (
+      eq.isTurretMounted ||
+      rawLoc === VehicleLocation.TURRET ||
+      rawLoc === 'Rear Turret'
+    ) {
+      loc = hasSecondTurret ? 'Rear Turret' : 'Turret';
+    } else {
+      loc = rawLoc;
+    }
     if (!locationMap[loc]) {
       locationMap[loc] = [];
     }
     locationMap[loc].push(eq.name);
   }
 
-  const locationOrder = ['Front', 'Left', 'Right', 'Rear', 'Turret', 'Body'];
+  const locationOrder = [
+    'Front',
+    'Left',
+    'Right',
+    'Front Left',
+    'Front Right',
+    'Rear Left',
+    'Rear Right',
+    'Rear',
+    'Turret',
+    'Front Turret',
+    'Rear Turret',
+    'Rotor',
+    'Body',
+  ];
   for (const loc of locationOrder) {
     const items = locationMap[loc];
     if (items && items.length > 0) {
@@ -51,16 +87,38 @@ export function writeAerospaceEquipment(
   unit: AerospaceState,
 ): void {
   const locationMap: Record<string, string[]> = {};
+  const passthroughLocations = new Set([
+    'Body',
+    'Hull',
+    'Left Side',
+    'Right Side',
+    'Fuselage',
+    'Wings',
+  ]);
 
   for (const eq of unit.equipment) {
-    const loc = aerospaceLocationToBlockName(eq.location);
+    const rawLoc = String(eq.location);
+    const loc = passthroughLocations.has(rawLoc)
+      ? rawLoc
+      : aerospaceLocationToBlockName(eq.location);
     if (!locationMap[loc]) {
       locationMap[loc] = [];
     }
     locationMap[loc].push(eq.name);
   }
 
-  const arcOrder = ['Nose', 'Left Wing', 'Right Wing', 'Aft'];
+  const arcOrder = [
+    'Nose',
+    'Left Wing',
+    'Right Wing',
+    'Wings',
+    'Left Side',
+    'Right Side',
+    'Aft',
+    'Fuselage',
+    'Body',
+    'Hull',
+  ];
   for (const arc of arcOrder) {
     const items = locationMap[arc];
     if (items && items.length > 0) {
@@ -74,16 +132,46 @@ export function writeBattleArmorEquipment(
   lines: string[],
   unit: BattleArmorState,
 ): void {
-  if (unit.equipment && unit.equipment.length > 0) {
-    const items = unit.equipment.map((eq) => eq.name);
-    lines.push(tag('Squad Equipment', items.join('\n')));
+  if (!unit.equipment || unit.equipment.length === 0) return;
+  const squadBlock = unit.techBase === TechBase.CLAN ? 'Point' : 'Squad';
+  const blocks: Record<string, string[]> = {};
+  const slotless: string[] = [];
+
+  for (const eq of unit.equipment) {
+    const rawUnitLoc = eq.unitLocation?.trim();
+    if (rawUnitLoc && rawUnitLoc.toUpperCase() === 'NONE') {
+      slotless.push(eq.name);
+      continue;
+    }
+    const block =
+      rawUnitLoc && /^Trooper\s+\d+$/i.test(rawUnitLoc)
+        ? `Trooper ${rawUnitLoc.replace(/^Trooper\s+/i, '')}`
+        : squadBlock;
+    (blocks[block] ??= []).push(eq.name);
+  }
+
+  const blockOrder = [
+    squadBlock,
+    ...Object.keys(blocks)
+      .filter((key) => key !== squadBlock)
+      .sort((a, b) => Number(a.slice(8)) - Number(b.slice(8))),
+  ];
+  for (const block of blockOrder) {
+    const items = blocks[block];
+    if (items && items.length > 0) {
+      lines.push(tag(`${block} Equipment`, items.join('\n')));
+      lines.push('');
+    }
+  }
+  if (slotless.length > 0) {
+    lines.push(tag('slotless_equipment', slotless.join('\n')));
     lines.push('');
   }
 }
 
 export function writeProtoMechEquipment(
   lines: string[],
-  unit: ProtoMechState,
+  unit: Pick<ProtoMechState | IProtoMech, 'equipment'>,
 ): void {
   for (const [location, items] of Object.entries(
     getBlkProtoEquipmentByLocation(unit.equipment),

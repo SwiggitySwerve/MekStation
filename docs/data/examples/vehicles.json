@@ -7,7 +7,7 @@
   "unitType": "Vehicle",
   "techBase": "INNER_SPHERE",
   "rulesLevel": "INTRODUCTORY",
-  "era": "Early Succession Wars",
+  "era": "SUCCESSION_WARS",
   "year": 2807,
   "tonnage": 25,
   "engine": {
@@ -38,21 +38,21 @@
       "isOmniPodMounted": false
     },
     {
-      "id": "ac-5",
+      "id": "autocannon-5",
       "name": "AC/5",
       "location": "TURRET",
       "isRearMounted": false,
       "isOmniPodMounted": false
     },
     {
-      "id": "machine-gun-ammo-half",
+      "id": "is-machine-gun-ammo-half",
       "name": "Machine Gun Ammo [Half]",
       "location": "BODY",
       "isRearMounted": false,
       "isOmniPodMounted": false
     },
     {
-      "id": "ac-5-ammo",
+      "id": "is-ammo-ac-5",
       "name": "AC/5 Ammo",
       "location": "BODY",
       "isRearMounted": false,
@@ -75,7 +75,6 @@
       "rotationArc": 360
     },
     "secondaryTurret": null,
-    "hasNoControlSystems": false,
     "isSuperheavy": false,
     "hasEnvironmentalSealing": false,
     "hasFlotationHull": false,

@@ -9,11 +9,10 @@
 
 import { StoreApi } from 'zustand';
 
+import { buildDuplicateUnitState } from '@/stores/unit/duplicateUnitState';
 import { mergeUnitDraftState } from '@/stores/unit/mergeUnitDraftState';
 import { safeGetItem, safeRemoveItem } from '@/stores/utils/clientSafeStorage';
-import { calculateWalkMP } from '@/utils/construction/engineCalculations';
 import { logger } from '@/utils/logger';
-import { cloneSerializedStructure } from '@/utils/serialization/structureMetadata';
 import { isValidUUID, generateUUID } from '@/utils/uuid';
 
 import {
@@ -227,37 +226,14 @@ export function duplicateUnit(
     return null;
   }
 
-  const sourceState = sourceStore.getState();
-  const newState = createDefaultUnitState({
-    name: newName ?? `${sourceState.name} (Copy)`,
-    tonnage: sourceState.tonnage,
-    techBase: sourceState.techBase,
-    walkMP: calculateWalkMP(
-      sourceState.engineRating,
-      sourceState.tonnage,
-      sourceState.cockpitType,
-    ),
-  });
-
-  // Copy configuration from source
-  const mergedState: UnitState = {
-    ...newState,
-    configuration: sourceState.configuration,
-    techBaseMode: sourceState.techBaseMode,
-    componentTechBases: { ...sourceState.componentTechBases },
-    engineType: sourceState.engineType,
-    engineRating: sourceState.engineRating,
-    gyroType: sourceState.gyroType,
-    internalStructureType: sourceState.internalStructureType,
-    frankenStructure: cloneSerializedStructure(sourceState.frankenStructure),
-    cockpitType: sourceState.cockpitType,
-    heatSinkType: sourceState.heatSinkType,
-    heatSinkCount: sourceState.heatSinkCount,
-    armorType: sourceState.armorType,
-  };
-
-  const store = createUnitStore(mergedState);
-  unitStores.set(mergedState.id, store);
+  const duplicatedState = buildDuplicateUnitState(
+    sourceStore.getState(),
+    newName,
+  );
+  const store = createUnitStore(duplicatedState);
+  unitStores.set(duplicatedState.id, store);
+  // Persist the duplicated draft before any editor action is needed.
+  store.setState({ lastModifiedAt: duplicatedState.lastModifiedAt });
   return store;
 }
 

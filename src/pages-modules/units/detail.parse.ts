@@ -9,14 +9,11 @@
  * Browser-safe: no SQLite / server imports.
  */
 
+import type { WeightClass } from '@/types/enums/WeightClass';
+
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
+import { getSavedUnitWeightClassFromData } from '@/services/units/customUnitMetadata';
 import { UnitContract, type IUnitContract } from '@/types/contracts';
-import { getWeightClass, type WeightClass } from '@/types/enums/WeightClass';
-import {
-  getAerospaceWeightClass,
-  isAerospaceOrCapitalUnitType,
-} from '@/utils/construction/aerospace/weightClass';
-import { getSavedVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 import { getEquipmentById } from '@/utils/equipment/equipmentAggregation';
 
 import type { UnitData } from './detail.types';
@@ -163,23 +160,15 @@ export function parseUnitFields(unit: UnitData): IParsedUnitFields {
 
 /**
  * The API record has no weight class column (despite the UnitData type), so
- * derive it from tonnage when it is missing.
+ * derive it from the family's saved construction facts when missing.
  */
 export function resolveWeightClass(unit: UnitData): WeightClass {
-  const stored = unit.weightClass as WeightClass | undefined;
-  if (stored) return stored;
-  if (isAerospaceOrCapitalUnitType(unit.unitType)) {
-    const parsed = asDict(unit.parsedData);
-    return getAerospaceWeightClass(unit.tonnage, {
-      unitType: unit.unitType,
-      subType: typeof parsed?.subType === 'string' ? parsed.subType : undefined,
-    });
-  }
   return (
-    getSavedVehicleWeightClass(
+    unit.weightClass ??
+    getSavedUnitWeightClassFromData(
       unit.tonnage,
       unit.unitType,
-      asDict(unit.parsedData)?.motionType,
-    ) ?? getWeightClass(unit.tonnage)
+      unit.parsedData,
+    )
   );
 }

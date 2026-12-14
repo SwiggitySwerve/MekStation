@@ -24,7 +24,10 @@ import {
 } from '@/services/persistence/SQLiteService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { UnitRepository } from '@/services/units/UnitRepository';
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
+import {
+  aerospaceEngineRatingForDesign,
+  createDefaultAerospaceState,
+} from '@/stores/aerospaceState';
 import { getAerospaceStore } from '@/stores/aerospaceStoreRegistry';
 import {
   AerospaceStoreContext,
@@ -35,7 +38,7 @@ import { EngineType } from '@/types/construction/EngineType';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
-import { Era } from '@/types/temporal/Era';
+import { Era, getEraForYear } from '@/types/temporal/Era';
 import {
   AerospaceCockpitType,
   AerospaceEngineType,
@@ -43,7 +46,10 @@ import {
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { BayType } from '@/types/unit/CapitalShipInterfaces';
-import { serializeCustomAerospaceState } from '@/utils/serialization/CustomUnitSerializer';
+import {
+  getEditorSaveEra,
+  serializeCustomAerospaceState,
+} from '@/utils/serialization/CustomUnitSerializer';
 
 import { mapAerospaceDefinitionToState } from '../aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '../definitionTypes';
@@ -118,7 +124,7 @@ const identity = (state: ReturnType<typeof mapAerospaceDefinitionToState>) => ({
   id: state.id,
   chassis: state.chassis,
   variant: state.model,
-  era: Era.DARK_AGE,
+  era: getEditorSaveEra(state),
 });
 
 it.each([
@@ -182,8 +188,16 @@ it.each([...groups])(
       const edited = {
         ...original,
         armorTonnage: 17.25,
-        engineRating: 1300,
-        fuelTons: 9.125,
+        engineRating: aerospaceEngineRatingForDesign({
+          ...original,
+          safeThrust: 13,
+          cockpitType: AerospaceCockpitType.COMMAND_CONSOLE,
+        }),
+        // FixedWingSupport.java:169-196 (48fcb2f64) prices points from the
+        // engine tech rating. This case exercises an unpriced point edit.
+        ...(original.isFixedWingSupport
+          ? { engineTechRating: undefined, fuelTons: undefined }
+          : { fuelTons: 9.125 }),
         engineType: EngineType.XL_CLAN,
         aerospaceEngineType: AerospaceEngineType.XL,
         motionType: AerospaceMotionType.SPHEROID,
@@ -212,10 +226,14 @@ it.each([...groups])(
           linkedAmmoId: i === 0 ? 'edited-1' : i === 1 ? 'mount-0' : undefined,
         })),
       };
-      const saved = serializeCustomAerospaceState(edited, identity(edited));
+      const saved = serializeCustomAerospaceState(edited, {
+        ...identity(edited),
+        era: Era.DARK_AGE,
+      });
       expect(saved.id).toBe(edited.id);
       expect(saved.unitType).toBe(edited.unitType);
       expect(saved.era).toBe(Era.DARK_AGE);
+      expect(saved.fuel).toBe(777);
       expect(saved.subType).toBe(_subtype);
       expect(saved).toMatchObject({
         engine: { type: 'CLAN_XL' },
@@ -249,7 +267,18 @@ it.each([...groups])(
       );
       if (loaded.familyState?.store !== 'aerospace')
         throw new Error(JSON.stringify(loaded));
-      expect(semantic(loaded.familyState.state)).toEqual(semantic(edited));
+      // This call deliberately overrides the source era. The next save must
+      // preserve that new label while keeping the rest of the design intact.
+      expect(getEditorSaveEra(loaded.familyState.state)).toBe(Era.DARK_AGE);
+      expect(semantic(loaded.familyState.state)).toEqual(
+        semantic({
+          ...edited,
+          sourcePublication:
+            getEraForYear(edited.year) === Era.DARK_AGE
+              ? undefined
+              : { year: edited.year, era: Era.DARK_AGE },
+        }),
+      );
       if (edited.equipment.length > 1)
         expect(loaded.familyState.state.equipment[0].linkedAmmoId).toBe(
           loaded.familyState.state.equipment[1].id,
@@ -309,12 +338,20 @@ it.each([...groups])(
       state.chassis,
       state.model,
     );
-    act(() => store.getState().setFuelTons(11));
+    const nextPoints = state.fuelPoints + 1;
+    act(() => {
+      if (state.isFixedWingSupport) store.getState().setFuelPoints(nextPoints);
+      else store.getState().setFuelTons(11);
+    });
     await act(async () => {
       resolveSave({ success: true, id: 'custom-aero', version: 1 });
       await pending;
     });
-    expect(store.getState().fuelTons).toBe(11);
+    if (state.isFixedWingSupport) {
+      expect(store.getState().fuelPoints).toBe(nextPoints);
+    } else {
+      expect(store.getState().fuelTons).toBe(11);
+    }
     expect(store.getState().isModified).toBe(true);
     jest
       .mocked(customUnitApiService.create)

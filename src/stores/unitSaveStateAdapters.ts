@@ -3,7 +3,7 @@ import type { FamilyEditorState } from '@/services/units/unitLoaderService/types
 
 import { legacyProtoChassisLabel } from '@/utils/construction/protomech/legacyUltraheavy';
 import {
-  getSaveEra,
+  getEditorSaveEra,
   serializeCustomAerospaceState,
   serializeCustomSmallUnitState,
   serializeCustomVehicleState,
@@ -207,8 +207,7 @@ export function getEditorLibraryFingerprint(editor: UnitSaveEditor): string {
     id: 'unit-save-fingerprint',
     chassis: state.chassis,
     variant: state.model,
-    // The save's era owner: non-mech editors keep no loaded baselines.
-    era: getSaveEra(state.year, undefined),
+    era: getEditorSaveEra(state),
   };
   const data =
     normalized.store === 'vehicle'

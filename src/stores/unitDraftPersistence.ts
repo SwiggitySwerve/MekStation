@@ -1,4 +1,5 @@
 import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 /** Existing persisted projections, shared with save-state fingerprints. No field defaults are added here. */
 import type { AerospaceState } from './aerospaceState';
@@ -33,6 +34,11 @@ export function pickPersistedVehicleState(
     isOmni: state.isOmni,
     baseChassisTurretWeight: state.baseChassisTurretWeight,
     baseChassisSecondaryTurretWeight: state.baseChassisSecondaryTurretWeight,
+    baseChassisSponsonPintleWeight: state.baseChassisSponsonPintleWeight,
+    ...(state.unitType === UnitType.SUPPORT_VEHICLE &&
+    state.baseChassisFireConWeight !== undefined
+      ? { baseChassisFireConWeight: state.baseChassisFireConWeight }
+      : {}),
     hasNoControlSystems: state.hasNoControlSystems,
     engineType: state.engineType,
     engineRating: state.engineRating,
@@ -44,10 +50,12 @@ export function pickPersistedVehicleState(
     secondaryTurret: state.secondaryTurret,
     armorType: state.armorType,
     usesBarArmor: state.usesBarArmor,
+    barMaterialRating: state.barMaterialRating,
     armorTechRating: state.armorTechRating,
     armorTonnage: state.armorTonnage,
     armorAllocation: state.armorAllocation,
     sourceArmorLocations: state.sourceArmorLocations,
+    sourcePublication: state.sourcePublication,
     isSuperheavy: state.isSuperheavy,
     hasEnvironmentalSealing: state.hasEnvironmentalSealing,
     hasFlotationHull: state.hasFlotationHull,
@@ -58,6 +66,7 @@ export function pickPersistedVehicleState(
     crewSize: state.crewSize,
     passengerSlots: state.passengerSlots,
     transporters: state.transporters,
+    fuelTonnage: state.fuelTonnage,
     barRating: state.barRating,
     powerAmpWeight: state.powerAmpWeight,
     equipment: state.equipment,
@@ -79,6 +88,21 @@ export function pickPersistedInfantryState(
     numberOfSquads: state.numberOfSquads,
     motionType: state.motionType,
     infantryMotive: state.infantryMotive,
+    ...pickStoreFields(state, [
+      'mountedInstallations',
+      'motiveDeclaration',
+      'beastMount',
+      'specializationMask',
+      'armorKitName',
+      'customArmorDamageDivisor',
+      'customArmorName',
+      'armorFlags',
+      'prostheticEnhancements',
+      'prostheticEnhancementCounts',
+      'disposableWeapon',
+      'srmMunition',
+      'manualMPOverride',
+    ]),
     platoonComposition: state.platoonComposition,
     groundMP: state.groundMP,
     jumpMP: state.jumpMP,
@@ -125,10 +149,15 @@ export function pickPersistedBattleArmorState(
     rightManipulator: state.rightManipulator,
     armorType: state.armorType,
     baArmorType: state.baArmorType,
+    sourceArmorTech: state.sourceArmorTech,
+    isExoskeleton: state.isExoskeleton,
+    clanExoWithoutHarJel: state.clanExoWithoutHarJel,
     armorPerTrooper: state.armorPerTrooper,
     hasAPMount: state.hasAPMount,
     hasModularMount: state.hasModularMount,
     hasTurretMount: state.hasTurretMount,
+    turretSize: state.turretSize,
+    hasModularTurret: state.hasModularTurret,
     hasStealthSystem: state.hasStealthSystem,
     stealthType: state.stealthType,
     hasMimeticArmor: state.hasMimeticArmor,
@@ -179,7 +208,7 @@ export function pickPersistedProtoMechState(
 }
 
 const AEROSPACE_PERSIST_KEYS =
-  'tonnage techBase unitType aerospaceSubType isFixedWingSupport structuralTechRating engineTechRating motionType isOmni engineType aerospaceEngineType engineRating safeThrust fuelTons structuralIntegrity cockpitType heatSinks doubleHeatSinks armorType smallCraftArmorType armorTypeByArc barRating armorTonnage armorAllocation hasBombBay bombCapacity hasReinforcedCockpit hasEjectionSeat crew equipment isModified createdAt lastModifiedAt'.split(
+  'tonnage sourcePublication techBase unitType aerospaceSubType isFixedWingSupport structuralTechRating engineTechRating armorTechRating baseChassisFireConWeight omniPodHeatSinks vstol originalBuildYear designType motionType isOmni engineType aerospaceEngineType engineRating safeThrust fuelTons structuralIntegrity cockpitType heatSinks doubleHeatSinks armorType smallCraftArmorType smallCraftArmorTechBase armorTypeByArc usesBarArmor barMaterialRating barRating armorTonnage armorAllocation hasBombBay bombCapacity hasReinforcedCockpit hasEjectionSeat crew bays transporters lifeBoats escapePods equipment isModified createdAt lastModifiedAt'.split(
     ' ',
   ) as ReadonlyArray<keyof AerospaceState>;
 
@@ -190,6 +219,9 @@ export function pickPersistedAerospaceState(
     ...pickPersistedUnitIdentity(state),
     ...pickUnitTechBaseIdentity(state),
     ...pickStoreFields(state, AEROSPACE_PERSIST_KEYS),
+    ...(state.isFixedWingSupport === true && state.fuelPoints !== undefined
+      ? { fuelPoints: state.fuelPoints }
+      : {}),
   };
 }
 

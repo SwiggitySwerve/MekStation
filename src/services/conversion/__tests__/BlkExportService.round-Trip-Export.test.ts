@@ -168,6 +168,7 @@ describe('BlkExportService', () => {
         techBase: TechBase.CLAN,
         rulesLevel: RulesLevel.STANDARD,
         engineType: EngineType.XL_CLAN,
+        aerospaceEngineType: AerospaceEngineType.XL,
         doubleHeatSinks: true,
         armorType: ArmorTypeEnum.FERRO_FIBROUS_CLAN,
       });
@@ -175,9 +176,14 @@ describe('BlkExportService', () => {
       const result = service.export(clanFighter);
 
       expect(result.success).toBe(true);
-      expect(result.content).toContain('Sulla');
-      expect(result.content).toContain('Clan Level 2');
-      expect(result.content).toContain('\n2\n'); // XL Clan engine code
+      expect(result.content).toContain('<UnitType>\nAero\n</UnitType>');
+      expect(result.content).toContain('<Name>\nSulla\n</Name>');
+      expect(result.content).toContain('<Model>\nPrime\n</Model>');
+      expect(result.content).toContain('<type>\nClan Level 2\n</type>');
+      expect(result.content).toContain('<engine_type>\n2\n</engine_type>');
+      expect(result.content).toContain('<clan_engine>\ntrue\n</clan_engine>');
+      expect(result.content).toContain('<armor_type>\n19\n</armor_type>');
+      expect(result.content).toContain('<armor_tech>\n2\n</armor_tech>');
     });
   });
 });

@@ -392,6 +392,11 @@ it.each(families)(
       expect(semantic(reopened)).toEqual(
         semantic({
           ...edited,
+          // Renamed synthetic mounts have no catalog mass. The legacy cache
+          // cannot turn an unknown suit into an 875 kg design.
+          ...(edited.unitType === UnitType.BATTLE_ARMOR
+            ? { weightPerTrooper: Number.NaN }
+            : {}),
           name: `${edited.chassis} ${edited.model}`.trim(),
         }),
       );
@@ -400,6 +405,11 @@ it.each(families)(
         reopened,
         identity(reopened),
       );
+      if (edited.unitType === UnitType.BATTLE_ARMOR) {
+        expect(savedAgain.smallUnitEditor).toMatchObject({
+          weightPerTrooper: null,
+        });
+      }
       expect(savedAgain.smallUnitEditor.librarySource).toEqual(
         original.librarySource,
       );

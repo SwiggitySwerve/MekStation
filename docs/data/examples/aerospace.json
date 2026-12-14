@@ -7,7 +7,7 @@
   "unitType": "Aerospace",
   "techBase": "INNER_SPHERE",
   "rulesLevel": "STANDARD",
-  "era": "Star League",
+  "era": "STAR_LEAGUE",
   "year": 2584,
   "tonnage": 90,
   "engine": {
@@ -128,7 +128,7 @@
     "isFixedWingSupport": false,
     "engineType": "Standard Fusion",
     "aerospaceEngineType": "Fusion",
-    "engineRating": 450,
+    "engineRating": 270,
     "fuelTons": 5,
     "structuralIntegrity": 9,
     "heatSinkPool": 25,

@@ -5,6 +5,7 @@ import { isUnitDraftModified } from '@/stores/unitSaveState';
 import type { UnitActions, UnitStore } from '../unitState';
 
 import {
+  getEditableUnitSnapshot,
   getUnitEditFingerprint,
   getUnitDraftFingerprint,
   type UnitEditSnapshot,
@@ -33,14 +34,14 @@ const histories = new WeakMap<StoreApi<UnitStore>, IHistoryController>();
 const MAX_ENTRIES = 50;
 
 function copySnapshot(state: UnitStore): UnitEditSnapshot {
+  const snapshot = getEditableUnitSnapshot(state);
   const copy = JSON.parse(getUnitEditFingerprint(state)) as UnitEditSnapshot;
-  return {
-    ...copy,
-    role: copy.role,
-    fluff: copy.fluff,
-    crewSeats: copy.crewSeats,
-    frankenStructure: copy.frankenStructure,
-  };
+  return Object.fromEntries(
+    (Object.keys(snapshot) as Array<keyof UnitEditSnapshot>).map((key) => [
+      key,
+      copy[key],
+    ]),
+  ) as UnitEditSnapshot;
 }
 
 function createHistory(unit: StoreApi<UnitStore>): IHistoryController {

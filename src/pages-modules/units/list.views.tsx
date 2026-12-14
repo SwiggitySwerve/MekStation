@@ -1,17 +1,30 @@
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import { useEffect, useState } from 'react';
 
 import type { UnitEntry } from '@/pages-modules/units/list.types';
 
-import { Badge, TechBaseBadge } from '@/components/ui';
-import { UnitCardCompact } from '@/components/unit-card/UnitCardCompact';
+import { Badge, Card, TechBaseBadge } from '@/components/ui';
 import {
   getUnitTypeDisplay,
   getWeightClassDisplay,
 } from '@/pages-modules/units/list.constants';
+import {
+  customUnitDesignCacheKey,
+  projectCustomUnitListCard,
+} from '@/pages-modules/units/list.projection';
+import { customUnitApiService } from '@/services/units/CustomUnitApiService';
+import { getTechBaseDisplay } from '@/utils/techBase';
 
 interface ViewProps {
   units: UnitEntry[];
+}
+
+interface CardListViewProps extends ViewProps {
+  /** Optional preloaded custom unit designs keyed by unit id. */
+  readonly designsById?: Readonly<Record<string, unknown>>;
+  /** Optional loader override (defaults to `customUnitApiService.getById`). */
+  readonly loadUnitDesign?: (id: string) => Promise<unknown>;
 }
 
 export function UnitGridView({ units }: ViewProps): React.ReactElement {
@@ -72,35 +85,143 @@ export function UnitGridView({ units }: ViewProps): React.ReactElement {
   );
 }
 
-export function UnitCardListView({ units }: ViewProps): React.ReactElement {
+/**
+ * Compact custom-unit list view.
+ *
+ * `UnitEntry` (from `GET /api/units/custom`) intentionally omits full design
+ * payloads and cached BV, and `UnitCardCompact` requires numeric BV/MP props.
+ * Rather than fabricating `0` BV or `0/0/0` movement, this view loads full
+ * saved designs for the visible page via `customUnitApiService.getById` and
+ * projects verified BV (`bvAdapter.calculateUnitBV`) or explicit `Unavailable`.
+ */
+export function UnitCardListView({
+  units,
+  designsById,
+  loadUnitDesign,
+}: CardListViewProps): React.ReactElement {
   const router = useRouter();
+  const [loadedDesigns, setLoadedDesigns] = useState<
+    Readonly<Record<string, unknown>>
+  >({});
+
+  useEffect(() => {
+    const loader = loadUnitDesign ?? customUnitApiService.getById;
+    const pendingUnits = units.filter((unit) => {
+      if (designsById && unit.id in designsById) return false;
+      const key = customUnitDesignCacheKey(unit);
+      return !(key in loadedDesigns);
+    });
+
+    if (pendingUnits.length === 0) return;
+
+    let cancelled = false;
+    void Promise.all(
+      pendingUnits.map(async (unit) => {
+        const key = customUnitDesignCacheKey(unit);
+        try {
+          const design = await loader(unit.id);
+          return [key, design ?? null] as const;
+        } catch {
+          return [key, null] as const;
+        }
+      }),
+    ).then((entries) => {
+      if (cancelled) return;
+      setLoadedDesigns((prev) => {
+        const next: Record<string, unknown> = { ...prev };
+        for (const [key, value] of entries) {
+          next[key] = value;
+        }
+        return next;
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [units, designsById, loadUnitDesign, loadedDesigns]);
 
   return (
     <div className="space-y-2">
       {units.map((unit) => {
         const weightDisplay = getWeightClassDisplay(unit.weightClass);
-        const battleValue = 0;
-        const walkMP = 0;
-        const runMP = 0;
-        const jumpMP = 0;
+        const { variant: techBadgeVariant, label: techLabel } =
+          getTechBaseDisplay(unit.techBase);
+        const cacheKey = customUnitDesignCacheKey(unit);
+        const hasPreloaded = Boolean(designsById && unit.id in designsById);
+        const hasLoaded = cacheKey in loadedDesigns;
+        const design = hasPreloaded
+          ? designsById?.[unit.id]
+          : loadedDesigns[cacheKey];
+        const projection = projectCustomUnitListCard(
+          design,
+          !hasPreloaded && !hasLoaded,
+        );
 
         return (
-          <UnitCardCompact
+          <Card
             key={unit.id}
-            id={unit.id}
-            name={`${unit.chassis} ${unit.variant}`}
-            chassis={unit.chassis}
-            model={unit.variant}
-            tonnage={unit.tonnage}
-            weightClassName={weightDisplay.label}
-            techBaseName={unit.techBase}
-            battleValue={battleValue}
-            rulesLevelName={unit.rulesLevel}
-            walkMP={walkMP}
-            runMP={runMP}
-            jumpMP={jumpMP}
+            variant="interactive"
             onClick={() => router.push(`/units/${encodeURIComponent(unit.id)}`)}
-          />
+            className="group"
+          >
+            <div className="flex items-center justify-between gap-4">
+              <div className="min-w-0 flex-1">
+                <div className="mb-1 flex items-center gap-2">
+                  <h3 className="text-text-theme-primary truncate font-semibold">
+                    {`${unit.chassis} ${unit.variant}`}
+                  </h3>
+                  <Badge variant={techBadgeVariant} size="sm">
+                    {techLabel}
+                  </Badge>
+                </div>
+
+                <div className="text-text-theme-secondary flex items-center gap-3 text-sm">
+                  <span className="text-text-theme-muted font-medium">
+                    {weightDisplay.label}
+                  </span>
+                  <span className="text-border-theme-subtle">|</span>
+                  <span className="font-mono">{unit.tonnage}t</span>
+                  {projection.movementLabel !== null && (
+                    <>
+                      <span className="text-border-theme-subtle">|</span>
+                      <span className="text-text-theme-muted font-mono">
+                        {projection.movementLabel}
+                      </span>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-shrink-0 items-center gap-3">
+                <Badge variant="muted" size="sm">
+                  {unit.rulesLevel}
+                </Badge>
+
+                <div className="text-right">
+                  <div className="text-text-theme-muted text-xs tracking-wide uppercase">
+                    BV
+                  </div>
+                  {projection.battleValue.status === 'available' ? (
+                    <div className="text-accent font-mono font-bold">
+                      {projection.battleValue.value.toLocaleString()}
+                    </div>
+                  ) : projection.battleValue.status === 'loading' ? (
+                    <div
+                      className="text-text-theme-muted font-mono text-sm"
+                      aria-label="Loading Battle Value"
+                    >
+                      …
+                    </div>
+                  ) : (
+                    <div className="text-text-theme-muted text-sm font-medium">
+                      Unavailable
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </Card>
         );
       })}
     </div>
