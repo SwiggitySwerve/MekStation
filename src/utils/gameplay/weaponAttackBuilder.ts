@@ -16,6 +16,7 @@
  * @spec openspec/changes/wire-real-weapon-data/proposal.md
  */
 
+import type { IAttackEvent } from '@/simulation/ai/AIPlayerEvents';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IWeaponAttack } from '@/types/gameplay/CombatInterfaces';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
@@ -24,7 +25,23 @@ import { WeaponCategory } from '@/types/equipment/weapons/interfaces';
 import { isIndirectFireCapable } from '@/utils/gameplay/indirectFire';
 import { logger } from '@/utils/logger';
 
+import {
+  getLiveWeaponLegality,
+  type LiveWeaponLegalityUnitState,
+} from './attackLegality';
+export { resolveLiveWeaponLegalityRoster } from './criticalWeaponIdentity';
 import { isMissileWeapon } from './specialWeaponMechanics/missileMechanics';
+import { effectiveWeaponLocation } from './weaponMountArcProfile';
+
+/** An ammo or rate-of-fire selection can coexist with an indirect trajectory. */
+export function requestedWeaponFireMode(
+  weaponId: string,
+  plan: Pick<IAttackEvent['payload'], 'weaponModes' | 'indirectWeaponIds'>,
+): WeaponFireMode | undefined {
+  const mode = plan.weaponModes?.[weaponId];
+  if (mode === 'Direct' || mode === 'Indirect') return mode;
+  return plan.indirectWeaponIds?.includes(weaponId) ? 'Indirect' : undefined;
+}
 
 export function resolveWeaponFireMode(
   weaponId: string,
@@ -37,6 +54,13 @@ export function resolveWeaponFireMode(
 export interface IWeaponAttackIntentOptions {
   readonly calledShots?: Readonly<Record<string, boolean>>;
   readonly teammateCalledShots?: Readonly<Record<string, boolean>>;
+  /**
+   * Optional live attacker unit state. When provided, `buildWeaponAttack`
+   * rejects mounts that are live-destroyed (`componentDamage.weaponsDestroyed`,
+   * `destroyedEquipment`), in a destroyed location (`destroyedLocations`), or
+   * jammed (`jammedWeapons`) via the shared `attackLegality` owner.
+   */
+  readonly attackerUnit?: LiveWeaponLegalityUnitState;
 }
 
 /**
@@ -65,11 +89,16 @@ export function buildWeaponAttack(
     );
     return null;
   }
-  if (wData.destroyed) {
+  const legality = getLiveWeaponLegality(wData, options?.attackerUnit, {
+    roster: unitWeapons,
+  });
+  if (!legality.legal) {
+    const statusLabel =
+      legality.reason === 'WeaponJammed' ? 'is jammed' : 'is destroyed';
     logger.warn(
       `[weaponAttackBuilder] Weapon "${weaponId}" on unit${
         attackerId ? ` "${attackerId}"` : ''
-      } is destroyed — skipping fire.`,
+      } ${statusLabel} (${legality.details}) — skipping fire.`,
     );
     return null;
   }
@@ -87,7 +116,7 @@ export function buildWeaponAttack(
     mode: resolveWeaponFireMode(wData.id, weaponModesByWeaponId?.[wData.id]),
     mountingArc: wData.mountingArc,
     mountingArcs: wData.mountingArcs,
-    location: wData.location,
+    location: effectiveWeaponLocation(options?.attackerUnit, wData),
     vehicleMountLocation: wData.vehicleMountLocation,
     vehicleIsTurretMounted: wData.vehicleIsTurretMounted,
     damage: wData.damage,
@@ -109,7 +138,8 @@ export function buildWeaponAttack(
 
 /**
  * Resolve a batch of weapon ids against a unit's inventory, dropping any
- * unresolved / destroyed weapons and preserving declaration order for the
+ * unresolved, live-inoperable (destroyed/location-destroyed/jammed), or
+ * duplicate weapon instance ids and preserving declaration order for the
  * survivors.
  */
 export function buildWeaponAttacks(
@@ -120,7 +150,17 @@ export function buildWeaponAttacks(
   options?: IWeaponAttackIntentOptions,
 ): IWeaponAttack[] {
   const resolved: IWeaponAttack[] = [];
+  const seenWeaponIds = new Set<string>();
   for (const wId of weaponIds) {
+    if (seenWeaponIds.has(wId)) {
+      logger.warn(
+        `[weaponAttackBuilder] Duplicate weapon "${wId}" on unit${
+          attackerId ? ` "${attackerId}"` : ''
+        } — skipping duplicate fire.`,
+      );
+      continue;
+    }
+    seenWeaponIds.add(wId);
     const built = buildWeaponAttack(
       wId,
       unitWeapons,
@@ -141,7 +181,9 @@ export function buildWeaponAttacks(
  * Attack hydration passes this category to Gunnery Specialist, so it affects
  * to-hit modifiers. See weaponAttackBuilder.RULES.md for consumers and limits.
  */
-function inferWeaponCategory(weapon: IWeapon): WeaponCategory {
+export function inferWeaponCategory(
+  weapon: Pick<IWeapon, 'name' | 'ammoPerTon'>,
+): WeaponCategory {
   if (isMissileWeapon(weapon.name)) return WeaponCategory.MISSILE;
   if (weapon.ammoPerTon === -1) return WeaponCategory.ENERGY;
   const name = weapon.name.toLowerCase();

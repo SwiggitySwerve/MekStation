@@ -177,6 +177,55 @@ const CHANGES: Record<string, Change> = {
 };
 
 describe('shared projection cache key (perf P5)', () => {
+  it('checks a changed trajectory only against visible targets, preserving empty and obscured range previews', () => {
+    const base = baseInput();
+    const launcher = base.weapons.find((weapon) => weapon.id === 'lrm-10')!;
+    const input = {
+      ...base,
+      tokens: withToken(base.tokens, 'enemy-c', {
+        fogStatus: 'lastKnown',
+        lastKnownPosition: { q: -2, r: 4 },
+      }),
+      hexes: [
+        { q: 3, r: 0 },
+        { q: 2, r: 0 },
+        { q: -2, r: 4 },
+      ],
+      weapons: [launcher],
+    };
+    const direct = deriveSharedCombatRangeHexes(input);
+    const selected = {
+      ...input,
+      weapons: [{ ...launcher, mode: 'Indirect' as const }],
+    };
+    const indirect = deriveSharedCombatRangeHexes(selected);
+    expect(indirect).toStrictEqual(deriveCombatRangeHexes(selected));
+    expect(direct[0].attackable).toBe(true);
+    expect(indirect[0]).toMatchObject({
+      attackable: false,
+      attackInvalidReason: 'InvalidTarget',
+      weaponIdsAvailable: [],
+    });
+    expect(indirect.slice(1)).toStrictEqual(direct.slice(1));
+    expect(deriveSharedCombatRangeHexes(input)).toBe(direct);
+  });
+
+  it('separates primary-target and spotter histories for the same state snapshot', () => {
+    const base = baseInput();
+    const first = deriveSharedCombatRangeHexes(base);
+    const next = { ...base, primaryTargetId: 'enemy-c' };
+    const secondary = deriveSharedCombatRangeHexes(next);
+    expect(secondary).not.toBe(first);
+    expect(secondary).toStrictEqual(deriveCombatRangeHexes(next));
+    const fired = { ...next, attackingUnitIds: new Set(['spotter']) };
+    expect(deriveSharedCombatRangeHexes(fired)).not.toBe(secondary);
+    expect(deriveSharedCombatRangeHexes(fired)).toBe(
+      deriveSharedCombatRangeHexes({
+        ...fired,
+        attackingUnitIds: new Set(['spotter']),
+      }),
+    );
+  });
   it.each(Object.keys(CHANGES))(
     'a change of %s misses the cache and gives the reference result',
     (name) => {
@@ -228,6 +277,7 @@ describe('shared projection cache key (perf P5)', () => {
       position: { q: 1, r: -2 },
       lastKnownPosition: { q: 2, r: 1 },
       facing: Facing.North,
+      secondaryFacing: Facing.Southeast,
       fogStatus: 'hidden',
       sensorRange: 7,
       isDestroyed: true,

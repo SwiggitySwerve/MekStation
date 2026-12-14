@@ -79,6 +79,76 @@ export interface IWeaponRangeProfile {
   readonly minimum?: number;
 }
 
+interface IWeaponRangeLimits {
+  readonly shortRange: number;
+  readonly mediumRange: number;
+  readonly longRange: number;
+  readonly extremeRange?: number;
+  readonly minRange?: number;
+}
+
+/** Adapt a mounted weapon, declaration or forecast to the shared range profile. */
+export function weaponRangeProfile(
+  weapon: IWeaponRangeLimits,
+  minimum = weapon.minRange,
+): IWeaponRangeProfile {
+  return {
+    short: weapon.shortRange,
+    medium: weapon.mediumRange,
+    long: weapon.longRange,
+    ...(weapon.extremeRange !== undefined
+      ? { extreme: weapon.extremeRange }
+      : {}),
+    ...(minimum !== undefined && minimum > 0 ? { minimum } : {}),
+  };
+}
+
+export function rangeBracketForLimits(
+  range: number,
+  shortRange: number,
+  mediumRange: number,
+  longRange: number,
+  extremeRange?: number,
+): RangeBracket {
+  if (range <= shortRange) return RangeBracket.Short;
+  if (range <= mediumRange) return RangeBracket.Medium;
+  if (range <= longRange) return RangeBracket.Long;
+  if (extremeRange !== undefined && range <= extremeRange) {
+    return RangeBracket.Extreme;
+  }
+  return RangeBracket.OutOfRange;
+}
+
+/** Range bracket ordering (lower index = better/closer) */
+const BRACKET_ORDER: readonly RangeBracket[] = [
+  RangeBracket.Short,
+  RangeBracket.Medium,
+  RangeBracket.Long,
+  RangeBracket.Extreme,
+  RangeBracket.OutOfRange,
+];
+
+export function nextBracketOut(bracket: RangeBracket): RangeBracket {
+  const index = BRACKET_ORDER.indexOf(bracket);
+  return BRACKET_ORDER[Math.min(index + 1, BRACKET_ORDER.length - 1)];
+}
+
+/**
+ * Returns true if `a` is a strictly better (closer) range bracket than `b`.
+ */
+export function isBetterBracket(a: RangeBracket, b: RangeBracket): boolean {
+  return BRACKET_ORDER.indexOf(a) < BRACKET_ORDER.indexOf(b);
+}
+
+export function bestRangeBracket(
+  brackets: readonly RangeBracket[],
+): RangeBracket {
+  return brackets.reduce<RangeBracket>(
+    (best, current) => (isBetterBracket(current, best) ? current : best),
+    RangeBracket.OutOfRange,
+  );
+}
+
 /**
  * Check if a target is within a weapon's maximum range.
  */
@@ -98,19 +168,13 @@ export function getWeaponRangeBracket(
   distance: number,
   rangeProfile: IWeaponRangeProfile,
 ): RangeBracket {
-  if (distance <= rangeProfile.short) {
-    return RangeBracket.Short;
-  }
-  if (distance <= rangeProfile.medium) {
-    return RangeBracket.Medium;
-  }
-  if (distance <= rangeProfile.long) {
-    return RangeBracket.Long;
-  }
-  if (rangeProfile.extreme && distance <= rangeProfile.extreme) {
-    return RangeBracket.Extreme;
-  }
-  return RangeBracket.OutOfRange;
+  return rangeBracketForLimits(
+    distance,
+    rangeProfile.short,
+    rangeProfile.medium,
+    rangeProfile.long,
+    rangeProfile.extreme || undefined,
+  );
 }
 
 /**
@@ -136,7 +200,7 @@ export function getWeaponRangeModifier(
  */
 export function getMinimumRangePenalty(
   distance: number,
-  rangeProfile: IWeaponRangeProfile,
+  rangeProfile: Partial<IWeaponRangeProfile>,
 ): number {
   const minRange = rangeProfile.minimum ?? 0;
 
@@ -155,7 +219,7 @@ export function getMinimumRangePenalty(
  * Audit B-6 (W1.2): single source of truth shared by the tactical-map
  * projection (`minimumRangeForWeapons`) and the engine commit path
  * (`declareAttack`) so both sides feed `calculateToHit` the same minimum.
- * Per MegaMek Compute.java#L1714-L1716 a weapon's minimum is in effect when
+ * Per MegaMek 48fcb2f64 Compute.java:1669-1674 a weapon's minimum is in effect when
  * `minRange > 0 && distance <= minRange` (the +1 applies AT exactly minimum
  * range) and only for ground-to-ground attacks — callers pass that gate via
  * `minimumRangeApplies`. Across a volley the strictest in-effect minimum
@@ -186,8 +250,7 @@ export function calculateWeaponRange(
 ): IRangeResult & { minimumRangePenalty: number; inRange: boolean } {
   const distance = hexDistance(from, to);
   const bracket = getWeaponRangeBracket(distance, rangeProfile);
-  const modifier =
-    bracket === RangeBracket.OutOfRange ? Infinity : getRangeModifier(bracket);
+  const modifier = getRangeModifier(bracket);
   const minimumRangePenalty = getMinimumRangePenalty(distance, rangeProfile);
   const inRange = bracket !== RangeBracket.OutOfRange;
 

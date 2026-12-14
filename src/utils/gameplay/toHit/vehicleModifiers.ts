@@ -6,7 +6,7 @@
  * `equipmentModifiers.ts`, etc. — so the vehicle pipeline stays
  * surgically scoped.
  *
- * @spec openspec/changes/tier5-audit-cleanup/specs/firing-arc-calculation/spec.md
+ * @spec openspec/specs/firing-arc-calculation/spec.md
  *   Requirement: Vehicle Chin Turret Pivot Penalty
  */
 
@@ -38,10 +38,8 @@ import { TurretType } from '@/types/unit/VehicleInterfaces';
  * even when both are co-resident on the same vehicle.
  *
  * @param params.turretType - Vehicle's primary turret type (must be CHIN).
- * @param params.turretPivotedThisTurn - Pivot tracker carried on the
- *   per-turn vehicle combat state. Caller is responsible for setting this
- *   true when the turret rotates and clearing it at end-of-turn alongside
- *   other per-turn flags.
+ * @param params.turretPivotedThisTurn - Derived from this turn's recorded
+ *   facing changes. Display fixtures can supply it directly.
  * @param params.weaponMountLocation - Where on the vehicle the firing
  *   weapon is mounted. Only weapons mounted in the chin turret receive
  *   the penalty.

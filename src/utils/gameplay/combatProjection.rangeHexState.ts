@@ -4,14 +4,12 @@ import type {
   IHexCoordinate,
   IHexGrid,
   IHex,
+  IToHitModifierDetail,
   IUnitToken,
   IWeaponStatus,
 } from '@/types/gameplay';
 
-import {
-  INDIRECT_FIRE_AIRBORNE_TARGET_REJECTION,
-  groundToAirIndirectWeaponBlockedReason,
-} from './aerospace/groundToAir';
+import { indirectTrajectoryBlockedReason } from './attackLegality';
 import {
   formatMinimumRangeReason,
   minimumRangePenaltyForWeapon,
@@ -23,12 +21,9 @@ import {
   hullDownLegWeaponBlockedReason,
   hullDownVehicleFrontWeaponBlockedReason,
 } from './hullDownRestrictions';
-import {
-  getTargetCoverInfo,
-  tokenUsesMekHorizontalCover,
-  tokenUsesMekWaterCover,
-} from './terrainCover';
-import { calculateHullDownModifier } from './toHit';
+import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
+import { getTargetCoverInfo, resolveTargetCoverOptions } from './terrainCover';
+import { applyTargetCoverDefenseToCoverInfo } from './toHit/targetCoverDefense';
 import {
   representedWaterAttackInvalidState,
   weaponPassesRepresentedWaterAttackRules,
@@ -53,7 +48,7 @@ interface ProjectedTargetState {
 }
 
 interface AvailableWeaponState {
-  readonly availableWeapons: IWeaponStatus[];
+  readonly availableWeapons: readonly IWeaponStatus[];
   readonly weaponIdsAvailable: string[];
   readonly availableWeaponImpacts: ReturnType<typeof weaponImpactForStatus>[];
   readonly availableWeaponHeat: number;
@@ -63,7 +58,7 @@ interface AvailableWeaponState {
 interface TargetCoverState {
   readonly targetCover: ReturnType<typeof getTargetCoverInfo>;
   readonly targetHullDown: boolean;
-  readonly targetHullDownModifier: ReturnType<typeof calculateHullDownModifier>;
+  readonly targetHullDownModifier: IToHitModifierDetail | null;
   readonly targetHullDownReason: string | undefined;
 }
 
@@ -154,26 +149,29 @@ function obscuredTargetIds(
 export function createWeaponRuleBlocker({
   attackerUnit,
   projectedTargetUnit,
+  directLos,
   attackerIsRepresentedVehicle,
 }: {
   readonly attackerUnit?: IGameState['units'][string];
   readonly projectedTargetUnit?: IGameState['units'][string];
+  readonly directLos?: boolean;
   readonly attackerIsRepresentedVehicle: boolean;
 }): (weapon: IWeaponStatus) => string | undefined {
+  const unavailable = nativeDamageTargetBlockedReason(projectedTargetUnit);
   return (weapon) =>
+    unavailable ??
     hullDownLegWeaponBlockedReason(attackerUnit?.hullDown, weapon) ??
     hullDownVehicleFrontWeaponBlockedReason(
       attackerUnit?.hullDown,
       attackerIsRepresentedVehicle,
       weapon,
     ) ??
-    (attackerUnit && projectedTargetUnit
-      ? groundToAirIndirectWeaponBlockedReason(
-          attackerUnit,
-          projectedTargetUnit,
-          weapon,
-        )
-      : undefined);
+    indirectTrajectoryBlockedReason(
+      attackerUnit,
+      projectedTargetUnit,
+      weapon,
+      directLos,
+    );
 }
 
 export function deriveWeaponEnvironmentInvalidState({
@@ -184,6 +182,7 @@ export function deriveWeaponEnvironmentInvalidState({
   weapons,
   attackerUnit,
   projectedTargetUnit,
+  directLos,
   attackerIsRepresentedVehicle,
 }: {
   readonly grid: IHexGrid;
@@ -193,8 +192,11 @@ export function deriveWeaponEnvironmentInvalidState({
   readonly weapons: readonly IWeaponStatus[];
   readonly attackerUnit?: IGameState['units'][string];
   readonly projectedTargetUnit?: IGameState['units'][string];
+  readonly directLos?: boolean;
   readonly attackerIsRepresentedVehicle: boolean;
 }): IAttackInvalidState | undefined {
+  const unavailable = nativeDamageTargetBlockedReason(projectedTargetUnit);
+  if (unavailable) return { reason: 'InvalidTarget', details: unavailable };
   return (
     waterAttackInvalidState({
       grid,
@@ -209,7 +211,12 @@ export function deriveWeaponEnvironmentInvalidState({
       attackerUnit,
       attackerIsRepresentedVehicle,
     ) ??
-    groundToAirIndirectInvalidState(weapons, attackerUnit, projectedTargetUnit)
+    trajectoryInvalidState(
+      weapons,
+      attackerUnit,
+      projectedTargetUnit,
+      directLos,
+    )
   );
 }
 
@@ -273,24 +280,22 @@ function hullDownVehicleFrontInvalidState(
   };
 }
 
-function groundToAirIndirectInvalidState(
+function trajectoryInvalidState(
   weapons: readonly IWeaponStatus[],
   attackerUnit: IGameState['units'][string] | undefined,
   projectedTargetUnit: IGameState['units'][string] | undefined,
+  directLos: boolean | undefined,
 ): IAttackInvalidState | undefined {
-  if (!attackerUnit || !projectedTargetUnit) return undefined;
-  const blocked = weapons.some((weapon) =>
-    groundToAirIndirectWeaponBlockedReason(
+  for (const weapon of weapons) {
+    const details = indirectTrajectoryBlockedReason(
       attackerUnit,
       projectedTargetUnit,
       weapon,
-    ),
-  );
-  if (!blocked) return undefined;
-  return {
-    reason: 'InvalidTarget',
-    details: INDIRECT_FIRE_AIRBORNE_TARGET_REJECTION,
-  };
+      directLos,
+    );
+    if (details) return { reason: 'InvalidTarget', details };
+  }
+  return undefined;
 }
 
 export function deriveAvailableWeaponState({
@@ -317,6 +322,12 @@ export function deriveAvailableWeaponState({
         weapon,
       }) && !weaponRuleBlockedReason(weapon),
   );
+  return availableWeaponStateFor(availableWeapons);
+}
+
+export function availableWeaponStateFor(
+  availableWeapons: readonly IWeaponStatus[],
+): AvailableWeaponState {
   const availableWeaponImpacts = availableWeapons.map(weaponImpactForStatus);
 
   return {
@@ -335,6 +346,7 @@ export function deriveAvailableWeaponState({
 }
 
 export function deriveTargetCoverState({
+  directLosResult,
   grid,
   attackerPosition,
   targetPosition,
@@ -344,35 +356,41 @@ export function deriveTargetCoverState({
   readonly grid: IHexGrid;
   readonly attackerPosition: IHexCoordinate;
   readonly targetPosition: IHexCoordinate;
+  readonly directLosResult?: import('./lineOfSight').ILOSResult;
   readonly visibleTargetToken?: IUnitToken;
   readonly projectedTargetUnit?: IGameState['units'][string];
 }): TargetCoverState {
-  const targetCover = getTargetCoverInfo(
+  // MegaMek 48fcb2f64: PartialCover.java:62-64,83-93; LosEffects.java:717,1771-1780.
+  const coverOptions = resolveTargetCoverOptions(
+    projectedTargetUnit,
+    visibleTargetToken,
+  );
+  const rawCover = getTargetCoverInfo(
     grid,
     attackerPosition,
     targetPosition,
-    {
-      horizontalCoverEligible: visibleTargetToken
-        ? tokenUsesMekHorizontalCover(visibleTargetToken)
-        : true,
-      targetHexWaterCoverEligible: visibleTargetToken
-        ? tokenUsesMekWaterCover(visibleTargetToken)
-        : true,
-    },
+    coverOptions,
+    directLosResult,
   );
   const targetHullDown = projectedTargetUnit?.hullDown === true;
-  const targetHullDownModifier = calculateHullDownModifier(
+  const { targetCover, coverDefense } = applyTargetCoverDefenseToCoverInfo(
+    rawCover,
     targetHullDown,
-    targetCover.partialCover,
+    {
+      targetUnitType: projectedTargetUnit?.unitType,
+      targetProne: projectedTargetUnit?.prone ?? visibleTargetToken?.isProne,
+      targetEligible: coverOptions.eligible,
+    },
   );
-
+  const fallbackHullDownReason = coverOptions.eligible
+    ? 'Target is hull-down, but MegaMek applies the hull-down modifier only when LOS/terrain cover is present'
+    : 'Target is hull-down, but BattleMech hull-down cover does not apply to this target';
   return {
     targetCover,
     targetHullDown,
-    targetHullDownModifier,
+    targetHullDownModifier: coverDefense.hullDownModifier,
     targetHullDownReason: targetHullDown
-      ? (targetHullDownModifier?.description ??
-        'Target is hull-down, but MegaMek applies the hull-down modifier only when LOS/terrain cover is present')
+      ? (coverDefense.hullDownModifier?.description ?? fallbackHullDownReason)
       : undefined,
   };
 }

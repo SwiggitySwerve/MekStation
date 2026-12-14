@@ -1,3 +1,5 @@
+import type { IToHitModifier } from '@/types/gameplay';
+
 import { MovementType, RangeBracket } from '@/types/gameplay';
 import { IToHitCalculation, IToHitModifierDetail } from '@/types/gameplay';
 
@@ -10,14 +12,43 @@ import {
 } from './movementModifiers';
 import { getRangeModifierForBracket } from './rangeModifiers';
 
+/**
+ * MegaMek 48fcb2f64a1b, TargetRoll.java:328–338 sums all ordinary terms.
+ * MekStation represents an impossible ranged roll as 13 after summation.
+ * @spec openspec/specs/to-hit-resolution/spec.md
+ */
+export function capRangedTargetNumber(total: number): number {
+  return Math.min(total, 13);
+}
+
+export function rangedTargetNumber(
+  modifiers: readonly Pick<IToHitModifierDetail, 'value'>[],
+): number {
+  return capRangedTargetNumber(
+    modifiers.reduce((sum, mod) => sum + mod.value, 0),
+  );
+}
+
+export function modifiersEqual(
+  left: readonly IToHitModifier[],
+  right: readonly IToHitModifier[],
+): boolean {
+  return (
+    left.length === right.length &&
+    left.every(
+      (item, i) =>
+        item.name === right[i].name &&
+        item.value === right[i].value &&
+        item.source === right[i].source &&
+        item.description === right[i].description,
+    )
+  );
+}
+
 export function aggregateModifiers(
   modifiers: readonly IToHitModifierDetail[],
 ): IToHitCalculation {
-  const totalModifier = modifiers.reduce((sum, modifier) => {
-    return sum + modifier.value;
-  }, 0);
-
-  const finalToHit = Math.min(totalModifier, 13);
+  const finalToHit = rangedTargetNumber(modifiers);
   const impossible = finalToHit > 12;
   const probability = impossible ? 0 : getProbability(finalToHit);
 

@@ -5,6 +5,9 @@ import type { TerrainType } from '@/types/gameplay/TerrainTypes';
  * Result of LOS calculation.
  */
 export interface ILOSResult {
+  /** Actual trace endpoints when multi-hex LOS selects a secondary position. */
+  readonly lineOrigin?: IHexCoordinate;
+  readonly lineTarget?: IHexCoordinate;
   /** Whether LOS exists */
   readonly hasLOS: boolean;
   /** Hex that blocks LOS (if blocked) */
@@ -21,6 +24,13 @@ export interface ILOSResult {
   readonly minimumWaterDepth: number;
   /** Damageable terrain/object providers that supply represented partial cover */
   readonly damageableCoverProviders: readonly ILOSDamageableCoverProvider[];
+  /**
+   * Set only on a clear LOS when the hex next to the target tops out exactly
+   * at the target's height and the attacker is not higher (`LosEffects.java:1770-1781`).
+   */
+  readonly targetPartialCover?: true;
+  /** Mirror of `targetPartialCover` for the hex next to the attacker (`LosEffects.java:1782-1793`). */
+  readonly attackerPartialCover?: true;
 }
 
 export interface ILOSInterveningTerrainEffect {
@@ -52,6 +62,10 @@ export interface ILOSDamageableCoverProvider {
 }
 
 export interface ILOSUnitOccupantState {
+  /** On-board sight endpoints, center first then clockwise from facing. */
+  readonly footprint?: readonly IHexCoordinate[];
+  /** Height as a sight endpoint, distinct from intervening cover height. */
+  readonly sightHeight?: number;
   readonly id?: string;
   readonly unitType?: string;
   readonly destroyed?: boolean;
@@ -67,6 +81,19 @@ export interface ILOSCalculationOptions {
   readonly occupants?:
     | ReadonlyMap<string, ILOSUnitOccupantState>
     | Readonly<Record<string, ILOSUnitOccupantState>>;
+  /**
+   * Every occupant id per hex key, covering multi-hex footprints. When set,
+   * LOS reads it instead of the single `hex.occupantId`.
+   */
+  readonly occupantIdsByHex?: ReadonlyMap<string, readonly string[]>;
+  /** The attacking unit never obstructs its own LOS (`LosEffects.java:1539-1541`). */
+  readonly attackerId?: string;
+  /** The target unit never obstructs LOS to itself (`LosEffects.java:1539-1541`). */
+  readonly targetId?: string;
+  /** False for an attacker that cannot take partial cover (not a standing Mek). Default true. */
+  readonly attackerCanTakePartialCover?: boolean;
+  /** False for a target that cannot take partial cover (not a standing Mek). Default true. */
+  readonly targetCanTakePartialCover?: boolean;
 }
 
 export type LOSDensityFamily =

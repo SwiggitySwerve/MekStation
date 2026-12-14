@@ -2,14 +2,17 @@ import type {
   IHexCoordinate,
   IHexGrid,
 } from '@/types/gameplay/HexGridInterfaces';
-import type { ILOSResult } from '@/utils/gameplay/lineOfSight';
+import type {
+  ILOSCalculationOptions,
+  ILOSResult,
+} from '@/utils/gameplay/lineOfSight';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
   calculateLOS,
   formatLOSBlockedDetails,
-  parseTerrainFeatures,
+  lineOfSightOptionsFromOptionalRules,
 } from '@/utils/gameplay/lineOfSight';
 
 export type LOSOverlayState = 'clear' | 'partial' | 'blocked';
@@ -33,6 +36,8 @@ export interface LOSClassification {
 export interface LOSClassifierOptions {
   readonly fromElevation?: number;
   readonly toElevation?: number;
+  readonly optionalRules?: readonly string[];
+  readonly losOptions?: ILOSCalculationOptions;
 }
 
 const PARTIAL_COVER_TERRAINS: readonly TerrainType[] = [
@@ -54,16 +59,6 @@ function terrainListLabel(terrains: readonly TerrainType[]): string {
 
 function hexLabel(hex: IHexCoordinate): string {
   return `(${hex.q}, ${hex.r})`;
-}
-
-function terrainAt(
-  grid: IHexGrid,
-  hex: IHexCoordinate,
-): TerrainType | undefined {
-  const hexData = grid.hexes.get(coordToKey(hex));
-  if (!hexData) return undefined;
-
-  return parseTerrainFeatures(hexData.terrain)[0]?.type;
 }
 
 function partialCoverAnnotation(
@@ -127,6 +122,18 @@ function partialCoverAnnotationsFromEffects(
   );
 }
 
+function resolveLOSCalculationOptions(
+  options: LOSClassifierOptions,
+): ILOSCalculationOptions {
+  if (options.losOptions === undefined && options.optionalRules === undefined) {
+    return {};
+  }
+  return {
+    ...lineOfSightOptionsFromOptionalRules(options.optionalRules),
+    ...options.losOptions,
+  };
+}
+
 export function classifyLOS(
   from: IHexCoordinate,
   to: IHexCoordinate,
@@ -139,40 +146,34 @@ export function classifyLOS(
     grid,
     options.fromElevation,
     options.toElevation,
+    resolveLOSCalculationOptions(options),
   );
 
   if (!engineResult.hasLOS) {
     const blockedBy = engineResult.blockedBy;
-    const blockerAnnotations = blockedBy
+    const blockerAnnotations: LOSBlockerMetadata[] = blockedBy
       ? [
           engineResult.blockingElevation !== undefined
             ? elevationAnnotation(blockedBy, engineResult.blockingElevation)
-            : blockedAnnotation(
-                blockedBy,
-                engineResult.blockingTerrain ??
-                  terrainAt(grid, blockedBy) ??
-                  TerrainType.Building,
-                formatLOSBlockedDetails(engineResult),
-              ),
+            : engineResult.blockingTerrain !== undefined
+              ? blockedAnnotation(
+                  blockedBy,
+                  engineResult.blockingTerrain,
+                  formatLOSBlockedDetails(engineResult),
+                )
+              : {
+                  coord: blockedBy,
+                  icon: 'wall',
+                  title: formatLOSBlockedDetails(engineResult),
+                },
         ]
       : [];
 
     return {
       state: 'blocked',
       blockers: blockedBy ? [blockedBy] : [],
-      blockerAnnotations:
-        blockerAnnotations.length > 0
-          ? blockerAnnotations
-          : blockedBy
-            ? [
-                {
-                  coord: blockedBy,
-                  icon: 'wall',
-                  title: formatLOSBlockedDetails(engineResult),
-                },
-              ]
-            : [],
-      lineEnd: blockedBy ?? to,
+      blockerAnnotations,
+      lineEnd: blockedBy ?? engineResult.lineTarget ?? to,
       engineResult,
     };
   }
@@ -186,7 +187,7 @@ export function classifyLOS(
       state: 'partial',
       blockers: blockerAnnotations.map((annotation) => annotation.coord),
       blockerAnnotations,
-      lineEnd: to,
+      lineEnd: engineResult.lineTarget ?? to,
       engineResult,
     };
   }
@@ -195,7 +196,7 @@ export function classifyLOS(
     state: 'clear',
     blockers: [],
     blockerAnnotations: [],
-    lineEnd: to,
+    lineEnd: engineResult.lineTarget ?? to,
     engineResult,
   };
 }
@@ -206,12 +207,19 @@ export function createLOSClassifier(
 ): (from: IHexCoordinate, to: IHexCoordinate) => LOSClassification {
   const cache = new Map<string, LOSClassification>();
 
+  const resolvedLosOptions = resolveLOSCalculationOptions(options);
+  const diagramKey =
+    resolvedLosOptions.tacOpsLosDiagram === undefined
+      ? 'default'
+      : String(resolvedLosOptions.tacOpsLosDiagram);
+
   return (from: IHexCoordinate, to: IHexCoordinate): LOSClassification => {
     const key = [
       coordToKey(from),
       coordToKey(to),
       options.fromElevation ?? 'auto',
       options.toElevation ?? 'auto',
+      diagramKey,
     ].join('|');
     const cached = cache.get(key);
     if (cached) return cached;

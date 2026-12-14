@@ -19,6 +19,8 @@ export interface ILOSInterveningTraceState {
   cumulativeHeavyIndustrial: number;
   cumulativePlantedFields: number;
   sameBuildingHexes: number;
+  targetPartialCover: boolean;
+  attackerPartialCover: boolean;
 }
 
 export interface ITraceContext {
@@ -31,7 +33,7 @@ export interface ITraceContext {
   readonly targetHeight: number;
   readonly tacOpsLosDiagram: boolean;
   readonly sameBuildingContext: ISameBuildingContext | undefined;
-  readonly occupants: ILOSCalculationOptions['occupants'];
+  readonly entities: ILOSCalculationOptions;
   readonly fromWater: IEndpointWaterStatus;
   readonly toWater: IEndpointWaterStatus;
 }
@@ -45,7 +47,7 @@ export function traceContext(options: {
   readonly targetHeight: number;
   readonly tacOpsLosDiagram: boolean;
   readonly sameBuildingContext: ISameBuildingContext | undefined;
-  readonly occupants: ILOSCalculationOptions['occupants'];
+  readonly entities: ILOSCalculationOptions;
   readonly fromWater: IEndpointWaterStatus;
   readonly toWater: IEndpointWaterStatus;
 }): ITraceContext {
@@ -64,7 +66,7 @@ export function traceContext(options: {
     targetHeight: options.targetHeight,
     tacOpsLosDiagram: options.tacOpsLosDiagram,
     sameBuildingContext: options.sameBuildingContext,
-    occupants: options.occupants,
+    entities: options.entities,
     fromWater: options.fromWater,
     toWater: options.toWater,
   };
@@ -79,15 +81,23 @@ export function resultFromState(options: {
   readonly blockingTerrain?: TerrainType;
   readonly blockingElevation?: number;
 }): ILOSResult {
+  const { hasLOS, state } = options;
   return {
-    hasLOS: options.hasLOS,
+    hasLOS,
     blockedBy: options.blockedBy,
     blockingTerrain: options.blockingTerrain,
     blockingElevation: options.blockingElevation,
     interveningHexes: options.interveningHexes,
-    interveningTerrainEffects: options.state.interveningTerrainEffects,
+    interveningTerrainEffects: state.interveningTerrainEffects,
     minimumWaterDepth: options.minimumWaterDepth,
-    damageableCoverProviders: options.state.damageableCoverProviders,
+    // A blocked line has no cover to offer or damage.
+    damageableCoverProviders: hasLOS ? state.damageableCoverProviders : [],
+    ...(hasLOS && state.targetPartialCover
+      ? { targetPartialCover: true as const }
+      : {}),
+    ...(hasLOS && state.attackerPartialCover
+      ? { attackerPartialCover: true as const }
+      : {}),
   };
 }
 
@@ -112,5 +122,7 @@ export function emptyTraceState(
     cumulativeHeavyIndustrial: 0,
     cumulativePlantedFields: 0,
     sameBuildingHexes: sameBuildingContext?.endpointElevationDifference ?? 0,
+    targetPartialCover: false,
+    attackerPartialCover: false,
   };
 }

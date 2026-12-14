@@ -7,14 +7,25 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
+import type { IRecordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
+import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import { deriveTargetIsAirborne } from '../combatAirborne';
 import { isRepresentedTargetImmobile } from '../combatImmobility';
-import { hasSPA } from '../spaModifiers/canonicalize';
+import {
+  effectiveSensorHits,
+  isProtoMechSensorUnit,
+} from '../protomech/sensorRestrictions';
+import { hasSPA, unitAbilityIds } from '../spaModifiers/canonicalize';
+import {
+  deriveVehicleToHitContext,
+  type VehicleWeaponToHitContext,
+} from '../vehicleToHitContext';
+import { rangedCrewHitModifiers } from './damageModifiers';
 
-interface IWeaponToHitDescriptor {
+interface IWeaponToHitDescriptor extends VehicleWeaponToHitContext {
   readonly id: string;
   readonly name: string;
   readonly category?: string;
@@ -27,6 +38,11 @@ interface IWeaponToHitDescriptor {
  * type-checked). A named options object makes that bug class impossible.
  */
 export interface ICalledShotHydrationOptions {
+  readonly firingFacts?: IRecordedFiringFacts;
+  /** Keep mixed mount contexts together when computing a volley-wide result. */
+  readonly volley?: readonly VehicleWeaponToHitContext[];
+  /** Relative elevation is measured against the attacker's own building or bridge. */
+  readonly terrainFeatures?: readonly ITerrainFeature[];
   /** True when any weapon in the declared volley elected a called shot. */
   readonly calledShot?: boolean;
   /** True when the called shot is spotted by a teammate (+0 variant). */
@@ -38,10 +54,6 @@ export interface ICalledShotHydrationOptions {
    * the full +3 without the local helper SPA.
    */
   readonly applyLocalCalledShotAbilityReduction?: boolean;
-}
-
-function unitAbilityIds(unit: IUnitGameState): readonly string[] {
-  return [...(unit.abilities ?? []), ...(unit.pilotSpas ?? [])];
 }
 
 function hasRepresentedTripleCoreProcessorAimedShotCapability(
@@ -87,12 +99,29 @@ export function buildWeaponAttackAttackerToHitState(
 ): IAttackerState {
   return {
     gunnery,
+    unitType: unit.unitType,
+    combatStateKind: unit.combatState?.kind,
+    ...deriveVehicleToHitContext(
+      unit,
+      calledShotOptions.volley ?? (weapon ? [weapon] : []),
+      calledShotOptions.firingFacts?.turretPivotedThisTurn,
+    ),
     movementType: unit.movementThisTurn,
-    isAirborne: unit.isAirborne,
+    isAirborne: unit.combatState
+      ? deriveTargetIsAirborne(unit, calledShotOptions.terrainFeatures)
+      : unit.isAirborne,
     heat: unit.heat,
-    damageModifiers: [],
-    pilotWounds: unit.pilotWounds,
-    sensorHits: unit.componentDamage?.sensorHits,
+    damageModifiers: rangedCrewHitModifiers(unit),
+    // CAMPAIGN-HOUSE-RULES.md:21 is a BattleMech ranged-only default.
+    // MegaMek 48fcb2f64 ComputeAttackerToHitMods.java:423-451 treats crew roles separately.
+    pilotWounds:
+      !unit.combatState && isBattleMechLikeUnitType(unit.unitType)
+        ? unit.pilotWounds
+        : undefined,
+    // ProtoMech head sensors: destroyed Head counts as 2, capped at 2.
+    sensorHits: isProtoMechSensorUnit(unit)
+      ? effectiveSensorHits(unit)
+      : unit.componentDamage?.sensorHits,
     actuatorDamage: buildWeaponAttackActuatorDamage(unit.componentDamage),
     targetingComputer:
       unit.targetingComputerEquipment === true ||
@@ -105,6 +134,9 @@ export function buildWeaponAttackAttackerToHitState(
     abilities: unit.abilities,
     neuralInterfaceActive: unit.neuralInterfaceActive,
     weaponType: weapon?.name ?? weapon?.id,
+    ...(calledShotOptions.firingFacts?.infantrySecondary && {
+      infantrySecondary: calledShotOptions.firingFacts.infantrySecondary,
+    }),
     weaponCategory: weapon?.category,
     designatedWeaponType: unit.designatedWeaponType,
     designatedWeaponCategory: unit.designatedWeaponCategory,
@@ -132,6 +164,11 @@ export function buildWeaponAttackTargetToHitState(
 ): ITargetState {
   return {
     unitType: unit.unitType,
+    combatStateKind: unit.combatState?.kind,
+    motionType:
+      unit.combatState?.kind === 'vehicle'
+        ? unit.combatState.state.motionType
+        : unit.motionType,
     movementType: unit.movementThisTurn,
     isAirborne: deriveTargetIsAirborne(unit, airborneContext.terrainFeatures),
     hexesMoved: unit.hexesMovedThisTurn,

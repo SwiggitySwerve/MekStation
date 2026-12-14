@@ -18,8 +18,10 @@ import {
   Facing,
   FiringArc,
   IHexCoordinate,
+  type IUnitGameState,
   IVehicleCombatState,
 } from '@/types/gameplay';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 
 import { calculateFiringArc } from './firingArc';
@@ -184,4 +186,32 @@ export function isPrimaryTurretLocked(state: IVehicleCombatState): boolean {
  */
 export function isSecondaryTurretLocked(state: IVehicleCombatState): boolean {
   return state.turretLock.secondaryLocked;
+}
+
+/** A represented primary turret with a surviving location. */
+export function hasAvailableTurret(targetState: IUnitGameState): boolean {
+  if (targetState.combatState?.kind !== 'vehicle') {
+    return false;
+  }
+
+  const vehicleState = targetState.combatState.state;
+  const turretType = vehicleState.turretType;
+  const representedTurret =
+    turretType === TurretType.SINGLE ||
+    turretType === TurretType.DUAL ||
+    turretType === TurretType.CHIN;
+  if (!representedTurret) {
+    return false;
+  }
+
+  const armor = vehicleState.armor as Record<string, number>;
+  const structure = vehicleState.structure as Record<string, number>;
+  const turretKey =
+    vehicleState.motionType === GroundMotionType.VTOL
+      ? VTOLLocation.TURRET
+      : VehicleLocation.TURRET;
+  return (
+    !vehicleState.destroyedLocations.includes(turretKey) &&
+    (armor[turretKey] !== undefined || structure[turretKey] !== undefined)
+  );
 }

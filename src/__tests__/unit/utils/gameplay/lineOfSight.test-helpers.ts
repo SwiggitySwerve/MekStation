@@ -1090,13 +1090,20 @@ describe('lineOfSight', () => {
       ];
       const grid = createGrid(hexes);
 
-      const result = calculateLOS({ q: 0, r: 0 }, { q: 2, r: 0 }, grid, 1, 4);
+      const result = calculateLOS({ q: 0, r: 0 }, { q: 2, r: 0 }, grid, 1, 4, {
+        tacOpsLosDiagram: false,
+      });
 
       expect(result).toMatchObject({
         hasLOS: false,
         blockedBy: { q: 1, r: 0 },
         blockingTerrain: TerrainType.Building,
       });
+      // TacOps LOS1 (the default): 2 >= 1 + (1 + 4) / 2 is false, so the
+      // sightline clears (LosEffects.java:1564-1580).
+      expect(
+        calculateLOS({ q: 0, r: 0 }, { q: 2, r: 0 }, grid, 1, 4).hasLOS,
+      ).toBe(true);
     });
 
     it('should treat represented grounded DropShip occupants as level-10 LOS cover providers', () => {
@@ -1115,7 +1122,17 @@ describe('lineOfSight', () => {
       expect(result.hasLOS).toBe(false);
       expect(result.blockedBy).toEqual({ q: 1, r: 0 });
       expect(result.blockingTerrain).toBeUndefined();
-      expect(result.damageableCoverProviders).toEqual([
+      // A blocked line offers no cover to grant or damage.
+      expect(result.damageableCoverProviders).toEqual([]);
+
+      const clear = calculateLOS({ q: 0, r: 0 }, { q: 2, r: 0 }, grid, 10, 10, {
+        tacOpsLosDiagram: false,
+        occupants: {
+          'ds-1': { id: 'ds-1', unitType: 'DropShip', grounded: true },
+        },
+      });
+      expect(clear.hasLOS).toBe(true);
+      expect(clear.damageableCoverProviders).toEqual([
         expect.objectContaining({
           coord: { q: 1, r: 0 },
           kind: 'grounded-dropship',

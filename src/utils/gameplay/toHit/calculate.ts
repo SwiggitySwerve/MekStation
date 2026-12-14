@@ -6,7 +6,15 @@ import {
   IToHitCalculation,
   IToHitModifierDetail,
 } from '@/types/gameplay';
+import { hasSmallCraftUnitType } from '@/types/unit/AerospaceInterfaces';
 
+import { infantryKind } from '../infantry/identity';
+import { sameHexInfantryModifiers } from '../infantry/ranged';
+import {
+  effectiveSensorHits,
+  protoSensorRangeBlocked,
+  protoSensorRangeBlockReason,
+} from '../protomech/sensorRestrictions';
 import { calculateAttackerQuirkModifiers } from '../quirkModifiers';
 import {
   calculateAttackerSPAModifiers,
@@ -28,17 +36,14 @@ import {
   calculateIndirectFireModifier,
   calculateCalledShotModifier,
 } from './damageModifiers';
-import {
-  calculateHeatModifier,
-  calculatePartialCoverModifier,
-  calculateHullDownModifier,
-} from './environmentModifiers';
+import { calculateHeatModifier } from './environmentModifiers';
 import { calculateTargetingComputerModifier } from './equipmentModifiers';
 import {
   calculateAttackerMovementModifier,
   calculateTMM,
   calculateTargetEvasionModifier,
   calculateTargetSprintedModifier,
+  usesAerospaceMovement,
 } from './movementModifiers';
 import {
   calculateMinimumRangeModifier,
@@ -50,6 +55,7 @@ import {
   calculateSemiGuidedTagTargetMovementModifier,
   type ISemiGuidedTagToHitContext,
 } from './semiGuidedTagModifiers';
+import { resolveTargetCoverDefenseModifiers } from './targetCoverDefense';
 import { calculateChinTurretPivotModifier } from './vehicleModifiers';
 
 export interface ICalculateToHitInput {
@@ -60,6 +66,11 @@ export interface ICalculateToHitInput {
   readonly minRange?: number;
   readonly weaponId?: string;
   readonly semiGuidedTagContext?: ISemiGuidedTagToHitContext;
+  /**
+   * True when `rangeBracket` is a usable C3 spotter bracket rather than the
+   * weapon's direct bracket. Ignored for indirect fire, which cannot use C3.
+   */
+  readonly c3BenefitApplied?: boolean;
 }
 
 interface IResolvedCalculateToHitInput extends Omit<
@@ -118,15 +129,47 @@ function appendModifier(
   if (modifier) modifiers.push(modifier);
 }
 
+/**
+ * MegaMek 48fcb2f64, Compute.java:1600-1650 replaces the Long/Extreme range
+ * modifier with IMPOSSIBLE for a ProtoMech with 2 head criticals when C3 is
+ * not in use. Infinity follows the OutOfRange precedent: capped to 13.
+ */
+function rangeModifier(
+  attacker: IAttackerState,
+  rangeBracket: RangeBracket,
+  c3BenefitApplied: boolean | undefined,
+): IToHitModifierDetail {
+  const usingC3 =
+    c3BenefitApplied === true && attacker.indirectFire?.isIndirect !== true;
+  if (!protoSensorRangeBlocked(attacker, rangeBracket, usingC3)) {
+    return getRangeModifierForBracket(rangeBracket);
+  }
+  return {
+    name: `Range (${rangeBracket})`,
+    value: Infinity,
+    source: 'range',
+    description: protoSensorRangeBlockReason(rangeBracket) ?? '',
+  };
+}
+
 function collectBaseAndRangeModifiers({
   attacker,
   rangeBracket,
   range,
   minRange,
+  weaponId,
+  c3BenefitApplied,
 }: IResolvedCalculateToHitInput): IToHitModifierDetail[] {
+  if (range === 0) {
+    const infantry = sameHexInfantryModifiers(attacker, {
+      id: weaponId,
+      name: attacker.weaponType,
+    });
+    if (infantry) return [createBaseModifier(attacker.gunnery), ...infantry];
+  }
   const modifiers = [
     createBaseModifier(attacker.gunnery),
-    getRangeModifierForBracket(rangeBracket),
+    rangeModifier(attacker, rangeBracket, c3BenefitApplied),
   ];
 
   appendModifier(modifiers, calculateMinimumRangeModifier(range, minRange));
@@ -138,10 +181,13 @@ function collectMovementModifiers({
   target,
   semiGuidedTagContext,
 }: IResolvedCalculateToHitInput): IToHitModifierDetail[] {
-  const modifiers = [calculateAttackerMovementModifier(attacker.movementType)];
+  const modifiers = [
+    calculateAttackerMovementModifier(attacker.movementType, attacker),
+  ];
   const targetMovementModifier = calculateTMM(
     target.movementType,
     target.hexesMoved,
+    target,
   );
   modifiers.push(targetMovementModifier);
   appendModifier(
@@ -159,10 +205,12 @@ function collectMovementModifiers({
       target.evasionBonus,
     ),
   );
-  appendModifier(
-    modifiers,
-    calculateTargetSprintedModifier(target.sprintedThisTurn),
-  );
+  if (!usesAerospaceMovement(target)) {
+    appendModifier(
+      modifiers,
+      calculateTargetSprintedModifier(target.sprintedThisTurn),
+    );
+  }
   return modifiers;
 }
 
@@ -181,16 +229,38 @@ function collectHeatAndTargetDefenseModifiers({
 
   appendModifier(modifiers, calculateProneModifier(target.prone, range));
   appendModifier(modifiers, calculateImmobileModifier(target.immobile));
+  // Ground-map combat only. An absent flight state does not prove a landing.
+  // MegaMek 48fcb2f64, ComputeTargetToHitMods.java:313-319,
+  // SmallCraft.java:157-160, Dropship.java:149-152.
+  if (
+    target.combatStateKind === 'aero' &&
+    target.isAirborne === false &&
+    hasSmallCraftUnitType(target)
+  ) {
+    modifiers.push({
+      name: 'Grounded Small Craft',
+      value: -1,
+      source: 'other',
+      description: 'Small Craft is on the ground',
+    });
+  }
+  // MegaMek 48fcb2f64, ComputeToHit.java:129 and ComputeTargetToHitMods.java:321-324.
+  if (infantryKind(target) === 'squad' && !infantryKind(attacker)) {
+    modifiers.push({
+      name: 'Battle Armor Target',
+      value: 1,
+      source: 'other',
+      description: 'Battle Armor is harder for non-infantry attackers to hit',
+    });
+  }
 
-  const targetHullDown = target.hullDown ?? false;
-  appendModifier(
-    modifiers,
-    calculatePartialCoverModifier(targetHullDown ? false : target.partialCover),
-  );
-  appendModifier(
-    modifiers,
-    calculateHullDownModifier(targetHullDown, target.partialCover),
-  );
+  const coverDefense = resolveTargetCoverDefenseModifiers({
+    partialCover: target.partialCover,
+    hullDown: target.hullDown ?? false,
+    targetUnitType: target.unitType,
+    targetProne: target.prone,
+  });
+  modifiers.push(...coverDefense.appliedModifiers);
   return modifiers;
 }
 
@@ -210,13 +280,12 @@ function collectAttackerConditionModifiers({
   attacker,
 }: IResolvedCalculateToHitInput): IToHitModifierDetail[] {
   const modifiers = [...attacker.damageModifiers];
+  const sensorHits = effectiveSensorHits(attacker);
 
   appendModifier(modifiers, getPilotWoundModifier(attacker));
   appendModifier(
     modifiers,
-    attacker.sensorHits
-      ? calculateSensorDamageModifier(attacker.sensorHits)
-      : null,
+    sensorHits ? calculateSensorDamageModifier(sensorHits) : null,
   );
   appendModifier(
     modifiers,

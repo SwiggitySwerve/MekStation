@@ -17,6 +17,7 @@ export {
   isLowProfileGlancingRoll,
   applyLowProfileGlancingDamage,
   getLowProfileGlancingCriticalHitModifier,
+  resolveLowProfileGlancingHit,
 } from './targetingQuirks';
 export { calculatePilotingQuirkPSRModifier } from './pilotingQuirks';
 export {

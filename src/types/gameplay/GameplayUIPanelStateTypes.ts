@@ -6,6 +6,7 @@ import type {
   VehicleLocation,
   VTOLLocation,
 } from '@/types/construction/UnitLocation';
+import type { WeaponCategory } from '@/types/equipment/weapons/interfaces';
 
 import type { ILayoutConfig } from './GameplayUIMapTokenTypes';
 import type { IToHitModifier } from './GameSessionInterfaces';
@@ -282,6 +283,12 @@ export interface IWeaponStatus {
   readonly id: string;
   /** Weapon name */
   readonly name: string;
+  /**
+   * Weapon category (`Energy`, `Ballistic`, `Missile`, etc.) carried from the
+   * engine/weapon-attack builder so combat projections and Gunnery Specialist
+   * to-hit calculations share one category owner. Optional for legacy fixtures.
+   */
+  readonly category?: WeaponCategory;
   /** Current per-weapon combat fire mode. Defaults to Direct when absent. */
   readonly mode?: WeaponFireMode;
   /** Location mounted */

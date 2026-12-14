@@ -1,4 +1,8 @@
-import { IHexCoordinate, RangeBracket } from '@/types/gameplay';
+import {
+  IHexCoordinate,
+  type IUnitGameState,
+  RangeBracket,
+} from '@/types/gameplay';
 
 // =============================================================================
 // Types
@@ -101,6 +105,9 @@ export interface IC3TargetingResult {
 
 /** Optional rule hooks that constrain C3 target data sharing. */
 export interface IC3TargetingOptions {
+  /** Live ground-map endpoints. Legacy network-only calculations have point positions. */
+  readonly units?: Readonly<Record<string, IUnitGameState>>;
+  readonly targetId?: string;
   /**
    * When true, non-attacker C3 spotters must have target line of sight before
    * their range bracket can improve the attack.

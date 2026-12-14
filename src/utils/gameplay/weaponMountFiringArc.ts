@@ -1,0 +1,427 @@
+/**
+ * Single pure owner for mount-aware attacker facing and weapon firing-arc
+ * resolution (A3).
+ *
+ * Pinned MegaMek authority (`config/reference-policy/derivation.json`
+ * `goalPins.megamek` = `48fcb2f64a1b3f2d575707ce5653dad64927b587`):
+ * - `megamek/src/megamek/common/compute/ComputeArc.java:75,162-164,182-186`:
+ *   per-weapon arc check resolves facing via `TurretFacing.weaponFacing`, then
+ *   tests `getWeaponArc(weaponId)` against that facing.
+ * - `megamek/src/megamek/common/compute/TurretFacing.java:62-64`:
+ *   `attacker.isSecondaryArcWeapon(weaponId) ? attacker.getSecondaryFacing() : attacker.getFacing()`.
+ * - `megamek/src/megamek/common/units/Mek.java:2499-2504,2533-2535`:
+ *   prone Meks cannot change secondary facing (`canChangeSecondaryFacing()` is
+ *   false; `clipSecondaryFacing` returns primary `getFacing()`).
+ * - `megamek/src/megamek/common/units/Mek.java:2657-2667,2695-2700`:
+ *   leg-mounted weapons always fire into primary facing (`!LOC_RIGHT_LEG && !LOC_LEFT_LEG`);
+ *   torso (including rear-mounted) and arm weapons use secondary facing.
+ * - `megamek/src/megamek/common/compute/Compute.java:2648-2655`:
+ *   secondary-target front-arc check uses `attacker.getSecondaryFacing()`.
+ * - Non-Mech families (`Tank.java:1306-1308`, `ProtoMek.java:650-653`,
+ *   `ConvInfantry.java:2719-2721`, `BattleArmor.java:1967-1969`,
+ *   `Aero.java:1273-1277`) do not use BattleMech torso twist in MekStation v1
+ *   and keep primary `facing` with their existing `mountingArc`/`mountingArcs`.
+ */
+
+import type {
+  Facing,
+  IHexCoordinate,
+  IUnitGameState,
+  IUnitToken,
+} from '@/types/gameplay';
+
+import { FiringArc, TokenUnitType } from '@/types/gameplay';
+
+import type { IWeaponIdentityCandidate } from './criticalWeaponManifestStatus';
+import type { TorsoTwistDirection } from './firingArc';
+import type { IWeaponMountArcProfile } from './weaponMountArcs';
+
+import { getTwistedFacing } from './firingArc';
+import { determineArc } from './firingArcs';
+import { hexEquals } from './hexMath';
+import { isLegMountedWeaponLocation } from './hullDownRestrictions';
+import { canFireInSameHex } from './infantry/ranged';
+import { weaponMountCoversTargetArc } from './weaponMountArcs';
+
+export interface IAttackerArcContext {
+  readonly unitId?: string;
+  readonly position: IHexCoordinate;
+  readonly facing: Facing;
+  readonly secondaryFacing?: Facing;
+  readonly torsoTwist?: TorsoTwistDirection;
+  /**
+   * Explicit composed/preview torso facing override (absolute `Facing`).
+   * Takes precedence over stored `secondaryFacing` / `torsoTwist` without ever
+   * stacking a twist twice.
+   */
+  readonly composedTwist?: Facing | null;
+  readonly prone?: boolean;
+  readonly unitType?: string | null;
+  readonly tokenUnitType?: TokenUnitType | null;
+  readonly combatStateKind?: string | null;
+}
+
+export interface IWeaponMountFacingProfile
+  extends IWeaponMountArcProfile, IWeaponIdentityCandidate {
+  readonly vehicleIsTurretMounted?: boolean;
+}
+
+export interface IWeaponMountArcEvaluation {
+  readonly facing: Facing;
+  readonly usesSecondaryFacing: boolean;
+  readonly targetArc: FiringArc | null;
+  readonly inArc: boolean;
+}
+
+const MECH_TORSO_TWIST_UNIT_TYPE_KEYS: ReadonlySet<string> = new Set([
+  'battlemech',
+  'battlemek',
+  'mech',
+  'mek',
+  'omnimech',
+  'omnimek',
+  'industrialmech',
+  'industrialmek',
+  'quadmech',
+  'quadmek',
+  'tripodmech',
+  'tripodmek',
+  'landairmech',
+  'lam',
+]);
+
+function normalizeArcFacing(facing: Facing): Facing {
+  return (((Math.trunc(facing) % 6) + 6) % 6) as Facing;
+}
+
+function normalizeUnitTypeKey(
+  unitType: string | null | undefined,
+): string | undefined {
+  if (!unitType) return undefined;
+  const normalized = unitType.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return normalized.length > 0 ? normalized : undefined;
+}
+
+export function attackerArcContextFromUnitState(
+  unitId: string,
+  unit: IUnitGameState,
+  options?: {
+    readonly unitType?: string | null;
+    readonly composedTwist?: Facing | null;
+  },
+): IAttackerArcContext {
+  return {
+    unitId,
+    position: unit.position,
+    facing: unit.facing,
+    secondaryFacing: unit.secondaryFacing,
+    torsoTwist: unit.torsoTwist,
+    composedTwist: options?.composedTwist,
+    prone: unit.prone === true,
+    unitType: unit.unitType ?? options?.unitType,
+    combatStateKind: unit.combatState?.kind,
+  };
+}
+
+export function attackerArcContextFromToken(
+  token: IUnitToken,
+  options?: {
+    readonly composedTwist?: Facing | null;
+  },
+): IAttackerArcContext {
+  return {
+    unitId: token.unitId,
+    position: token.position,
+    facing: token.facing,
+    secondaryFacing: token.secondaryFacing,
+    composedTwist: options?.composedTwist,
+    prone: token.isProne === true,
+    tokenUnitType: token.unitType,
+  };
+}
+
+/**
+ * Whether this attacker can apply BattleMech torso twist (`secondaryFacing`).
+ * Prone Meks and non-Mech represented families stay anchored to primary facing.
+ */
+export function attackerSupportsTorsoTwist(
+  attacker: Pick<
+    IAttackerArcContext,
+    'prone' | 'unitType' | 'tokenUnitType' | 'combatStateKind'
+  >,
+): boolean {
+  if (attacker.prone === true) return false;
+  if (attacker.combatStateKind) return false;
+  if (attacker.tokenUnitType !== undefined && attacker.tokenUnitType !== null) {
+    return attacker.tokenUnitType === TokenUnitType.Mech;
+  }
+  const unitTypeKey = normalizeUnitTypeKey(attacker.unitType);
+  if (unitTypeKey !== undefined) {
+    return MECH_TORSO_TWIST_UNIT_TYPE_KEYS.has(unitTypeKey);
+  }
+  return true;
+}
+
+/**
+ * Whether a weapon mount sits in a Mech leg location that never rotates with
+ * torso twist (`Mek.java:2695-2700`, plus Tripod center-leg aliases).
+ */
+export function isUntwistedLegWeaponLocation(
+  location: string | null | undefined,
+): boolean {
+  return isLegMountedWeaponLocation(location);
+}
+
+/**
+ * Effective torso/secondary facing for an attacker, applying at most one
+ * absolute facing override and never stacking `torsoTwist` onto
+ * `secondaryFacing`.
+ */
+export function resolveAttackerTorsoFacing(
+  attacker: Pick<
+    IAttackerArcContext,
+    | 'facing'
+    | 'secondaryFacing'
+    | 'torsoTwist'
+    | 'composedTwist'
+    | 'prone'
+    | 'unitType'
+    | 'tokenUnitType'
+    | 'combatStateKind'
+  >,
+): Facing {
+  const baseFacing = normalizeArcFacing(attacker.facing);
+  if (!attackerSupportsTorsoTwist(attacker)) {
+    return baseFacing;
+  }
+  if (attacker.composedTwist !== undefined && attacker.composedTwist !== null) {
+    return normalizeArcFacing(attacker.composedTwist);
+  }
+  if (attacker.secondaryFacing !== undefined) {
+    return normalizeArcFacing(attacker.secondaryFacing);
+  }
+  if (attacker.torsoTwist !== undefined) {
+    return getTwistedFacing(baseFacing, attacker.torsoTwist);
+  }
+  return baseFacing;
+}
+
+/**
+ * Whether a specific weapon mount measures its firing arc against the
+ * attacker's secondary (torso) facing rather than primary (leg/chassis) facing.
+ */
+export function weaponUsesSecondaryFacing(
+  attacker: Pick<
+    IAttackerArcContext,
+    'prone' | 'unitType' | 'tokenUnitType' | 'combatStateKind'
+  >,
+  weapon: Pick<IWeaponMountFacingProfile, 'location' | 'vehicleMountLocation'>,
+): boolean {
+  if (!attackerSupportsTorsoTwist(attacker)) return false;
+  if (
+    weapon.vehicleMountLocation !== undefined &&
+    weapon.vehicleMountLocation !== null
+  ) {
+    return false;
+  }
+  return !isUntwistedLegWeaponLocation(weapon.location);
+}
+
+/**
+ * Effective facing (0-5) a weapon mount measures its firing arc against.
+ */
+export function resolveWeaponMountFacing(
+  attacker: Pick<
+    IAttackerArcContext,
+    | 'facing'
+    | 'secondaryFacing'
+    | 'torsoTwist'
+    | 'composedTwist'
+    | 'prone'
+    | 'unitType'
+    | 'tokenUnitType'
+    | 'combatStateKind'
+  >,
+  weapon: Pick<IWeaponMountFacingProfile, 'location' | 'vehicleMountLocation'>,
+): Facing {
+  return weaponUsesSecondaryFacing(attacker, weapon)
+    ? resolveAttackerTorsoFacing(attacker)
+    : normalizeArcFacing(attacker.facing);
+}
+
+/**
+ * Evaluate a single weapon mount's effective facing, target arc, and arc
+ * coverage against `targetPosition`. Only eligible infantry mounts can
+ * use the front table at the origin.
+ */
+export function evaluateWeaponMountArc(
+  attacker: IAttackerArcContext,
+  weapon: IWeaponMountFacingProfile,
+  targetPosition: IHexCoordinate,
+  distance?: number,
+  targetFootprint?: readonly IHexCoordinate[],
+): IWeaponMountArcEvaluation {
+  const usesSecondaryFacing = weaponUsesSecondaryFacing(attacker, weapon);
+  const facing = usesSecondaryFacing
+    ? resolveAttackerTorsoFacing(attacker)
+    : normalizeArcFacing(attacker.facing);
+
+  if (
+    atZeroRange(attacker, targetPosition, distance) &&
+    !canFireInSameHex(attacker, weapon)
+  ) {
+    return {
+      facing,
+      usesSecondaryFacing,
+      targetArc: null,
+      inArc: false,
+    };
+  }
+
+  const origin = {
+    unitId: attacker.unitId ?? '_attacker',
+    coord: attacker.position,
+    facing,
+    prone: attacker.prone === true,
+  };
+  const targetArc = determineArc(origin, targetPosition).arc;
+  // The center labels the arc. Any occupied target hex may qualify the mount
+  // from the attacker's center (48fcb2f64, ComputeArc.java:162-163,
+  // UnitPosition.java:92-103, FacingArc.java:153-166).
+  const inArc =
+    weaponMountCoversTargetArc(weapon, targetArc) ||
+    targetFootprint?.some((hex) =>
+      weaponMountCoversTargetArc(weapon, determineArc(origin, hex).arc),
+    ) === true;
+
+  return {
+    facing,
+    usesSecondaryFacing,
+    targetArc,
+    inArc,
+  };
+}
+
+// Compute.java:1538-1548,2003-2017. When a unit occupies several hexes,
+// one can overlap a target even though the two centers differ.
+function atZeroRange(
+  attacker: IAttackerArcContext,
+  target: IHexCoordinate,
+  distance?: number,
+) {
+  return distance === undefined
+    ? hexEquals(attacker.position, target)
+    : distance === 0;
+}
+
+export function weaponMountCanFireAtHex(
+  attacker: IAttackerArcContext,
+  weapon: IWeaponMountFacingProfile,
+  targetPosition: IHexCoordinate,
+  distance?: number,
+  targetFootprint?: readonly IHexCoordinate[],
+): boolean {
+  return evaluateWeaponMountArc(
+    attacker,
+    weapon,
+    targetPosition,
+    distance,
+    targetFootprint,
+  ).inArc;
+}
+
+export function filterWeaponsInMountArc<T extends IWeaponMountFacingProfile>(
+  attacker: IAttackerArcContext,
+  weapons: readonly T[],
+  targetPosition: IHexCoordinate,
+  distance?: number,
+  targetFootprint?: readonly IHexCoordinate[],
+): readonly T[] {
+  return weapons.filter((weapon) =>
+    weaponMountCanFireAtHex(
+      attacker,
+      weapon,
+      targetPosition,
+      distance,
+      targetFootprint,
+    ),
+  );
+}
+
+/**
+ * Representative facing for volley-level arc labels / OutOfArc details: uses
+ * primary leg facing when every weapon in the set is untwisted (e.g. leg-only
+ * selection, prone, or non-Mech), and torso facing otherwise.
+ */
+export function resolveAttackerSummaryFacing(
+  attacker: Pick<
+    IAttackerArcContext,
+    | 'facing'
+    | 'secondaryFacing'
+    | 'torsoTwist'
+    | 'composedTwist'
+    | 'prone'
+    | 'unitType'
+    | 'tokenUnitType'
+    | 'combatStateKind'
+  >,
+  weapons: readonly Pick<
+    IWeaponMountFacingProfile,
+    'location' | 'vehicleMountLocation'
+  >[],
+): Facing {
+  if (
+    weapons.length > 0 &&
+    weapons.every((weapon) => !weaponUsesSecondaryFacing(attacker, weapon))
+  ) {
+    return normalizeArcFacing(attacker.facing);
+  }
+  return resolveAttackerTorsoFacing(attacker);
+}
+
+export function resolveAttackerSummaryArc(
+  attacker: IAttackerArcContext,
+  weapons: readonly IWeaponMountFacingProfile[],
+  targetPosition: IHexCoordinate,
+  distance?: number,
+): FiringArc | null {
+  if (atZeroRange(attacker, targetPosition, distance)) {
+    // ComputeTerrainMods.java:379-382. Per-mount filtering still applies.
+    return weapons.some((weapon) => canFireInSameHex(attacker, weapon))
+      ? FiringArc.Front
+      : null;
+  }
+  const facing = resolveAttackerSummaryFacing(attacker, weapons);
+  return determineArc(
+    {
+      unitId: attacker.unitId ?? '_attacker',
+      coord: attacker.position,
+      facing,
+      prone: attacker.prone === true,
+    },
+    targetPosition,
+  ).arc;
+}
+
+/**
+ * Whether `targetPosition` lies in the attacker's torso/secondary forward arc
+ * (used for secondary-target modifier classification per MegaMek
+ * `Compute.java:2648-2651`, supporting 1- and 2-hexside twists, prone, and
+ * non-Mech preservation).
+ */
+export function isTargetInAttackerTorsoFrontArc(
+  attacker: IAttackerArcContext,
+  targetPosition: IHexCoordinate,
+): boolean {
+  return (
+    determineArc(
+      {
+        unitId: attacker.unitId ?? '_attacker',
+        coord: attacker.position,
+        facing: resolveAttackerTorsoFacing(attacker),
+        prone: attacker.prone === true,
+      },
+      targetPosition,
+    ).arc === 'front'
+  );
+}

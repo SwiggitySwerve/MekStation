@@ -14,6 +14,8 @@ import type {
   IHex,
   IHexCoordinate,
   IHexGrid,
+  ITerrainFeature,
+  IUnitGameState,
   IUnitToken,
 } from '@/types/gameplay';
 
@@ -23,15 +25,22 @@ import {
   TERRAIN_PROPERTIES,
   TokenUnitType,
 } from '@/types/gameplay';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { coordToKey } from '@/utils/gameplay/hexMath';
+import { calculateLOS, type ILOSResult } from '@/utils/gameplay/lineOfSight';
 import {
-  coordToKey,
-  hexDistance,
-  hexEquals,
-  hexLine,
-} from '@/utils/gameplay/hexMath';
+  getTerrainHeight,
+  maximumBuildingHeight,
+  isFuelTankFeature,
+} from '@/utils/gameplay/lineOfSight.terrain';
+import { isExplicitQuadVeeVehicleMode } from '@/utils/gameplay/movement/runtimeConversionMode';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 import { getPrimaryTerrainFeatureFromTerrainTag } from '@/utils/gameplay/terrainMovementCost';
+import {
+  isLamUnitType,
+  isMekFamilyUnitTypeKey,
+  isSuperHeavyMekUnitType,
+  normalizedKey,
+} from '@/utils/unit/mekUnitTypeTokens';
 
 export interface IHexCoverInfo {
   readonly terrain?: TerrainType;
@@ -44,21 +53,29 @@ export interface IHexCoverInfo {
 export interface ITargetCoverOptions {
   readonly horizontalCoverEligible?: boolean;
   readonly targetHexWaterCoverEligible?: boolean;
+  readonly targetHexBuildingCoverEligible?: boolean;
 }
 
-const MEK_HORIZONTAL_COVER_UNIT_TYPES = new Set<UnitType>([
-  UnitType.BATTLEMECH,
-  UnitType.OMNIMECH,
-  UnitType.INDUSTRIALMECH,
-]);
+export type TargetCoverUnitStateInput = Partial<
+  Pick<
+    IUnitGameState,
+    | 'unitType'
+    | 'combatState'
+    | 'prone'
+    | 'conversionMode'
+    | 'unitHeight'
+    | 'isAirborne'
+    | 'lamAirMekAltitude'
+  >
+>;
 
+// MegaMek 48fcb2f64: PartialCover.java:62-64,83-93, LosEffects.java:717,1771-1780,
+// and WeaponAttackAction.java:783-804 gate horizontal, depth-1 water, and
+// level-1 short target-hex building partial cover on standing Mek targets only.
 // Audit 2026-06-09 C-7: Swamp removed — MegaMek grants no swamp partial cover
 // (LosEffects has no swamp cover source; cover comes from intervening
 // elevation/buildings and depth-1 water), and the to-hit-resolution spec's
 // Partial Cover Modifier list never included swamp.
-const TARGET_HEX_PARTIAL_COVER_TERRAINS = new Set<TerrainType>([
-  TerrainType.Building,
-]);
 
 function terrainTypeForHex(hex: IHex | undefined): TerrainType | undefined {
   return getPrimaryTerrainFeatureFromTerrainTag(hex?.terrain)?.type;
@@ -66,6 +83,33 @@ function terrainTypeForHex(hex: IHex | undefined): TerrainType | undefined {
 
 function terrainFeaturesForHex(hex: IHex | undefined) {
   return terrainFeaturesFromString(hex?.terrain ?? '');
+}
+
+export { maximumBuildingHeight } from './lineOfSight.terrain';
+
+/**
+ * Return the target-hex short building feature (Level-1 non-fuel-tank Building)
+ * that supplies target-hex partial cover to a standing ground-floor Mech.
+ *
+ * Pinned MegaMek (`48fcb2f64a1b3f2d575707ce5653dad64927b587`):
+ * `WeaponAttackAction.java:783-804` (`targetInShortCoverBuilding`:
+ * `Terrains.BUILDING` with `targetEntity.relHeight() == BLDG_ELEV`, i.e. 1 for
+ * a ground-floor standing Mech).
+ */
+export function findShortTargetBuildingFeature(
+  hex: IHex | undefined,
+): ITerrainFeature | undefined {
+  if (!hex) return undefined;
+  const buildingProps = TERRAIN_PROPERTIES[TerrainType.Building];
+  const buildingFeatures = terrainFeaturesForHex(hex).filter(
+    (feature) =>
+      feature.type === TerrainType.Building && !isFuelTankFeature(feature),
+  );
+  if (maximumBuildingHeight(buildingFeatures) !== 1) return undefined;
+
+  return buildingFeatures.find(
+    (feature) => getTerrainHeight(feature, buildingProps) === 1,
+  );
 }
 
 function waterDepthForHex(hex: IHex | undefined): number {
@@ -127,6 +171,25 @@ export function getHexCoverInfo(
     }
   }
 
+  const targetHexBuildingEligible =
+    options.targetHexBuildingCoverEligible ??
+    !(
+      options.horizontalCoverEligible === false &&
+      options.targetHexWaterCoverEligible === false
+    );
+  const shortBuilding = targetHexBuildingEligible
+    ? findShortTargetBuildingFeature(hex)
+    : undefined;
+  if (shortBuilding) {
+    return {
+      terrain: TerrainType.Building,
+      coverLevel: TERRAIN_PROPERTIES[TerrainType.Building].coverLevel,
+      partialCover: true,
+      modifier: 1,
+      reason: `Target in ${formatTerrainName(TerrainType.Building)} partial cover (+1)`,
+    };
+  }
+
   const terrain = terrainTypeForHex(hex);
   if (!terrain) {
     return {
@@ -136,72 +199,48 @@ export function getHexCoverInfo(
     };
   }
 
-  const partialCover = TARGET_HEX_PARTIAL_COVER_TERRAINS.has(terrain);
-  const coverLevel = partialCover
-    ? TERRAIN_PROPERTIES[terrain].coverLevel
-    : CoverLevel.None;
-
   return {
     terrain,
-    coverLevel,
-    partialCover,
-    modifier: partialCover ? 1 : 0,
-    reason: partialCover
-      ? `Target in ${formatTerrainName(terrain)} partial cover (+1)`
-      : undefined,
+    coverLevel: CoverLevel.None,
+    partialCover: false,
+    modifier: 0,
+    reason: undefined,
   };
 }
 
-function buildingHeightFromTerrain(terrain: string): number {
-  return Math.max(
-    0,
-    ...terrainFeaturesFromString(terrain)
-      .filter((feature) => feature.type === TerrainType.Building)
-      .map((feature) => feature.level),
-  );
-}
-
+// LosEffects.java:1424-1431,1771-1810 at 48fcb2f64a1b. Reuse the
+// selected line, including its split-bearing choice and live occupants.
 function horizontalCoverInfoFromLOS(
   grid: IHexGrid,
   attacker: IHexCoordinate,
   target: IHexCoordinate,
   options: ITargetCoverOptions,
+  directLosResult?: ILOSResult,
 ): IHexCoverInfo | null {
   if (options.horizontalCoverEligible === false) return null;
-
-  const attackerHex = grid.hexes.get(coordToKey(attacker));
-  const targetHex = grid.hexes.get(coordToKey(target));
-  if (!attackerHex || !targetHex) return null;
-
-  const attackerAbsHeight = attackerHex.elevation + 1;
-  const targetAbsHeight = targetHex.elevation + 1;
-  if (attackerAbsHeight > targetAbsHeight) return null;
-
-  const line = hexLine(attacker, target);
-  for (const coord of line) {
-    if (hexEquals(coord, attacker) || hexEquals(coord, target)) continue;
-    const hex = grid.hexes.get(coordToKey(coord));
-    if (!hex || hexDistance(coord, target) !== 1) continue;
-
-    const buildingHeight = buildingHeightFromTerrain(hex.terrain);
-    const buildingTotalElevation = hex.elevation + buildingHeight;
-    const usesBuildingCover =
-      buildingHeight > 0 && buildingTotalElevation === targetAbsHeight;
-    const usesElevationCover = hex.elevation === targetAbsHeight;
-    if (!usesBuildingCover && !usesElevationCover) continue;
-
-    return {
-      terrain: usesBuildingCover ? TerrainType.Building : undefined,
-      coverLevel: CoverLevel.Partial,
-      partialCover: true,
-      modifier: 1,
-      reason: usesBuildingCover
-        ? `Target behind building partial cover at ${formatHexLabel(coord)} (+1)`
-        : `Target behind elevation ${formatElevation(hex.elevation)} partial cover at ${formatHexLabel(coord)} (+1)`,
-    };
-  }
-
-  return null;
+  const sight = directLosResult ?? calculateLOS(attacker, target, grid);
+  if (!sight.hasLOS || !sight.targetPartialCover) return null;
+  const coord = sight.interveningHexes.at(-1);
+  if (!coord) return null;
+  const hex = grid.hexes.get(coordToKey(coord));
+  if (!hex) return null;
+  const provider = sight.damageableCoverProviders.find(
+    (p) => p.side === 'target',
+  );
+  const ship = provider?.kind === 'grounded-dropship';
+  const building = provider !== undefined && !ship;
+  const obstacle = ship
+    ? 'grounded DropShip'
+    : building
+      ? 'building'
+      : `elevation ${formatElevation(hex.elevation)}`;
+  return {
+    terrain: building ? TerrainType.Building : undefined,
+    coverLevel: CoverLevel.Partial,
+    partialCover: true,
+    modifier: 1,
+    reason: `Target behind ${obstacle} partial cover at ${formatHexLabel(coord)} (+1)`,
+  };
 }
 
 export function getTargetCoverInfo(
@@ -209,6 +248,7 @@ export function getTargetCoverInfo(
   attacker: IHexCoordinate,
   target: IHexCoordinate,
   options: ITargetCoverOptions = {},
+  directLosResult?: ILOSResult,
 ): IHexCoverInfo {
   const targetHexCover = getHexCoverInfo(
     grid.hexes.get(coordToKey(target)),
@@ -216,35 +256,131 @@ export function getTargetCoverInfo(
   );
   if (targetHexCover.partialCover) return targetHexCover;
   return (
-    horizontalCoverInfoFromLOS(grid, attacker, target, options) ??
-    targetHexCover
+    horizontalCoverInfoFromLOS(
+      grid,
+      attacker,
+      target,
+      options,
+      directLosResult,
+    ) ?? targetHexCover
   );
 }
 
+export function isMekCoverUnitType(unitType: string | undefined): boolean {
+  if (unitType === undefined) return true;
+  const key = normalizedKey(unitType);
+  if (key.length === 0) return true;
+  return isMekFamilyUnitTypeKey(key) || isSuperHeavyMekUnitType(key);
+}
+
+type CoverTokenInput = Pick<IUnitToken, 'unitType'> &
+  Partial<Pick<IUnitToken, 'isProne'>>;
+
+function tokenUsesMekCover(token: CoverTokenInput | undefined): boolean {
+  return token?.unitType === TokenUnitType.Mech && token.isProne !== true;
+}
+
 export function tokenUsesMekHorizontalCover(
-  token: Pick<IUnitToken, 'unitType'> | undefined,
+  token: CoverTokenInput | undefined,
 ): boolean {
-  return token?.unitType === TokenUnitType.Mech;
+  return tokenUsesMekCover(token);
 }
 
 export function tokenUsesMekWaterCover(
-  token: Pick<IUnitToken, 'unitType'> | undefined,
+  token: CoverTokenInput | undefined,
 ): boolean {
-  return token?.unitType === TokenUnitType.Mech;
+  return tokenUsesMekCover(token);
+}
+
+function isLamNonMekConversionMode(unit: TargetCoverUnitStateInput): boolean {
+  const mode = unit.conversionMode as string | number | undefined;
+  if (mode === 'airmek' || mode === 'airmech' || mode === 'fighter') {
+    return true;
+  }
+  if (
+    typeof mode === 'number' &&
+    mode > 0 &&
+    isLamUnitType(normalizedKey(unit.unitType))
+  ) {
+    return true;
+  }
+  return (
+    unit.lamAirMekAltitude !== undefined &&
+    Number.isFinite(unit.lamAirMekAltitude) &&
+    unit.lamAirMekAltitude > 0
+  );
+}
+
+export function unitUsesMekCover(
+  unit: TargetCoverUnitStateInput | undefined,
+): boolean {
+  if (!unit) return true;
+  if (unit.combatState !== undefined) return false;
+  if (!isMekCoverUnitType(unit.unitType)) return false;
+  // MegaMek 48fcb2f64: Mek.java:2162-2164 (prone height() == 0),
+  // PartialCover.java:59-61,72,90, LosEffects.java:1777 (targetHeight > 0),
+  // QuadVee.java:435-440, LandAirMek.java:1136-1141.
+  if (unit.prone === true) return false;
+  if (unit.isAirborne === true) return false;
+  if (
+    unit.unitHeight !== undefined &&
+    Number.isFinite(unit.unitHeight) &&
+    Math.floor(unit.unitHeight) <= 0
+  ) {
+    return false;
+  }
+  if (
+    isExplicitQuadVeeVehicleMode({
+      conversionMode: unit.conversionMode,
+      unitType: unit.unitType,
+    })
+  ) {
+    return false;
+  }
+  if (isLamNonMekConversionMode(unit)) return false;
+  return true;
 }
 
 export function gameUnitUsesMekHorizontalCover(
   unit: Pick<IGameUnit, 'unitType'> | undefined,
 ): boolean {
-  if (unit?.unitType === undefined) return true;
-  return MEK_HORIZONTAL_COVER_UNIT_TYPES.has(unit.unitType);
+  return unitUsesMekCover(unit);
 }
 
 export function gameUnitUsesMekWaterCover(
   unit: Pick<IGameUnit, 'unitType'> | undefined,
 ): boolean {
-  if (unit?.unitType === undefined) return true;
-  return MEK_HORIZONTAL_COVER_UNIT_TYPES.has(unit.unitType);
+  return unitUsesMekCover(unit);
+}
+
+export function targetCoverOptionsForUnitState(
+  unit: TargetCoverUnitStateInput | undefined,
+): ITargetCoverOptions {
+  const eligible = unitUsesMekCover(unit);
+  return {
+    horizontalCoverEligible: eligible,
+    targetHexWaterCoverEligible: eligible,
+  };
+}
+
+export function resolveTargetCoverOptions(
+  unit: TargetCoverUnitStateInput | undefined,
+  token?: CoverTokenInput,
+): ITargetCoverOptions & { readonly eligible: boolean } {
+  const unitCover = unit ? targetCoverOptionsForUnitState(unit) : undefined;
+  const horizontalCoverEligible =
+    (unitCover?.horizontalCoverEligible ?? true) &&
+    (!token || tokenUsesMekHorizontalCover(token));
+  const targetHexWaterCoverEligible =
+    (unitCover?.targetHexWaterCoverEligible ?? true) &&
+    (!token || tokenUsesMekWaterCover(token));
+  const eligible = horizontalCoverEligible || targetHexWaterCoverEligible;
+  return {
+    horizontalCoverEligible,
+    targetHexWaterCoverEligible,
+    targetHexBuildingCoverEligible: eligible,
+    eligible,
+  };
 }
 
 /**

@@ -167,12 +167,41 @@ export function applyLowProfileGlancingDamage(damage: number): number {
   return Math.floor(damage / 2);
 }
 
+const GLANCING_CRITICAL_HIT_MODIFIER = -2;
+
+/**
+ * Low Profile glancing effects on one resolved hit (MegaMek 48fcb2f64).
+ * Damage that came from a missile count (cluster table, Streak, AMS) already
+ * took the -4 cluster shift (WeaponHandler.java:2345-2347) and is not halved
+ * (MissileWeaponHandler.java:308-319, StreakHandler.java:80-89). Other
+ * weapons halve, rounding down (WeaponHandler.java:1403, :2408-2418). The
+ * same damage is what partial cover absorbs (:1645, :1627 -> :1716). The
+ * critical-hit -2 applies to every weapon (:1758-1760).
+ */
+export function resolveLowProfileGlancingHit(options: {
+  readonly targetQuirks: readonly string[] | undefined;
+  readonly attackRoll: number;
+  readonly toHitNumber: number;
+  readonly damage: number;
+  readonly projectileResolved: boolean;
+}): { readonly damage: number; readonly criticalHitModifier: number } {
+  const { attackRoll, damage, projectileResolved, targetQuirks, toHitNumber } =
+    options;
+  if (!isLowProfileGlancingBlow(targetQuirks, attackRoll, toHitNumber)) {
+    return { damage, criticalHitModifier: 0 };
+  }
+  return {
+    damage: projectileResolved ? damage : applyLowProfileGlancingDamage(damage),
+    criticalHitModifier: GLANCING_CRITICAL_HIT_MODIFIER,
+  };
+}
+
 export function getLowProfileGlancingCriticalHitModifier(
   targetQuirks: readonly string[] | undefined,
   attackRoll: number,
   toHitNumber: number,
 ): number {
   return isLowProfileGlancingBlow(targetQuirks, attackRoll, toHitNumber)
-    ? -2
+    ? GLANCING_CRITICAL_HIT_MODIFIER
     : 0;
 }
