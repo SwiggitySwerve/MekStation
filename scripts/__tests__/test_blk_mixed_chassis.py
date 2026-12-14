@@ -75,7 +75,12 @@ class MixedChassisTest(unittest.TestCase):
             for header in ['IS', 'IS Level 1', 'IS Level 2', 'Clan', 'Clan Level 3']:
                 with self.subTest(family=family, header=header):
                     unit = self.convert(converter, with_header(body, header))
-                    self.assertNotIn('componentTechBases', unit)
+                    if family == 'vehicles' and header.startswith('Clan'):
+                        # Bardiche declares two-sided Reactive armor (2) with explicit IS armor_tech_level=7:
+                        # pure Clan header preserves only the opposite armor side, never a Mixed chassis.
+                        self.assertEqual(unit['componentTechBases'], {'armor': 'INNER_SPHERE'})
+                    else:
+                        self.assertNotIn('componentTechBases', unit)
 
     def test_battlearmor_keeps_clan_chassis_without_component_selections(self):
         fixture = json.loads((FIXTURE_DIR / 'blk_battlearmor_fidelity.json').read_text(encoding='utf-8'))['fixtures'][0]

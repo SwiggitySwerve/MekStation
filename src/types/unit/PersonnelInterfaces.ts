@@ -6,6 +6,7 @@
  * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 1.1
  */
 
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import type { IBlkProtoEquipmentSource } from '@/types/formats/BlkProtoEquipmentSource';
 
 import type {
@@ -93,6 +94,10 @@ export interface IBattleArmorMountedEquipment extends IUnitMountedEquipmentIdent
  */
 export interface IBattleArmor extends ISquadUnit {
   readonly unitType: UnitType.BATTLE_ARMOR;
+  /** Parsed inputs without a native UnitType tag. Native BLKs use nativePersonnelConstruction. */
+  readonly headerlessBattleArmorConstruction?: IBlkDocument;
+  /** Internal deep-copied parse-time BLK origin for in-memory revalidation; never emitted to BLK, catalog, or editor saves. */
+  readonly parsedBattleArmorSource?: IBlkDocument;
   /** Native armor tech level, independent of a mixed-tech chassis. */
   readonly sourceArmorTech?: number;
 
@@ -145,6 +150,18 @@ export interface IBattleArmor extends ISquadUnit {
 
   /** Has turret mount */
   readonly hasTurretMount: boolean;
+
+  /** Native turret slot capacity (`<turret>` tag, BLKBattleArmorFile.java:146-156). */
+  readonly turretSize?: number;
+
+  /** Whether the turret is modular/configurable (`BLKBattleArmorFile.java:151-154`). */
+  readonly hasModularTurret?: boolean;
+
+  /** Native exoskeleton flag (`BLKBattleArmorFile.java:69-71`). */
+  readonly isExoskeleton?: boolean;
+
+  /** Native Clan exoskeleton without HarJel flag (`BLKBattleArmorFile.java:73-79`). */
+  readonly clanExoWithoutHarJel?: boolean;
 
   /** Has stealth system */
   readonly hasStealthSystem: boolean;
@@ -289,6 +306,9 @@ export interface IInfantry extends ISquadUnit {
   /** Motion type */
   readonly motionType: SquadMotionType;
 
+  /** Native beast mount spec (`Beast:*`, BLKInfantryFile.java:98-99). */
+  readonly beastMount?: string;
+
   /** Primary weapon type */
   readonly primaryWeapon: string;
 
@@ -366,6 +386,8 @@ export interface IProtoMechMountedEquipment extends IUnitMountedEquipmentIdentit
  * Interface for ProtoMechs
  */
 export interface IProtoMech extends ISquadUnit {
+  readonly originalBuildYear?: number;
+  readonly sourceArmorTech?: number;
   readonly unitType: UnitType.PROTOMECH;
 
   /** Weight per ProtoMech (tons) */

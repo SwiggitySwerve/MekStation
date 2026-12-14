@@ -4,6 +4,7 @@
   "model": "B",
   "unitType": "Conventional Fighter",
   "subType": "ConventionalFighter",
+  "vstol": true,
   "techBase": "INNER_SPHERE",
   "rulesLevel": "INTRODUCTORY",
   "era": "SUCCESSION_WARS",

@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from blk_aerospace_qualifiers import parse_aerospace_armor, parse_aerospace_qualifiers
+from blk_small_craft_armor_weight import resolve_small_craft_paid_armor_tonnage
 from blk_aerospace_tables import (
     AERO_ARMOR_ARCS,
     AERO_LOCATION_MAP,
@@ -262,6 +263,16 @@ def convert_aerospace_blk(blk_path: Path, logger: logging.Logger) -> Optional[Di
         if i < len(armor_values):
             armor_by_arc[arc] = armor_values[i]
 
+    # BLKSmallCraftFile.java:200-204 & BLKFile.java:1371-1373: SmallCraft-only paid armor mass.
+    paid_armor_tonnage = resolve_small_craft_paid_armor_tonnage(
+        tags,
+        sub_type=sub_type,
+        tonnage=tonnage,
+        tech_type_str=tech_type_str,
+        motion_type=motion_type,
+        armor=armor,
+    )
+
     # --- Equipment ---
     loc_map = SC_LOCATION_MAP if is_small_craft else AERO_LOCATION_MAP
     equipment = parse_location_equipment(tags, loc_map)
@@ -332,6 +343,7 @@ def convert_aerospace_blk(blk_path: Path, logger: logging.Logger) -> Optional[Di
         "armor": {
             **armor,
             "byArc": armor_by_arc,
+            **({"paidTonnage": paid_armor_tonnage} if paid_armor_tonnage is not None else {}),
         },
         "equipment": equipment,
     }

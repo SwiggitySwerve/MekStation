@@ -4,8 +4,8 @@
   "model": "Interceptor",
   "unitType": "DropShip",
   "subType": "DropShip",
-  "techBase": "INNER_SPHERE",
-  "rulesLevel": "STANDARD",
+  "techBase": "MIXED",
+  "rulesLevel": "EXPERIMENTAL",
   "era": "CIVIL_WAR",
   "year": 3075,
   "tonnage": 1400,
@@ -221,5 +221,10 @@
     "history": "<p>The Claymore project began in 3047 at the Shipil yards orbiting Skye amid great secrecy. Within two years, production of a prototype was set to begin, but the arrival of the Clans in 3049 prompted the AFFC to redirect resources toward new BattleMech designs, and the Claymore project was suspended. In late 3050, the battle at Radstadt demonstrated the relative vulnerability of Clan aerospace assets, leading the AFFC to reassess its priorities. Prince Hanse Davion instigated a number of projects to bolster Federated Commonwealth aerospace forces and reactivated the Claymore project.</p><p>The prototype took on its trademark swanlike appearance by August of 3053, and the FCS Claymore made its maiden flight by year's end. Six months later, the Sixth Lyran Guards were testing the new vessel on combat raids. The Claymore received AFFC approval the following year and entered full-scale production, with Shipil producing one vessel approximately every nine months. Three of the early production craft were stationed along the edge of the Clan occupation zone, where the design's speed and firepower proved valuable for reconnaissance-in-force missions and raiding operations.</p>",
     "manufacturer": "Refit - Shipil Refit Base",
     "primaryFactory": "Skye"
+  },
+  "sourceTechType": "Mixed (IS Chassis) Experimental",
+  "componentTechBases": {
+    "chassis": "INNER_SPHERE",
+    "armor": "INNER_SPHERE"
   }
 }

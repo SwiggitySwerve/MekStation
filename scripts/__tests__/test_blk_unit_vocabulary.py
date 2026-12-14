@@ -90,19 +90,23 @@ class BlkUnitVocabularyTest(unittest.TestCase):
                 unit = self.vehicle('SupportTank', 'Bar fixture', armor_type=41 + rating,
                                     extra=f'<barrating>\n{rating}\n</barrating>\n')
                 self.assertEqual((unit['armor']['type'], unit['armor']['barRating']), ('BAR', rating))
+                self.assertNotIn('barMaterialRating', unit['armor'])
                 self.assert_schema_valid(unit)
 
     def test_barrating_tag_wins_over_the_armor_code(self):
-        # BLKFile.java:501-513 takes the rating from `barrating` only; the code just marks BAR.
+        # BLKFile.java:501-513 takes protection from barrating and material from armor_type.
         unit = self.vehicle('SupportTank', 'Tag fixture', armor_type=43,
                             extra='<barrating>\n7\n</barrating>\n')
         self.assertEqual((unit['armor']['type'], unit['armor']['barRating']), ('BAR', 7))
+        self.assertEqual(unit['armor']['barMaterialRating'], 2)
+        self.assert_schema_valid(unit)
 
     def test_bar_code_without_barrating_has_no_rating(self):
         # Without the tag MegaMek never calls setBARRating, so a support vehicle's rating stays 0
         # (SupportTank.java:63,80), which is no valid BAR rating: emit BAR with no barRating.
         unit = self.vehicle('SupportTank', 'Untagged fixture', armor_type=47)
         self.assertEqual(unit['armor']['type'], 'BAR')
+        self.assertEqual(unit['armor']['barMaterialRating'], 6)
         self.assertNotIn('barRating', unit['armor'])
         self.assert_schema_valid(unit)
 

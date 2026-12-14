@@ -11,3 +11,18 @@ export enum AerospaceArc {
   AFT = 'Aft',
   FUSELAGE = 'Fuselage',
 }
+
+const AEROSPACE_ARCS: ReadonlySet<string> = new Set(
+  Object.values(AerospaceArc),
+);
+
+export function isAerospaceArc(location: string): location is AerospaceArc {
+  return AEROSPACE_ARCS.has(location);
+}
+
+/** Fuselage is a firing arc. It has no armor pool of its own. */
+export function isAerospaceHitArc(
+  location: string,
+): location is Exclude<AerospaceArc, AerospaceArc.FUSELAGE> {
+  return isAerospaceArc(location) && location !== AerospaceArc.FUSELAGE;
+}

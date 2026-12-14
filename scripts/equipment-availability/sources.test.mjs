@@ -338,7 +338,8 @@ test('leaves ambiguous names unresolved and rejects unsupported source dates', (
 });
 
 // Pinned 48fcb2f64 excerpts with unrelated metadata omitted. MiscType.java:
-// 2068–2070,9404–9408,11895–11899, CLStreakSRM2.java:86–90,
+// 2068–2070,8261–8265,8284–8290,9404–9408,11895–11899,
+// ITechnology.java:54 (DATE_PS), CLStreakSRM2.java:86–90,
 // CLStreakSRM4.java:85–89, CLStreakSRM6.java:84–88 and
 // AmmoType.java:10450–10454,10481–10485,10512–10516.
 test('reproduces the committed introduction dates and separates same-ID ammunition', () => {
@@ -356,6 +357,14 @@ test('reproduces the committed introduction dates and separates same-ID ammuniti
         misc.techAdvancement.setTechBase(TechBase.CLAN)
           .setClanAdvancement(3071, DATE_NONE, 3079, DATE_NONE, DATE_NONE)
           .setClanApproximate(false, false, true, false, false);
+        return misc;
+      }
+      public static MiscType createBoobyTrap() {
+        misc.name = "Booby Trap";
+        misc.setInternalName("ISBoobyTrap");
+        misc.techAdvancement.setTechBase(TechBase.IS)
+          .setISAdvancement(DATE_PS, 3080, DATE_NONE, DATE_NONE, DATE_NONE)
+          .setISApproximate(false, true, false, false, false);
         return misc;
       }
       public static MiscType createProtoMagneticClamp() {
@@ -436,6 +445,7 @@ test('reproduces the committed introduction dates and separates same-ID ammuniti
   const ammo = 'ammunition/srm.json';
   const cases = [
     [misc, 'extended-jump-jet-system', 'createExtendedJumpJet', 3071],
+    [misc, 'boobytrap', 'createBoobyTrap', 1950],
     [misc, 'protomagneticclamp', 'createProtoMagneticClamp', 3070],
     [misc, 'umu-ba', 'createBAUMU', 2835],
     ...[2, 4, 6].flatMap((rack) => [

@@ -38,8 +38,7 @@ from blk_common import (
     extract_tags,
     generate_id_from_name,
     get_string,
-    map_rules_level,
-    map_tech_base,
+    map_blk_tech_type,
     map_year_to_era,
     maximum_thrust,
     parse_armor_array,
@@ -53,7 +52,13 @@ from blk_conversion_runner import (
     run_blk_conversion,
     run_manifest_range_parity,
 )
-from blk_unit_fields import parse_fluff, parse_location_equipment, parse_mul_id, parse_quirk_fields
+from blk_unit_fields import (
+    blk_component_tech_base_fields,
+    parse_fluff,
+    parse_location_equipment,
+    parse_mul_id,
+    parse_quirk_fields,
+)
 
 # Tags BLKDropshipFile.java throws on when absent (:71-74, :100-103, :105-108, :131-135, :141-143, :146-148, :152-154, :159-162).
 # A silent 0 would be a lie for these, so a missing one rejects the source like Java does.
@@ -77,12 +82,58 @@ def required_count(tags: Dict[str, Any], tag: str, blk_path: Path) -> int:
     return int(value)
 
 
-def map_capital_armor(blk_path: Path, tags: Dict[str, Any]) -> str:
+def resolve_capital_armor_code(blk_path: Path, tags: Dict[str, Any]) -> int:
+    """Resolve and validate the effective EquipmentType.T_ARMOR_* code for a capital BLK."""
     code = get_string(tags, "armor_type")
     code_value = parse_number(code) if code is not None else 41  # BLKDropshipFile.java:166 default
     if code_value is None or code_value not in CAPITAL_ARMOR_CODE_MAP:
         raise ValueError(f"{blk_path.name}: unsupported capital armor_type {code!r}")
-    return CAPITAL_ARMOR_CODE_MAP[code_value]
+    resolved = int(code_value)
+    return 41 if resolved == 0 else resolved
+
+
+def map_capital_armor(blk_path: Path, tags: Dict[str, Any]) -> str:
+    return CAPITAL_ARMOR_CODE_MAP[resolve_capital_armor_code(blk_path, tags)]
+
+
+def _capital_armor_side_tags(tags: Dict[str, Any], armor_code: int) -> Dict[str, Any]:
+    """Expose capital loaders' absent/0 -> 41 rewrite to the shared armor-side owner.
+
+    BLKDropshipFile.java:166-172, BLKJumpshipFile.java:202-208, BLKWarshipFile.java:218-224,
+    BLKSpaceStationFile.java:197-203 normalize omitted or T_ARMOR_STANDARD (0) to
+    T_ARMOR_AEROSPACE (41) before setArmorTechLevelFromDataFile (BLKFile.java:1950-1959).
+    """
+    if armor_code != 41:
+        return tags
+    armor_key = next((key for key in tags if key.casefold() == "armor_type"), None)
+    if armor_key is not None and parse_number(tags[armor_key]) == 41:
+        return tags
+    normalized = dict(tags)
+    normalized[armor_key or "armor_type"] = "41"
+    return normalized
+
+
+def resolve_capital_tech_fields(
+    tech_type_str: str,
+    year: int,
+    tags: Dict[str, Any],
+    armor_code: int,
+) -> Tuple[str, str, Dict[str, Any]]:
+    """Decode BLK tech base, rules level, and trailing Mixed/armor-side source facts.
+
+    Reuses blk_common.map_blk_tech_type (BLKFile.java:669-735) and
+    blk_unit_fields.blk_component_tech_base_fields (BLKFile.java:1950-1959,
+    TechConstants.java:394-399, ArmorType.java:70-102) at pinned MegaMek 48fcb2f64.
+    Emits sourceTechType only on Mixed headers so non-Mixed outputs stay untouched.
+    """
+    tech_base, rules_level = map_blk_tech_type(tech_type_str, year)
+    trailing: Dict[str, Any] = {}
+    if tech_base == "MIXED":
+        trailing["sourceTechType"] = tech_type_str
+    trailing.update(
+        blk_component_tech_base_fields(tech_type_str, _capital_armor_side_tags(tags, armor_code))
+    )
+    return tech_base, rules_level, trailing
 
 
 def convert_capital_blk(blk_path: Path, logger: logging.Logger) -> Any:
@@ -156,14 +207,19 @@ def convert_capital_blk(blk_path: Path, logger: logging.Logger) -> Any:
     if design_code not in DESIGN_TYPE_MAP:
         raise ValueError(f"{blk_path.name}: unsupported designtype {design_code}")
 
+    armor_code = resolve_capital_armor_code(blk_path, tags)
+    tech_base, rules_level, trailing_tech_fields = resolve_capital_tech_fields(
+        tech_type_str, year, tags, armor_code
+    )
+
     output: Dict[str, Any] = {
         "id": generate_id_from_name(name, model),
         "chassis": name,
         "model": model,
         "unitType": unit_type,
         "subType": unit_type,
-        "techBase": map_tech_base(tech_type_str),
-        "rulesLevel": map_rules_level(tech_type_str),
+        "techBase": tech_base,
+        "rulesLevel": rules_level,
         "era": map_year_to_era(year),
         "year": year,
         "tonnage": tonnage,
@@ -176,7 +232,7 @@ def convert_capital_blk(blk_path: Path, logger: logging.Logger) -> Any:
         "engine": {"type": "ICE"},
         "heatSinks": {"type": "DOUBLE" if counts["sink_type"] == 1 else "SINGLE", "count": counts["heatsinks"]},
         "armor": {
-            "type": map_capital_armor(blk_path, tags),
+            "type": CAPITAL_ARMOR_CODE_MAP[armor_code],
             "byArc": dict(zip(armor_arcs, armor_values)),
         },
         "equipment": parse_location_equipment(tags, location_map),
@@ -208,6 +264,7 @@ def convert_capital_blk(blk_path: Path, logger: logging.Logger) -> Any:
     fluff = parse_fluff(tags)
     if fluff:
         output["fluff"] = fluff
+    output.update(trailing_tech_fields)
     return output
 
 

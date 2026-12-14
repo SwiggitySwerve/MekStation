@@ -3,6 +3,7 @@
   "chassis": "Mobile Long Tom Artillery",
   "model": "LT-MOB-25 (Support Carriage)",
   "unitType": "Vehicle",
+  "hasNoControlSystems": true,
   "techBase": "INNER_SPHERE",
   "rulesLevel": "ADVANCED",
   "era": "STAR_LEAGUE",

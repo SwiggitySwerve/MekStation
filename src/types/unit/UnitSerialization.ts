@@ -51,6 +51,8 @@ export interface ISerializedUnit {
   readonly rulesLevel: string;
   readonly era: string;
   readonly year: number;
+  /** Original construction year retained through redesigns (MTF original era). */
+  readonly originalBuildYear?: number;
   readonly tonnage: number;
   readonly mulId?: number | string;
   /** Originating definition retained across draft and library round trips. */
@@ -68,6 +70,12 @@ export interface ISerializedUnit {
 
   // Heat sinks
   readonly heatSinks: ISerializedHeatSinks;
+  /**
+   * BattleMech RISC Heat Sink Override Kit installed (MegaMek 48fcb2f64
+   * MtfFile.java:152,277-282,313,1645-1648; Mek.java:233,5326-5330,6619-6625).
+   * Present only when true; absence means no kit and is never defaulted to false.
+   */
+  readonly riscHeatSinkOverrideKit?: boolean;
 
   // Movement
   readonly movement: ISerializedMovement;
@@ -129,6 +137,13 @@ export interface ISerializedStructure {
 export interface ISerializedArmor {
   readonly type: string;
   readonly allocation: Record<string, number | { front: number; rear: number }>;
+  /**
+   * Optional editor paid armor tonnage (finite nonnegative tons, no default)
+   * for portable uniform BattleMech saves (MegaMek 48fcb2f64
+   * TestEntity.java:584-586,1020; Entity.java:17131-17137). Distinct from
+   * allocated points; absent when omitted and never valid on PATCHWORK armor.
+   */
+  readonly paidTonnage?: number;
   /** Patchwork mech only: each location's native armor type code. */
   readonly typeByLocation?: Readonly<Record<string, number>>;
   /**

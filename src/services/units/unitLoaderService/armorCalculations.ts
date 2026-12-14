@@ -34,6 +34,7 @@ import {
   getCriticalSlotsForLocation,
   isExactCriticalSlotMarker,
 } from './criticalSlotGrid';
+import { resolveExplicitUniformPaidArmorTonnage } from './paidArmorTonnage';
 
 // MtfFile.java:483-525 (48fcb2f64) reads each location's own armor tech.
 // Older conversions keep only the integer code. Use a matching material
@@ -94,15 +95,18 @@ function patchworkTonnage(
   return ceilToHalfTon(tons);
 }
 
+export type ArmorCalculationSource = NonNullable<IRawSerializedUnit['armor']>;
+
 /**
- * Calculate armor tonnage from active configuration locations. Omitted
- * configuration retains the legacy biped field set and half-ton rounding.
+ * Calculate armor tonnage strictly from allocated armor points on active
+ * configuration locations, ignoring any explicit paid tonnage override.
+ * Omitted configuration retains the legacy biped field set and half-ton rounding.
  */
-export function calculateArmorTonnage(
+export function calculateAllocatedArmorTonnage(
   allocation: IArmorAllocation,
   armorType: ArmorTypeEnum,
   configuration?: MechConfiguration,
-  source?: IRawSerializedUnit['armor'],
+  source?: ArmorCalculationSource,
   grid?: IRawSerializedUnit['criticalSlots'],
 ): number {
   if (source?.type === 'PATCHWORK') {
@@ -113,5 +117,34 @@ export function calculateArmorTonnage(
   return calculateArmorWeight(
     getTotalAllocatedArmor(allocation, configuration),
     getUniformArmorMassType(armorType, source?.type),
+  );
+}
+
+/**
+ * Resolve effective BattleMech armor tonnage: explicit uniform `paidTonnage`
+ * when present (`TestEntity.java:584-586,1017-1021`), otherwise allocated
+ * armor weight from active configuration locations. Patchwork always uses
+ * allocated per-location mass.
+ */
+export function calculateArmorTonnage(
+  allocation: IArmorAllocation,
+  armorType: ArmorTypeEnum,
+  configuration?: MechConfiguration,
+  source?: ArmorCalculationSource,
+  grid?: IRawSerializedUnit['criticalSlots'],
+): number {
+  const explicitPaid = resolveExplicitUniformPaidArmorTonnage(
+    armorType,
+    source,
+  );
+  if (explicitPaid !== undefined) {
+    return explicitPaid;
+  }
+  return calculateAllocatedArmorTonnage(
+    allocation,
+    armorType,
+    configuration,
+    source,
+    grid,
   );
 }

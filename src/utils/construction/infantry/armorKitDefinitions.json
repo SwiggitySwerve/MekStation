@@ -1,0 +1,303 @@
+[
+  {
+    "name": "Ablative, Standard",
+    "aliases": ["ISAblativeStandard"],
+    "flags": ["encumberingarmor"]
+  },
+  {
+    "name": "Ablative, Concealed",
+    "aliases": ["ISAblativeConcealed"],
+    "flags": []
+  },
+  {
+    "name": "Ablative/Flak, Standard",
+    "aliases": ["ISAblativeFlakStandard", "CLAblativeFlakStandard"],
+    "flags": []
+  },
+  {
+    "name": "Ablative/Flak, Concealed",
+    "aliases": ["ISAblativeFlakConcealed", "CLAblativeFlakConcealed"],
+    "flags": []
+  },
+  {
+    "name": "Ballistic Plate, Standard",
+    "aliases": ["ISBallisticPlateStandard", "CLBallisticPlateStandard"],
+    "flags": ["encumberingarmor"]
+  },
+  {
+    "name": "Ballistic Plate, Concealed",
+    "aliases": ["BallisticPlateConcealed"],
+    "flags": []
+  },
+  {
+    "name": "Clothing, Fatigues/Civilian/Non-Armored",
+    "aliases": ["Fatigues"],
+    "flags": []
+  },
+  {
+    "name": "Clothing, Leather/Synthetic Hide",
+    "aliases": ["ClothingLeather"],
+    "flags": []
+  },
+  {
+    "name": "Clothing, Light (e.g. Summer Wear/None)",
+    "aliases": ["ClothingLightNone"],
+    "flags": []
+  },
+  {
+    "name": "Engineering Suit",
+    "aliases": ["ISEngineeringSuit", "CLEngineeringSuit"],
+    "flags": ["encumberingarmor", "spacesuit"]
+  },
+  {
+    "name": "Environment Suit, Light",
+    "aliases": ["ISEnvironmentSuitLight", "CLEnvironmentSuitLight"],
+    "flags": ["encumberingarmor", "spacesuit"]
+  },
+  {
+    "name": "Environment Suit, Hostile",
+    "aliases": ["ISEnvironmentSuitHostile", "CLEnvironmentSuitHostile"],
+    "flags": ["encumberingarmor", "spacesuit"]
+  },
+  {
+    "name": "Environment Suit, Marine",
+    "aliases": ["ISEnvironmentSuitMarine", "CLEnvironmentSuitMarine"],
+    "flags": ["spacesuit"]
+  },
+  {
+    "name": "Flak, Standard",
+    "aliases": ["ISFlakStandard"],
+    "flags": []
+  },
+  {
+    "name": "Flak, Concealed",
+    "aliases": ["ISFlakConcealed"],
+    "flags": []
+  },
+  {
+    "name": "Heat Suit",
+    "aliases": ["HeatSuit"],
+    "flags": []
+  },
+  {
+    "name": "MechWarrior Combat Suit",
+    "aliases": ["ISMechWarriorCombatSuit"],
+    "flags": []
+  },
+  {
+    "name": "MekWarrior Kit (Basic)",
+    "aliases": ["MekWarriorKitBasic"],
+    "flags": ["encumberingarmor"]
+  },
+  {
+    "name": "MekWarrior Kit (Advanced)",
+    "aliases": ["MekWarriorKitAdvanced"],
+    "flags": ["encumberingarmor"]
+  },
+  {
+    "name": "MekWarrior Kit (Clan)",
+    "aliases": ["MekWarriorKitClan"],
+    "flags": []
+  },
+  {
+    "name": "Aerospace Fighter Pilot Kit",
+    "aliases": ["AerospacePilotKit"],
+    "flags": ["spacesuit"]
+  },
+  {
+    "name": "Tanker's Smock",
+    "aliases": ["TankersSmock"],
+    "flags": []
+  },
+  {
+    "name": "MechWarrior Cooling Suit",
+    "aliases": ["ISMechWarriorCoolingSuit"],
+    "flags": []
+  },
+  {
+    "name": "MechWarrior Cooling Vest (Only)",
+    "aliases": ["MechWarriorCoolingVest"],
+    "flags": []
+  },
+  {
+    "name": "Myomer, Suit",
+    "aliases": ["MyomerSuit"],
+    "flags": ["encumberingarmor"]
+  },
+  {
+    "name": "Myomer, Vest",
+    "aliases": ["MyomerVest"],
+    "flags": []
+  },
+  {
+    "name": "Neo-Chainmail",
+    "aliases": ["NeoChainmail"],
+    "flags": []
+  },
+  {
+    "name": "Parka",
+    "aliases": [],
+    "flags": []
+  },
+  {
+    "name": "Snowsuit",
+    "aliases": ["SnowSuit"],
+    "flags": ["encumberingarmor"]
+  },
+  {
+    "name": "Spacesuit",
+    "aliases": [],
+    "flags": ["encumberingarmor", "spacesuit"]
+  },
+  {
+    "name": "Spacesuit, Combat",
+    "aliases": ["SpacesuitCombat"],
+    "flags": ["encumberingarmor", "spacesuit"]
+  },
+  {
+    "name": "Capellan Confederation Armor Kit (3050)",
+    "aliases": ["LiaoKit"],
+    "flags": []
+  },
+  {
+    "name": "Clan Armor Kit (All)",
+    "aliases": ["ClanKit"],
+    "flags": []
+  },
+  {
+    "name": "ComStar Infantry Kit",
+    "aliases": ["CSInfKit", "ComstarKit"],
+    "flags": []
+  },
+  {
+    "name": "Draconis Combine Infantry Kit",
+    "aliases": ["KuritaKit"],
+    "flags": []
+  },
+  {
+    "name": "Federated Suns Infantry Kit",
+    "aliases": ["DavionKit"],
+    "flags": []
+  },
+  {
+    "name": "Fed Suns/Fed Commonwealth Infantry Kit (3030-3066)",
+    "aliases": [
+      "Fed Suns/Fed Commonweath Infantry Kit (3030-3066)",
+      "DavionKit3030",
+      "EarlyFedComKit"
+    ],
+    "flags": []
+  },
+  {
+    "name": "Fed Suns Infantry Kit (3067+)",
+    "aliases": ["DavionKit3067", "LateDavionKit"],
+    "flags": ["encumberingarmor"]
+  },
+  {
+    "name": "Free Rasalhague Republic Infantry Kit",
+    "aliases": ["FRRKit"],
+    "flags": []
+  },
+  {
+    "name": "Free Worlds League Infantry Kit",
+    "aliases": ["MarikKit"],
+    "flags": []
+  },
+  {
+    "name": "Free Worlds League Infantry Kit (3035+)",
+    "aliases": ["MarikKit3035", "LateMarikKit"],
+    "flags": ["encumberingarmor"]
+  },
+  {
+    "name": "Lyran Commonwealth Infantry Kit",
+    "aliases": ["SteinerKit"],
+    "flags": []
+  },
+  {
+    "name": "Lyran Alliance/Lyran Commonwealth (3060+) Infantry Kit",
+    "aliases": ["SteinerKit3060"],
+    "flags": []
+  },
+  {
+    "name": "Magistracy of Canopus Infantry Kit",
+    "aliases": ["CanopianKit"],
+    "flags": []
+  },
+  {
+    "name": "Marian Hegemony Infantry Kit",
+    "aliases": ["MarianKit"],
+    "flags": []
+  },
+  {
+    "name": "SLDF Infantry Kit",
+    "aliases": ["SLDFKit"],
+    "flags": []
+  },
+  {
+    "name": "Taurian Concordat/Calderon Infantry Kit",
+    "aliases": ["TaurianKit"],
+    "flags": []
+  },
+  {
+    "name": "Word of Blake Infantry Kit",
+    "aliases": ["WoBKit"],
+    "flags": []
+  },
+  {
+    "name": "Generic Infantry Kit",
+    "aliases": ["GenericKit"],
+    "flags": []
+  },
+  {
+    "name": "Vintage Bulletproof Vest",
+    "aliases": ["BulletproofVest"],
+    "flags": [],
+    "legacyDivisor": 1
+  },
+  {
+    "name": "Vintage Bomb Suit",
+    "aliases": ["BombSuit"],
+    "flags": ["encumberingarmor"],
+    "legacyDivisor": 1
+  },
+  {
+    "name": "DEST Infiltration Suit",
+    "aliases": ["DESTSuit"],
+    "flags": ["dest"]
+  },
+  {
+    "name": "Sneak Suit (Camo)",
+    "aliases": ["ISSneakSuitCamo"],
+    "flags": ["sneakcamo"]
+  },
+  {
+    "name": "Sneak Suit (IR)",
+    "aliases": ["ISSneakSuitIR"],
+    "flags": ["sneakir"]
+  },
+  {
+    "name": "Sneak Suit (ECM)",
+    "aliases": ["ISSneakSuitECM"],
+    "flags": ["sneakecm"]
+  },
+  {
+    "name": "Sneak Suit (Camo/IR)",
+    "aliases": ["ISSneakSuitCamoIR"],
+    "flags": ["sneakcamo", "sneakir"]
+  },
+  {
+    "name": "Sneak Suit (Camo/ECM)",
+    "aliases": ["ISSneakSuitCamoECM"],
+    "flags": ["sneakcamo", "sneakecm"]
+  },
+  {
+    "name": "Sneak Suit (IR/ECM)",
+    "aliases": ["ISSneakSuitIRECM"],
+    "flags": ["sneakir", "sneakecm"]
+  },
+  {
+    "name": "Sneak Suit (Camo/IR/ECM)",
+    "aliases": ["ISSneakSuitCamoIRECM"],
+    "flags": ["sneakcamo", "sneakir", "sneakecm"]
+  }
+]

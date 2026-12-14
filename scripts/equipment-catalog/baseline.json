@@ -32905,7 +32905,7 @@
     "file": "miscellaneous/other.json",
     "index": 176,
     "id": "boobytrap",
-    "sha256": "d04ee92e46d05ab46a8b576cdff6e71abddc48d837a2a476c1a3631811984f80",
+    "sha256": "1599fa7d8b5dd7750ee0d0df71e43bfd50871f1bb11f6a3d181c47b78b44ade5",
     "item": {
       "id": "boobytrap",
       "name": "Booby Trap",
@@ -32920,7 +32920,7 @@
       },
       "costCBills": 100000,
       "battleValue": 0,
-      "introductionYear": 3080,
+      "introductionYear": 1950,
       "special": ["Variable weight"]
     }
   },

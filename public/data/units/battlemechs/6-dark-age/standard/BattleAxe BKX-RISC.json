@@ -190,5 +190,6 @@
   "componentTechBases": {
     "chassis": "INNER_SPHERE",
     "engine": "INNER_SPHERE"
-  }
+  },
+  "riscHeatSinkOverrideKit": true
 }

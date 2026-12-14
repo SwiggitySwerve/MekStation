@@ -38,26 +38,32 @@ export enum ProtoChassis {
 }
 
 /**
- * ProtoMech weight class derived from tonnage.
+ * ProtoMech weight class derived from individual unit tonnage.
  *
- * - Light: 2–4 tons (MP cap walk 8, jump 8)
- * - Medium: 5–7 tons (MP cap walk 6, jump 6)
- * - Heavy: 8–9 tons (MP cap walk 4, jump 4)
- * - Ultraheavy: 10–15 tons (MP cap walk 3, jump 0)
+ * Mirrors pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`
+ * `EntityWeightClass.java:49-54,106,178-184,397-402`
+ * (`protoWeightLimits = { 0, 3, 5, 7, 9, 10 }`):
+ * - Light: 2–3 tons
+ * - Medium: 4–5 tons
+ * - Heavy: 6–7 tons
+ * - Assault: 8–9 tons
+ * - Ultraheavy: 10–15 tons (`EntityWeightClass.WEIGHT_SUPER_HEAVY`)
  */
 export enum ProtoWeightClass {
   LIGHT = 'Light',
   MEDIUM = 'Medium',
   HEAVY = 'Heavy',
+  ASSAULT = 'Assault',
   ULTRAHEAVY = 'Ultraheavy',
 }
 
 /**
  * ProtoMech armor / structure locations.
  *
- * HEAD, TORSO, LEFT_ARM, RIGHT_ARM, LEGS are always present.
- * MAIN_GUN is only present when the unit has a main gun mount.
- * Quad chassis substitutes FRONT_LEGS / REAR_LEGS for arms + legs.
+ * Combat uses Head, Torso and one Legs location on every chassis, arms
+ * on non-quads and Main Gun when fitted (MegaMek 48fcb2f64,
+ * ProtoMek.java:685-735). The split leg keys belong to the older editor
+ * shape and cannot be passed to the combat damage resolver.
  */
 export enum ProtoLocation {
   HEAD = 'Head',
@@ -67,9 +73,9 @@ export enum ProtoLocation {
   LEGS = 'Legs',
   /** Present only when hasMainGun === true */
   MAIN_GUN = 'Main Gun',
-  /** Quad chassis front legs (replaces Left Arm + Right Arm) */
+  /** Legacy quad construction field. */
   FRONT_LEGS = 'Front Legs',
-  /** Quad chassis rear legs (replaces Legs) */
+  /** Legacy quad construction field. */
   REAR_LEGS = 'Rear Legs',
 }
 
@@ -91,8 +97,7 @@ export interface IProtoArmorByLocation {
 }
 
 /**
- * Armor allocation for a Quad ProtoMech.
- * Front Legs replace arms; Rear Legs replace legs.
+ * Legacy quad construction allocation. Combat requires a single Legs value.
  */
 export interface IProtoQuadArmorByLocation {
   [ProtoLocation.HEAD]: number;

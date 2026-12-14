@@ -183,6 +183,18 @@ export interface AerospaceState
   isFixedWingSupport?: boolean;
   structuralTechRating?: number;
   engineTechRating?: number;
+  /** FixedWingSupport armor tech rating index A=0..F=5 (BLKFixedWingSupportFile.java:139-142). */
+  armorTechRating?: number;
+  /** Omni FixedWingSupport base-chassis fire-control tonnage (BLKFixedWingSupportFile.java:170-172). */
+  baseChassisFireConWeight?: number;
+  /** OmniFighter pod-mounted heat sinks (BLKAeroSpaceFighterFile.java:96-98). */
+  omniPodHeatSinks?: number;
+  /** ConventionalFighter VSTOL airframe flag (BLKConvFighterFile.java:165-167; TestAero.java:473-480). */
+  vstol?: boolean;
+  /** Primitive craft original build year (Entity.java:17917-17922). */
+  originalBuildYear?: number;
+  /** SmallCraft civilian (0) vs military (1) design type (Aero.java:437-439). */
+  designType?: 0 | 1;
 
   /** Motion type (Aerodyne for fighters; small craft may be Spheroid) */
   motionType: AerospaceMotionType;
@@ -260,10 +272,23 @@ export interface AerospaceState
   armorType: ArmorTypeEnum;
   /** Native SmallCraft armor identity; absent legacy drafts retain their explicit type. */
   smallCraftArmorType?: string;
+  /** Explicit equipment side for native Standard Aerospace armor (code 41). */
+  smallCraftArmorTechBase?: TechBase;
   /** Native patchwork type codes by contract arc; points stay in armorAllocation. */
   armorTypeByArc?: Readonly<Record<string, number>>;
-  /** Source support-aircraft Barrier Armor Rating, retained for shared BV. */
+  /**
+   * FixedWingSupport uniform BAR material flag (distinguishes installed BAR
+   * armor from non-BAR Standard armor that may also carry a protection rating).
+   * Omitted on non-FWS and legacy states.
+   */
+  usesBarArmor?: boolean;
+  /** Source support-aircraft Barrier Armor Rating (protection), independent of material. */
   barRating?: number;
+  /**
+   * Installed FixedWingSupport BAR material rating (2..10) when it differs from
+   * `barRating` or when `barRating` is absent (BLKFile.java:484-532).
+   */
+  barMaterialRating?: number;
 
   /** Total armor tonnage allocated */
   armorTonnage: number;
@@ -295,6 +320,15 @@ export interface AerospaceState
 
   /** Transport bays (BLK transporters other than quarters) */
   bays?: readonly ITransportBay[];
+
+  /** Raw BLK transporter declarations retaining quarters classes, bay subtypes, and :omni markers (BLKFile.java:1547-1580). */
+  transporters?: readonly string[];
+
+  /** SmallCraft lifeboats (7t each; TestSmallCraft.java:430). */
+  lifeBoats?: number;
+
+  /** SmallCraft escape pods (7t each; TestSmallCraft.java:430). */
+  escapePods?: number;
 
   // =========================================================================
   // Equipment

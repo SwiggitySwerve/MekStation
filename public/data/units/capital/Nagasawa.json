@@ -4,8 +4,8 @@
   "model": "",
   "unitType": "DropShip",
   "subType": "DropShip",
-  "techBase": "INNER_SPHERE",
-  "rulesLevel": "STANDARD",
+  "techBase": "MIXED",
+  "rulesLevel": "EXPERIMENTAL",
   "era": "DARK_AGE",
   "year": 3115,
   "tonnage": 3000,
@@ -371,5 +371,10 @@
     "AFT:9:AMS Bay": [
       "mod_weapons"
     ]
+  },
+  "sourceTechType": "Mixed (Clan Chassis) Experimental",
+  "componentTechBases": {
+    "chassis": "CLAN",
+    "armor": "CLAN"
   }
 }

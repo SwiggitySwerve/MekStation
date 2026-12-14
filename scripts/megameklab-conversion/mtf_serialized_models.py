@@ -118,3 +118,4 @@ class SerializedUnit:
     isOmni: Optional[bool] = None
     baseChassisHeatSinks: Optional[int] = None
     clanName: Optional[str] = None
+    riscHeatSinkOverrideKit: Optional[bool] = None

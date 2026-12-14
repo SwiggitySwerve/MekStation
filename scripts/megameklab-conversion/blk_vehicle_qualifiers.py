@@ -7,6 +7,16 @@ from typing import Any, Dict
 from blk_unit_fields import parse_qualifier_number, parse_source_qualifiers
 
 
+_NO_CONTROL_SYSTEMS_IGNORED_UNIT_TYPES = frozenset({'VTOL', 'SupportTank'})
+
+
+def _has_no_control_systems_tag(tags: Dict[str, Any]) -> bool:
+    """BLKTankFile:268-270, BLKLargeSupportTankFile:188-190, BLKSupportVTOLFile:189-191."""
+    if str(tags.get('UnitType', '')).strip() in _NO_CONTROL_SYSTEMS_IGNORED_UNIT_TYPES:
+        return False
+    return any(key.lower() == 'hasnocontrolsystems' for key in tags)
+
+
 def parse_vehicle_qualifiers(tags: Dict[str, Any]) -> Dict[str, Any]:
     """Preserve explicit qualifiers without deriving construction defaults."""
     shared = parse_source_qualifiers(tags)
@@ -16,6 +26,8 @@ def parse_vehicle_qualifiers(tags: Dict[str, Any]) -> Dict[str, Any]:
         result['isOmni'] = shared['isOmni']
     if 'trailer' in tags:
         result['isTrailer'] = True  # Upstream uses exists(), not the tag's value.
+    if _has_no_control_systems_tag(tags):
+        result['hasNoControlSystems'] = True  # Upstream uses exists(), not the tag's value.
     if 'clanEngine' in shared:
         result['clanEngine'] = shared['clanEngine']
 
