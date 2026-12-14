@@ -1,0 +1,532 @@
+/**
+ * The deployment panel proposes, reviews and hands over solo operations; the
+ * server owns every decision, so these tests check only what is shown and
+ * what the panel asks the caller to send.
+ * @spec openspec/specs/campaign-combat-loop/spec.md
+ */
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import '@testing-library/jest-dom';
+import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
+import type { SoloLaunch } from '@/types/campaign/SoloEncounter';
+import type {
+  ISoloOffer,
+  ISoloOperationDesk,
+  ISoloRosterUnit,
+  SoloOperationStatus,
+} from '@/types/campaign/SoloOperations';
+
+import { TerrainPreset } from '@/types/encounter';
+import { reviewHouseRules } from '@/utils/gameplay/houseRules';
+
+import { SoloDeploymentPanel } from '../SoloDeploymentPanel';
+
+function rosterUnit(
+  unitId: string,
+  unitName: string,
+  pilotId: string | undefined,
+  status: ISoloRosterUnit['status'],
+  reasons: ISoloRosterUnit['reasons'] = [],
+): ISoloRosterUnit {
+  const readiness = status === 'blocked' ? 'Destroyed' : 'Ready';
+  return {
+    unit: { unitId, unitName, chassisVariant: unitName, pilotId, readiness },
+    readiness,
+    status,
+    reasons,
+    repairTicketCount: 0,
+    blockingRepairTicketCount: 0,
+  };
+}
+
+const pilot = (pilotId: string, pilotName: string) =>
+  ({ pilotId, pilotName, status: 'active' }) as SerializedCampaignRosterEntry;
+
+const offers: ISoloOffer[] = [
+  {
+    id: 'offer-raid',
+    name: 'Border Raid',
+    employer: 'Federated Suns',
+    target: 'Capellan Confederation',
+    system: 'Kathil',
+    victory: 1200000,
+    draw: 400000,
+    defeat: 150000,
+    salvagePercent: 40,
+  },
+  {
+    id: 'offer-garrison',
+    name: 'Garrison Duty',
+    employer: 'Lyran Commonwealth',
+    target: 'Draconis Combine',
+    system: 'Hesperus II',
+    victory: 800000,
+    draw: 500000,
+    defeat: 300000,
+    salvagePercent: 10,
+  },
+];
+
+const units = [
+  rosterUnit('unit-wreck', 'Atlas AS7-D', 'pilot-ada', 'blocked', [
+    {
+      code: 'destroyed',
+      message: 'Unit was destroyed',
+      severity: 'blocker',
+    },
+  ]),
+  rosterUnit('unit-hunch', 'Hunchback HBK-4G', 'pilot-bo', 'eligible'),
+  rosterUnit('unit-locust', 'Locust LCT-1V', undefined, 'risky', [
+    { code: 'no-pilot', message: 'No pilot assigned', severity: 'warning' },
+  ]),
+  rosterUnit('unit-shadow', 'Shadow Hawk SHD-2H', 'pilot-cy', 'eligible'),
+];
+
+const rules = reviewHouseRules({
+  baseId: 'mekstation',
+  baseVersion: 1,
+  revision: 4,
+  overrides: { rangedPenaltyPerWound: 0 },
+});
+
+const request: SoloLaunch = {
+  campaignId: 'campaign-1',
+  selection: {
+    missionId: 'mission-7',
+    scenarioId: 'scenario-7',
+    encounterId: 'encounter-7',
+    forceId: 'force-alpha',
+    rosterUnitIds: ['unit-hunch'],
+  },
+  launchId: 'launch-7',
+  expected: { kind: 'snapshot', version: 9 },
+  rulesDigest: 'a'.repeat(64),
+  rosterDigest: 'b'.repeat(64),
+  scenarioDigest: 'c'.repeat(64),
+};
+
+function desk(
+  operation: SoloOperationStatus | null = null,
+  over: Partial<ISoloOperationDesk> = {},
+): ISoloOperationDesk {
+  return {
+    campaignId: 'campaign-1',
+    name: 'Grey Death Remnant',
+    currentDate: '3025-06-01',
+    balance: 5000000,
+    head: { kind: 'snapshot', version: 9 },
+    rules,
+    offers,
+    operation,
+    units,
+    pilots: [
+      pilot('pilot-ada', 'Ada Kell'),
+      pilot('pilot-bo', 'Bo Reyes'),
+      pilot('pilot-cy', 'Cy Tan'),
+    ],
+    forces: [
+      {
+        id: 'force-alpha',
+        name: 'Alpha Lance',
+        unitIds: ['unit-wreck', 'unit-hunch', 'unit-locust'],
+      },
+      { id: 'force-bravo', name: 'Bravo Lance', unitIds: ['unit-shadow'] },
+    ],
+    missions: [],
+    repairs: [],
+    transactions: [],
+    salvage: {},
+    receipts: [],
+    ...over,
+  };
+}
+
+function renderPanel(deskValue: ISoloOperationDesk, busy = false) {
+  const handlers = {
+    onPrepare: jest.fn(),
+    onLaunch: jest.fn(),
+    onCancel: jest.fn(),
+    onOpen: jest.fn(),
+  };
+  render(<SoloDeploymentPanel desk={deskValue} busy={busy} {...handlers} />);
+  return handlers;
+}
+
+describe('SoloDeploymentPanel — preparing an operation', () => {
+  it('starts on the first contract and a one-unit short battle against a matched opponent', async () => {
+    const user = userEvent.setup();
+    const { onPrepare } = renderPanel(desk());
+    const form = screen.getByRole('form', { name: 'Prepare deployment' });
+
+    expect(
+      within(form).getByRole('radio', { name: /Border Raid/ }),
+    ).toBeChecked();
+    const terms = within(form).getByRole('region', { name: 'Offered terms' });
+    expect(terms).toHaveTextContent('1,200,000 C-Bills');
+    expect(terms).toHaveTextContent('400,000 C-Bills');
+    expect(terms).toHaveTextContent('150,000 C-Bills');
+    expect(terms).toHaveTextContent('40%');
+
+    expect(within(form).getByRole('combobox', { name: 'Force' })).toHaveValue(
+      'force-alpha',
+    );
+    expect(within(form).getByRole('combobox', { name: 'Terrain' })).toHaveValue(
+      TerrainPreset.Clear,
+    );
+    expect(
+      within(form).getByRole('spinbutton', { name: 'Map radius (hexes)' }),
+    ).toHaveValue(5);
+    expect(
+      within(form).getByRole('spinbutton', { name: 'Turn limit' }),
+    ).toHaveValue(10);
+    expect(
+      within(form).getByRole('combobox', { name: 'Opponent' }),
+    ).toHaveValue('');
+
+    await user.click(
+      within(form).getByRole('button', { name: 'Review deployment' }),
+    );
+    expect(onPrepare).toHaveBeenCalledTimes(1);
+    expect(onPrepare).toHaveBeenCalledWith({
+      offerId: 'offer-raid',
+      forceId: 'force-alpha',
+      rosterUnitIds: ['unit-hunch'],
+      terrain: TerrainPreset.Clear,
+      radius: 5,
+      turnLimit: 10,
+    });
+  });
+
+  it('lists the force roster with pilots and readiness, and blocked units cannot be chosen', () => {
+    renderPanel(desk());
+    const roster = screen.getByRole('group', { name: 'Units to deploy' });
+    const wreck = within(roster).getByRole('checkbox', { name: /Atlas AS7-D/ });
+    expect(wreck).toBeDisabled();
+    expect(wreck).not.toBeChecked();
+    expect(roster).toHaveTextContent('Unit was destroyed');
+    expect(
+      within(roster).getByRole('checkbox', {
+        name: /Hunchback HBK-4G.*Bo Reyes.*Ready/,
+      }),
+    ).toBeChecked();
+    expect(
+      within(roster).getByRole('checkbox', {
+        name: /Locust LCT-1V.*No pilot assigned.*Ready with warnings/,
+      }),
+    ).not.toBeChecked();
+    expect(
+      within(roster).queryByRole('checkbox', { name: /Shadow Hawk/ }),
+    ).toBeNull();
+  });
+
+  it('sends the chosen contract, units, map and representative opponent', async () => {
+    const user = userEvent.setup();
+    const { onPrepare } = renderPanel(desk());
+    await user.click(screen.getByRole('radio', { name: /Garrison Duty/ }));
+    expect(
+      screen.getByRole('region', { name: 'Offered terms' }),
+    ).toHaveTextContent('10%');
+    await user.click(screen.getByRole('checkbox', { name: /Locust LCT-1V/ }));
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Terrain' }),
+      TerrainPreset.LightWoods,
+    );
+    const radius = screen.getByRole('spinbutton', {
+      name: 'Map radius (hexes)',
+    });
+    await user.clear(radius);
+    await user.type(radius, '8');
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Opponent' }),
+      'Marauder MAD-3R',
+    );
+    await user.click(screen.getByRole('button', { name: 'Review deployment' }));
+    expect(onPrepare).toHaveBeenCalledWith({
+      offerId: 'offer-garrison',
+      forceId: 'force-alpha',
+      rosterUnitIds: ['unit-hunch', 'unit-locust'],
+      terrain: TerrainPreset.LightWoods,
+      radius: 8,
+      turnLimit: 10,
+      opponentRef: 'marauder-mad-3r',
+    });
+  });
+
+  it('switching force starts from that force’s first ready unit', async () => {
+    const user = userEvent.setup();
+    const { onPrepare } = renderPanel(desk());
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Force' }),
+      'force-bravo',
+    );
+    expect(
+      screen.getByRole('checkbox', { name: /Shadow Hawk SHD-2H.*Cy Tan/ }),
+    ).toBeChecked();
+    expect(screen.queryByRole('checkbox', { name: /Hunchback/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Review deployment' }));
+    expect(onPrepare.mock.calls[0][0]).toMatchObject({
+      forceId: 'force-bravo',
+      rosterUnitIds: ['unit-shadow'],
+    });
+  });
+
+  it('holds the proposal while the map is outside the shared battle limits or no unit is chosen', async () => {
+    const user = userEvent.setup();
+    const { onPrepare } = renderPanel(desk());
+    const submit = screen.getByRole('button', { name: 'Review deployment' });
+    const radius = screen.getByRole('spinbutton', {
+      name: 'Map radius (hexes)',
+    });
+    await user.clear(radius);
+    await user.type(radius, '51');
+    expect(radius).toHaveAttribute('aria-invalid', 'true');
+    expect(radius).toHaveAccessibleDescription(
+      'Enter a whole number of hexes from 1 to 50.',
+    );
+    expect(submit).toBeDisabled();
+    await user.clear(radius);
+    await user.type(radius, '50');
+    expect(submit).toBeEnabled();
+
+    const turns = screen.getByRole('spinbutton', { name: 'Turn limit' });
+    await user.clear(turns);
+    await user.type(turns, '0');
+    expect(turns).toHaveAccessibleDescription(
+      'Enter a whole number of turns from 1 to 200.',
+    );
+    expect(submit).toBeDisabled();
+    await user.clear(turns);
+    await user.type(turns, '200');
+    expect(submit).toBeEnabled();
+
+    await user.click(screen.getByRole('checkbox', { name: /Hunchback/ }));
+    expect(submit).toBeDisabled();
+    expect(
+      screen.getByText('Choose at least one ready unit.'),
+    ).toBeInTheDocument();
+    expect(onPrepare).not.toHaveBeenCalled();
+  });
+
+  it('holds a selection the map cannot place and says how to fix it', async () => {
+    const user = userEvent.setup();
+    const trio = ['unit-hunch', 'unit-shadow', 'unit-trio'];
+    const { onPrepare } = renderPanel(
+      desk(null, {
+        units: [
+          ...units,
+          rosterUnit('unit-trio', 'Wasp WSP-1A', undefined, 'eligible'),
+        ],
+        forces: [{ id: 'force-trio', name: 'Trio', unitIds: trio }],
+      }),
+    );
+    const submit = screen.getByRole('button', { name: 'Review deployment' });
+    const roster = screen.getByRole('group', { name: 'Units to deploy' });
+    await user.click(screen.getByRole('checkbox', { name: /Shadow Hawk/ }));
+    await user.click(screen.getByRole('checkbox', { name: /Wasp/ }));
+    const radius = screen.getByRole('spinbutton', {
+      name: 'Map radius (hexes)',
+    });
+    await user.clear(radius);
+    await user.type(radius, '1');
+    const advice =
+      'Force does not fit its deployment zone. To deploy, choose at most 2 units or set the map radius to at least 2 hexes.';
+    expect(submit).toBeDisabled();
+    expect(roster).toHaveAccessibleDescription(advice);
+    expect(screen.getByText(advice)).toBeInTheDocument();
+
+    await user.clear(radius);
+    await user.type(radius, '2');
+    expect(screen.queryByText(advice)).toBeNull();
+    expect(submit).toBeEnabled();
+    await user.click(submit);
+    expect(onPrepare).toHaveBeenCalledTimes(1);
+    expect(onPrepare.mock.calls[0][0]).toMatchObject({
+      rosterUnitIds: trio,
+      radius: 2,
+    });
+  });
+
+  it('holds a selection larger than one formation and says how to fix it', async () => {
+    const user = userEvent.setup();
+    const many = Array.from({ length: 37 }, (_, index) =>
+      rosterUnit(
+        `unit-m${index + 1}`,
+        `Mech M${index + 1}`,
+        undefined,
+        'eligible',
+      ),
+    );
+    const { onPrepare } = renderPanel(
+      desk(null, {
+        units: many,
+        forces: [
+          {
+            id: 'force-many',
+            name: 'Many',
+            unitIds: many.map((unit) => unit.unit.unitId),
+          },
+        ],
+      }),
+    );
+    const submit = screen.getByRole('button', { name: 'Review deployment' });
+    for (const unit of many.slice(1))
+      await user.click(
+        screen.getByRole('checkbox', {
+          name: new RegExp(`^${unit.unit.unitName}\\b`),
+        }),
+      );
+    const advice = 'Too many units for one formation. Choose at most 36 units.';
+    expect(submit).toBeDisabled();
+    expect(
+      screen.getByRole('group', { name: 'Units to deploy' }),
+    ).toHaveAccessibleDescription(advice);
+
+    await user.click(screen.getByRole('checkbox', { name: /^Mech M37\b/ }));
+    expect(screen.queryByText(advice)).toBeNull();
+    await user.click(submit);
+    expect(onPrepare.mock.calls[0][0].rosterUnitIds).toHaveLength(36);
+  });
+
+  it('disables the proposal while a request is in flight', () => {
+    renderPanel(desk(), true);
+    expect(
+      screen.getByRole('button', { name: 'Review deployment' }),
+    ).toBeDisabled();
+  });
+
+  it('says when no contract is on offer and offers nothing to submit', () => {
+    renderPanel(desk(null, { offers: [] }));
+    expect(screen.getByText('No contracts are on offer.')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Review deployment' }),
+    ).toBeNull();
+  });
+});
+
+describe('SoloDeploymentPanel — reviewing, waiting and playing', () => {
+  const review: SoloOperationStatus = {
+    kind: 'review',
+    request,
+    offer: offers[0],
+    settings: {
+      commandId: 'cmd-1',
+      expected: { kind: 'snapshot', version: 9 },
+      offerId: 'offer-raid',
+      forceId: 'force-alpha',
+      rosterUnitIds: ['unit-hunch'],
+      terrain: TerrainPreset.Rough,
+      radius: 5,
+      turnLimit: 10,
+      opponentRef: 'locust-lct-1v',
+    },
+    opponents: ['Locust LCT-1V (Opposing Pilot 1)'],
+  };
+
+  it('shows both lineups, the settings, the terms and the current rules, then launches the reviewed request', async () => {
+    const user = userEvent.setup();
+    const { onLaunch, onCancel } = renderPanel(desk(review));
+    const panel = screen.getByRole('region', { name: 'Review deployment' });
+    const player = within(panel).getByRole('list', { name: 'Your lineup' });
+    expect(player).toHaveTextContent('Hunchback HBK-4G');
+    expect(player).toHaveTextContent('Bo Reyes');
+    expect(
+      within(panel).getByRole('list', { name: 'Opposing lineup' }),
+    ).toHaveTextContent('Locust LCT-1V (Opposing Pilot 1)');
+    const settings = within(panel).getByRole('region', {
+      name: 'Battle settings',
+    });
+    expect(settings).toHaveTextContent('Rough');
+    expect(settings).toHaveTextContent('5 hexes');
+    expect(settings).toHaveTextContent('10 turns');
+    expect(settings).toHaveTextContent('Locust LCT-1V');
+    expect(
+      within(panel).getByRole('region', { name: 'Offered terms' }),
+    ).toHaveTextContent('Border Raid');
+    const battleRules = within(panel).getByRole('region', {
+      name: 'Rules for this battle',
+    });
+    expect(battleRules).toHaveTextContent('1 house rule');
+
+    await user.click(
+      within(panel).getByRole('button', { name: 'Launch battle' }),
+    );
+    expect(onLaunch).toHaveBeenCalledWith(request);
+    await user.click(
+      within(panel).getByRole('button', { name: 'Cancel deployment' }),
+    );
+    expect(onCancel).toHaveBeenCalledWith('launch-7');
+  });
+
+  it('names the matched opponent when the server chose it', () => {
+    const matched = {
+      ...review,
+      settings: { ...review.settings, opponentRef: undefined },
+    };
+    renderPanel(desk(matched));
+    expect(
+      screen.getByRole('region', { name: 'Battle settings' }),
+    ).toHaveTextContent('Matched by the server');
+  });
+
+  it('disables launch and cancel while busy', () => {
+    renderPanel(desk(review), true);
+    expect(
+      screen.getByRole('button', { name: 'Launch battle' }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Cancel deployment' }),
+    ).toBeDisabled();
+  });
+
+  it('shows why a deployment is unavailable and cancels it', async () => {
+    const user = userEvent.setup();
+    const { onCancel, onLaunch } = renderPanel(
+      desk({
+        kind: 'unavailable',
+        launchId: 'launch-9',
+        reason: 'A pilot is no longer on the roster',
+      }),
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'A pilot is no longer on the roster',
+    );
+    expect(screen.queryByRole('button', { name: 'Launch battle' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Cancel deployment' }));
+    expect(onCancel).toHaveBeenCalledWith('launch-9');
+    expect(onLaunch).not.toHaveBeenCalled();
+  });
+
+  it('resumes a battle in progress and reviews an ended one', async () => {
+    const user = userEvent.setup();
+    const playing = renderPanel(
+      desk({
+        kind: 'playing',
+        matchId: 'match-3',
+        turn: 4,
+        name: 'Border Raid',
+      }),
+    );
+    expect(
+      screen.getByRole('region', { name: 'Battle in progress' }),
+    ).toHaveTextContent('Border Raid, turn 4');
+    await user.click(screen.getByRole('button', { name: 'Resume battle' }));
+    expect(playing.onOpen).toHaveBeenCalledWith('match-3');
+  });
+
+  it('opens the review for an ended battle', async () => {
+    const user = userEvent.setup();
+    const ended = renderPanel(
+      desk({
+        kind: 'ended',
+        matchId: 'match-4',
+        turn: 9,
+        name: 'Garrison Duty',
+      }),
+    );
+    expect(
+      screen.getByRole('region', { name: 'Battle ended' }),
+    ).toHaveTextContent('Garrison Duty, turn 9');
+    await user.click(screen.getByRole('button', { name: 'Review battle' }));
+    expect(ended.onOpen).toHaveBeenCalledWith('match-4');
+  });
+});

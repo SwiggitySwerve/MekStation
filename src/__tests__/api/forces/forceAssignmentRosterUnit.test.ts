@@ -3,6 +3,7 @@
  * (`rosterUnitId`) to the assignment service only when the request carries
  * one; a request without it calls the service exactly as before (pinned in
  * forces.test-helpers.ts). Same mocking as that suite.
+ * @spec openspec/specs/force-management/spec.md
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
@@ -26,6 +27,12 @@ const mockGetForceService = getForceService as jest.MockedFunction<
   typeof getForceService
 >;
 
+/**
+ * An empty database: no solo workspace registry and no force tables, so
+ * the routes' enrolled-workspace guards find nothing to protect.
+ */
+const emptyDatabase = { prepare: () => ({ get: () => undefined }) };
+
 describe('PUT /api/forces/assignments/[id] roster link (T1)', () => {
   const assignUnit = jest.fn();
   const assignPilotAndUnit = jest.fn();
@@ -37,7 +44,7 @@ describe('PUT /api/forces/assignments/[id] roster link (T1)', () => {
     mockSQLiteService.mockReturnValue(
       createMock<SQLiteService>({
         initialize: jest.fn(),
-        getDatabase: jest.fn(),
+        getDatabase: jest.fn().mockReturnValue(emptyDatabase),
         close: jest.fn(),
         isInitialized: jest.fn().mockReturnValue(true),
       }),

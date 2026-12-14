@@ -3,11 +3,15 @@
  *
  * POST /api/pilots/[id]/improve-piloting - Improve piloting skill (enforces XP cost)
  *
- * @spec openspec/changes/add-pilot-system/specs/pilot-system/spec.md
+ * @spec openspec/specs/pilot-system/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import {
+  pilotHeldBySoloWorkspace,
+  SOLO_WORKSPACE_REFUSAL,
+} from '@/pages-modules/api/legacySoloWorkspaceGuard';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotService } from '@/services/pilots';
 
@@ -41,6 +45,11 @@ export default async function handler(
   const { id } = req.query;
   if (typeof id !== 'string') {
     return res.status(400).json({ success: false, error: 'Invalid pilot ID' });
+  }
+  if (pilotHeldBySoloWorkspace(getSQLiteService().getDatabase(), id)) {
+    return res
+      .status(403)
+      .json({ success: false, error: SOLO_WORKSPACE_REFUSAL });
   }
 
   const pilotService = getPilotService();

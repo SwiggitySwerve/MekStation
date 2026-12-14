@@ -6,7 +6,9 @@ import type {
   IMissionReadinessProjection,
   IMissionReadinessUnitProjection,
 } from '@/lib/campaign/readiness/missionReadinessProjection';
+import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 
+import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 import { Badge } from '@/components/ui';
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 
@@ -100,10 +102,14 @@ export function UnitReadinessReasons({
 }
 
 export function MissionReadinessPanel({
+  battleRules,
   buildCustomizeHref,
   projection,
   onToggleUnit,
 }: {
+  /** Resolved from the campaign's committed selection, never a draft. Public
+   * campaigns have none today, so their launch records no rules. */
+  readonly battleRules?: RecordedHouseRules;
   readonly buildCustomizeHref?: (unitId: string) => string;
   readonly projection: IMissionReadinessProjection;
   readonly onToggleUnit: (unitId: string) => void;
@@ -235,6 +241,13 @@ export function MissionReadinessPanel({
           <li key={consequence}>{consequence}</li>
         ))}
       </ul>
+
+      <div className="mt-4">
+        <BattleRulesSummary
+          title="Battle rules for this mission"
+          rules={battleRules}
+        />
+      </div>
     </section>
   );
 }

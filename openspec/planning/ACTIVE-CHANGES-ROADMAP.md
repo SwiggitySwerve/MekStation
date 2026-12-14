@@ -1,6 +1,6 @@
 # MekStation rework
 
-**Phases 0–3 are complete in the worktree. Phases 4–6 are waiting.** The first playable milestone is a full campaign battle. A player takes their force into an encounter, plays to an outcome, closes the app and comes back to the correct roster, damage, pilots and accounts.
+**Phases 0–4 are complete in the worktree. The first playable milestone is available in development.** Choose **Solo campaign battles** in the campaign wizard to deploy, play, come back to the same battle and apply its consequences. Phases 5 and 6 remain pending. Production writers are unchanged.
 
 ## Decisions · 12 December 2026
 
@@ -44,7 +44,7 @@
 
 **3.1 · Complete in development.** The [solo service](../../src/lib/campaign/battle/RULES.md) binds a reviewed campaign snapshot to a match. Player, AI and simulation actions use the same command validation, combat dice and ordered events. A refused action consumes no dice. A planner can submit a validated Pass after a refusal.
 
-**3.2 · Complete in development.** [Headless play and recovery](../../docs/audits/2026-12-14-phase-3-campaign-encounters.md#play-and-recovery) reproduced a victory and a defeat with original campaign, force, unit and pilot identities. The victory ran under both storage modes. Restarts before and after damage retained the same remaining actions, rolls, events and outcome. Every event prefix reconstructed the expected state. Consequence application remains in Phase 4.
+**3.2 · Complete in development.** [Headless play and recovery](../../docs/audits/2026-12-14-phase-3-campaign-encounters.md#play-and-recovery) reproduced a victory and a defeat with original campaign, force, unit and pilot identities. The victory ran under both storage modes. Restarts before and after damage retained the same remaining actions, rolls, events and outcome. Every event prefix reconstructed the expected state. The [Phase 4 service](../../src/lib/campaign/battle/soloSettlement.ts) applies the completed result.
 
 **House rules.** [The solo owner](../../src/lib/campaign/authority/soloAuthority.RULES.md) can set or reset the two [MekStation v1 rules](CAMPAIGN-HOUSE-RULES.md#first-two-settings). A battle launched with the wound penalty off kept it after a campaign reset. On the same roll of 6 the resumed battle hit and the next battle missed. Development producer 3 records both choices. Published writers and reader negotiation remain at 2.
 
@@ -54,13 +54,15 @@
 
 ## 4 · Play a full campaign battle
 
-**4.1** Connect the existing roster, pilot assignment, scenario, deployment and battle controls. In parallel, implement outcome application, persistent damage, casualties, experience, salvage, finances, readiness and repair eligibility under the applicable rules.
+**4.1 · Complete in development.** The [operations page](../../src/pages/gameplay/campaigns/%5Bid%5D/operations.tsx) connects the roster, reserve assignments, offers, deployment review, battle controls and history. [One transaction](../../src/lib/campaign/battle/RULES.md) applies the saved outcome, including damage, casualties, experience, career records, eligible awards, salvage, payment and repair tickets. A retry returns the original receipt. Repair execution, healing and skill spending are outside this milestone.
 
-**4.2** Start a real campaign, select the force, play against the AI, close and resume mid-battle, finish and apply the result. Interrupt application, retry it and reopen the campaign. Verify the next deployment. Repeat on a converted campaign copy.
+**4.2 · Complete in development.** The [browser journeys](../../docs/audits/2026-12-14-phase-4-solo-campaign.md#browser-coverage) covered a new journal campaign and an isolated, generated schema-1 browser save converted to a snapshot. Both reopened during play, survived an interrupted settlement and a lost reply, and reached a second settlement with the assigned designs intact. Separate restart checks in both modes covered a casualty and the redeployment of a damaged survivor. Real player saves and server-stored campaign conversion remain in Phase 5.
 
-**House rules.** [Add GM controls, reusable presets and a player summary](CAMPAIGN-HOUSE-RULES.md#phase-4--gm-and-player-experience). Verify that resetting a rule changes the next battle while the first keeps its original value.
+**House rules.** The [local owner](CAMPAIGN-HOUSE-RULES.md#phase-4--gm-and-player-experience) can review, save, cancel, reset and reuse named presets. Changing future rules leaves the current battle and its replay unchanged. A stale deployment must be reviewed again.
 
-**Done when** a player can complete the whole loop in the app. Each consequence appears exactly once, the original designs remain intact, and the visible roster, records and next battle agree. This is the first playable milestone.
+**Phase 4 review.** The [December 14 audit](../../docs/audits/2026-12-14-phase-4-solo-campaign.md) on `64b9041f7` plus working changes records the independent review, corrections and [measurements](../../docs/audits/2026-12-14-phase-4-solo-campaign.md#performance-and-equivalent-results). Indexed assignment checks replace unrelated force hydration. Verified history reuse avoids repeated command replay when switching between matches. Historical readers and production launch paths remain available.
+
+**Done when** a player can complete the whole loop in the app. Each consequence appears exactly once, the original designs remain intact, and the visible roster, records and next battle agree. Production activation follows the conversion checks below.
 
 ## 5 · Convert and switch once
 

@@ -1,0 +1,307 @@
+/**
+ * One roster unit: pilot, force, eligibility, saved condition against its
+ * construction limits, and the repair tickets open for it.
+ * @spec openspec/specs/campaign-combat-loop/spec.md
+ * @spec openspec/specs/campaign-unit-combat-state/spec.md
+ */
+import { useId, type ReactElement } from 'react';
+
+import type { IRepairTicket } from '@/types/campaign/RepairTicket';
+import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
+
+import { Badge } from '@/components/ui/Badge';
+import { MAX_WOUNDS } from '@/constants/PilotConstants';
+
+import {
+  ELIGIBILITY_LABEL,
+  isBelowLimit,
+  pilotStatusLabel,
+  plural,
+  repairHours,
+  repairKindLabel,
+  repairStatusLabel,
+  repairTarget,
+  unmatchedParts,
+  type IConditionGroup,
+  type IRosterUnitView,
+} from './soloRosterModel';
+
+const ELIGIBILITY_BADGE = {
+  eligible: 'success',
+  risky: 'warning',
+  blocked: 'red',
+} as const;
+
+const READINESS_BADGE = {
+  Ready: 'success',
+  Damaged: 'warning',
+  Destroyed: 'red',
+} as const;
+
+const termClass = 'text-text-theme-secondary text-xs';
+const cellClass = 'px-2 py-1';
+
+export function PilotFacts({
+  pilot,
+}: {
+  readonly pilot: SerializedCampaignRosterEntry;
+}): ReactElement {
+  return (
+    <span className="text-text-theme-secondary flex flex-wrap gap-x-3 gap-y-1 text-xs">
+      <span>{pilotStatusLabel(pilot)}</span>
+      <span>{`Wounds ${pilot.wounds} of ${MAX_WOUNDS}`}</span>
+      {pilot.recoveryTime > 0 ? (
+        <span>{`${plural(pilot.recoveryTime, 'day')} to recover`}</span>
+      ) : null}
+      <span>{`${pilot.xp} XP`}</span>
+      <span>{plural(pilot.campaignMissions, 'mission')}</span>
+      {pilot.departureReason ? (
+        <span>{`Departed: ${pilot.departureReason}`}</span>
+      ) : null}
+    </span>
+  );
+}
+
+function ConditionTable({
+  caption,
+  head,
+  group,
+}: {
+  readonly caption: string;
+  readonly head: string;
+  readonly group: IConditionGroup;
+}): ReactElement | null {
+  if (group.rows.length === 0) return null;
+  const numeric = `${cellClass} text-right tabular-nums`;
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-xs">
+        <caption className="text-text-theme-primary py-1 text-left font-medium">
+          {caption}
+        </caption>
+        <thead className="text-text-theme-secondary">
+          <tr>
+            <th scope="col" className={`${cellClass} text-left`}>
+              {head}
+            </th>
+            <th scope="col" className={numeric}>
+              Current
+            </th>
+            <th scope="col" className={numeric}>
+              Limit
+            </th>
+            <th scope="col" className={`${cellClass} text-left`}>
+              Status
+            </th>
+          </tr>
+        </thead>
+        <tbody className="text-text-theme-primary">
+          {group.rows.map((row) => (
+            <tr key={row.key} className="border-border-theme-subtle border-t">
+              <th scope="row" className={`${cellClass} text-left font-normal`}>
+                {row.label}
+              </th>
+              <td className={numeric}>{row.current ?? 'Not recorded'}</td>
+              <td className={numeric}>{row.limit ?? 'Not recorded'}</td>
+              <td className={cellClass}>
+                {isBelowLimit(row) ? 'Below limit' : ''}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Condition({
+  view,
+  name,
+}: {
+  readonly view: IRosterUnitView;
+  readonly name: string;
+}): ReactElement {
+  const state = view.condition;
+  if (state.kind === 'unrecorded')
+    return (
+      <p className="text-text-theme-secondary text-sm">
+        No saved condition yet
+      </p>
+    );
+  const lines: readonly [string, string][] = [
+    ['Armor', state.armor.summary],
+    ['Structure', state.structure.summary],
+    ['Ammunition', state.ammo.summary],
+  ];
+  return (
+    <div className="space-y-2">
+      <ul aria-label={`Condition for ${name}`} className="space-y-1 text-sm">
+        {lines.map(([term, value]) => (
+          <li key={term} className="flex flex-wrap justify-between gap-x-2">
+            <span className={termClass}>{term}</span>
+            <span className="text-text-theme-primary tabular-nums">
+              {value}
+            </span>
+          </li>
+        ))}
+        {state.destroyedLocations.length > 0 ? (
+          <li className="text-sm">
+            <span className={termClass}>Destroyed Locations </span>
+            {state.destroyedLocations.join(', ')}
+          </li>
+        ) : null}
+        {state.destroyedComponents.length > 0 ? (
+          <li className="text-sm">
+            <span className={termClass}>Destroyed Components </span>
+            {state.destroyedComponents.join(', ')}
+          </li>
+        ) : null}
+        {state.heatEnd > 0 ? (
+          <li className="text-sm">
+            <span className={termClass}>Heat at Last Battle </span>
+            {state.heatEnd}
+          </li>
+        ) : null}
+      </ul>
+      <details className="group">
+        <summary className="text-text-theme-secondary focus-visible:ring-accent hover:text-text-theme-primary flex min-h-11 cursor-pointer items-center rounded text-xs focus-visible:ring-2 focus-visible:outline-none">
+          Condition by Location and Bin
+        </summary>
+        <div className="space-y-2 pt-1">
+          <ConditionTable
+            caption={`Armor for ${name}`}
+            head="Location"
+            group={state.armor}
+          />
+          <ConditionTable
+            caption={`Structure for ${name}`}
+            head="Location"
+            group={state.structure}
+          />
+          <ConditionTable
+            caption={`Ammunition for ${name}`}
+            head="Bin"
+            group={state.ammo}
+          />
+        </div>
+      </details>
+    </div>
+  );
+}
+
+export function RepairItems({
+  tickets,
+  label,
+  showUnit = false,
+}: {
+  readonly tickets: readonly IRepairTicket[];
+  readonly label: string;
+  readonly showUnit?: boolean;
+}): ReactElement {
+  return (
+    <ul aria-label={label} className="space-y-1">
+      {tickets.map((ticket) => {
+        const parts = unmatchedParts(ticket);
+        const target = repairTarget(ticket);
+        return (
+          <li
+            key={ticket.ticketId}
+            className="bg-surface-raised/40 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-2 py-1 text-xs"
+          >
+            <span className="text-text-theme-primary font-medium">
+              {repairKindLabel(ticket)}
+            </span>
+            {showUnit ? (
+              <span className="text-text-theme-secondary">{`Unit ${ticket.unitId}`}</span>
+            ) : null}
+            {target ? (
+              <span className="text-text-theme-secondary">{target}</span>
+            ) : null}
+            <span className="text-text-theme-primary">
+              {repairStatusLabel(ticket)}
+            </span>
+            <span className="text-text-theme-secondary tabular-nums">
+              {repairHours(ticket)}
+            </span>
+            {parts > 0 ? (
+              <span className="text-text-theme-secondary">{`${plural(parts, 'part')} needed`}</span>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function SoloRosterUnitCard({
+  view,
+}: {
+  readonly view: IRosterUnitView;
+}): ReactElement {
+  const headingId = useId();
+  const { entry, pilot, pilotId, forces, repairs } = view;
+  const name = entry.unit.unitName;
+  return (
+    <article
+      aria-labelledby={headingId}
+      className="border-border-theme-subtle bg-surface-base/50 space-y-3 rounded-lg border p-3"
+      data-testid={`solo-roster-unit-${entry.unit.unitId}`}
+    >
+      <header className="flex flex-wrap items-start justify-between gap-2">
+        <h3 id={headingId} className="text-text-theme-primary font-semibold">
+          {name}{' '}
+          <span className="text-text-theme-secondary text-sm font-normal">
+            {entry.unit.chassisVariant}
+          </span>
+        </h3>
+        <span className="flex flex-wrap gap-1">
+          <Badge variant={READINESS_BADGE[entry.readiness]} size="sm">
+            {entry.readiness}
+          </Badge>
+          <Badge variant={ELIGIBILITY_BADGE[entry.status]} size="sm">
+            {ELIGIBILITY_LABEL[entry.status]}
+          </Badge>
+        </span>
+      </header>
+
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+        <dt className={termClass}>Pilot</dt>
+        <dd className="text-text-theme-primary min-w-0">
+          {pilot ? (
+            <span className="flex flex-col gap-1">
+              <span>{pilot.pilotName}</span>
+              <PilotFacts pilot={pilot} />
+            </span>
+          ) : pilotId ? (
+            'Pilot record missing'
+          ) : (
+            'No pilot assigned'
+          )}
+        </dd>
+        <dt className={termClass}>Force</dt>
+        <dd className="text-text-theme-primary">
+          {forces.length > 0 ? forces.join(', ') : 'Not in a force'}
+        </dd>
+      </dl>
+
+      {entry.reasons.length > 0 ? (
+        <ul
+          aria-label={`Eligibility notes for ${name}`}
+          className="text-text-theme-secondary list-disc space-y-0.5 pl-5 text-xs"
+        >
+          {entry.reasons.map((reason) => (
+            <li key={`${reason.code}:${reason.message}`}>{reason.message}</li>
+          ))}
+        </ul>
+      ) : null}
+
+      <Condition view={view} name={name} />
+
+      {repairs.length > 0 ? (
+        <RepairItems tickets={repairs} label={`Repairs for ${name}`} />
+      ) : (
+        <p className="text-text-theme-secondary text-xs">No active repairs</p>
+      )}
+    </article>
+  );
+}

@@ -1,0 +1,98 @@
+/**
+ * @spec openspec/specs/campaign-unit-combat-state/spec.md
+ */
+import type {
+  RepairTicketKind,
+  RepairTicketStatus,
+} from '@/types/campaign/RepairTicket';
+
+import {
+  pilotStatusDisplayLabel,
+  repairKindDisplayLabel,
+  repairKindShortLabel,
+  repairStatusDisplayLabel,
+} from '@/components/campaign/campaignStatusLabels';
+import { getPilotStatusStyles } from '@/components/campaign/RosterStateCards';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+
+describe('campaignStatusLabels', () => {
+  it('labels every pilot status and falls back to an unknown raw value', () => {
+    expect(
+      Object.values(CampaignPilotStatus).map(pilotStatusDisplayLabel),
+    ).toEqual([
+      'Active',
+      'Wounded',
+      'Critical',
+      'MIA',
+      'KIA',
+      'Retired',
+      'Deserted',
+    ]);
+    expect(pilotStatusDisplayLabel('on-leave' as CampaignPilotStatus)).toBe(
+      'on-leave',
+    );
+  });
+
+  it('labels every repair kind in full and short preview copy', () => {
+    const kinds: RepairTicketKind[] = [
+      'armor',
+      'structure',
+      'component',
+      'ammo',
+      'heat-recovery',
+    ];
+    expect(kinds.map(repairKindDisplayLabel)).toEqual([
+      'Armor',
+      'Structure',
+      'Component',
+      'Ammunition',
+      'Heat Recovery',
+    ]);
+    expect(kinds.map(repairKindShortLabel)).toEqual([
+      'Armor',
+      'Structure',
+      'Component',
+      'Ammo',
+      'Heat recovery',
+    ]);
+    const unknown = 'coolant' as RepairTicketKind;
+    expect(repairKindDisplayLabel(unknown)).toBe('coolant');
+    expect(repairKindShortLabel(unknown)).toBe('Coolant');
+  });
+
+  it('labels every repair ticket status and falls back to the raw value', () => {
+    const statuses: RepairTicketStatus[] = [
+      'queued',
+      'in-progress',
+      'parts-needed',
+      'completed',
+      'cancelled',
+    ];
+    expect(statuses.map(repairStatusDisplayLabel)).toEqual([
+      'Queued',
+      'In Progress',
+      'Parts Needed',
+      'Completed',
+      'Cancelled',
+    ]);
+    expect(repairStatusDisplayLabel('paused' as RepairTicketStatus)).toBe(
+      'paused',
+    );
+  });
+
+  it('keeps roster pilot badges on the shared labels with raw fallbacks', () => {
+    expect(
+      Object.values(CampaignPilotStatus).map((status) =>
+        getPilotStatusStyles(status),
+      ),
+    ).toEqual([
+      { badge: 'success', label: 'Active' },
+      { badge: 'warning', label: 'Wounded' },
+      { badge: 'red', label: 'Critical' },
+      { badge: 'info', label: 'MIA' },
+      { badge: 'red', label: 'KIA' },
+      { badge: 'muted', label: 'retired' },
+      { badge: 'muted', label: 'deserted' },
+    ]);
+  });
+});

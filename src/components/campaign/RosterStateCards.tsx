@@ -22,6 +22,7 @@ import type {
   IUnitMaxState,
 } from '@/types/campaign/UnitCombatState';
 
+import { PILOT_STATUS_LABEL } from '@/components/campaign/campaignStatusLabels';
 import { Badge } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { selectUnitReadiness } from '@/lib/campaign/readiness/selectUnitReadiness';
@@ -63,15 +64,30 @@ export function getPilotStatusStyles(status: CampaignPilotStatus): {
 } {
   switch (status) {
     case CampaignPilotStatus.Active:
-      return { badge: 'success', label: 'Active' };
+      return {
+        badge: 'success',
+        label: PILOT_STATUS_LABEL[CampaignPilotStatus.Active],
+      };
     case CampaignPilotStatus.Wounded:
-      return { badge: 'warning', label: 'Wounded' };
+      return {
+        badge: 'warning',
+        label: PILOT_STATUS_LABEL[CampaignPilotStatus.Wounded],
+      };
     case CampaignPilotStatus.Critical:
-      return { badge: 'red', label: 'Critical' };
+      return {
+        badge: 'red',
+        label: PILOT_STATUS_LABEL[CampaignPilotStatus.Critical],
+      };
     case CampaignPilotStatus.MIA:
-      return { badge: 'info', label: 'MIA' };
+      return {
+        badge: 'info',
+        label: PILOT_STATUS_LABEL[CampaignPilotStatus.MIA],
+      };
     case CampaignPilotStatus.KIA:
-      return { badge: 'red', label: 'KIA' };
+      return {
+        badge: 'red',
+        label: PILOT_STATUS_LABEL[CampaignPilotStatus.KIA],
+      };
     default:
       return { badge: 'muted', label: status };
   }

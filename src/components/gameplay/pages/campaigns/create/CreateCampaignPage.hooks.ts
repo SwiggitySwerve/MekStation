@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 
 import type { RosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
+import { wizardPilotName } from '@/lib/campaign/wizard/wizardEnrollment';
 import { pinSourceVersion } from '@/lib/kernelPlugin/mekstation/mapRosterInstanceProvenance';
 
 import type {
@@ -133,10 +134,10 @@ export function useCampaignRosterDraft(): UseCampaignRosterDraftResult {
 
   const handleAddPilot = useCallback(() => {
     const pilotId = createEntityId('pilot');
-    setSelectedPilots((previous) => {
-      const pilotNumber = previous.length + 1;
-      return [...previous, { id: pilotId, name: `MechWarrior ${pilotNumber}` }];
-    });
+    setSelectedPilots((previous) => [
+      ...previous,
+      { id: pilotId, name: wizardPilotName(previous.length) },
+    ]);
   }, []);
 
   const handleRemovePilot = useCallback((pilotId: string) => {

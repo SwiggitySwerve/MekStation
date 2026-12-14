@@ -1,0 +1,144 @@
+/**
+ * Display helpers for the solo deployment panel. They label server-supplied
+ * facts and shape the proposal; every decision and guard stays on the server.
+ *
+ * @spec openspec/specs/campaign-combat-loop/spec.md
+ */
+import type { MissionReadinessUnitStatus } from '@/lib/campaign/readiness/selectUnitReadiness';
+import type {
+  ISoloOperationDesk,
+  ISoloRosterUnit,
+  SoloOperation,
+} from '@/types/campaign/SoloOperations';
+
+import { soloDeploymentCapacityError } from '@/lib/campaign/battle/soloDeploymentCapacity';
+import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
+import { TerrainPreset } from '@/types/encounter';
+import {
+  battleRadiusSchema,
+  battleTurnLimitSchema,
+} from '@/types/gameplay/BattleLimits';
+
+export type SoloPrepareInput = Omit<SoloOperation, 'expected' | 'commandId'>;
+
+/** A small open map and a short deadline suit one manual unit per side. */
+export const SOLO_DEPLOYMENT_DEFAULTS = Object.freeze({
+  terrain: TerrainPreset.Clear,
+  radius: 5,
+  turnLimit: 10,
+});
+
+export const TERRAIN_LABEL: Readonly<Record<TerrainPreset, string>> =
+  Object.freeze({
+    [TerrainPreset.Clear]: 'Clear',
+    [TerrainPreset.LightWoods]: 'Light Woods',
+    [TerrainPreset.HeavyWoods]: 'Heavy Woods',
+    [TerrainPreset.Urban]: 'Urban',
+    [TerrainPreset.Rough]: 'Rough',
+  });
+
+export const READINESS_LABEL: Readonly<
+  Record<MissionReadinessUnitStatus, string>
+> = Object.freeze({
+  eligible: 'Ready',
+  risky: 'Ready with warnings',
+  blocked: 'Blocked',
+});
+
+export const MATCHED_OPPONENT_LABEL = 'Matched by the server';
+
+export function pilotNameFor(
+  desk: Pick<ISoloOperationDesk, 'pilots'>,
+  pilotId: string | undefined,
+): string {
+  if (!pilotId) return 'No pilot assigned';
+  return (
+    desk.pilots.find((pilot) => pilot.pilotId === pilotId)?.pilotName ??
+    'Unknown pilot'
+  );
+}
+
+/** Roster units in the force, in the force's own order. */
+export function forceUnits(
+  desk: Pick<ISoloOperationDesk, 'forces' | 'units'>,
+  forceId: string,
+): ISoloRosterUnit[] {
+  const force = desk.forces.find((item) => item.id === forceId);
+  if (!force) return [];
+  return force.unitIds.flatMap((unitId) =>
+    desk.units.filter((unit) => unit.unit.unitId === unitId),
+  );
+}
+
+/** The first unit the server has not blocked, so one-on-one is the default. */
+export function defaultSelection(units: readonly ISoloRosterUnit[]): string[] {
+  const ready = units.find((unit) => unit.status !== 'blocked');
+  return ready ? [ready.unit.unitId] : [];
+}
+
+export function opponentLabel(opponentRef: string | undefined): string {
+  if (opponentRef === undefined) return MATCHED_OPPONENT_LABEL;
+  return (
+    WIZARD_REPRESENTATIVE_UNITS.find((unit) => unit.unitRef === opponentRef)
+      ?.unitName ?? opponentRef
+  );
+}
+
+export interface ISoloDeploymentDraft {
+  readonly offerId: string;
+  readonly forceId: string;
+  readonly rosterUnitIds: readonly string[];
+  readonly terrain: TerrainPreset;
+  readonly radius: string;
+  readonly turnLimit: string;
+  /** Empty means the server matches the opponent. */
+  readonly opponentRef: string;
+}
+
+export function radiusError(text: string): string | undefined {
+  return battleRadiusSchema.safeParse(Number(text)).success && text.trim()
+    ? undefined
+    : 'Enter a whole number of hexes from 1 to 50.';
+}
+
+export function turnLimitError(text: string): string | undefined {
+  return battleTurnLimitSchema(1).safeParse(Number(text)).success && text.trim()
+    ? undefined
+    : 'Enter a whole number of turns from 1 to 200.';
+}
+
+/**
+ * Why the selection cannot deploy on the chosen map, using the server's own
+ * formation and placement capacity. An invalid radius reports separately.
+ */
+export function selectionError(
+  count: number,
+  radiusText: string,
+): string | undefined {
+  if (radiusError(radiusText)) return undefined;
+  return soloDeploymentCapacityError(count, Number(radiusText));
+}
+
+/** The proposal for the server, or undefined while the form is incomplete. */
+export function prepareInput(
+  draft: ISoloDeploymentDraft,
+): SoloPrepareInput | undefined {
+  if (
+    !draft.offerId ||
+    !draft.forceId ||
+    draft.rosterUnitIds.length === 0 ||
+    radiusError(draft.radius) ||
+    turnLimitError(draft.turnLimit) ||
+    selectionError(draft.rosterUnitIds.length, draft.radius)
+  )
+    return undefined;
+  return {
+    offerId: draft.offerId,
+    forceId: draft.forceId,
+    rosterUnitIds: [...draft.rosterUnitIds],
+    terrain: draft.terrain,
+    radius: Number(draft.radius),
+    turnLimit: Number(draft.turnLimit),
+    ...(draft.opponentRef ? { opponentRef: draft.opponentRef } : {}),
+  };
+}

@@ -1,0 +1,365 @@
+/**
+ * Activation controls for the solo battle board. Each control proposes a
+ * CampaignAction through `onAction`; legality is decided by the server.
+ */
+import React, { useId } from 'react';
+
+import type { IAdaptedUnit } from '@/engine/types';
+import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
+import type { IMovementRangeHex, IUnitGameState } from '@/types/gameplay';
+import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
+
+import { Button } from '@/components/ui/Button';
+import { Facing } from '@/types/gameplay';
+
+import type { IWeaponOption } from './soloBattleWeaponForecast';
+
+import { FacingPicker } from '../FacingPicker';
+import { attackTypeLabel } from '../PhysicalAttackPanel.helpers';
+import {
+  ADVANCE_PHASE_ACTION,
+  attackAction,
+  hexKey,
+  moveAction,
+  movementModeOptions,
+  physicalAction,
+  type ITargetOption,
+  type SoloMovementType,
+} from './soloBattleBoard.model';
+import {
+  actionRowClass,
+  fieldsetClass,
+  legendClass,
+  optionClass,
+  PassButton,
+  RadioGroup,
+} from './SoloBattleFormParts';
+
+export interface IMovementControlsProps {
+  readonly adapted: IAdaptedUnit;
+  readonly unit: IUnitGameState;
+  readonly movementType: SoloMovementType;
+  readonly destinations: readonly IMovementRangeHex[];
+  readonly destination: string | null;
+  readonly facing: Facing | null;
+  readonly busy: boolean;
+  readonly onMovementType: (type: SoloMovementType) => void;
+  readonly onDestination: (key: string | null) => void;
+  readonly onFacing: (facing: Facing) => void;
+  readonly onAction: (action: CampaignAction) => void;
+}
+
+export function MovementControls(
+  props: IMovementControlsProps,
+): React.ReactElement {
+  const selectId = useId();
+  const { adapted, unit, destinations, destination, busy } = props;
+  const chosen = destinations.find((hex) => hexKey(hex.hex) === destination);
+  const facing = props.facing ?? unit.facing;
+  return (
+    <div className="flex flex-col gap-4">
+      <RadioGroup
+        label="Movement Mode"
+        value={props.movementType}
+        onChange={props.onMovementType}
+        options={movementModeOptions(adapted).map((mode) => ({
+          value: mode.type,
+          disabled: mode.mp <= 0,
+          label: (
+            <span className="flex w-full justify-between gap-2">
+              <span>{mode.label}</span>
+              <span className="text-text-theme-secondary">{mode.mp} MP</span>
+            </span>
+          ),
+        }))}
+      />
+      <div className={fieldsetClass}>
+        <label htmlFor={selectId} className={legendClass}>
+          Destination
+        </label>
+        <select
+          id={selectId}
+          value={destination ?? ''}
+          onChange={(event) => props.onDestination(event.target.value || null)}
+          className="border-border-theme bg-surface-base text-text-theme-primary focus-visible:ring-text-theme-primary min-h-[44px] rounded-lg border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none"
+        >
+          <option value="">
+            {destinations.length
+              ? 'Choose a hex or click the map'
+              : 'No reachable hex'}
+          </option>
+          {destinations.map((hex) => (
+            <option key={hexKey(hex.hex)} value={hexKey(hex.hex)}>
+              {`Hex ${hex.hex.q}, ${hex.hex.r} · ${hex.mpCost} MP${
+                hex.heatGenerated ? ` · +${hex.heatGenerated} heat` : ''
+              }`}
+            </option>
+          ))}
+        </select>
+        {chosen && (
+          <p className="text-text-theme-secondary text-xs">
+            {chosen.path ? `${chosen.path.length - 1} hexes along path · ` : ''}
+            {chosen.mpCost} of{' '}
+            {movementModeOptions(adapted).find(
+              (mode) => mode.type === props.movementType,
+            )?.mp ?? 0}{' '}
+            MP
+          </p>
+        )}
+      </div>
+      <div className={fieldsetClass}>
+        <span className={legendClass}>Final Facing</span>
+        <FacingPicker selected={facing} onSelect={props.onFacing} />
+      </div>
+      <div className={actionRowClass}>
+        <Button
+          variant="primary"
+          size="sm"
+          disabled={busy || !chosen}
+          onClick={() =>
+            chosen &&
+            props.onAction(
+              moveAction(unit.id, chosen.hex, facing, props.movementType),
+            )
+          }
+        >
+          Move Unit
+        </Button>
+        <PassButton unitId={unit.id} busy={busy} onAction={props.onAction} />
+      </div>
+    </div>
+  );
+}
+
+export interface IWeaponControlsProps {
+  readonly unitId: string;
+  readonly targets: readonly ITargetOption[];
+  readonly targetId: string | null;
+  readonly weapons: readonly IWeaponOption[];
+  readonly weaponIds: readonly string[];
+  readonly busy: boolean;
+  readonly onTarget: (unitId: string) => void;
+  readonly onToggleWeapon: (weaponId: string) => void;
+  readonly onAction: (action: CampaignAction) => void;
+}
+
+export function WeaponControls(
+  props: IWeaponControlsProps,
+): React.ReactElement {
+  const { targets, targetId, weapons, weaponIds, busy } = props;
+  const legal = weaponIds.filter((id) =>
+    weapons.some((weapon) => weapon.id === id && weapon.available),
+  );
+  const heat = weapons
+    .filter((weapon) => legal.includes(weapon.id))
+    .reduce((sum, weapon) => sum + weapon.heat, 0);
+  return (
+    <div className="flex flex-col gap-4">
+      {targets.length ? (
+        <RadioGroup
+          label="Target"
+          value={targetId}
+          onChange={props.onTarget}
+          options={targets.map((target) => ({
+            value: target.unitId,
+            label: (
+              <span className="flex w-full justify-between gap-2">
+                <span>{target.name}</span>
+                <span className="text-text-theme-secondary">
+                  {target.distance} hexes
+                </span>
+              </span>
+            ),
+          }))}
+        />
+      ) : (
+        <p className="text-text-theme-secondary text-sm">No enemy in sight.</p>
+      )}
+      <fieldset className={fieldsetClass}>
+        <legend className={legendClass}>Weapons</legend>
+        {weapons.length === 0 && (
+          <p className="text-text-theme-secondary text-sm">No weapons.</p>
+        )}
+        {weapons.map((weapon) => (
+          <label key={weapon.id} className={optionClass}>
+            <input
+              type="checkbox"
+              checked={weapon.available && weaponIds.includes(weapon.id)}
+              disabled={!weapon.available}
+              onChange={() => props.onToggleWeapon(weapon.id)}
+              className="accent-accent h-4 w-4 shrink-0"
+            />
+            <span className="flex w-full flex-wrap justify-between gap-x-2">
+              <span>{weapon.name}</span>
+              <span className="text-text-theme-secondary text-xs">
+                {weapon.note}
+              </span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      {legal.length > 0 && (
+        <p className="text-text-theme-secondary text-xs" aria-live="polite">
+          {legal.length} weapon{legal.length === 1 ? '' : 's'} · +{heat} heat
+        </p>
+      )}
+      <div className={actionRowClass}>
+        <Button
+          variant="danger"
+          size="sm"
+          disabled={busy || !targetId || legal.length === 0}
+          onClick={() =>
+            targetId &&
+            props.onAction(attackAction(props.unitId, targetId, legal))
+          }
+        >
+          Fire Weapons
+        </Button>
+        <PassButton
+          unitId={props.unitId}
+          busy={busy}
+          onAction={props.onAction}
+        />
+      </div>
+    </div>
+  );
+}
+
+export function physicalOptionKey(option: IPhysicalAttackOption): string {
+  return option.limb
+    ? `${option.attackType}:${option.limb}`
+    : option.attackType;
+}
+
+export interface IPhysicalControlsProps {
+  readonly unitId: string;
+  readonly targets: readonly ITargetOption[];
+  readonly targetId: string | null;
+  readonly options: readonly IPhysicalAttackOption[];
+  readonly optionKey: string | null;
+  readonly busy: boolean;
+  readonly onTarget: (unitId: string) => void;
+  readonly onOption: (key: string) => void;
+  readonly onAction: (action: CampaignAction) => void;
+}
+
+export function PhysicalControls(
+  props: IPhysicalControlsProps,
+): React.ReactElement {
+  const { targets, targetId, options, optionKey, busy } = props;
+  const chosen = options.find(
+    (option) => physicalOptionKey(option) === optionKey,
+  );
+  return (
+    <div className="flex flex-col gap-4">
+      {targets.length ? (
+        <RadioGroup
+          label="Physical Target"
+          value={targetId}
+          onChange={props.onTarget}
+          options={targets.map((target) => ({
+            value: target.unitId,
+            label: target.name,
+          }))}
+        />
+      ) : (
+        <p className="text-text-theme-secondary text-sm">
+          No enemy is within reach for a physical attack.
+        </p>
+      )}
+      {targetId && (
+        <RadioGroup
+          label="Physical Attack"
+          value={optionKey}
+          onChange={props.onOption}
+          options={options.map((option) => ({
+            value: physicalOptionKey(option),
+            label: (
+              <span className="flex w-full flex-wrap justify-between gap-x-2">
+                <span>{attackTypeLabel(option.attackType, option.limb)}</span>
+                <span className="text-text-theme-secondary text-xs">
+                  {option.toHit.automaticHit
+                    ? 'Automatic hit'
+                    : `TN ${option.toHit.finalToHit}`}{' '}
+                  · {option.damage.targetDamage} dmg
+                </span>
+              </span>
+            ),
+          }))}
+        />
+      )}
+      <div className={actionRowClass}>
+        <Button
+          variant="danger"
+          size="sm"
+          disabled={busy || !targetId || !chosen}
+          onClick={() =>
+            targetId &&
+            chosen &&
+            props.onAction(physicalAction(props.unitId, targetId, chosen))
+          }
+        >
+          Declare Physical Attack
+        </Button>
+        <PassButton
+          unitId={props.unitId}
+          busy={busy}
+          onAction={props.onAction}
+        />
+      </div>
+    </div>
+  );
+}
+
+export function OpponentControls({
+  busy,
+  onOpponent,
+}: {
+  readonly busy: boolean;
+  readonly onOpponent: () => void;
+}): React.ReactElement {
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-text-theme-secondary text-sm">
+        The enemy commander decides this activation. Its choice appears on the
+        map and in Recent Combat once the server accepts it.
+      </p>
+      <div className={actionRowClass}>
+        <Button
+          variant="primary"
+          size="sm"
+          disabled={busy}
+          onClick={onOpponent}
+        >
+          Resolve Enemy Activation
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export function AdvanceControls({
+  busy,
+  detail,
+  onAction,
+}: {
+  readonly busy: boolean;
+  readonly detail: string;
+  readonly onAction: (action: CampaignAction) => void;
+}): React.ReactElement {
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-text-theme-secondary text-sm">{detail}</p>
+      <div className={actionRowClass}>
+        <Button
+          variant="primary"
+          size="sm"
+          disabled={busy}
+          onClick={() => onAction(ADVANCE_PHASE_ACTION)}
+        >
+          Advance Phase
+        </Button>
+      </div>
+    </div>
+  );
+}

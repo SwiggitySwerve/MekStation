@@ -18,6 +18,7 @@ import type { ICampaignSummary } from '@/types/campaign/SerializedCampaign';
 import { PageLayout, Card, Button, EmptyState } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { readCampaignListOmissionsFromResponse } from '@/lib/campaign/persistence';
+import { soloOperationsPath } from '@/lib/campaign/soloRoutes';
 import { CampaignCoopEntryPanel } from '@/pages-modules/gameplay/campaigns/CampaignCoopEntryPanel';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -25,6 +26,7 @@ import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { ICampaign } from '@/types/campaign/Campaign';
 
 interface CampaignListEntry {
+  readonly solo?: ICampaignSummary['solo'];
   readonly id: string;
   readonly name: string;
   readonly factionId: string;
@@ -52,7 +54,9 @@ function CampaignCard({
 }: CampaignCardProps): React.ReactElement {
   // Per PR4 of `wire-iperson-hard-cutover`: roster store is the canonical
   // personnel source - no legacy `campaign.personnel.size` fallback.
-  const personnelCount = useCampaignRosterStore((s) => s.pilots.length);
+  const personnelCount = useCampaignRosterStore(
+    (s) => campaign.solo?.personnel ?? s.pilots.length,
+  );
   return (
     <Card
       className="hover:border-accent/50 group cursor-pointer transition-all"
@@ -62,6 +66,11 @@ function CampaignCard({
       <h3 className="text-text-theme-primary group-hover:text-accent mb-2 text-lg font-semibold transition-colors">
         {campaign.name}
       </h3>
+      {campaign.solo && (
+        <span className="text-accent mb-3 inline-block text-sm font-medium">
+          Solo campaign battles
+        </span>
+      )}
 
       {campaign.legacyUnadopted && (
         <div
@@ -94,7 +103,7 @@ function CampaignCard({
         Date: {campaign.currentDate.toLocaleDateString()}
       </p>
 
-      <div className="text-text-theme-secondary flex gap-4 text-sm">
+      <div className="text-text-theme-secondary flex flex-wrap gap-4 text-sm">
         <span>{personnelCount} Personnel</span>
         <span>{campaign.forcesCount ?? 0} Forces</span>
         <span>{campaign.missionsCount ?? 0} Missions</span>
@@ -108,6 +117,9 @@ function CampaignCard({
 
 function summaryToEntry(summary: ICampaignSummary): CampaignListEntry {
   return {
+    solo: summary.solo,
+    forcesCount: summary.solo?.forces,
+    missionsCount: summary.solo?.missions,
     id: summary.id,
     name: summary.name,
     factionId: summary.factionId,
@@ -256,6 +268,10 @@ export default function CampaignsListPage(): React.ReactElement {
 
   const handleCampaignClick = useCallback(
     async (campaign: CampaignListEntry) => {
+      if (campaign.solo) {
+        await router.push(soloOperationsPath(campaign.id));
+        return;
+      }
       const isActiveCampaign = store.getState().campaign?.id === campaign.id;
       if (!isActiveCampaign) {
         await useCampaignPersistenceStore.getState().loadCampaign(campaign.id);

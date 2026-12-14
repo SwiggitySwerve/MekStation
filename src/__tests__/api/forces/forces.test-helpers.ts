@@ -94,6 +94,12 @@ const mockGetForceService = getForceService as jest.MockedFunction<
   typeof getForceService
 >;
 
+/**
+ * An empty database: no solo workspace registry and no force tables, so
+ * the routes' enrolled-workspace guards find nothing to protect.
+ */
+const emptyDatabase = { prepare: () => ({ get: () => undefined }) };
+
 // =============================================================================
 // Test Data
 // =============================================================================
@@ -182,7 +188,7 @@ describe('Forces API Routes', () => {
     mockSQLiteService.mockReturnValue(
       createMock<SQLiteService>({
         initialize: jest.fn(),
-        getDatabase: jest.fn(),
+        getDatabase: jest.fn().mockReturnValue(emptyDatabase),
         close: jest.fn(),
         isInitialized: jest.fn().mockReturnValue(true),
       }),

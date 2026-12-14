@@ -6,8 +6,8 @@
  * Redaction is data-level, not CSS. When the projection is 'redacted',
  * the shape contains no exact values, not even the unit name.
  *
- * @spec openspec/changes/add-tactical-unit-inspector-drawers/specs/tactical-map-interface/spec.md
- * @see openspec/changes/add-tactical-unit-inspector-drawers/tasks.md section 1.2
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ * @see openspec/changes/archive/2026-05-21-add-tactical-unit-inspector-drawers/tasks.md section 1.2
  */
 
 import type {
@@ -36,6 +36,7 @@ import type {
 import { mapWeightClass } from '@/components/gameplay/pages/forces/detail/ForceDetailPage.utils';
 import { assertNoLeakedSecrets } from '@/services/intel/intelGuardrails';
 import { GameSide } from '@/types/gameplay';
+import { sumLocationValues as sumValues } from '@/types/gameplay/CombatLocationHelpers';
 import {
   getVehicleWeightClass,
   isVehicleUnitType,
@@ -108,10 +109,6 @@ interface InspectorProjectionContext {
     Record<PlayerId, OpponentIntelTier>
   >;
   readonly supplemental: IInspectorSupplementalData;
-}
-
-function sumValues(record: Readonly<Record<string, number>>): number {
-  return Object.values(record).reduce((acc, v) => acc + v, 0);
 }
 
 function armorFractionToBand(remaining: number, max: number): DamageBand {

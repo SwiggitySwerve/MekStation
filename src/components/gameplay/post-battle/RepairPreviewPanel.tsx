@@ -8,12 +8,13 @@
  * Pure presentational — caller fetches the tickets from the repair
  * queue builder before render.
  *
- * @spec openspec/changes/add-post-battle-review-ui § 7 (Repair Preview Panel)
+ * @spec openspec/specs/campaign-combat-loop/spec.md
  * @module components/gameplay/post-battle/RepairPreviewPanel
  */
 
 import React from 'react';
 
+import { repairKindShortLabel } from '@/components/campaign/campaignStatusLabels';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardSection } from '@/components/ui/Card';
 import {
@@ -66,11 +67,6 @@ function kindBadgeVariant(
     default:
       return 'slate';
   }
-}
-
-function kindLabel(kind: RepairTicketKind): string {
-  if (kind === 'heat-recovery') return 'Heat recovery';
-  return kind.charAt(0).toUpperCase() + kind.slice(1);
 }
 
 export function RepairPreviewPanel({
@@ -152,7 +148,7 @@ export function RepairPreviewPanel({
               >
                 <div className="flex items-center gap-3">
                   <Badge variant={kindBadgeVariant(g.kind)} size="sm">
-                    {kindLabel(g.kind)}
+                    {repairKindShortLabel(g.kind)}
                   </Badge>
                   <span className="text-text-theme-secondary text-xs">
                     {g.count} ticket{g.count === 1 ? '' : 's'}

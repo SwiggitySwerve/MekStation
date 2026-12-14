@@ -4,11 +4,16 @@
  * PUT /api/forces/assignments/[id] - Update an assignment (pilot, unit, or both)
  * DELETE /api/forces/assignments/[id] - Clear an assignment
  *
- * @spec openspec/changes/add-force-management/proposal.md
+ * @spec openspec/specs/force-management/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import {
+  assignmentsHoldSoloLink,
+  linksSoloWorkspace,
+  SOLO_WORKSPACE_REFUSAL,
+} from '@/pages-modules/api/legacySoloWorkspaceGuard';
 import {
   initializeApiDatabase as initAssignmentDb,
   rejectMissingQueryString as readAssignmentId,
@@ -18,6 +23,7 @@ import {
 } from '@/pages-modules/api/routeHelpers';
 import { IForceOperationResult } from '@/services/forces/ForceRepository';
 import { getForceService } from '@/services/forces/ForceService';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { ForcePosition } from '@/types/force';
 
 const FORCES_ASSIGNMENTS_ID_TS_FAILED_TO_ASSIGN_PILOT_AND_UNIT_1 =
@@ -120,6 +126,14 @@ function handlePut(
           'A campaign assignment requires both campaign and roster unit IDs.',
       });
     }
+    // An enrolled workspace's roster links belong to its solo route.
+    const db = getSQLiteService().getDatabase();
+    if (
+      linksSoloWorkspace(db, body.campaignId) ||
+      assignmentsHoldSoloLink(db, [assignmentId])
+    ) {
+      return res.status(403).json({ error: SOLO_WORKSPACE_REFUSAL });
+    }
 
     // Handle pilot and unit assignment together
     if (body.pilotId !== undefined && body.unitId !== undefined) {
@@ -215,6 +229,10 @@ function handleDelete(
   res: NextApiResponse<OperationResponse | ApiErrorResponse>,
 ) {
   try {
+    const db = getSQLiteService().getDatabase();
+    if (assignmentsHoldSoloLink(db, [assignmentId])) {
+      return res.status(403).json({ error: SOLO_WORKSPACE_REFUSAL });
+    }
     const result = forceService.clearAssignment(assignmentId);
 
     if (result.success) {

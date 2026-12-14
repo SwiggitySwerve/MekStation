@@ -19,12 +19,16 @@
  * Backward compatibility: clients posting only `{ abilityId }` keep
  * working exactly as before.
  *
- * @spec openspec/changes/add-pilot-system/specs/pilot-system/spec.md
- * @spec openspec/changes/add-pilot-spa-editor-integration/proposal.md
+ * @spec openspec/specs/pilot-system/spec.md
+ * @spec openspec/specs/campaign-authority/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import {
+  pilotHeldBySoloWorkspace,
+  SOLO_WORKSPACE_REFUSAL,
+} from '@/pages-modules/api/legacySoloWorkspaceGuard';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository, getPilotService } from '@/services/pilots';
 import {
@@ -84,6 +88,12 @@ export default async function handler(
   const { id } = req.query;
   if (typeof id !== 'string') {
     return res.status(400).json({ success: false, error: 'Invalid pilot ID' });
+  }
+  // An enrolled workspace's roster pilots belong to its solo route.
+  if (pilotHeldBySoloWorkspace(getSQLiteService().getDatabase(), id)) {
+    return res
+      .status(403)
+      .json({ success: false, error: SOLO_WORKSPACE_REFUSAL });
   }
 
   if (req.method === 'DELETE') {

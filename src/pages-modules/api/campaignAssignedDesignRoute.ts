@@ -44,6 +44,7 @@ import {
 } from '@/pages-modules/api/routeHelpers';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedDesign';
+import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { sameAssignedDesignIdentity } from '@/types/campaign/AssignedDesign';
 import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
@@ -141,6 +142,8 @@ function resolve(
 ): Outcome {
   const db = getSQLiteService().getDatabase();
   return db.transaction((): Outcome => {
+    if (findSoloWorkspace(db, campaignId))
+      return respond(403, refused('Open this campaign in solo operations.'));
     const stored = readCampaign(campaignId);
     if (stored.kind === 'not_found')
       return respond(404, refused('campaign not found'));

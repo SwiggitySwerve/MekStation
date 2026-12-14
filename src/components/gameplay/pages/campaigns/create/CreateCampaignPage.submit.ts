@@ -7,6 +7,11 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 
 import { applyPreset } from '@/lib/campaign/presetService';
 import {
+  initialRosterPilotEntry,
+  wizardPilotName,
+  wizardPilotOptions,
+} from '@/lib/campaign/wizard/wizardEnrollment';
+import {
   isLibraryBackedEnrollment,
   pinSourceVersion,
 } from '@/lib/kernelPlugin/mekstation/mapRosterInstanceProvenance';
@@ -14,15 +19,8 @@ import { ensureCampaignUnitMaxStates } from '@/stores/campaign/campaignUnitMaxSt
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import {
-  DEFAULT_PILOT_SKILLS,
-  type ICreatePilotOptions,
-  PilotType,
-} from '@/types/pilot';
 
 import type {
   PilotAssignments,
@@ -83,18 +81,8 @@ function normalizePilotNamesForSubmit(
 ): SelectedPilot[] {
   return selectedPilots.map((pilot, index) => ({
     ...pilot,
-    name: `MechWarrior ${index + 1}`,
+    name: wizardPilotName(index),
   }));
-}
-
-function createWizardPilotOptions(pilot: SelectedPilot): ICreatePilotOptions {
-  return {
-    identity: { name: pilot.name },
-    type: PilotType.Persistent,
-    skills: DEFAULT_PILOT_SKILLS,
-    startingXp: 0,
-    rank: 'MechWarrior',
-  };
 }
 
 async function registerWizardPilots(
@@ -105,7 +93,7 @@ async function registerWizardPilots(
   for (const pilot of selectedPilots) {
     const vaultPilotId = await usePilotStore
       .getState()
-      .createPilot(createWizardPilotOptions(pilot));
+      .createPilot(wizardPilotOptions(pilot.name));
 
     if (!vaultPilotId) {
       const storeError = usePilotStore.getState().error;
@@ -194,21 +182,8 @@ function createPilotState({
   pilot,
   pilotAssignments,
 }: AddSelectedPilotInput): ICampaignRosterEntry {
-  const hireDate = new Date();
-
   return {
-    pilotId: pilot.vaultPilotId,
-    pilotName: pilot.name,
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
-    recoveryTime: 0,
-    hireDate,
-    primaryRole: CampaignPersonnelRole.PILOT,
-    rankIndex: 0,
+    ...initialRosterPilotEntry(pilot.vaultPilotId, pilot.name, new Date()),
     assignedUnitId: getAssignedUnitIdForPilot(
       pilotAssignments,
       pilot.vaultPilotId,

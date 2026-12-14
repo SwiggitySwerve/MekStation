@@ -11,7 +11,7 @@
  * source the gameplay page wrote to) — mirrors `replay.tsx`'s
  * client-only hydration pattern so SSR builds cleanly.
  *
- * @spec openspec/changes/add-victory-and-post-battle-summary/tasks.md § 4, § 7, § 8
+ * @spec openspec/specs/combat-analytics/spec.md
  */
 
 import Head from 'next/head';
@@ -22,6 +22,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { IGameSession } from '@/types/gameplay';
 
 import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
+import { battleResultBanner } from '@/components/gameplay/post-battle/battleResultBanner';
+import {
+  unitStatusKind,
+  UNIT_STATUS_LABEL,
+  UNIT_STATUS_TONE,
+} from '@/components/gameplay/soloReview/unitStatusWording';
 import { Button } from '@/components/ui/Button';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameSide } from '@/types/gameplay';
@@ -30,7 +36,6 @@ import {
   derivePostBattleReport,
   victoryReasonLabel,
 } from '@/utils/gameplay/postBattleReport';
-import { getUnitExitReason } from '@/utils/gameplay/unitOperability';
 
 // =============================================================================
 // Presentational Screen
@@ -70,30 +75,11 @@ export function VictoryScreen({
 }: VictoryScreenProps): React.ReactElement {
   const report = useMemo(() => derivePostBattleReport(session), [session]);
 
-  // Outcome from the player's perspective. Drives banner color +
-  // copy. Draw uses neutral gray styling.
-  const outcome: 'victory' | 'defeat' | 'draw' =
-    report.winner === 'draw'
-      ? 'draw'
-      : report.winner === playerSide
-        ? 'victory'
-        : 'defeat';
-
-  const outcomeLabel =
-    outcome === 'victory'
-      ? 'VICTORY'
-      : outcome === 'defeat'
-        ? 'DEFEAT'
-        : 'DRAW';
-
-  // Tailwind colors are explicit per outcome so screenreaders get the
-  // correct semantic word + sighted users get the visual cue.
-  const outcomeColorClass =
-    outcome === 'victory'
-      ? 'text-emerald-400'
-      : outcome === 'defeat'
-        ? 'text-red-500'
-        : 'text-text-theme-secondary';
+  const {
+    result: outcome,
+    label: outcomeLabel,
+    color: outcomeColorClass,
+  } = battleResultBanner(report.winner, playerSide);
 
   // victoryReasonLabel takes 'winner'|'loser' perspective. The loser
   // gets the personalized "You conceded" copy.
@@ -148,21 +134,9 @@ export function VictoryScreen({
             <tbody className="text-text-theme-primary">
               {report.units.map((unit) => {
                 const state = session.currentState.units[unit.unitId];
-                const exitReason = state ? getUnitExitReason(state) : null;
-                const status = state?.destroyed
-                  ? 'Destroyed'
-                  : exitReason === 'ejected'
-                    ? 'Ejected'
-                    : exitReason === 'retreated'
-                      ? 'Retreated'
-                      : state?.shutdown
-                        ? 'Shutdown'
-                        : 'Operational';
-                const statusClass = state?.destroyed
-                  ? 'text-red-400'
-                  : exitReason !== null || state?.shutdown
-                    ? 'text-amber-400'
-                    : 'text-emerald-400';
+                const kind = state ? unitStatusKind(state) : 'operational';
+                const status = UNIT_STATUS_LABEL[kind];
+                const statusClass = UNIT_STATUS_TONE[kind];
                 return (
                   <tr
                     key={unit.unitId}

@@ -176,7 +176,7 @@ export default function HomePage(): React.ReactElement {
     async function fetchStats() {
       try {
         const [unitsRes, equipmentRes] = await Promise.all([
-          fetch('/api/catalog'),
+          fetch('/api/catalog?countOnly=true'),
           fetch('/api/equipment/catalog'),
         ]);
 

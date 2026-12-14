@@ -3,6 +3,7 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type { IGameEvent, IGameState } from '@/types/gameplay';
 
 import {
+  applyEvent,
   deriveState,
   createInitialGameState,
 } from '@/utils/gameplay/gameState';
@@ -17,6 +18,7 @@ export interface ReplaySequenceBounds {
 interface AdvanceReplayIndexOptions {
   readonly events: readonly IGameEvent[];
   readonly gameId: string;
+  readonly verifiedOpeningState?: IGameState;
   readonly onCompleteRef: MutableRefObject<(() => void) | undefined>;
   readonly onEventReachedRef: MutableRefObject<
     ((event: IGameEvent, state: IGameState) => void) | undefined
@@ -46,13 +48,28 @@ export function getEventAtIndex(
   return events[index];
 }
 
+/**
+ * The state after events[currentIndex]. With `verifiedOpeningState` (the
+ * state a verifier already folded from events[0]), that state stands for
+ * events[0] and the later events are applied to it with the shared
+ * applyEvent; events[0] itself is never folded again.
+ */
 export function deriveReplayState(
   gameId: string,
   events: readonly IGameEvent[],
   currentIndex: number,
+  verifiedOpeningState?: IGameState,
 ): IGameState {
   if (events.length === 0) {
     return createInitialGameState(gameId);
+  }
+
+  if (verifiedOpeningState) {
+    let state = verifiedOpeningState;
+    for (let index = 1; index <= currentIndex; index += 1) {
+      state = applyEvent(state, events[index]);
+    }
+    return state;
   }
 
   return deriveState(gameId, events.slice(0, currentIndex + 1));
@@ -87,9 +104,11 @@ export function advanceReplayIndex(
 
   const event = options.events[nextIndex];
   if (options.onEventReachedRef.current && event) {
-    const nextState = deriveState(
+    const nextState = deriveReplayState(
       options.gameId,
-      options.events.slice(0, nextIndex + 1),
+      options.events,
+      nextIndex,
+      options.verifiedOpeningState,
     );
     options.onEventReachedRef.current(event, nextState);
   }
