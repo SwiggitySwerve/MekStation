@@ -145,16 +145,29 @@ describe('Standard Validation Rules', () => {
       expect(result.passed).toBe(true);
     });
 
-    it('should warn for improperly rounded weight', () => {
+    it('should pass without warning for legal 0.01 t precision weights (e.g. 49.75 t)', () => {
       const context = createContext({
-        totalWeight: 50.3,
+        totalWeight: 49.75,
       });
 
       const result = WeightRoundingRule.validate(context);
 
       expect(result.passed).toBe(true);
-      expect(result.warnings).toHaveLength(1);
-      expect(result.warnings[0].message).toContain('not properly rounded');
+      expect(result.errors).toHaveLength(0);
+      expect(result.warnings).toHaveLength(0);
+    });
+
+    it('should fail for negative totalWeight', () => {
+      const context = createContext({
+        totalWeight: -5,
+      });
+
+      const result = WeightRoundingRule.validate(context);
+
+      expect(result.passed).toBe(false);
+      expect(result.errors).toHaveLength(1);
+      expect(result.errors[0].path).toBe('totalWeight');
+      expect(result.errors[0].actual).toBe('-5');
     });
 
     it('should pass when totalWeight is undefined', () => {

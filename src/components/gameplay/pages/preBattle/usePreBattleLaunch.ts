@@ -14,6 +14,7 @@ import type { IPilot } from '@/types/pilot';
 import {
   buildPreparedBattleData,
   getAssignedUnitIds,
+  type CampaignRosterBinding,
 } from '@/components/gameplay/pages/preBattleSessionBuilder';
 import {
   publishCombatOutcome,
@@ -23,13 +24,26 @@ import { GameEngine } from '@/engine/GameEngine';
 import { createGridFromTerrainPreset } from '@/engine/GameEngine.helpers';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
 import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
+import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
 import {
   linkEncounterSession,
   completeEncounterSession,
 } from '@/services/encounter/encounterLifecycleClient';
 import { recordCampaignBattleUnitManifest } from '@/stores/campaign/campaignBattleUnitManifests';
+import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
+import {
+  hasUnsettledCampaignPersistence,
+  useCampaignPersistenceStore,
+} from '@/stores/campaign/useCampaignPersistenceStore';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { GameSide } from '@/types/gameplay';
 import { logger } from '@/utils/logger';
+
+import {
+  resolveLaunchCampaign,
+  type IResolvedLaunchCampaign,
+} from './preBattleLaunchLinkage';
 
 export type BattleMode = 'auto' | 'interactive' | 'spectator';
 
@@ -63,7 +77,9 @@ export interface IPreBattleLaunchLinkage extends IBattleLaunchLinkage {
 }
 
 function nonEmpty(value: string | null | undefined): string | null {
-  return typeof value === 'string' && value.trim().length > 0 ? value : null;
+  return typeof value === 'string' && value.trim().length > 0
+    ? value.trim()
+    : null;
 }
 
 function hasCampaignOutcomeLinkage(
@@ -92,6 +108,41 @@ export function buildGameSessionRoute(
     missionId,
   });
   return `/gameplay/games/${sessionId}?${params.toString()}`;
+}
+
+/**
+ * The roster of the campaign this launch is linked to, so roster-linked
+ * slots fight as their assigned revision. A loaded roster for another
+ * campaign is never borrowed: `null` makes those slots refuse.
+ */
+async function linkedCampaignRoster(
+  resolved: IResolvedLaunchCampaign,
+  force: IForce,
+): Promise<readonly CampaignRosterBinding[] | null | undefined> {
+  if (!force.assignments?.some((slot) => slot.unitId && slot.rosterUnitId))
+    return undefined;
+  if (resolved.conflict) return null;
+  const campaignId = resolved.campaignId;
+  if (!campaignId) return undefined;
+  const roster = useCampaignRosterStore.getState();
+  const live = getCampaignStore().getState().campaign;
+  if (
+    (roster.campaignId && roster.campaignId !== campaignId) ||
+    (live && live.id !== campaignId)
+  )
+    return null;
+  if (roster.campaignId === campaignId && live) return roster.units;
+  // A direct encounter link can precede the campaign page's first load.
+  // Use the normal campaign loader so the launch manifest has a live owner.
+  if (hasUnsettledCampaignPersistence()) return null;
+  installCampaignPersistenceWiring();
+  if (!(await useCampaignPersistenceStore.getState().loadCampaign(campaignId)))
+    return null;
+  const loaded = useCampaignRosterStore.getState();
+  return loaded.campaignId === campaignId &&
+    getCampaignStore().getState().campaign?.id === campaignId
+    ? loaded.units
+    : null;
 }
 
 /**
@@ -223,12 +274,35 @@ export function usePreBattleLaunch({
           return;
         }
 
-        const { playerAdapted, opponentAdapted, gameUnits, unitManifest } =
-          await buildPreparedBattleData({
+        const resolvedCampaign = resolveLaunchCampaign(
+          linkage?.campaignId,
+          playerForce,
+        );
+        const campaignId = resolvedCampaign.campaignId;
+        const {
+          playerAdapted,
+          opponentAdapted,
+          gameUnits,
+          unitManifest,
+          assignedCatalogUnits,
+        } = await buildPreparedBattleData({
+          playerForce,
+          opponentForce,
+          pilots,
+          campaignRoster: await linkedCampaignRoster(
+            resolvedCampaign,
             playerForce,
-            opponentForce,
-            pilots,
-          });
+          ),
+          readCampaignDesign: campaignId
+            ? (unit) => fetchAssignedDesign(campaignId, unit)
+            : undefined,
+        });
+        const sessionLinkage =
+          campaignId &&
+          !nonEmpty(linkage?.campaignId) &&
+          assignedCatalogUnits?.length
+            ? { ...linkage, campaignId }
+            : linkage;
 
         if (playerAdapted.length === 0 || opponentAdapted.length === 0) {
           showToast({
@@ -253,11 +327,15 @@ export function usePreBattleLaunch({
             playerAdapted,
             opponentAdapted,
             gameUnits,
-            linkage,
+            sessionLinkage,
           );
           recordCampaignLaunchManifest(session, linkage, unitManifest);
           // A route fallback can reload the page and discard the result in memory.
-          await persistInteractiveLaunchRecoveryLog(session);
+          await persistInteractiveLaunchRecoveryLog(
+            session,
+            undefined,
+            assignedCatalogUnits,
+          );
           await linkEncounterSession(session, { restart: true });
           await completeEncounterSession(session);
           const outcomePublished = publishAutoResolvedCampaignOutcome(
@@ -288,14 +366,22 @@ export function usePreBattleLaunch({
           playerAdapted,
           opponentAdapted,
           gameUnits,
-          linkage,
+          sessionLinkage,
         );
         const session = interactiveSession.getSession();
         recordCampaignLaunchManifest(session, linkage, unitManifest);
 
+        // Spectator turns append to the same match log. A campaign needs
+        // its opening events and assignment metadata before the first turn.
+        if (mode === 'interactive' || campaignId) {
+          await persistInteractiveLaunchRecoveryLog(
+            session,
+            undefined,
+            assignedCatalogUnits,
+          );
+        }
+        await linkEncounterSession(session, { restart: true });
         if (mode === 'interactive') {
-          await persistInteractiveLaunchRecoveryLog(session);
-          await linkEncounterSession(session, { restart: true });
           setInteractiveSession(interactiveSession);
           logger.info('Interactive session created', { sessionId: session.id });
           showToast({
@@ -307,7 +393,6 @@ export function usePreBattleLaunch({
           return;
         }
 
-        await linkEncounterSession(session, { restart: true });
         setSpectatorMode(interactiveSession, {
           enabled: true,
           playing: true,

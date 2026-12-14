@@ -72,8 +72,19 @@ function affordabilityFor(budget: IBudgetOption): {
  */
 export function buildCostLedgerRows(
   intent: IMovementIntentState,
+  paidStandingMp = 0,
+  standingRow?: { readonly id: string; readonly label: string },
 ): readonly ICostLedgerRow[] {
   const rows: ICostLedgerRow[] = [];
+  if (paidStandingMp > 0) {
+    rows.push({
+      index: -1,
+      id: standingRow?.id ?? 'paid-stand-up',
+      label: standingRow?.label ?? 'Stand Up (paid)',
+      mpCost: paidStandingMp,
+      removable: false,
+    });
+  }
   intent.items.forEach((item, index) => {
     if (item.kind === 'posture') {
       rows.push({

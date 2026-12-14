@@ -97,4 +97,33 @@ describe('validateFormula', () => {
       'Unknown formula type: UNKNOWN',
     ]);
   });
+
+  it('allows nativeTonCeiling only on CEIL_DIVIDE formulas', () => {
+    expect(
+      validateFormula({
+        type: 'CEIL_DIVIDE',
+        field: 'directFireWeaponTonnage',
+        divisor: 5,
+        nativeTonCeiling: true,
+      }),
+    ).toEqual([]);
+
+    expect(
+      validateFormula({
+        type: 'FIXED',
+        value: 1,
+        nativeTonCeiling: true,
+      }),
+    ).toContain('nativeTonCeiling requires CEIL_DIVIDE');
+
+    expect(
+      validateFormula({
+        type: 'MULTIPLY_ROUND',
+        field: 'tonnage',
+        multiplier: 0.1,
+        roundTo: 0.5,
+        nativeTonCeiling: true,
+      }),
+    ).toContain('nativeTonCeiling requires CEIL_DIVIDE');
+  });
 });

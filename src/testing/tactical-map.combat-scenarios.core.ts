@@ -15,6 +15,7 @@ import {
   rollInitiative,
   startGame,
 } from '@/utils/gameplay/gameSession';
+import { resolveAttackerTorsoFacing } from '@/utils/gameplay/weaponMountFiringArc';
 
 import { createTacticalMapTerrainGrid } from './tactical-map.fixture-helpers';
 import {
@@ -51,7 +52,14 @@ export function overlayUnitStates(
     ...Object.fromEntries(
       Object.entries(overrides).map(([unitId, unitState]) => [
         unitId,
-        { ...units[unitId], ...unitState },
+        {
+          ...units[unitId],
+          ...unitState,
+          // Placement replaces the initial facing just as a movement event does.
+          secondaryFacing:
+            unitState.secondaryFacing ?? resolveAttackerTorsoFacing(unitState),
+          torsoTwist: unitState.torsoTwist,
+        },
       ]),
     ),
   };

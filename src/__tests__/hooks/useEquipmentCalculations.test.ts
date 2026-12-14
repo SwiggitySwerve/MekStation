@@ -10,7 +10,10 @@ import { join } from 'node:path';
 
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
-import { useEquipmentCalculations } from '@/hooks/useEquipmentCalculations';
+import {
+  useEquipmentCalculations,
+  useRemainingCapacity,
+} from '@/hooks/useEquipmentCalculations';
 import { useUnitCalculations } from '@/hooks/useUnitCalculations';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
@@ -465,6 +468,71 @@ describe('useEquipmentCalculations', () => {
       expect(result.current.unallocatedCount).toBe(3);
       expect(result.current.allocatedEquipment.length).toBe(2);
       expect(result.current.unallocatedEquipment.length).toBe(3);
+    });
+  });
+
+  // Local contract: 0.01 t precision applies after summing raw contributions.
+  describe('useRemainingCapacity precision', () => {
+    it('sums raw structural and equipment weights before applying 0.01 t precision without mutating items', () => {
+      const items = [
+        createMockEquipment({ instanceId: 'a', weight: 0.004 }),
+        createMockEquipment({ instanceId: 'b', weight: 0.004 }),
+      ];
+      // Raw sum = 49.99 + 0.008 = 49.998 -> rounds to 50.00 -> 0 remaining.
+      const { result: fullResult } = renderHook(() =>
+        useRemainingCapacity(50, 49.99, items),
+      );
+      expect(fullResult.current.remainingWeight).toBe(0);
+      expect(items.map((i) => i.weight)).toEqual([0.004, 0.004]);
+
+      // Raw sum = 49.994 + 0.004 = 49.998 -> rounds to 50.00 -> 0 remaining
+      // (pre-quantizing structural and equipment separately would give 49.99 + 0 = 0.01).
+      const { result: crossTermResult } = renderHook(() =>
+        useRemainingCapacity(50, 49.994, [items[0]]),
+      );
+      expect(crossTermResult.current.remainingWeight).toBe(0);
+
+      // Raw sum = 49.98 + 0.004 = 49.984 -> rounds to 49.98 -> 0.02 remaining.
+      const { result: freeResult } = renderHook(() =>
+        useRemainingCapacity(50, 49.98, [items[0]]),
+      );
+      expect(freeResult.current.remainingWeight).toBe(0.02);
+
+      // Sub-0.01 t overage clamps cleanly to 0 without -0.
+      const { result: noiseResult } = renderHook(() =>
+        useRemainingCapacity(50, 50, [items[0]]),
+      );
+      expect(noiseResult.current.remainingWeight).toBe(0);
+      expect(Object.is(noiseResult.current.remainingWeight, -0)).toBe(false);
+
+      // Finite overweight clamps to 0 (distinguishable from invalid undefined).
+      const { result: overweightResult } = renderHook(() =>
+        useRemainingCapacity(50, 55, []),
+      );
+      expect(overweightResult.current.remainingWeight).toBe(0);
+
+      // Non-finite inputs return undefined instead of leaking NaN or fabricating 0.
+      const { result: nanTonnage } = renderHook(() =>
+        useRemainingCapacity(Number.NaN, 20, []),
+      );
+      expect(nanTonnage.current.remainingWeight).toBeUndefined();
+
+      const { result: nanStructure } = renderHook(() =>
+        useRemainingCapacity(50, Number.NaN, []),
+      );
+      expect(nanStructure.current.remainingWeight).toBeUndefined();
+
+      const { result: nanItem } = renderHook(() =>
+        useRemainingCapacity(50, 20, [
+          createMockEquipment({ instanceId: 'bad', weight: Number.NaN }),
+        ]),
+      );
+      expect(nanItem.current.remainingWeight).toBeUndefined();
+
+      const { result: infTonnage } = renderHook(() =>
+        useRemainingCapacity(Number.POSITIVE_INFINITY, 20, []),
+      );
+      expect(infTonnage.current.remainingWeight).toBeUndefined();
     });
   });
 });

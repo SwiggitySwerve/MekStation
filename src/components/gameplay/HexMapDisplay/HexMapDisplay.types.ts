@@ -1,6 +1,7 @@
 import type { ReactNode, Ref } from 'react';
 
 import type {
+  IEnvironmentalConditions,
   IGameEvent,
   IGameState,
   IHexCoordinate,
@@ -59,6 +60,8 @@ export interface HexMapDisplayProps {
   unitWeapons?: Record<string, readonly IWeaponStatus[]>;
   selectedWeaponIds?: readonly string[];
   combatState?: IGameState | null;
+  optionalRules?: readonly string[];
+  environmentalConditions?: IEnvironmentalConditions;
   friendlySide?: GameSide;
   objectives?: Readonly<Record<string, IObjectiveMarker>>;
   highlightPath?: readonly IHexCoordinate[];

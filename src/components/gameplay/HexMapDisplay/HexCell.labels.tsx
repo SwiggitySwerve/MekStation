@@ -86,9 +86,12 @@ export function formatCombatLabel(combatInfo: ICombatRangeHex): string {
     combatInfo.targetVisibilityState !== 'none'
       ? `, visibility ${combatInfo.targetVisibilityState}`
       : '';
-  const coverLabel = combatInfo.targetCoverReason
-    ? `, ${combatInfo.targetCoverReason}`
-    : '';
+  const coverReasons = [
+    combatInfo.targetCoverReason,
+    combatInfo.targetHullDownReason,
+  ].filter(Boolean);
+  const coverLabel =
+    coverReasons.length > 0 ? `, ${coverReasons.join('; ')}` : '';
   const minimumRangeLabel = combatInfo.minimumRangeReason
     ? `, ${combatInfo.minimumRangeReason}`
     : '';

@@ -133,11 +133,17 @@ describe('createDefaultProtoMechState', () => {
     const light = createDefaultProtoMechState({ tonnage: 3 });
     expect(light.weightClass).toBe(ProtoWeightClass.LIGHT);
 
-    const medium = createDefaultProtoMechState({ tonnage: 6 });
+    const medium = createDefaultProtoMechState({ tonnage: 5 });
     expect(medium.weightClass).toBe(ProtoWeightClass.MEDIUM);
 
-    const heavy = createDefaultProtoMechState({ tonnage: 8 });
+    const heavy = createDefaultProtoMechState({ tonnage: 6 });
     expect(heavy.weightClass).toBe(ProtoWeightClass.HEAVY);
+
+    const assault = createDefaultProtoMechState({ tonnage: 8 });
+    expect(assault.weightClass).toBe(ProtoWeightClass.ASSAULT);
+
+    const ultraheavy = createDefaultProtoMechState({ tonnage: 13 });
+    expect(ultraheavy.weightClass).toBe(ProtoWeightClass.ULTRAHEAVY);
   });
 
   it('initialises mainGunWeaponId as undefined', () => {
@@ -272,19 +278,24 @@ describe('useProtoMechStore actions', () => {
 // =============================================================================
 
 describe('getProtoWeightClass', () => {
-  it('2–4 t → Light', () => {
+  it('2–3 t → Light', () => {
     expect(getProtoWeightClass(2)).toBe(ProtoWeightClass.LIGHT);
-    expect(getProtoWeightClass(4)).toBe(ProtoWeightClass.LIGHT);
+    expect(getProtoWeightClass(3)).toBe(ProtoWeightClass.LIGHT);
   });
 
-  it('5–7 t → Medium', () => {
+  it('4–5 t → Medium', () => {
+    expect(getProtoWeightClass(4)).toBe(ProtoWeightClass.MEDIUM);
     expect(getProtoWeightClass(5)).toBe(ProtoWeightClass.MEDIUM);
-    expect(getProtoWeightClass(7)).toBe(ProtoWeightClass.MEDIUM);
   });
 
-  it('8–9 t → Heavy', () => {
-    expect(getProtoWeightClass(8)).toBe(ProtoWeightClass.HEAVY);
-    expect(getProtoWeightClass(9)).toBe(ProtoWeightClass.HEAVY);
+  it('6–7 t → Heavy', () => {
+    expect(getProtoWeightClass(6)).toBe(ProtoWeightClass.HEAVY);
+    expect(getProtoWeightClass(7)).toBe(ProtoWeightClass.HEAVY);
+  });
+
+  it('8–9 t → Assault', () => {
+    expect(getProtoWeightClass(8)).toBe(ProtoWeightClass.ASSAULT);
+    expect(getProtoWeightClass(9)).toBe(ProtoWeightClass.ASSAULT);
   });
 
   it('10–15 t → Ultraheavy', () => {
@@ -294,7 +305,7 @@ describe('getProtoWeightClass', () => {
 
   // Ultraheavy is any mass above TestProtoMek.MAX_STD_TONNAGE (PMChassisView.java:205-207).
   it('is Ultraheavy above 9 t, not from 10 t', () => {
-    expect(getProtoWeightClass(9)).toBe(ProtoWeightClass.HEAVY);
+    expect(getProtoWeightClass(9)).toBe(ProtoWeightClass.ASSAULT);
     expect(getProtoWeightClass(9.5)).toBe(ProtoWeightClass.ULTRAHEAVY);
   });
 });

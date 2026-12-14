@@ -1,10 +1,12 @@
 import React, { useMemo } from 'react';
 
 import type { ICombatRangeHex } from '@/types/gameplay';
+import type { IUnitGameState } from '@/types/gameplay/GameSessionInterfaces';
 import type {
   IHexCoordinate,
   IHexGrid,
 } from '@/types/gameplay/HexGridInterfaces';
+import type { IOccupiedLineOfSightContext } from '@/utils/gameplay/lineOfSight.occupied';
 import type {
   LOSBlockerMetadata,
   LOSClassification,
@@ -14,6 +16,7 @@ import type {
 import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { hexEquals } from '@/utils/gameplay/hexMath';
+import { losOptionsForEndpoints } from '@/utils/gameplay/lineOfSight.occupied';
 import { classifyLOS } from '@/utils/overlays/losClassifier';
 
 import {
@@ -30,6 +33,17 @@ export interface LineOfSightOverlayProps {
   readonly enabled?: boolean;
   readonly fromElevation?: number;
   readonly toElevation?: number;
+  readonly optionalRules?: readonly string[];
+  /**
+   * Shared occupied LOS context for the board (grounded DropShip footprints
+   * the viewer may know). When present it replaces `grid` and carries the
+   * optional rules; the observer and target ids are excluded per
+   * `LosEffects.java:1536-1541` at MegaMek 48fcb2f64a1b.
+   */
+  readonly losContext?: IOccupiedLineOfSightContext | null;
+  readonly losUnits?: Readonly<Record<string, IUnitGameState>>;
+  readonly observerUnitId?: string;
+  readonly targetUnitId?: string;
   readonly combatProjection?: ICombatRangeHex;
   readonly testId?: string;
 }
@@ -53,6 +67,16 @@ function coordsEqual(
   return hexEquals(left, right);
 }
 
+function optionalRulesEqual(
+  left: readonly string[] | undefined,
+  right: readonly string[] | undefined,
+): boolean {
+  if (left === right) return true;
+  if (left === undefined || right === undefined) return false;
+  if (left.length !== right.length) return false;
+  return left.every((rule, index) => rule === right[index]);
+}
+
 export function areLineOfSightOverlayPropsEqual(
   previous: LineOfSightOverlayProps,
   next: LineOfSightOverlayProps,
@@ -64,6 +88,11 @@ export function areLineOfSightOverlayPropsEqual(
     previous.enabled === next.enabled &&
     previous.fromElevation === next.fromElevation &&
     previous.toElevation === next.toElevation &&
+    optionalRulesEqual(previous.optionalRules, next.optionalRules) &&
+    previous.losContext === next.losContext &&
+    previous.losUnits === next.losUnits &&
+    previous.observerUnitId === next.observerUnitId &&
+    previous.targetUnitId === next.targetUnitId &&
     previous.combatProjection === next.combatProjection &&
     previous.testId === next.testId
   );
@@ -237,17 +266,48 @@ function LineOfSightOverlayComponent({
   enabled = true,
   fromElevation,
   toElevation,
+  optionalRules,
+  losContext,
+  losUnits,
+  observerUnitId,
+  targetUnitId,
   combatProjection,
   testId = 'line-of-sight-overlay',
 }: LineOfSightOverlayProps): React.ReactElement {
   const prefersReducedMotion = usePrefersReducedMotion();
   const classification = useMemo(() => {
-    if (!enabled || !origin || !target || !grid) return null;
+    if (!enabled || !origin || !target) return null;
+    if (losContext) {
+      return classifyLOS(origin, target, losContext.grid, {
+        fromElevation,
+        toElevation,
+        losOptions: losOptionsForEndpoints(
+          losContext,
+          observerUnitId,
+          targetUnitId,
+          losUnits,
+        ),
+      });
+    }
+    if (!grid) return null;
     return classifyLOS(origin, target, grid, {
       fromElevation,
       toElevation,
+      optionalRules,
     });
-  }, [enabled, fromElevation, grid, origin, target, toElevation]);
+  }, [
+    enabled,
+    fromElevation,
+    grid,
+    losContext,
+    losUnits,
+    observerUnitId,
+    optionalRules,
+    origin,
+    target,
+    targetUnitId,
+    toElevation,
+  ]);
 
   if (!classification || !origin || !target) {
     return (
@@ -261,7 +321,7 @@ function LineOfSightOverlayComponent({
   }
 
   const style = LOS_STYLES[classification.state];
-  const start = hexToPixel(origin);
+  const start = hexToPixel(classification.engineResult.lineOrigin ?? origin);
   const end = hexToPixel(classification.lineEnd);
   const projectionSummary = combatProjectionSummary(combatProjection);
   const announcement = projectionSummary

@@ -41,6 +41,7 @@ interface BaseMovementRangeParams {
   readonly movementType: MovementType;
   readonly environmentalConditions: IGameSession['config']['environmentalConditions'];
   readonly optionalRules: readonly string[];
+  readonly hasJustStood?: boolean;
 }
 
 export function getRawMovementCapability(
@@ -85,11 +86,17 @@ export function resolveMovementCapability(
 export function buildMovementGrid(
   interactiveSession: IGameplaySessionPort | null,
   session: IGameSession | null,
+  selectedUnitState: IGameSession['currentState']['units'][string] | null,
 ): IHexGrid | null {
   if (!interactiveSession) return null;
   const baseGrid = interactiveSession.getGrid();
   return session
-    ? gridWithUnitOccupants(baseGrid, session.currentState.units)
+    ? gridWithUnitOccupants(
+        baseGrid,
+        session.currentState.units,
+        selectedUnitState ?? undefined,
+        (id) => interactiveSession.getMovementCapability(id),
+      )
     : baseGrid;
 }
 
@@ -105,6 +112,7 @@ function deriveMovementRangeForType(
     capability,
     environmentalConditions,
     optionalRules,
+    hasJustStood,
   } = params;
   if (!selectedUnitState || !movementGrid || !capability) return [];
   return deriveReachableHexes(
@@ -113,7 +121,7 @@ function deriveMovementRangeForType(
     movementGrid,
     capability,
     'normal',
-    { environmentalConditions, optionalRules },
+    { environmentalConditions, optionalRules, hasJustStood },
   );
 }
 
@@ -126,6 +134,7 @@ export function deriveBaseMovementRangeHexes({
   movementType,
   environmentalConditions,
   optionalRules,
+  hasJustStood,
 }: BaseMovementRangeParams): readonly IMovementRangeHex[] {
   if (
     !interactiveSession ||
@@ -146,6 +155,7 @@ export function deriveBaseMovementRangeHexes({
     canProjectMovement,
     environmentalConditions,
     optionalRules,
+    hasJustStood,
   };
   const primary = deriveMovementRangeForType({ ...rangeParams, movementType });
 
@@ -205,7 +215,9 @@ export function deriveHoveredMovementProjection(params: {
   readonly canProjectMovement: boolean;
   readonly movementType: MovementType;
   readonly baseMovementRangeLookup: Map<string, IMovementRangeHex>;
+  readonly environmentalConditions?: IGameSession['config']['environmentalConditions'];
   readonly optionalRules: readonly string[];
+  readonly hasJustStood?: boolean;
 }): IMovementRangeHex | null {
   const {
     hoveredHex,
@@ -216,7 +228,9 @@ export function deriveHoveredMovementProjection(params: {
     canProjectMovement,
     movementType,
     baseMovementRangeLookup,
+    environmentalConditions,
     optionalRules,
+    hasJustStood,
   } = params;
   if (
     !hoveredHex ||
@@ -238,7 +252,7 @@ export function deriveHoveredMovementProjection(params: {
     capability,
     hoveredHex,
     'normal',
-    { optionalRules },
+    { environmentalConditions, optionalRules, hasJustStood },
   );
 }
 

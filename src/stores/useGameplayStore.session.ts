@@ -1,3 +1,4 @@
+import type { InteractiveSession } from '@/engine/GameEngine';
 /**
  * Session lifecycle helpers for `useGameplayStore`.
  *
@@ -9,8 +10,6 @@
  * Behavior is byte-for-byte identical to the original inline
  * implementation.
  */
-
-import type { InteractiveSession } from '@/engine/GameEngine';
 import type { IWeapon } from '@/simulation/ai/types';
 
 import {
@@ -36,6 +35,8 @@ import {
   IPilotSpaSummary,
   IWeaponStatus,
 } from '@/types/gameplay';
+import { weaponRangeProfile } from '@/utils/gameplay/range';
+import { inferWeaponCategory } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { InteractivePhase } from './useGameplayStore.helpers';
 
@@ -229,6 +230,7 @@ function weaponStatusFromEngineWeapon(weapon: IWeapon): IWeaponStatus {
   return {
     id: weapon.id,
     name: weapon.name,
+    category: inferWeaponCategory(weapon),
     location: normalizeWeaponLocation(weapon.location),
     ...(weapon.mountingArc !== undefined
       ? { mountingArc: weapon.mountingArc }
@@ -246,15 +248,7 @@ function weaponStatusFromEngineWeapon(weapon: IWeapon): IWeaponStatus {
     firedThisTurn: false,
     heat: weapon.heat,
     damage: weapon.damage,
-    ranges: {
-      short: weapon.shortRange,
-      medium: weapon.mediumRange,
-      long: weapon.longRange,
-      ...(weapon.extremeRange !== undefined
-        ? { extreme: weapon.extremeRange }
-        : {}),
-      ...(weapon.minRange > 0 ? { minimum: weapon.minRange } : {}),
-    },
+    ranges: weaponRangeProfile(weapon),
   };
 }
 

@@ -19,6 +19,12 @@ let mockSelectedRosterUnits: readonly {
   readonly readiness: 'Ready';
 }[] = [];
 let mockRouteCampaignId = 'campaign-alpha';
+// Stored copies have their own suite (*.assignedDesign.test.ts); these
+// units are unbound, so launch keeps the catalog rules this suite pins.
+jest.mock('@/services/campaignPersistence/fetchAssignedDesign', () => ({
+  fetchAssignedDesign: jest.fn(async () => ({ kind: 'unbound' })),
+}));
+
 jest.mock('next/router', () => ({
   useRouter: () => ({
     push: mockRouterPush,
@@ -415,6 +421,44 @@ describe('CampaignDashboardPage reactivity', () => {
         .getState()
         .campaign?.missions.get(materializeInput?.missionId)?.scenarioIds,
     ).toContain('encounter-ready');
+  });
+
+  it('re-reads stored copies at launch and stops on a refusal before materializing', async () => {
+    const { fetchAssignedDesign } = jest.requireMock<{
+      fetchAssignedDesign: jest.Mock;
+    }>('@/services/campaignPersistence/fetchAssignedDesign');
+    fetchAssignedDesign.mockClear();
+    fetchAssignedDesign.mockResolvedValueOnce({
+      kind: 'refused',
+      message: 'roster unit unit-alpha names a different design',
+    });
+    mockReadinessCanLaunch = true;
+    mockSelectedRosterUnits = [
+      {
+        unitId: 'unit-alpha',
+        unitName: 'Locust LCT-1V',
+        unitRef: 'locust-lct-1v',
+        pilotId: 'pilot-alpha',
+        readiness: 'Ready',
+      },
+    ];
+    render(<CampaignDashboardPage />);
+
+    await waitForLaunchReady();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Generate Mission' }),
+    );
+
+    expect(
+      await screen.findByText(/names a different design/),
+    ).toBeInTheDocument();
+    expect(fetchAssignedDesign).toHaveBeenCalledWith(
+      mockRouteCampaignId,
+      expect.objectContaining({ unitId: 'unit-alpha' }),
+    );
+    expect(mockMaterializeCampaignMissionEncounter).not.toHaveBeenCalled();
+    expect(mockRosterCreateMission).not.toHaveBeenCalled();
+    expect(mockPersistCampaign).not.toHaveBeenCalled();
   });
 
   it('keeps the dashboard in place when the generated mission checkpoint fails', async () => {

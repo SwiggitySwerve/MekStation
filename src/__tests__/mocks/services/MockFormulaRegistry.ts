@@ -24,21 +24,11 @@ import {
 const TEST_FORMULAS: Map<string, IVariableFormulas> = new Map([
   [
     'targeting-computer-is',
-    {
-      weight: ceilDivide('directFireWeaponTonnage', 4),
-      criticalSlots: equalsWeight(),
-      cost: multiply('weight', 10000),
-      requiredContext: ['directFireWeaponTonnage'],
-    },
+    VARIABLE_EQUIPMENT_FORMULAS['targeting-computer-is'],
   ],
   [
     'targeting-computer-clan',
-    {
-      weight: ceilDivide('directFireWeaponTonnage', 5),
-      criticalSlots: equalsWeight(),
-      cost: multiply('weight', 10000),
-      requiredContext: ['directFireWeaponTonnage'],
-    },
+    VARIABLE_EQUIPMENT_FORMULAS['targeting-computer-clan'],
   ],
   ['masc-is', VARIABLE_EQUIPMENT_FORMULAS['masc-is']],
   ['masc-clan', VARIABLE_EQUIPMENT_FORMULAS['masc-clan']],

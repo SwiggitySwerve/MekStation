@@ -19,17 +19,32 @@ export function useFogRedactedEvents(
 ): readonly IGameEvent[] {
   const checkpointRef = useRef<IFogEventCheckpoint | null>(null);
   const fogOfWar = session.config.fogOfWar === true;
+  const optionalRules = session.config.optionalRules;
   const { id: gameId, events, sideOwners } = session;
   return useMemo(() => {
     if (!fogOfWar) return events;
     const checkpoint = redactEventsForViewer(
       events,
-      { gameId, viewerPlayerId, sideOwners: sideOwners ?? null, grid },
+      {
+        gameId,
+        viewerPlayerId,
+        sideOwners: sideOwners ?? null,
+        grid,
+        ...(optionalRules !== undefined ? { optionalRules } : {}),
+      },
       checkpointRef.current,
     );
     // A pure function of the event prefix and viewer, so keeping it from a
     // render React discards is still correct for the next one.
     checkpointRef.current = checkpoint;
     return checkpoint.delivered;
-  }, [events, fogOfWar, gameId, grid, sideOwners, viewerPlayerId]);
+  }, [
+    events,
+    fogOfWar,
+    gameId,
+    grid,
+    optionalRules,
+    sideOwners,
+    viewerPlayerId,
+  ]);
 }

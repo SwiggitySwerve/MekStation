@@ -50,6 +50,15 @@ describe('weightUtils', () => {
   });
 
   describe('ceilToHalfTon()', () => {
+    it('does not turn binary noise into a half-ton step in either direction', () => {
+      expect(ceilToHalfTon(25 * 1.1)).toBe(27.5);
+      expect(ceilToHalfTon(3.5000000000000004)).toBe(3.5);
+      expect(floorToHalfTon(4.999999999999999)).toBe(5);
+      expect(ceilToHalfTon(27.500001)).toBe(28);
+      expect(floorToHalfTon(4.999999)).toBe(4.5);
+      expect(ceilToHalfTon(2500000.000001)).toBe(2500000.5);
+    });
+
     it('should round up to nearest half ton', () => {
       expect(ceilToHalfTon(5.1)).toBe(5.5);
       expect(ceilToHalfTon(5.5)).toBe(5.5);

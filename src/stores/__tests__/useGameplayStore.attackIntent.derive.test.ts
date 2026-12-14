@@ -190,6 +190,89 @@ describe('deriveWeaponLegalityForTarget — twist-aware legality at source', () 
       'Attacker and target occupy the same hex',
     ]);
   });
+
+  // MegaMek 48fcb2f64a1b, Compute.java:1538-1548: infantry weapons (not
+  // field pieces) and battle armor fire at zero range. Gated per mount by
+  // the owner rule `canFireInSameHex`, as the engine does.
+  const rifle = weapon('inf-laser-rifle', {
+    name: 'Laser Rifle',
+    location: 'TROOPERS',
+    ranges: { short: 1, medium: 2, long: 3 },
+  });
+  const fieldGun = weapon('field', {
+    name: 'Laser Rifle',
+    location: 'FIELD_GUNS',
+    ranges: { short: 1, medium: 2, long: 3 },
+  });
+
+  it('lets a platoon fire personal weapons into its own hex but blocks field guns', () => {
+    const rows = deriveWeaponLegalityForTarget({
+      weapons: [rifle, fieldGun],
+      attacker: { ...ATTACKER, unitType: 'Infantry' },
+      composedTwist: null,
+      targetPosition: ATTACKER.position,
+      grid: makeGrid(),
+      minimumRangeApplies: true,
+    });
+    expect(rows.map((row) => [row.available, row.blockedReason])).toEqual([
+      [true, undefined],
+      [false, 'Attacker and target occupy the same hex'],
+    ]);
+  });
+
+  it('lets a battle armor squad fire any mount into its own hex', () => {
+    const rows = deriveWeaponLegalityForTarget({
+      weapons: [weapon('suit-1', { ranges: { short: 1, medium: 2, long: 3 } })],
+      attacker: { ...ATTACKER, unitType: 'Battle Armor' },
+      composedTwist: null,
+      targetPosition: ATTACKER.position,
+      grid: makeGrid(),
+      minimumRangeApplies: true,
+    });
+    expect(rows.map((row) => [row.available, row.blockedReason])).toEqual([
+      [true, undefined],
+    ]);
+  });
+
+  // Compute.java:2003-2017,2114-2124: a grounded DropShip is measured from
+  // its closest occupied hex, through `weaponAttackDistance`.
+  it('measures range to a grounded DropShip from its nearest footprint hex', () => {
+    const shipCenter = { q: 0, r: -4 };
+    const rows = deriveWeaponLegalityForTarget({
+      weapons: [weapon('w1', { ranges: { short: 1, medium: 2, long: 3 } })],
+      attacker: ATTACKER,
+      composedTwist: null,
+      targetPosition: shipCenter,
+      grid: makeGrid(),
+      minimumRangeApplies: true,
+      rangeEndpoints: {
+        attacker: { position: ATTACKER.position },
+        target: { position: shipCenter, unitType: 'DropShip' },
+      },
+    });
+    expect(rows[0].available).toBe(true);
+    expect(rows[0].rangeBracket).toBe('long');
+  });
+
+  it('blocks non-infantry weapons at zero range inside a grounded DropShip footprint', () => {
+    const shipCenter = { q: 0, r: -1 };
+    const rows = deriveWeaponLegalityForTarget({
+      weapons: [weapon('w1', { ranges: { short: 1, medium: 2, long: 3 } })],
+      attacker: ATTACKER,
+      composedTwist: null,
+      targetPosition: shipCenter,
+      grid: makeGrid(),
+      minimumRangeApplies: true,
+      rangeEndpoints: {
+        attacker: { position: ATTACKER.position },
+        target: { position: shipCenter, unitType: 'DropShip' },
+      },
+    });
+    expect([rows[0].available, rows[0].blockedReason]).toEqual([
+      false,
+      'Only infantry weapons shoot at zero range',
+    ]);
+  });
 });
 
 describe('deriveSecondaryTargetContext (secondary-target-tracking, consumed as-is)', () => {

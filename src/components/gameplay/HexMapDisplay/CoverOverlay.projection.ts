@@ -2,6 +2,8 @@ import type { ICombatRangeHex } from '@/types/gameplay';
 
 import { CoverLevel } from '@/types/gameplay/TerrainTypes';
 
+import { appliedCombatCoverModifier } from './HexCell.combatBadgeSummaries';
+
 export type CoverProjectionOverlayAttributes = Readonly<
   Record<string, string | number | undefined>
 >;
@@ -15,9 +17,8 @@ function formatIds(ids: readonly string[]): string | undefined {
 }
 
 function formatCoverModifier(combatInfo: ICombatRangeHex): string {
-  return combatInfo.targetCoverModifier > 0
-    ? `+${combatInfo.targetCoverModifier}`
-    : '+0';
+  const appliedModifier = appliedCombatCoverModifier(combatInfo);
+  return appliedModifier > 0 ? `+${appliedModifier}` : '+0';
 }
 
 export function combatProjectionHasCover(

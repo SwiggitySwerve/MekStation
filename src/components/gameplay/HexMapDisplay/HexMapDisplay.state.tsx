@@ -74,6 +74,8 @@ export function useHexMapDisplayState({
   unitWeapons = EMPTY_UNIT_WEAPONS,
   selectedWeaponIds = EMPTY_SELECTED_WEAPON_IDS,
   combatState = null,
+  optionalRules,
+  environmentalConditions,
   friendlySide = GameSide.Player,
   highlightPath = EMPTY_HIGHLIGHT_PATH,
   hoverMpCost,
@@ -160,6 +162,9 @@ export function useHexMapDisplayState({
     weapons: projectedCombatWeapons,
     targetUnitId,
     combatState,
+    events,
+    optionalRules,
+    environmentalConditions,
   });
   const legacyAttackRangeLookup = useLegacyAttackRangeLookup({
     attackRange,

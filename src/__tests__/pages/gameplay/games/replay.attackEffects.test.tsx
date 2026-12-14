@@ -261,17 +261,24 @@ describe('Standalone replay route — AttackEffectsLayer integration', () => {
       expect(layer.getAttribute('data-map-id')).not.toBe('quickgame-replay');
     });
 
-    it('forwards the uploaded event log into the AttackEffectsLayer', async () => {
+    it('forwards only events up to the replay cursor into AttackEffectsLayer and clears on rewind', async () => {
       render(<GameReplayPage />);
       await screen.findByTestId('jsonl-loader-mock');
 
-      const events = makeStandardEvents();
+      const events = makeUploadedEvents();
       act(() => {
         capturedLoader.onEventsLoaded?.(events, 'sample.jsonl');
       });
 
       const layer = screen.getByTestId('attack-effects-layer-mock');
-      expect(layer).toHaveAttribute('data-event-count', String(events.length));
+      // Stopped at sequence 0: future sequence 1 event is not leaked.
+      expect(layer).toHaveAttribute('data-event-count', '1');
+
+      fireEvent.click(screen.getByRole('button', { name: /step forward/i }));
+      expect(layer).toHaveAttribute('data-event-count', '2');
+
+      fireEvent.click(screen.getByRole('button', { name: /step backward/i }));
+      expect(layer).toHaveAttribute('data-event-count', '1');
     });
   });
 });
@@ -434,16 +441,24 @@ describe('Standalone replay load recovery', () => {
 
     expect(screen.getByTestId('attack-effects-layer-mock')).toHaveAttribute(
       'data-event-count',
-      '2',
+      '1',
     );
     expect(screen.getByTestId('replay-loaded-source')).toHaveTextContent(
       'loaded from file',
+    );
+    fireEvent.click(screen.getByRole('button', { name: /step forward/i }));
+    expect(screen.getByTestId('attack-effects-layer-mock')).toHaveAttribute(
+      'data-event-count',
+      '2',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Clear upload.jsonl' }));
     expect(screen.getByTestId('attack-effects-layer-mock')).toHaveAttribute(
       'data-event-count',
       '1',
     );
+    expect(
+      screen.getByRole('button', { name: /step forward/i }),
+    ).toBeDisabled();
     expect(screen.getByTestId('replay-loaded-source')).toHaveTextContent(
       'loaded from match log',
     );
@@ -472,6 +487,11 @@ describe('Standalone replay load recovery', () => {
     );
     expect(screen.getByTestId('attack-effects-layer-mock')).toHaveAttribute(
       'data-event-count',
+      '1',
+    );
+    fireEvent.click(screen.getByRole('button', { name: /step forward/i }));
+    expect(screen.getByTestId('attack-effects-layer-mock')).toHaveAttribute(
+      'data-event-count',
       '2',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Clear upload.jsonl' }));
@@ -482,6 +502,9 @@ describe('Standalone replay load recovery', () => {
       'data-event-count',
       '1',
     );
+    expect(
+      screen.getByRole('button', { name: /step forward/i }),
+    ).toBeDisabled();
   });
 
   it('ignores a previous game response whose JSON finishes after navigation', async () => {

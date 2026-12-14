@@ -1,11 +1,24 @@
 import React from 'react';
 
+import type { IUnitToken } from '@/types/gameplay';
+import type { IUnitGameState } from '@/types/gameplay/GameSessionInterfaces';
+import type {
+  IHexCoordinate,
+  IHexGrid,
+} from '@/types/gameplay/HexGridInterfaces';
+
 import { AttackEffectsLayer } from '@/components/gameplay/effects/AttackEffectsLayer';
 import { PersistentEffectsLayer } from '@/components/gameplay/effects/PersistentEffectsLayer';
+import { viewerKnownUnits } from '@/components/gameplay/fogVisibility';
 import { FiringArcOverlay } from '@/components/gameplay/overlays/FiringArcOverlay';
 import { LineOfSightOverlay } from '@/components/gameplay/overlays/LineOfSightOverlay';
 import { TerrainSymbolDefs } from '@/components/gameplay/terrain/TerrainSymbolDefs';
 import { GameSide } from '@/types/gameplay';
+import { hexEquals } from '@/utils/gameplay/hexMath';
+import {
+  resolveOccupiedLineOfSightContext,
+  type IOccupiedLineOfSightContext,
+} from '@/utils/gameplay/lineOfSight.occupied';
 
 import type { HexMapDisplayProps } from './HexMapDisplay.types';
 
@@ -67,6 +80,50 @@ function usePausedSvgAnimations(
   }, [svgRef, paused]);
 }
 
+interface IHoverLosContext {
+  readonly context: IOccupiedLineOfSightContext;
+  readonly units: Readonly<Record<string, IUnitGameState>>;
+}
+
+/** One occupied LOS context per board state (grid, known units, rules). */
+function useHoverLosContext(
+  combatState: HexMapDisplayProps['combatState'],
+  tokens: readonly IUnitToken[],
+  grid: IHexGrid,
+  optionalRules: readonly string[] | undefined,
+): IHoverLosContext | null {
+  const units = combatState?.units;
+  return React.useMemo(() => {
+    if (!units) return null;
+    const known = viewerKnownUnits(units, tokens);
+    return {
+      context: resolveOccupiedLineOfSightContext({
+        grid,
+        units: known,
+        optionalRules,
+      }),
+      units: known,
+    };
+  }, [grid, optionalRules, tokens, units]);
+}
+
+/** The known unit at the hovered hex, preferring the active target. */
+function hoveredLosTargetId(
+  known: Readonly<Record<string, IUnitGameState>> | undefined,
+  hoveredHex: IHexCoordinate | null,
+  preferredId: string | null | undefined,
+): string | undefined {
+  if (!known || !hoveredHex) return undefined;
+  const preferred = preferredId ? known[preferredId] : undefined;
+  if (preferred?.position && hexEquals(preferred.position, hoveredHex)) {
+    return preferred.id;
+  }
+  for (const unit of Object.values(known)) {
+    if (unit.position && hexEquals(unit.position, hoveredHex)) return unit.id;
+  }
+  return undefined;
+}
+
 export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
   const {
     className = '',
@@ -121,6 +178,21 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
     handleTokenDoubleClick,
   } = useHexMapDisplayState(props);
   usePausedSvgAnimations(interaction.svgRef, boardOverridden);
+  const hoverLos = useHoverLosContext(
+    props.combatState,
+    tokens,
+    hexGrid,
+    props.optionalRules,
+  );
+  const losObserverId =
+    selectedToken && hoverLos?.units[selectedToken.unitId]
+      ? selectedToken.unitId
+      : undefined;
+  const losTargetId = hoveredLosTargetId(
+    hoverLos?.units,
+    hoveredHex,
+    props.targetUnitId,
+  );
 
   return (
     <div
@@ -273,6 +345,11 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
                   origin={selectedUnitPosition}
                   target={hoveredHex}
                   grid={hexGrid}
+                  optionalRules={props.optionalRules}
+                  losContext={hoverLos?.context}
+                  losUnits={hoverLos?.units}
+                  observerUnitId={losObserverId}
+                  targetUnitId={losTargetId}
                   combatProjection={hoverCombatInfo}
                   testId="los-overlay"
                 />

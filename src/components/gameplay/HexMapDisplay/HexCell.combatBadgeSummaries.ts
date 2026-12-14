@@ -37,10 +37,28 @@ function formatCombatCoverBadgeLevelLabel(level: CoverLevel): string {
   }
 }
 
+export function appliedCombatCoverModifier(
+  combatInfo: Pick<
+    ICombatRangeHex,
+    'targetCoverModifier' | 'targetHullDownModifier'
+  >,
+): number {
+  return (
+    Math.max(0, combatInfo.targetCoverModifier) +
+    Math.max(0, combatInfo.targetHullDownModifier ?? 0)
+  );
+}
+
 export function formatCombatCoverBadgeLabel(
   combatInfo: ICombatRangeHex,
 ): string {
-  return `${formatCombatCoverBadgeLevelLabel(combatInfo.targetCoverLevel)}+${combatInfo.targetCoverModifier}`;
+  const appliedModifier = appliedCombatCoverModifier(combatInfo);
+  const prefix =
+    (combatInfo.targetHullDownModifier ?? 0) > 0 &&
+    combatInfo.targetCoverModifier <= 0
+      ? 'HD'
+      : formatCombatCoverBadgeLevelLabel(combatInfo.targetCoverLevel);
+  return `${prefix}+${appliedModifier}`;
 }
 
 function formatRangeBracketName(bracket: RangeBracket): string {

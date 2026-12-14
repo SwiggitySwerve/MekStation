@@ -364,34 +364,28 @@ describe('armorArcCalculations', () => {
     );
   });
 
-  it('Shilone 65t ASF nose max = floor(65 × 0.28) = 18', () => {
+  it('Shilone 65t ASF arcs have no independent per-arc cap (MML UnitUtil.getMaxArmor:900-916)', () => {
     expect(
       maxArcArmorPoints(
         AerospaceArc.NOSE,
         65,
         AerospaceSubType.AEROSPACE_FIGHTER,
       ),
-    ).toBe(18);
-  });
-
-  it('Shilone 65t ASF wing max = floor(65 × 0.20) = 13', () => {
+    ).toBeNull();
     expect(
       maxArcArmorPoints(
         AerospaceArc.LEFT_WING,
         65,
         AerospaceSubType.AEROSPACE_FIGHTER,
       ),
-    ).toBe(13);
-  });
-
-  it('Shilone 65t ASF aft max = floor(65 × 0.12) = 7', () => {
+    ).toBeNull();
     expect(
       maxArcArmorPoints(
         AerospaceArc.AFT,
         65,
         AerospaceSubType.AEROSPACE_FIGHTER,
       ),
-    ).toBe(7);
+    ).toBeNull();
   });
 
   it('small craft: LEFT_WING factor is 0 (side arcs instead)', () => {
@@ -414,9 +408,15 @@ describe('armorArcCalculations', () => {
     ).toBeNull();
   });
 
-  it('maxTotalArmorPoints: 100t ASF = nose+wing+wing+aft = 28+20+20+12 = 80', () => {
+  it('maxTotalArmorPoints: 100t ASF = 800, 65t ASF = 520, 30t CF = 30 (TestAero.maxArmorPoints:187-197)', () => {
     expect(maxTotalArmorPoints(100, AerospaceSubType.AEROSPACE_FIGHTER)).toBe(
-      80,
+      800,
+    );
+    expect(maxTotalArmorPoints(65, AerospaceSubType.AEROSPACE_FIGHTER)).toBe(
+      520,
+    );
+    expect(maxTotalArmorPoints(30, AerospaceSubType.CONVENTIONAL_FIGHTER)).toBe(
+      30,
     );
   });
 });
@@ -686,26 +686,29 @@ describe('VAL-AERO-ARC-MAX', () => {
     ).toHaveLength(0);
   });
 
-  it('Nose over max → VAL-AERO-ARC-MAX error', () => {
-    // max nose for 65t ASF = floor(65×0.28) = 18; allocating 19 violates
+  it('Nose over fighter max (521 > 520) → VAL-AERO-ARC-MAX and VAL-AERO-ARMOR-TOTAL', () => {
+    // Pinned MegaMek 48fcb2f64 TestAero.java:187-197,604-627: 65t ASF max = 520
     const errors = validateArcArmor(
-      { [AerospaceArc.NOSE]: 19 },
+      { [AerospaceArc.NOSE]: 521 },
       65,
       AerospaceSubType.AEROSPACE_FIGHTER,
     );
-    expect(errors).toHaveLength(1);
-    expect(errors[0].ruleId).toBe('VAL-AERO-ARC-MAX');
+    expect(errors.map((e) => e.ruleId)).toEqual([
+      'VAL-AERO-ARC-MAX',
+      'VAL-AERO-ARMOR-TOTAL',
+    ]);
   });
 
-  it('Wing over max → VAL-AERO-ARC-MAX error', () => {
-    // max wing for 65t ASF = floor(65×0.20) = 13; allocating 14 violates
+  it('Wing over fighter max (521 > 520) → VAL-AERO-ARC-MAX and VAL-AERO-ARMOR-TOTAL', () => {
     const errors = validateArcArmor(
-      { [AerospaceArc.LEFT_WING]: 14 },
+      { [AerospaceArc.LEFT_WING]: 521 },
       65,
       AerospaceSubType.AEROSPACE_FIGHTER,
     );
-    expect(errors).toHaveLength(1);
-    expect(errors[0].ruleId).toBe('VAL-AERO-ARC-MAX');
+    expect(errors.map((e) => e.ruleId)).toEqual([
+      'VAL-AERO-ARC-MAX',
+      'VAL-AERO-ARMOR-TOTAL',
+    ]);
   });
 
   it('Seeker small craft: valid side arc allocations — no errors', () => {
@@ -817,11 +820,11 @@ describe('validateAerospaceUnit — full runner', () => {
     expect(errors.some((e) => e.ruleId === 'VAL-AERO-FUEL')).toBe(true);
   });
 
-  it('Shilone with nose armor over max → VAL-AERO-ARC-MAX', () => {
+  it('Shilone with nose armor over 520 fighter max → VAL-AERO-ARC-MAX', () => {
     const input = {
       ...shiloneInput(),
       arcArmor: {
-        [AerospaceArc.NOSE]: 99, // way over max
+        [AerospaceArc.NOSE]: 521, // > 65 * 8 = 520
         [AerospaceArc.LEFT_WING]: 0,
         [AerospaceArc.RIGHT_WING]: 0,
         [AerospaceArc.AFT]: 0,
@@ -829,6 +832,7 @@ describe('validateAerospaceUnit — full runner', () => {
     };
     const errors = validateAerospaceUnit(input);
     expect(errors.some((e) => e.ruleId === 'VAL-AERO-ARC-MAX')).toBe(true);
+    expect(errors.some((e) => e.ruleId === 'VAL-AERO-ARMOR-TOTAL')).toBe(true);
   });
 
   it('Seeker with no quarters → VAL-AERO-CREW', () => {

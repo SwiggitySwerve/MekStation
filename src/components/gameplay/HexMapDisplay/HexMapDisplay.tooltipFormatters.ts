@@ -3,6 +3,8 @@ import type { ICombatRangeHex, IMovementRangeHex } from '@/types/gameplay';
 import { CoverLevel } from '@/types/gameplay/TerrainTypes';
 import { formatCombatAmmoImpact } from '@/utils/gameplay/tacticalMapProjection.combatExplanation';
 
+import { appliedCombatCoverModifier } from './HexCell.combatBadgeSummaries';
+
 export function formatCombatWeaponLabel(
   combatInfo: ICombatRangeHex,
 ): string | null {
@@ -82,18 +84,16 @@ export function formatCombatVisibilityLabel(
 export function formatCombatCoverLabel(
   combatInfo: ICombatRangeHex,
 ): string | null {
+  const appliedModifier = appliedCombatCoverModifier(combatInfo);
   if (
     combatInfo.targetCoverLevel === CoverLevel.None &&
-    combatInfo.targetCoverModifier <= 0 &&
+    appliedModifier <= 0 &&
     !combatInfo.targetCoverReason &&
     !combatInfo.targetHullDownReason
   ) {
     return null;
   }
-  const modifier =
-    combatInfo.targetCoverModifier > 0
-      ? ` +${combatInfo.targetCoverModifier}`
-      : '';
+  const modifier = appliedModifier > 0 ? ` +${appliedModifier}` : '';
   const reasons = [
     combatInfo.targetCoverReason,
     combatInfo.targetHullDownReason,

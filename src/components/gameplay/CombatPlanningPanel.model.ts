@@ -23,13 +23,23 @@ import type {
 import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
 import { MovementType } from '@/types/gameplay';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
+import { buildEnvironmentalAttackModifiers } from '@/utils/gameplay/combatProjection.conditions';
+import {
+  combatProjectionStateInputs,
+  combatStateForProjection,
+} from '@/utils/gameplay/combatProjection.state';
 import { selectCombatProjectionWeapons } from '@/utils/gameplay/combatProjection.weaponSelection';
 import { getECMProtectedFlag } from '@/utils/gameplay/electronicWarfare';
+import { recordedSessionGrid } from '@/utils/gameplay/sessionTerrain';
 import { isSemiGuidedLRM } from '@/utils/gameplay/specialWeaponMechanics';
+import { weaponToForecastInput } from '@/utils/gameplay/toHit/forecast';
 import {
   buildWeaponAttackAttackerToHitState,
   buildWeaponAttackTargetToHitState,
 } from '@/utils/gameplay/toHit/stateHydration';
+import { c3TargetingForAttack } from '@/utils/gameplay/weaponAttackRange';
+
+import { viewerKnownCombatState } from './fogVisibility';
 
 interface MovementPlanMetrics {
   readonly movementType: MovementType;
@@ -47,6 +57,12 @@ interface AttackTargetProjectionInput {
   readonly combatProjectionByTargetId?: Readonly<
     Record<string, ICombatRangeHex>
   >;
+  /**
+   * The viewer's map tokens. When given, the fallback projection reads only
+   * the units the viewer can see (`viewerKnownCombatState`), the same units
+   * as the map's projection frame. Omitted means a full-information view.
+   */
+  readonly viewerTokens?: readonly IUnitToken[];
 }
 
 type EcmAwareTargetState = IGameSession['currentState']['units'][string] & {
@@ -105,21 +121,29 @@ export function combatProjectionForAttackTarget({
   unitWeaponStatuses,
   selectedWeaponIds,
   combatProjectionByTargetId,
+  viewerTokens,
 }: AttackTargetProjectionInput): ICombatRangeHex | null {
   if (!targetUnitId) return null;
 
   const lookupProjection = combatProjectionByTargetId?.[targetUnitId];
   if (lookupProjection) return lookupProjection;
 
-  if (!selected || !session || !grid) return null;
+  if (!selected || !session) return null;
+  const board = grid ?? recordedSessionGrid(session);
+  if (!board) return null;
 
-  const targetState = session.currentState.units[targetUnitId];
+  // View-only: LOS blockers and units come from what the viewer can see.
+  const viewState = viewerTokens
+    ? viewerKnownCombatState(session.currentState, viewerTokens)
+    : session.currentState;
+  const targetState = viewState.units[targetUnitId];
   if (!targetState) return null;
 
   const tokens = buildCombatProjectionTokens({
     selectedUnitId: selected.id,
     targetUnitId,
     session,
+    units: viewState.units,
   });
   const attacker = tokens.find((token) => token.unitId === selected.id);
   if (!attacker) return null;
@@ -129,13 +153,16 @@ export function combatProjectionForAttackTarget({
       attacker,
       targetUnitId,
       hexes: [targetState.position as IHexCoordinate],
-      grid,
+      grid: board,
       tokens,
       weapons: selectCombatProjectionWeapons(
         unitWeaponStatuses,
         selectedWeaponIds,
       ),
-      combatState: session.currentState,
+      ...combatProjectionStateInputs(session.currentState, session.events),
+      combatState: combatStateForProjection(viewState),
+      optionalRules: session.config.optionalRules,
+      environmentalConditions: session.config.environmentalConditions,
     })[0] ?? null
   );
 }
@@ -181,21 +208,29 @@ export function targetStateForAttackPlan(
 export function forecastOptionsForAttackPlan({
   isIndirectFire,
   indirectFirePenalty,
+  grid,
+  viewerTokens,
   selected,
   session,
   targetUnitId,
 }: {
   readonly isIndirectFire: boolean;
+  readonly grid?: IHexGrid;
+  readonly viewerTokens?: readonly IUnitToken[];
   readonly indirectFirePenalty?: number;
   readonly selected: ISelectedUnitProjection | null;
   readonly session: IGameSession | null;
   readonly targetUnitId: string | null;
 }): IToHitForecastOptions | undefined {
   if (!selected || !session || !targetUnitId) return undefined;
-  const targetUnit = session.currentState.units[targetUnitId];
+  const viewState = viewerTokens
+    ? viewerKnownCombatState(session.currentState, viewerTokens)
+    : session.currentState;
+  const targetUnit = viewState.units[targetUnitId];
   if (!targetUnit) return undefined;
-
-  const targetEcmProtected = session.currentState.electronicWarfare
+  const network =
+    !isIndirectFire && combatStateForProjection(viewState).c3State;
+  const targetEcmProtected = viewState.electronicWarfare
     ? getECMProtectedFlag(
         selected.state.position,
         selected.state.side as string,
@@ -203,18 +238,35 @@ export function forecastOptionsForAttackPlan({
         targetUnit.position,
         targetUnit.side as string,
         targetUnitId,
-        session.currentState.electronicWarfare,
+        viewState.electronicWarfare,
       )
     : (targetUnit as EcmAwareTargetState).ecmProtected;
 
   return {
-    attackerForWeapon: (weapon) =>
-      buildWeaponAttackAttackerToHitState(
+    ...(network && {
+      c3Targeting: c3TargetingForAttack(selected.id, network, {
+        grid,
+        session,
+        combatState: viewState,
+        optionalRules: session.config.optionalRules,
+        targetPosition: targetUnit.position,
+        targetId: targetUnitId,
+      }),
+    }),
+    attackerForWeapon: (weapon) => ({
+      ...buildWeaponAttackAttackerToHitState(
         selected.state,
         selected.unit.gunnery,
         { id: weapon.weaponId, name: weapon.weaponName },
         targetUnitId,
       ),
+      damageModifiers: buildEnvironmentalAttackModifiers({
+        environmentalConditions: session.config.environmentalConditions,
+        weapon: { id: weapon.weaponId, name: weapon.weaponName },
+        attackerUnit: selected.state,
+        targetUnit,
+      }),
+    }),
     semiGuidedTagContext: (weapon) => ({
       isSemiGuided:
         isSemiGuidedLRM(weapon.weaponId) || isSemiGuidedLRM(weapon.weaponName),
@@ -235,17 +287,6 @@ export function forecastWeaponsForPlan(
     .map(weaponToForecastInput);
 }
 
-function weaponToForecastInput(weapon: IWeapon): IForecastInput {
-  return {
-    weaponId: weapon.id,
-    weaponName: weapon.name,
-    minRange: weapon.minRange,
-    shortRange: weapon.shortRange,
-    mediumRange: weapon.mediumRange,
-    longRange: weapon.longRange,
-  };
-}
-
 function sameHex(a: IHexCoordinate, b: IHexCoordinate): boolean {
   return a.q === b.q && a.r === b.r;
 }
@@ -254,12 +295,14 @@ function buildCombatProjectionTokens({
   selectedUnitId,
   targetUnitId,
   session,
+  units,
 }: {
   readonly selectedUnitId: string;
   readonly targetUnitId: string;
   readonly session: IGameSession;
+  readonly units: IGameSession['currentState']['units'];
 }): readonly IUnitToken[] {
-  return Object.entries(session.currentState.units).map(([unitId, state]) => {
+  return Object.entries(units).map(([unitId, state]) => {
     const unit = session.units.find((candidate) => candidate.id === unitId);
     return unitStateToToken(
       unitId,
@@ -267,6 +310,7 @@ function buildCombatProjectionTokens({
       {
         name: unit?.name ?? unitId,
         side: unit?.side ?? state.side,
+        unitType: unit?.unitType,
       },
       {
         isSelected: unitId === selectedUnitId,

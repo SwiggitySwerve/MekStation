@@ -16,10 +16,14 @@ import { render, screen } from '@testing-library/react';
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
-import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
+import type {
+  IUnitCombatState,
+  IUnitMaxState,
+} from '@/types/campaign/UnitCombatState';
 
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { CampaignType } from '@/types/campaign/CampaignType';
 
@@ -42,7 +46,11 @@ jest.mock('@/services/units/CanonicalUnitService', () => {
 });
 
 jest.mock('@/services/units/CustomUnitApiService', () => ({
-  customUnitApiService: { getById: jest.fn() },
+  customUnitApiService: { getById: jest.fn(), getVersion: jest.fn() },
+}));
+
+jest.mock('@/services/campaignPersistence/fetchAssignedDesign', () => ({
+  fetchAssignedDesign: jest.fn(),
 }));
 
 let mockCampaignStore: ReturnType<
@@ -67,7 +75,10 @@ type MockAccessor = Parameters<typeof registerCampaignStoreAccessor>[0];
 import { RosterUnitCard } from '@/components/campaign/RosterStateCards';
 
 import { registerCampaignStoreAccessor } from '../campaignStoreAccessor';
-import { ensureCampaignUnitMaxStates } from '../campaignUnitMaxStates';
+import {
+  ensureCampaignUnitMaxStates,
+  prepareCampaignUnitMaxStates,
+} from '../campaignUnitMaxStates';
 import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import { createCampaignStore } from '../useCampaignStore';
@@ -88,7 +99,7 @@ function canonicalUnit(): IFullUnit {
     tonnage: 50,
     techBase: 'INNER_SPHERE',
     era: 'SUCCESSION_WARS',
-    unitType: 'BATTLEMECH',
+    unitType: 'BattleMech',
     engine: { type: 'FUSION', rating: 250 },
     armor: {
       type: 'STANDARD',
@@ -156,6 +167,9 @@ describe('campaign unit max-state population', () => {
     canonicalMock.__clearUnits();
     canonicalMock.__setUnit(CANONICAL_REF, canonicalUnit());
     jest.mocked(customUnitApiService.getById).mockReset();
+    jest.mocked(customUnitApiService.getVersion).mockReset();
+    jest.mocked(fetchAssignedDesign).mockReset();
+    jest.mocked(fetchAssignedDesign).mockResolvedValue({ kind: 'unbound' });
     store = createCampaignStore();
     mockCampaignStore = store;
     registerCampaignStoreAccessor(
@@ -222,6 +236,177 @@ describe('campaign unit max-state population', () => {
     expect(maxState?.maxArmorPerLocation.left_arm).toBe(30);
     expect(maxState?.maxStructurePerLocation.center_torso).toBe(31);
   });
+
+  it('uses the assigned revision for repair limits and refuses an unavailable revision', async () => {
+    jest
+      .mocked(customUnitApiService.getById)
+      .mockResolvedValue({ ...atlas, id: CUSTOM_REF } as never);
+    jest
+      .mocked(customUnitApiService.getVersion)
+      .mockImplementation(async (_, version) =>
+        version === 2
+          ? null
+          : {
+              version: 1,
+              savedAt: '3025-01-01',
+              notes: null,
+              revertSource: null,
+              data: savedCustom as unknown as IFullUnit,
+            },
+      );
+    seedCampaign();
+    for (const sourceVersion of [1, 2, 3]) {
+      useCampaignRosterStore.getState().addUnit(
+        projection({
+          unitId: `copy-${sourceVersion}`,
+          unitRef: CUSTOM_REF,
+          unitSource: 'custom',
+          sourceVersion,
+        }),
+      );
+    }
+    await ensureCampaignUnitMaxStates();
+    const limits = store.getState().campaign?.unitMaxStates;
+    expect(limits?.['copy-1']?.maxArmorPerLocation.left_arm).toBe(30);
+    expect(limits?.['copy-2']).toBeUndefined();
+    expect(limits?.['copy-3']).toBeUndefined();
+    expect(customUnitApiService.getById).not.toHaveBeenCalled();
+  });
+
+  it('rechecks old custom repair limits once against the assigned revision, leaving damage untouched', async () => {
+    seedCampaign();
+    const unit = projection({
+      unitSource: 'custom',
+      unitRef: CUSTOM_REF,
+      sourceVersion: 1,
+    });
+    useCampaignRosterStore.getState().addUnit(unit);
+    const damage = combatState(unit.unitId, {
+      currentArmorPerLocation: { left_arm: 9 },
+    });
+    store.getState().updateCampaign({
+      unitCombatStates: { [unit.unitId]: damage },
+      unitMaxStates: {
+        [unit.unitId]: {
+          unitId: unit.unitId,
+          maxArmorPerLocation: { left_arm: 34 },
+          maxStructurePerLocation: {},
+          maxAmmoPerBin: {},
+        },
+      },
+    });
+    jest.mocked(customUnitApiService.getVersion).mockResolvedValue({
+      version: 1,
+      savedAt: '3025-01-01',
+      notes: null,
+      revertSource: null,
+      data: savedCustom as unknown as IFullUnit,
+    });
+    await ensureCampaignUnitMaxStates();
+    const saved = store.getState().campaign!;
+    const verified = saved.unitMaxStates?.[unit.unitId];
+    expect(verified?.maxArmorPerLocation.left_arm).toBe(30);
+    expect(saved.unitCombatStates[unit.unitId]).toEqual(damage);
+    const persisted = buildSerializedCampaign(saved, 'device', 1).body
+      .unitMaxStates;
+    expect(await prepareCampaignUnitMaxStates([unit], persisted)).toBe(
+      persisted,
+    );
+    expect(customUnitApiService.getVersion).toHaveBeenCalledTimes(1);
+    expect(customUnitApiService.getById).not.toHaveBeenCalled();
+
+    jest.mocked(customUnitApiService.getVersion).mockResolvedValue(null);
+    for (const changed of [
+      { ...unit, sourceVersion: 2 },
+      { ...unit, unitRef: 'custom-other' },
+    ]) {
+      const next = await prepareCampaignUnitMaxStates([changed], persisted);
+      expect(next?.[unit.unitId]).toBeUndefined();
+    }
+    expect(persisted?.[unit.unitId]).toEqual(verified);
+  });
+
+  it('does not trust old repair limits just because the campaign cache key still matches', async () => {
+    const campaign = seedCampaign();
+    const unit = projection({
+      unitSource: 'custom',
+      unitRef: CUSTOM_REF,
+      sourceVersion: 3,
+    });
+    useCampaignRosterStore.getState().initRoster(campaign.id);
+    useCampaignRosterStore.getState().addUnit(unit);
+    const stale = {
+      ...campaign,
+      unitMaxStates: {
+        [unit.unitId]: {
+          unitId: unit.unitId,
+          maxArmorPerLocation: { left_arm: 34 },
+          maxStructurePerLocation: {},
+          maxAmmoPerBin: {},
+        },
+      },
+    };
+    const saved = buildSerializedCampaign(stale, 'device', 2, {
+      campaignId: campaign.id,
+      units: [unit],
+      pilots: [],
+      missions: [],
+      activeMissionId: null,
+      missionCount: 0,
+    });
+    store.setState({
+      campaign: stale,
+      cachedCampaignKey: { instanceId: saved.instanceId, revision: 2 },
+    });
+    jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => saved,
+    } as Response);
+    jest.mocked(customUnitApiService.getVersion).mockResolvedValue(null);
+    expect(
+      await useCampaignPersistenceStore.getState().loadCampaign(campaign.id),
+    ).toBe(true);
+    expect(
+      store.getState().campaign?.unitMaxStates?.[unit.unitId],
+    ).toBeUndefined();
+    expect(customUnitApiService.getVersion).toHaveBeenCalledWith(CUSTOM_REF, 3);
+    expect(customUnitApiService.getById).not.toHaveBeenCalled();
+  });
+
+  it('names the unavailable revision on the roster even before the unit takes damage', async () => {
+    seedCampaign();
+    const unit = projection({
+      unitSource: 'custom',
+      unitRef: CUSTOM_REF,
+      sourceVersion: 7,
+    });
+    useCampaignRosterStore.getState().addUnit(unit);
+    jest.mocked(customUnitApiService.getVersion).mockResolvedValue(null);
+    await ensureCampaignUnitMaxStates();
+    render(<RosterUnitCard unit={unit} />);
+    expect(
+      screen.getByTestId('roster-unit-damage-unavailable'),
+    ).toHaveTextContent(/repair limits unavailable for version 7/i);
+  });
+
+  it.each(['capital', 'battlearmor', 'infantry', 'protomechs'])(
+    'never assigns BattleMech repair limits to %s',
+    async (family) => {
+      seedCampaign();
+      const unitRef = `${family}:example`;
+      canonicalMock.__setUnit(unitRef, {
+        id: 'example',
+        family,
+        unitType: family,
+      });
+      useCampaignRosterStore.getState().addUnit(projection({ unitRef }));
+      await ensureCampaignUnitMaxStates();
+      expect(
+        store.getState().campaign?.unitMaxStates?.['unit-1'],
+      ).toBeUndefined();
+    },
+  );
 
   it('leaves the entry absent when the custom design is deleted', async () => {
     jest.mocked(customUnitApiService.getById).mockResolvedValue(null as never);
@@ -315,5 +500,417 @@ describe('campaign unit max-state population', () => {
       '100%',
     );
     expect(screen.queryByTestId('roster-unit-damage-unavailable')).toBeNull();
+  });
+
+  describe('a persisted roster reads its assigned copies (task 1.2.2)', () => {
+    const CANONICAL_DIGEST = 'a'.repeat(64);
+    const CUSTOM_DIGEST = 'b'.repeat(64);
+    const canonicalRow = projection();
+    const customRow = projection({
+      unitId: 'unit-custom',
+      unitRef: CUSTOM_REF,
+      unitSource: 'custom',
+      sourceVersion: 1,
+    });
+
+    function limits(
+      unitId: string,
+      leftArm: number,
+      extra: object = {},
+    ): IUnitMaxState {
+      return {
+        unitId,
+        ...extra,
+        maxArmorPerLocation: { left_arm: leftArm },
+        maxStructurePerLocation: {},
+        maxAmmoPerBin: {},
+      };
+    }
+
+    function answerWithAssignedCopies(): void {
+      jest.mocked(fetchAssignedDesign).mockImplementation(async (_, unit) =>
+        unit.unitSource === 'custom'
+          ? {
+              kind: 'bound',
+              unitSource: 'custom',
+              design: savedCustom as Record<string, unknown>,
+              digest: CUSTOM_DIGEST,
+            }
+          : {
+              kind: 'bound',
+              unitSource: 'canonical',
+              design: canonicalUnit(),
+              digest: CANONICAL_DIGEST,
+            },
+      );
+    }
+
+    /** What the library and catalog would answer if anything asked them. */
+    function latestSourcesDisagree(): void {
+      canonicalMock.__setUnit(CANONICAL_REF, {
+        ...canonicalUnit(),
+        armor: {
+          type: 'STANDARD',
+          allocation: {
+            HEAD: 3,
+            CENTER_TORSO: { front: 4, rear: 1 },
+            LEFT_ARM: 2,
+          },
+        },
+      });
+      jest
+        .mocked(customUnitApiService.getById)
+        .mockResolvedValue({ ...atlas, id: CUSTOM_REF } as never);
+      jest.mocked(customUnitApiService.getVersion).mockResolvedValue({
+        version: 1,
+        savedAt: '3025-01-01',
+        notes: null,
+        revertSource: null,
+        data: { ...atlas, id: CUSTOM_REF } as unknown as IFullUnit,
+      });
+    }
+
+    function expectNoLibraryOrCatalogRead(): void {
+      expect(customUnitApiService.getById).not.toHaveBeenCalled();
+      expect(customUnitApiService.getVersion).not.toHaveBeenCalled();
+    }
+
+    it('takes limits from the copy after the library design is deleted and the built-in is edited', async () => {
+      answerWithAssignedCopies();
+      latestSourcesDisagree();
+      jest.mocked(customUnitApiService.getVersion).mockResolvedValue(null);
+      jest
+        .mocked(customUnitApiService.getById)
+        .mockResolvedValue(null as never);
+
+      const next = await prepareCampaignUnitMaxStates(
+        [canonicalRow, customRow],
+        undefined,
+        'camp-1',
+      );
+
+      expect(next?.['unit-1']?.maxArmorPerLocation).toEqual({
+        head: 9,
+        center_torso: 20,
+        center_torso_rear: 6,
+        left_arm: 12,
+      });
+      expect(next?.['unit-1']?.assignedCopy).toEqual({
+        unitRef: CANONICAL_REF,
+        unitSource: 'canonical',
+        digest: CANONICAL_DIGEST,
+      });
+      expect(next?.['unit-custom']?.maxArmorPerLocation.left_arm).toBe(30);
+      expect(next?.['unit-custom']?.assignedCopy).toEqual({
+        unitRef: CUSTOM_REF,
+        unitSource: 'custom',
+        sourceVersion: 1,
+        digest: CUSTOM_DIGEST,
+      });
+      expect(next?.['unit-custom']?.designRevision).toBeUndefined();
+      expect(fetchAssignedDesign).toHaveBeenCalledWith('camp-1', canonicalRow);
+      expect(fetchAssignedDesign).toHaveBeenCalledWith('camp-1', customRow);
+      expectNoLibraryOrCatalogRead();
+    });
+
+    it('rechecks both sources, keeps damage and avoids rewriting verified values', async () => {
+      const campaign = seedCampaign();
+      useCampaignRosterStore.getState().addUnit(canonicalRow);
+      useCampaignRosterStore.getState().addUnit(customRow);
+      canonicalMock.__clearUnits();
+      const damage = {
+        'unit-1': combatState('unit-1', {
+          currentArmorPerLocation: { left_arm: 3 },
+        }),
+        'unit-custom': combatState('unit-custom', {
+          currentArmorPerLocation: { left_arm: 7 },
+        }),
+      };
+      store.getState().updateCampaign({
+        unitCombatStates: damage,
+        unitMaxStates: {
+          'unit-1': limits('unit-1', 99),
+          // A pre-feature exact-version value still names no assigned copy.
+          'unit-custom': limits('unit-custom', 34, {
+            designRevision: { unitRef: CUSTOM_REF, version: 1 },
+          }),
+        },
+      });
+      answerWithAssignedCopies();
+
+      await ensureCampaignUnitMaxStates(campaign.id);
+
+      const after = store.getState().campaign!;
+      expect(
+        after.unitMaxStates?.['unit-1']?.maxArmorPerLocation.left_arm,
+      ).toBe(12);
+      expect(
+        after.unitMaxStates?.['unit-custom']?.maxArmorPerLocation.left_arm,
+      ).toBe(30);
+      expect(after.unitCombatStates).toEqual(damage);
+      expect(fetchAssignedDesign).toHaveBeenCalledTimes(2);
+
+      await ensureCampaignUnitMaxStates(campaign.id);
+      expect(store.getState().campaign).toBe(after);
+      const persisted = buildSerializedCampaign(after, 'device', 1).body
+        .unitMaxStates;
+      expect(
+        await prepareCampaignUnitMaxStates(
+          [canonicalRow, customRow],
+          persisted,
+          campaign.id,
+        ),
+      ).toBe(persisted);
+      expect(fetchAssignedDesign).toHaveBeenCalledTimes(6);
+      expectNoLibraryOrCatalogRead();
+    });
+
+    it('confirms wizard limits against the copy on load without writing', async () => {
+      const campaign = seedCampaign();
+      useCampaignRosterStore.getState().addUnit(customRow);
+      jest.mocked(customUnitApiService.getVersion).mockResolvedValue({
+        version: 1,
+        savedAt: '3025-01-01',
+        notes: null,
+        revertSource: null,
+        data: savedCustom as unknown as IFullUnit,
+      });
+      await ensureCampaignUnitMaxStates();
+      const wizard = store.getState().campaign;
+      expect(wizard?.unitMaxStates?.['unit-custom']).toBeDefined();
+      answerWithAssignedCopies();
+
+      await ensureCampaignUnitMaxStates(campaign.id);
+
+      expect(store.getState().campaign).toBe(wizard);
+      expect(fetchAssignedDesign).toHaveBeenCalledTimes(1);
+    });
+
+    it('replaces unstamped limits that differ from the copy in any table', async () => {
+      answerWithAssignedCopies();
+      const fresh = (await prepareCampaignUnitMaxStates(
+        [customRow],
+        undefined,
+        'camp-1',
+      ))!['unit-custom'];
+      const { assignedCopy, ...unstamped } = fresh;
+      expect(assignedCopy?.digest).toBe(CUSTOM_DIGEST);
+      const tables = [
+        'maxArmorPerLocation',
+        'maxStructurePerLocation',
+        'maxAmmoPerBin',
+      ] as const;
+      for (const table of tables) {
+        const [first] = Object.keys(unstamped[table]);
+        for (const values of [
+          { ...unstamped[table], [first]: unstamped[table][first] + 1 },
+          { ...unstamped[table], extra: 1 },
+        ]) {
+          const next = await prepareCampaignUnitMaxStates(
+            [customRow],
+            { 'unit-custom': { ...unstamped, [table]: values } },
+            'camp-1',
+          );
+          expect(next?.['unit-custom']).toEqual(fresh);
+        }
+      }
+      const same = { 'unit-custom': unstamped };
+      expect(
+        await prepareCampaignUnitMaxStates([customRow], same, 'camp-1'),
+      ).toBe(same);
+    });
+
+    it('does not trust edited repair numbers beside a copied digest', async () => {
+      answerWithAssignedCopies();
+      const fresh = (await prepareCampaignUnitMaxStates(
+        [customRow],
+        undefined,
+        'camp-1',
+      ))!['unit-custom'];
+      const changed = {
+        ...fresh,
+        maxArmorPerLocation: { ...fresh.maxArmorPerLocation, left_arm: 999 },
+      };
+      const check = () =>
+        prepareCampaignUnitMaxStates(
+          [customRow],
+          { 'unit-custom': changed },
+          'camp-1',
+        );
+      expect((await check())?.['unit-custom']).toEqual(fresh);
+      jest
+        .mocked(fetchAssignedDesign)
+        .mockResolvedValue({ kind: 'refused', message: 'copy missing' });
+      expect((await check())?.['unit-custom']).toBeUndefined();
+    });
+
+    it('rechecks limits stamped with a different copy identity', async () => {
+      answerWithAssignedCopies();
+      const existing = {
+        'unit-custom': limits('unit-custom', 34, {
+          assignedCopy: {
+            unitRef: CUSTOM_REF,
+            unitSource: 'custom',
+            sourceVersion: 2,
+            digest: CUSTOM_DIGEST,
+          },
+        }),
+      };
+      const next = await prepareCampaignUnitMaxStates(
+        [customRow],
+        existing,
+        'camp-1',
+      );
+      expect(next?.['unit-custom']?.maxArmorPerLocation.left_arm).toBe(30);
+      expect(fetchAssignedDesign).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      [
+        'the server refuses',
+        async () => ({ kind: 'refused', message: 'no' }) as const,
+        undefined,
+      ],
+      [
+        'the lookup fails in transport',
+        undefined,
+        () => Promise.reject(new Error('offline')),
+      ],
+      [
+        'the copy has a bad digest',
+        undefined,
+        async () =>
+          ({
+            status: 200,
+            json: async () => ({
+              kind: 'bound',
+              unitSource: 'canonical',
+              design: canonicalUnit(),
+              digest: 'not-a-digest',
+            }),
+          }) as Response,
+      ],
+    ])(
+      'never substitutes the latest design when %s',
+      async (_, answer, transport) => {
+        latestSourcesDisagree();
+        if (answer) {
+          jest.mocked(fetchAssignedDesign).mockImplementation(answer);
+        } else {
+          const actual = jest.requireActual(
+            '@/services/campaignPersistence/fetchAssignedDesign',
+          ) as { fetchAssignedDesign: typeof fetchAssignedDesign };
+          jest
+            .mocked(fetchAssignedDesign)
+            .mockImplementation(actual.fetchAssignedDesign);
+          jest.spyOn(global, 'fetch').mockImplementation(transport!);
+        }
+        const existing = {
+          'unit-1': limits('unit-1', 99),
+          'unit-custom': limits('unit-custom', 34, {
+            designRevision: { unitRef: CUSTOM_REF, version: 1 },
+          }),
+        };
+
+        const next = await prepareCampaignUnitMaxStates(
+          [canonicalRow, customRow],
+          existing,
+          'camp-1',
+        );
+
+        expect(next?.['unit-1']).toBeUndefined();
+        expect(next?.['unit-custom']).toBeUndefined();
+        expect(existing['unit-1'].maxArmorPerLocation.left_arm).toBe(99);
+        expect(fetchAssignedDesign).toHaveBeenCalledTimes(2);
+        expectNoLibraryOrCatalogRead();
+      },
+    );
+
+    it('keeps the legacy fallback only for a truly unbound unit', async () => {
+      jest.mocked(customUnitApiService.getVersion).mockResolvedValue({
+        version: 1,
+        savedAt: '3025-01-01',
+        notes: null,
+        revertSource: null,
+        data: savedCustom as unknown as IFullUnit,
+      });
+      const existing = { 'unit-1': limits('unit-1', 99) };
+
+      const next = await prepareCampaignUnitMaxStates(
+        [canonicalRow, customRow],
+        existing,
+        'camp-1',
+      );
+
+      expect(next?.['unit-1']).toBe(existing['unit-1']);
+      expect(next?.['unit-custom']?.designRevision).toEqual({
+        unitRef: CUSTOM_REF,
+        version: 1,
+      });
+      expect(next?.['unit-custom']?.assignedCopy).toBeUndefined();
+      expect(next?.['unit-custom']?.maxArmorPerLocation.left_arm).toBe(30);
+      expect(customUnitApiService.getVersion).toHaveBeenCalledWith(
+        CUSTOM_REF,
+        1,
+      );
+      expect(
+        await prepareCampaignUnitMaxStates([canonicalRow], existing, 'camp-1'),
+      ).toBe(existing);
+    });
+
+    it('keeps the exact-version path before the wizard has a server row', async () => {
+      answerWithAssignedCopies();
+      jest.mocked(customUnitApiService.getVersion).mockResolvedValue({
+        version: 1,
+        savedAt: '3025-01-01',
+        notes: null,
+        revertSource: null,
+        data: savedCustom as unknown as IFullUnit,
+      });
+      seedCampaign();
+      useCampaignRosterStore.getState().addUnit(customRow);
+
+      await ensureCampaignUnitMaxStates();
+
+      const saved = store.getState().campaign?.unitMaxStates?.['unit-custom'];
+      expect(saved?.designRevision).toEqual({
+        unitRef: CUSTOM_REF,
+        version: 1,
+      });
+      expect(saved?.assignedCopy).toBeUndefined();
+      expect(fetchAssignedDesign).not.toHaveBeenCalled();
+    });
+
+    it('reads the copy for a stored roster on load, even with the built-in gone', async () => {
+      const persisted = buildPopulatedCampaign();
+      const envelope = buildSerializedCampaign(persisted, 'device-y', 3, {
+        campaignId: persisted.id,
+        units: [canonicalRow],
+        pilots: [],
+        missions: [],
+        activeMissionId: null,
+        missionCount: 0,
+      });
+      jest.spyOn(global, 'fetch').mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => envelope,
+      } as Response);
+      canonicalMock.__clearUnits();
+      answerWithAssignedCopies();
+
+      expect(
+        await useCampaignPersistenceStore.getState().loadCampaign(persisted.id),
+      ).toBe(true);
+
+      expect(fetchAssignedDesign).toHaveBeenCalledWith(
+        persisted.id,
+        canonicalRow,
+      );
+      expect(
+        store.getState().campaign?.unitMaxStates?.['unit-1']?.assignedCopy
+          ?.digest,
+      ).toBe(CANONICAL_DIGEST);
+    });
   });
 });

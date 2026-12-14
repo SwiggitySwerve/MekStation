@@ -87,6 +87,9 @@ export function createTacticalMapUnitStateFromToken(
     side: token.side,
     position: token.position,
     facing: token.facing,
+    ...(token.secondaryFacing !== undefined && {
+      secondaryFacing: token.secondaryFacing,
+    }),
     destroyed: token.isDestroyed,
     ...overrides,
   });

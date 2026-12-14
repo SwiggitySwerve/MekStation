@@ -31,7 +31,6 @@ import { WeaponModeControl } from './WeaponModeControl';
 import { PreviewColumns } from './WeaponSelector.preview';
 import {
   minimumRangePenaltyForWeapon,
-  pickActiveBracket,
   RangeBadge,
 } from './WeaponSelector.range';
 import { StatusBadge } from './WeaponStatusBadge';
@@ -53,8 +52,8 @@ interface WeaponRowProps {
   preview: IAttackPreview | null;
   /** True if the parent has the toggle ON — controls column visibility. */
   showPreview: boolean;
-  /** Projection-derived bracket label. Undefined preserves range inference. */
-  activeRangeBracket?: 'S' | 'M' | 'L' | null;
+  outOfRange: boolean;
+  activeRangeBracket?: 'S' | 'M' | 'L' | 'E' | null;
 }
 
 /**
@@ -73,14 +72,14 @@ function WeaponRow({
   onModeChange,
   preview,
   showPreview,
-  activeRangeBracket,
+  outOfRange,
+  activeRangeBracket: activeBracket,
 }: WeaponRowProps): React.ReactElement {
   const destroyed = weapon.destroyed;
   // Reasoning: ammoRemaining of -1 means energy weapon (unlimited).
   // Anything > 0 has ammo. Exactly 0 is empty. The lookup defaults to
   // -1 in the parent so weapons without bins are treated as energy.
   const noAmmo = ammoRemaining === 0;
-  const outOfRange = rangeToTarget > weapon.longRange;
   const minimumRangePenalty = minimumRangePenaltyForWeapon(
     rangeToTarget,
     weapon,
@@ -88,12 +87,6 @@ function WeaponRow({
   const insideMinimumRange = minimumRangePenalty > 0;
 
   const disabled = destroyed || noAmmo || outOfRange;
-  // Per `add-attack-phase-ui` task 4.2: highlight the bracket that the
-  // current range falls into (null only when out of range).
-  const activeBracket =
-    activeRangeBracket === undefined
-      ? pickActiveBracket(rangeToTarget, weapon)
-      : activeRangeBracket;
 
   return (
     <li
@@ -135,6 +128,13 @@ function WeaponRow({
           range={weapon.longRange}
           active={activeBracket === 'L'}
         />
+        {weapon.extremeRange !== undefined && (
+          <RangeBadge
+            label="E"
+            range={weapon.extremeRange}
+            active={activeBracket === 'E'}
+          />
+        )}
         {ammoRemaining >= 0 && (
           <span
             className="text-text-theme-muted bg-surface-base rounded px-1.5 py-0.5 text-xs"

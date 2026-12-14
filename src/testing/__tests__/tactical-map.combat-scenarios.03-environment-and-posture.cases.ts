@@ -1,6 +1,46 @@
 import * as combatScenario from './tactical-map.combat-scenarios.test-context';
 
 describe('tactical map combat scenarios', () => {
+  it('explains a live Guardian suite on a tagged target just like an explicit ECM marker', () => {
+    const input =
+      combatScenario.tacticalMapSemiGuidedTagIndirectFireCommitInput();
+    const { currentState } = input.session;
+    const target = currentState.units[input.targetId];
+    const result = combatScenario.applyInteractiveSessionAttack({
+      ...input,
+      session: {
+        ...input.session,
+        currentState: {
+          ...currentState,
+          electronicWarfare: {
+            ecmSuites: [
+              {
+                type: 'guardian',
+                mode: 'ecm',
+                operational: true,
+                entityId: target.id,
+                teamId: String(target.side),
+                position: target.position,
+              },
+            ],
+            activeProbes: [],
+          },
+        },
+      },
+    });
+    expect(result.events.slice(input.session.events.length)).toMatchObject([
+      {
+        type: combatScenario.GameEventType.AttackInvalid,
+        payload: {
+          reason: 'NoLineOfSight',
+          details: expect.stringContaining(
+            combatScenario.ECM_NULLIFIED_TAG_INDIRECT_FIRE_BLOCKED_REASON,
+          ),
+        },
+      },
+    ]);
+  });
+
   it('keeps ECM-nullified semi-guided TAG aligned between browser projection and committed rejection', () => {
     expect(
       combatScenario.tacticalMapEcmNullifiedTagIndirectFireCombatProjection,

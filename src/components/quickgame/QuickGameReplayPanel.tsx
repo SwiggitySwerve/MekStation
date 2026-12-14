@@ -30,6 +30,7 @@ import {
 } from '@/hooks/replay';
 import { EventCategory } from '@/types/events';
 import { IGameEvent } from '@/types/gameplay';
+import { selectReplayEventsUpToSequence } from '@/utils/gameplay/replayEventCursor';
 
 // =============================================================================
 // Types
@@ -77,7 +78,7 @@ export function QuickGameReplayPanel({
   // Effects share the token projection's cursor. Passing the complete log
   // mounts every future attack at once, even while replay is stopped at 0.
   const visibleEvents = useMemo(
-    () => events.filter((event) => event.sequence <= replay.currentSequence),
+    () => selectReplayEventsUpToSequence(events, replay.currentSequence),
     [events, replay.currentSequence],
   );
 

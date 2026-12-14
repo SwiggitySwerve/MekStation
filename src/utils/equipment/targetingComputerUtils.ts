@@ -78,9 +78,10 @@ export function getTargetingComputerFormulaId(techBase: TechBase): string {
 
 /**
  * Calculate targeting computer weight.
- * Formula:
- * - IS: ceil(directFireWeaponTonnage / 4)
- * - Clan: ceil(directFireWeaponTonnage / 5)
+ * MegaMek 48fcb2f64: MiscType.java:614-616,12539-12544; RoundWeight.java:59-60,119-121,186-188.
+ * Formula (gram-truncated whole-ton ceiling via FormulaEvaluator):
+ * - IS: RoundWeight.nextTon(directFireWeaponTonnage / 4)
+ * - Clan: RoundWeight.nextTon(directFireWeaponTonnage / 5)
  */
 export function calculateTargetingComputerWeight(
   directFireWeaponTonnage: number,

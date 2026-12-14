@@ -16,37 +16,17 @@
  * and keep `ammoRemaining === undefined`, which renders no counter.
  */
 
-import type {
-  IAmmoSlotState,
-  IUnitGameState,
-  IWeaponStatus,
-} from '@/types/gameplay';
+import type { IUnitGameState, IWeaponStatus } from '@/types/gameplay';
 
-import { isEnergyWeapon, normalizeAmmoWeaponType } from './ammoTracking';
+import { isEnergyWeapon } from './ammoTracking';
+import { binsFeedingWeapon } from './ammoTracking/state';
+import { isPlatoonSmallArm } from './infantry/ranged';
 
 /** The two live ammo sources a unit state may carry. */
-type LiveAmmoSource = Pick<IUnitGameState, 'ammo' | 'ammoState'>;
-
-/**
- * Bins feeding a weapon, matched by the canonical normalization. The
- * weapon's catalog id is tried first (exact family ids like `ac-20`),
- * then its display name (`AC/20`) — engine ids can carry mount suffixes
- * the id-normalization keeps, so the name is the reliable fallback.
- */
-function binsFeedingWeapon(
-  ammoState: Readonly<Record<string, IAmmoSlotState>>,
-  weapon: IWeaponStatus,
-): readonly IAmmoSlotState[] {
-  const bins = Object.values(ammoState);
-  const byKey = (key: string): readonly IAmmoSlotState[] => {
-    const requested = normalizeAmmoWeaponType(key);
-    return bins.filter(
-      (bin) => normalizeAmmoWeaponType(bin.weaponType) === requested,
-    );
-  };
-  const byId = byKey(weapon.id);
-  return byId.length > 0 ? byId : byKey(weapon.name);
-}
+type LiveAmmoSource = Pick<
+  IUnitGameState,
+  'ammo' | 'ammoState' | 'unitType' | 'combatState'
+>;
 
 /**
  * Merge live ammo counters into static display weapon rows.
@@ -73,10 +53,11 @@ export function mergeLiveAmmoIntoWeaponStatuses(
   const legacyAmmo = unitState.ammo;
 
   return weapons.map((weapon) => {
+    const personal = isPlatoonSmallArm(unitState, weapon);
     if (hasBins) {
       const bins = binsFeedingWeapon(ammoState, weapon);
       if (bins.length === 0) {
-        return isEnergyWeapon(weapon.name)
+        return personal || isEnergyWeapon(weapon.name)
           ? weapon
           : { ...weapon, ammoRemaining: 0, ammoMax: 0 };
       }
@@ -88,7 +69,7 @@ export function mergeLiveAmmoIntoWeaponStatuses(
     }
     const legacy = legacyAmmo?.[weapon.id];
     if (typeof legacy === 'number') return { ...weapon, ammoRemaining: legacy };
-    return ammoState !== undefined && !isEnergyWeapon(weapon.name)
+    return ammoState !== undefined && !personal && !isEnergyWeapon(weapon.name)
       ? { ...weapon, ammoRemaining: 0, ammoMax: 0 }
       : weapon;
   });

@@ -106,6 +106,28 @@ describe('FormulaEvaluator', () => {
         ),
       ).toThrow();
     });
+
+    it('opts into gram-truncated whole-ton ceiling only when nativeTonCeiling is set', () => {
+      let sum25x02 = 0;
+      for (let i = 0; i < 25; i++) sum25x02 += 0.2; // 5.000000000000002
+
+      const generic = ceilDivide('directFireWeaponTonnage', 5);
+      const nativeCeiling = { ...generic, nativeTonCeiling: true };
+
+      expect(
+        evaluator.evaluate(generic, { directFireWeaponTonnage: sum25x02 }),
+      ).toBe(2);
+      expect(
+        evaluator.evaluate(nativeCeiling, {
+          directFireWeaponTonnage: sum25x02,
+        }),
+      ).toBe(1);
+      expect(
+        evaluator.evaluate(nativeCeiling, {
+          directFireWeaponTonnage: 5.000005,
+        }),
+      ).toBe(2);
+    });
   });
 
   // ============================================================================
@@ -156,6 +178,16 @@ describe('FormulaEvaluator', () => {
       expect(evaluator.evaluate(formula, { tonnage: 100 })).toBe(5);
     });
 
+    it('preserves raw binary64 multiplication precision without pre-rounding terms', () => {
+      const formula = multiply('engineWeight', 0.1);
+      expect(evaluator.evaluate(formula, { engineWeight: 0.05 })).toBe(
+        0.05 * 0.1,
+      );
+      expect(evaluator.evaluate(formula, { engineWeight: 0.05 })).not.toBe(
+        0.005,
+      );
+    });
+
     it('should throw for missing multiplier', () => {
       expect(() =>
         evaluator.evaluate(
@@ -191,6 +223,98 @@ describe('FormulaEvaluator', () => {
           { tonnage: 50 },
         ),
       ).toThrow();
+    });
+
+    // MegaMek 48fcb2f64: MiscType.java:518-539; RoundWeight.java:56-68,92-96,119-121.
+    describe('nativeTonRounding gram-truncated STANDARD ceiling', () => {
+      it('supports kilogram ceiling (roundTo: 0.001) at exact, +1g, -1g, and sub-gram boundaries', () => {
+        const nativeKg = {
+          ...multiplyRound('engineWeight', 0.1, 0.001),
+          nativeTonRounding: true,
+        };
+        // 50 kg engine -> 5 kg exact (raw 0.05 * 0.1 = 0.005000000000000001).
+        expect(evaluator.evaluate(nativeKg, { engineWeight: 0.05 })).toBe(
+          0.005,
+        );
+        // Exact +1 g and -1 g controls around the 5 kg and 4 kg ceiling boundaries.
+        expect(evaluator.evaluate(nativeKg, { engineWeight: 0.05001 })).toBe(
+          0.006,
+        );
+        expect(evaluator.evaluate(nativeKg, { engineWeight: 0.04999 })).toBe(
+          0.005,
+        );
+        expect(evaluator.evaluate(nativeKg, { engineWeight: 0.04 })).toBe(
+          0.004,
+        );
+        expect(evaluator.evaluate(nativeKg, { engineWeight: 0.04001 })).toBe(
+          0.005,
+        );
+        // Sub-gram noise (< 0.5 g) truncates to nearest gram per RoundWeight.truncate;
+        // 0.5 g rounds up to the next gram and trips the kilogram ceiling.
+        expect(evaluator.evaluate(nativeKg, { engineWeight: 0.050001 })).toBe(
+          0.005,
+        );
+        expect(evaluator.evaluate(nativeKg, { engineWeight: 0.049999 })).toBe(
+          0.005,
+        );
+        expect(evaluator.evaluate(nativeKg, { engineWeight: 0.050005 })).toBe(
+          0.006,
+        );
+
+        // Direct 1-gram-above and 1-gram-below controls with multiplier 1.
+        const directKg = {
+          ...multiplyRound('mass', 1, 0.001),
+          nativeTonRounding: true,
+        };
+        expect(evaluator.evaluate(directKg, { mass: 0.005 })).toBe(0.005);
+        expect(evaluator.evaluate(directKg, { mass: 0.005001 })).toBe(0.006);
+        expect(evaluator.evaluate(directKg, { mass: 0.004999 })).toBe(0.005);
+
+        // Exact 2,007 kg must not overshoot via fractional-ton round-trip (design.md:22).
+        expect(evaluator.evaluate(nativeKg, { engineWeight: 20.07 })).toBe(
+          2.007,
+        );
+        expect(evaluator.evaluate(nativeKg, { engineWeight: 20.07001 })).toBe(
+          2.008,
+        );
+      });
+
+      it('preserves half-ton ceiling (roundTo: 0.5) and keeps non-native formulas unchanged', () => {
+        const genericKg = multiplyRound('engineWeight', 0.1, 0.001);
+        expect(evaluator.evaluate(genericKg, { engineWeight: 0.05 })).toBe(
+          0.006,
+        );
+
+        const nativeHalf = {
+          ...multiplyRound('mass', 1, 0.5),
+          nativeTonRounding: true,
+        };
+        expect(evaluator.evaluate(nativeHalf, { mass: 3.5 })).toBe(3.5);
+        expect(evaluator.evaluate(nativeHalf, { mass: 3.500001 })).toBe(4);
+        expect(evaluator.evaluate(nativeHalf, { mass: 3.499999 })).toBe(3.5);
+      });
+
+      it('rejects nativeTonRounding for unsupported increments', () => {
+        expect(() =>
+          evaluator.evaluate(
+            { ...multiplyRound('tonnage', 0.05, 1), nativeTonRounding: true },
+            { tonnage: 50 },
+          ),
+        ).toThrow(
+          'Native ton rounding requires half-ton or kilogram precision',
+        );
+        expect(() =>
+          evaluator.evaluate(
+            {
+              ...multiplyRound('tonnage', 0.05, 0.25),
+              nativeTonRounding: true,
+            },
+            { tonnage: 50 },
+          ),
+        ).toThrow(
+          'Native ton rounding requires half-ton or kilogram precision',
+        );
+      });
     });
   });
 

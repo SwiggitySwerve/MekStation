@@ -10,6 +10,10 @@ import {
   type IHexGrid,
   type IUnitGameState,
 } from '@/types/gameplay';
+import {
+  resolveRuntimePhysicalWeaponUsage,
+  type IWeaponLocationSource,
+} from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 
 import type { MeleeTarget } from './PhysicalAttackPanel.renderers';
 
@@ -28,6 +32,7 @@ interface PhysicalAttackCommitArgs {
   physicalAttackPlan: IPhysicalAttackPlan;
   interactiveSession: ICommitPhysicalAttackArgs['interactiveSession'] | null;
   attackerTonnage: number;
+  attackerWeapons?: readonly IWeaponLocationSource[];
   commitPhysicalAttack: (
     args: ICommitPhysicalAttackArgs,
   ) => IGameSession | null;
@@ -48,6 +53,7 @@ export function commitPhysicalAttackSelection({
   physicalAttackPlan,
   interactiveSession,
   attackerTonnage,
+  attackerWeapons,
   commitPhysicalAttack,
   meleeTargets,
   selectedMeleeTarget,
@@ -60,6 +66,7 @@ export function commitPhysicalAttackSelection({
     physicalAttackPlan,
     interactiveSession,
     attackerTonnage,
+    attackerWeapons,
   });
   if (!commitArgs) return { nextSession: null, summary: null };
 
@@ -84,6 +91,7 @@ function buildCommitArgs({
   physicalAttackPlan,
   interactiveSession,
   attackerTonnage,
+  attackerWeapons,
 }: Omit<
   PhysicalAttackCommitArgs,
   'commitPhysicalAttack' | 'meleeTargets' | 'selectedMeleeTarget'
@@ -91,6 +99,16 @@ function buildCommitArgs({
   if (!interactiveSession || !selected) return null;
 
   const targetUnit = findSessionUnit(session, physicalAttackPlan.targetUnitId);
+  const resolvedWeapons =
+    attackerWeapons ?? interactiveSession.getUnitWeapons?.(selected.id);
+  const attackerWeaponUsage = resolveRuntimePhysicalWeaponUsage({
+    unit: selected.state,
+    unitId: selected.id,
+    gameState: session?.currentState,
+    events: session?.events,
+    turn: session?.currentState.turn,
+    weapons: resolvedWeapons,
+  });
   return {
     interactiveSession,
     attackerId: selected.id,
@@ -101,8 +119,9 @@ function buildCommitArgs({
     optionalRules: session?.config.optionalRules,
     targetUnitType: targetUnit?.unitType,
     hexesMoved: selected.state.hexesMovedThisTurn,
-    weaponsFiredFromLeftArm: selected.state.weaponsFiredThisTurn,
-    weaponsFiredFromRightArm: selected.state.weaponsFiredThisTurn,
+    attackerWeapons: resolvedWeapons,
+    weaponsFiredFromLeftArm: attackerWeaponUsage.weaponsFiredFromLeftArm,
+    weaponsFiredFromRightArm: attackerWeaponUsage.weaponsFiredFromRightArm,
     attackerRanThisTurn: selected.state.movementThisTurn === MovementType.Run,
     attackerJumpedThisTurn:
       selected.state.movementThisTurn === MovementType.Jump,

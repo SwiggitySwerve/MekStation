@@ -1,4 +1,5 @@
 import { act, render, screen } from '@testing-library/react';
+import { StrictMode } from 'react';
 
 import type {
   IDamageAppliedPayload,
@@ -268,6 +269,99 @@ describe('AttackEffectsLayer', () => {
       jest.advanceTimersByTime(1);
     });
     expect(useAnimationQueue.getState().isActive).toBe(false);
+  });
+
+  describe('replay cursor and animation lifetime', () => {
+    const first = makeAttackEvent('first', { weaponName: 'PPC' });
+    const next = {
+      ...makeAttackEvent('next', { weaponName: 'PPC' }),
+      sequence: 7,
+    };
+    const attacker = makeToken('attacker', { q: 0, r: 0 });
+    const target = makeToken('target', { q: 1, r: 0 });
+    const hidden = { ...target, fogStatus: 'hidden' as const };
+
+    function frame(
+      events: readonly IGameEvent[],
+      mapId = 'replay',
+      endpoint = target,
+    ) {
+      return (
+        <svg>
+          <AttackEffectsLayer
+            mapId={mapId}
+            events={events}
+            tokens={[attacker, endpoint]}
+          />
+        </svg>
+      );
+    }
+
+    function activeIds() {
+      return useAnimationQueue.getState().active.map(({ id }) => id);
+    }
+
+    function advance(ms: number) {
+      act(() => {
+        jest.advanceTimersByTime(ms);
+      });
+    }
+
+    it('releases a rewound shot immediately and cancels its old completion timer', () => {
+      const { rerender } = render(frame([first]));
+      advance(400);
+      rerender(frame([]));
+      expect(activeIds()).toEqual([]);
+      expect(screen.queryByTestId('attack-effect-event-first')).toBeNull();
+
+      rerender(frame([first]));
+      advance(549);
+      expect(activeIds()).toEqual(['attack-effect:replay:first']);
+      advance(1);
+      expect(activeIds()).toEqual([]);
+    });
+
+    it('replays only completed shots removed from the prefix, even across sequence gaps', () => {
+      const { rerender } = render(frame([first, next]));
+      advance(550);
+      rerender(frame([first]));
+      expect(activeIds()).toEqual([]);
+      rerender(frame([first, next]));
+      expect(activeIds()).toEqual(['attack-effect:replay:next']);
+      rerender(frame([first, next]));
+      expect(activeIds()).toEqual(['attack-effect:replay:next']);
+    });
+
+    it('changes maps without completing any other layer or movement', () => {
+      useAnimationQueue.getState().enqueue({
+        id: 'unrelated',
+        kind: 'movement',
+        mapId: 'replay',
+      });
+      const { rerender, unmount } = render(frame([first]));
+      rerender(frame([first], 'other'));
+      expect(activeIds()).toEqual(['unrelated', 'attack-effect:other:first']);
+      unmount();
+      expect(activeIds()).toEqual(['unrelated']);
+    });
+
+    it('keeps exactly one live queue entry after Strict Mode restarts the effect', () => {
+      render(<StrictMode>{frame([first])}</StrictMode>);
+      expect(activeIds()).toEqual(['attack-effect:replay:first']);
+      advance(550);
+      expect(activeIds()).toEqual([]);
+    });
+
+    it('does not treat a visibility change as a rewind or disclose unwitnessed shots', () => {
+      const { rerender } = render(frame([first]));
+      advance(550);
+      rerender(frame([first, next], 'replay', hidden));
+      expect(screen.queryByTestId('attack-effect-event-first')).toBeNull();
+      rerender(frame([first]));
+      rerender(frame([first, next]));
+      expect(activeIds()).toEqual([]);
+      expect(screen.queryByTestId('attack-effect-event-next')).toBeNull();
+    });
   });
 
   it('coordinates damage pip flash with the queued impact flash timing', () => {

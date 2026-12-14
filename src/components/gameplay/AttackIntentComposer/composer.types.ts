@@ -19,6 +19,7 @@ import type {
   IGameSession,
   IHexGrid,
   IUnitGameState,
+  IUnitToken,
   IWeaponStatus,
   WeaponFireMode,
 } from '@/types/gameplay';
@@ -49,6 +50,12 @@ export interface IAttackComposerContext {
   readonly heatDissipation: number;
   /** Heat the composed movement already banked this turn. */
   readonly movementHeat: number;
+  /**
+   * The viewer's map tokens. When given, forecasts read only the units the
+   * viewer can see (`viewerKnownCombatState`), the same units as the map's
+   * projection frame. Omitted means a full-information view.
+   */
+  readonly viewerTokens?: readonly IUnitToken[];
 }
 
 /**
@@ -75,7 +82,9 @@ export interface IWeaponPaletteRow {
   readonly toggleDisabled: boolean;
   /** Rules-backed reason when blocked at source. */
   readonly toggleDisabledReason?: string;
-  /** Current fire mode on the assignment (Direct default). */
+  /** Reason the existing assignment cannot fire. The player can still change it. */
+  readonly assignmentBlockedReason?: string;
+  /** Requested mode or the trajectory selected by the projection. */
   readonly mode: WeaponFireMode;
   /** `true` when the weapon offers a Direct/Indirect mode selector. */
   readonly supportsIndirectMode: boolean;

@@ -20,6 +20,7 @@ import { GameSide, MovementType, TokenUnitType } from '@/types/gameplay';
 import { deriveSharedCombatRangeHexes } from '../../combatProjection.shared';
 import { coordToKey } from '../../hexMath';
 import { referenceDeriveCombatRangeHexes } from './rangeHex.reference';
+import { referenceWithTrajectoryRules } from './trajectoryExpectations';
 
 const mockCapturedInputs: ICombatProjectionInput[] = [];
 
@@ -90,8 +91,7 @@ const STATE_VARIANTS: readonly Variant[] = [
       ),
   },
   {
-    // Not ECM-effect coverage: it changes no output on these boards. A real
-    // ECM effect is covered by the curated ECM-protected scenario.
+    // The full corpus includes a live suite on a TAG-designated target.
     name: 'ecmSuite',
     apply: (input) => {
       const state = input.combatState;
@@ -133,7 +133,7 @@ const CLASSES: Record<
       (unit) => (unit as { ecmProtected?: boolean }).ecmProtected === true,
     ),
   // Synthetic suite: drives the electronic-warfare branch of the to-hit
-  // projection (getECMProtectedFlag); on these boards it changes no output.
+  // projection (getECMProtectedFlag), including the TAG refusal detail.
   ecmSuite: (input) =>
     Boolean(input.combatState?.electronicWarfare?.ecmSuites.length),
   hullDown: (input) =>
@@ -203,7 +203,7 @@ function captureScenarioInputs(): ICombatProjectionInput[] {
 }
 
 describe('shared projection on the curated scenario corpus (perf P5, C4 S2)', () => {
-  it('matches the frozen reference for every target, flag noise, miss and hit', () => {
+  it('matches the frozen reference and trajectory expectations for every target, flag noise, miss and hit', () => {
     const started = Date.now();
     const scenarioInputs = captureScenarioInputs();
     const captureMs = Date.now() - started;
@@ -251,7 +251,7 @@ describe('shared projection on the curated scenario corpus (perf P5, C4 S2)', ()
       ]);
       for (const targetUnitId of targets) {
         const expected: readonly ICombatRangeHex[] =
-          referenceDeriveCombatRangeHexes({ ...input, targetUnitId });
+          referenceWithTrajectoryRules({ ...input, targetUnitId });
         for (const noisy of [false, true]) {
           const tokens = noisy ? input.tokens.map(flagNoise) : input.tokens;
           const attacker = noisy
