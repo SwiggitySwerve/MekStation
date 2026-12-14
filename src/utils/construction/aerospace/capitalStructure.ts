@@ -1,12 +1,50 @@
-/** Pinned Jumpship/Warship initializeKFIntegrity/initializeSailIntegrity, 48fcb2f6. */
-export function capitalDriveWeight(
+import { atTonnageBoundary } from '@/utils/physical/tonnage';
+
+/** Raw unrounded K/F drive mass before whole-ton ceiling (Jumpship.java:89-98,849-855, 48fcb2f64). */
+function rawCapitalDriveWeight(
   tonnage: number,
   core: number,
   jumpRange = 30,
 ): number {
   const factor =
     core === 4 ? 0.05 + 0.03 * jumpRange : [0.95, 0.4525, 0.5, 0][core];
-  return Math.ceil(tonnage * (factor ?? 0));
+  return tonnage * (factor ?? 0);
+}
+
+function ceilWholeTon(weight: number): number {
+  if (!Number.isFinite(weight)) return Number.NaN;
+  const nearest = Math.round(weight);
+  const result = Math.ceil(
+    atTonnageBoundary(weight, nearest) ? nearest : weight,
+  );
+  return result === 0 ? 0 : result;
+}
+
+/**
+ * Local K/F drive core mass in tons, guarding exact whole-ton boundaries with
+ * `atTonnageBoundary` so binary64 noise in primitive `0.05 + 0.03 * jumpRange`
+ * does not add a phantom +1 t while preserving any real positive excess.
+ * MegaMek 48fcb2f64: Jumpship.java:89-98,849-855; TestAdvancedAerospace.java:402-404.
+ */
+export function capitalDriveWeight(
+  tonnage: number,
+  core: number,
+  jumpRange = 30,
+): number {
+  return ceilWholeTon(rawCapitalDriveWeight(tonnage, core, jumpRange));
+}
+
+/**
+ * Diagnostic counterpart for direct comparison with pinned MegaMek's raw
+ * `Math.ceil(getWeight() * pct)` (Jumpship.java:849-855, 48fcb2f64), including
+ * binary64 artifacts such as `50000 * (0.05 + 0.03 * 3) -> 7001`.
+ */
+export function verifierCapitalDriveWeight(
+  tonnage: number,
+  core: number,
+  jumpRange = 30,
+): number {
+  return Math.ceil(rawCapitalDriveWeight(tonnage, core, jumpRange));
 }
 
 export function capitalStructure(

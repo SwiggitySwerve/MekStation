@@ -134,14 +134,14 @@ describe('validateArcArmor (VAL-AERO-ARC-MAX)', () => {
     ).toEqual([]);
   });
   const subType = AerospaceSubType.AEROSPACE_FIGHTER;
-  it('passes when each arc is within its max', () => {
-    // 50 t ASF: Nose 14, Wings 10, Aft 6
+  it('passes when total armor is within fighter max without false per-arc rejections', () => {
+    // Pinned MegaMek 48fcb2f64 TestAero.java:187-197,604-627: 50 t ASF max = 400.
     const errs = validateArcArmor(
       {
-        [AerospaceArc.NOSE]: 14,
-        [AerospaceArc.LEFT_WING]: 10,
-        [AerospaceArc.RIGHT_WING]: 10,
-        [AerospaceArc.AFT]: 6,
+        [AerospaceArc.NOSE]: 140,
+        [AerospaceArc.LEFT_WING]: 100,
+        [AerospaceArc.RIGHT_WING]: 100,
+        [AerospaceArc.AFT]: 60,
       },
       50,
       subType,
@@ -149,16 +149,46 @@ describe('validateArcArmor (VAL-AERO-ARC-MAX)', () => {
     expect(errs).toEqual([]);
   });
 
-  it('flags arcs that exceed their max', () => {
+  it('flags an arc exceeding the fighter maximum (TestAero.correctArmor:608-622)', () => {
     const errs = validateArcArmor(
       {
-        [AerospaceArc.NOSE]: 99, // way over
+        [AerospaceArc.NOSE]: 401, // > 50 * 8 = 400
       },
       50,
       subType,
     );
-    expect(errs).toHaveLength(1);
-    expect(errs[0].ruleId).toBe('VAL-AERO-ARC-MAX');
+    expect(errs.map((e) => e.ruleId)).toEqual([
+      'VAL-AERO-ARC-MAX',
+      'VAL-AERO-ARMOR-TOTAL',
+    ]);
+  });
+
+  it('flags total armor exceeding ASF or CF maximum even when each arc is individually below it', () => {
+    expect(
+      validateArcArmor(
+        {
+          [AerospaceArc.NOSE]: 150,
+          [AerospaceArc.LEFT_WING]: 100,
+          [AerospaceArc.RIGHT_WING]: 100,
+          [AerospaceArc.AFT]: 51,
+        },
+        50,
+        subType,
+      ).map((e) => e.ruleId),
+    ).toEqual(['VAL-AERO-ARMOR-TOTAL']);
+
+    expect(
+      validateArcArmor(
+        {
+          [AerospaceArc.NOSE]: 20,
+          [AerospaceArc.LEFT_WING]: 11,
+          [AerospaceArc.RIGHT_WING]: 10,
+          [AerospaceArc.AFT]: 10,
+        },
+        50,
+        AerospaceSubType.CONVENTIONAL_FIGHTER,
+      ).map((e) => e.ruleId),
+    ).toEqual(['VAL-AERO-ARMOR-TOTAL']);
   });
 
   it('ignores arcs that are not applicable to the sub-type (max=0)', () => {

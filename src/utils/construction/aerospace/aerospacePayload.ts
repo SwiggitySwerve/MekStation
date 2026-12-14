@@ -10,7 +10,10 @@ import type {
   AerospacePayloadResult,
 } from './aerospacePayloadTypes';
 
-import { isNativeMegaMekWeaponMount } from '../catalogWeight';
+import {
+  isExcludedTestEntityMiscEquip,
+  isNativeMegaMekWeaponMount,
+} from '../catalogWeight';
 import { isAmmunitionEquipmentId } from '../equipmentBV/catalogLoader';
 import { countsTowardTargetingComputer } from '../targetingComputerMass';
 import { isPowerAmplifierEnergyWeapon } from '../vehicle/powerAmplifier';
@@ -26,7 +29,6 @@ import {
 } from './aerospacePayloadLookup';
 import {
   canonicalizeAerospaceArc,
-  isExcludedAerospaceMiscPlaceholder,
   isStealthArmorMount,
   parseAerospaceBlkMountLine,
   toEquipmentCategory,
@@ -207,7 +209,7 @@ export function computeAerospacePayload(
       if (isStealthArmorMount(entry)) hasStealthArmor = true;
       if (entry.id === 'nc3') hasNavalC3 = true;
 
-      if (isExcludedAerospaceMiscPlaceholder(entry)) {
+      if (isExcludedTestEntityMiscEquip(entry)) {
         internalMounts.push(
           createInternalAerospaceMount(
             order++,

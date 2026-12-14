@@ -157,8 +157,9 @@ export function resolveAerospaceAmmoMount(
       equipmentId: ammoEntry.id,
     };
   }
-  // TestEntity.java:763-765: bombs on Aero units are excluded from ammo mass.
-  if (isAerospaceBombAmmo(ammoEntry)) {
+  // MegaMek 48fcb2f64, TestEntity.java:763-765. TestSmallCraft.java:406-420
+  // and TestAdvancedAerospace.java:459-473 price all located ammo by bin.
+  if (verifier === 'TestAero' && isAerospaceBombAmmo(ammoEntry)) {
     return { ok: true, entry: ammoEntry, kind: 'excluded', weight: 0, bins: 0 };
   }
 

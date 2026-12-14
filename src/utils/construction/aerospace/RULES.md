@@ -647,3 +647,40 @@ MegaMek 48fcb2f64, BVCalculator.java:1189-1242.
 Enforcement: `scripts/__tests__/unit-bv-aerospace-terms.test.ts`, including an
 availability-clipped-to-cap mutant, 620-source byte-preservation captures and
 the guarded all-family comparison. Existing A1 weapon terms remain unchanged.
+
+## Strict `<armorWeight>` paid-mass parsing
+
+`sourceArmorWeight.ts` is the single pure construction owner for strict paid
+armor tonnage parsing and validation (`validateStrictArmorWeightNumber`,
+`parseStrictArmorWeightToken`, `parseStrictArmorWeightLines`), with zero
+service-layer imports. Both the pure source armor boundary (`sourceArmor.ts`)
+and the Small Craft service conversion boundary (`smallCraftArmorWeight.ts`)
+extract case-insensitive BLK block lines with `findBlkField` and delegate
+strict scalar parsing to `sourceArmorWeight.ts`. Absent tags remain `undefined`;
+empty, multi-line, non-decimal (`0x10`, `0b10`, `0o10`, `1_000`), Unicode
+whitespace, negative, and non-finite (`NaN`, `±Infinity`, `1e999`) values fail
+closed; `-0` and `0.0` normalize to `+0`.
+
+Family applicability against pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
+
+- `SmallCraft`, `Dropship` (`TestSmallCraft`), `Jumpship`, `Warship`, and
+  `SpaceStation` (`TestAdvancedAerospace`) read `<armorWeight>` on native load
+  (`BLKSmallCraftFile.java:200-204`, `BLKDropshipFile.java:220-224`,
+  `BLKJumpshipFile.java:260-264`, `BLKWarshipFile.java:294-298`,
+  `BLKSpaceStationFile.java:251-255`), emit it only when paid diverges from
+  installed (`BLKFile.java:1371-1373`), and retain independent `allocatedWeight`
+  (`SmallCraft.java:783-796`, `Jumpship.java:1062-1079`).
+- Uniform `AeroSpaceFighter` and `ConvFighter` (`TestAero`) charge paid
+  `getLabArmorTonnage()` at the verifier (`TestAero.java:1108`,
+  `TestEntity.java:584-586`) when live editor projection supplies `armorWeight`
+  (`editorMassDocument.ts`), while cold BLK loaders/exporters omit `<armorWeight>`
+  (`BLKAeroSpaceFighterFile.java:212`, `BLKConvFighterFile.java:174`,
+  `BLKFile.java:1371-1373`).
+- Patchwork `AeroSpaceFighter` ignores `<armorWeight>` and stays on
+  `getWeightAllocatedArmor` (`TestAero.java:1105-1107`).
+- `FixedWingSupport` stays routed to `TestSupportVehicle` installed armor weight
+  (`BLKFixedWingSupportFile.java:168`, `TestSupportVehicle.java:773-774,1563-1565`).
+- The legacy read-only catalog projection (`sourceWeight.ts`) remains
+  independent of `<armorWeight>`.
+
+Enforcement: `sourceArmorWeight.test.ts` and `sourceArmor.test.ts`.

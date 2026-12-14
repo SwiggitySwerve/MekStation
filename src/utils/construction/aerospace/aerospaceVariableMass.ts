@@ -14,6 +14,7 @@ import {
   resolveRoboticControlWeight,
   type RoboticControlEntityKind,
 } from '../roboticControl';
+import { targetingComputerTonnage } from '../targetingComputerMass';
 import {
   resolveVehicleVariableMass,
   type VehicleVariableMassItem,
@@ -53,7 +54,7 @@ export function resolveTargetingComputerMass(
   const isClan =
     parseTechBase(item.techBase) === TechBase.CLAN ||
     /^cl(?:an)?[- ]?targeting/i.test(item.id);
-  return ceilComponentTons(relevantWeaponWeight / (isClan ? 5 : 4), 'ton');
+  return targetingComputerTonnage(relevantWeaponWeight, isClan);
 }
 
 export interface AerospaceVariableMassContext {

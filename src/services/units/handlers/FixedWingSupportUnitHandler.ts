@@ -1,15 +1,29 @@
 ﻿import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import type { IConventionalFighter } from '@/types/unit/AerospaceInterfaces';
 
-import { validateFixedWingSupport } from '@/utils/construction/aerospace/fixedWingSupport';
+import {
+  resolveFwsBlkFuelPoints,
+  validateFixedWingSupport,
+  validateFixedWingSupportFuel,
+} from '@/utils/construction/aerospace/fixedWingSupport';
+import { resolveFwsArmorTypeCode } from '@/utils/construction/aerospace/fixedWingSupportValidation';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { FIXED_WING_SUPPORT_MEDIUM_MAX_TONS } from '@/utils/construction/vehicle/engine';
 
 import { ConventionalFighterUnitHandler } from './ConventionalFighterUnitHandler';
+import { withNativeConstruction } from './nativeSourceConstruction';
 import {
   createValidationMessages,
   type UnitValidationMessages,
 } from './unitHandlerShared';
+
+/** A missing or malformed native quantity is unavailable. Sparse editor
+ * projections may omit it altogether. */
+function nativeFuel(document: IBlkDocument): number | undefined {
+  const fuel = resolveFwsBlkFuelPoints(document);
+  if (fuel.status === 'present') return fuel.fuelPoints;
+  return fuel.status === 'absent-partial' ? undefined : Number.NaN;
+}
 
 /** FWS keeps the established aerospace-store identity (#2487, FU57/61).
  * Native admission/validity belongs to FWS, not conventional-fighter limits.
@@ -27,8 +41,15 @@ export class FixedWingSupportUnitHandler extends ConventionalFighterUnitHandler 
   }
 
   protected parseTypeSpecificFields(document: IBlkDocument) {
+    const base = super.parseTypeSpecificFields(document);
+    const resolvedArmorType = resolveFwsArmorTypeCode(document);
+    const resolvedFuel = nativeFuel(document);
     const fields = {
-      ...super.parseTypeSpecificFields(document),
+      ...base,
+      ...(resolvedFuel !== undefined ? { fuel: resolvedFuel } : {}),
+      ...(resolvedArmorType !== undefined
+        ? { armorType: resolvedArmorType }
+        : {}),
       isFixedWingSupport: true,
       // Preserve published BV for already-loadable small/medium FWS sources.
       isSupportVehicle:
@@ -39,14 +60,41 @@ export class FixedWingSupportUnitHandler extends ConventionalFighterUnitHandler 
     return fields;
   }
 
+  protected constructionUnit(unit: IConventionalFighter): IConventionalFighter {
+    const source = unit.nativeAerospaceConstruction;
+    if (!source) return unit;
+    const points = nativeFuel(source);
+    if (points === undefined || Object.is(points, unit.fuel)) return unit;
+
+    // Only the retained measurement belongs to the previous fuel count.
+    // A separately supplied total is still checked by the common rules.
+    const previous = withNativeConstruction(unit, source, this.category);
+    const tags = { ...source.rawTags };
+    const key =
+      Object.keys(tags).find((name) => name.toLowerCase() === 'fuel') ?? 'fuel';
+    tags[key] = String(unit.fuel);
+    const edited = { ...source, fuel: unit.fuel, rawTags: tags };
+    return Object.is(unit.totalWeight, previous.totalWeight)
+      ? withNativeConstruction(unit, edited, this.category)
+      : { ...unit, nativeAerospaceConstruction: edited };
+  }
+
   protected validateTypeSpecificRules(
     unit: IConventionalFighter,
   ): UnitValidationMessages {
     const result = createValidationMessages();
-    if (unit.nativeAerospaceConstruction)
-      result.errors.push(
-        ...validateFixedWingSupport(unit.nativeAerospaceConstruction),
-      );
+    const source = unit.nativeAerospaceConstruction;
+    result.errors.push(
+      ...(source
+        ? validateFixedWingSupport(source)
+        : validateFixedWingSupportFuel({
+            fuelPoints: unit.fuel,
+            engineCode: unit.engineType,
+            equipment: unit.equipment,
+            isAirship:
+              String(unit.motionType).trim().toLowerCase() === 'airship',
+          })),
+    );
     return result;
   }
 

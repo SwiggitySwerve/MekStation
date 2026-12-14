@@ -12,12 +12,13 @@ import type { StoreEquipmentCollectionActions } from '@/stores/equipmentStoreAct
  * @spec openspec/changes/add-aerospace-construction/specs/aerospace-unit-system/spec.md
  */
 import type { UnitIdentityActions } from '@/stores/unitStoreIdentityActions';
-import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
+import type { IUnitPublicationSource } from '@/types/unit/UnitPublication';
 
 import { aerospaceStructuralIntegrity } from '@/services/conversion/BlkParserService.helpers';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { EngineType } from '@/types/construction/EngineType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
+import { type IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
@@ -37,6 +38,13 @@ import {
   makeSmallCraftCrew,
   minSmallCraftCrew,
 } from '@/utils/construction/aerospace/crewCalculations';
+import {
+  aerospaceEngineRatingForDesign,
+  aerospaceEngineTypeForEngine,
+  aerospaceSafeThrustForRating,
+  engineTypeForAerospaceEngine,
+  type AerospaceDesignRatingInput,
+} from '@/utils/construction/aerospace/engineRating';
 import {
   calculateFuelPoints,
   minFuelTons,
@@ -70,9 +78,6 @@ export interface IAerospaceArmorAllocation {
   [AerospaceLocation.AFT]: number;
 }
 
-/**
- * Create empty aerospace armor allocation
- */
 export function createEmptyAerospaceArmorAllocation(): IAerospaceArmorAllocation {
   return {
     [AerospaceLocation.NOSE]: 0,
@@ -82,9 +87,6 @@ export function createEmptyAerospaceArmorAllocation(): IAerospaceArmorAllocation
   };
 }
 
-/**
- * Calculate total allocated aerospace armor
- */
 export function getTotalAerospaceArmor(
   allocation: IAerospaceArmorAllocation,
 ): number {
@@ -96,13 +98,6 @@ export function getTotalAerospaceArmor(
   );
 }
 
-// =============================================================================
-// Aerospace Mounted Equipment
-// =============================================================================
-
-/**
- * Create mounted equipment instance for aerospace
- */
 export function createAerospaceMountedEquipment(
   item: IEquipmentItem,
   instanceId: string,
@@ -125,7 +120,7 @@ export function createAerospaceMountedEquipment(
  * Complete state for a single aerospace fighter
  */
 export interface AerospaceState
-  extends IUnitSaveMetadata, IUnitTechBaseIdentity {
+  extends IUnitSaveMetadata, IUnitTechBaseIdentity, IUnitPublicationSource {
   // =========================================================================
   // Identity
   // =========================================================================
@@ -224,16 +219,10 @@ export interface AerospaceState
   /** Max thrust (ceil(safeThrust × 1.5)) */
   readonly maxThrust: number;
 
-  /**
-   * Fuel tonnage allocated (drives fuelPoints and minimum validation).
-   * Replaces the old `fuel` field for construction purposes.
-   */
-  fuelTons: number;
+  /** Authored fighter mass or the derived support charge, unavailable without a known rate. */
+  fuelTons: number | undefined;
 
-  /**
-   * Computed fuel points (fuelTons × pointsPerTon by engine type).
-   * Stored for quick display; recomputed whenever fuelTons or engineType changes.
-   */
+  /** Authored integer points on a support aircraft, derived from mass on a fighter. */
   readonly fuelPoints: number;
 
   // =========================================================================
@@ -365,9 +354,15 @@ export interface AerospaceActions
   // Chassis & sub-type
   setTonnage: (tonnage: number) => void;
   setSupportRating: (
-    field: 'barRating' | 'structuralTechRating' | 'engineTechRating',
+    field:
+      | 'barRating'
+      | 'barMaterialRating'
+      | 'structuralTechRating'
+      | 'engineTechRating'
+      | 'armorTechRating',
     value: number | undefined,
   ) => void;
+  setBaseChassisFireConWeight: (weight: number | undefined) => void;
   setIsOmni: (isOmni: boolean) => void;
   /** Set the aerospace sub-type (ASF / CF / SmallCraft) */
   setAerospaceSubType: (subType: AerospaceSubType) => void;
@@ -380,6 +375,8 @@ export interface AerospaceActions
   setSafeThrust: (thrust: number) => void;
   /** Set fuel tonnage; recomputes fuelPoints automatically */
   setFuelTons: (tons: number) => void;
+  /** Enter the exact native quantity on fixed-wing support aircraft. */
+  setFuelPoints: (points: number) => void;
 
   // Structure & Cockpit
   setStructuralIntegrity: (si: number) => void;
@@ -416,6 +413,12 @@ export interface AerospaceActions
  */
 export type AerospaceStore = AerospaceState & AerospaceActions;
 
+export type AerospaceStoreSet = (
+  partial:
+    | Partial<AerospaceStore>
+    | ((state: AerospaceStore) => Partial<AerospaceStore>),
+) => void;
+
 // =============================================================================
 // Factory Helpers
 // =============================================================================
@@ -437,15 +440,14 @@ export interface CreateAerospaceOptions {
  * Heat dissipation capacity of the unit's sinks, via the shared per-sink rule
  * (MegaMek Aero.getHeatCapacity: activeSinks × (heatType + 1)).
  */
-export function aerospaceHeatSinkPool(
+export const aerospaceHeatSinkPool = (
   heatSinks: number,
   doubleHeatSinks: boolean,
-): number {
-  return calculateHeatDissipation(
+): number =>
+  calculateHeatDissipation(
     doubleHeatSinks ? HeatSinkType.DOUBLE_IS : HeatSinkType.SINGLE,
     heatSinks,
   );
-}
 
 /**
  * Unit type for an aerospace Sub-Type, matching MegaMek's entity types:
@@ -461,12 +463,15 @@ export function unitTypeForAerospaceSubType(
   return UnitType.AEROSPACE;
 }
 
-/**
- * Generate a unique aerospace ID
- */
-export function generateAerospaceId(): string {
-  return generateUUID();
-}
+export const generateAerospaceId = (): string => generateUUID();
+
+export {
+  aerospaceEngineRatingForDesign,
+  aerospaceEngineTypeForEngine,
+  aerospaceSafeThrustForRating,
+  engineTypeForAerospaceEngine,
+  type AerospaceDesignRatingInput,
+};
 
 /**
  * Create default aerospace state
@@ -483,9 +488,6 @@ export function createDefaultAerospaceState(
   // Default thrust: larger fighters have lower thrust
   const safeThrust = options.tonnage <= 30 ? 6 : options.tonnage <= 60 ? 5 : 4;
 
-  // Default engine rating: tonnage * safe thrust
-  const engineRating = options.tonnage * safeThrust;
-
   const aerospaceSubType = isSmallCraft
     ? AerospaceSubType.SMALL_CRAFT
     : isConventional
@@ -494,6 +496,16 @@ export function createDefaultAerospaceState(
   const fuelEngine = isConventional
     ? AerospaceEngineType.ICE
     : AerospaceEngineType.FUSION;
+  const engineType = engineTypeForAerospaceEngine(fuelEngine, {
+    techBase: options.techBase,
+  });
+  const engineRating = aerospaceEngineRatingForDesign({
+    aerospaceSubType,
+    isFixedWingSupport,
+    tonnage: options.tonnage,
+    safeThrust,
+    cockpitType: AerospaceCockpitType.STANDARD,
+  });
 
   // Parse name into chassis and model
   const nameParts = options.name.split(' ');
@@ -525,18 +537,21 @@ export function createDefaultAerospaceState(
     isOmni: false,
 
     // Engine & Movement
-    engineType: EngineType.STANDARD,
+    engineType,
     aerospaceEngineType: fuelEngine,
     engineRating,
     safeThrust,
     maxThrust: calculateMaxThrust(safeThrust),
-    fuelTons: minFuelTons(aerospaceSubType),
-    fuelPoints: calculateFuelPoints(minFuelTons(aerospaceSubType), fuelEngine),
+    fuelTons: isFixedWingSupport ? undefined : minFuelTons(aerospaceSubType),
+    fuelPoints: isFixedWingSupport
+      ? 0
+      : calculateFuelPoints(minFuelTons(aerospaceSubType), fuelEngine),
 
     // Structure & Cockpit
     // Small craft keep an explicit SI; a new one starts at the free value.
     structuralIntegrity: aerospaceStructuralIntegrity({
       aerospaceSubType,
+      isFixedWingSupport,
       tonnage: options.tonnage,
       safeThrust,
       structuralIntegrity: defaultSI(options.tonnage),

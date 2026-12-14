@@ -6,6 +6,7 @@ import {
   computeAerospacePayload,
   resolveAerospacePayloadFamily,
 } from '../aerospacePayload';
+import { resolveAerospaceAmmoMount } from '../aerospacePayloadLookup';
 
 function makeBlk(overrides: Partial<IBlkDocument>): IBlkDocument {
   return {
@@ -55,6 +56,43 @@ describe('aerospacePayload (pinned MegaMek 48fcb2f64)', () => {
     if (!fws.available) {
       expect(fws.diagnostics[0]?.code).toBe('unsupported-unit-type');
     }
+  });
+
+  // TestEntity.java:763-765 skips BombType only in the inherited method.
+  // TestSmallCraft.java:406-420 and TestAdvancedAerospace.java:459-473 override it.
+  it.each(['TestAero', 'TestSmallCraft', 'TestAdvancedAerospace'] as const)(
+    'resolves BombType by native class even without a catalog subtype for %s',
+    (verifier) => {
+      const fighter = verifier === 'TestAero';
+      expect(
+        resolveAerospaceAmmoMount('alamomissile-ammo-registry', 2, verifier),
+      ).toMatchObject({
+        ok: true,
+        kind: fighter ? 'excluded' : 'ammo',
+        weight: fighter ? 0 : 2,
+        bins: fighter ? 0 : 2,
+      });
+    },
+  );
+  it('honors the native pod classes even when the catalog stores them together', () => {
+    const result = computeAerospacePayload(
+      makeBlk({
+        equipmentByLocation: {
+          Nose: [
+            'ISBPod',
+            'ISMPod',
+            'ISAPDS',
+            'Anti-Personnel Pods (A-Pods)',
+            'Coolant Pod',
+            '1 Compact Heat Sink',
+          ],
+        },
+      }),
+    );
+    expect(result).toMatchObject({
+      available: true,
+      weights: { weapon: 5, miscEquip: 0.5, ammo: 1 },
+    });
   });
 
   it('classifies TAG & C3 Master into weapon mass, excludes stealth/reflective placeholders, and computes ConvFighter stealth heat', () => {

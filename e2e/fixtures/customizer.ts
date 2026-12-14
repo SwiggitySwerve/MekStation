@@ -408,9 +408,8 @@ export async function getVehicleState(
 /**
  * Gets aerospace unit state by ID.
  *
- * Fuel contract: add-aerospace-construction replaced the old `fuel` field
- * with `fuelTons` (allocated tonnage) + computed `fuelPoints`
- * (src/stores/aerospaceState.ts:187,193).
+ * Support aircraft retain integer points even when the engine rating
+ * needed to derive the mass is unavailable.
  */
 export async function getAerospaceState(
   page: Page,
@@ -420,7 +419,7 @@ export async function getAerospaceState(
   name: string;
   tonnage: number;
   safeThrust: number;
-  fuelTons: number;
+  fuelTons: number | undefined;
   fuelPoints: number;
   armorTonnage: number;
   heatSinks: number;

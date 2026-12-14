@@ -68,7 +68,15 @@ export function calculateFuelPoints(
   fuelTons: number,
   engineType: AerospaceEngineType,
 ): number {
-  return Math.floor(fuelTons * FUEL_POINTS_PER_TON[engineType] + 0.001);
+  return fuelPointsForRate(fuelTons, FUEL_POINTS_PER_TON[engineType]);
+}
+
+/** Aero.setFuelTonnage, including support aircraft with a mass-dependent rate. */
+export function fuelPointsForRate(
+  fuelTons: number,
+  pointsPerTon: number,
+): number {
+  return Math.floor(pointsPerTon * fuelTons + 0.001);
 }
 
 /**

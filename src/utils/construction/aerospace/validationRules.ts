@@ -21,7 +21,19 @@
 // AerospaceValidationError lives in `./validationRules.types` to break the
 // 3-way cycle with bombBays.ts and wingHeavyWeapons.ts. Re-exported below.
 import { SMALL_CRAFT_TONNAGE } from '@/services/construction/constructionConstants';
+import { ArmorTypeEnum } from '@/types/construction/ArmorType';
+import {
+  formatTonnage,
+  roundTonnage,
+  tonnageDifference,
+} from '@/utils/physical/tonnage';
+import { isValidWeight } from '@/utils/physical/weightUtils';
+import { assessWeightCap } from '@/utils/validation/unitWeight';
 
+import type {
+  AerospaceEditorMassState,
+  AerospaceEditorSourceOnlyFacts,
+} from './editorMassTypes';
 import type { AerospaceValidationError } from './validationRules.types';
 
 import {
@@ -30,10 +42,23 @@ import {
   AerospaceSubType,
 } from '../../../types/unit/AerospaceInterfaces';
 import { smallCraftArmor, type ISmallCraftArmorFacts } from './armor';
-import { maxArcArmorPoints } from './armorArcCalculations';
+import {
+  fighterArmor,
+  maxArcArmorPoints,
+  maxTotalArmorPoints,
+} from './armorArcCalculations';
 import { validateBombBays, type IBombBay } from './bombBays';
 import { validateFixedWingSupportTonnage } from './fixedWingSupport';
+import {
+  resolveFwsEditorEngineCode,
+  validateFixedWingSupportEditorFuel,
+} from './fixedWingSupportFuel';
+import {
+  validateFixedWingSupportArcArmorTotals,
+  validateFixedWingSupportEditorArmor,
+} from './fixedWingSupportValidation';
 import { minFuelTons } from './fuelCalculations';
+import { isFwsArmorStatePatchwork } from './fwsArmorIdentity';
 import { maxSI } from './siCalculations';
 import {
   getMaxSafeThrust,
@@ -70,11 +95,19 @@ export function validateTonnage(
   subType: AerospaceSubType,
 ): AerospaceValidationError[] {
   const { min, max } = TONNAGE_RANGE[subType];
+  if (!Number.isFinite(tonnage)) {
+    return [
+      {
+        ruleId: 'VAL-AERO-TONNAGE',
+        message: `${subType} tonnage is unavailable (must be ${min}–${max} tons)`,
+      },
+    ];
+  }
   if (tonnage < min || tonnage > max) {
     return [
       {
         ruleId: 'VAL-AERO-TONNAGE',
-        message: `${subType} tonnage must be ${min}–${max} tons; got ${tonnage}t`,
+        message: `${subType} tonnage must be ${min}–${max} tons; got ${formatTonnage(tonnage)}t`,
       },
     ];
   }
@@ -158,19 +191,62 @@ export function validateFuel(
   subType: AerospaceSubType,
 ): AerospaceValidationError[] {
   const min = minFuelTons(subType);
-  if (fuelTons < min) {
+  const margin = tonnageDifference(fuelTons, min);
+  if (!Number.isFinite(margin)) {
     return [
       {
         ruleId: 'VAL-AERO-FUEL',
-        message: `Fuel tonnage ${fuelTons}t is below minimum ${min}t for ${subType}`,
+        message: `Fuel tonnage is unavailable (minimum ${formatTonnage(min)}t for ${subType})`,
+      },
+    ];
+  }
+  if (margin < 0) {
+    return [
+      {
+        ruleId: 'VAL-AERO-FUEL',
+        message: `Fuel tonnage ${formatTonnage(fuelTons)}t is below minimum ${formatTonnage(min)}t for ${subType}`,
       },
     ];
   }
   return [];
 }
 
+function sumApplicableArcArmor(
+  allocation: Partial<Record<AerospaceArc, number>>,
+  tonnage: number,
+  subType: AerospaceSubType,
+): number {
+  let total = 0;
+  for (const [arcKey, points] of Object.entries(allocation) as [
+    AerospaceArc,
+    number | undefined,
+  ][]) {
+    if (points === undefined) continue;
+    if (maxArcArmorPoints(arcKey, tonnage, subType) === 0) continue;
+    total += points;
+  }
+  return total;
+}
+
+function armorOverAllocationError(
+  total: number,
+  availablePoints: number,
+): AerospaceValidationError | null {
+  if (Number.isFinite(availablePoints) && total > availablePoints) {
+    return {
+      ruleId: 'VAL-AERO-ARMOR-TOTAL',
+      message: `Total armor ${total} exceeds available armor ${availablePoints}`,
+    };
+  }
+  return null;
+}
+
 /**
- * VAL-AERO-ARC-MAX: each arc's allocated armor must not exceed its maximum.
+ * VAL-AERO-ARC-MAX / VAL-AERO-ARMOR-TOTAL: validate fighter per-arc and total
+ * armor against the pinned MegaMek `TestAero.correctArmor` (48fcb2f64:604-627)
+ * ceiling (`floor(tonnage * 8)` ASF, `floor(tonnage * 1)` CF). Neither fighters
+ * nor small craft have independent per-arc ratio caps; small-craft totals are
+ * checked via `smallCraftArmor` in `validateAerospaceUnit`.
  */
 export function validateArcArmor(
   allocation: Partial<Record<AerospaceArc, number>>,
@@ -178,20 +254,31 @@ export function validateArcArmor(
   subType: AerospaceSubType,
 ): AerospaceValidationError[] {
   const errors: AerospaceValidationError[] = [];
+  const maxTotal = maxTotalArmorPoints(tonnage, subType);
+  let total = 0;
 
   for (const [arcKey, points] of Object.entries(allocation) as [
     AerospaceArc,
     number,
   ][]) {
     if (points === undefined) continue;
-    const max = maxArcArmorPoints(arcKey, tonnage, subType);
-    if (max === 0 || max === null) continue; // Inapplicable or no independent location limit.
-    if (points > max) {
+    const arcCap = maxArcArmorPoints(arcKey, tonnage, subType);
+    if (arcCap === 0) continue; // Inapplicable arc for this sub-type.
+    total += points;
+    const ceiling = arcCap ?? maxTotal;
+    if (ceiling !== null && Number.isFinite(ceiling) && points > ceiling) {
       errors.push({
         ruleId: 'VAL-AERO-ARC-MAX',
-        message: `Arc "${arcKey}" armor ${points} exceeds max ${max} for ${tonnage}t ${subType}`,
+        message: `Arc "${arcKey}" armor ${points} exceeds max ${ceiling} for ${tonnage}t ${subType}`,
       });
     }
+  }
+
+  if (maxTotal !== null && Number.isFinite(maxTotal) && total > maxTotal) {
+    errors.push({
+      ruleId: 'VAL-AERO-ARMOR-TOTAL',
+      message: `Total armor ${total} exceeds max ${maxTotal} for ${tonnage}t ${subType}`,
+    });
   }
 
   return errors;
@@ -209,15 +296,21 @@ export function validateCrew(
   if (subType !== AerospaceSubType.SMALL_CRAFT) return [];
 
   const errors: AerospaceValidationError[] = [];
+  const roundedQuarters = roundTonnage(quartersTons);
 
-  if (quartersTons <= 0) {
+  if (!Number.isFinite(roundedQuarters)) {
+    errors.push({
+      ruleId: 'VAL-AERO-CREW',
+      message: 'Small craft crew quarters tonnage is unavailable',
+    });
+  } else if (roundedQuarters <= 0) {
     errors.push({
       ruleId: 'VAL-AERO-CREW',
       message: 'Small craft must allocate tonnage for crew quarters',
     });
   }
 
-  if (crewCount < 1) {
+  if (!Number.isFinite(crewCount) || crewCount < 1) {
     errors.push({
       ruleId: 'VAL-AERO-CREW',
       message: 'Small craft must have at least 1 crew member',
@@ -250,17 +343,43 @@ export type AeroValidationRuleId = (typeof AERO_VALIDATION_RULE_IDS)[number];
 // Full Validation Runner
 // ============================================================================
 
+export interface FixedWingSupportEditorInput {
+  readonly state: AerospaceEditorMassState;
+  readonly sourceOnly?: AerospaceEditorSourceOnlyFacts;
+}
+
+export interface FighterArmorValidationInput {
+  readonly armorType: ArmorTypeEnum;
+  readonly armorTonnage: number;
+  /** Patchwork fighters skip uniform point-budget over-allocation (`TestEntity.java:1107`). */
+  readonly isPatchwork?: boolean;
+  readonly armorTypeByArc?: Readonly<Record<string, number>>;
+}
+
 export interface AerospaceValidationInput {
   readonly smallCraftArmor?: ISmallCraftArmorFacts & {
     readonly armorTonnage: number;
   };
+  /**
+   * Optional uniform Fighter (ASF / CF) paid armor budget for pinned MegaMek
+   * `TestAero.correctArmor` -> `TestEntity.correctArmorOverAllocation`
+   * (`TestAero.java:624`, `TestEntity.java:1106-1115,1148-1154`).
+   */
+  readonly fighterArmor?: FighterArmorValidationInput;
+  /**
+   * Optional live Fixed-Wing Support editor state (and unedited sourceOnly facts)
+   * for fuel and armor validation through the native rule owners. When omitted
+   * for `isFixedWingSupport`, FWS arc totals are still checked against
+   * `TestSupportVehicle.maxArmorFactor` without fabricating missing armor facts.
+   */
+  readonly fixedWingSupport?: FixedWingSupportEditorInput;
   readonly isFixedWingSupport?: boolean;
   readonly tonnage: number;
   readonly subType: AerospaceSubType;
   readonly engineType: AerospaceEngineType;
   readonly safeThrust: number;
   readonly structuralIntegrity: number;
-  readonly fuelTons: number;
+  readonly fuelTons: number | undefined;
   readonly arcArmor: Partial<Record<AerospaceArc, number>>;
   readonly quartersTons: number;
   readonly crewCount: number;
@@ -284,6 +403,7 @@ export interface AerospaceValidationInput {
 export function validateAerospaceUnit(
   input: AerospaceValidationInput,
 ): AerospaceValidationError[] {
+  const support = input.fixedWingSupport?.state;
   const errors: AerospaceValidationError[] = [
     ...(input.isFixedWingSupport
       ? validateFixedWingSupportTonnage(input.tonnage).map((message) => ({
@@ -293,27 +413,100 @@ export function validateAerospaceUnit(
       : validateTonnage(input.tonnage, input.subType)),
     ...validateThrust(input.engineType, input.safeThrust, input.subType),
     ...validateSI(input.structuralIntegrity, input.subType),
-    ...validateFuel(input.fuelTons, input.subType),
-    ...validateArcArmor(input.arcArmor, input.tonnage, input.subType),
+    ...(input.isFixedWingSupport
+      ? validateFixedWingSupportEditorFuel({
+          fuelPoints: support?.fuelPoints,
+          fuelTons: input.fuelTons,
+          engineType: input.engineType,
+          engineCode: support ? resolveFwsEditorEngineCode(support) : undefined,
+          equipment: support?.equipment,
+          motionType: support?.motionType,
+        })
+      : validateFuel(input.fuelTons ?? Number.NaN, input.subType)),
+    ...(input.isFixedWingSupport
+      ? (input.fixedWingSupport
+          ? validateFixedWingSupportEditorArmor(
+              input.fixedWingSupport.state,
+              input.fixedWingSupport.sourceOnly,
+            )
+          : validateFixedWingSupportArcArmorTotals(
+              input.arcArmor,
+              input.tonnage,
+            )
+        ).map((message) => ({
+          ruleId: 'VAL-AERO-ARMOR-TOTAL',
+          message,
+        }))
+      : validateArcArmor(input.arcArmor, input.tonnage, input.subType)),
     ...validateCrew(input.subType, input.quartersTons, input.crewCount),
   ];
 
   if (input.subType === AerospaceSubType.SMALL_CRAFT && input.smallCraftArmor) {
     const limits = smallCraftArmor(input.smallCraftArmor);
-    const total = Object.values(input.arcArmor).reduce(
-      (sum, points) => sum + (points ?? 0),
-      0,
+    const total = sumApplicableArcArmor(
+      input.arcArmor,
+      input.tonnage,
+      input.subType,
     );
-    if (input.smallCraftArmor.armorTonnage > limits.maximumTonnage)
+    // Pinned MegaMek 48fcb2f64 TestSmallCraft.java:514-528 compares armor
+    // tonnage strictly against maxArmorWeight (0t cap valid when SI=0, no
+    // whole-unit aero allowance).
+    const armorWeight = assessWeightCap(
+      input.smallCraftArmor.armorTonnage,
+      limits.maximumTonnage,
+    );
+    if (armorWeight.overweight)
       errors.push({
         ruleId: 'VAL-AERO-ARMOR-TOTAL',
-        message: `Armor tonnage exceeds the small-craft maximum of ${limits.maximumTonnage}t`,
+        message:
+          !Number.isFinite(armorWeight.allocated) ||
+          !Number.isFinite(armorWeight.design)
+            ? `Armor tonnage is unavailable (small-craft maximum ${formatTonnage(limits.maximumTonnage)}t)`
+            : `Armor tonnage (${formatTonnage(armorWeight.allocated)}t) exceeds the small-craft maximum of ${formatTonnage(armorWeight.limit)}t`,
       });
-    if (total > limits.availablePoints)
+    const overAllocation = armorOverAllocationError(
+      total,
+      limits.availablePoints,
+    );
+    if (overAllocation) errors.push(overAllocation);
+  }
+
+  // Pinned MegaMek 48fcb2f64 TestAero.java:624 -> TestEntity.java:1106-1115:
+  // uniform ASF / CF allocated armor points must not exceed points purchased
+  // by paid armorTonnage (patchwork fighters derive tonnage from points).
+  if (
+    !input.isFixedWingSupport &&
+    input.subType !== AerospaceSubType.SMALL_CRAFT &&
+    input.fighterArmor &&
+    !input.fighterArmor.isPatchwork &&
+    !isFwsArmorStatePatchwork({
+      armorType: input.fighterArmor.armorType,
+      armorTypeByArc: input.fighterArmor.armorTypeByArc,
+    })
+  ) {
+    if (!isValidWeight(input.fighterArmor.armorTonnage)) {
       errors.push({
         ruleId: 'VAL-AERO-ARMOR-TOTAL',
-        message: `Total armor ${total} exceeds available armor ${limits.availablePoints}`,
+        message: 'Armor tonnage is unavailable',
       });
+    } else {
+      const limits = fighterArmor({
+        tonnage: input.tonnage,
+        conventional: input.subType === AerospaceSubType.CONVENTIONAL_FIGHTER,
+        armorType: input.fighterArmor.armorType,
+        armorTonnage: input.fighterArmor.armorTonnage,
+      });
+      const total = sumApplicableArcArmor(
+        input.arcArmor,
+        input.tonnage,
+        input.subType,
+      );
+      const overAllocation = armorOverAllocationError(
+        total,
+        limits.availablePoints,
+      );
+      if (overAllocation) errors.push(overAllocation);
+    }
   }
 
   if (input.wingMounts) {

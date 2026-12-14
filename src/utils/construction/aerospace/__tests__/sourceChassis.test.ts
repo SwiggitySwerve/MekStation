@@ -10,6 +10,7 @@ import {
   capitalGravDeckWeight,
   capitalLFBatteryWeight,
   capitalSailWeight,
+  verifierCapitalDriveWeight,
 } from '../capitalStructure';
 import {
   aerospaceFuelPointsPerTon,
@@ -440,6 +441,31 @@ describe('capitalStructure drive, LF, sail, and grav deck owners', () => {
     expect(capitalDriveWeight(50000, 3, 30)).toBe(0); // SpaceStation NONE
     expect(capitalDriveWeight(100000, 0, 30)).toBe(95000); // JumpShip standard
     expect(capitalDriveWeight(920000, 1, 30)).toBe(416300); // WarShip compact
+  });
+
+  // MegaMek 48fcb2f64: Jumpship.java:89-98,849-855; TestAdvancedAerospace.java:402-404.
+  it('guards primitive KF drive whole-ton ceiling against binary64 noise while preserving real excess', () => {
+    // 50000 * (0.05 + 0.03 * 3) = 7000.000000000001 in binary64 -> exact 7000 t
+    expect(capitalDriveWeight(50000, 4, 3)).toBe(7000);
+    // 50000 * (0.05 + 0.03 * 17) = 28000.000000000004 -> exact 28000 t
+    expect(capitalDriveWeight(50000, 4, 17)).toBe(28000);
+    // 50000 * (0.05 + 0.03 * 18) = 29500.000000000004 -> exact 29500 t
+    expect(capitalDriveWeight(50000, 4, 18)).toBe(29500);
+    // 250000 * (0.05 + 0.03 * 21) = 170000.00000000003 -> exact 170000 t
+    expect(capitalDriveWeight(250000, 4, 21)).toBe(170000);
+
+    // Real small positive excess and genuine rule steps must still round up
+    expect(capitalDriveWeight(50000.001, 4, 3)).toBe(7001);
+    expect(capitalDriveWeight(50001, 4, 3)).toBe(7001);
+    expect(capitalDriveWeight(50000, 4, 4)).toBe(8500);
+    expect(Number.isNaN(capitalDriveWeight(Number.NaN, 4, 3))).toBe(true);
+    expect(Object.is(capitalDriveWeight(0, 4, 3), -0)).toBe(false);
+
+    // Diagnostic counterpart preserves pinned Java Jumpship.java:849-855 raw Math.ceil
+    expect(verifierCapitalDriveWeight(50000, 4, 3)).toBe(7001);
+    expect(verifierCapitalDriveWeight(50000, 4, 17)).toBe(28001);
+    expect(verifierCapitalDriveWeight(700000, 4, 20)).toBe(455000);
+    expect(verifierCapitalDriveWeight(100000, 4, 15)).toBe(50000);
   });
 
   it('computes LF battery weight as 1% of tonnage when installed', () => {

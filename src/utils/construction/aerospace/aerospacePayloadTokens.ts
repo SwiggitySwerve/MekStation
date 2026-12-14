@@ -230,43 +230,6 @@ export function canonicalizeAerospaceArc(
   return base;
 }
 
-/**
- * Excluded armor/structure/heat-sink placeholder items in
- * `TestEntity.getWeightMiscEquip` (`TestEntity.java:636-662`) and
- * `BLKAeroSpaceFighterFile.java:282-284` / `BLKConvFighterFile.java:242-244`.
- */
-const EXCLUDED_MISC_IDS: ReadonlySet<string> = new Set([
-  'is-vehicular-stealth-registry',
-  'stealth-armor',
-  'reactive-armor',
-  'is-reflective-registry',
-  'clan-reflective-registry',
-  'clan-ferro-lamellor-registry',
-  'single-heat-sink',
-  'double-heat-sink',
-  'clan-double-heat-sink',
-  'double-heat-sink-prototype',
-  'double-heat-sink-freezers',
-  '1-compact-heat-sink',
-  '2-compact-heat-sinks',
-]);
-
-const EXCLUDED_ARMOR_OR_STRUCTURE_PATTERNS: readonly RegExp[] = [
-  /^(?:is|clan)-?(?:endo-?(?:steel|composite)|ferro-?(?:fibrous|lamellor|alum)|light-ferro|heavy-ferro|reactive|reflective|hardened|stealth|ballistic-reinforced|impact-resistant|heat-dissipating|anti-penetrative|electric-discharge)(?:-registry)?$/i,
-];
-
-export function isExcludedAerospaceMiscPlaceholder(item: {
-  readonly id: string;
-  readonly category: string;
-}): boolean {
-  if (item.category === 'Heat Sink' || EXCLUDED_MISC_IDS.has(item.id)) {
-    return true;
-  }
-  return EXCLUDED_ARMOR_OR_STRUCTURE_PATTERNS.some((pattern) =>
-    pattern.test(item.id),
-  );
-}
-
 export function isStealthArmorMount(item: { readonly id: string }): boolean {
   return (
     item.id === 'is-vehicular-stealth-registry' || item.id === 'stealth-armor'
@@ -294,9 +257,11 @@ export function isAerospaceCargoMisc(equipmentId: string): boolean {
 export function isAerospaceBombAmmo(item: {
   readonly id: string;
   readonly subType?: string;
+  readonly special?: readonly string[];
 }): boolean {
   return (
     item.subType === 'BombType' ||
+    item.special?.some((ref) => /\/BombType\.java:/.test(ref)) === true ||
     /(?:^|-)bomb(?:s|-ammo)?(?:-registry)?$/i.test(item.id)
   );
 }

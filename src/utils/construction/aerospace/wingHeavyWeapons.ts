@@ -7,8 +7,16 @@
  * mounted in a single wing arc is capped to keep wing structures from
  * being overstressed.
  *
- * Cap rule (per MegaMekLab convention):
+ * Local MekStation cap rule (strict 0 t tolerance — no +0.25 t whole-unit aero allowance):
  *   maxHeavyTonsPerWing = floor(unitTonnage / 10)
+ *
+ * Pinned MegaMek verification (`config/reference-policy/derivation.json` `goalPins`,
+ * MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587` / MegaMekLab `62bf19360382049e2e6a1e8f24e859e27bdc5878`):
+ * `TestAero.java:780-842,870-932,982-987` checks per-arc weapon slot counts
+ * (`correctCriticalSlots`), left/right wing load symmetry (`hasMismatchedLateralWeapons`),
+ * and restricts `GAUSS_HEAVY` to nose/aft (`isValidAeroLocation`), rather than enforcing
+ * a `floor(tonnage / 10)` per-wing tonnage cap. Accordingly, this rule is evaluated as
+ * a local strict 0 t cap via `assessWeightCap(sum, cap)` without whole-unit aero tolerance.
  *
  * Heavy classification covers BattleTech weapons that ground-side rules
  * already treat as "explosive" or "heavy mass" mounts: PPC variants,
@@ -22,6 +30,14 @@
  * @spec openspec/changes/add-aerospace-construction/specs/aerospace-unit-system/spec.md
  * Requirement: Equipment Mounting per Arc
  */
+
+import { formatTonnage } from '@/utils/physical/tonnage';
+import { isValidWeight } from '@/utils/physical/weightUtils';
+import { isPositiveTonnage } from '@/utils/validation/unitTonnage';
+import {
+  assessWeightCap,
+  isOverWeightCap,
+} from '@/utils/validation/unitWeight';
 
 import type { AerospaceValidationError } from './validationRules.types';
 
@@ -85,6 +101,7 @@ export function maxHeavyWeaponTonsPerWing(
   subType: AerospaceSubType,
 ): number {
   if (subType === AerospaceSubType.SMALL_CRAFT) return 0;
+  if (!isPositiveTonnage(tonnage)) return Number.NaN;
   return Math.floor(tonnage / 10);
 }
 
@@ -100,8 +117,11 @@ export function canMountHeavyOnWing(
   subType: AerospaceSubType,
 ): boolean {
   if (!CAPPED_WING_ARCS.has(arc)) return true;
+  if (!isValidWeight(existingHeavyTonsOnArc) || !isValidWeight(addedTons)) {
+    return false;
+  }
   const cap = maxHeavyWeaponTonsPerWing(tonnage, subType);
-  return existingHeavyTonsOnArc + addedTons <= cap;
+  return !isOverWeightCap(existingHeavyTonsOnArc + addedTons, cap);
 }
 
 // ============================================================================
@@ -150,13 +170,29 @@ export function validateWingHeavyWeapons(
 ): AerospaceValidationError[] {
   if (subType === AerospaceSubType.SMALL_CRAFT) return [];
   const cap = maxHeavyWeaponTonsPerWing(tonnage, subType);
+  if (!Number.isFinite(cap)) {
+    return [
+      {
+        ruleId: 'VAL-AERO-WING-HEAVY',
+        message: `Wing heavy-weapon cap is unavailable for ${subType} tonnage`,
+      },
+    ];
+  }
   const errors: AerospaceValidationError[] = [];
   const tons = heavyTonsByWing(items);
   tons.forEach((sum, arc) => {
-    if (sum > cap) {
+    const assessment = assessWeightCap(sum, cap);
+    if (assessment.overweight) {
+      if (!Number.isFinite(assessment.allocated)) {
+        errors.push({
+          ruleId: 'VAL-AERO-WING-HEAVY',
+          message: `Wing "${arc}" heavy-weapon weight is unavailable (cap for ${formatTonnage(tonnage)}t ${subType} is ${formatTonnage(cap)}t)`,
+        });
+        return;
+      }
       errors.push({
         ruleId: 'VAL-AERO-WING-HEAVY',
-        message: `Wing "${arc}" carries ${sum}t of heavy weapons; cap for ${tonnage}t ${subType} is ${cap}t`,
+        message: `Wing "${arc}" carries ${formatTonnage(assessment.allocated)}t of heavy weapons; cap for ${formatTonnage(tonnage)}t ${subType} is ${formatTonnage(assessment.limit)}t`,
       });
     }
   });

@@ -9,9 +9,11 @@ import {
 import { isClanTechLevel } from '@/types/formats/ArmorTechSide';
 import {
   ceilToHalfTon as half,
+  isValidWeight,
   roundToHalfTon,
 } from '@/utils/physical/weightUtils';
 
+import { isNativeMegaMekWeaponMount } from '../catalogWeight';
 import {
   calculateEngineWeight,
   isFusionEngine,
@@ -22,6 +24,10 @@ import {
   getEquipmentEntry,
   getAmmunitionWeightEntry,
 } from '../equipmentBVResolver';
+import {
+  constructionAllocation,
+  roundStandardConstructionMass,
+} from '../roundedMass';
 import { aerospaceArmor, isPrimitiveAerospaceArmor } from './armor';
 import {
   capitalDriveWeight,
@@ -29,6 +35,7 @@ import {
   capitalLFBatteryWeight,
   capitalSailWeight,
 } from './capitalStructure';
+import { computeAerospaceEngineRating } from './engineRating';
 import { aerospaceFuelWeight } from './fuelCalculations';
 import { aerospaceStructureTons } from './siCalculations';
 import { aerospaceBays } from './sourceBays';
@@ -161,13 +168,19 @@ export function aerospaceEngineTons(
   if (!('engineType' in input)) return undefined;
   const { engineType } = input;
   if (!engineType || !getEngineDefinition(engineType)) return undefined;
-  const rating =
+  const rating = computeAerospaceEngineRating(
     input.family === 'conventionalFighter'
-      ? tonnage * safeThrust
-      : Math.ceil(
-          (tonnage * (safeThrust - 2) * (input.primitiveCockpit ? 1.2 : 1)) / 5,
-        ) * 5;
-  if (!validateEngineRating(rating).isValid) return undefined;
+      ? { family: 'conventionalFighter', tonnage, safeThrust }
+      : {
+          family: 'aerospaceFighter',
+          tonnage,
+          safeThrust,
+          primitiveCockpit: input.primitiveCockpit,
+        },
+  );
+  if (rating === undefined || !validateEngineRating(rating).isValid) {
+    return undefined;
+  }
   const tons = calculateEngineWeight(rating, engineType);
   // Engine.java:428-430: the generic owner still lacks the fission minimum.
   // Decline that unsupported result until the shared rule is corrected.
@@ -206,21 +219,76 @@ export function sourceArmor(s: Source): ReturnType<typeof aerospaceArmor> {
     allocated: sourcePoints(s),
   });
 }
-/** TestAero/TestSmallCraft/TestAdvancedAerospace: omitted unknown mass stays a bound. */
-export function aerospaceSourceWeight(s: Source): number | undefined {
-  const {
-    tonnage: tons,
-    safeThrust: thrust = 0,
-    structuralIntegrity: si = 0,
-    fuel: points = 0,
-  } = s;
-  const spheroid = s.motionType?.toLowerCase() === 'spheroid';
-  const clan = sourceClan(s),
+export interface IAerospaceSourceWeight {
+  /** Raw unrounded sum of source weight contributions in tons. */
+  readonly exact: number;
+  /** Native MegaMek verifier weight (`TestEntity.java:339-341,355-357,993-1003,2069-2078`, 48fcb2f64a1b). */
+  readonly rounded: number;
+  /** MekStation local allocation (`0.01 t`, ties away from zero; `design.md:31-35`). */
+  readonly charged: number;
+}
+
+export type AerospaceSourceWeightResolution =
+  | { readonly kind: 'available'; readonly weight: IAerospaceSourceWeight }
+  | { readonly kind: 'unsupported' }
+  | { readonly kind: 'invalid'; readonly reason: string };
+
+const badWeight = (reason: string): AerospaceSourceWeightResolution => ({
+  kind: 'invalid',
+  reason,
+});
+const UNSUPPORTED_FAMILIES = new Set([
+  'convfighter',
+  'conventionalfighter',
+  'fixedwingsupport',
+]);
+const optWeight = (v?: number) => v === undefined || isValidWeight(v);
+const optFinite = (v?: number) => v === undefined || Number.isFinite(v);
+
+function invalidSourceField(s: Source): string | undefined {
+  if (!isValidWeight(s.tonnage) || s.tonnage <= 0)
+    return `Invalid aerospace tonnage: ${s.tonnage}`;
+  if (!Array.isArray(s.armor) || !s.armor.every(isValidWeight))
+    return 'Invalid aerospace armor allocation';
+  if (
+    !optWeight(s.safeThrust) ||
+    !optWeight(s.structuralIntegrity) ||
+    !optWeight(s.fuel) ||
+    !optWeight(s.heatsinks) ||
+    !optWeight(s.lifeBoat) ||
+    !optWeight(s.escapePod) ||
+    !optFinite(s.engineType) ||
+    !optFinite(s.cockpitType)
+  )
+    return 'Invalid aerospace construction field';
+  return undefined;
+}
+
+/**
+ * Resolve raw exact sum, native verifier weight, and local 0.01 t allocation
+ * for `TestAero` / `TestSmallCraft` / `TestAdvancedAerospace` source projections.
+ * Invalid inputs stay unresolved (`kind: 'invalid'`) instead of fabricating 0.
+ */
+export function resolveAerospaceSourceWeight(
+  s: Source,
+): AerospaceSourceWeightResolution {
+  const fieldError = invalidSourceField(s);
+  if (fieldError) return badWeight(fieldError);
+  const family = familyOf(s);
+  const armor = UNSUPPORTED_FAMILIES.has(family) ? undefined : sourceArmor(s);
+  if (!armor) return { kind: 'unsupported' };
+  if (!isValidWeight(armor.mass))
+    return badWeight(`Invalid aerospace armor mass: ${armor.mass}`);
+  const tons = s.tonnage,
+    thrust = s.safeThrust ?? 0,
+    si = s.structuralIntegrity ?? 0,
+    points = s.fuel ?? 0,
     hs = s.heatsinks ?? 0,
     cockpit = s.cockpitType ?? 0,
+    spheroid = s.motionType?.toLowerCase() === 'spheroid',
+    clan = sourceClan(s),
     military = s.designType === 1,
-    tags = s.rawTags;
-  const family = familyOf(s),
+    tags = s.rawTags,
     bays = aerospaceBays(s.transporters ?? [], clan);
   let payload = 0,
     nc3 = false;
@@ -237,6 +305,8 @@ export function aerospaceSourceWeight(s: Source): number | undefined {
       let mass = 0,
         weapon = false;
       if (isAmmunitionEquipmentId(name)) {
+        if (quantity !== undefined && !isValidWeight(Number(quantity)))
+          return badWeight(`Invalid ammo quantity for ${name}: ${quantity}`);
         const nac = /^ammo nac\/(\d+)$/i.exec(name),
           cruise = /^iscruisemissile(\d+)ammo$/i.exec(name),
           ammo = getAmmunitionWeightEntry(name);
@@ -255,10 +325,9 @@ export function aerospaceSourceWeight(s: Source): number | undefined {
             : perShot * Number(quantity ?? 1);
         if (advanced(s)) mass = half(mass);
       } else {
-        const category = entry?.category ?? '';
         weapon =
           WEAPONS[lower] !== undefined ||
-          /^(Energy|Ballistic|Missile|Artillery|Capital)$/.test(category);
+          (entry !== undefined && isNativeMegaMekWeaponMount(entry));
         mass = WEAPONS[lower] ?? Math.max(0, entry?.weight ?? 0);
         if (entry?.id === 'case' && clan) mass = 0;
         if (entry?.id === 'nc3') {
@@ -266,6 +335,7 @@ export function aerospaceSourceWeight(s: Source): number | undefined {
           nc3 = true;
         }
       }
+      if (!isValidWeight(mass)) return badWeight(`Invalid mass for ${name}`);
       payload += mass;
       if (weapon) {
         const key = arc + (/^\(R\)|^r-/i.test(raw) ? ':rear' : '');
@@ -275,92 +345,64 @@ export function aerospaceSourceWeight(s: Source): number | undefined {
         arcs.set(key, pool);
       }
     }
-  const armor = sourceArmor(s);
-  if (
-    !armor ||
-    ['convfighter', 'conventionalfighter', 'fixedwingsupport'].includes(family)
-  )
-    return undefined;
-  let engine = 0,
-    structure = 0,
-    control = 0,
-    fuel = 0,
-    sinks = 0,
+  let chassis = 0,
     extras = 0;
+  const year = s.originalBuildYear ?? s.year;
   if (large(s)) {
     const drop = family === 'dropship';
     // Primitive/early DropShip drive variants remain outside this mass bound.
-    if (drop && (primitive(s) || s.year < 2500)) return undefined;
-    const year = s.originalBuildYear ?? s.year;
-    const largeFamily = drop ? 'dropShip' : 'smallCraft';
+    if (drop && (primitive(s) || s.year < 2500)) return { kind: 'unsupported' };
+    if (!Number.isFinite(year)) return badWeight(`Invalid build year: ${year}`);
     const isPrim = primitive(s);
-    engine =
-      aerospaceEngineTons({
-        family: largeFamily,
-        tonnage: tons,
-        safeThrust: thrust,
-        clan,
-        originalBuildYear: year,
-      }) ?? 0;
-    control = aerospaceControlsTons({
-      family: largeFamily,
+    const largeCtx = {
+      family: drop ? ('dropShip' as const) : ('smallCraft' as const),
       tonnage: tons,
       primitive: isPrim,
       originalBuildYear: year,
-    });
-    structure = aerospaceStructureTons({
-      family: largeFamily,
-      tonnage: tons,
-      structuralIntegrity: si,
-      spheroid,
-    });
-    fuel = aerospaceFuelWeight({
-      family: largeFamily,
-      tonnage: tons,
-      fuelPoints: points,
-      primitive: isPrim,
-      originalBuildYear: year,
-    });
+    };
+    const engine =
+      aerospaceEngineTons({ ...largeCtx, safeThrust: thrust, clan }) ?? 0;
     const sf = isPrim ? 1.3 : drop && military ? 6.8 : 1.6;
     const af = isPrim ? 75 : drop && military ? 20 : 60;
     const free = Math.floor(spheroid ? Math.sqrt(engine * sf) : engine / af);
-    sinks = Math.max(0, hs - free);
+    chassis =
+      engine +
+      aerospaceStructureTons({
+        ...largeCtx,
+        structuralIntegrity: si,
+        spheroid,
+      }) +
+      aerospaceControlsTons(largeCtx) +
+      aerospaceFuelWeight({ ...largeCtx, fuelPoints: points }) +
+      Math.max(0, hs - free);
   } else if (family === 'warship' && !primitive(s)) {
-    const year = s.originalBuildYear ?? s.year;
-    engine = Math.round(tons * thrust * 0.06 * 2) / 2;
-    structure = aerospaceStructureTons({
-      family: 'warShip',
-      tonnage: tons,
-      structuralIntegrity: si,
-    });
-    control = aerospaceControlsTons({
-      family: 'warShip',
+    if (!Number.isFinite(year)) return badWeight(`Invalid build year: ${year}`);
+    if (tags.kf_core !== undefined && !Number.isFinite(Number(tags.kf_core)))
+      return badWeight(`Invalid kf_core tag: ${String(tags.kf_core)}`);
+    const gravDecks = lines(tags.grav_decks).map(Number);
+    if (gravDecks.some((d) => !isValidWeight(d)))
+      return badWeight('Invalid grav_decks tag');
+    const warCtx = {
+      family: 'warShip' as const,
       tonnage: tons,
       primitive: false,
       originalBuildYear: year,
-    });
-    fuel = aerospaceFuelWeight({
-      family: 'warShip',
-      tonnage: tons,
-      fuelPoints: points,
-      primitive: false,
-      originalBuildYear: year,
-    });
-    sinks = Math.max(0, hs - Math.floor(45 + Math.sqrt(engine * 2)));
+    };
+    const engine = Math.round(tons * thrust * 0.06 * 2) / 2;
+    chassis =
+      engine +
+      aerospaceStructureTons({ ...warCtx, structuralIntegrity: si }) +
+      aerospaceControlsTons(warCtx) +
+      aerospaceFuelWeight({ ...warCtx, fuelPoints: points }) +
+      Math.max(0, hs - Math.floor(45 + Math.sqrt(engine * 2)));
     extras =
       capitalDriveWeight(tons, Number(tags.kf_core ?? 1)) +
-      capitalSailWeight({
-        family: 'warShip',
-        tonnage: tons,
-        hasSail: Number(tags.sail ?? 1) !== 0,
-        primitive: false,
-        originalBuildYear: year,
-      }) +
+      capitalSailWeight({ ...warCtx, hasSail: Number(tags.sail ?? 1) !== 0 }) +
       capitalLFBatteryWeight(tons, tags['lithium-fusion'] !== undefined) +
-      capitalGravDeckWeight(lines(tags.grav_decks).map(Number));
+      capitalGravDeckWeight(gravDecks);
   } else if (!advanced(s)) {
     const type = decodeBlkConstructionEngine(s.engineType ?? 0, clan);
-    engine =
+    const engine =
       aerospaceEngineTons({
         family: 'aerospaceFighter',
         tonnage: tons,
@@ -368,24 +410,42 @@ export function aerospaceSourceWeight(s: Source): number | undefined {
         engineType: type,
         primitiveCockpit: cockpit === 3,
       }) ?? 0;
-    control = aerospaceControlsTons({
-      family: 'aerospaceFighter',
-      cockpitType: cockpit,
-    });
-    fuel = aerospaceFuelWeight({
-      family: 'aerospaceFighter',
-      fuelPoints: points,
-    });
-    sinks = heatSinkExtraTons(hs);
-  } else return undefined;
+    chassis =
+      engine +
+      aerospaceControlsTons({
+        family: 'aerospaceFighter',
+        cockpitType: cockpit,
+      }) +
+      aerospaceFuelWeight({ family: 'aerospaceFighter', fuelPoints: points }) +
+      heatSinkExtraTons(hs);
+  } else return { kind: 'unsupported' };
   if (large(s) || advanced(s)) {
+    if (!bays.available || !isValidWeight(bays.weight))
+      return badWeight(
+        `Invalid transporter mass: ${bays.unresolved.join(', ')}`,
+      );
     extras += 7 * ((s.lifeBoat ?? 0) + (s.escapePod ?? 0)) + bays.weight;
     const slots = advanced(s) ? 20 : 12;
     for (const { count, weight } of arcs.values())
       extras +=
         half((Math.trunc((count - 1) / slots) * weight) / 10) * (nc3 ? 2 : 1);
   }
-  const chassis = engine + structure + control + fuel + sinks;
-  const total = chassis + armor.mass + payload + extras;
-  return half(Math.round(total * 1000) / 1000);
+  const exact = chassis + armor.mass + payload + extras;
+  const rounded = roundStandardConstructionMass(exact);
+  const charged = constructionAllocation(exact);
+  if (![exact, rounded, charged].every(isValidWeight))
+    return badWeight(`Non-finite or negative aerospace source mass: ${exact}`);
+  return { kind: 'available', weight: { exact, rounded, charged } };
 }
+
+/** Raw exact, native verifier rounded, and local 0.01 t charged source mass; `undefined` when unsupported or invalid. */
+export const measureAerospaceSourceWeight = (
+  s: Source,
+): IAerospaceSourceWeight | undefined => {
+  const r = resolveAerospaceSourceWeight(s);
+  return r.kind === 'available' ? r.weight : undefined;
+};
+
+/** Native verifier weight parity facade (`TestEntity.calculateWeight`, 48fcb2f64a1b). */
+export const aerospaceSourceWeight = (s: Source): number | undefined =>
+  measureAerospaceSourceWeight(s)?.rounded;
