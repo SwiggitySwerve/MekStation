@@ -62,12 +62,98 @@ describe('strict 1% rule', () => {
     expect(statuses(result).getWeightEngine).toBe(status);
     expect(result.ok).toBe(status !== 'different');
   });
-  test('a zero reference needs a zero local value', () => {
+  test('distinguishes a real kilogram from zero in both terms and total', () => {
     const ref = reference({ getWeightEngine: 0 }, 0);
     expect(run(terms({ getWeightEngine: 0 }, 0), ref).ok).toBe(true);
-    const off = run(terms({ getWeightEngine: 0.001 }, 0), ref);
-    expect(statuses(off).getWeightEngine).toBe('different');
-    expect(off.ok).toBe(false);
+    const result = run(terms({ getWeightEngine: 0.001 }, 0.001), ref);
+    expect(result.rows[0].terms[0]).toMatchObject({
+      status: 'different',
+      ours: 0.001,
+      java: 0,
+      delta: 0.001,
+      relPct: null,
+    });
+    expect(result.rows[0].total).toMatchObject({
+      status: 'different',
+      ours: 0.001,
+      java: 0,
+      delta: 0.001,
+      relPct: null,
+    });
+    expect(result.ok).toBe(false);
+  });
+  // MegaMek 48fcb2f64a1b: RoundWeight.java:84-88, TestEntity.java:993-1003,2069-2078,
+  // TestSupportVehicle.java:756-775, TestBattleArmor.java:1293-1314, TestProtoMek.java:170-173.
+  // Raw verifier terms and totals stay unrounded prior to local capacity decisions.
+  test.each([
+    [0.3, 0.1 + 0.2, 'exact'],
+    [11799.397435897437, 11799.397435897436, 'exact'],
+    [4.999, 5, 'within1Pct'],
+    [2.263, 2.264, 'within1Pct'],
+    [4.054, 4.055, 'within1Pct'],
+    [0.75, 0.751, 'within1Pct'],
+    [0.75, 0.754, 'within1Pct'],
+    [2, 2.001, 'within1Pct'],
+    [1, 1.004, 'within1Pct'],
+    [1, 1.005, 'within1Pct'],
+    [1.01, 1.02, 'within1Pct'],
+    [100, 100.995, 'within1Pct'],
+    [100, 99.005, 'within1Pct'],
+    [0.05, 0.051, 'different'],
+    [0.35, 0.354, 'different'],
+    [0.004, 0.005, 'different'],
+    [1, 1.01, 'different'],
+    [100, 101, 'different'],
+  ] as const)(
+    'compares raw verifier values %s t to %s t without 0.01 t coarsening',
+    (java, ours, status) => {
+      const result = run(
+        terms({ getWeightEngine: ours }, ours),
+        reference({ getWeightEngine: java }, java),
+      );
+      expect(result.rows[0].terms[0]).toMatchObject({
+        java,
+        ours,
+        status,
+        delta: ours - java,
+      });
+      expect(result.rows[0].total).toMatchObject({
+        java,
+        ours,
+        status,
+        delta: ours - java,
+      });
+      expect(result.ok).toBe(status !== 'different');
+      expect(result.tolerance).toMatchObject({
+        absolute: 1e-9,
+        relative: 1e-12,
+        relativeLimit: 0.01,
+      });
+      expect(result.tolerance).not.toHaveProperty('tonnageIncrement');
+    },
+  );
+  test('fails on a real sub-hundredth error that exceeds 1% even when hundredths match', () => {
+    const ref = reference({ getWeightEngine: 0.05 }, 0.05);
+    const result = run(terms({ getWeightEngine: 0.05 }, 0.051), ref);
+    expect(result.rows[0].total).toMatchObject({
+      java: 0.05,
+      ours: 0.051,
+      status: 'different',
+      delta: 0.051 - 0.05,
+    });
+    expect(result.ok).toBe(false);
+  });
+  test('exposes offsetting errors even when their sum is exactly right', () => {
+    const result = run(
+      terms({ getWeightEngine: 0.004, getWeightStructure: 0.996 }, 1),
+      reference({ getWeightEngine: 0, getWeightStructure: 1 }, 1),
+    );
+    expect(statuses(result)).toEqual({
+      getWeightEngine: 'different',
+      getWeightStructure: 'within1Pct',
+    });
+    expect(result.rows[0].total).toMatchObject({ status: 'exact', delta: 0 });
+    expect(result.ok).toBe(false);
   });
   test('reports delta and relative percent per term', () => {
     const result = run(
@@ -226,6 +312,23 @@ describe('grouped lumps', () => {
       }),
     ]);
     expect(result.ok).toBe(true);
+  });
+  test('preserves a two-kilogram discrepancy in a group with the same rounded mass', () => {
+    const result = run(
+      grouped(0.01),
+      reference(
+        { getWeightEngine: 100, getWeightWeapon: 0.004, getWeightAmmo: 0.004 },
+        105,
+      ),
+    );
+    expect(result.rows[0].groups[0]).toMatchObject({
+      java: 0.008,
+      ours: 0.01,
+      status: 'different',
+      delta: 0.002,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.byComponent.battlemechs.mountedEquipment.different).toBe(1);
   });
   test('a wrong lump fails on the group', () => {
     const result = run(grouped(4), ref());

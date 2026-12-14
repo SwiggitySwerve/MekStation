@@ -17,6 +17,7 @@ import {
   getLibrarySaveStore,
 } from '@/components/customizer/tabs/MultiUnitTabsUnitState';
 import { serializeCustomLibraryState } from '@/components/customizer/tabs/unitLibrarySave';
+import { buildActiveUnitExportData } from '@/components/customizer/tabs/useMultiUnitTabsController.helpers';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -24,6 +25,7 @@ import {
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { customUnitApiService as api } from '@/services/units/CustomUnitApiService';
 import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
+import { getCapitalShipView } from '@/services/units/unitLoaderService/capitalShipView';
 import { resetUnitRepository } from '@/services/units/UnitRepository';
 import { resetVersionRepository } from '@/services/units/VersionRepository';
 import { getEditorLibraryFingerprint } from '@/stores/unitSaveStateAdapters';
@@ -128,10 +130,39 @@ for (const family of [
         r.type = raw.unitType;
         const tab = await open(entry, 'canonical');
         const a = observe(tab);
-        r.before = a?.bv;
+        const exported = buildActiveUnitExportData(tab.id);
+        r.exportMatches =
+          exported !== null &&
+          exported.id === tab.id &&
+          exported.data ===
+            getLibrarySaveStore(tab.id, tab.unitType)?.getState();
+        if (family === 'capital') {
+          const view = getCapitalShipView(tab.id);
+          if (
+            !view ||
+            view.sourceId !== id ||
+            view.unitType !== tab.unitType ||
+            !Object.isFrozen(view) ||
+            a ||
+            exported !== null
+          ) {
+            throw new Error(
+              'Expected a frozen read-only view of this capital design',
+            );
+          }
+          r.scope = view.bv.scope;
+          r.before = view.bv.total;
+          r.constructionErrors = view.constructionErrors;
+        } else {
+          r.before = a?.bv;
+        }
         const result = await save(tab.id, family);
         r.saved = result.kind;
         r.writes = writes.length;
+        if (family === 'capital') {
+          useTabManagerStore.getState().closeTab(tab.id);
+          r.released = getCapitalShipView(tab.id) === undefined;
+        }
         if (result.kind !== 'saved') {
           r.reason = result.reason || result.message;
           continue;
@@ -150,10 +181,15 @@ for (const family of [
         fs.appendFileSync(out, JSON.stringify(r) + '\n');
         const ok =
           family === 'capital'
-            ? r.saved === 'refused' &&
+            ? r.scope === 'complete' &&
+              r.before === r.expected &&
+              Array.isArray(r.constructionErrors) &&
+              r.released === true &&
+              r.saved === 'refused' &&
               r.writes === 0 &&
-              r.reason?.startsWith('Library save is not available')
-            : r.saved === 'saved' &&
+              r.reason?.includes('read-only')
+            : r.exportMatches &&
+              r.saved === 'saved' &&
               r.writes === 1 &&
               r.before === r.expected &&
               r.stored === r.expected &&

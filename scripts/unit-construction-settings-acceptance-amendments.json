@@ -1,0 +1,41 @@
+{
+  "baseAcceptance": {
+    "file": "unit-construction-settings-acceptance.json",
+    "sha256": "9bd6674a8cf52afaf4cf030991ec265ad32324f23ca49ba70e68725a31711d1e",
+    "cellCount": 157,
+    "rulingDate": "2026-11-09"
+  },
+  "reference": {
+    "megamekCommit": "48fcb2f64a1b3f2d575707ce5653dad64927b587",
+    "verifierConfigSha256": "6da4950889506c309776d933b4af757e582f97a6accd5f2095596d2f3cf76533"
+  },
+  "amendments": [
+    {
+      "id": "D3-amend-2026-12-13",
+      "date": "2026-12-13",
+      "decision": "Require all three year checks and preserve the original record",
+      "action": "revoke-inapplicable-exclusion",
+      "rationale": "Pinned MegaMek 48fcb2f64 reads gameYear inside TestEntity.hasIllegalTechLevels (TestEntity.java:90,301-314,1248-1253,1612-1622) via TestSmallCraft.java:579 and TestAdvancedAerospace.java:680 without calling hasIncorrectIntroYear. All three spacecraft gameYear cells are revoked from D3 inapplicable exclusion and required as mandatory measured comparisons while preserving the original 2026-11-09 157-cell historical receipt intact.",
+      "cells": [
+        {
+          "family": "aerospace",
+          "verifierClass": "TestSmallCraft",
+          "key": "gameYear",
+          "javaSite": "TestSmallCraft.java:579 -> TestEntity.java:1251,1612-1622"
+        },
+        {
+          "family": "capital",
+          "verifierClass": "TestAdvancedAerospace",
+          "key": "gameYear",
+          "javaSite": "TestAdvancedAerospace.java:680 -> TestEntity.java:1251,1612-1622"
+        },
+        {
+          "family": "capital",
+          "verifierClass": "TestSmallCraft",
+          "key": "gameYear",
+          "javaSite": "TestSmallCraft.java:579 -> TestEntity.java:1251,1612-1622"
+        }
+      ]
+    }
+  ]
+}

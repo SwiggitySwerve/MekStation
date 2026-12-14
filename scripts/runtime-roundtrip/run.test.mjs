@@ -302,6 +302,81 @@ test('summarize reports a notice mismatch, a weight owner split at either end, a
   );
 });
 
+test('summarize reports per-mount BV term drift that equal totals hide, and relabels without calling them drift', () => {
+  const withTerms = (id, before, after) => {
+    const r = record(id, { before: 2154, after: 2154 });
+    return capturedToRow({
+      ...r,
+      before: { ...r.before, terms: before },
+      after: { ...r.after, terms: after },
+    });
+  };
+  // reopen-working-41 black-lanner-f LA: the arrays re-linked 3+3 -> 4+2 with the same sum.
+  const rows = [
+    withTerms(
+      'black-lanner-f',
+      {
+        armorBV: 382.5,
+        'weapon.6.LA.light-machine-gun-array': 10.05,
+        'weapon.7.LA.light-machine-gun-array': 10.05,
+      },
+      { armorBV: 382.5, 'weapon.6.LA.lmga': 13.4, 'weapon.7.LA.lmga': 6.7 },
+    ),
+    withTerms(
+      'relabel',
+      { 'weapon.0.LA.er-medium-laser': 108 },
+      { 'weapon.0.LA.clan-er-medium-laser': 108 },
+    ),
+    withTerms('defensive', { defEquipBV: 7 }, { defEquipBV: 0 }),
+  ];
+  const { summary, differences } = summarize({
+    rows,
+    referenceByPath: new Map(
+      ['black-lanner-f', 'relabel', 'defensive'].map((id) => refRow(id, 2154)),
+    ),
+    scope: scope(3),
+    deterministic: true,
+  });
+  assert.deepEqual(summary.reopenLoad, { equal: 3, different: 0, missing: 0 });
+  assert.equal(summary.termDrift.unitsWithDrift, 2);
+  assert.deepEqual(summary.termDrift.mounts, {
+    changed: 2,
+    lost: 0,
+    added: 0,
+    relabelled: 1,
+    ambiguous: 0,
+  });
+  assert.equal(summary.termDrift.unitsWithOtherTermDrift, 1);
+  assert.deepEqual(summary.termDrift.relabelPairs, {
+    'er-medium-laser -> clan-er-medium-laser': 1,
+  });
+  assert.equal('termDrift' in summary.gates, false);
+  assert.doesNotMatch(summary.headline, /drift/);
+  const drift = differences.filter((d) => d.measure === 'bv-term-drift');
+  assert.deepEqual(
+    drift.map((d) => d.unitId),
+    ['black-lanner-f', 'defensive'],
+  );
+  assert.deepEqual(
+    drift[0].mounts.changed.map((m) => [
+      m.mount,
+      m.before.value,
+      m.after.value,
+    ]),
+    [
+      ['weapon.6.LA', 10.05, 13.4],
+      ['weapon.7.LA', 10.05, 6.7],
+    ],
+  );
+  assert.deepEqual(drift[1].otherTerms, [
+    { key: 'defEquipBV', before: 7, after: 0 },
+  ]);
+  assert.equal(
+    differences.some((d) => d.measure === 'reopen=load'),
+    false,
+  );
+});
+
 test('capturedToRow carries the dialog inputs with attribution and derives the confirmation from them', () => {
   const row = capturedToRow(
     record('a', { lost: [lostCell(3), lostCell(5, 'PR-D'), systemCell(6)] }),

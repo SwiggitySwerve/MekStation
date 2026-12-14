@@ -1,9 +1,10 @@
+import { FWS_PATCHWORK_UNSUPPORTED_REASON } from '../../src/utils/construction/aerospace/fwsArmorIdentity';
 import {
   buildQuantityReport,
   QUANTITY_KEYS,
   type QuantityKey,
 } from '../unit-construction-quantities';
-import { SETTING_KEYS } from '../unit-construction-settings';
+import { SETTING_KEYS, type IProbes } from '../unit-construction-settings';
 
 const key = { path: 'meks/unit.mtf', sha256: 'a'.repeat(64) };
 const CLASS = 'megamek.common.verifier.';
@@ -70,7 +71,7 @@ const local = (fact: unknown, row = key) => ({
 const values = (
   override: Partial<Record<QuantityKey, number>> = {},
   gaps: Partial<Record<QuantityKey, string>> = {},
-  probes?: { overweightTolerance?: number | 'no-check' },
+  probes?: IProbes,
 ) => ({
   values: {
     weightExact: 50,
@@ -137,6 +138,115 @@ describe('the five verifier quantities and the strict 1% rule', () => {
       status === 'different' ? 'different' : 'matched',
     );
   });
+  // MegaMek 48fcb2f64a1b: RoundWeight.java:84-88, TestEntity.java:993-1003,2069-2078,
+  // TestSupportVehicle.java:756-775, TestBattleArmor.java:1293-1314, TestProtoMek.java:170-173.
+  test('compares raw verifier mass and count quantities without 0.01 t coarsening', () => {
+    const result = run(
+      values({
+        weightExact: 50 + 1e-13,
+        weightDesign: 50.004,
+        weightRounded: 50.005,
+        armorPoints: 160.001,
+        criticalSlots: 78.001,
+      }),
+    );
+    expect(statuses(result)).toMatchObject({
+      weightExact: 'exact',
+      weightDesign: 'within1Pct',
+      weightRounded: 'within1Pct',
+      armorPoints: 'within1Pct',
+      criticalSlots: 'within1Pct',
+    });
+    expect(
+      result.rows[0].quantities.find((q) => q.key === 'weightDesign'),
+    ).toMatchObject({ ours: 50.004, java: 50, delta: 50.004 - 50 });
+    expect(
+      result.rows[0].quantities.find((q) => q.key === 'weightRounded'),
+    ).toMatchObject({ ours: 50.005, java: 50, delta: 50.005 - 50 });
+    expect(result.tolerance).not.toHaveProperty('tonnageIncrement');
+  });
+  test.each([
+    ['TestSupportVehicle', 'vehicles', 'SupportTank', 4.999, 5, 'within1Pct'],
+    [
+      'TestSupportVehicle',
+      'vehicles',
+      'SupportTank',
+      2.263,
+      2.264,
+      'within1Pct',
+    ],
+    [
+      'TestBattleArmor',
+      'battlearmor',
+      'BattleArmor',
+      0.75,
+      0.754,
+      'within1Pct',
+    ],
+    ['TestBattleArmor', 'battlearmor', 'BattleArmor', 0.35, 0.354, 'different'],
+    ['TestProtoMek', 'protomeks', 'ProtoMek', 2, 2.001, 'within1Pct'],
+    ['TestBattleArmor', 'battlearmor', 'BattleArmor', 0.05, 0.051, 'different'],
+    ['TestSupportVehicle', 'vehicles', 'SupportTank', 0.3, 0.1 + 0.2, 'exact'],
+  ] as const)(
+    '%s (%s / %s) exposes real kilogram deltas and accepts floating representation noise (%s vs %s -> %s)',
+    (
+      verifierClass,
+      family,
+      concreteFamily,
+      javaMass,
+      localMass,
+      expectedStatus,
+    ) => {
+      const row = { path: `${family}/probe.blk`, sha256: 'b'.repeat(64) };
+      const ref = reference(
+        {
+          weightExact: { value: javaMass, unit: 't' },
+          weightRounded: { value: javaMass, unit: 't' },
+          weightDesign: { value: javaMass, unit: 't' },
+          armorPoints: { value: 10, unit: 'points' },
+          criticalSlots: { value: 20, unit: 'slots' },
+        },
+        MEK_SETTINGS,
+        {},
+        row,
+        concreteFamily,
+        verifierClass,
+      );
+      const result = buildQuantityReport(
+        [
+          local(
+            values({
+              weightExact: localMass,
+              weightRounded: localMass,
+              weightDesign: localMass,
+              armorPoints: 10,
+              criticalSlots: 20,
+            }),
+            row,
+          ),
+        ] as never,
+        [ref],
+        [family],
+      );
+      for (const name of [
+        'weightExact',
+        'weightRounded',
+        'weightDesign',
+      ] as const) {
+        expect(
+          result.rows[0].quantities.find((q) => q.key === name),
+        ).toMatchObject({
+          java: javaMass,
+          ours: localMass,
+          delta: localMass - javaMass,
+          status: expectedStatus,
+        });
+      }
+      expect(result.rows[0].status).toBe(
+        expectedStatus === 'different' ? 'different' : 'matched',
+      );
+    },
+  );
   test('a zero Java value needs a zero local value', () => {
     const zero = reference({
       ...JAVA,
@@ -250,6 +360,11 @@ describe('the optional W2 extra input is cross-checked, never trusted over the p
     expect(result.rows[0].status).toBe('matched');
   });
   test.each([
+    [
+      'a change hidden by display precision still counts as drift between reference sources',
+      extraRow({ weightExact: { value: 50.001, unit: 't' } }),
+      'extra-quantity-mismatch: meks/unit.mtf weightExact',
+    ],
     [
       'a different quantity',
       extraRow({ weightExact: { value: 51, unit: 't' } }),
@@ -434,7 +549,7 @@ describe('settings: each cell is checked against the local owner of the same rol
       'inapplicable-candidate',
     );
   });
-  test('the support-vehicle armor ceiling is consumed through the inherited patchwork path, so both family cells are missing-local', () => {
+  test('the support-vehicle armor ceiling is consumed through the inherited patchwork path: ground SV matches while aerospace FWS stays missing-local (blocked)', () => {
     // TestSupportVehicle.java:773-774 calls super.calculateWeightExact(), which
     // reaches getWeightAllocatedArmor (TestEntity.java:1017-1018, :600-616) on
     // patchwork armor. Zero corpus patchwork rows does not remove that path.
@@ -464,15 +579,38 @@ describe('settings: each cell is checked against the local owner of the same rol
       ] as never,
       ['vehicles', 'aerospace'],
     );
+    const groundItem = result.settings.cells
+      .find(
+        (c) =>
+          c.family === 'vehicles' && c.verifierClass === 'TestSupportVehicle',
+      )!
+      .results.find((r) => r.key === 'getWeightCeilingArmor')!;
+    expect(groundItem).toMatchObject({
+      status: 'matched',
+      java: 'HALF_TON',
+      ours: 'HALF_TON',
+    });
+    expect(groundItem.owner).toBeTruthy();
+
+    const fwsItem = result.settings.cells
+      .find(
+        (c) =>
+          c.family === 'aerospace' && c.verifierClass === 'TestSupportVehicle',
+      )!
+      .results.find((r) => r.key === 'getWeightCeilingArmor')!;
+    expect(fwsItem).toMatchObject({
+      status: 'missing-local',
+      java: 'HALF_TON',
+      ours: null,
+      owner: null,
+      reason: expect.stringMatching(/^blocked:/),
+    });
+    expect(fwsItem.reason).toContain(FWS_PATCHWORK_UNSUPPORTED_REASON);
+    expect(result.errors).toContain(
+      'settings-missing-local: aerospace/TestSupportVehicle getWeightCeilingArmor',
+    );
+
     for (const family of ['vehicles', 'aerospace']) {
-      const item = result.settings.cells
-        .find(
-          (c) =>
-            c.family === family && c.verifierClass === 'TestSupportVehicle',
-        )!
-        .results.find((r) => r.key === 'getWeightCeilingArmor')!;
-      expect(item.status).toBe('missing-local');
-      expect(item.reason).toContain('patchwork');
       expect(
         result.settings.inapplicableCandidates.some(
           (c) =>
@@ -483,7 +621,7 @@ describe('settings: each cell is checked against the local owner of the same rol
       ).toBe(false);
     }
   });
-  test('an absent rule cannot be cited, so skip and showUnderweightEntity stay missing-local', () => {
+  test('refuses skip and underweight proof without a production catalog', () => {
     const result = buildQuantityReport(
       [local(values())] as never,
       [reference()] as never,
@@ -492,7 +630,7 @@ describe('settings: each cell is checked against the local owner of the same rol
     for (const name of ['skip', 'showUnderweightEntity']) {
       expect(cellResult(result, name)).toMatchObject({
         status: 'missing-local',
-        reason: 'no local owner; absence cannot be cited',
+        reason: expect.stringMatching(/catalog|registry/i),
       });
     }
   });
@@ -569,7 +707,7 @@ describe('settings that vary per unit stay per row', () => {
       ] as never,
       ['battlemechs'],
     );
-  test('ammoTechLevel is missing-local on every row, by ruling', () => {
+  test('a row without an independent technology observation stays missing-local', () => {
     const result = build(-1);
     expect(result.settings.perRow.ammoTechLevel).toMatchObject({
       rows: 2,
@@ -578,6 +716,85 @@ describe('settings that vary per unit stay per row', () => {
     expect(result.settings.perRow.ammoTechLevel.values).toEqual({
       '2': 1,
       '7': 1,
+    });
+  });
+  test('reports matches, incorrect compounds and unavailable headers separately by source path', () => {
+    const third = { path: 'meks/three.mtf', sha256: 'c'.repeat(64) };
+    const refs = [
+      reference(),
+      reference(JAVA, { ...MEK_SETTINGS, ammoTechLevel: 7 }, {}, second),
+      reference(JAVA, { ...MEK_SETTINGS, ammoTechLevel: 0 }, {}, third),
+    ];
+    const report = buildQuantityReport(
+      [
+        local(values({}, {}, { ammoTechLevel: 2 })),
+        local(values({}, {}, { ammoTechLevel: 8 }), second),
+        local(
+          values({}, {}, { ammoTechLevelGap: 'missing TechBase header' }),
+          third,
+        ),
+      ] as never,
+      refs,
+      ['battlemechs'],
+    );
+    expect(report.settings.perRow.ammoTechLevel).toMatchObject({
+      rows: 3,
+      matched: 1,
+      different: 1,
+      missingLocal: 1,
+      values: { '0': 1, '2': 1, '7': 1 },
+      findings: [
+        {
+          path: third.path,
+          java: 0,
+          ours: null,
+          status: 'missing-local',
+          reason: 'missing TechBase header',
+        },
+        { path: second.path, java: 7, ours: 8, status: 'different' },
+      ],
+    });
+    expect(report.errors).toEqual(
+      expect.arrayContaining([
+        'settings-different: ammoTechLevel on 1 rows',
+        'settings-missing-local: ammoTechLevel on 1 rows',
+      ]),
+    );
+    expect(report.byFamily.battlemechs.matched).toBe(3);
+  });
+  test('an exact introductory code is measured as zero and never treated as missing', () => {
+    const report = run(
+      values({}, {}, { ammoTechLevel: 0 }),
+      reference(JAVA, { ...MEK_SETTINGS, ammoTechLevel: 0 }),
+    );
+    expect(report.settings.perRow.ammoTechLevel).toMatchObject({
+      rows: 1,
+      matched: 1,
+      missingLocal: 0,
+      different: 0,
+      findings: [],
+    });
+    expect(
+      report.errors.filter((error) => error.includes('ammoTechLevel')),
+    ).toEqual([]);
+  });
+  test('swapping two correct values between sources must fail even when their histogram matches', () => {
+    const report = buildQuantityReport(
+      [
+        local(values({}, {}, { ammoTechLevel: 7 })),
+        local(values({}, {}, { ammoTechLevel: 2 }), second),
+      ] as never,
+      [
+        reference(),
+        reference(JAVA, { ...MEK_SETTINGS, ammoTechLevel: 7 }, {}, second),
+      ],
+      ['battlemechs'],
+    );
+    expect(report.settings.perRow.ammoTechLevel).toMatchObject({
+      rows: 2,
+      matched: 0,
+      missingLocal: 0,
+      different: 2,
     });
   });
   test('gameYear is a cell constant until a row differs, then each row is a finding', () => {
