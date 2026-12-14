@@ -11,7 +11,9 @@ Define construction rules, state management, BLK parsing/serialization, validati
 - ProtoMech construction rules (covered by a separate specification)
 - Equipment database / weapon catalog details
 - Campaign-level infantry management
+
 ## Requirements
+
 ### Requirement: Infantry Unit Classification
 
 The system SHALL classify Infantry as a squad-based personnel unit type with `unitType: UnitType.INFANTRY`.
@@ -574,34 +576,32 @@ The system SHALL calculate Infantry platoon weight.
 
 ### Requirement: Battle Value Calculation
 
-The system SHALL calculate Infantry battle value (BV).
+The system SHALL use the [infantry BV rules](../battle-value-system/spec.md#requirement-infantry-bv-dispatch) for the platoon and its breakdown.
 
 #### Scenario: Base BV per soldier
 
 - **WHEN** calculating Infantry BV
-- **THEN** base BV per soldier SHALL be `2`
+- **THEN** the per-trooper calculation SHALL use the platoon's actual loadout
 
 #### Scenario: Weapon BV modifiers
 
-- **WHEN** primary weapon name contains `'laser'` (case-insensitive)
-- **THEN** BV per soldier SHALL increase by `1`
-- **WHEN** primary weapon name contains `'srm'` (case-insensitive)
-- **THEN** BV per soldier SHALL increase by `2`
+- **WHEN** only a weapon's display name changes
+- **THEN** the resolved weapon contribution SHALL stay the same
 
 #### Scenario: Anti-mech training BV modifier
 
 - **WHEN** `hasAntiMechTraining` is `true`
-- **THEN** BV per soldier SHALL increase by `1`
+- **THEN** the [training modifier](../battle-value-system/spec.md#requirement-infantry-anti-mech-training-multiplier) SHALL apply once
 
 #### Scenario: Armor BV modifier
 
 - **WHEN** `armorKit` is not `NONE`
-- **THEN** BV per soldier SHALL increase by `0.5`
+- **THEN** the [per-trooper calculation](../battle-value-system/spec.md#requirement-infantry-per-trooper-bv) SHALL use the selected kit
 
 #### Scenario: Total BV calculation
 
 - **WHEN** calculating total BV
-- **THEN** total BV SHALL be `Math.round(platoonStrength * bvPerSoldier)`
+- **THEN** the displayed value SHALL match the final platoon breakdown
 
 ### Requirement: Customizer UI
 
@@ -749,7 +749,7 @@ Each infantry platoon SHALL carry combat state tracked across the battle.
 
 - **GIVEN** a 28-trooper Foot platoon entering combat
 - **WHEN** combat state is initialized
-- **THEN** `unit.combatState.platoon.survivingTroopers` SHALL equal 28
+- **THEN** `unit.combatState.state.survivingTroopers` SHALL equal 28
 - **AND** `morale = "normal"`, `pinned = false`, `routed = false`
 - **AND** `fieldGunOperational` SHALL reflect whether the field gun is present and crewed
 - **AND** `antiMechCommitted` SHALL be `false`
@@ -778,34 +778,3 @@ Field gun crew SHALL share in platoon damage; per 2 points of kit-adjusted damag
 - **WHEN** the final crew death event fires
 - **THEN** `FieldGunDestroyed` SHALL fire
 - **AND** the field gun SHALL no longer be a firing option
-
-## Implementation Mapping
-
-| Concept                                      | Source File                                                         |
-| -------------------------------------------- | ------------------------------------------------------------------- |
-| `InfantryState` interface + defaults         | `src/stores/infantryState.ts`                                       |
-| Zustand store factory + actions              | `src/stores/useInfantryStore.ts`                                    |
-| `IInfantry` + `IInfantryFieldGun` interfaces | `src/types/unit/PersonnelInterfaces.ts`                             |
-| `ISquadUnit` + `SquadMotionType` base types  | `src/types/unit/BaseUnitInterfaces.ts`                              |
-| BLK parsing + validation + serialization     | `src/services/units/handlers/InfantryUnitHandler.ts`                |
-| Shared personnel validation rules            | `src/services/validation/rules/personnel/PersonnelCategoryRules.ts` |
-| Customizer UI                                | `src/components/customizer/infantry/InfantryCustomizer.tsx`         |
-| Build tab UI                                 | `src/components/customizer/infantry/InfantryBuildTab.tsx`           |
-| Unit store registry (shared)                 | `src/stores/unitStoreRegistry.ts`                                   |
-
-## Dependencies
-
-### Depends On
-
-- **Base Unit Interfaces** — `ISquadUnit`, `IBaseUnit`, `SquadMotionType`, `ISquadMovement`
-- **BattleMech Interfaces** — `UnitType` enum
-- **Unit Validation Framework** — `IUnitValidationRuleDefinition`, validation context
-- **Personnel Category Rules** — shared `VAL-PERS-001` (squad size), `VAL-PERS-003` (primary weapon)
-- **BLK Format** — `IBlkDocument` for parsing
-- **Unit Store Architecture** — `createStoreRegistry` pattern, `clientSafeStorage`
-
-### Depended On By
-
-- **Force Builder** — Infantry platoons can be added to combat forces
-- **Record Sheet Export** — Infantry record sheet generation
-- **Compendium** — Infantry units in unit catalog

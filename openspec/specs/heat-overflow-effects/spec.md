@@ -2,244 +2,191 @@
 
 ## Purpose
 
-Defines Heat Overflow Effects requirements for Heat Scale Thresholds, Movement Penalty Application, Shutdown Risk Calculation, and Ammunition Explosion Risk, preserving the source-of-truth scope introduced by archived change document-heat-overflow-effects.
+Defines heat-scale effects from one canonical constants module: to-hit thresholds, movement penalty, shutdown and ammo-explosion risk, TSM activation, shutdown/startup integration, pilot heat damage, per-phase application and heat-threshold UI events.
 
 ## Requirements
+
 ### Requirement: Heat Scale Thresholds
 
-The system SHALL define heat scale effects at MegaMek canonical thresholds, sourced from a single authoritative constants module (`src/constants/heat.ts`).
-
-Duplicate or conflicting threshold tables in `src/utils/gameplay/toHit.ts` and `src/types/validation/HeatManagement.ts` SHALL be removed. The canonical to-hit thresholds are: heat ≥ 8 → +1, heat ≥ 13 → +2, heat ≥ 17 → +3, heat ≥ 24 → +4.
+Heat effects SHALL use MegaMek canonical thresholds from the single module `src/constants/heat.ts`; duplicate tables in `src/utils/gameplay/toHit.ts` and `src/types/validation/HeatManagement.ts` SHALL be removed. To-hit: heat ≥ 8 → +1, ≥ 13 → +2, ≥ 17 → +3, ≥ 24 → +4. Movement penalty `floor(heat / 5)` MP. Shutdown TN `4 + floor((heat - 14) / 4) * 2` at heat ≥ 14. Use the ammunition targets under Ammunition Explosion Risk.
 
 #### Scenario: Canonical heat scale table
 
-- **GIVEN** a BattleMech with accumulated heat
-- **WHEN** heat effects are calculated
-- **THEN** the to-hit modifier SHALL be looked up from a single constants module
-- **AND** the thresholds SHALL be +1 at 8, +2 at 13, +3 at 17, +4 at 24
-- **AND** movement penalty SHALL be `floor(heat / 5)` MP reduction
-- **AND** shutdown TN SHALL be `4 + floor((heat - 14) / 4) * 2` for heat ≥ 14
-- **AND** ammo explosion TN SHALL be 4 at heat 19, 6 at heat 23, 8 at heat 28
+- **WHEN** a mech's heat effects are calculated
+- **THEN** to-hit SHALL come from the single module (+1 at 8, +2 at 13, +3 at 17, +4 at 24), movement penalty SHALL be `floor(heat / 5)`, shutdown TN `4 + floor((heat - 14) / 4) * 2` for heat ≥ 14, and ammo TN 4/6/8 at 19/23/28
 
 #### Scenario: Single source of truth enforced
 
-- **GIVEN** the heat thresholds are referenced from multiple call sites (toHit calculation, heat-phase shutdown check, movement penalty computation)
-- **WHEN** any consumer looks up a threshold value
-- **THEN** the value SHALL come from `src/constants/heat.ts`
-- **AND** no other module SHALL define conflicting threshold constants
+- **WHEN** to-hit, heat-phase shutdown or movement-penalty code looks up a threshold
+- **THEN** it SHALL come from `src/constants/heat.ts` and no other module SHALL define conflicting constants
 
 #### Scenario: Threshold boundary at heat 7 and 8
 
-- **GIVEN** two mechs with heat 7 and heat 8 respectively
-- **WHEN** the to-hit modifier is computed
-- **THEN** the heat 7 mech SHALL receive +0
-- **AND** the heat 8 mech SHALL receive +1
+- **WHEN** to-hit is computed at heat 7 and heat 8
+- **THEN** heat 7 SHALL get +0 and heat 8 +1
 
 ### Requirement: Movement Penalty Application
 
-Heat movement penalties SHALL reduce available movement points.
+Heat SHALL reduce walk and run MP by `floor(heat / 5)`. With TSM active (heat ≥ 9), TSM's +2 walk SHALL combine with the penalty.
 
 #### Scenario: Heat reduces movement using floor(heat/5) formula
 
-- **GIVEN** a BattleMech with Walk 5 and Run 8
-- **WHEN** heat level is 9
-- **THEN** movement penalty SHALL be `floor(9 / 5) = 1`
-- **AND** effective Walk SHALL be 4
-- **AND** effective Run SHALL be 7
+- **WHEN** a Walk 5 / Run 8 mech is at heat 9
+- **THEN** the penalty SHALL be 1, giving Walk 4 and Run 7
 
 #### Scenario: Heat level 15 movement penalty
 
-- **GIVEN** a BattleMech with Walk 5
-- **WHEN** heat level is 15
-- **THEN** movement penalty SHALL be `floor(15 / 5) = 3`
-- **AND** effective Walk SHALL be 2
+- **WHEN** a Walk 5 mech is at heat 15
+- **THEN** the penalty SHALL be 3, giving Walk 2
 
 #### Scenario: TSM interaction with heat
 
-- **GIVEN** a BattleMech with Walk 5 and TSM equipped
-- **WHEN** heat level is 9 (TSM activates)
-- **THEN** TSM SHALL add +2 to Walk MP
-- **AND** heat penalty SHALL subtract `floor(9 / 5) = 1` from movement
-- **AND** effective Walk SHALL be 6 (5 + 2 - 1)
+- **WHEN** a Walk 5 TSM mech is at heat 9
+- **THEN** Walk SHALL be `5 + 2 − 1 = 6`
 
 ### Requirement: Shutdown Risk Calculation
 
-The system SHALL calculate shutdown risk at appropriate heat levels.
+The end-phase shutdown check SHALL use TN `4 + floor((heat - 14) / 4) * 2` on 2d6 (≥ TN avoids); at 30+ the mech SHALL shut down automatically with no roll.
 
 #### Scenario: Shutdown avoidance roll with formula
 
-- **GIVEN** a BattleMech with heat level 20
-- **WHEN** end phase shutdown check occurs
-- **THEN** the shutdown TN SHALL be `4 + floor((20 - 14) / 4) * 2 = 4 + 2 = 6`
-- **AND** a 2d6 roll of 6 or higher SHALL avoid shutdown
+- **WHEN** a mech at heat 20 makes its end-phase check
+- **THEN** TN SHALL be `4 + 2 = 6` and a 2d6 roll ≥ 6 SHALL avoid shutdown
 
 #### Scenario: Automatic shutdown at 30+
 
-- **GIVEN** a BattleMech with heat level 30+
-- **WHEN** end phase occurs
-- **THEN** mech SHALL automatically shut down
-- **AND** no roll SHALL be permitted
+- **WHEN** a mech is at heat 30+ in the end phase
+- **THEN** it SHALL shut down with no roll permitted
 
 ### Requirement: Ammunition Explosion Risk
 
-The system SHALL calculate ammo explosion risk at critical heat levels.
+The standard heat phase SHALL use [Heat-Induced Ammo Explosion](../ammo-explosion-system/spec.md#requirement-heat-induced-ammo-explosion) once per BattleMech. The examples assume no modifiers.
 
 #### Scenario: Ammo explosion check at heat 19
 
-- **GIVEN** a BattleMech with heat level 19 and ammunition
-- **WHEN** end phase ammo explosion check occurs
-- **THEN** roll SHALL be against target number 4
-- **AND** a 2d6 roll of 4 or higher SHALL avoid explosion
+- **WHEN** a mech with ammo at heat 19 is checked
+- **THEN** TN SHALL be 4 and 2d6 ≥ 4 SHALL avoid explosion
 
 #### Scenario: Ammo explosion check at heat 23
 
-- **GIVEN** a BattleMech with heat level 23 and ammunition
-- **WHEN** end phase ammo explosion check occurs
-- **THEN** roll SHALL be against target number 6
+- **WHEN** the mech is at heat 23
+- **THEN** TN SHALL be 6
 
 #### Scenario: Ammo explosion check at heat 28
 
-- **GIVEN** a BattleMech with heat level 28 and ammunition
-- **WHEN** end phase ammo explosion check occurs
-- **THEN** roll SHALL be against target number 8
+- **WHEN** the mech is at heat 28
+- **THEN** TN SHALL be 8
 
-#### Scenario: Automatic ammo explosion at 30+
+#### Scenario: Ammunition check during automatic shutdown
 
-- **GIVEN** a BattleMech with heat level 30+ and ammunition
-- **WHEN** end phase occurs
-- **THEN** all ammunition SHALL automatically explode
+- **WHEN** the mech is at heat 30+ in the end phase
+- **THEN** a roll of 8 SHALL prevent an explosion despite shutdown
 
 ### Requirement: TSM Activation Threshold
 
-Triple Strength Myomer SHALL activate at specific heat threshold.
+TSM SHALL be active at heat ≥ 9 (+2 Walk MP, double physical damage) and deactivate below 9.
 
 #### Scenario: TSM heat activation
 
-- **GIVEN** a BattleMech with TSM equipped
-- **WHEN** heat level reaches 9 or higher
-- **THEN** TSM SHALL become active
-- **AND** Walk MP SHALL increase by 2
-- **AND** physical attack damage SHALL double
+- **WHEN** a TSM mech reaches heat 9+
+- **THEN** TSM SHALL activate, Walk SHALL rise by 2 and physical damage SHALL double
 
 #### Scenario: TSM deactivation
 
-- **GIVEN** a BattleMech with active TSM
-- **WHEN** heat level drops below 9
-- **THEN** TSM SHALL deactivate
-- **AND** movement and damage SHALL return to normal
+- **WHEN** heat drops below 9
+- **THEN** TSM SHALL deactivate and movement and damage return to normal
 
 ### Requirement: Shutdown/Startup Mechanics
 
-The heat overflow system SHALL integrate shutdown and startup mechanics as defined in the shutdown-startup-system spec.
+Heat overflow SHALL integrate the shutdown-startup-system rules: a check at heat ≥ 14 at end of heat phase with TN `4 + floor((heat - 14) / 4) * 2`, automatic shutdown at 30+, and a startup roll at turn start using the same formula.
 
 #### Scenario: Shutdown check at heat 14+
 
-- **WHEN** a unit's heat level is 14 or above at the end of the heat phase
-- **THEN** a shutdown check SHALL be performed
-- **AND** the target number SHALL be `4 + floor((heat - 14) / 4) * 2`
+- **WHEN** heat is 14+ at end of the heat phase
+- **THEN** a shutdown check SHALL use TN `4 + floor((heat - 14) / 4) * 2`
 
 #### Scenario: Automatic shutdown at heat 30+
 
-- **WHEN** a unit's heat level is 30 or above
-- **THEN** the unit SHALL automatically shut down without a roll
+- **WHEN** heat is 30+
+- **THEN** the unit SHALL shut down without a roll
 
 #### Scenario: Startup attempt at beginning of turn
 
-- **WHEN** a shutdown unit begins its turn
-- **THEN** a startup roll SHALL be attempted using the same target number formula
+- **WHEN** a shutdown unit starts its turn
+- **THEN** it SHALL attempt startup with the same TN formula
 
 ### Requirement: Pilot Heat Damage
 
-At extreme heat levels, the pilot SHALL take damage from heat exposure.
+With damaged life support, the pilot SHALL take heat damage in the heat phase: 1 at heat 15-24, 2 at 25+. With functional life support (0 hits) there SHALL be no heat damage below heat 30.
 
 #### Scenario: Pilot heat damage at heat 15-24
 
-- **WHEN** a unit's heat level is between 15 and 24 (inclusive) during the heat phase
-- **THEN** the pilot SHALL take 1 point of damage if life support is damaged
+- **WHEN** heat is 15-24 with damaged life support
+- **THEN** the pilot SHALL take 1
 
 #### Scenario: Pilot heat damage at heat 25+
 
-- **WHEN** a unit's heat level is 25 or above during the heat phase
-- **THEN** the pilot SHALL take 2 points of damage if life support is damaged
+- **WHEN** heat is 25+ with damaged life support
+- **THEN** the pilot SHALL take 2
 
 #### Scenario: No pilot heat damage with functional life support
 
-- **WHEN** life support is fully functional (0 hits)
-- **THEN** the pilot SHALL NOT take heat-induced damage below heat 30
+- **WHEN** life support has 0 hits
+- **THEN** the pilot SHALL take no heat damage below heat 30
 
 ### Requirement: Consolidated Single Source of Truth
 
-All heat effect thresholds SHALL be defined in a single canonical source (`constants/heat.ts`), eliminating contradicting threshold tables.
+All heat thresholds SHALL be defined only in `constants/heat.ts`: `toHit.ts` local thresholds removed and `HeatManagement.ts` validation thresholds referencing it.
 
 #### Scenario: Single heat effect table authority
 
-- **WHEN** any system needs heat effect thresholds
-- **THEN** it SHALL reference the single canonical source in `constants/heat.ts`
-- **AND** the `toHit.ts` local heat thresholds SHALL be removed
-- **AND** the `HeatManagement.ts` validation-time thresholds SHALL reference the canonical source
+- **WHEN** any system needs heat thresholds
+- **THEN** it SHALL use `constants/heat.ts`, with `toHit.ts` local thresholds removed and `HeatManagement.ts` referencing the canonical source
 
 ### Requirement: Heat Effects Applied Each Heat Phase
 
-Heat effects SHALL be evaluated every heat phase and at each relevant trigger point.
+Heat effects SHALL be evaluated every heat phase and at each trigger point.
 
 #### Scenario: Movement penalty applied before next movement
 
-- **GIVEN** a unit at heat 15
-- **WHEN** the heat phase completes
-- **THEN** the unit's effective walk MP SHALL be reduced by `floor(15 / 5) = 3`
+- **WHEN** the heat phase completes for a unit at heat 15
+- **THEN** effective walk MP SHALL drop by 3
 
 #### Scenario: To-hit penalty applied on next attack
 
-- **GIVEN** a unit at heat 13 during the weapon attack phase
-- **WHEN** the attack to-hit is computed
-- **THEN** the heat-threshold modifier SHALL be +2
+- **WHEN** a unit at heat 13 computes to-hit in the weapon phase
+- **THEN** the heat modifier SHALL be +2
 
 #### Scenario: Ammo explosion risk rolled at heat 19
 
-- **GIVEN** a unit at heat 19 with explosive ammo bins
-- **WHEN** the heat phase runs the ammo-explosion check
-- **THEN** 2d6 SHALL be rolled vs TN 4 per bin
-- **AND** failure SHALL explode the bin
+- **WHEN** the heat phase checks a unit at heat 19 with explosive bins
+- **THEN** one 2d6 roll SHALL test against TN 4 and failure SHALL trigger slot selection
 
 #### Scenario: Pilot heat damage at heat 15
 
-- **GIVEN** a unit at heat 15
-- **WHEN** the heat phase runs pilot-damage check
-- **THEN** the pilot SHALL take 1 damage
+- **WHEN** the heat phase checks a BattleMech with damaged life support at heat 15
+- **THEN** the pilot SHALL take 1
 
 #### Scenario: Pilot heat damage at heat 25+
 
-- **GIVEN** a unit at heat 25
-- **WHEN** the heat phase runs pilot-damage check
-- **THEN** the pilot SHALL take 2 damage
+- **WHEN** the heat phase checks a BattleMech with damaged life support at heat 25
+- **THEN** the pilot SHALL take 2
 
 ### Requirement: Heat Threshold Events For UI
 
-The heat overflow system SHALL emit structured heat-threshold events
-so the UI layer can subscribe to transitions without polling state.
+Heat overflow SHALL emit structured threshold events so the UI subscribes to transitions without polling.
 
 #### Scenario: HeatChanged event carries old and new thresholds
 
-- **GIVEN** a unit's heat changes
-- **WHEN** `HeatChanged` is emitted
-- **THEN** the payload SHALL contain `previousHeat`, `currentHeat`,
-  `previousThreshold`, and `currentThreshold`
-- **AND** threshold values SHALL be one of `normal | warm | hot |
-overheat | critical`
+- **WHEN** `HeatChanged` emits
+- **THEN** it SHALL carry `previousHeat`, `currentHeat`, `previousThreshold`, `currentThreshold`, thresholds being `normal | warm | hot | overheat | critical`
 
 #### Scenario: AmmoExplosionRiskEntered fires on threshold cross
 
-- **GIVEN** a unit's heat enters the ammo-explosion-risk range
-- **WHEN** the crossing happens
-- **THEN** an `AmmoExplosionRiskEntered` event SHALL be emitted
-- **AND** when heat drops out of the range, an
-  `AmmoExplosionRiskExited` event SHALL be emitted
+- **WHEN** heat enters the ammo-explosion-risk range
+- **THEN** `AmmoExplosionRiskEntered` SHALL emit, and `AmmoExplosionRiskExited` SHALL emit when it leaves
 
 #### Scenario: Startup event carries pass/fail outcome
 
-- **GIVEN** a shutdown unit attempts restart
-- **WHEN** the `Startup` event is emitted
-- **THEN** the payload SHALL contain `success: boolean`
-- **AND** failure SHALL be distinguishable from success so the UI can
-  pick the correct pulse variant
-
+- **WHEN** a shutdown unit's restart emits `Startup`
+- **THEN** it SHALL carry `success: boolean` so the UI can pick the pulse variant

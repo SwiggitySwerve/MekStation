@@ -22,7 +22,9 @@ Define the complete construction, state management, BLK parsing, customizer UI w
 | Turret System   | Rotating weapon mount unique to vehicles. Types: None, Single (360°), Dual, Chin (VTOL), Sponson.                               |
 | BAR Rating      | Barrier Armor Rating (1–10) used by support vehicles instead of standard armor types.                                           |
 | Flank MP        | Derived movement: `ceil(cruiseMP × 1.5)`.                                                                                      |
+
 ## Requirements
+
 ### Requirement: Vehicle Unit Type Classification
 
 The system SHALL classify vehicles into three distinct unit types sharing the Vehicle category.
@@ -365,8 +367,7 @@ The system SHALL support vehicle-specific construction features.
 #### Scenario: OmniVehicle toggle
 
 - **WHEN** toggling OmniVehicle
-- **THEN** `isOmni` SHALL be set accordingly
-- **AND** this affects pod space availability (implementation detail)
+- **THEN** `isOmni` SHALL be set accordingly, which governs pod space availability
 
 ### Requirement: Vehicle State Shape
 
@@ -650,7 +651,6 @@ The system SHALL maintain clear distinctions between combat and support vehicles
 | Turret         | Standard turret        | Turret available                     |
 | Superheavy     | Over 100 tons flag     | Not applicable                       |
 | Stationary     | Not allowed (min 1 MP) | Allowed (0 MP)                       |
-| BV Formula     | armor × 2.5 × moveMod  | armor × 1.5 × (BAR/10) × moveMod     |
 
 ### Requirement: Vehicle Store Persistence
 
@@ -673,23 +673,18 @@ The system SHALL persist vehicle state using Zustand with localStorage.
 
 ### Requirement: BV Calculations
 
-The system SHALL calculate Battle Value for vehicles. Unit C-Bill cost is not computed until the MegaMek cost calculators are ported.
+The system SHALL use the [vehicle BV rules](../battle-value-system/spec.md#requirement-vehicle-bv-dispatch). Unit C-Bill cost is not computed until the MegaMek cost calculators are ported.
 
 #### Scenario: Combat vehicle BV calculation
 
 - **WHEN** calculating BV for a combat vehicle
-- **THEN** base BV SHALL include:
-  - Armor BV: `totalArmorPoints × 2.5`
-  - Movement modifier: `1 + (cruiseMP - 1) × 0.1`
-  - Total: `armorBV × movementModifier`
+- **THEN** the displayed value SHALL include both defensive and offensive BV and the pilot adjustment
 
 #### Scenario: Support vehicle BV calculation
 
 - **WHEN** calculating BV for a support vehicle
-- **THEN** base BV SHALL include:
-  - Armor BV: `totalArmorPoints × 1.5 × (barRating / 10)`
-  - Movement modifier: `1 + cruiseMP × 0.05` (if mobile)
-  - Stationary vehicles get no movement modifier
+- **THEN** its BAR rating SHALL be included in the [defensive calculation](../battle-value-system/spec.md#requirement-vehicle-defensive-bv)
+- **AND** a stationary vehicle SHALL receive no movement bonus
 
 ### Requirement: Vehicle BV Breakdown on Unit State
 
@@ -815,156 +810,3 @@ fields as mechanism mass. Parsing SHALL remain independent of this calculation.
 - **GIVEN** a Tank whose turret has legacy currentWeight values
 - **WHEN** calculateWeight is requested
 - **THEN** it still fails explicitly rather than presenting a subtotal as a total
-
-## Data Model
-
-### IVehicle Interface
-
-```typescript
-interface IVehicle extends IGroundUnit {
-  readonly unitType: UnitType.VEHICLE;
-  readonly motionType: GroundMotionType;
-  readonly turret?: ITurretConfiguration;
-  readonly secondaryTurret?: ITurretConfiguration;
-  readonly internalStructureType: number;
-  readonly armorByLocation: Record<VehicleLocation, number>;
-  readonly equipment: readonly IVehicleMountedEquipment[];
-  readonly isSuperheavy: boolean;
-  readonly hasEnvironmentalSealing: boolean;
-  readonly hasFlotationHull: boolean;
-  readonly isAmphibious: boolean;
-  readonly hasTrailerHitch: boolean;
-  readonly isTrailer: boolean;
-}
-```
-
-### ISupportVehicle Interface
-
-```typescript
-interface ISupportVehicle extends IGroundUnit {
-  readonly unitType: UnitType.SUPPORT_VEHICLE;
-  readonly motionType: GroundMotionType;
-  readonly sizeClass: SupportVehicleSizeClass; // Small | Medium | Large
-  readonly barRating: number; // 1–10
-  readonly structuralTechRating: number;
-  readonly armorTechRating: number;
-  readonly engineTechRating: number;
-  readonly cargoCapacity: number;
-  readonly crewSize: number;
-  readonly passengerCapacity: number;
-  readonly equipment: readonly IVehicleMountedEquipment[];
-}
-```
-
-### ITurretConfiguration Interface
-
-```typescript
-interface ITurretConfiguration {
-  readonly type: TurretType; // None | Single | Dual | Chin | Sponson Left | Sponson Right
-  readonly maxWeight: number; // Maximum turret weight capacity
-  readonly currentWeight: number; // Current turret weight usage
-  readonly rotationArc: number; // Degrees (360 for full rotation)
-}
-```
-
-### IVehicleMountedEquipment Interface
-
-```typescript
-interface IVehicleMountedEquipment {
-  readonly id: string;
-  readonly equipmentId: string;
-  readonly name: string;
-  readonly location: VehicleLocation | VTOLLocation;
-  readonly isRearMounted: boolean;
-  readonly isTurretMounted: boolean;
-  readonly isSponsonMounted: boolean;
-  readonly linkedAmmoId?: string;
-}
-```
-
-### VehicleState Interface
-
-```typescript
-interface VehicleState {
-  // Identity
-  readonly id: string;
-  name: string;
-  chassis: string;
-  model: string;
-  mulId: string;
-  year: number;
-  rulesLevel: RulesLevel;
-  tonnage: number;
-  readonly weightClass: WeightClass;
-  readonly techBase: TechBase;
-
-  // Configuration
-  readonly unitType:
-    | UnitType.VEHICLE
-    | UnitType.VTOL
-    | UnitType.SUPPORT_VEHICLE;
-  motionType: GroundMotionType;
-  isOmni: boolean;
-
-  // Engine & Movement
-  engineType: EngineType;
-  engineRating: number;
-  cruiseMP: number;
-  readonly flankMP: number;
-
-  // Turret
-  turret: ITurretConfiguration | null;
-  secondaryTurret: ITurretConfiguration | null;
-
-  // Armor
-  armorType: ArmorTypeEnum;
-  armorTonnage: number;
-  armorAllocation: IVehicleArmorAllocation | IVTOLArmorAllocation;
-
-  // Special Features
-  isSuperheavy: boolean;
-  hasEnvironmentalSealing: boolean;
-  hasFlotationHull: boolean;
-  isAmphibious: boolean;
-  hasTrailerHitch: boolean;
-  isTrailer: boolean;
-
-  // Equipment
-  equipment: readonly IVehicleMountedEquipment[];
-
-  // Metadata
-  isModified: boolean;
-  readonly createdAt: number;
-  lastModifiedAt: number;
-}
-```
-
-## Source Files
-
-| File | Purpose |
-| --- | --- |
-| `src/types/unit/VehicleInterfaces.ts` | IVehicle, ISupportVehicle, IVTOL, ITurretConfiguration, IVehicleMountedEquipment, type guards |
-| `src/stores/vehicleState.ts` | VehicleState, VehicleActions, factory functions, armor allocation helpers |
-| `src/stores/useVehicleStore.ts` | Zustand store factory, persistence, React context, hooks |
-| `src/services/units/handlers/VehicleUnitHandler.ts` | Combat vehicle BLK parsing, validation, serialization, calculations |
-| `src/services/units/handlers/SupportVehicleUnitHandler.ts` | Support vehicle BLK parsing, BAR system, size classes, calculations |
-| `src/services/validation/rules/vehicle/VehicleCategoryRules.ts` | VAL-VEH-001 through VAL-VEH-005 validation rules                                              |
-| `src/components/customizer/vehicle/VehicleCustomizer.tsx` | Main customizer with registry-driven seven tabs (Overview, Structure, Armor, Turret, Equipment, Preview, Fluff) |
-| `src/components/customizer/vehicle/VehicleStructureTab.tsx` | Chassis, engine, movement, turret type, special features |
-| `src/components/customizer/vehicle/VehicleArmorTab.tsx` | Armor type, tonnage, per-location allocation, diagram |
-| `src/components/customizer/vehicle/VehicleEquipmentTab.tsx` | Equipment browser, mounted equipment, location selection |
-| `src/components/customizer/vehicle/VehicleTurretTab.tsx` | Turret configuration, turret weapon management |
-| `src/components/customizer/vehicle/VehicleStatusBar.tsx` | Compact stats bar (tonnage, movement, armor, weight free) |
-| `src/components/customizer/vehicle/VehicleDiagram.tsx` | Deprecated compatibility wrapper delegating to `VehicleArmorDiagram`; preserve legacy imports |
-| `src/components/customizer/vehicle/VehicleArmorDiagram.tsx` | Primary SVG vehicle armor diagram with armor values |
-| `src/services/construction/constructionConstants.ts` | VEHICLE_TONNAGE, VTOL_TONNAGE, SUPPORT_VEHICLE_TONNAGE ranges |
-
-## Dependencies
-
-- `armor-system` — armor types, points-per-ton definitions
-- `engine-system` — engine type definitions, weight calculations
-- `unit-store-architecture` — store registry pattern, context provider pattern
-- `equipment-database` — equipment item definitions
-- `unit-validation-framework` — validation rule interfaces, severity levels
-- `core-enumerations` — TechBase, RulesLevel, Era, WeightClass, UnitType enums
-- `construction-rules-core` — general construction rule framework

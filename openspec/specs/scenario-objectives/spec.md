@@ -2,116 +2,102 @@
 
 ## Purpose
 
-Defines Scenario Objectives requirements for Objective Marker Data Model, Objective Placement During Scenario Generation, Objective Control Detection, and Objective-Based Victory Evaluation, preserving the source-of-truth scope introduced by archived change add-scenario-objective-engine.
+Objective hexes for capture, defend and breakthrough scenarios: the marker model, seeded placement, per-turn control, objective victory and the lifecycle events that let replay rebuild objective state.
 
 ## Requirements
 ### Requirement: Objective Marker Data Model
 
-The system SHALL represent scenario objectives as `IObjectiveMarker` records keyed by hex coordinate, carried on the game session in an `objectives: Record<HexKey, IObjectiveMarker>` map. `HexKey` SHALL be the canonical `"q,r"` string. The `IHex` interface SHALL NOT be modified. A session with an empty objective map SHALL behave identically to a destruction-only scenario.
-
-Each marker SHALL carry: `id`, `hexKey`, `objectiveType` (`capture` | `defend` | `breakthrough`), `owningSide`, `controlSide`, `controlRule`, `holdTurnsRequired`, and `holdProgress`.
+The session SHALL carry `objectives: Record<HexKey, IObjectiveMarker>`, where `HexKey` is the canonical `"q,r"` string; `IHex` SHALL NOT change. Each marker SHALL carry `id`, `hexKey`, `objectiveType` (`capture` | `defend` | `breakthrough`), `owningSide`, `controlSide`, `controlRule`, `holdTurnsRequired` and `holdProgress`. An empty map SHALL behave exactly like a destruction-only scenario.
 
 #### Scenario: Markerless session resolves as destruction
 
-- **GIVEN** a game session whose `objectives` map is empty
+- **GIVEN** an empty `objectives` map
 - **WHEN** the objective outcome is evaluated
-- **THEN** the evaluator SHALL treat the scenario as objective type `destroy`
-- **AND** victory SHALL be decided by unit elimination as before
+- **THEN** the scenario SHALL be treated as `destroy` and decided by unit elimination
 
 #### Scenario: Objective map survives serialization
 
-- **GIVEN** a game session carrying three `IObjectiveMarker` records
-- **WHEN** the session is serialized and deserialized
-- **THEN** all three markers SHALL be present with identical `controlSide` and `holdProgress` values
+- **WHEN** a session with three markers is serialized and deserialized
+- **THEN** all three SHALL be present with identical `controlSide` and `holdProgress`
 
 ### Requirement: Objective Placement During Scenario Generation
 
-`ScenarioGenerator` SHALL place objective hexes appropriate to the scenario's objective type, deriving every placement from the scenario seed so generation stays deterministic.
+`ScenarioGenerator` SHALL place objectives from the scenario seed, deterministically:
 
-- `capture` scenarios SHALL place 1–3 objective hexes within the map interior.
-- `defend` scenarios SHALL place objective hexes inside the defender deployment zone.
-- `breakthrough` scenarios SHALL place exit-hex markers along the map edge opposite the attacker deployment zone.
+- `capture`: 1–3 hexes in the map interior;
+- `defend`: hexes inside the defender deployment zone;
+- `breakthrough`: exit-hex markers on the edge opposite the attacker deployment zone.
 
-A generated `capture`, `defend`, or `breakthrough` scenario SHALL always produce a non-empty objective map.
+Each of these types SHALL always produce a non-empty objective map.
 
 #### Scenario: Capture scenario places interior objectives
 
-- **GIVEN** a scenario generated with objective type `capture`
-- **WHEN** generation completes
-- **THEN** the objective map SHALL contain between 1 and 3 markers
-- **AND** every marker hex SHALL lie within the map bounds and outside both deployment zones
+- **WHEN** a `capture` scenario is generated
+- **THEN** it SHALL have 1 to 3 markers, all within map bounds and outside both deployment zones
 
 #### Scenario: Placement is deterministic for a given seed
 
-- **GIVEN** two scenarios generated with the same seed, objective type, and map dimensions
-- **WHEN** both complete generation
-- **THEN** their objective maps SHALL contain identical marker hex coordinates
+- **GIVEN** two scenarios with the same seed, objective type and map dimensions
+- **THEN** their marker hex coordinates SHALL be identical
 
 #### Scenario: Breakthrough places exit hexes opposite the attacker
 
-- **GIVEN** a `breakthrough` scenario with the attacker deployed on the south edge
-- **WHEN** generation completes
-- **THEN** all objective markers SHALL lie on the north map edge
+- **GIVEN** a `breakthrough` scenario with the attacker on the south edge
+- **THEN** all markers SHALL lie on the north edge
 
 ### Requirement: Objective Control Detection
 
-The system SHALL determine which side controls each objective hex using a sole-occupancy rule evaluated once per turn. A side controls a hex when it has at least one unit on that hex and the opposing side has none. When both sides occupy a hex it is contested and `controlSide` SHALL remain unchanged. When a controlled hex is vacated, `controlSide` SHALL remain the last controlling side.
-
-`holdProgress` SHALL increment by 1 each turn the marker is controlled by the same side and SHALL reset to 0 whenever control is lost or contested.
+At turn end, sole occupancy SHALL capture a marker and start `holdProgress` at 1. Each further turn of continuous sole occupancy adds 1. A contested or empty hex keeps its last controller and resets progress to 0.
 
 #### Scenario: Sole occupancy takes control
 
-- **GIVEN** a neutral objective hex with one attacker unit on it and no defender units
-- **WHEN** control detection runs at end of turn
-- **THEN** `controlSide` SHALL become the attacker side
+- **GIVEN** a neutral objective hex with one attacker unit and no defender
+- **WHEN** end-of-turn control detection runs
+- **THEN** `controlSide` SHALL become the attacker
 
 #### Scenario: Contested hex keeps the last controller
 
-- **GIVEN** an objective hex controlled by the attacker, now occupied by both an attacker unit and a defender unit
+- **GIVEN** an attacker-controlled hex now holding an attacker and a defender
 - **WHEN** control detection runs
-- **THEN** `controlSide` SHALL remain the attacker side
-- **AND** `holdProgress` SHALL reset to 0
+- **THEN** `controlSide` SHALL remain the attacker and `holdProgress` SHALL reset to 0
 
 #### Scenario: Vacated hex keeps the last controller
 
-- **GIVEN** an objective hex controlled by the defender, now occupied by no units
+- **GIVEN** a defender-controlled hex with no units on it
 - **WHEN** control detection runs
-- **THEN** `controlSide` SHALL remain the defender side
+- **THEN** `controlSide` SHALL remain the defender
 
 ### Requirement: Objective-Based Victory Evaluation
 
-The system SHALL provide `evaluateObjectiveOutcome(session)` that returns an `IObjectiveOutcome` when a scenario is decided and `null` while it is undecided. The game-over check SHALL consult this function before the destruction / turn-limit fallback, and an objective outcome SHALL take precedence over a turn-limit draw.
+`evaluateObjectiveOutcome(session)` SHALL return an `IObjectiveOutcome` once decided and `null` while undecided. The game-over check SHALL consult it before the destruction and turn-limit fallback, and an objective outcome SHALL beat a turn-limit draw.
 
 - **Destroy**: a side wins when every enemy unit is destroyed or withdrawn.
-- **Capture**: the attacking side wins when it holds every objective hex for `holdTurnsRequired` consecutive turns.
-- **Defend**: the defending side wins if it still controls the objective hex(es) at `turnLimit`; the attacking side wins immediately upon controlling all objective hexes.
-- **Breakthrough**: the attacking side wins when `requiredUnits` of its units have reached an exit hex.
+- **Capture**: the attacker wins on holding every objective hex for `holdTurnsRequired` consecutive turns.
+- **Defend**: the defender wins if it still controls the objective hex(es) at `turnLimit`; the attacker wins immediately on controlling all of them.
+- **Breakthrough**: the attacker wins when `requiredUnits` of its units have reached an exit hex.
 
 #### Scenario: Capture decided by sustained hold
 
-- **GIVEN** a Capture scenario with one objective hex and `holdTurnsRequired = 2`
-- **WHEN** the attacker controls that hex at the end of two consecutive turns
-- **THEN** `evaluateObjectiveOutcome` SHALL return an outcome with `winningSide` = attacker and `reason` = `objective`
+- **GIVEN** one objective hex and `holdTurnsRequired = 2`
+- **WHEN** the attacker controls it at the end of two consecutive turns
+- **THEN** the outcome SHALL have `winningSide` = attacker and `reason` = `objective`
 
 #### Scenario: Capture progress resets on lost control
 
-- **GIVEN** a Capture scenario where the attacker held the objective for one turn, then lost control
+- **GIVEN** the attacker held the objective one turn and then lost control
 - **WHEN** control detection runs
-- **THEN** `holdProgress` SHALL reset to 0
-- **AND** `evaluateObjectiveOutcome` SHALL return `null`
+- **THEN** `holdProgress` SHALL be 0 and `evaluateObjectiveOutcome` SHALL return `null`
 
 #### Scenario: Defend decided at the turn limit
 
-- **GIVEN** a Defend scenario reaching `turnLimit` with the defender still controlling the objective hex
-- **WHEN** the game-over check runs
-- **THEN** `evaluateObjectiveOutcome` SHALL return an outcome with `winningSide` = defender
+- **GIVEN** a Defend scenario at `turnLimit` with the defender still controlling the objective
+- **THEN** the outcome SHALL have `winningSide` = defender
 
 #### Scenario: Objective win overrides surviving units
 
-- **GIVEN** a Breakthrough scenario where the required number of attacker units have reached exit hexes while units of both sides remain alive
+- **GIVEN** a Breakthrough scenario where the required attackers have reached exit hexes while both sides still have units
 - **WHEN** the game-over check runs
-- **THEN** the game SHALL end with the attacker as the winner
-- **AND** the destruction fallback SHALL NOT be consulted
+- **THEN** the attacker SHALL win and the destruction fallback SHALL NOT be consulted
 
 ### Requirement: Objective Marker Rendering
 
@@ -131,17 +117,15 @@ The system SHALL provide `evaluateObjectiveOutcome(session)` that returns an `IO
 
 ### Requirement: Objective Lifecycle Events
 
-The control-detection pass SHALL append typed events to the game event log: `ObjectiveCaptured` when `controlSide` changes to a side, `ObjectiveLost` when a controlled marker becomes contested or neutral, and `ObjectiveProgress` when `holdProgress` changes. The events SHALL be deterministic functions of unit positions so that replaying the event log reconstructs objective state exactly.
+Control detection SHALL process markers in key order. Emit `ObjectiveLost` for a previous controller on contest or a change of side, then `ObjectiveCaptured` for the new side on capture, then `ObjectiveProgress` if the count changed. An empty hex alone causes no loss. Replay SHALL reproduce control and progress.
 
 #### Scenario: Capture emits an ObjectiveCaptured event
 
-- **GIVEN** a neutral objective hex that an attacker unit moves onto alone
-- **WHEN** control detection runs at end of turn
-- **THEN** an `ObjectiveCaptured` event SHALL be appended recording the marker `id`, the capturing side, and the turn number
+- **GIVEN** a neutral objective hex an attacker moves onto alone
+- **WHEN** end-of-turn control detection runs
+- **THEN** `ObjectiveCaptured` SHALL record the marker `id`, the capturing side and the turn
 
 #### Scenario: Event log replays objective state
 
-- **GIVEN** a completed match whose event log contains objective lifecycle events
-- **WHEN** the session is rebuilt by replaying the event log from the start
-- **THEN** every marker's `controlSide` and `holdProgress` SHALL match the values from the original match
-
+- **WHEN** a completed match is rebuilt by replaying its log from the start
+- **THEN** every marker's `controlSide` and `holdProgress` SHALL match the original

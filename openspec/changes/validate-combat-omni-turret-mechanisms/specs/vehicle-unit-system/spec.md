@@ -18,12 +18,12 @@ Source: MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`, `TestTank.java:178-2
 - **GIVEN** no installed primary or secondary turret and explicit Omni allowances of 1 and 0.25 tons
 - **WHEN** mechanism mass is calculated
 - **THEN** charges SHALL be 1 and 0.5 tons without installing either turret
-- **AND** both requirements SHALL be zero and overload false even when retained equipment mass is unknown
+- **AND** both requirements SHALL be zero and overload false even when retained equipment weight is unknown
 - **AND** absent or finite negative allowances SHALL charge zero for absent turrets
 
 #### Scenario: Known charge with unknown requirement
 
-- **GIVEN** an installed Omni turret with a 0.25-ton allowance and unresolved qualifying equipment mass
+- **GIVEN** an installed Omni turret with a 0.25-ton allowance and unresolved qualifying equipment weight
 - **WHEN** mechanism figures are calculated
 - **THEN** the charge SHALL remain 0.5 tons and overload SHALL be unknown
 - **AND** ordinary unresolved mechanism mass SHALL remain unknown

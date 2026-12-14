@@ -13,32 +13,19 @@ Each location SHALL have a fixed number of critical slots based on mech configur
 #### Scenario: Biped slot definitions
 
 - **WHEN** defining location capacity for BIPED configuration
-- **THEN** Head = 6 slots
-- **AND** Center Torso = 12 slots
-- **AND** Side Torsos = 12 slots each
-- **AND** Arms = 12 slots each
-- **AND** Legs = 6 slots each
-- **AND** Total = 78 slots
+- **THEN** Head 6, Center Torso 12, each Side Torso 12, each Arm 12, each Leg 6; total 78 (MegaMek `48fcb2f64`, `BipedMek.java:60,258`)
 
 #### Scenario: Quad slot definitions
 
-- **WHEN** defining location capacity for QUAD configuration
-- **THEN** Head = 6 slots
-- **AND** Center Torso = 12 slots
-- **AND** Side Torsos = 12 slots each
-- **AND** Front Legs = 12 slots each
-- **AND** Rear Legs = 12 slots each
-- **AND** Total = 78 slots
+- **WHEN** defining location capacity for a Quad or QuadVee
+- **THEN** the head SHALL have 6 slots, each of three torsos 12 and each of four legs 6, for a total 66 before fixed equipment
+
+MegaMek `48fcb2f64`, `QuadMek.java:72,88–96,376–377`, `Mek.java:407–415` and `QuadVee.java:58`.
 
 #### Scenario: Tripod slot definitions
 
 - **WHEN** defining location capacity for TRIPOD configuration
-- **THEN** Head = 6 slots
-- **AND** Center Torso = 12 slots
-- **AND** Side Torsos = 12 slots each
-- **AND** Arms = 12 slots each
-- **AND** Legs = 6 slots each (Left, Right, Center)
-- **AND** Total = 84 slots
+- **THEN** Head 6, Center Torso 12, each Side Torso 12, each Arm 12, Left/Right/Center Leg 6 each; total 84
 
 #### Scenario: LAM slot definitions
 
@@ -91,18 +78,13 @@ Limbs SHALL have required actuator slots based on mech configuration.
 #### Scenario: Biped arm actuators
 
 - **WHEN** arm has full actuators in BIPED configuration
-- **THEN** shoulder = 1 slot (required)
-- **AND** upper arm = 1 slot (required)
-- **AND** lower arm = 1 slot (optional, removable)
-- **AND** hand = 1 slot (optional, removable)
+- **THEN** shoulder and upper arm SHALL each take 1 required slot
+- **AND** lower arm and hand SHALL each take 1 optional, removable slot
 
 #### Scenario: Biped leg actuators
 
 - **WHEN** leg is defined in BIPED configuration
-- **THEN** hip = 1 slot (required)
-- **AND** upper leg = 1 slot (required)
-- **AND** lower leg = 1 slot (required)
-- **AND** foot = 1 slot (required)
+- **THEN** hip, upper leg, lower leg and foot SHALL each take 1 required slot
 
 #### Scenario: Quad leg actuators
 
@@ -203,7 +185,7 @@ System component slots SHALL NOT be assignable based on configuration.
 - **GIVEN** user attempts to assign equipment to any leg in QUAD configuration
 - **WHEN** targeting slots 0-3 (leg actuators)
 - **THEN** assignment SHALL be rejected
-- **AND** only slots 4-11 SHALL be assignable
+- **AND** only slots 4-5 SHALL be assignable
 
 #### Scenario: Biped/Tripod leg fixed slots
 
@@ -222,42 +204,29 @@ System component slots SHALL NOT be assignable based on configuration.
 
 ### Requirement: Side Torso Engine Slots
 
-XL, Light, and XXL engines SHALL occupy fixed slots in the side torsos.
+XL, Light and XXL engines SHALL reserve consecutive slots from zero in each side torso. Equipment cannot use those slots. Counts below give ordinary and superheavy chassis respectively (MegaMek `48fcb2f64`, `Engine.java:650–685`).
 
 #### Scenario: XL Engine (IS) side torso slots
 
-- **WHEN** XL Engine (IS) is selected
-- **THEN** Left Torso slots 0, 1, 2 SHALL be marked as fixed (Engine)
-- **AND** Right Torso slots 0, 1, 2 SHALL be marked as fixed (Engine)
-- **AND** equipment SHALL NOT be assignable to these slots
+- **THEN** an Inner Sphere XL SHALL reserve 3 slots per side, or 2 on a superheavy
 
 #### Scenario: XL Engine (Clan) side torso slots
 
-- **WHEN** XL Engine (Clan) is selected
-- **THEN** Left Torso slots 0, 1 SHALL be marked as fixed (Engine)
-- **AND** Right Torso slots 0, 1 SHALL be marked as fixed (Engine)
-- **AND** equipment SHALL NOT be assignable to these slots
+- **THEN** a Clan XL SHALL reserve 2 slots per side, or 1 on a superheavy
 
 #### Scenario: Light Engine side torso slots
 
-- **WHEN** Light Engine is selected
-- **THEN** Left Torso slots 0, 1 SHALL be marked as fixed (Engine)
-- **AND** Right Torso slots 0, 1 SHALL be marked as fixed (Engine)
-- **AND** equipment SHALL NOT be assignable to these slots
+- **THEN** a Light engine SHALL reserve 2 slots per side, or 1 on a superheavy
 
 #### Scenario: XXL Engine side torso slots
 
-- **WHEN** XXL Engine is selected
-- **THEN** Left Torso slots 0, 1, 2 SHALL be marked as fixed (Engine)
-- **AND** Right Torso slots 0, 1, 2 SHALL be marked as fixed (Engine)
-- **AND** equipment SHALL NOT be assignable to these slots
+- **THEN** an Inner Sphere XXL SHALL reserve 6 slots per side, or 3 on a superheavy
+- **AND** a Clan XXL SHALL reserve 4 slots per side, or 2 on a superheavy
 
 #### Scenario: Standard/Compact Engine no side torso slots
 
 - **WHEN** Standard or Compact Engine is selected
-- **THEN** Left Torso SHALL have no fixed engine slots
-- **AND** Right Torso SHALL have no fixed engine slots
-- **AND** all 12 slots per side torso SHALL be available for equipment
+- **THEN** neither side torso SHALL have fixed engine slots, leaving all 12 slots each for equipment
 
 ### Requirement: Equipment Displacement on Configuration Change
 
@@ -268,10 +237,7 @@ When system configuration changes require slots currently occupied by equipment,
 - **GIVEN** equipment is allocated to slots 0-2 in Left Torso
 - **AND** engine type is Standard (no side torso slots)
 - **WHEN** engine type is changed to XL Engine (IS)
-- **THEN** equipment in slots 0-2 SHALL be unallocated
-- **AND** equipment location SHALL be set to undefined
-- **AND** equipment critical slots SHALL be set to undefined
-- **AND** equipment SHALL appear in unallocated section of loadout tray
+- **THEN** equipment in slots 0-2 SHALL be unallocated (location and critical slots undefined) and appear in the loadout tray's unallocated section
 
 #### Scenario: Engine type change to smaller engine - no displacement
 
@@ -332,10 +298,7 @@ The MechLocation enumeration SHALL include all locations for all configurations.
 #### Scenario: Quad-specific locations
 
 - **WHEN** accessing MechLocation enum
-- **THEN** FRONT_LEFT_LEG SHALL be available
-- **AND** FRONT_RIGHT_LEG SHALL be available
-- **AND** REAR_LEFT_LEG SHALL be available
-- **AND** REAR_RIGHT_LEG SHALL be available
+- **THEN** FRONT_LEFT_LEG, FRONT_RIGHT_LEG, REAR_LEFT_LEG and REAR_RIGHT_LEG SHALL be available
 
 #### Scenario: Tripod-specific locations
 

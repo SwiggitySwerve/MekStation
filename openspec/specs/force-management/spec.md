@@ -2,146 +2,92 @@
 
 ## Purpose
 
-Defines Force Management requirements for Force Entity Model, Pilot-Mech Assignment, Force CRUD Operations, and Force Validation, preserving the source-of-truth scope introduced by archived change add-force-management.
+Defines force rules: hierarchical forces, pilot-unit assignments, force CRUD and composition validation, status integrity, plus the force store, API and display contracts.
+
 ## Requirements
 ### Requirement: Force Entity Model
 
-The system SHALL define force entities with hierarchical organization.
+The system SHALL define forces with required id and name and optional affiliation, parent force, and icon, organised hierarchically (typically Battalion → Company → Lance). `totalBV` and `totalTonnage` SHALL sum assigned units; `unitCount` SHALL count assignments.
 
 #### Scenario: Force properties
 
-- **GIVEN** a force entity
-- **WHEN** accessing properties
-- **THEN** force MUST have: id, name
-- **AND** force MAY have: affiliation, parent force, icon
+- **THEN** a force MUST have id and name and MAY have affiliation, parent, icon
 
 #### Scenario: Force hierarchy
 
-- **GIVEN** a force with sub-forces
-- **WHEN** traversing hierarchy
-- **THEN** parent-child relationships SHALL be maintained
-- **AND** typical hierarchy: Battalion → Company → Lance
+- **THEN** parent-child links are maintained through traversal
 
 #### Scenario: Calculated properties
 
-- **GIVEN** a force with assignments
-- **WHEN** calculating totals
-- **THEN** totalBV SHALL sum all assigned unit BVs
-- **AND** totalTonnage SHALL sum all assigned unit tonnages
-- **AND** unitCount SHALL count all assignments
+- **THEN** totals sum assigned unit BV and tonnage and count assignments
 
 ### Requirement: Pilot-Mech Assignment
 
-The system SHALL manage pilot-to-mech assignments within forces.
+The system SHALL link one pilot to one mech within a force: a pilot SHALL NOT hold two mechs in the same force, nor a mech two pilots. Statblock pilots SHALL be stored inline with no database reference. Removing an assignment SHALL free both for reuse.
 
 #### Scenario: Create assignment
 
-- **GIVEN** a force, a pilot, and a mech
-- **WHEN** creating assignment
-- **THEN** pilot SHALL be linked to mech within force
-- **AND** pilot cannot be assigned to multiple mechs in same force
-- **AND** mech cannot have multiple pilots in same force
+- **THEN** the pilot is linked to the mech, one-to-one within the force
 
 #### Scenario: Assignment with statblock pilot
 
-- **GIVEN** a force needing quick NPC
-- **WHEN** creating assignment with statblock pilot
-- **THEN** statblock pilot definition stored inline
-- **AND** no database reference created for pilot
+- **THEN** a statblock pilot is stored inline with no database row
 
 #### Scenario: Remove assignment
 
-- **GIVEN** an existing assignment
-- **WHEN** removing assignment
-- **THEN** pilot and mech are unlinked
-- **AND** both remain available for other assignments
+- **THEN** pilot and mech are unlinked and available again
 
 ### Requirement: Force CRUD Operations
 
-The system SHALL provide complete force management operations.
+The system SHALL create (unique id, persisted), update (persisted, recalculated totals), delete (removes assignments; child forces orphaned or deleted, configurable), and clone (same structure and pilot/mech references, new id, modified name) forces.
 
 #### Scenario: Create force
 
-- **GIVEN** force configuration (name, optional parent)
-- **WHEN** creating force
-- **THEN** unique ID SHALL be assigned
-- **AND** force SHALL be persisted to database
+- **THEN** a new force gets a unique id and is persisted
 
 #### Scenario: Update force
 
-- **GIVEN** an existing force
-- **WHEN** modifying properties or assignments
-- **THEN** changes SHALL be persisted
-- **AND** calculated properties SHALL update
+- **THEN** changes persist and totals recalculate
 
 #### Scenario: Delete force
 
-- **GIVEN** an existing force
-- **WHEN** deleting force
-- **THEN** force SHALL be removed from database
-- **AND** child forces SHALL be orphaned or deleted (configurable)
-- **AND** assignments SHALL be removed
+- **THEN** the force and its assignments are removed and children follow the configured policy
 
 #### Scenario: Clone force
 
-- **GIVEN** an existing force
-- **WHEN** cloning force
-- **THEN** new force created with same structure
-- **AND** assignments reference same pilots/mechs
-- **AND** new force has unique ID and modified name
+- **THEN** the clone has the same structure and references, a new id, and a modified name
 
 ### Requirement: Force Validation
 
-The system SHALL validate force composition.
+The system SHALL warn, without blocking, when a lance has other than 4 units, when Inner Sphere and Clan tech are mixed, and when opposing forces' BV differs by more than a threshold (e.g. 20%), showing the imbalance percentage.
 
 #### Scenario: Lance composition warning
 
-- **GIVEN** a force designated as lance
-- **WHEN** validating composition
-- **THEN** warn if unit count != 4 (standard lance)
-- **AND** allow override (non-standard lances exist)
+- **THEN** a lance with ≠ 4 units warns and is allowed
 
 #### Scenario: Mixed tech base warning
 
-- **GIVEN** a force with mixed Inner Sphere and Clan units
-- **WHEN** validating composition
-- **THEN** warn about mixed tech base
-- **AND** allow (Mixed Tech is valid configuration)
+- **THEN** mixed IS/Clan warns and is allowed
 
 #### Scenario: BV imbalance warning
 
-- **GIVEN** two opposing forces for encounter
-- **WHEN** comparing BV totals
-- **THEN** warn if imbalance exceeds threshold (e.g., 20%)
-- **AND** show imbalance percentage
+- **THEN** imbalance over the threshold warns with its percentage
 
 ### Requirement: Force Persistence
 
-Forces SHALL be stored and retrieved from database.
+The system SHALL store force properties, assignments, and hierarchy; loading SHALL restore them with resolved pilot/mech data and loadable children; listing SHALL return the user's forces with name, unit count, and BV, paginated.
 
 #### Scenario: Save force
 
-- **GIVEN** a configured force
-- **WHEN** saving to database
-- **THEN** force properties SHALL be stored
-- **AND** assignments SHALL be stored
-- **AND** hierarchy relationships SHALL be stored
+- **THEN** properties, assignments, and hierarchy are stored
 
 #### Scenario: Load force
 
-- **GIVEN** a force ID
-- **WHEN** loading from database
-- **THEN** all force properties SHALL be restored
-- **AND** assignments SHALL include resolved pilot/mech data
-- **AND** child forces SHALL be loadable
+- **THEN** all are restored with resolved pilot/mech data
 
 #### Scenario: Force list query
 
-- **GIVEN** user viewing force roster
-- **WHEN** querying forces
-- **THEN** all user's forces SHALL be returned
-- **AND** summary info (name, unit count, BV) included
-- **AND** pagination supported for large rosters
+- **THEN** the list returns summaries with pagination
 
 ### Requirement: Force Store State Management
 
@@ -405,28 +351,23 @@ Force display surfaces — the force detail page and the pre-battle force review
 
 ### Requirement: Force Status Validation
 
-Force PATCH SHALL accept supplied status only when it exactly matches `ForceStatus`. Invalid supplied status SHALL return HTTP 400 without changing any force field. Omitted status SHALL preserve the stored status. The public repository update boundary SHALL also reject invalid supplied status. Every transition between valid force statuses SHALL remain allowed.
+Force PATCH SHALL accept a supplied status only if it exactly matches `ForceStatus`; an invalid one SHALL return HTTP 400 with no field changed, at both the API and repository boundary. Omitted status SHALL keep the stored value. All transitions between valid statuses SHALL be allowed.
 
 #### Scenario: Invalid force status leaves a mixed update untouched
-- **GIVEN** an existing force
-- **WHEN** PATCH supplies a new name and an invalid, null, or non-string status
-- **THEN** the response is 400 with one short sentence-case error
-- **AND** every persisted field remains unchanged
+
+- **THEN** a PATCH with a new name plus an invalid, null, or non-string status returns 400 with one short sentence-case error and changes nothing
 
 #### Scenario: Valid and omitted status
-- **GIVEN** an existing force
-- **WHEN** PATCH supplies any exact `ForceStatus` value or omits status
-- **THEN** the status is accepted or preserved respectively
+
+- **THEN** an exact `ForceStatus` is accepted; omission preserves the status
 
 ### Requirement: Unknown Pilot Status Refuses Assignment
 
-Force assignment and validation SHALL consider unknown persisted pilot statuses unavailable. Existing Active/Injured availability and MIA/KIA/Retired refusal SHALL remain unchanged.
+Force assignment and validation SHALL treat unknown persisted pilot statuses as unavailable; Active/Injured remain available and MIA/KIA/Retired remain refused.
 
 #### Scenario: Invalid legacy status cannot enable assignment
-- **GIVEN** a persisted pilot whose status is unrecognized
-- **WHEN** the pilot is assigned alone or with a unit, or its force is validated
-- **THEN** availability is refused with a useful reason
-- **AND** assignment attempts leave the force unchanged
+
+- **THEN** assigning such a pilot (alone or with a unit), or validating its force, is refused with a useful reason and leaves the force unchanged
 
 ### Requirement: Force swap result feedback
 
@@ -447,136 +388,15 @@ The force detail page SHALL show swap feedback that reflects the force store's r
 
 ## Data Model Requirements
 
-### IForce
+Sources: `src/types/force/ForceInterfaces.ts`, `src/stores/useForceStore.types.ts`.
 
-**Source**: `src/types/force/ForceInterfaces.ts:IForce`
-
-```typescript
-interface IForce extends IEntity {
-  readonly name: string;
-  readonly forceType: ForceType;
-  readonly status: ForceStatus;
-  readonly affiliation?: string;
-  readonly parentId?: string;
-  readonly childIds: readonly string[];
-  readonly assignments: readonly IAssignment[];
-  readonly stats: IForceStats;
-  readonly description?: string;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
-```
-
-### IForceSummary
-
-**Source**: `src/types/force/ForceInterfaces.ts:IForceSummary`
-
-```typescript
-interface IForceSummary {
-  readonly id: string;
-  readonly name: string;
-  readonly forceType: ForceType;
-  readonly status: ForceStatus;
-  readonly affiliation?: string;
-  readonly stats: IForceStats;
-  readonly depth: number; // Hierarchy depth for indentation
-  readonly parentId?: string;
-}
-```
-
-### IForceValidation
-
-**Source**: `src/types/force/ForceInterfaces.ts:IForceValidation`
-
-```typescript
-interface IForceValidation {
-  readonly isValid: boolean;
-  readonly errors: readonly IForceValidationError[];
-  readonly warnings: readonly IForceValidationWarning[];
-}
-
-interface IForceValidationError {
-  readonly code: string;
-  readonly message: string;
-  readonly slot?: number;
-  readonly assignmentId?: string;
-}
-
-interface IForceValidationWarning {
-  readonly code: string;
-  readonly message: string;
-  readonly slot?: number;
-  readonly assignmentId?: string;
-}
-```
-
-### ICreateForceRequest
-
-**Source**: `src/types/force/ForceInterfaces.ts:ICreateForceRequest`
-
-```typescript
-interface ICreateForceRequest {
-  readonly name: string;
-  readonly forceType: ForceType;
-  readonly affiliation?: string;
-  readonly parentId?: string;
-  readonly description?: string;
-}
-```
-
-### IUpdateForceRequest
-
-**Source**: `src/types/force/ForceInterfaces.ts:IUpdateForceRequest`
-
-```typescript
-interface IUpdateForceRequest {
-  readonly name?: string;
-  readonly forceType?: ForceType;
-  readonly status?: ForceStatus;
-  readonly affiliation?: string;
-  readonly parentId?: string | null;
-  readonly description?: string;
-}
-```
-
-### ForcePosition
-
-**Source**: `src/types/force/ForceInterfaces.ts:ForcePosition`
-
-```typescript
-enum ForcePosition {
-  Commander = 'commander',
-  Executive = 'executive',
-  Lead = 'lead',
-  Member = 'member',
-  Scout = 'scout',
-  FireSupport = 'fire_support',
-}
-```
-
-### ListForcesResponse
-
-**Source**: `src/stores/useForceStore.types.ts:ListForcesResponse`
-
-```typescript
-interface ListForcesResponse {
-  forces: IForce[];
-  count: number;
-}
-```
-
-### CreateForceResponse
-
-**Source**: `src/stores/useForceStore.types.ts:CreateForceResponse`
-
-```typescript
-interface CreateForceResponse {
-  success: boolean;
-  id?: string;
-  force?: IForce;
-  error?: string;
-}
-```
+- `IForce` (extends `IEntity`): name, forceType, status, affiliation?, parentId?, childIds, assignments, stats, description?, createdAt, updatedAt.
+- `IForceSummary`: id, name, forceType, status, affiliation?, stats, depth (indentation), parentId?.
+- `IForceValidation`: isValid, errors, warnings; each error/warning has code, message, slot?, assignmentId?.
+- `ICreateForceRequest`: name, forceType, affiliation?, parentId?, description?.
+- `IUpdateForceRequest`: name?, forceType?, status?, affiliation?, parentId? (nullable), description?.
+- `ForcePosition`: commander, executive, lead, member, scout, fire_support.
+- `ListForcesResponse`: forces, count. `CreateForceResponse`: success, id?, force?, error?.
 
 ## API Route Patterns
 

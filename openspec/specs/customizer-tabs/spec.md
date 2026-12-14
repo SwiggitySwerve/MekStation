@@ -127,8 +127,8 @@ The Overview tab SHALL manage unit identity, basic configuration, tech progressi
 - **THEN** Identity and Component Technology stack in the left column and the Build Summary fills the right column
 - **AND** the Component Technology card stretches to the bottom of the column with its component rows evenly distributed at about a 44px pitch (never under 44px), so both columns end on the same line without an empty card body
 - **AND** Component Technology keeps two columns of rows from a 28rem card width, so it has one layout whether or not the status panel is open
-- **AND** Identity leads with Chassis, Model, Year and Tech Level in two rows of two, followed by Clan Name and MUL ID as a third row, at every width
-- **AND** the Identity header note names the tech base only (for example "Inner Sphere"), because the Tech Level field below shows the rules level, in the same 14px secondary meta style as the Build Summary's "100.0 / 100.0 t used"
+- **AND** Identity leads with Chassis, Model, Year and the rules level selector in two rows of two, followed by Clan Name and MUL ID as a third row, at every width
+- **AND** the Identity header note names the tech base only (for example "Inner Sphere"), because the selector beside Year shows the rules level, in the same 14px secondary meta style as the Build Summary's "100.0 / 100.0 t used"
 - **AND** the "(Optional)" tag after Clan Name and the "(Modular equipment pods)" hint after OmniMech share one muted 14px regular style, each one space after its label
 - **AND** on wide cards each Build Readiness "Go to <tab> ›" chevron ends on the card's 16px inner edge, in line with the header count above the rows
 
@@ -154,7 +154,7 @@ The Overview tab SHALL manage unit identity, basic configuration, tech progressi
 - **WHEN** the Overview tab renders on a narrow canvas
 - **THEN** the cards stack as Identity, Build Summary, then Component Technology, so the unit's identity is visible on first view
 - **AND** below 640px, when the unit has errors or warnings, a compact "Needs Attention" card above Identity shows a severity summary and, after a clear gap below that heading block, lists failing readiness rows with errors before warnings using the shared ordering owner; each row has a title, a reason that wraps in full at the card width (never cut before its fix) and a "Go to <tab> ›" action of at least 44px on its own line under the reason; the three-issue overweight case fits within about 380px at 390×844; with nothing to fix it is absent and Identity stays first, and from 640px it is hidden because the Build summary card lists the same rows
-- **AND** Identity is compact: Chassis and Model share a row, Year and Tech Level share a row, and Clan Name and MUL ID share the next row
+- **AND** Identity is compact: Chassis and Model share a row, Year and the rules level selector share a row, and Clan Name and MUL ID share the next row
 
 #### Scenario: Tonnage change from Overview
 

@@ -2,286 +2,208 @@
 
 ## Purpose
 
-Defines Mission Contracts requirements for Mission Entity, Contract Entity, Scenario Entity, and Payment Terms, preserving the source-of-truth scope introduced by archived change implement-comprehensive-campaign-system.
+Defines mission, contract and scenario rules: entities, payment terms, contract market generation, combat-team battle chances, offer viability, enemy morale checks, and the mission launch readiness and source-admission contracts.
+
 ## Requirements
 ### Requirement: Mission Entity
 
-The system SHALL represent missions with id, name, status, system location, and scenario references.
+The system SHALL represent missions with id, name, status (created PENDING), systemId, `scenarioIds` (initially empty), and type "mission".
 
 #### Scenario: Create mission with required fields
 
-- **GIVEN** a user provides id, name, and systemId
-- **WHEN** a mission is created
-- **THEN** the mission has id, name, status PENDING, systemId, empty scenarioIds array, and type "mission"
+- **THEN** a new mission has the fields above with status PENDING and no scenarios
 
 #### Scenario: Mission has status transitions
 
-- **GIVEN** a mission with status ACTIVE
-- **WHEN** the mission is completed successfully
-- **THEN** status changes to SUCCESS
+- **THEN** an ACTIVE mission completed successfully becomes SUCCESS
 
 #### Scenario: Mission contains scenarios
 
-- **GIVEN** a mission with scenarioIds ["scenario-1", "scenario-2"]
-- **WHEN** the mission is inspected
-- **THEN** the mission references 2 scenarios
+- **THEN** `scenarioIds` ["scenario-1", "scenario-2"] references 2 scenarios
 
 ### Requirement: Contract Entity
 
-The system SHALL extend IContract with AtB-specific fields including contract type, ops tempo, and parts availability modifier.
+The system SHALL extend `IContract` with AtB fields: `atbContractType` (one of 19 AtB types), ops tempo, and parts availability modifier. Contracts without `atbContractType` SHALL load with defaults.
 
 #### Scenario: Contract has AtB type
 
-- **GIVEN** a new AtB contract
-- **WHEN** the contract is created
-- **THEN** atbContractType field contains one of 19 AtB types
+- **THEN** a new AtB contract has one of the 19 types
 
 #### Scenario: Legacy contracts remain compatible
 
-- **GIVEN** an existing contract without atbContractType
-- **WHEN** the contract is loaded
-- **THEN** contract functions correctly with default values
+- **THEN** a contract without `atbContractType` works with defaults
 
 ### Requirement: Scenario Entity
 
-The system SHALL represent individual battle scenarios with deployed forces and objectives.
+The system SHALL represent battle scenarios with id, name, status (created PENDING), missionId, `deployedForceIds`, and `objectives`.
 
 #### Scenario: Create scenario with deployment
 
-- **GIVEN** a user provides id, name, and missionId
-- **WHEN** a scenario is created
-- **THEN** the scenario has id, name, status PENDING, missionId, empty deployedForceIds array, and empty objectives array
+- **THEN** a new scenario has empty `deployedForceIds` and `objectives`
 
 #### Scenario: Deploy forces to scenario
 
-- **GIVEN** a scenario with empty deployedForceIds
-- **WHEN** forces ["force-1", "force-2"] are deployed
-- **THEN** deployedForceIds contains ["force-1", "force-2"]
+- **THEN** deploying ["force-1", "force-2"] sets `deployedForceIds` to them
 
 #### Scenario: Scenario has objectives
 
-- **GIVEN** a scenario with objectives ["Destroy enemy lance", "Capture base"]
-- **WHEN** the scenario is inspected
-- **THEN** 2 objectives are present
+- **THEN** two objectives ("Destroy enemy lance", "Capture base") are both present
 
 ### Requirement: Payment Terms
 
-The system SHALL track contract payment terms including base payment, salvage rights, command rights, and transport compensation.
+The system SHALL track `basePayment` (Money), `salvagePercent`, `commandRights`, and transport compensation; the player receives `salvagePercent` of collected salvage.
 
 #### Scenario: Payment terms have base payment
 
-- **GIVEN** payment terms with basePayment 5000000 C-bills
-- **WHEN** the terms are inspected
-- **THEN** basePayment is a Money object with 5000000 C-bills
+- **THEN** `basePayment` 5000000 is a Money value
 
 #### Scenario: Payment terms have salvage percentage
 
-- **GIVEN** payment terms with salvagePercent 50
-- **WHEN** salvage is collected worth 100000 C-bills
-- **THEN** player receives 50000 C-bills
+- **THEN** 50% of 100000 salvage pays 50000
 
 #### Scenario: Payment terms have command rights
 
-- **GIVEN** payment terms with commandRights "Independent"
-- **WHEN** the terms are inspected
-- **THEN** commandRights indicates player has tactical independence
+- **THEN** `commandRights` "Independent" grants tactical independence
 
 ### Requirement: Contract Market Generation
 
-The system SHALL generate contracts using all 19 AtB types with type-specific properties.
+The system SHALL generate contracts from all 19 AtB types with type-specific properties, including type-specific length.
 
 #### Scenario: Market offers all 19 types
 
-- **GIVEN** contract market generation
-- **WHEN** contracts are generated
-- **THEN** all 19 AtB types are available in the pool
+- **THEN** all 19 types are in the generation pool
 
 #### Scenario: Contract has type-specific length
 
-- **GIVEN** a PLANETARY_ASSAULT contract
-- **WHEN** the contract is generated
-- **THEN** length is calculated using variable length formula
+- **THEN** PLANETARY_ASSAULT length uses the variable-length formula
 
 ### Requirement: Mission Store CRUD Operations
 
-The system SHALL provide CRUD operations for mission and contract management.
+The system SHALL provide `addMission`, `removeMission`, and `updateMission` (persisted).
 
 #### Scenario: Add mission to store
 
-- **GIVEN** a missions store exists
-- **WHEN** addMission is called with a mission object
-- **THEN** the mission is added and retrievable by ID
+- **THEN** an added mission is retrievable by id
 
 #### Scenario: Remove mission from store
 
-- **GIVEN** a missions store with mission ID "mission-001"
-- **WHEN** removeMission is called with "mission-001"
-- **THEN** the mission is removed and no longer retrievable
+- **THEN** a removed mission is no longer retrievable
 
 #### Scenario: Update mission in store
 
-- **GIVEN** a missions store with mission ID "mission-001"
-- **WHEN** updateMission is called with updated status
-- **THEN** the mission status is updated and persisted
+- **THEN** an updated status is stored and persisted
 
 ### Requirement: Mission Query Operations
 
-The system SHALL provide query operations to filter missions by status and type.
+The system SHALL provide `getActiveMissions` (ACTIVE), `getActiveContracts` (active with type "contract"), and `getCompletedMissions` (SUCCESS, FAILED, BREACH).
 
 #### Scenario: Get active missions
 
-- **GIVEN** a missions store with 3 ACTIVE and 2 SUCCESS missions
-- **WHEN** getActiveMissions is called
-- **THEN** 3 missions with ACTIVE status are returned
+- **THEN** 3 ACTIVE + 2 SUCCESS returns the 3 ACTIVE
 
 #### Scenario: Get active contracts
 
-- **GIVEN** a missions store with 2 active contracts and 1 active mission
-- **WHEN** getActiveContracts is called
-- **THEN** 2 contracts are returned (missions with type "contract")
+- **THEN** 2 active contracts + 1 active mission returns the 2 contracts
 
 #### Scenario: Get completed missions
 
-- **GIVEN** a missions store with missions in various statuses
-- **WHEN** getCompletedMissions is called
-- **THEN** only missions with SUCCESS, FAILED, or BREACH status are returned
+- **THEN** only SUCCESS, FAILED, or BREACH missions are returned
 
 ### Requirement: Scenario Management
 
-The system SHALL manage scenarios within missions including deployment and status updates.
+The system SHALL provide `addScenario` (appends to the mission's `scenarioIds`), `updateScenarioStatus`, and `deployForces`.
 
 #### Scenario: Add scenario to mission
 
-- **GIVEN** a mission with empty scenarioIds
-- **WHEN** addScenario is called with a scenario
-- **THEN** the scenario ID is added to mission's scenarioIds array
+- **THEN** the scenario id is appended to `scenarioIds`
 
 #### Scenario: Update scenario status
 
-- **GIVEN** a scenario with status PENDING
-- **WHEN** updateScenarioStatus is called with VICTORY
-- **THEN** scenario status changes to VICTORY
+- **THEN** PENDING can become VICTORY
 
 #### Scenario: Deploy forces to scenario
 
-- **GIVEN** a scenario with empty deployedForceIds
-- **WHEN** deployForces is called with ["force-1", "force-2"]
-- **THEN** deployedForceIds is updated to ["force-1", "force-2"]
+- **THEN** `deployForces(["force-1", "force-2"])` sets `deployedForceIds`
 
 ### Requirement: Mission Store Persistence
 
-The system SHALL persist mission data to IndexedDB with key "mekstation:campaign:{id}:missions".
+The system SHALL persist missions to IndexedDB under "mekstation:campaign:{id}:missions", restoring scenarios and Money-valued payment terms intact.
 
 #### Scenario: Missions persist to IndexedDB
 
-- **GIVEN** a missions store with 5 missions
-- **WHEN** the store is saved
-- **THEN** all missions are written to IndexedDB with the correct key
+- **THEN** saving writes all missions under that key
 
 #### Scenario: Missions restore from IndexedDB
 
-- **GIVEN** mission data exists in IndexedDB
-- **WHEN** the missions store is loaded
-- **THEN** all missions are restored with complete data including scenarios
+- **THEN** loading restores all missions with scenarios
 
 #### Scenario: Contract payment terms persist
 
-- **GIVEN** a contract with payment terms
-- **WHEN** the contract is saved and restored
-- **THEN** payment terms including Money objects are correctly serialized and deserialized
+- **THEN** payment terms round-trip, including Money values
 
 ### Requirement: Type Guards
 
-The system SHALL provide type guards to distinguish between missions and contracts.
+The system SHALL provide `isContract`, which narrows a mission/contract union to `IContract`.
 
 #### Scenario: Identify contract
 
-- **GIVEN** a contract object
-- **WHEN** isContract type guard is called
-- **THEN** true is returned
+- **THEN** true for a contract
 
 #### Scenario: Identify mission
 
-- **GIVEN** a mission object (not contract)
-- **WHEN** isContract type guard is called
-- **THEN** false is returned
+- **THEN** false for a plain mission
 
 #### Scenario: Type narrowing works
 
-- **GIVEN** a mission or contract union type
-- **WHEN** isContract is used in conditional
-- **THEN** TypeScript narrows type to IContract in true branch
+- **THEN** the true branch is typed `IContract`
 
 ### Requirement: Immutable Mission Fields
 
-The system SHALL use readonly fields on mission interfaces to prevent accidental mutations.
+The system SHALL make all `IMission` and `IContract` fields (including `paymentTerms`) readonly; updates create new objects.
 
 #### Scenario: Mission fields are readonly
 
-- **GIVEN** an IMission interface
-- **WHEN** the interface is inspected
-- **THEN** all fields (id, name, status, scenarioIds) are marked readonly
+- **THEN** id, name, status, `scenarioIds` are readonly
 
 #### Scenario: Contract fields are readonly
 
-- **GIVEN** an IContract interface
-- **WHEN** the interface is inspected
-- **THEN** all fields including paymentTerms are marked readonly
+- **THEN** all contract fields including `paymentTerms` are readonly
 
 #### Scenario: Updates require new objects
 
-- **GIVEN** a mission object
-- **WHEN** a field needs to be updated
-- **THEN** a new mission object must be created with the updated field
+- **THEN** an update produces a new mission object
 
 ### Requirement: Timestamp Tracking
 
-The system SHALL track creation and update timestamps for missions in ISO 8601 format.
+The system SHALL keep mission `createdAt` and `updatedAt` as ISO 8601 strings.
 
 #### Scenario: Mission has creation timestamp
 
-- **GIVEN** a mission is created
-- **WHEN** the mission is inspected
-- **THEN** createdAt field contains an ISO 8601 timestamp string
+- **THEN** `createdAt` is ISO 8601
 
 #### Scenario: Mission has update timestamp
 
-- **GIVEN** a mission is updated
-- **WHEN** the mission is inspected
-- **THEN** updatedAt field contains an ISO 8601 timestamp string
+- **THEN** `updatedAt` is ISO 8601 and reflects the update
 
 #### Scenario: Timestamps are ISO 8601 format
 
-- **GIVEN** a mission with timestamps
-- **WHEN** the timestamps are parsed
-- **THEN** they are valid ISO 8601 strings
+- **THEN** both parse as ISO 8601
 
 ### Requirement: Combat Team Assignment
 
-The system SHALL support assigning forces to combat roles for scenario generation.
+The system SHALL assign forces to combat teams (`forceId`, `role` from the 7 `CombatRole` values, `battleChance` = the role's base percentage). Each team on a contract SHALL check independently each week: a d100 roll ≤ `battleChance` generates a scenario.
 
 #### Scenario: Assign force to combat role
 
-- **GIVEN** a force in an active campaign
-- **WHEN** assigning the force to a combat team
-- **THEN** the combat team has: forceId, role, battleChance
-- **AND** role is one of the 7 CombatRole values
-- **AND** battleChance is the base percentage for that role
+- **THEN** the team has `forceId`, one of the 7 roles, and that role's base chance
 
 #### Scenario: Multiple combat teams per contract
 
-- **GIVEN** a contract with multiple assigned forces
-- **WHEN** viewing combat teams
-- **THEN** each force can have its own combat role
-- **AND** each team independently checks for battles weekly
+- **THEN** each force has its own role and checks for battle weekly on its own
 
 #### Scenario: Combat team battle chance
 
-- **GIVEN** a combat team with role Patrol (60% base chance)
-- **WHEN** checking for weekly battle
-- **THEN** roll d100 and compare to 60
-- **AND** roll ≤ 60 generates a scenario
-- **AND** roll > 60 skips scenario generation
+- **THEN** Patrol (60%) generates a scenario on d100 ≤ 60 and none on > 60
 
 ### Requirement: Mission readiness projection
 
@@ -317,25 +239,19 @@ The campaign missions page SHALL expose a launch action on every mission card wh
 
 ### Requirement: Contract Offer Economic Viability
 
-Generated contract market offers SHALL carry a positive base payment derived from contract type and duration, and the displayed salvage rights SHALL be self-consistent with the offer's salvage percentage.
+Generated offers SHALL have a positive `basePayment` derived from contract type and duration, and displayed salvage rights SHALL match `salvagePercent` ("None" only when 0).
 
 #### Scenario: Generated offers pay non-zero base pay
 
-- **GIVEN** a campaign with contract market offers generated
-- **WHEN** the offers are inspected
-- **THEN** every offer's basePayment SHALL be greater than 0 C-bills
+- **THEN** every offer's `basePayment` > 0
 
 #### Scenario: Salvage display matches salvage percentage
 
-- **GIVEN** a generated offer with salvagePercent 43
-- **WHEN** the offer's salvage rights are displayed
-- **THEN** the display SHALL reflect the 43 percent salvage share and SHALL NOT read "None"
+- **THEN** `salvagePercent` 43 displays a 43% share, not "None"
 
 #### Scenario: Salvage None means zero percent
 
-- **GIVEN** a generated offer displayed with salvage rights "None"
-- **WHEN** the offer's payment terms are inspected
-- **THEN** salvagePercent SHALL be 0
+- **THEN** an offer displayed as "None" has `salvagePercent` 0
 
 ### Requirement: Roster unit source parsing is fail-closed
 
@@ -423,98 +339,61 @@ The public materializer `catalog` parameter remains optional. Direct callers tha
 
 ### Requirement: Contract Enemy Morale Check Rules
 
-The system SHALL provide the contract (enemy) morale check as pure functions
-that port MekHQ `e7adc2c` `MHQMorale`: the level table, the reliability
-modifier, the recent-performance modifier and the modified-roll comparison.
-The level is the ENEMY's morale on the contract, so a higher level is a
-stronger enemy. The functions SHALL take the roll, the date, the scenarios,
-the reliability inputs and the campaign modifiers as arguments and SHALL NOT
-read a clock, a random source or any store.
+The system SHALL implement the contract (enemy) morale check as pure functions porting MekHQ `e7adc2c` `MHQMorale`: level table, reliability modifier, recent-performance modifier, and modified-roll comparison. The level is the ENEMY's morale (higher = stronger enemy). The functions SHALL take roll, date, scenarios, reliability inputs, and campaign modifiers as arguments and SHALL NOT read a clock, random source, or store.
 
 #### Scenario: A low roll rallies the enemy and a high roll wavers it
 
-- **GIVEN** a contract at any morale level
-- **WHEN** the modified roll is 6 or lower
-- **THEN** the level SHALL rise one step (Overwhelming stays Overwhelming)
-- **AND WHEN** the modified roll is 8 or higher the level SHALL fall one step (Routed stays Routed, and Critical falls to Routed)
-- **AND WHEN** the modified roll is 7 the level SHALL hold
+- **THEN** modified roll ≤ 6 raises one level (Overwhelming stays), 7 holds, ≥ 8 lowers one level (Routed stays; Critical falls to Routed)
 
 #### Scenario: The modified roll adds reliability and recent performance
 
-- **GIVEN** a 2d6 roll, a reliability modifier and a set of contract scenarios
-- **WHEN** the check is evaluated
-- **THEN** the modified roll SHALL be the roll plus the reliability modifier plus the performance modifier
-- **AND** the performance modifier SHALL count only scenarios dated on or after one calendar month before the check date, with the day clamped to the length of that month
-- **AND** a scenario with no date SHALL be ignored
+- **THEN** modified roll = 2d6 + reliability + performance
+- **AND** performance counts only scenarios dated on or after one calendar month before the check (day clamped to that month's length); undated scenarios are ignored
 
 #### Scenario: Victories are counted against defeats
 
-- **GIVEN** the scenarios in the window
-- **WHEN** the performance modifier is computed
-- **THEN** a decisive victory SHALL count as two victories, a decisive defeat or a refused engagement as two defeats, a Pyrrhic victory as one of each, and fleet-in-being as one defeat
-- **AND** the larger side SHALL give its decisive modifier when it has at least twice the other side and its plain modifier otherwise
-- **AND** a tie SHALL give zero
-- **AND** the default modifiers SHALL be decisive victory +2, victory +1, defeat -2, decisive defeat -3
+- **THEN** decisive victory = 2 victories; decisive defeat or refused engagement = 2 defeats; Pyrrhic victory = one of each; fleet-in-being = 1 defeat
+- **AND** the larger side gives its decisive modifier if at least twice the other, otherwise its plain modifier; a tie gives 0
+- **AND** defaults are decisive victory +2, victory +1, defeat −2, decisive defeat −3
 
 #### Scenario: Reliability follows the enemy's skill and faction
 
-- **GIVEN** an enemy skill level and faction traits
-- **WHEN** reliability is computed
-- **THEN** a Green or worse enemy SHALL give +1 and an Elite or better enemy -1
-- **AND** a Clan enemy SHALL count one skill level higher (capped at Legendary) and then take a further -1
-- **AND** a rebel, minor-power, mercenary or pirate enemy SHALL take +1 instead of the Clan penalty
+- **THEN** Green or worse +1, Elite or better −1
+- **AND** a Clan enemy counts one skill level higher (capped at Legendary) then takes a further −1
+- **AND** rebel, minor-power, mercenary, or pirate enemies take +1 instead of the Clan penalty
 
 #### Scenario: The rules do not start a morale check
 
-- **GIVEN** this requirement alone
-- **WHEN** the day pipeline runs
-- **THEN** no contract's morale level SHALL change, because scheduling the monthly check is not part of this requirement
+- **THEN** these functions alone change no contract during the day pipeline; scheduling is a separate requirement
 
 ### Requirement: Monthly Contract Enemy Morale Check
 
-The system SHALL, on the 1st of each month, run the enemy-morale check for every ACTIVE contract when the AtB scenarios option is on, and SHALL write the resulting level to the contract's `moraleLevel` only when it changed. This ports MekHQ e7adc2c: the check runs on the 1st for every active contract (CampaignNewDayManager.java:1264-1271), inside the AtB new-day processing that runs only when StratCon is enabled (CampaignNewDayManager.java:475-477); MekStation's analogue of that gate is the AtB scenarios option. The roll SHALL be 2d6 drawn from the campaign's seeded random stream, with a separate stream per contract, and SHALL NOT use an unseeded random source. The check SHALL run after the day's battle outcomes are applied and the contract expiry pass, and before scenario generation. Contracts without an AtB contract type SHALL be checked. Reaching ROUTED SHALL set only the level.
+On the 1st of each month, when the AtB scenarios option is on, the system SHALL run the enemy-morale check for every ACTIVE contract (including those without an AtB type) and SHALL write `moraleLevel` only when it changes. This ports MekHQ e7adc2c (CampaignNewDayManager.java:1264-1271, gated by StratCon at :475-477; the AtB scenarios option is MekStation's analogue). The roll SHALL be 2d6 from the campaign's seeded stream, one stream per contract, never unseeded. The check SHALL run after the day's battle outcomes and the expiry pass and before scenario generation. Reaching ROUTED SHALL set only the level.
 
 #### Scenario: The check runs only on the 1st
 
-- **GIVEN** an ACTIVE contract and the AtB scenarios option on
-- **WHEN** the day pipeline processes any day that is not the 1st
-- **THEN** the contract SHALL be unchanged
-- **AND WHEN** it processes the 1st the level SHALL change exactly as the pinned rules give for that day's roll
+- **THEN** other days leave the contract unchanged; on the 1st the level changes exactly as the pinned rules give
 
 #### Scenario: The level changes by the pinned table
 
-- **GIVEN** a roll of 6 or less, 7, or 8 or more after modifiers
-- **WHEN** the check is evaluated
-- **THEN** the level SHALL rise one step, hold, or fall one step, with no field written when it holds
+- **THEN** ≤ 6 rises, 7 holds (no write), ≥ 8 falls
 
 #### Scenario: This contract's battles in the previous month move the roll
 
-- **GIVEN** battles applied to the contract in the previous calendar month
-- **WHEN** the check is evaluated
-- **THEN** a victory SHALL push the roll toward the enemy wavering and a defeat toward rallying, a draw SHALL not move it, and another contract's battle SHALL not count
-- **AND** a battle applied before the window SHALL not count, and one applied on the day of the check SHALL count
+- **THEN** a victory pushes toward wavering, a defeat toward rallying, a draw not at all; other contracts' battles and battles before the window do not count; a battle on the check day counts
 
 #### Scenario: Only eligible contracts are checked
 
-- **GIVEN** a campaign with the AtB scenarios option off, or a contract that is PENDING, settled or past its end date
-- **WHEN** the 1st is processed
-- **THEN** no level SHALL change
+- **THEN** with the option off, or for PENDING, settled, or past-end contracts, no level changes
 
 #### Scenario: Each contract has its own stream and a replay repeats
 
-- **GIVEN** two ACTIVE contracts and a saved state
-- **WHEN** the same day is processed twice from that state
-- **THEN** each contract SHALL get the same roll both times, independent of the other contract and of contract order
+- **THEN** replaying a day from the same state gives each contract the same roll, independent of other contracts and their order
 
 #### Scenario: ROUTED sets only the level
 
-- **GIVEN** a contract that wavers to ROUTED
-- **WHEN** the check completes
-- **THEN** its status, end date, payment terms and the campaign's transactions SHALL be unchanged
+- **THEN** status, end date, payment terms, and campaign transactions are unchanged
 
 #### Scenario: The new level is the one scenario generation sees that day
 
-- **GIVEN** a contract that becomes ROUTED on the 1st
-- **WHEN** scenario generation runs the same day
-- **THEN** it SHALL generate no scenario for that contract
-- **AND** a contract that becomes OVERWHELMING SHALL generate the same scenario as one at STALEMATE would for the same rolls
+- **THEN** a contract that becomes ROUTED on the 1st generates no scenario that day; one that becomes OVERWHELMING generates what STALEMATE would for the same rolls

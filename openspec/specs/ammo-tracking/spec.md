@@ -2,195 +2,162 @@
 
 ## Purpose
 
-Defines Ammo Tracking requirements for Per-Bin Ammo State, Ammo Consumption Per Firing, Prevent Firing Without Ammo, and Ammo Bin Destruction Tracking, preserving the source-of-truth scope introduced by archived change full-combat-parity.
+Defines per-bin ammunition state: initialization from construction data, consumption per firing, out-of-ammo prevention, bin destruction, `AmmoConsumed` events, immutable updates, energy-weapon bypass, cluster salvo consumption and the `AttackResolved` bin reference.
 
 ## Requirements
+
 ### Requirement: Per-Bin Ammo State
 
-The system SHALL track ammunition on a per-bin basis, where each ton of ammo constitutes a separate bin with its own state.
+Ammo SHALL be tracked per bin, one bin per ton, each with binId, weaponType, location, remainingRounds, maxRounds and isExplosive. Bins SHALL initialize from construction data with `remainingRounds = maxRounds` and location matching the critical slot.
 
 #### Scenario: Ammo bin state structure
 
-- **WHEN** initializing ammo state for a unit
-- **THEN** each ammo bin SHALL have: binId, weaponType, location, remainingRounds, maxRounds, and isExplosive flag
-- **AND** each ton of the same ammo type SHALL be tracked as a separate bin
+- **WHEN** a unit's ammo state initializes
+- **THEN** each bin SHALL have binId, weaponType, location, remainingRounds, maxRounds, isExplosive, and each ton of a type SHALL be a separate bin
 
 #### Scenario: Initialize ammo from construction data
 
-- **WHEN** a game starts and units are loaded
-- **THEN** ammo bins SHALL be initialized from the unit's construction data
-- **AND** remainingRounds SHALL equal maxRounds for each bin
-- **AND** the location of each bin SHALL match its critical slot assignment
+- **WHEN** a game starts
+- **THEN** bins SHALL come from construction data, full, at their critical slot locations
 
 ### Requirement: Ammo Consumption Per Firing
 
-The system SHALL consume 1 round per weapon firing from an appropriate ammo bin, or the volley size for cluster weapons.
+Each standard firing SHALL consume one round (one salvo for a cluster weapon), drawing from the first non-empty matching bin and moving to the next when it empties.
 
 #### Scenario: Single-shot weapon firing
 
-- **WHEN** a single-shot weapon (e.g., AC/10) fires
-- **THEN** 1 round SHALL be consumed from an ammo bin matching the weapon type
-- **AND** the bin's remainingRounds SHALL decrease by 1
+- **WHEN** an AC/10 fires
+- **THEN** a matching bin's remainingRounds SHALL drop by 1
 
 #### Scenario: Cluster weapon firing
 
-- **WHEN** a cluster weapon (e.g., LRM-20) fires
-- **THEN** 1 round (salvo) SHALL be consumed from a matching ammo bin
-- **AND** the bin's remainingRounds SHALL decrease by 1
+- **WHEN** an LRM-20 fires
+- **THEN** 1 round (salvo) SHALL be consumed from a matching bin
 
 #### Scenario: Multiple bins of same type
 
-- **WHEN** a weapon fires and multiple bins of matching ammo exist
-- **THEN** ammo SHALL be consumed from the first non-empty matching bin
-- **AND** if the first bin is depleted, the next bin SHALL be used
+- **WHEN** several matching bins exist
+- **THEN** the first non-empty bin SHALL be used, then the next once it is depleted
 
 ### Requirement: Prevent Firing Without Ammo
 
-The system SHALL prevent weapons from firing when no ammo is available.
+A weapon whose matching bins are all at 0 SHALL NOT fire and SHALL be excluded from weapon selection. Energy weapons (laser, PPC, flamer) SHALL need no ammo check.
 
 #### Scenario: Weapon cannot fire with 0 ammo
 
-- **WHEN** all ammo bins for a weapon type have remainingRounds = 0
-- **THEN** the weapon SHALL NOT be permitted to fire
-- **AND** the weapon SHALL be excluded from available weapon selections
+- **WHEN** all bins for a weapon type have 0 rounds
+- **THEN** the weapon SHALL NOT fire and SHALL be excluded from selection
 
 #### Scenario: Energy weapons unaffected by ammo
 
-- **WHEN** an energy weapon (laser, PPC, flamer) is selected to fire
-- **THEN** no ammo check SHALL be required
-- **AND** the weapon SHALL always be permitted to fire (ammo-independent)
+- **WHEN** an energy weapon is selected
+- **THEN** no ammo check SHALL apply and it SHALL always be permitted
 
 ### Requirement: Ammo Bin Destruction Tracking
 
-When an ammo bin is destroyed (critical hit or explosion), the system SHALL mark it as destroyed and zero its remaining rounds.
+A bin destroyed by critical hit or explosion SHALL be marked destroyed with remainingRounds 0 and excluded from consumption; a crit SHALL trigger an explosion via ammo-explosion-system.
 
 #### Scenario: Ammo bin destroyed by critical hit
 
-- **WHEN** an ammo bin receives a critical hit
-- **THEN** the bin's remainingRounds SHALL be set to 0
-- **AND** the bin SHALL be marked as destroyed
-- **AND** an ammo explosion SHALL be triggered (handled by ammo-explosion-system)
+- **WHEN** a bin is crit
+- **THEN** remainingRounds SHALL be 0, it SHALL be destroyed, and an explosion SHALL trigger (ammo-explosion-system)
 
 #### Scenario: Destroyed bin excluded from consumption
 
-- **WHEN** an ammo bin is destroyed
-- **THEN** the bin SHALL NOT be available for ammo consumption
-- **AND** weapons SHALL draw from remaining functional bins of the same type
+- **WHEN** a bin is destroyed
+- **THEN** it SHALL NOT be consumed and weapons SHALL draw from remaining functional bins
 
 ### Requirement: Ammo Event Tracking
 
-The system SHALL emit AmmoConsumed events when ammunition is used.
+Ammo use SHALL emit `AmmoConsumed` with binId, weaponId, roundsConsumed and remainingRounds.
 
 #### Scenario: AmmoConsumed event emitted
 
-- **WHEN** a weapon fires and consumes ammo
-- **THEN** an AmmoConsumed event SHALL be emitted
-- **AND** the event SHALL include binId, weaponId, roundsConsumed, and remainingRounds
+- **WHEN** a weapon consumes ammo
+- **THEN** `AmmoConsumed` SHALL include binId, weaponId, roundsConsumed, remainingRounds
 
 ### Requirement: Ammo State Immutability
 
-Ammo state changes SHALL follow the event-sourced immutable pattern.
+Ammo state SHALL change only through the event-sourced reducer, producing new records without mutating the old.
 
 #### Scenario: Ammo state updated via events
 
 - **WHEN** ammo is consumed
-- **THEN** a new ammo state record SHALL be produced
-- **AND** the original ammo state SHALL NOT be mutated
-- **AND** the reducer SHALL apply the AmmoConsumed event to produce the new state
+- **THEN** the reducer SHALL apply `AmmoConsumed` to produce a new state and the original SHALL NOT be mutated
 
 ### Requirement: Ammo Bins Initialized From Construction Data
 
-At session start, the system SHALL create one `IAmmoBin` per ton of ammo present in each unit's construction data. Each bin SHALL start with `remainingRounds = maxRounds` for its weapon type.
+At session start the system SHALL create one `IAmmoBin` per ammo ton, each with `remainingRounds = maxRounds` for its weapon type.
 
 #### Scenario: Two tons of AC/10 ammo produces two bins
 
-- **GIVEN** a mech with 2 tons of AC/10 ammo in its construction
-- **WHEN** the game session is created
-- **THEN** the unit's `ammoBins` SHALL contain exactly two `IAmmoBin` entries
-- **AND** each bin SHALL have `weaponType = 'AC10'`, `remainingRounds = 10`, `maxRounds = 10`
+- **WHEN** a session is created for a mech with 2 tons of AC/10 ammo
+- **THEN** `ammoBins` SHALL hold exactly two bins with `weaponType = 'AC10'`, `remainingRounds = 10`, `maxRounds = 10`
 
 #### Scenario: Explosive flag propagates from construction
 
-- **GIVEN** a mech with an AC/20 ammo ton
-- **WHEN** the game session is created
-- **THEN** the corresponding bin SHALL have `isExplosive = true`
+- **WHEN** a session is created for a mech with an AC/20 ammo ton
+- **THEN** that bin SHALL have `isExplosive = true`
 
 ### Requirement: Ammo Consumption Wired Into Firing
 
-Every firing of an ammo-consuming weapon SHALL decrement a matching bin and emit an `AmmoConsumed` event. Firing with no matching non-empty bin SHALL invalidate the attack without resolving damage or heat.
+Every ammo-consuming firing SHALL decrement a matching bin and emit `AmmoConsumed`. With no matching non-empty bin the attack SHALL be invalid, resolving no damage or heat.
 
 #### Scenario: Firing consumes 1 round from matching bin
 
-- **GIVEN** a unit with an AC/10 bin containing 10 rounds
-- **WHEN** the AC/10 fires
-- **THEN** the bin's `remainingRounds` SHALL decrement to 9
-- **AND** an `AmmoConsumed` event SHALL be emitted with `binId`, `weaponId`, and `remainingRounds = 9`
+- **WHEN** an AC/10 fires from a 10-round bin
+- **THEN** the bin SHALL drop to 9 and `AmmoConsumed` SHALL carry `binId`, `weaponId`, `remainingRounds = 9`
 
 #### Scenario: Firing with empty bin is invalid
 
-- **GIVEN** a unit whose AC/10 bins all have `remainingRounds = 0`
-- **WHEN** the AC/10 attempts to fire
-- **THEN** an `AttackInvalid` event SHALL be emitted with `reason: 'OutOfAmmo'`
-- **AND** no damage SHALL be resolved
-- **AND** no heat SHALL be charged for this weapon
-- **AND** no `AmmoConsumed` event SHALL be emitted
-- **AND** no `AttackResolved` event SHALL be emitted
+- **WHEN** an AC/10 fires with all bins at 0
+- **THEN** `AttackInvalid { reason: 'OutOfAmmo' }` SHALL emit
+- **AND** no damage, no heat for this weapon, no `AmmoConsumed` and no `AttackResolved` SHALL result
 
 #### Scenario: Multi-bin selection consumes first non-empty
 
-- **GIVEN** a unit with two AC/10 bins, the first empty and the second full
-- **WHEN** the AC/10 fires
-- **THEN** consumption SHALL draw from the second bin
-- **AND** the second bin's `remainingRounds` SHALL decrement
+- **WHEN** an AC/10 fires with the first bin empty and the second full
+- **THEN** the second bin SHALL decrement
 
 #### Scenario: Bin selection is deterministic
 
-- **GIVEN** a unit with three AC/10 bins and a seeded random source
-- **WHEN** the AC/10 fires twice, then a third time after replaying from an event log
-- **THEN** the same bins SHALL be consumed in the same order on replay as on first run
+- **GIVEN** three AC/10 bins and a seeded random source
+- **WHEN** the AC/10 fires twice, then a third time after replay from the event log
+- **THEN** replay SHALL consume the same bins in the same order
 
 ### Requirement: Energy Weapons Bypass Ammo
 
-Energy weapons (lasers, PPCs, flamers) SHALL NOT consume ammo, SHALL NOT touch any bin, and SHALL NOT emit `AmmoConsumed` events.
+Energy weapons (lasers, PPCs, flamers) SHALL NOT consume ammo, touch any bin or emit `AmmoConsumed`.
 
 #### Scenario: Medium Laser fires without touching bins
 
-- **GIVEN** a unit firing a Medium Laser
-- **WHEN** the weapon fires
-- **THEN** no `IAmmoBin.remainingRounds` SHALL change
-- **AND** no `AmmoConsumed` event SHALL be emitted
+- **WHEN** a Medium Laser fires
+- **THEN** no `remainingRounds` SHALL change and no `AmmoConsumed` SHALL emit
 
 #### Scenario: Mixed-load unit fires mixed weapons
 
-- **GIVEN** a unit firing 1 PPC (energy) and 1 AC/10 (ammo-consuming) in the same turn
-- **WHEN** both weapons fire
-- **THEN** exactly one `AmmoConsumed` event SHALL be emitted (from the AC/10)
-- **AND** the PPC firing SHALL produce no bin-state change
+- **WHEN** a PPC and an AC/10 fire in the same turn
+- **THEN** exactly one `AmmoConsumed` (AC/10) SHALL emit and the PPC SHALL change no bin
 
 ### Requirement: Cluster Weapons Consume One Salvo Per Firing
 
-Cluster weapons (LRMs, SRMs, MRMs, streaks) SHALL decrement their bin by exactly 1 salvo per firing, regardless of how many missiles the cluster roll produces.
+Cluster weapons (LRMs, SRMs, MRMs, streaks) SHALL decrement their bin by exactly 1 salvo per firing regardless of missiles produced.
 
 #### Scenario: LRM-20 decrements by 1 per firing
 
-- **GIVEN** an LRM-20 with a full bin (6 salvos per ton)
-- **WHEN** the LRM-20 fires
-- **THEN** the bin's `remainingRounds` SHALL decrement by 1 (to 5)
-- **AND** NOT by 20 (the missile count)
+- **WHEN** an LRM-20 fires from a full bin (6 salvos)
+- **THEN** the bin SHALL drop by 1 to 5, not by 20
 
 ### Requirement: Attack Resolved Payload Carries Bin Reference
 
-The `AttackResolved` event payload SHALL include `ammoBinId: string | null` — null for energy weapons, set to the consumed bin's id for ammo-consuming weapons.
+`AttackResolved` SHALL include `ammoBinId: string | null`: null for energy weapons, otherwise the consumed bin's id.
 
 #### Scenario: Energy weapon payload has null ammoBinId
 
-- **GIVEN** a PPC fires and hits
-- **WHEN** the `AttackResolved` event is emitted
+- **WHEN** a PPC hit emits `AttackResolved`
 - **THEN** `payload.ammoBinId` SHALL be `null`
 
 #### Scenario: AC/10 payload has the consumed bin id
 
-- **GIVEN** an AC/10 fires and hits, drawing from bin `bin-abc123`
-- **WHEN** the `AttackResolved` event is emitted
-- **THEN** `payload.ammoBinId` SHALL equal `'bin-abc123'`
-
+- **WHEN** an AC/10 hit drawing from `bin-abc123` emits `AttackResolved`
+- **THEN** `payload.ammoBinId` SHALL be `'bin-abc123'`

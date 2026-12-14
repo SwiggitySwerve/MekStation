@@ -3,7 +3,9 @@
 ## Purpose
 
 Defines how Battle Value (BV) is calculated for BattleMech units following BV2 rules from the TechManual.
+
 ## Requirements
+
 ### Requirement: Defensive Battle Value
 
 The system SHALL calculate defensive BV from armor, structure, gyro, and defensive speed factor.
@@ -60,17 +62,18 @@ The system SHALL calculate defensive BV from armor, structure, gyro, and defensi
 
 - **WHEN** calculating explosive equipment penalties
 - **THEN** CASE II SHALL eliminate all penalties in the protected location
-- **AND** standard CASE SHALL protect side torsos (if engine has <3 side torso critical slots)
-- **AND** standard CASE SHALL protect arms (non-quad; otherwise check transfer torso)
-- **AND** standard CASE SHALL NOT protect CT, HD, or Legs — only CASE II does
-- **AND** Clan mechs SHALL have implicit CASE in all non-head locations (LT, RT, LA, RA, CT, LL, RL)
-- **BUT** Clan implicit CASE follows standard CASE rules — it does NOT protect CT, HD, or Legs
+- **AND** standard CASE SHALL remove the side torso penalty only with fewer than three engine slots per side
+- **AND** a non-Quad arm SHALL avoid the penalty if it has CASE or its transfer location avoids the penalty
+- **AND** standard CASE SHALL NOT remove the penalty in the center torso, head or legs
+- **AND** use [automatic Clan CASE](../ammo-explosion-system/spec.md#requirement-clan-omnimech-default-case) when determining protection. The same BV tests apply regardless of how CASE was installed.
+
+MegaMek `48fcb2f64`, `MekBVCalculator.java:514–525`.
 
 #### Scenario: Defensive speed factor calculation
 
 - **WHEN** calculating defensive speed factor
-- **THEN** maximum TMM SHALL be determined from run MP, jump MP, and UMU MP
-- **AND** defensive factor SHALL equal 1 + (maxTMM / 10.0)
+- **THEN** compare the [movement modifiers](../to-hit-resolution/spec.md#requirement-target-movement-modifier-tmm) for running, jumping and underwater movement (UMU) separately. Only positive jump MP gets the jump bonus
+- **AND** use the greatest modifier. For a BattleMech add 2 for stealth or null signature and 2 for a chameleon shield. Void signature raises a result below 3 to 3, or exactly 3 to 4. The defensive factor SHALL be `1 + adjustedTMM / 10` (MegaMek 48fcb2f64, BVCalculator.java:651–687 and MekBVCalculator.java:273–295)
 - **AND** TMM 0 SHALL give factor 1.0
 - **AND** TMM 2 SHALL give factor 1.2
 - **AND** TMM 4 SHALL give factor 1.4
@@ -83,104 +86,79 @@ The system SHALL calculate offensive BV using incremental weapon heat tracking.
 
 - **WHEN** calculating offensive BV
 - **THEN** front/rear weapon switching SHALL be determined first
-- **AND** weapons SHALL be sorted by BV in descending order
-- **AND** running heat (2) SHALL be added to initial heat pool
-- **AND** each weapon SHALL be added incrementally with cumulative heat tracking
-- **AND** weapons exceeding dissipation threshold SHALL receive 50% BV penalty
+- **AND** weapons SHALL be added in heat-tracking order (below)
 - **AND** ammo BV SHALL be added to weapon BV
 - **AND** tonnage weight bonus SHALL be added
 - **AND** offensive speed factor SHALL be applied to total
 
-#### Scenario: Running heat contribution
-
-- **WHEN** calculating heat pool for offensive BV
-- **THEN** running heat of 2 SHALL be added before weapon heat
-- **AND** this represents the heat cost of running movement
-
-#### Scenario: Weapon heat penalty application
-
-- **WHEN** adding a weapon to offensive BV
-- **AND** cumulative heat (running + weapons so far) exceeds dissipation
-- **THEN** the weapon BV SHALL be multiplied by 0.5
-- **AND** subsequent weapons also exceeding dissipation SHALL receive 50% penalty
-
 #### Scenario: Weight bonus
 
 - **WHEN** calculating offensive BV
-- **THEN** mech tonnage SHALL be added as weight bonus
-- **AND** a 75-ton mech SHALL add 75 to offensive BV
+- **THEN** mech tonnage SHALL be added as weight bonus (75 t adds 75)
 
 #### Scenario: Front/rear weapon switching
 
 - **WHEN** calculating offensive BV
-- **THEN** front weapon BV SHALL be calculated first
-- **AND** rear weapon BV SHALL be calculated second
-- **AND** if front BV < rear BV, weapons SHALL be switched
-- **AND** after switching, lower BV weapons SHALL receive 0.5× multiplier
-- **AND** this ensures higher BV weapons are always counted at full value
+- **THEN** front and rear weapon BV SHALL be totalled
+- **AND** if front BV < rear BV, the arcs SHALL be switched
+- **AND** the lower-BV arc SHALL count at 0.5×, so the higher-BV arc always counts at full value
+
+#### Scenario: Mixed and aliased weapon mounts
+
+- **WHEN** a BattleMech has Inner Sphere and Clan versions of the same weapon in one location
+- **THEN** a rear or turret marker SHALL apply to the resolved mount of the indicated tech base, regardless of list order
+- **AND** the front and rear comparison SHALL exclude turret mounts
+- **AND** a native name and its saved catalog alias, including `ISImprovedNarc` and `inarc`, SHALL retain the same facing and Battle Value through an unchanged save
+- **AND** the calculation SHALL use each placed variant's slot count and technology even when the equipment list gives both variants the same display name
+- **AND** a shared prototype such as `CLRocketLauncher15Prototype` SHALL retain its marker on a mixed design even though its native name begins with `CL`
+
+MegaMek `48fcb2f64`, `MtfFile.java:1014–1021,1052,1132–1134,1210–1212`, `ISImprovedNarc.java:56–70`, `PrototypeRL10.java:55–56,65,73`, `PrototypeRL15.java:55–57,66,74`, `MekBVCalculator.java:385–398` and `BVCalculator.java:690–699`.
+
+#### Scenario: Mixed-tech slots on an unchanged save
+
+- **WHEN** the editor saves and reopens a mixed design with `SRT 6` beside `CLSRT6` in one location
+- **THEN** the two-slot Inner Sphere mount and the one-slot Clan mount SHALL keep their locations, individual values and facing
+- **AND** a save without a rear flag SHALL recover that flag only from the mount's own matching assigned cells
+- **AND** the editor SHALL preserve a distinct Clan variant using a recognized, unambiguous name when writing a shared display name would change its identity
+
+MegaMek `48fcb2f64`, `ISSRT6.java:55–67`, `CLSRT6.java:62–74`, `ISLRT15.java:56–70` and `CLLRT15.java:55–68`. The [mount rules](../../../src/utils/construction/battleValueWeapons.RULES.md#marked-weapon-identity) describe how the editor handles older saves with defaulted facing fields.
 
 #### Scenario: Heat tracking algorithm
 
 - **WHEN** calculating offensive BV with heat tracking
-- **THEN** weapons SHALL be sorted by BV descending (heatless weapons first)
-- **AND** running heat of 2 SHALL be added to heat pool initially
-- **AND** for each weapon in sorted order:
-  - weapon heat SHALL be added to cumulative heat
-  - if cumulative heat > heat dissipation capacity, weapon BV SHALL be multiplied by 0.5
-  - weapon BV (modified or not) SHALL be added to offensive total
-- **AND** this process continues for all weapons
+- **THEN** put heatless weapons first, then decreasing BV with lower heat first on ties. Keep input order on exact ties.
+- **AND** a BattleMech starts with `6 + heat capacity − movement heat`. Use the hotter of running (normally 2) and jumping. Standard LAMs add 3 and use `round(AirMek flank MP / 3)` for movement heat. For SCM, replace the running cost with zero when the jump branch does not apply.
+- **AND** add `ceil(sink count × coolant pods / 5)` and 4 for a working emergency coolant system. Deduct 10 for each installed system among stealth, null signature and void signature, 6 for a chameleon shield and 5 per fusion or fission engine hit.
+- **AND** weapons SHALL count at full BV through the one reaching or exceeding this allowance. Later weapons count at half BV. A nonpositive allowance halves all weapons. With allowance 9 and ordered heat 6, 4, 2, only the third is halved.
+
+MegaMek 48fcb2f64, MekBVCalculator.java:313–381, HeatTrackingBVCalculator.java:111–141 and BVCalculator.java:889–895.
 
 #### Scenario: Offensive speed factor calculation
 
 - **WHEN** calculating offensive speed factor
-- **THEN** movement points SHALL be determined from run MP or jump MP
+- **THEN** BattleMech movement points SHALL equal `run MP + round(max(jump MP, UMU MP) / 2)`. For a standard LAM use AirMek flank MP in place of the maximum. Round halves up (MegaMek 48fcb2f64, MekBVCalculator.java:571–579 and BVCalculator.java:1128–1137, citing TechManual p. 316)
 - **AND** speed factor SHALL equal round(pow(1 + ((mp - 5) / 10.0), 1.2) × 100.0) / 100.0
 - **AND** 5 MP SHALL give factor 1.0
 - **AND** 6 MP SHALL give factor 1.12
-- **AND** 10 MP SHALL give factor 1.61
+- **AND** 10 MP SHALL give factor 1.63
 
 ### Requirement: Speed Factor
 
-Movement capability SHALL modify defensive and offensive BV using separate TMM-based speed factors.
+Defensive BV SHALL use the target movement modifier (TMM). Offensive BV SHALL use the [movement point formula](#scenario-offensive-speed-factor-calculation).
 
 #### Scenario: Speed factor from TMM
 
 - **WHEN** calculating speed factor for BV2
-- **THEN** TMM SHALL be calculated from the higher of run MP or jump MP
-- **AND** speed factor SHALL be looked up from TMM-based table
-- **AND** TMM 0 gives factor 1.0
-- **AND** TMM 2 (Run 6 MP) gives factor 1.2
-- **AND** factor increases by 0.1 per TMM level
-
-#### Scenario: Defensive speed factor
-
-- **WHEN** calculating defensive speed factor
-- **THEN** TMM SHALL be calculated from run MP and jump MP
-- **AND** speed factor SHALL be looked up from TMM-based table
-- **AND** TMM 2 SHALL give defensive factor 1.2
-
-#### Scenario: Offensive speed factor
-
-- **WHEN** calculating offensive speed factor
-- **THEN** a modified speed factor SHALL be used
-- **AND** TMM 2 SHALL give offensive factor 1.12
-- **AND** offensive factor SHALL be slightly lower than defensive factor
+- **THEN** an ordinary BattleMech with run 6, no jump and no UMU SHALL have defensive factor 1.2 (TMM 2) and offensive factor 1.12 (6 MP)
 
 #### Scenario: TMM calculation from movement
 
-- **WHEN** calculating Target Movement Modifier
-- **THEN** effective MP SHALL be the higher of run MP or jump MP
-- **AND** 0-2 MP SHALL give TMM 0
-- **AND** 3-4 MP SHALL give TMM 1
-- **AND** 5-6 MP SHALL give TMM 2
-- **AND** 7-9 MP SHALL give TMM 3
-- **AND** 10-17 MP SHALL give TMM 4
-- **AND** 18-24 MP SHALL give TMM 5
-- **AND** 25+ MP SHALL give TMM 6
+- **WHEN** that BattleMech has run 6 and jump 5
+- **THEN** jump TMM 3 SHALL beat run TMM 2 even though jump MP is lower. Offensive MP SHALL be 9.
 
 ### Requirement: Pilot Skill Adjustment
 
-The system SHALL adjust final BV based on pilot gunnery and piloting skills using a 9×9 multiplier matrix.
+The system SHALL adjust final BV based on pilot gunnery and piloting skills using the 9×9 matrix (MegaMek 48fcb2f64, BVCalculator.java:1286–1295).
 
 #### Scenario: Pilot skill multiplier matrix
 
@@ -237,7 +215,6 @@ The system SHALL apply a 0.9× offensive BV modifier for industrial mechs withou
 - **WHEN** calculating offensive BV
 - **AND** unit has an industrial cockpit type
 - **THEN** offensive BV SHALL be multiplied by 0.9
-- **AND** this reflects the reduced fire control capability of industrial designs
 
 ### Requirement: Registry Initialization Check
 

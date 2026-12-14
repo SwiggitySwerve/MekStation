@@ -2,169 +2,116 @@
 
 ## Purpose
 
-Defines Markets System requirements for Unit Market System, Personnel Market System, Market Purchase Functions, and Faction Standing Integration, preserving the source-of-truth scope introduced by archived change add-markets-system.
+Defines market rules: the unit market (rarity, item count, price rolls), the personnel market (daily generation, expiry), purchase and hire transactions, faction-standing modifiers, refresh cadence and options, the shared parts inventory, and local offer lifecycle, admission, recovery, initialization and identity.
+
 ## Requirements
 ### Requirement: Unit Market System
 
-The system SHALL provide a unit market with 7 rarity levels, 6 market types, and monthly refresh.
+The system SHALL provide a unit market with 7 rarity levels and 6 market types, regenerated monthly. Item count SHALL be d6 + rarity value − 3; price percent SHALL follow a 2d6 roll, where 7 gives 100%.
 
 #### Scenario: Generate unit offers monthly
 
-- **GIVEN** a campaign on the 1st of the month with unitMarketMethod='atb_monthly'
-- **WHEN** the unit market processor runs
-- **THEN** unit offers are generated for all market type/rarity combinations
+- **THEN** on the 1st with `unitMarketMethod` 'atb_monthly', offers are generated for every market type and rarity
 
 #### Scenario: Calculate item count by rarity
 
-- **GIVEN** a COMMON rarity (value=3)
-- **WHEN** calculateItemCount is called with d6 roll of 4
-- **THEN** item count is 4 (roll 4 + rarity 3 - 3 = 4)
+- **THEN** COMMON (3) with d6 = 4 gives 4
 
 #### Scenario: Price varies by 2d6 roll
 
-- **GIVEN** a 2d6 roll of 7
-- **WHEN** calculatePricePercent is called
-- **THEN** price percent is 100 (no modifier)
+- **THEN** `calculatePricePercent` for a roll of 7 is 100
 
 ### Requirement: Personnel Market System
 
-The system SHALL provide a personnel market with daily generation and experience-based expiration.
+The system SHALL generate personnel offers daily by market style, expire them by experience (Elite after 3 days), and remove expired offers.
 
 #### Scenario: Generate personnel daily
 
-- **GIVEN** a campaign with personnelMarketStyle='mekhq'
-- **WHEN** the personnel market processor runs daily
-- **THEN** new personnel offers are generated based on market style
+- **THEN** with `personnelMarketStyle` 'mekhq' new offers are generated daily
 
 #### Scenario: Elite personnel expire faster
 
-- **GIVEN** an Elite personnel offer
-- **WHEN** getExpirationDays is called
-- **THEN** expiration is 3 days
+- **THEN** `getExpirationDays` for Elite is 3
 
 #### Scenario: Remove expired offers
 
-- **GIVEN** personnel offers with expiration dates in the past
-- **WHEN** removeExpiredOffers is called
-- **THEN** expired offers are removed from the market
+- **THEN** `removeExpiredOffers` drops offers past expiry
 
 ### Requirement: Market Purchase Functions
 
-The system SHALL provide purchase and hire functions with transaction
-integration. A unit purchase SHALL validate available funds before any mutation,
-debit the offer's cost from campaign finances, and add the purchased unit to the
-force as a single atomic operation; on insufficient funds it SHALL return a
-failure with a reason and SHALL NOT mutate finances or the force. A purchase
-SHALL NOT report success while leaving the balance and force unchanged.
+`hirePerson` SHALL debit the offer cost and add the person to the roster. `purchaseUnit` SHALL check funds before any mutation, then debit the cost and add the unit to the force atomically; insufficient funds SHALL return a failure with a reason and change nothing, and success SHALL never leave balance and force unchanged.
 
 #### Scenario: Purchase unit deducts cost
 
-- **GIVEN** a campaign with balance 1,000,000 and a unit offer costing 500,000
-- **WHEN** purchaseUnit is called
-- **THEN** campaign balance is 500,000 and unit is added to force
+- **THEN** 1,000,000 buying a 500,000 unit leaves 500,000 and adds the unit
 
 #### Scenario: Hire person deducts cost
 
-- **GIVEN** a campaign with balance 100,000 and a personnel offer costing 10,000
-- **WHEN** hirePerson is called
-- **THEN** campaign balance is 90,000 and person is added to roster
+- **THEN** 100,000 hiring at 10,000 leaves 90,000 and adds the person
 
 #### Scenario: Insufficient funds rejects the purchase without mutation
 
-- **GIVEN** a campaign with balance 100,000 and a unit offer costing 500,000
-- **WHEN** purchaseUnit is called
-- **THEN** the call SHALL return a failure with a reason
-- **AND** the campaign balance SHALL remain 100,000 and no unit SHALL be added.
+- **THEN** 100,000 against a 500,000 unit fails with a reason, balance stays 100,000, no unit added
 
 #### Scenario: A successful purchase never no-ops
 
-- **GIVEN** a unit offer that exists in the provided offers list and sufficient funds
-- **WHEN** purchaseUnit returns success
-- **THEN** the campaign balance SHALL be reduced by the offer cost
-- **AND** the force SHALL contain the purchased unit.
+- **THEN** a successful purchase of a listed offer reduces the balance by the cost and adds the unit
 
 ### Requirement: Faction Standing Integration
 
-The system SHALL integrate faction standing modifiers for all markets via stub functions.
+The system SHALL apply faction-standing modifiers to markets through `getUnitMarketRarityModifier` and `getContractNegotiationModifier`, which currently return a neutral 0.
 
 #### Scenario: Unit market rarity modifier stub
 
-- **GIVEN** a campaign with any faction standing
-- **WHEN** getUnitMarketRarityModifier is called
-- **THEN** modifier is 0 (neutral default until Plan 5 built)
+- **THEN** `getUnitMarketRarityModifier` returns 0 for any standing
 
 #### Scenario: Contract negotiation modifier stub
 
-- **GIVEN** a campaign with any faction standing
-- **WHEN** getContractNegotiationModifier is called
-- **THEN** modifier is 0 (neutral default until Plan 5 built)
+- **THEN** `getContractNegotiationModifier` returns 0 for any standing
 
 ### Requirement: Market Day Processors
 
-The system SHALL process markets via day processors with appropriate frequencies.
+The system SHALL regenerate the unit and contract markets on the 1st of each month and refresh the personnel market daily (remove expired, add new).
 
 #### Scenario: Unit market refreshes monthly
 
-- **GIVEN** a campaign on the 1st of the month
-- **WHEN** the unit market processor runs
-- **THEN** all unit offers are regenerated
+- **THEN** on the 1st all unit offers regenerate
 
 #### Scenario: Personnel market refreshes daily
 
-- **GIVEN** a campaign on any day
-- **WHEN** the personnel market processor runs
-- **THEN** expired offers are removed and new offers are added
+- **THEN** each day expired offers go and new ones arrive
 
 #### Scenario: Contract market refreshes monthly
 
-- **GIVEN** a campaign on the 1st of the month
-- **WHEN** the contract market processor runs
-- **THEN** contract offers are regenerated
+- **THEN** on the 1st contract offers regenerate
 
 ### Requirement: Market Configuration Options
 
-The system SHALL provide 3 campaign options for market configuration.
+The system SHALL default `unitMarketMethod` to 'none' and `personnelMarketStyle` to 'disabled' (both opt-in), and `contractMarketMethod` to 'atb_monthly'.
 
 #### Scenario: Unit market disabled by default
 
-- **GIVEN** a new campaign with default options
-- **WHEN** the campaign is created
-- **THEN** unitMarketMethod is 'none' (opt-in)
+- **THEN** default `unitMarketMethod` is 'none'
 
 #### Scenario: Personnel market disabled by default
 
-- **GIVEN** a new campaign with default options
-- **WHEN** the campaign is created
-- **THEN** personnelMarketStyle is 'disabled' (opt-in)
+- **THEN** default `personnelMarketStyle` is 'disabled'
 
 #### Scenario: Contract market enabled by default
 
-- **GIVEN** a new campaign with default options
-- **WHEN** the campaign is created
-- **THEN** contractMarketMethod is 'atb_monthly' (existing behavior)
+- **THEN** default `contractMarketMethod` is 'atb_monthly'
 
 ### Requirement: Parts Inventory
 
-The campaign SHALL carry a single parts inventory (warehouse) pool on
-`ICampaign`. Both salvage award and acquisition delivery SHALL materialize parts
-into this single pool, and the repair-ticket completion processor SHALL read its
-required parts from this same pool. The system SHALL NOT maintain separate
-per-source parts pools that a reader must reconcile.
+The campaign SHALL keep one `partsInventory` pool on `ICampaign`, initially empty. Salvage awards and acquisition deliveries SHALL add to it and repair-ticket completion SHALL consume from it; there SHALL be no per-source pools.
 
 #### Scenario: Salvage and acquisition feed the same pool
 
-- **GIVEN** a campaign that accepts a salvage part and later takes delivery of an
-  acquired part of the same kind
-- **WHEN** the parts inventory is inspected
-- **THEN** both parts SHALL be present in the single `partsInventory` pool
-- **AND** the repair processor SHALL be able to consume either to satisfy a matching
-  ticket.
+- **THEN** a salvaged part and a delivered part of the same kind both sit in `partsInventory`, and either can satisfy a matching ticket
 
 #### Scenario: A new campaign starts with an empty inventory
 
-- **GIVEN** a newly created campaign
-- **WHEN** the campaign is initialized
-- **THEN** `partsInventory` SHALL be present and empty.
+- **THEN** a new campaign has an empty `partsInventory`
 
 ### Requirement: GM Inventory Lot Correction Proof
 

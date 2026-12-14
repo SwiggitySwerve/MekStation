@@ -2,284 +2,238 @@
 
 ## Purpose
 
-Defines Fog Of War requirements for Visibility Model, Event Visibility Classes, Event Redaction Rules, and Fog Mode Opt-In Per Match, preserving the source-of-truth scope introduced by archived change add-fog-of-war-event-filtering.
+Defines fog of war: per-player visibility, event visibility classes and redaction, per-match opt-in, fog-filtered replay, combat-state redaction for hidden units, opponent intel policy, GM override, perspective-aware replay, and refusing fog-on private reads without a per-viewer projection.
 
 ## Requirements
+
 ### Requirement: Visibility Model
 
-The system SHALL determine per-player visibility of units using line-of-
-sight and sensor range computed over the current `IGameState`.
+Per-player unit visibility SHALL be computed from LOS and sensor range over the current `IGameState`. Own units SHALL always be visible (even prone, shut down or destroyed); an enemy is visible if any owned unit has clear LOS within sensor range.
 
 #### Scenario: Own unit always visible
 
-- **GIVEN** a player owns unit `U`
-- **WHEN** visibility is evaluated
-- **THEN** `canPlayerSeeUnit(playerId, U, state)` SHALL return `true`
-- **AND** this SHALL hold even if `U` is prone, shut down, or
-  destroyed
+- **WHEN** a player's own unit `U` is evaluated
+- **THEN** `canPlayerSeeUnit(playerId, U, state)` SHALL be `true`, even if `U` is prone, shut down or destroyed
 
 #### Scenario: LOS from any owned unit grants visibility
 
-- **GIVEN** a player owns units `U1` and `U2`, and an enemy unit `E`
-- **AND** only `U2` has clear LOS to `E`
-- **WHEN** visibility is evaluated
-- **THEN** `canPlayerSeeUnit(playerId, E, state)` SHALL return `true`
+- **WHEN** only owned `U2` (not `U1`) has clear LOS to enemy `E`
+- **THEN** `canPlayerSeeUnit(playerId, E, state)` SHALL be `true`
 
 #### Scenario: Blocked LOS hides enemy
 
-- **GIVEN** a player's only unit `U1` has LOS to an enemy `E` blocked
-  by heavy woods beyond elevation rules
-- **WHEN** visibility is evaluated
-- **THEN** `canPlayerSeeUnit(playerId, E, state)` SHALL return `false`
+- **WHEN** the player's only unit's LOS to `E` is blocked by heavy woods beyond elevation rules
+- **THEN** `canPlayerSeeUnit` SHALL be `false`
 
 #### Scenario: Sensor range boundary
 
-- **GIVEN** a player's unit `U1` with sensor range 10 hexes and an
-  enemy `E` at range 11
-- **WHEN** visibility is evaluated
-- **THEN** `canPlayerSeeUnit(playerId, E, state)` SHALL return `false`
+- **WHEN** `U1` has sensor range 10 and `E` is at 11
+- **THEN** `canPlayerSeeUnit` SHALL be `false`
 
 ### Requirement: Event Visibility Classes
 
-The system SHALL classify every event type into one of four visibility
-classes: `public`, `actor-only`, `observer-visible`, `target-visible`.
+Every event type SHALL be one of `public` (everyone, unchanged), `actor-only` (acting player only), `observer-visible` (owner always; others only if `canPlayerSeeUnit`), or `target-visible` (target always receives a filtered form).
 
 #### Scenario: Public events reach everyone
 
-- **GIVEN** a `PhaseChanged` event
-- **WHEN** the filter is applied for any player
-- **THEN** the event SHALL be delivered unchanged
+- **WHEN** `PhaseChanged` is filtered for any player
+- **THEN** it SHALL be delivered unchanged
 
 #### Scenario: Actor-only events reach only the actor
 
-- **GIVEN** a `MovementDeclared` event authored by a unit owned by
-  `playerA`
-- **WHEN** the filter is applied for `playerB`
-- **THEN** the event SHALL NOT be delivered to `playerB`
-- **AND** the event SHALL be delivered to `playerA`
+- **WHEN** `MovementDeclared` by `playerA`'s unit is filtered
+- **THEN** `playerA` SHALL receive it and `playerB` SHALL NOT
 
 #### Scenario: Observer-visible delivered when LOS exists
 
-- **GIVEN** a `MovementLocked` event for a unit `U`
-- **WHEN** the filter is applied for `playerB`
-- **THEN** delivery SHALL be contingent on
-  `canPlayerSeeUnit(playerB, U, state)`
-- **AND** the owner of `U` SHALL always receive it
+- **WHEN** `MovementLocked` for unit `U` is filtered for `playerB`
+- **THEN** delivery SHALL depend on `canPlayerSeeUnit(playerB, U, state)` and `U`'s owner SHALL always receive it
 
 #### Scenario: Target-visible always reaches target
 
-- **GIVEN** an `AttackResolved` event targeting unit `T` owned by
-  `playerT`
-- **WHEN** `playerT` cannot see the attacker
-- **THEN** `playerT` SHALL still receive a filtered form of the event
-  with `attackerId` redacted
+- **WHEN** `AttackResolved` targets `playerT`'s unit and `playerT` cannot see the attacker
+- **THEN** `playerT` SHALL receive it with `attackerId` redacted
 
 ### Requirement: Event Redaction Rules
 
-The system SHALL apply specific redaction rules for partially visible
-events, preserving the recipient's ability to render the parts they
-legitimately know.
+Partially visible events SHALL be redacted while keeping what the recipient legitimately knows.
 
-#### Scenario: Hidden attacker redacted from target
+#### Scenario: A viewer knows only the target
 
-- **GIVEN** `AttackResolved` where the target cannot see the shooter
-- **WHEN** the filter runs for the target's player
-- **THEN** the delivered event SHALL contain `targetId`, `damage`,
-  `hitLocation`, `rolls`
-- **AND** the delivered event SHALL NOT contain `attackerId` or
-  any attacker weapon/location identifiers
+- **WHEN** the viewer owns or sees the target of `AttackResolved` but neither owns nor sees the shooter
+- **THEN** the event SHALL retain only the target ID, attack roll, target number, hit result and any reported location, damage and dice in its payload
+- **AND** it SHALL omit the actor, attacker, mount, ammunition and attacker arc even for a third player
+- **AND** a viewer who knows neither participant SHALL receive no such event
 
 #### Scenario: Out-of-LOS destruction omits details
 
-- **GIVEN** `UnitDestroyed` for an enemy unit the observer cannot see
-- **WHEN** the filter runs for the observer
-- **THEN** the event SHALL be delivered in a reduced form with
-  `{type: 'unit_destroyed', payload: {unitId}}`
-- **AND** no damage, crit, or pilot detail SHALL be included
+- **WHEN** `UnitDestroyed` for an unseen enemy is filtered
+- **THEN** it SHALL be delivered as `{type: 'unit_destroyed', payload: {unitId}}` with no damage, crit or pilot detail
+
+#### Scenario: Hidden source and killer ids redacted from known units
+
+- **WHEN** `DamageApplied` or `UnitDestroyed` for a unit the recipient owns or sees names a `sourceUnitId` or `killerUnitId` the recipient neither owns nor sees
+- **THEN** it SHALL be delivered without `sourceUnitId`, `attackId`, `killerUnitId` or an `actorId` naming that unit, and SHALL keep every other field
+
+#### Scenario: Hidden target reveals only the shot
+
+- **WHEN** `DamageApplied` for an unseen target reaches a recipient who owns or sees its `sourceUnitId`
+- **THEN** it SHALL keep only `unitId`, `location`, `damage`, `armorRemaining`, `structureRemaining`, `locationDestroyed`, `criticals`, `sourceUnitId` and `attackId`, dropping family state such as `aerospaceState` and `aerospaceEvents`
+- **AND** for a native aerospace arc hit without the snapshot, the client SHALL increment phase damage while preserving the last known armor, structure, destroyed locations and flight state
+- **AND** destruction SHALL still be reported through `UnitDestroyed`
+
+#### Scenario: Destruction judged by the destroyed unit
+
+- **WHEN** a `UnitDestroyed` event's `actorId` names its killer
+- **THEN** visibility SHALL be decided by `payload.unitId`, and the id-only form SHALL name the destroyed unit
 
 #### Scenario: Out-of-LOS movement skipped
 
-- **GIVEN** `MovementLocked` for a unit not in the observer's LOS
-- **WHEN** the filter runs for the observer
-- **THEN** the event SHALL NOT be delivered
-- **AND** the observer SHALL NOT learn the unit's new coordinate
+- **WHEN** `MovementLocked` for an unseen unit is filtered
+- **THEN** it SHALL NOT be delivered and the observer SHALL NOT learn the new coordinate
 
 ### Requirement: Fog Mode Opt-In Per Match
 
-The system SHALL treat fog-of-war as an opt-in match configuration
-that defaults to off, and SHALL forbid mid-match toggling.
+Fog SHALL be opt-in per match (`config.fogOfWar`, default `false`, filter a no-op when off), applied to every broadcast event when on, and immutable after launch.
 
 #### Scenario: Default is open information
 
-- **GIVEN** a match created without `config.fogOfWar`
-- **WHEN** the default is evaluated
-- **THEN** `config.fogOfWar` SHALL be `false`
-- **AND** the filter SHALL behave as a no-op
+- **WHEN** a match omits `config.fogOfWar`
+- **THEN** it SHALL be `false` and the filter a no-op
 
 #### Scenario: Fog-on honored throughout match
 
-- **GIVEN** a match created with `config.fogOfWar: true`
-- **WHEN** events are broadcast
-- **THEN** the per-player filter SHALL be applied for every event
-- **AND** the fog setting SHALL NOT be mutable after match launch
+- **WHEN** a match with `config.fogOfWar: true` broadcasts events
+- **THEN** every event SHALL be filtered per player and the setting SHALL NOT change after launch
 
 #### Scenario: Host cannot toggle fog mid-match
 
-- **GIVEN** an active match
-- **WHEN** the host sends `Intent {kind: 'SetFog', value: true}`
-- **THEN** the server SHALL respond `Error {code: 'CANNOT_TOGGLE_
-MID_MATCH'}`
+- **WHEN** the host sends `Intent {kind: 'SetFog', value: true}` in an active match
+- **THEN** the server SHALL respond `Error {code: 'CANNOT_TOGGLE_MID_MATCH'}`
 
 ### Requirement: Replay Reflects Fog History
 
-The system SHALL apply fog filtering to replay streams so a
-reconnecting client sees the same history they would have seen live,
-never more.
+Replay streams SHALL be fog-filtered so a reconnecting client sees exactly what it would have seen live, never more.
 
 #### Scenario: Reconnect replay is filtered
 
-- **GIVEN** a reconnecting client in a fog-on match
-- **WHEN** the server streams the replay
-- **THEN** every event in the replay SHALL pass through
-  `filterEventForPlayer` before being sent
-- **AND** the client's visible history SHALL be consistent with what
-  was visible at the time the event was originally broadcast
+- **WHEN** the server streams replay to a reconnecting fog-on client
+- **THEN** every event SHALL pass `filterEventForPlayer` and match what was visible at original broadcast
 
 #### Scenario: Post-match unfiltered log privileged
 
-- **GIVEN** a match has ended
-- **WHEN** a non-privileged player requests the log
-- **THEN** the server SHALL serve the filtered log for that player
-- **AND** the unfiltered log SHALL require privileged access (not
-  addressed by this change)
+- **WHEN** a non-privileged player requests an ended match's log
+- **THEN** they SHALL get their filtered log; the unfiltered log requires privileged access (not addressed here)
 
 ### Requirement: Combat-State Redaction for Hidden Units
 
-When fog-of-war is enabled and a unit is NOT visible to the local player (no LOS, no `lastKnown` exposure granting full state), the projected `IUnitToken` for that unit SHALL NOT include `combatState`-derived per-type fields. Specifically the projection adapter SHALL strip `altitude`, `velocity`, `infantryCount`, `platoonCount`, `trooperCount`, `protoCount`, `isGlider`, and `hasMainGun` from the redacted token.
+With fog on, a unit not visible to the local player (no LOS and no `lastKnown` exposure granting full state) SHALL be projected to `IUnitToken` without `altitude`, `velocity`, `infantryCount`, `platoonCount`, `trooperCount`, `protoCount`, `isGlider` and `hasMainGun`, so the `IUnitGameState.combatState` envelope (game-state-management) cannot leak trooper counts, structure, altitude or chassis flags. `lastKnownPosition` and `fogStatus = 'lastKnown'` MAY still be set. Owned and in-LOS units SHALL NOT be redacted.
 
-This prevents the new `IUnitGameState.combatState` envelope (introduced in `game-state-management`) from leaking trooper counts, structural integrity, altitude, or chassis flags through the rendering pipeline to a player who has no sensor-grade reason to see them. `lastKnownPosition` and `fogStatus = 'lastKnown'` MAY still be set per the existing fog model.
+#### Scenario: An unseen DropShip lies across a proposed shot
+
+- **WHEN** the tactical map, planning panel, composer or command preview has a fog-filtered view
+- **THEN** it SHALL use the same [viewer-known units](../../../src/components/gameplay/fogVisibility.ts) and exclude the live positions of hidden, last-known and missing contacts
+- **AND** the authoritative declaration SHALL use the full board and may refuse a shot that looked clear
 
 #### Scenario: Hidden enemy infantry leaks no troopers
 
-- **GIVEN** fog-of-war is enabled
-- **AND** an enemy infantry platoon is NOT visible to the local player
-- **WHEN** `unitStateToToken(...)` projects the platoon's `IUnitGameState` for rendering
-- **THEN** the returned `IUnitToken.infantryCount` SHALL be `undefined`
-- **AND** `IUnitToken.platoonCount` SHALL be `undefined`
+- **WHEN** `unitStateToToken(...)` projects a hidden enemy infantry platoon under fog
+- **THEN** `infantryCount` and `platoonCount` SHALL be `undefined`
 
 #### Scenario: Hidden enemy aerospace leaks no altitude
 
-- **GIVEN** fog-of-war is enabled
-- **AND** an enemy aerospace fighter is NOT visible to the local player
-- **WHEN** `unitStateToToken(...)` projects the fighter's `IUnitGameState`
-- **THEN** the returned `IUnitToken.altitude` SHALL be `undefined`
-- **AND** `IUnitToken.velocity` SHALL be `undefined`
+- **WHEN** it projects a hidden enemy aerospace fighter
+- **THEN** `altitude` and `velocity` SHALL be `undefined`
 
 #### Scenario: Hidden enemy battle armor leaks no troopers
 
-- **GIVEN** fog-of-war is enabled
-- **AND** an enemy battle armor squad is NOT visible to the local player
-- **WHEN** `unitStateToToken(...)` projects the squad's `IUnitGameState`
-- **THEN** the returned `IUnitToken.trooperCount` SHALL be `undefined`
+- **WHEN** it projects a hidden enemy BA squad
+- **THEN** `trooperCount` SHALL be `undefined`
 
 #### Scenario: Hidden enemy protomech leaks no chassis flags
 
-- **GIVEN** fog-of-war is enabled
-- **AND** an enemy proto point is NOT visible to the local player
-- **WHEN** `unitStateToToken(...)` projects the proto's `IUnitGameState`
-- **THEN** the returned `IUnitToken.protoCount` SHALL be `undefined`
-- **AND** `IUnitToken.isGlider` SHALL be `undefined`
-- **AND** `IUnitToken.hasMainGun` SHALL be `undefined`
+- **WHEN** it projects a hidden enemy proto point
+- **THEN** `protoCount`, `isGlider` and `hasMainGun` SHALL be `undefined`
 
 #### Scenario: Owned units are not redacted
 
-- **GIVEN** fog-of-war is enabled
-- **AND** the local player owns an infantry platoon with `combatState.kind === 'platoon'` and `survivingTroopers === 22`
-- **WHEN** `unitStateToToken(...)` projects the platoon's `IUnitGameState`
-- **THEN** the returned `IUnitToken.infantryCount` SHALL equal `22`
+- **WHEN** it projects an owned platoon with `combatState.kind === 'platoon'` and `survivingTroopers === 22`
+- **THEN** `infantryCount` SHALL be 22
 
 #### Scenario: Visible enemies (in-LOS) are not redacted
 
-- **GIVEN** fog-of-war is enabled
-- **AND** an enemy infantry platoon IS visible to the local player via owned-unit LOS
-- **WHEN** `unitStateToToken(...)` projects the platoon's `IUnitGameState`
-- **THEN** `IUnitToken.infantryCount` SHALL reflect the live `survivingTroopers` value
+- **WHEN** it projects an enemy platoon visible through owned-unit LOS
+- **THEN** `infantryCount` SHALL reflect live `survivingTroopers`
 
 ### Requirement: Opponent Intel Policy
 
-The fog-of-war system SHALL support a match-level opponent intel policy that controls how enemy state is projected to each viewer.
+Fog SHALL support a match-level opponent intel policy (`open`, `rough`, `hidden`) controlling how enemy state projects to each viewer.
+
+These bands apply to projected unit state. The [event redaction rules](#requirement-event-redaction-rules) separately allow exact remaining values for the reported hit. A banded display alone cannot guarantee that a recipient learns no exact values from the event stream.
 
 #### Scenario: Open information shows exact visible enemy state
-- **GIVEN** a match uses opponent intel policy `open`
-- **WHEN** an enemy unit is visible to the player
-- **THEN** the projected enemy state SHALL include exact armor, structure, heat, movement state, shutdown/prone status, and weapon availability permitted by the base game state
+
+- **WHEN** a visible enemy is projected under `open`
+- **THEN** it SHALL include exact armor, structure, heat, movement state, shutdown/prone status and weapon availability permitted by base state
 
 #### Scenario: Rough information uses bands
-- **GIVEN** a match uses opponent intel policy `rough`
-- **WHEN** an enemy unit is visible to the player
-- **THEN** exact armor, structure, heat, and ammo counts SHALL be replaced by configured bands
-- **AND** the projection SHALL include a confidence label indicating that values are approximate
+
+- **WHEN** a visible enemy is projected under `rough`
+- **THEN** exact armor, structure, heat and ammo SHALL be replaced by configured bands with an approximate-confidence label
 
 #### Scenario: Hidden information strips combat state
-- **GIVEN** a match uses opponent intel policy `hidden`
-- **WHEN** an enemy unit is not visible
-- **THEN** the projected token SHALL exclude exact combat state
-- **AND** only allowed last-known position, silhouette, side, and stale timestamp fields MAY remain
+
+- **WHEN** a non-visible enemy is projected under `hidden`
+- **THEN** exact combat state SHALL be excluded; only allowed last-known position, silhouette, side and stale timestamp MAY remain
 
 ### Requirement: GM Intel Override
 
-The fog-of-war system SHALL support a privileged GM/referee projection that can view exact state without changing player projections.
+A privileged GM/referee projection SHALL be able to view exact state without changing player projections.
 
 #### Scenario: GM exact view does not affect player view
-- **GIVEN** a match has one GM viewer and one player viewer
-- **WHEN** the GM enables exact opponent intel in the GM shell
-- **THEN** the GM projection SHALL show exact enemy state
-- **AND** the player projection SHALL continue to follow the match opponent intel policy
+
+- **WHEN** the GM enables exact intel in the GM shell
+- **THEN** the GM projection SHALL show exact enemy state and the player projection SHALL still follow the match policy
 
 #### Scenario: Mid-match reveal emits audit event
-- **GIVEN** the GM reveals a hidden enemy unit to a player mid-match
-- **WHEN** the reveal is committed
-- **THEN** the system SHALL emit an intel visibility event naming the unit, viewer side, reveal tier, and source
-- **AND** replay filtering SHALL apply that event when reconstructing player-visible history
+
+- **WHEN** the GM commits a mid-match reveal of a hidden enemy to a player
+- **THEN** an intel visibility event SHALL name the unit, viewer side, reveal tier and source, and replay filtering SHALL apply it
 
 ### Requirement: Perspective-Aware Replay Redaction
 
-Replay event streams SHALL apply the same opponent intel policy and visibility history as live play.
+Replays SHALL apply the same intel policy and visibility history as live play.
 
 #### Scenario: Player replay preserves rough intel
-- **GIVEN** a match was played with rough opponent intel
-- **WHEN** the player opens the replay from their perspective
-- **THEN** event log, unit inspectors, and map tokens SHALL show rough or stale opponent state matching the original visibility timeline
+
+- **WHEN** a player opens a rough-intel match replay from their perspective
+- **THEN** event log, unit inspectors and map tokens SHALL show rough or stale opponent state matching the original timeline
 
 #### Scenario: GM replay can show exact state
-- **GIVEN** the replay viewer is opened with GM/referee authority
-- **WHEN** the same replay is loaded
-- **THEN** the viewer MAY show exact state and hidden events
-- **AND** the UI SHALL label the replay as GM perspective
+
+- **WHEN** the replay is opened with GM/referee authority
+- **THEN** it MAY show exact state and hidden events and SHALL be labeled GM perspective
 
 ### Requirement: Fog-On Private Reads Require a Per-Viewer Projection
 
-Fog-on private reads SHALL be served only through a per-viewer projection; when none is available, refuse with fog-projection-unavailable. A single capability predicate decides whether a per-viewer reveal projection is available for the match. Until one exists, the server refuses fog-on private battle state before serializing any baseline, event, replay, metadata or export, for playing, same-side, spectator and host audiences. Stored matches remain intact.
+Fog-on private reads SHALL be served only through a per-viewer projection, decided by a single capability predicate for the match; when none exists the server SHALL refuse with `fog-projection-unavailable` before serializing any baseline, event, replay, metadata or export, for playing, same-side, spectator and host audiences. Stored matches remain intact.
 
 #### Scenario: Current member requests fog-on private state
 
-- **WHEN** current membership has been verified and fog is enabled or authoritative configuration is unknown
-- **THEN** delivery SHALL be refused with the fixed reason fog-projection-unavailable
-- **AND** a terminal WebSocket refusal SHALL physically close with 1008 and detach the socket
+- **WHEN** verified current membership meets fog enabled or unknown authoritative configuration
+- **THEN** delivery SHALL be refused with `fog-projection-unavailable`, and a terminal WebSocket refusal SHALL close with 1008 and detach the socket
 
 #### Scenario: Fog is authoritatively known off
 
-- **WHEN** an otherwise authorized read has known-off configuration but lacks projection-only metadata
-- **THEN** missing projection metadata alone SHALL NOT trigger a fog-policy refusal
-- **AND** the existing authorization and fog-off co-op behavior remain applicable
+- **WHEN** an authorized read has known-off configuration but lacks projection-only metadata
+- **THEN** missing metadata alone SHALL NOT trigger a fog refusal; existing authorization and fog-off co-op behavior apply
 
 #### Scenario: Caller lacks current membership
 
-- **WHEN** membership is absent or cannot be verified
-- **THEN** the caller SHALL receive only the existing generic authorization or infrastructure refusal, with no fog configuration
+- **WHEN** membership is absent or unverifiable
+- **THEN** the caller SHALL get only the generic authorization or infrastructure refusal, with no fog configuration
 
 #### Scenario: Fog configuration cannot be read
 
-- **WHEN** the authoritative match configuration cannot be read during admission, join, replay or live delivery
-- **THEN** no private battle state SHALL be delivered for that request
-- **AND** the WebSocket SHALL close with 1011 and a fixed, secret-free reason, as a non-terminal infrastructure refusal the client may retry and resume from its delivery cursor
+- **WHEN** authoritative configuration cannot be read during admission, join, replay or live delivery
+- **THEN** no private state SHALL be delivered, and the WebSocket SHALL close with 1011 and a fixed secret-free reason as a retryable non-terminal refusal resumable from the delivery cursor

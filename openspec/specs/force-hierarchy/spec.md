@@ -2,276 +2,202 @@
 
 ## Purpose
 
-Defines Force Hierarchy requirements for Force Entity, Force Tree Traversal, Unit Assignment, and Force Types and Formation Levels, preserving the source-of-truth scope introduced by archived change implement-comprehensive-campaign-system.
+Defines the force tree: force entity fields, traversal, unit and commander assignment, force types and formation levels, store operations, validation, persistence, full names and timestamps.
 
 ## Requirements
 
 ### Requirement: Force Entity
 
-The system SHALL represent military forces with hierarchical tree structure including parent/child relationships and unit assignments.
+The system SHALL represent forces as a tree: each force has `id`, `name`, optional `parentForceId`, `subForceIds`, `unitIds`, `forceType` and `formationLevel`. A new force has empty `subForceIds` and `unitIds`, no parent, and defaults to `STANDARD` / `LANCE`.
 
 #### Scenario: Create force with required fields
 
-- **GIVEN** a user provides id, name, forceType, and formationLevel
-- **WHEN** a force object is created
-- **THEN** the force has id, name, empty subForceIds array, empty unitIds array, forceType STANDARD, formationLevel LANCE, and no parentForceId
+- **THEN** a new force has empty sub-force and unit lists, `STANDARD`, `LANCE` and no `parentForceId`
 
 #### Scenario: Force has parent-child relationships
 
-- **GIVEN** a force with parentForceId "force-parent"
-- **WHEN** the force is inspected
-- **THEN** parentForceId is "force-parent" indicating this force is a child
+- **THEN** a force with `parentForceId` set is that parent's child
 
 #### Scenario: Force contains sub-forces
 
-- **GIVEN** a force with subForceIds ["force-1", "force-2", "force-3"]
-- **WHEN** the force is inspected
-- **THEN** the force has 3 child forces
+- **THEN** `subForceIds` of length 3 means 3 child forces
 
 ### Requirement: Force Tree Traversal
 
-The system SHALL provide tree traversal functions with circular reference protection.
+The system SHALL provide `getAllParents` (nearest first) and `getAllSubForces` (recursive), both protected against circular references.
 
 #### Scenario: Get all parent forces
 
-- **GIVEN** a lance with parent company and grandparent battalion
-- **WHEN** getAllParents is called
-- **THEN** an array containing [company, battalion] is returned in order
+- **THEN** a lance under a company under a battalion returns `[company, battalion]`
 
 #### Scenario: Get all sub-forces recursively
 
-- **GIVEN** a battalion with 3 companies each containing 3 lances
-- **WHEN** getAllSubForces is called
-- **THEN** all 12 forces (3 companies + 9 lances) are returned
+- **THEN** a battalion of 3 companies × 3 lances returns 12 forces
 
 #### Scenario: Circular reference protection
 
-- **GIVEN** a malformed force tree with force-A → force-B → force-A
-- **WHEN** getAllSubForces is called
-- **THEN** traversal stops at the circular reference and returns visited forces without infinite loop
+- **THEN** for A → B → A, traversal stops at the repeat and returns the visited forces
 
 ### Requirement: Unit Assignment
 
-The system SHALL track unit assignments to forces with unit ID references.
+The system SHALL reference units by ID from MekStation's unit store, without duplicating unit data. `getAllUnits` SHALL return every unit ID in the subtree without duplicates.
 
 #### Scenario: Assign units to force
 
-- **GIVEN** a force with empty unitIds
-- **WHEN** unitIds is set to ["unit-1", "unit-2", "unit-3", "unit-4"]
-- **THEN** the force contains 4 unit references
+- **THEN** setting 4 unit IDs gives the force 4 unit references
 
 #### Scenario: Get all units from force tree
 
-- **GIVEN** a battalion with units distributed across sub-forces
-- **WHEN** getAllUnits is called
-- **THEN** all unit IDs from the entire tree are returned without duplicates
+- **THEN** all unit IDs across the subtree are returned once each
 
 #### Scenario: Units reference existing unit store
 
-- **GIVEN** a force with unitIds ["unit-001"]
-- **WHEN** the unit is retrieved
-- **THEN** the unit data comes from MekStation's unit store (no duplication)
+- **THEN** unit data is read from the unit store
 
 ### Requirement: Force Types and Formation Levels
 
-The system SHALL support 8 force types and 8 formation levels per BattleTech canon.
+The system SHALL support 8 force types and 8 formation levels per BattleTech canon, including LANCE (4 units), COMPANY (12), BATTALION (36) and REGIMENT (108).
 
 #### Scenario: Force has type
 
-- **GIVEN** a force with forceType RECON
-- **WHEN** the force is inspected
-- **THEN** forceType is RECON indicating reconnaissance role
+- **THEN** `forceType` RECON marks a reconnaissance role
 
 #### Scenario: Force has formation level
 
-- **GIVEN** a force with formationLevel COMPANY
-- **WHEN** the force is inspected
-- **THEN** formationLevel is COMPANY indicating 12-unit formation
+- **THEN** `formationLevel` COMPANY marks a 12-unit formation
 
 #### Scenario: Formation levels follow BattleTech canon
 
-- **GIVEN** formation levels are defined
-- **WHEN** the levels are inspected
-- **THEN** LANCE (4 units), COMPANY (12 units), BATTALION (36 units), REGIMENT (108 units) are available
+- **THEN** LANCE 4, COMPANY 12, BATTALION 36 and REGIMENT 108 are available
 
 ### Requirement: Commander Assignment
 
-The system SHALL track force commanders by person ID.
+The system SHALL record an optional `commanderId` referencing a person in the campaign personnel map.
 
 #### Scenario: Assign commander to force
 
-- **GIVEN** a force with no commander
-- **WHEN** commanderId is set to "person-commander-001"
-- **THEN** the force has commander "person-commander-001"
+- **THEN** setting `commanderId` records that commander
 
 #### Scenario: Commander is optional
 
-- **GIVEN** a force is created without commander
-- **WHEN** the force is inspected
-- **THEN** commanderId is undefined
+- **THEN** a force created without one has `commanderId` undefined
 
 #### Scenario: Commander references personnel
 
-- **GIVEN** a force with commanderId "person-001"
-- **WHEN** the commander is retrieved
-- **THEN** the person data comes from campaign personnel Map
+- **THEN** the commander is read from campaign personnel
 
 ### Requirement: Force Store CRUD Operations
 
-The system SHALL provide CRUD operations for force management.
+The system SHALL provide `addForce`, `removeForce`, `updateForce` (persisted) and `getForce` by ID.
 
 #### Scenario: Add force to store
 
-- **GIVEN** a forces store exists
-- **WHEN** addForce is called with a force object
-- **THEN** the force is added and retrievable by ID
+- **THEN** an added force is retrievable by ID
 
 #### Scenario: Remove force from store
 
-- **GIVEN** a forces store with force ID "force-001"
-- **WHEN** removeForce is called with "force-001"
-- **THEN** the force is removed and no longer retrievable
+- **THEN** a removed force is no longer retrievable
 
 #### Scenario: Update force in store
 
-- **GIVEN** a forces store with force ID "force-001"
-- **WHEN** updateForce is called with updated fields
-- **THEN** the force is updated and changes are persisted
+- **THEN** updated fields are applied and persisted
 
 #### Scenario: Get force by ID
 
-- **GIVEN** a forces store with force ID "force-001"
-- **WHEN** getForce is called with "force-001"
-- **THEN** the force object is returned
+- **THEN** `getForce(id)` returns the force
 
 ### Requirement: Force Tree Operations
 
-The system SHALL provide tree-specific operations for force hierarchy management.
+The system SHALL provide `getSubForces` (direct children), `getForceUnits` (the force's unit IDs) and `getRootForce` (the force with no parent).
 
 #### Scenario: Get sub-forces
 
-- **GIVEN** a force with subForceIds ["force-1", "force-2"]
-- **WHEN** getSubForces is called
-- **THEN** an array of 2 force objects is returned
+- **THEN** 2 `subForceIds` return 2 force objects
 
 #### Scenario: Get force units
 
-- **GIVEN** a force with unitIds ["unit-1", "unit-2", "unit-3"]
-- **WHEN** getForceUnits is called
-- **THEN** an array of 3 unit IDs is returned
+- **THEN** 3 `unitIds` return 3 IDs
 
 #### Scenario: Get root force
 
-- **GIVEN** a forces store with root force having no parentForceId
-- **WHEN** getRootForce is called
-- **THEN** the root force is returned
+- **THEN** the force without `parentForceId` is returned
 
 ### Requirement: Force Hierarchy Validation
 
-The system SHALL validate force tree structure to prevent invalid relationships.
+The system SHALL reject a force being its own parent and SHALL skip missing references during traversal.
 
 #### Scenario: Prevent self-reference
 
-- **GIVEN** a force with id "force-001"
-- **WHEN** attempting to set parentForceId to "force-001"
-- **THEN** the operation is rejected or validation fails
+- **THEN** setting `parentForceId` to the force's own id is rejected or fails validation
 
 #### Scenario: Detect orphaned forces
 
-- **GIVEN** a force with parentForceId "force-999" that doesn't exist
-- **WHEN** getAllParents is called
-- **THEN** traversal stops and returns empty array
+- **THEN** `getAllParents` on a force whose parent does not exist returns `[]`
 
 #### Scenario: Handle missing sub-forces
 
-- **GIVEN** a force with subForceIds ["force-1", "force-999"]
-- **WHEN** getSubForces is called
-- **THEN** only existing force "force-1" is returned
+- **THEN** `getSubForces` returns only sub-forces that exist
 
 ### Requirement: Force Store Persistence
 
-The system SHALL persist force data to IndexedDB with key "mekstation:campaign:{id}:forces".
+The system SHALL persist forces to IndexedDB under key `mekstation:campaign:{id}:forces` and restore them with the full tree.
 
 #### Scenario: Forces persist to IndexedDB
 
-- **GIVEN** a forces store with 10 forces
-- **WHEN** the store is saved
-- **THEN** all forces are written to IndexedDB with the correct key
+- **THEN** saving writes every force under that key
 
 #### Scenario: Forces restore from IndexedDB
 
-- **GIVEN** force data exists in IndexedDB
-- **WHEN** the forces store is loaded
-- **THEN** all forces are restored with complete tree structure
+- **THEN** loading restores all forces and the tree structure
 
 #### Scenario: Force updates are persisted
 
-- **GIVEN** a forces store with force "force-001"
-- **WHEN** the force is updated and store is saved
-- **THEN** the updated data is persisted to IndexedDB
+- **THEN** an updated force is persisted on the next save
 
 ### Requirement: Immutable Force Fields
 
-The system SHALL use readonly fields on IForce interface to prevent accidental mutations.
+The system SHALL declare `IForce` fields readonly (including `readonly string[]` arrays); updates create a new force object.
 
 #### Scenario: Force fields are readonly
 
-- **GIVEN** an IForce interface
-- **WHEN** the interface is inspected
-- **THEN** all fields (id, name, parentForceId, subForceIds, unitIds) are marked readonly
+- **THEN** `id`, `name`, `parentForceId`, `subForceIds` and `unitIds` are readonly
 
 #### Scenario: Arrays are readonly
 
-- **GIVEN** a force with subForceIds array
-- **WHEN** the array is inspected
-- **THEN** it is marked as readonly string[]
+- **THEN** `subForceIds` is `readonly string[]`
 
 #### Scenario: Updates require new objects
 
-- **GIVEN** a force object
-- **WHEN** a field needs to be updated
-- **THEN** a new force object must be created with the updated field
+- **THEN** changing a field produces a new force object
 
 ### Requirement: Full Name Generation
 
-The system SHALL generate hierarchical full names for forces showing the complete path.
+The system SHALL build a force's full name as its own name followed by each ancestor's name, comma-separated, stopping at a missing parent.
 
 #### Scenario: Generate full name for nested force
 
-- **GIVEN** a lance "Alpha Lance" in company "1st Company" in battalion "Wolf Battalion"
-- **WHEN** getFullName is called
-- **THEN** "Alpha Lance, 1st Company, Wolf Battalion" is returned
+- **THEN** "Alpha Lance, 1st Company, Wolf Battalion"
 
 #### Scenario: Root force has simple name
 
-- **GIVEN** a root force "Wolf's Dragoons"
-- **WHEN** getFullName is called
-- **THEN** "Wolf's Dragoons" is returned
+- **THEN** a root force returns only its name
 
 #### Scenario: Handle missing parents in path
 
-- **GIVEN** a force with parentForceId pointing to non-existent force
-- **WHEN** getFullName is called
-- **THEN** only the force's own name is returned
+- **THEN** a force whose parent does not exist returns only its own name
 
 ### Requirement: Timestamp Tracking
 
-The system SHALL track creation and update timestamps for forces in ISO 8601 format.
+The system SHALL set `createdAt` on creation and `updatedAt` on update as ISO 8601 strings.
 
 #### Scenario: Force has creation timestamp
 
-- **GIVEN** a force is created
-- **WHEN** the force is inspected
-- **THEN** createdAt field contains an ISO 8601 timestamp string
+- **THEN** `createdAt` is set on creation
 
 #### Scenario: Force has update timestamp
 
-- **GIVEN** a force is updated
-- **WHEN** the force is inspected
-- **THEN** updatedAt field contains an ISO 8601 timestamp string
+- **THEN** `updatedAt` is set on update
 
 #### Scenario: Timestamps are ISO 8601 format
 
-- **GIVEN** a force with timestamps
-- **WHEN** the timestamps are parsed
-- **THEN** they are valid ISO 8601 strings
+- **THEN** both parse as ISO 8601

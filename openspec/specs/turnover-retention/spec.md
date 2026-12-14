@@ -2,211 +2,132 @@
 
 ## Purpose
 
-Defines Turnover Retention requirements for 19-Modifier Turnover Check System, 2d6 Roll vs Target Number, Departure Type Determination, and Payout Calculation, preserving the source-of-truth scope introduced by archived change add-turnover-retention.
+Defines turnover rules: the 19-modifier target number, the 2d6 check, retirement vs desertion, payouts, commander immunity, eligibility, reports and options, and the terminal-departure lifecycle including legacy saves.
+
 ## Requirements
 ### Requirement: 19-Modifier Turnover Check System
 
-The system SHALL implement a turnover check system using 19 additive modifiers that determine a target number for personnel retention, matching MekHQ's exact formula.
+The system SHALL compute the turnover TN as the sum of 19 additive modifiers, matching MekHQ's formula, with a per-modifier breakdown for reporting. Nine modifiers use real campaign data (e.g. founder −2, +1 per permanent injury); the rest (fatigue, loyalty, shares, etc.) are `@stub` modifiers returning 0 until their systems exist.
 
 #### Scenario: Calculate target number from all modifiers
 
-- **GIVEN** an ACTIVE personnel member eligible for turnover check
-- **WHEN** turnover check is executed
-- **THEN** all 19 modifiers are calculated and summed to produce target number
-- **AND** modifier breakdown is available for reporting
+- **THEN** an eligible ACTIVE person's TN is the sum of all 19, with breakdown
 
 #### Scenario: Real modifiers use campaign data
 
-- **GIVEN** a founder personnel member with 2 permanent injuries
-- **WHEN** turnover modifiers are calculated
-- **THEN** founder modifier returns -2
-- **AND** injury modifier returns +2 (1 per permanent injury)
-- **AND** all 9 real modifiers use actual campaign data
+- **THEN** a founder with 2 permanent injuries gets founder −2 and injury +2
 
 #### Scenario: Stub modifiers return neutral
 
-- **GIVEN** any personnel member
-- **WHEN** stub modifiers are calculated (fatigue, loyalty, shares, etc.)
-- **THEN** each stub modifier returns 0 (neutral)
-- **AND** stub modifiers are marked with @stub JSDoc tag
-- **AND** stub modifiers activate when their systems are built
+- **THEN** each `@stub` modifier returns 0 and activates once its system is built
 
 ### Requirement: 2d6 Roll vs Target Number
 
-The system SHALL execute a 2d6 dice roll against the calculated target number to determine if personnel passes or fails the turnover check.
+Eligible personnel SHALL stay ACTIVE when 2d6 meets or exceeds the target number (TN). A lower roll causes departure.
 
 #### Scenario: Personnel passes turnover check
 
-- **GIVEN** a personnel member with target number 8
-- **WHEN** turnover check executes and rolls 9 or higher
-- **THEN** check result is "passed"
-- **AND** personnel remains ACTIVE
-- **AND** no departure is recorded
+- **THEN** at TN 8 a roll of 8 passes and the person stays ACTIVE
 
 #### Scenario: Personnel fails turnover check
 
-- **GIVEN** a personnel member with target number 8
-- **WHEN** turnover check executes and rolls 7 or lower
-- **THEN** check result is "failed"
-- **AND** departure type is determined (retired or deserted)
-- **AND** personnel status transitions accordingly
+- **THEN** TN 8 with a roll of 7 or lower fails and departs as retired or deserted
 
 #### Scenario: Deterministic testing with injectable random
 
-- **GIVEN** a turnover check with seeded RandomFn
-- **WHEN** check is executed multiple times with same seed
-- **THEN** results are deterministic and reproducible
-- **AND** tests can verify exact outcomes
+- **THEN** injecting the same seeded `RandomFn` gives identical results
 
 ### Requirement: Departure Type Determination
 
-The system SHALL determine departure type based on how badly the personnel member failed the turnover check, with severe failures resulting in desertion.
+Failure by 1–4 SHALL cause retirement. Failure by 5 or more SHALL cause desertion.
 
 #### Scenario: Voluntary retirement
 
-- **GIVEN** a personnel member with target number 8
-- **WHEN** turnover check rolls 5 (TN - 3)
-- **THEN** departure type is "retired"
-- **AND** personnel status transitions to RETIRED
+- **THEN** at TN 8 a roll of 4 gives "retired" and status RETIRED
 
 #### Scenario: Desertion
 
-- **GIVEN** a personnel member with target number 8
-- **WHEN** turnover check rolls 3 or lower (TN - 5 or worse)
-- **THEN** departure type is "deserted"
-- **AND** personnel status transitions to DESERTED
+- **THEN** TN 8, roll ≤ 3 (TN − 5 or worse) → "deserted", status DESERTED
 
 ### Requirement: Payout Calculation
 
-The system SHALL calculate departure payout as monthly salary multiplied by a configurable multiplier, recording the transaction in campaign finances.
+The departure payout SHALL be monthly salary × the payout multiplier, recorded as a transaction and shown in the turnover report. The stub monthly salary is 1000 C-bills (`@stub`, to be replaced by role-based salary).
 
 #### Scenario: Calculate departure payout
 
-- **GIVEN** a personnel member with monthly salary 1000 C-bills
-- **AND** campaign payout multiplier of 12
-- **WHEN** personnel departs
-- **THEN** payout is calculated as 12,000 C-bills
-- **AND** payout is recorded as financial transaction
-- **AND** payout amount is included in turnover report
+- **THEN** 1000 × 12 = 12,000, recorded and reported
 
 #### Scenario: Stub salary calculation
 
-- **GIVEN** a personnel member before Plan 4 (Financial System) is implemented
-- **WHEN** monthly salary is calculated
-- **THEN** stub function returns default 1000 C-bills
-- **AND** stub is marked with @stub JSDoc tag
-- **AND** stub will be replaced by role-based salary in Plan 4
+- **THEN** the stub returns 1000
 
 ### Requirement: Commander Immunity
 
-The system SHALL optionally exempt commanders from turnover checks when commander immunity is enabled in campaign options.
+When `turnoverCommanderImmune` is true the commander SHALL be skipped; when false the commander is checked and may leave.
 
 #### Scenario: Commander immune to turnover
 
-- **GIVEN** a campaign with turnoverCommanderImmune set to true
-- **AND** a personnel member who is the campaign commander
-- **WHEN** turnover checks are executed
-- **THEN** commander is skipped
-- **AND** no turnover check is performed for commander
+- **THEN** immunity on: no check for the commander
 
 #### Scenario: Commander not immune
 
-- **GIVEN** a campaign with turnoverCommanderImmune set to false
-- **AND** a personnel member who is the campaign commander
-- **WHEN** turnover checks are executed
-- **THEN** commander is included in checks
-- **AND** commander can potentially leave the campaign
+- **THEN** immunity off: the commander is checked
 
 ### Requirement: Eligibility Filtering
 
-The system SHALL only perform turnover checks on eligible personnel, excluding non-ACTIVE personnel, prisoners, MIA, and students.
+The system SHALL check only ACTIVE personnel who are not prisoners, MIA, or students.
 
 #### Scenario: Skip non-ACTIVE personnel
 
-- **GIVEN** personnel members with status RETIRED, DESERTED, KIA, or MIA
-- **WHEN** turnover checks are executed
-- **THEN** non-ACTIVE personnel are skipped
-- **AND** no turnover check is performed
+- **THEN** RETIRED, DESERTED, KIA, and MIA are skipped
 
 #### Scenario: Skip prisoners and students
 
-- **GIVEN** personnel members who are prisoners or students
-- **WHEN** turnover checks are executed
 - **THEN** prisoners and students are skipped
-- **AND** no turnover check is performed
 
 #### Scenario: Check only eligible personnel
 
-- **GIVEN** a campaign with 10 ACTIVE personnel and 5 non-ACTIVE
-- **WHEN** turnover checks are executed
-- **THEN** exactly 10 checks are performed
-- **AND** only ACTIVE, non-prisoner, non-student personnel are checked
+- **THEN** 10 ACTIVE + 5 non-ACTIVE gives exactly 10 checks
 
 ### Requirement: Turnover Report Generation
 
-The system SHALL generate detailed turnover reports showing all departures with modifier breakdowns, roll results, and payout amounts.
+The turnover report SHALL list each departure with name, role, departure type, all 19 modifiers, roll vs TN, and payout; with no departures it SHALL say so and give the number checked.
 
 #### Scenario: Generate turnover report with departures
 
-- **GIVEN** a turnover check execution with 3 departures
-- **WHEN** turnover report is generated
-- **THEN** report includes all 3 departed personnel
-- **AND** each departure shows person name, role, departure type
-- **AND** each departure includes full modifier breakdown (all 19 modifiers)
-- **AND** each departure shows roll result vs target number
-- **AND** each departure shows payout amount
+- **THEN** 3 departures each appear with all fields
 
 #### Scenario: Generate turnover report with no departures
 
-- **GIVEN** a turnover check execution where all personnel pass
-- **WHEN** turnover report is generated
-- **THEN** report indicates no departures occurred
-- **AND** report shows total personnel checked
+- **THEN** the report states no departures and the total checked
 
 ### Requirement: Modifier Breakdown Visibility
 
-The system SHALL provide detailed visibility into all 19 modifier values for each turnover check, supporting transparency and debugging.
+Each check SHALL expose all 19 modifiers with id, display name, and value, marking stubs, with the TN shown as their sum.
 
 #### Scenario: View modifier breakdown
 
-- **GIVEN** a completed turnover check
-- **WHEN** viewing turnover report
-- **THEN** all 19 modifiers are listed with their values
-- **AND** each modifier shows its ID, display name, and numeric value
-- **AND** stub modifiers are clearly marked
-- **AND** total target number is shown as sum of all modifiers
+- **THEN** the report lists every modifier, marks stubs, and shows the summed TN
 
 ### Requirement: Configurable Turnover Options
 
-The system SHALL support comprehensive configuration of turnover behavior through campaign options, including enable/disable, frequency, target number, and modifier toggles.
+The system SHALL support `useTurnover` (false: no processor run), `turnoverFixedTargetNumber` (the base modifier), `turnoverUseSkillModifiers` (false: skill desirability = 0), `turnoverPayoutMultiplier`, and frequency.
 
 #### Scenario: Disable turnover system
 
-- **GIVEN** a campaign with useTurnover set to false
-- **WHEN** day advancement occurs
-- **THEN** turnover processor does not execute
-- **AND** no turnover checks are performed
+- **THEN** `useTurnover` false runs no checks
 
 #### Scenario: Adjust base target number
 
-- **GIVEN** a campaign with turnoverFixedTargetNumber set to 5
-- **WHEN** turnover check calculates target number
-- **THEN** base modifier contributes +5 to target number
-- **AND** other modifiers are added to this base
+- **THEN** `turnoverFixedTargetNumber` 5 contributes +5 before other modifiers
 
 #### Scenario: Toggle skill modifiers
 
-- **GIVEN** a campaign with turnoverUseSkillModifiers set to false
-- **WHEN** turnover check calculates modifiers
-- **THEN** skill desirability modifier returns 0
-- **AND** other modifiers are calculated normally
+- **THEN** `turnoverUseSkillModifiers` false zeroes skill desirability only
 
 #### Scenario: Configure payout multiplier
 
-- **GIVEN** a campaign with turnoverPayoutMultiplier set to 6
-- **WHEN** personnel departs with monthly salary 1000 C-bills
-- **THEN** payout is calculated as 6,000 C-bills
-- **AND** payout is recorded in campaign finances
+- **THEN** multiplier 6 on salary 1000 pays 6,000, recorded in finances
 
 ### Requirement: Terminal Departure Lifecycle
 

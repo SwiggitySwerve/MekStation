@@ -5,6 +5,7 @@
 Defines Unit Entity Model requirements for Unit Entity Structure, Component References, and Unit Calculations, preserving the source-of-truth scope introduced by archived change implement-phase5-data-models.
 
 ## Requirements
+
 ### Requirement: Unit Entity Structure
 
 The system SHALL define a complete unit data model.

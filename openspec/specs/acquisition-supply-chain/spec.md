@@ -2,197 +2,148 @@
 
 ## Purpose
 
-Defines Acquisition Supply Chain requirements for Availability Ratings, Acquisition Roll Calculation, Planetary Modifiers, and Delivery Time Calculation, preserving the source-of-truth scope introduced by archived change add-acquisition-supply-chain.
+Defines acquisition rules: availability target numbers, the modifier stack and 2d6 roll, planetary modifiers, delivery time, the shopping list and its daily processor, auto-logistics, request identity, and the retry waiting period.
+
 ## Requirements
 ### Requirement: Availability Ratings
 
-The system SHALL define 7 availability ratings (A through X) with target number lookup tables for regular and consumable parts.
+The system SHALL define 7 availability ratings with target numbers — regular parts A 3, B 4, C 6, D 8, E 10, F 11, X 13; consumables A 2, B 3, C 4, D 6, E 8, F 10, X 13.
 
 #### Scenario: Regular parts have correct target numbers
 
-- **GIVEN** availability ratings A through X
-- **WHEN** looking up regular part target numbers
-- **THEN** A=3, B=4, C=6, D=8, E=10, F=11, X=13
+- **THEN** regular TNs match the table
 
 #### Scenario: Consumable parts are easier to acquire
 
-- **GIVEN** availability ratings A through X
-- **WHEN** looking up consumable part target numbers
-- **THEN** A=2, B=3, C=4, D=6, E=8, F=10, X=13 (2 points easier than regular except X)
+- **THEN** consumable TNs match the table
 
 ### Requirement: Acquisition Roll Calculation
 
-The system SHALL calculate acquisition target numbers using base TN plus modifier stack (negotiator skill, planetary, clan penalty, contract availability).
+The system SHALL compute TN = availability TN − negotiator skill (when `acquisitionSkillModifier`) + planetary modifiers (when `usePlanetaryModifiers`) + Clan-parts penalty (when `clanPartsPenalty`) + contract availability, and succeed when 2d6 meets it.
 
 #### Scenario: Base target number from availability
 
-- **GIVEN** a part with availability rating D and isConsumable false
-- **WHEN** calculating target number with no modifiers
-- **THEN** target number is 8
+- **THEN** regular D with no modifiers is 8
 
 #### Scenario: Negotiator skill modifier applies
 
-- **GIVEN** a part with availability D and a negotiator with skill 5
-- **WHEN** calculating target number with acquisitionSkillModifier enabled
-- **THEN** target number is 8 - 5 = 3
+- **THEN** D with negotiator skill 5 is 8 − 5 = 3
 
 #### Scenario: Planetary modifiers stack
 
-- **GIVEN** a part with availability D on a planet with tech A, industry B, output C
-- **WHEN** calculating target number with usePlanetaryModifiers enabled
-- **THEN** planetary modifier is -3 (tech A) + -2 (industry B) + -1 (output C) = -6, final TN is 8 - 6 = 2
+- **THEN** D on a tech A / industry B / output C world is 8 + (−3 −2 −1) = 2
 
 #### Scenario: Clan parts penalty in era
 
-- **GIVEN** a clan part with availability D in year 3055
-- **WHEN** calculating target number with clanPartsPenalty enabled
-- **THEN** clan penalty is +3, final TN is 8 + 3 = 11
+- **THEN** a Clan D part in 3055 gets +3, TN 11
 
 #### Scenario: 2d6 roll vs target number
 
-- **GIVEN** a target number of 8
-- **WHEN** rolling 2d6 and getting 9
-- **THEN** acquisition succeeds with margin +1
+- **THEN** TN 8, roll 9 succeeds with margin +1
 
 ### Requirement: Planetary Modifiers
 
-The system SHALL apply planetary tech sophistication, industrial capacity, and output ratings as modifiers to acquisition rolls.
+The system SHALL apply planetary modifiers by rating A-F — tech A −3, B −2, C −1, D 0, E +1, F +2; industry A −2, B −1, C 0, D +1, E +2, F impossible; output A −1, B 0, C +1, D +2, E +3, F impossible. Industry F or output F SHALL fail every acquisition regardless of roll.
 
 #### Scenario: Tech sophistication modifiers
 
-- **GIVEN** planetary tech ratings A through F
-- **WHEN** calculating tech modifier
-- **THEN** A=-3, B=-2, C=-1, D=0, E=+1, F=+2
+- **THEN** tech modifiers match the table
 
 #### Scenario: Industrial capacity modifiers
 
-- **GIVEN** planetary industry ratings A through F
-- **WHEN** calculating industry modifier
-- **THEN** A=-2, B=-1, C=0, D=+1, E=+2, F=impossible (blocks all acquisitions)
+- **THEN** industry modifiers match, F impossible
 
 #### Scenario: Output rating modifiers
 
-- **GIVEN** planetary output ratings A through F
-- **WHEN** calculating output modifier
-- **THEN** A=-1, B=0, C=+1, D=+2, E=+3, F=impossible (blocks all acquisitions)
+- **THEN** output modifiers match, F impossible
 
 #### Scenario: Impossible conditions block acquisition
 
-- **GIVEN** a planet with industry F or output F
-- **WHEN** attempting acquisition
-- **THEN** acquisition automatically fails regardless of roll
+- **THEN** industry F or output F fails automatically
 
 ### Requirement: Delivery Time Calculation
 
-The system SHALL calculate delivery time using formula max(1, (7 + 1d6 + availability_index) / 4) in configurable transit units.
+Delivery SHALL take `max(1, floor((7 + 1d6 + availability_index) / 4))` transit units. A–F use indices 0–5 and X uses 6. The default unit is months.
+
+MekHQ `e7adc2c6f`, `Campaign.java:5641–5656,5682–5684`, uses integer division and cites Campaign Operations p. 51.
 
 #### Scenario: Delivery time for common part
 
 - **GIVEN** availability A (index 0) and 1d6 roll of 3
 - **WHEN** calculating delivery time in months
-- **THEN** delivery time is max(1, (7 + 3 + 0) / 4) = max(1, 2.5) = 3 months
+- **THEN** 10 divided by 4 rounds down to 2 months
 
 #### Scenario: Delivery time for rare part
 
-- **GIVEN** availability F (index 5) and 1d6 roll of 4
-- **WHEN** calculating delivery time in months
-- **THEN** delivery time is max(1, (7 + 4 + 5) / 4) = max(1, 4) = 4 months
+- **THEN** F (index 5), roll 4: (7 + 4 + 5) / 4 = 4 months
 
 #### Scenario: Minimum delivery time is 1 unit
 
-- **GIVEN** availability A (index 0) and 1d6 roll of 1
-- **WHEN** calculating delivery time
-- **THEN** delivery time is max(1, (7 + 1 + 0) / 4) = max(1, 2) = 2 units (not less than 1)
+- **THEN** A, roll 1: (7 + 1 + 0) / 4 = 2, never below 1
 
 #### Scenario: Transit units are configurable
 
-- **GIVEN** acquisitionTransitUnit set to 'week'
-- **WHEN** calculating delivery time
-- **THEN** result is in weeks instead of months
+- **THEN** `acquisitionTransitUnit` 'week' gives weeks
 
 ### Requirement: Shopping List Queue
 
-The system SHALL manage a shopping list queue with add, remove, retry, and cooldown logic.
+The shopping list SHALL support add (status 'pending', attempts 0, unique id), remove, retry (attempts + 1, back to 'pending'), and a cooldown blocking retry after a recent attempt.
 
 #### Scenario: Add acquisition request to queue
 
-- **GIVEN** a shopping list
-- **WHEN** adding a new acquisition request for part "Autocannon/10" with availability D
-- **THEN** request is added with status 'pending', attempts 0, and unique ID
+- **THEN** adding "Autocannon/10" (D) creates a pending request with attempts 0 and a unique id
 
 #### Scenario: Remove completed request
 
-- **GIVEN** a shopping list with a delivered request
-- **WHEN** removing the request
-- **THEN** request is removed from the queue
+- **THEN** a delivered request can be removed
 
 #### Scenario: Retry failed acquisition
 
-- **GIVEN** a failed acquisition request with attempts 2
-- **WHEN** retrying the acquisition
-- **THEN** attempts increment to 3 and status changes to 'pending'
+- **THEN** retrying at attempts 2 gives attempts 3, 'pending'
 
 #### Scenario: Cooldown prevents immediate retry
 
-- **GIVEN** a failed acquisition with lastAttemptDate today
-- **WHEN** checking if retry is allowed
-- **THEN** retry is blocked until cooldown period expires
+- **THEN** a failure attempted today cannot retry until the cooldown ends
 
 ### Requirement: Acquisition Day Processor
 
-The system SHALL process pending acquisitions daily, attempt rolls, update statuses, and deliver arrived items.
+The daily processor SHALL roll every eligible pending request: success sets 'in_transit' with `orderedDate` and computed `deliveryDate`; failure stays 'pending' with attempts + 1 and updated `lastAttemptDate`. On `deliveryDate` the request becomes 'delivered', its item enters the parts inventory, and an event is emitted.
 
 #### Scenario: Process pending acquisitions
 
-- **GIVEN** a shopping list with 3 pending requests
-- **WHEN** the acquisition processor runs
-- **THEN** all 3 requests are attempted, rolls are made, and statuses are updated
+- **THEN** 3 pending requests are each rolled and updated
 
 #### Scenario: Successful acquisition enters transit
 
-- **GIVEN** a pending request that rolls successfully
-- **WHEN** the acquisition processor runs
-- **THEN** status changes to 'in_transit', orderedDate is set, deliveryDate is calculated
+- **THEN** success moves to 'in_transit' with dates set
 
 #### Scenario: Failed acquisition remains pending
 
-- **GIVEN** a pending request that rolls unsuccessfully
-- **WHEN** the acquisition processor runs
-- **THEN** status remains 'pending', attempts increment, lastAttemptDate is updated
+- **THEN** failure stays pending, attempts + 1, `lastAttemptDate` updated
 
 #### Scenario: Deliver arrived items
 
-- **GIVEN** an in_transit request with deliveryDate today
-- **WHEN** the acquisition processor runs
-- **THEN** status changes to 'delivered', item is added to parts inventory, event is emitted
+- **THEN** arrival sets 'delivered', adds the part, and emits an event
 
 ### Requirement: Auto-Logistics Scanner
 
-The system SHALL scan units for needed parts and auto-queue acquisition requests when useAutoLogistics is enabled.
+When `useAutoLogistics` is true, the scanner SHALL queue one request per needed part for damaged components, maintain `autoLogisticsStockTarget` percent stock, and never duplicate a queued part; when false it SHALL queue nothing.
 
 #### Scenario: Scan units for needed parts
 
-- **GIVEN** a unit with 3 damaged components requiring parts
-- **WHEN** the auto-logistics scanner runs
-- **THEN** 3 acquisition requests are queued for the needed parts
+- **THEN** 3 damaged components queue 3 requests
 
 #### Scenario: Respect stock target percentage
 
-- **GIVEN** autoLogisticsStockTarget set to 100 (100% stock)
-- **WHEN** the scanner runs
-- **THEN** requests are queued to maintain 100% stock of all parts
+- **THEN** target 100 keeps every part at 100% stock
 
 #### Scenario: Skip already queued parts
 
-- **GIVEN** a part already in the shopping list
-- **WHEN** the scanner runs
-- **THEN** no duplicate request is created for that part
+- **THEN** an already-listed part is not queued again
 
 #### Scenario: Auto-logistics disabled
 
-- **GIVEN** useAutoLogistics set to false
-- **WHEN** the scanner runs
-- **THEN** no requests are auto-queued
+- **THEN** nothing is queued
 
 ### Requirement: Acquisition Request Identity and Legacy Compatibility
 

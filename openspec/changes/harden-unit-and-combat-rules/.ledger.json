@@ -1,6 +1,6 @@
 {
   "name": "harden-unit-and-combat-rules",
-  "status": "in-progress",
-  "reason": "Phase 2 still lacks complete construction measurements and identical movement and attack decisions across callers.",
-  "lastReviewed": "2026-12-12"
+  "status": "implemented",
+  "reason": "Phase 2 reconciled the measured construction, save, movement, ranged attack and replay results in the worktree. The integrated audit records independent review, two unmeasured verifier settings and the limits of standalone replay.",
+  "lastReviewed": "2026-12-14"
 }

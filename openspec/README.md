@@ -9,7 +9,7 @@ Source-of-truth specs, change tracking, and planning for the OpenSpec workflow (
 | **`specs/`** | Canonical specifications (`specs/<name>/spec.md`). Index: `specs/README.md`. |
 | **`changes/`** | Active changes — one directory per in-flight change (kebab-case). |
 | **`changes/archive/`** | Completed changes. Folders are typically prefixed with `YYYY-MM-DD-` for sorting. |
-| **`planning/`** | Long-running roadmaps: `PHASE-*-EXECUTION-PLAN.md` (not OpenSpec “changes,” but spec-linked execution plans). |
+| **`planning/`** | [Active rework plan](planning/ACTIVE-CHANGES-ROADMAP.md) and historical plans. |
 | **`templates/`** | OpenSpec templates and `TEMPLATE_GUIDE.md`. |
 | **`scripts/`** | Terminology and validation helpers (`scripts/README.md`). |
 | **`.sessions/`** | OpenSpec CLI session state (checked in for continuity; safe to ignore locally if your workflow differs). |

@@ -277,8 +277,8 @@ passing execution. An unverified effect or outcome stays "not verified".
     data-impact/engine/suspension requirement stay open.
   - OPEN, C2: support 223/227 is not complete installed-weight parity; residual
     e, FWS/full aerospace components and the complete in-memory data-impact
-    report remain. #3308 closes the engine-owner/dead-code slice, not full
-    aerospace component mass; PR-3 successor #3332 is parked. Evidence:
+    report remain. #3308 covers engine ownership and dead code. Full
+    aerospace component weight remains open. PR-3 successor #3332 is parked. See
     `handoffs/c2-pause/fix/aerospace-engine-mass-parity.md`,
     `parity-5.2-c/PLAN.md`. Close each missing component through the certified
     shared breakdown, handler/editor/census consumers and Java comparisons.

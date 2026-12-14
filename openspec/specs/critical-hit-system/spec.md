@@ -46,16 +46,12 @@ Components SHALL have defined critical hit effects. The life-support component S
 
 ### Requirement: Ammo Explosion
 
-Ammunition critical hits SHALL cause explosions.
+Ammunition critical hits SHALL use [ammo-explosion-system](../ammo-explosion-system/spec.md) for eligibility, damage, containment, transfer and pilot hits.
 
 #### Scenario: Ammo explosion with full damage calculation
 
-- **WHEN** ammunition takes critical hit
-- **THEN** remaining rounds SHALL cause explosion
-- **AND** explosion damage = remainingRounds × damagePerRound
-- **AND** CASE SHALL limit explosion damage to the single location (no transfer)
-- **AND** CASE II SHALL limit transfer to 1 point
-- **AND** without CASE, damage SHALL transfer normally and pilot SHALL take 1 damage
+- **WHEN** a loaded explosive bin takes a critical hit
+- **THEN** resolve remaining rounds × damage per round at the bin location before permitted transfer
 
 ### Requirement: Critical Slot Selection
 

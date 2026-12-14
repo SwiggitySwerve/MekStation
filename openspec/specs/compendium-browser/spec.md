@@ -41,7 +41,7 @@ The main entry point for the Compendium section, providing:
 - **Chassis Index Link**: A direct link to `/compendium/chassis` for browsing
   canonical BattleMech chassis identities, aliases, and variants
 - **Featured Navigation Cards**: Large, visually distinct cards for Unit Database and Equipment Catalog
-- **Quick Reference Panel**: Sticky sidebar with key construction constants (78 critical slots, 10 min heat sinks, 9 max head armor, 10% structure weight)
+- **Quick Reference Panel**: Sticky sidebar with standard biped BattleMech values (78 critical slots, 10 minimum heat sinks, 9 maximum head armor, 10% standard structure weight). Use [location capacities](../critical-slot-allocation/spec.md#requirement-location-slot-counts) for other configurations.
 - **Construction Rules Preview**: Inline navigation to 7 rule sections with search filtering
 
 The chassis index is a catalog identity surface backed by the canonical
