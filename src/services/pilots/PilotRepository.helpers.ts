@@ -1,3 +1,6 @@
+/** @spec openspec/specs/pilot-system/spec.md */
+import type Database from 'better-sqlite3';
+
 import type { IPilotAward } from '@/types/award/AwardInterfaces';
 
 import {
@@ -74,9 +77,21 @@ export interface PilotMissionRow {
   kills: number;
 }
 
-export function rowToPilot(row: PilotRow): IPilot {
-  const db = getSQLiteService().getDatabase();
+/**
+ * `PilotRepository.getById` on an explicit handle, so a read-only
+ * verifier reads a copied store exactly as settlement does.
+ */
+export function readPilot(db: Database.Database, id: string): IPilot | null {
+  const row = db.prepare('SELECT * FROM pilots WHERE id = ?').get(id) as
+    | PilotRow
+    | undefined;
+  return row ? rowToPilot(row, db) : null;
+}
 
+export function rowToPilot(
+  row: PilotRow,
+  db: Database.Database = getSQLiteService().getDatabase(),
+): IPilot {
   const abilityRows = db
     .prepare('SELECT * FROM pilot_abilities WHERE pilot_id = ?')
     .all(row.id) as PilotAbilityRow[];

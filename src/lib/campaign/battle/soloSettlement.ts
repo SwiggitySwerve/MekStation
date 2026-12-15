@@ -12,7 +12,6 @@ import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
 import { saveSoloProgress } from '@/lib/campaign/authority/soloProgress';
 import { planAutoAwards } from '@/lib/campaign/awards/planAutoAwards';
 import { isBattleOutcomeApplied } from '@/lib/campaign/processors/planBattleOutcome';
-import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedDesign';
 import {
   closeSoloOperation,
   readSoloOperation,
@@ -28,6 +27,7 @@ import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { campaignOutcome } from './campaignBattle';
 import { planSoloSettlement } from './planSoloSettlement';
 import { readSoloBattleForSettlement } from './soloEncounter';
+import { soloSettlementDesignDigest } from './soloSettlementDesign';
 
 export function applySoloBattle(
   access: ISoloCampaignAccess,
@@ -55,14 +55,15 @@ export function applySoloBattle(
       const repository = getPilotRepository();
       const designs = new Map<string, string>();
       const pilots = outcome.roster.map((delta) => {
-        const unit = body.rosterProjection?.units.find(
-          (u) => u.unitId === delta.rosterUnitId,
+        designs.set(
+          delta.rosterUnitId,
+          soloSettlementDesignDigest(
+            db,
+            access.campaignId,
+            body,
+            delta.rosterUnitId,
+          ),
         );
-        const assigned =
-          unit && readAssignedDesign(access.campaignId, unit, db);
-        if (assigned?.kind !== 'bound')
-          throw new Error('Missing assigned campaign construction');
-        designs.set(delta.rosterUnitId, assigned.digest);
         const pilot = delta.pilotRef && repository.getById(delta.pilotRef);
         if (
           !pilot ||
