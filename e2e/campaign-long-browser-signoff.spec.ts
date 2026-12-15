@@ -38,6 +38,18 @@ async function waitForCampaignStoresReady(page: Page): Promise<void> {
   );
 }
 
+async function reloadLocalCampaign(page: Page): Promise<void> {
+  await page.reload();
+  // The stores can render before the route checks this browser-only seed.
+  // Wait for the adoption offer, even if the worker is still fetching assets.
+  await page.waitForFunction(
+    () =>
+      window.__ZUSTAND_STORES__?.campaignPersistence.getState().legacyUnadopted,
+    undefined,
+    { timeout: 20_000 },
+  );
+}
+
 async function seedLongCampaign(page: Page): Promise<SeededLongCampaign> {
   await waitForCampaignStoresReady(page);
 
@@ -443,10 +455,7 @@ test.describe('long campaign browser signoff', () => {
         'No active contract',
       );
 
-      // The worker can still be fetching assets after the campaign is ready.
-      // Wait for the reloaded stores and their ten rendered missions.
-      await page.reload();
-      await waitForCampaignStoresReady(page);
+      await reloadLocalCampaign(page);
       await expect(page.getByTestId('campaign-dashboard')).toBeVisible({
         timeout: 20_000,
       });
@@ -509,8 +518,7 @@ test.describe('long campaign browser signoff', () => {
         page.getByTestId(`activity-log-row-${seeded.finalLogId}`),
       ).toContainText('E2E Long Contract 10');
 
-      await page.reload();
-      await waitForCampaignStoresReady(page);
+      await reloadLocalCampaign(page);
       await expect(
         page.getByTestId(`activity-log-row-${seeded.finalLogId}`),
       ).toContainText('E2E Long Contract 10');
