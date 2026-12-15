@@ -94,7 +94,7 @@ const OPEN_CASES: OpenCase[] = [
     family: 'Aerospace',
     shell: 'aerospace-customizer',
     tabs: [...COMMON_TABS, 'Velocity', ...TAIL_TABS],
-    tonnage: '5.0 t',
+    tonnage: '4,999 kg',
     armor: '0',
     movement: '4/6',
     panel: 'fixed-wing-support',
@@ -387,13 +387,19 @@ for (const viewport of VIEWPORTS) {
       await fill(page, diagramFront, '82', viewport.name === 'narrow', '80');
       await expect(front).toHaveValue('82');
       await expect(diagramFront).toHaveValue('82');
-      await expect(statusItem(shell, 'Armor')).toContainText('310');
-      await expect(statusItem(shell, 'Armor')).toContainText('-6 unalloc');
+      // MekStation reprices point edits to preserve the allocation on reload.
+      // Half-ton rounding gives 312 points for 310 allocated
+      // (MegaMek 48fcb2f64 RoundWeight.java:62-68,92-96).
+      const armor = statusItem(shell, 'Armor');
+      await expect(armor).toContainText('310');
+      await expect(armor).toContainText('+2 unalloc');
       await page.reload();
       await expect(shell).toBeVisible();
       await section(page, 'Armor');
       await expect(front).toHaveValue('82');
       await expect(diagramFront).toHaveValue('82');
+      await expect(armor).toContainText('310');
+      await expect(armor).toContainText('+2 unalloc');
       await page.screenshot({
         path: testInfo.outputPath(`ajax-armor-${viewport.name}.png`),
         fullPage: true,
@@ -511,7 +517,9 @@ for (const viewport of VIEWPORTS) {
                 unit.shell,
               )
                 ? 'Troopers'
-                : 'Tonnage',
+                : unit.panel === 'fixed-wing-support'
+                  ? 'Mass'
+                  : 'Tonnage',
             ),
           ).toContainText(unit.tonnage);
           await expect(
@@ -556,12 +564,14 @@ for (const viewport of VIEWPORTS) {
           await expect(
             fields.getByRole('combobox', { name: 'BAR', exact: true }),
           ).toHaveValue('2');
-          await expect(
-            fields.getByRole('combobox', { name: 'Structural Tech Rating' }),
-          ).toHaveValue('');
-          await expect(
-            fields.getByRole('combobox', { name: 'Engine Tech Rating' }),
-          ).toHaveValue('');
+          // Boomerang's catalog record supplies all three ratings.
+          for (const label of ['Structural', 'Engine', 'Armor']) {
+            const rating = fields.getByRole('combobox', {
+              name: `${label} Tech Rating`,
+            });
+            await expect(rating).toHaveValue('3');
+            await expect(rating.locator('option:checked')).toHaveText('D');
+          }
           await expect(
             fields.getByRole('spinbutton', {
               name: 'Fixed-Wing Support Tonnage',
@@ -584,6 +594,7 @@ for (const viewport of VIEWPORTS) {
             'bar',
             'structure-tech',
             'engine-tech',
+            'armor-tech',
           ].entries())
             await fields
               .locator('label')
@@ -704,11 +715,20 @@ for (const viewport of VIEWPORTS) {
           const maximum = await velocity
             .getByTestId('aerospace-max-thrust')
             .innerText();
-          const fuel = velocity.getByTestId('aerospace-fuel-tons-input');
-          await fill(page, fuel, '2.5', true, await fuel.inputValue());
-          const fuelPoints = await velocity
-            .getByText(/fuel points \(/)
-            .innerText();
+          // Boomerang uses a small support chassis, a D-rated engine and a
+          // propeller. Each fuel point costs 12 kg (MegaMek 48fcb2f64,
+          // FixedWingSupport.java:157-179). Edit a whole number of points.
+          const support = unit.panel === 'fixed-wing-support';
+          const fuel = support
+            ? shell.getByRole('spinbutton', { name: 'Fuel Mass (kg)' })
+            : shell.getByTestId('aerospace-fuel-tons-input');
+          const editedMass = support ? '2496' : '2.5';
+          await fill(page, fuel, editedMass, true, await fuel.inputValue());
+          const points = support
+            ? shell.getByRole('spinbutton', { name: 'Fuel Points' })
+            : shell.getByText(/fuel points \(/);
+          if (support) await expect(points).toHaveValue('208');
+          const pointSummary = support ? undefined : await points.innerText();
           await section(page, 'Structure');
           await expect(
             shell.getByTestId('aerospace-safe-thrust-input'),
@@ -716,12 +736,10 @@ for (const viewport of VIEWPORTS) {
           await expect(shell.getByTestId('aerospace-max-thrust')).toHaveText(
             maximum,
           );
-          await expect(
-            shell.getByTestId('aerospace-fuel-tons-input'),
-          ).toHaveValue('2.5');
-          await expect(
-            shell.getByText(fuelPoints, { exact: true }),
-          ).toBeVisible();
+          await expect(fuel).toHaveValue(editedMass);
+          if (pointSummary === undefined)
+            await expect(points).toHaveValue('208');
+          else await expect(points).toHaveText(pointSummary);
           await section(page, 'Velocity');
           await expect(thrust).toHaveValue(editedThrust);
           expect(
@@ -1684,9 +1702,11 @@ test.describe('library persistence and printing', () => {
     await noOverflow(page);
   });
 
+  // MegaMek 48fcb2f64 ArmorType.java:1375-1420. The armor tab
+  // shows whole kilograms for both EDP and standard ProtoMech armor.
   for (const variant of [
-    { model: '', points: 32, mass: '2.400' },
-    { model: 'B', points: 28, mass: '2.100' },
+    { model: '', points: 32, mass: '2,400 kg', standardMass: '1,600 kg' },
+    { model: 'B', points: 28, mass: '2,100 kg', standardMass: '1,400 kg' },
   ]) {
     test(`ProtoMech EDP armor: ${variant.model || 'base'} edit, save, reload and reopen @customizer`, async ({
       page,
@@ -1703,13 +1723,11 @@ test.describe('library persistence and printing', () => {
         await expect(page.getByTestId('protomech-armor-total-used')).toHaveText(
           String(variant.points),
         );
-        await expect(weight).toHaveText(`${variant.mass} t`);
+        await expect(weight).toHaveText(variant.mass);
         await type.selectOption('42');
-        await expect(weight).toHaveText(
-          `${(variant.points * 0.05).toFixed(3)} t`,
-        );
+        await expect(weight).toHaveText(variant.standardMass);
         await type.selectOption('18');
-        await expect(weight).toHaveText(`${variant.mass} t`);
+        await expect(weight).toHaveText(variant.mass);
         await page
           .getByRole('button', { name: 'Save active unit to library' })
           .click();
@@ -1733,7 +1751,7 @@ test.describe('library persistence and printing', () => {
         await page.reload();
         await section(page, 'Armor');
         await expect(type).toHaveValue('18');
-        await expect(weight).toHaveText(`${variant.mass} t`);
+        await expect(weight).toHaveText(variant.mass);
         await page
           .getByRole('button', {
             name: `Close ${chassis} Saved Armor`,
@@ -1750,7 +1768,7 @@ test.describe('library persistence and printing', () => {
         expect((await fetched).ok()).toBe(true);
         await section(page, 'Armor');
         await expect(type).toHaveValue('18');
-        await expect(weight).toHaveText(`${variant.mass} t`);
+        await expect(weight).toHaveText(variant.mass);
         await expect(page.getByTestId('protomech-armor-total-used')).toHaveText(
           String(variant.points),
         );

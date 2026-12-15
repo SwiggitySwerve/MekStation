@@ -123,7 +123,7 @@ export const MEKSTATION_COCKPIT_CRIT_PILOT_DEATH_SOURCE_REFS = [
 export const MEKSTATION_HEAT_PILOT_DAMAGE_SOURCE_REFS = [
   damageMekStationRef(
     'MekStation heat constants define default life-support heat damage and optional MaxTech high-heat pilot-damage avoid target numbers.',
-    'src/constants/heat.ts#L221-L260',
+    'src/constants/heat.ts#L255-L284',
   ),
   damageMekStationRef(
     'MekStation runner heat pilot-damage handling emits PilotHit source=heat and UnitDestroyed cause=pilot_death when heat wounds become lethal.',
@@ -138,7 +138,7 @@ export const MEKSTATION_HEAT_PILOT_DAMAGE_SOURCE_REFS = [
 export const MEKSTATION_MAXTECH_HEAT_CRITICAL_SOURCE_REFS = [
   damageMekStationRef(
     'MekStation heat constants define optional MaxTech heat-scale critical-damage avoid target numbers at heat 36+ and 44+.',
-    'src/constants/heat.ts#L263-L278',
+    'src/constants/heat.ts#L297-L304',
   ),
   damageMekStationRef(
     'MekStation resolveMaxTechHeatCriticalDamage rolls optional heat critical damage and routes failed avoids into the critical-hit resolver.',

@@ -138,17 +138,21 @@
         "src/pages-modules/api/soloCampaign*.ts",
         "src/pages-modules/api/legacySoloWorkspaceGuard.ts",
         "src/components/gameplay/solo*/**",
+        "src/hooks/replay/solo*.ts",
         "src/lib/campaign/authority/solo*.ts",
         "src/lib/campaign/battle/solo*.ts",
+        "src/lib/gameplay/solo*.ts",
         "src/services/campaignPersistence/Solo*.ts",
         "src/types/campaign/Solo*.ts",
+        "src/utils/gameplay/adaptedUnitProjection.ts",
+        "src/utils/gameplay/combatProjection.committedAttack.ts",
         "scripts/phase4/**",
         "e2e/helpers/convertedSoloCompany.ts",
         "e2e/helpers/soloCampaign*.ts"
       ],
       "specs": ["e2e/campaign-solo-operations.spec.ts"],
       "tier": "pr",
-      "notes": "C4 solo creation, launch, recovery, settlement and stale-review refusal. Includes rehearsal on a converted copy. The initial file weight comes from the three passing Chromium cases on the 2026-12-14 integrated build."
+      "notes": "C4 solo creation, launch, recovery, settlement and stale-review refusal. Includes rehearsal on a converted copy. The solo board's forecast and roster in src/lib/gameplay and the solo replay opening in src/hooks/replay are matched by their solo prefix. The initial file weight comes from the three passing Chromium cases on the 2026-12-14 integrated build."
     },
     {
       "id": "campaign-customizer-refit",
@@ -175,7 +179,9 @@
         "src/components/gameplay/TacticalActionDock/**",
         "src/lib/interventions/**",
         "src/pages-modules/gameplay/games/**",
-        "src/engine/InteractiveSession*.ts"
+        "src/engine/InteractiveSession*.ts",
+        "src/utils/gameplay/adaptedUnitProjection.ts",
+        "src/utils/gameplay/combatProjection.committedAttack.ts"
       ],
       "specs": [
         "e2e/attack-intent-composer-journey.spec.ts",

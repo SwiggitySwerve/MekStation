@@ -69,7 +69,7 @@ const WEAPON_INDIRECT_PARITY_SOURCE_REFS = [
   mekstationDeviationSourceRef(
     'MekStation GameEngine.runAttackPhase declares bot attacks through declareAuthoritativeAIAttack and the shared interactive attack-group path, whose attackPreResolutionForInteractiveAttack precomputes computeIndirectFireContext through prepareAttackContext before AttackDeclared emission.',
     'src/engine/InteractiveSession.actions.attackProjection.ts',
-    'L389-L425',
+    'L339-L375',
   ),
   mekstationDeviationSourceRef(
     'MekStation declareInteractiveSessionAttackGroup passes the result of attackPreResolutionForInteractiveAttack into declareAttack.',

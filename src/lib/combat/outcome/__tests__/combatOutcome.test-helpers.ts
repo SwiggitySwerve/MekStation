@@ -20,6 +20,7 @@ import { validateSalvageUnitRecovery } from '@/lib/campaign/salvage/salvageUnitR
 import {
   COMBAT_OUTCOME_VERSION,
   CombatEndReason,
+  type ICombatOutcome,
   PilotFinalStatus,
   UnitFinalStatus,
   UnsupportedCombatOutcomeVersionError,
@@ -32,14 +33,21 @@ import {
   GameStatus,
   type IDamageAppliedPayload,
   type IGameConfig,
+  type IGameCreatedPayload,
   type IGameEvent,
   type IGameSession,
   type IGameUnit,
   type IUnitDestroyedPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
+import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
-import { endGame } from '@/utils/gameplay/gameSessionCore';
+import {
+  endGame,
+  hydrateGameSessionFromEvents,
+} from '@/utils/gameplay/gameSessionCore';
 import { deriveState } from '@/utils/gameplay/gameState';
+import { identitySeed } from '@/utils/gameplay/identitySeed';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
@@ -84,19 +92,13 @@ function buildCompletedSession(): IGameSession {
   return session;
 }
 
-describe('outcome compatibility bytes', () => {
-  it('preserves completed-session fixture outputs outside provenance', () => {
-    const session = buildCompletedSession();
-    // New histories carry replayFidelityVersion 2 in GameCreated. The pinned
-    // bytes predate the stamp, so assert it and strip it (strip proof in
-    // docs/audits/2026-12-11-r11a-fidelity-writer.md).
-    expect(session.events[0].payload).toMatchObject({
-      replayFidelityVersion: 2,
-    });
-    const fixtures = [
-      session,
-      injectKillEvents(session, 'attacker', 'target', 50, true),
-    ].map((fixture) =>
+/**
+ * The two outcomes whose bytes are pinned: the session as it ended, and the
+ * same session after a kill. IDs and times are fixed so the bytes repeat.
+ */
+function compatibilityOutcomes(base: IGameSession): ICombatOutcome[] {
+  return [base, injectKillEvents(base, 'attacker', 'target', 50, true)].map(
+    (fixture) =>
       deriveCombatOutcome(
         {
           ...fixture,
@@ -106,18 +108,59 @@ describe('outcome compatibility bytes', () => {
             id: `event-${index}`,
             gameId: 'compatibility-match',
             timestamp: '2026-11-07T00:00:00Z',
-            payload:
-              index === 0
-                ? (Object.fromEntries(
-                    Object.entries(event.payload).filter(
-                      ([key]) => key !== 'replayFidelityVersion',
-                    ),
-                  ) as typeof event.payload)
-                : event.payload,
           })),
         },
         { capturedAt: '2026-11-07T00:00:00Z' },
       ),
+  );
+}
+
+/**
+ * The whole outcome without what the current writer adds to the opening:
+ * its version, the seed and the house rules.
+ */
+function withoutOpeningAdditions(outcome: ICombatOutcome) {
+  const [opening, ...rest] = outcome.report.log;
+  const { replayFidelityVersion: _version, ...payload } =
+    opening.payload as IGameCreatedPayload;
+  const { seed: _seed, houseRules: _rules, ...settings } = payload.config;
+  return {
+    ...outcome,
+    report: {
+      ...outcome.report,
+      log: [{ ...opening, payload: { ...payload, config: settings } }, ...rest],
+    },
+  };
+}
+
+describe('outcome compatibility bytes', () => {
+  it('keeps the complete producer 3 opening in the outcome log', () => {
+    const current = buildCompletedSession();
+    expect(current.events[0].payload).toMatchObject({
+      replayFidelityVersion: 3,
+      config: {
+        ...config,
+        seed: identitySeed(current.id),
+        houseRules: STANDALONE_HOUSE_RULES,
+      },
+    });
+    expect(deriveCombatOutcome(current).report.log).toEqual(current.events);
+  });
+
+  it('preserves completed-session fixture outputs outside provenance', () => {
+    // The pinned bytes describe a pre-versioned log. Read that opening
+    // directly so the current writer never changes the historical input.
+    const current = buildCompletedSession();
+    const session = hydrateGameSessionFromEvents(current.id, [
+      historicalBattleOpening(current.id, config, units, 'absent'),
+      ...current.events.slice(1),
+    ]);
+    const fixtures = compatibilityOutcomes(session);
+    // The current writer adds a version, a seed and house rules to the
+    // opening. With and without the kill, nothing else in its outcome
+    // differs from the pinned one.
+    expect(compatibilityOutcomes(current).map(withoutOpeningAdditions)).toEqual(
+      fixtures,
     );
     const bytes = JSON.stringify(
       fixtures.map((outcome) => ({

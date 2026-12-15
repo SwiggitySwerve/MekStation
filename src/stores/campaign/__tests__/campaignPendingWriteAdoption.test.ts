@@ -14,7 +14,7 @@
  * the campaign store keeps what localStorage would keep - the copy, its cache
  * key and its marker.
  *
- * @spec openspec/changes/adopt-pending-campaign-write/specs/campaign-persistence/spec.md
+ * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 import type { StoreApi } from 'zustand';
@@ -31,6 +31,7 @@ import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/cam
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { LIFECYCLE_UNSUPPORTED_CODE } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
+import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 
 import { registerCampaignStoreAccessor } from '../campaignStoreAccessor';
 import {
@@ -103,13 +104,19 @@ describe('a reloaded document that owes the server edits', () => {
   }
 
   /** What the server stores when a captured PUT lands. */
-  function landed(put: Captured): SerializedCampaign {
+  function landed(put: Captured, withRules = true): SerializedCampaign {
     const { envelope, baseVersion } = JSON.parse(String(put.init.body)) as {
       envelope: SerializedCampaign;
       baseVersion: number;
     };
     return {
       ...envelope,
+      body: withRules
+        ? {
+            ...envelope.body,
+            houseRules: { ...DEFAULT_HOUSE_RULES_DRAFT, revision: 1 },
+          }
+        : envelope.body,
       version: baseVersion + 1,
       instanceId: HOST,
       authority: sourceCampaignAuthority(),
@@ -350,25 +357,28 @@ describe('a reloaded document that owes the server edits', () => {
   });
 
   describe('our flush landed', () => {
-    it('adopts clean when the flush carried every edit: no push, no stale token', async () => {
-      editInOldDocument();
-      pagehide();
-      server.record = landed(puts()[0]);
-      const sent = puts().length;
-      reloadDocument();
+    it.each(['legacy', 'server rules'])(
+      'adopts a landed flush without a second push (%s)',
+      async (mode) => {
+        editInOldDocument();
+        pagehide();
+        server.record = landed(puts()[0], mode !== 'legacy');
+        const sent = puts().length;
+        reloadDocument();
 
-      await expect(persistence().loadCampaign(local.id)).resolves.toBe(true);
+        await expect(persistence().loadCampaign(local.id)).resolves.toBe(true);
 
-      expect(persistence()).toMatchObject({
-        dirty: false,
-        saveState: 'saved',
-        recoveredPendingWrite: false,
-        baseVersion: BASE + 1,
-      });
-      expect(marker()).toBeNull();
-      await tickDebounce();
-      expect(puts()).toHaveLength(sent);
-    });
+        expect(persistence()).toMatchObject({
+          dirty: false,
+          saveState: 'saved',
+          recoveredPendingWrite: false,
+          baseVersion: BASE + 1,
+        });
+        expect(marker()).toBeNull();
+        await tickDebounce();
+        expect(puts()).toHaveLength(sent);
+      },
+    );
 
     it('keeps local and dirty at the flush row when edits came after the flush', async () => {
       editInOldDocument();
@@ -446,6 +456,24 @@ describe('a reloaded document that owes the server edits', () => {
         baseVersion: BASE,
       });
     }
+
+    it.each([
+      { savedAt: '1984-01-01T00:00:00.000Z' },
+      { originDeviceId: 'another-device' },
+    ])(
+      'keeps identical campaign content in conflict when the write identity changes (%j)',
+      async (changed) => {
+        editInOldDocument();
+        pagehide();
+        server.record = { ...landed(puts()[0]), ...changed };
+        const sent = puts().length;
+        reloadDocument();
+        const held = store.getState().campaign as ICampaign;
+
+        await expect(persistence().loadCampaign(local.id)).resolves.toBe(false);
+        await expectHeldConflict(held, BASE + 1, sent);
+      },
+    );
 
     it('another writer moved the row (digest does not match our flush)', async () => {
       editInOldDocument();

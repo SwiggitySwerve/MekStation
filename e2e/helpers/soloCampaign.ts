@@ -4,7 +4,12 @@
  * simulation shortcuts.
  * @spec openspec/specs/campaign-combat-loop/spec.md
  */
-import { expect, type Page, type Response } from '@playwright/test';
+import {
+  expect,
+  type Locator,
+  type Page,
+  type Response,
+} from '@playwright/test';
 
 type Amounts = Record<string, number>;
 interface ICondition {
@@ -111,9 +116,9 @@ type Reply<Kind extends RequestKind, Status extends number> = Status extends 200
         ? { receipt: IReceipt }
         : { campaignId: string }
   : { code?: string; error: string };
-export const button = (page: Page, name: string) =>
+export const button = (page: Page, name: string): Locator =>
   page.getByRole('button', { name, exact: true });
-export const summary = (page: Page, name: string) =>
+export const summary = (page: Page, name: string): Locator =>
   page.getByRole('region', { name, exact: true });
 export const changedRules = {
   rangedPenaltyPerWound: 0,
@@ -135,7 +140,12 @@ function isResponse(response: Response, kind: string) {
 export async function after<
   Kind extends RequestKind,
   Status extends number = 200,
->(page: Page, kind: Kind, act: () => Promise<unknown>, status?: Status) {
+>(
+  page: Page,
+  kind: Kind,
+  act: () => Promise<unknown>,
+  status?: Status,
+): Promise<Reply<Kind, Status>> {
   const [response] = await Promise.all([
     page.waitForResponse((r) => isResponse(r, kind), { timeout: 60_000 }),
     act(),
@@ -156,11 +166,11 @@ export function command<Kind extends RequestKind, Status extends number = 200>(
   kind: Kind,
   label: string,
   status?: Status,
-) {
+): Promise<Reply<Kind, Status>> {
   return after(page, kind, () => button(page, label).click(), status);
 }
 
-export async function createCompany(page: Page) {
+export async function createCompany(page: Page): Promise<IDesk> {
   await page.goto('/gameplay/campaigns/create', {
     waitUntil: 'domcontentloaded',
     timeout: 90_000,
@@ -198,7 +208,10 @@ export async function createCompany(page: Page) {
   return desk;
 }
 
-export async function openCompany(page: Page, campaignId: string) {
+export async function openCompany(
+  page: Page,
+  campaignId: string,
+): Promise<IDesk> {
   await page.goto('/gameplay/campaigns', {
     waitUntil: 'domcontentloaded',
     timeout: 90_000,
@@ -211,7 +224,11 @@ export async function openCompany(page: Page, campaignId: string) {
   return desk;
 }
 
-export async function stage(page: Page, desk: IDesk, unitId: string) {
+export async function stage(
+  page: Page,
+  desk: IDesk,
+  unitId: string,
+): Promise<IDesk> {
   const form = page.getByTestId('solo-deploy-form');
   await form.getByRole('radio').first().check();
   await form
@@ -243,7 +260,7 @@ export async function stage(page: Page, desk: IDesk, unitId: string) {
   return prepared.desk;
 }
 
-export async function launch(page: Page) {
+export async function launch(page: Page): Promise<IBattle> {
   const { battle } = await command(page, 'Launch', 'Launch battle');
   await expect(page.getByTestId('solo-battle-board')).toBeVisible();
   await expect(page).toHaveURL(/\?matchId=/);
@@ -251,7 +268,10 @@ export async function launch(page: Page) {
   return battle;
 }
 
-export async function playManually(page: Page, opening: IBattle) {
+export async function playManually(
+  page: Page,
+  opening: IBattle,
+): Promise<IBattle> {
   let moved = false;
   let opponent = false;
   let fired = false;
@@ -307,7 +327,7 @@ export async function playManually(page: Page, opening: IBattle) {
   return current;
 }
 
-export async function reviewReplay(page: Page, battle: IBattle) {
+export async function reviewReplay(page: Page, battle: IBattle): Promise<void> {
   const cursor = page.getByTestId('solo-review-event-cursor');
   await expect(
     page.getByRole('heading', { name: 'Battle complete' }),
@@ -326,14 +346,14 @@ export async function reviewReplay(page: Page, battle: IBattle) {
   );
 }
 
-export async function finish(page: Page) {
+export async function finish(page: Page): Promise<IBattle> {
   await button(page, 'Finish with AI').click();
   const { battle } = await command(page, 'Simulate', 'Confirm Finish with AI');
   await reviewReplay(page, battle);
   return battle;
 }
 
-export async function checkNarrowReview(page: Page) {
+export async function checkNarrowReview(page: Page): Promise<void> {
   const size = page.viewportSize()!;
   try {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -360,7 +380,11 @@ export async function checkNarrowReview(page: Page) {
   }
 }
 
-export function checkOpening(desk: IDesk, unitId: string, battle: IBattle) {
+export function checkOpening(
+  desk: IDesk,
+  unitId: string,
+  battle: IBattle,
+): void {
   const { unit, condition } = desk.units.find(
     (row) => row.unit.unitId === unitId,
   )!;
@@ -378,7 +402,7 @@ export function checkOpening(desk: IDesk, unitId: string, battle: IBattle) {
     });
 }
 
-export async function resetRules(page: Page) {
+export async function resetRules(page: Page): Promise<IDesk> {
   await button(page, 'Edit battle rules').click();
   await button(page, 'Reset all choices').click();
   await button(page, 'Reset all').click();

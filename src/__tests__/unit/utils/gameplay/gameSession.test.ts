@@ -18,6 +18,7 @@ import {
   LockState,
 } from '@/types/gameplay';
 import { Facing, MovementType } from '@/types/gameplay';
+import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import {
   createGameSession,
   startGame,
@@ -37,6 +38,7 @@ import {
   allUnitsLocked,
   isGameOver,
 } from '@/utils/gameplay/gameState';
+import { identitySeed } from '@/utils/gameplay/identitySeed';
 
 describe('gameSession', () => {
   // Test fixtures
@@ -77,7 +79,13 @@ describe('gameSession', () => {
       const session = createGameSession(testConfig, testUnits);
 
       expect(session.id).toBeDefined();
-      expect(session.config).toEqual(testConfig);
+      expect(session.config).toEqual({
+        ...testConfig,
+        seed: identitySeed(session.id),
+        houseRules: STANDALONE_HOUSE_RULES,
+      });
+      expect(testConfig).not.toHaveProperty('houseRules');
+      expect(testConfig).not.toHaveProperty('seed');
       expect(session.units).toEqual(testUnits);
       expect(session.events.length).toBe(1);
       expect(session.currentState.status).toBe(GameStatus.Setup);

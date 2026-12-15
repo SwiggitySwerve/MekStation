@@ -28,3 +28,19 @@ The coordinator SHALL require an explicit set of stopped copies, verify a backup
 - **WHEN** the supplied records reconcile but a GM decision remains
 - **THEN** the report distinguishes clean data from readiness and the command exits with status 3
 - **AND** status 0 requires no blockers and no outstanding review for the supplied set
+
+### Requirement: Recognize a saved campaign edit with server-owned rules
+
+The browser SHALL compare a pending flush with the stored record using the schema version, campaign id, save timestamp, origin device and every body field except the server-owned house rules. The existing instance and version checks SHALL still apply.
+
+#### Scenario: A reload or return follows a successful flush
+
+- **GIVEN** an edit flushed at version N and retained house rules on the server
+- **WHEN** the same campaign instance returns the matching write at N+1
+- **THEN** the browser SHALL recognize its write and use N+1 as the base for later edits
+- **AND** an edit made after the flush SHALL remain dirty
+
+#### Scenario: Another write has the same rules
+
+- **WHEN** the record at N+1 differs in a client-written field, save timestamp or origin device
+- **THEN** the browser SHALL NOT adopt that record as its own flush

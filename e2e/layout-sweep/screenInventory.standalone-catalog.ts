@@ -1,8 +1,4 @@
 import {
-  APP_SHELL_CHROME_OVERLAP_TARGETS,
-  APP_SHELL_CHROME_PRIMARY_AFFORDANCE,
-} from './screenInventory.chrome';
-import {
   affordance,
   quarantineAllViewports,
   type SweptScreenEntry,

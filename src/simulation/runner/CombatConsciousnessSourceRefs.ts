@@ -95,7 +95,7 @@ export const MEKSTATION_RPG_TOUGHNESS_PREBATTLE_SOURCE_REFS = [
   ),
   consciousnessMekStationRef(
     'MekStation force-assignment preBattleSessionBuilder maps explicit assigned-pilot rpgToughness into GameCreated pilotToughness seeds for combat state initialization.',
-    'src/lib/gameplay/preBattleSessionBuilder.ts#L64-L128',
+    'src/lib/gameplay/preBattleSessionBuilder.ts#L112-L323',
   ),
   consciousnessMekStationRef(
     'MekStation skirmish preBattleSessionBuilder maps explicit RPG Toughness snapshots into GameCreated pilotToughness seeds for combat state initialization.',
@@ -107,7 +107,7 @@ export const MEKSTATION_RPG_TOUGHNESS_PREBATTLE_SOURCE_REFS = [
   ),
   consciousnessMekStationRef(
     'MekStation force-assignment pre-battle session tests prove numeric rpgToughness reaches session unit state and legacy toughness ability aliases do not imply pilotToughness.',
-    'src/components/gameplay/pages/__tests__/preBattleSessionBuilder.test.ts#L289-L368',
+    'src/components/gameplay/pages/__tests__/preBattleSessionBuilder.test.ts#L368-L451',
   ),
   consciousnessMekStationRef(
     'MekStation skirmish pre-battle session tests prove numeric RPG Toughness snapshots reach session unit state and non-finite values remain absent.',

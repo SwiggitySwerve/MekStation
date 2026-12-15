@@ -26,7 +26,6 @@ import {
 import {
   EncounterStatus,
   PilotSkillTemplate,
-  ScenarioTemplateType,
   TerrainPreset,
   VictoryConditionType,
   type IEncounter,
@@ -34,16 +33,11 @@ import {
   type IMapConfiguration,
   type IOpForConfig,
 } from '@/types/encounter';
-import {
-  ForcePosition,
-  ForceType,
-  type ICreateForceRequest,
-} from '@/types/force';
+import { ForceType, type ICreateForceRequest } from '@/types/force';
 
 import {
   classifyEncounter,
   runCleanup,
-  type ClassificationResult,
   type ManifestEntry,
 } from '../cleanup-broken-encounters';
 

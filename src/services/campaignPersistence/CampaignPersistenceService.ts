@@ -39,7 +39,10 @@ import {
 } from '@/lib/campaign/authority/campaignAuthority';
 import { hydrateCampaignRecord } from '@/lib/campaign/authority/campaignAuthorityHydrate';
 import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
-import { toCampaignSummary } from '@/lib/campaign/persistence';
+import {
+  toCampaignSummary,
+  withoutCampaignHouseRules,
+} from '@/lib/campaign/persistence';
 import {
   storedReplayFenceOf,
   withoutClientFence,
@@ -487,7 +490,7 @@ function prepareCampaignWrite(args: {
 }): PreparedWrite {
   // Campaign choices are changed only by SetHouseRules. This is shared by
   // legacy adoption, initial PUT, snapshot writes and journal checkpoints.
-  const { houseRules: _untrusted, ...body } = args.envelope.body;
+  const body = withoutCampaignHouseRules(args.envelope.body);
   const incoming = hydrateCampaignRecord(
     { ...args.envelope, body },
     args.hostInstanceId,

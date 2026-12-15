@@ -32,6 +32,7 @@ import {
   deserializeCampaignBody,
   getDeviceId,
   migrateSerializedCampaign,
+  withoutCampaignHouseRules,
 } from '@/lib/campaign/persistence';
 import {
   campaignCacheKeyOf,
@@ -311,16 +312,9 @@ export function __resetCampaignPersistenceCoordinationForTests(): void {
 }
 
 /**
- * Digest of the envelope fields a write carries THROUGH the server
- * unchanged.
- *
- * `version`, `instanceId` and `authority` are deliberately excluded: the
- * server pins all three on persist (`prepareCampaignWrite`), so including
- * them would make a record we ourselves wrote fail its own comparison.
- * What is left - schema, id, `savedAt`, origin device and the whole body -
- * is what `saveCampaign` stores verbatim, and `savedAt` is minted per
- * envelope build, so the digest identifies THIS write rather than merely
- * a state that looks like ours.
+ * The saved timestamp and origin device identify a particular write even
+ * when another writer saves identical campaign content. Keep the wire
+ * digest stable for pending markers saved by older browsers.
  *
  * `toCanonicalJson` rather than the journal canonicalizer: the comparison
  * spans a real JSON round-trip through the server's row, and this helper
@@ -339,6 +333,19 @@ function flushedEnvelopeDigest(envelope: SerializedCampaign): string {
       body: envelope.body,
     }),
   );
+}
+
+/**
+ * Compare the read-back record as written by the client. An ordinary PUT
+ * retains the server's house rules, which are absent from the browser PUT.
+ *
+ * @spec openspec/changes/activate-shared-campaign-battles/specs/campaign-persistence/spec.md
+ */
+function storedFlushDigest(record: SerializedCampaign): string {
+  return flushedEnvelopeDigest({
+    ...record,
+    body: withoutCampaignHouseRules(record.body),
+  });
 }
 
 type PersistenceSet = Parameters<StateCreator<CampaignPersistenceStore>>[0];
@@ -1035,7 +1042,7 @@ async function runLoad(
         liveIsCoop: isCoopCampaign(liveForPending),
         cachedInstanceId: readCachedCampaignKey()?.instanceId ?? null,
         record: migrated,
-        digestOf: () => flushedEnvelopeDigest(migrated),
+        digestOf: () => storedFlushDigest(migrated),
         // An edit this document made before its first read landed is not in
         // the marker, so a flush that matches the marker alone must not clean.
         editedBeforeLoad: get().dirty && get().baseVersion === 0,
@@ -1418,7 +1425,7 @@ async function adoptFlushedRevision(
     if (record.version !== flushed.baseVersion + 1) {
       return false;
     }
-    if (flushedEnvelopeDigest(record) !== flushed.envelopeDigest) {
+    if (storedFlushDigest(record) !== flushed.envelopeDigest) {
       return false;
     }
     // A guarded refresh that read before this adoption holds an older row:

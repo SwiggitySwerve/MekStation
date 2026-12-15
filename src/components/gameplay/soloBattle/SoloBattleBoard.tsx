@@ -11,7 +11,7 @@
 import React, { useCallback, useId, useMemo, useState } from 'react';
 
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
-import type { ISoloPlayerView } from '@/lib/campaign/battle/soloPlayerView';
+import type { ISoloCombatProfile } from '@/lib/gameplay/soloRoster';
 import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
 
 import { weaponOptions } from '@/lib/gameplay/soloBattleWeaponForecast';
@@ -57,7 +57,7 @@ export interface ISoloBattleBoardProps {
   /** Server-authoritative session. Only an active battle renders. */
   readonly session: IGameSession;
   /** The player's adapted units: weapons and movement for the planners. */
-  readonly playerAdapted: ISoloPlayerView['playerAdapted'];
+  readonly playerAdapted: readonly ISoloCombatProfile[];
   /** Unit whose activation is pending, or null between activations. */
   readonly activeUnitId: string | null;
   /** True while the parent waits for the server. Disables proposals. */
@@ -89,8 +89,8 @@ export function SoloBattleBoard({
   const { phase, units, status } = session.currentState;
   const isActive = status === GameStatus.Active;
   const { playerIds, movementByUnit, tonnageByUnit, weaponNames } = useMemo(
-    () => projectSoloRoster(playerAdapted, session.units),
-    [playerAdapted, session.units],
+    () => projectSoloRoster(playerAdapted),
+    [playerAdapted],
   );
   const owner = activationOwner(session, playerIds, activeUnitId);
   const playerUnitId = owner === 'player' ? activeUnitId : null;

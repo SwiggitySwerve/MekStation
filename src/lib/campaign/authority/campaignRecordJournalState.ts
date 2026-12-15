@@ -28,6 +28,7 @@ import type {
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { IGmCampaignFundsTransactionEffect } from '@/types/interventions';
 
+import { withoutCampaignHouseRules } from '@/lib/campaign/persistence/campaignEnvelope';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { campaignRecordRow } from '@/services/campaignPersistence/CampaignPersistenceService';
@@ -236,7 +237,7 @@ export function withJournalHouseRules(
 ): SerializedCampaign {
   if (state.houseRules === undefined && record.body.houseRules === undefined)
     return record;
-  const { houseRules: _cached, ...body } = record.body;
+  const body = withoutCampaignHouseRules(record.body);
   return {
     ...record,
     body: state.houseRules ? { ...body, houseRules: state.houseRules } : body,

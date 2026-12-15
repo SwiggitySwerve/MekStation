@@ -101,7 +101,7 @@ for (const width of [390, 1440]) {
           await tab.getByTestId('aerospace-armor-maximize').click();
           await expect(
             tab.getByTestId('aerospace-armor-tonnage-input'),
-          ).toHaveValue(String(unit.tons));
+          ).toHaveJSProperty('valueAsNumber', unit.tons);
           await expect(tab.getByTestId('aerospace-armor-available')).toHaveText(
             String(unit.maximum),
           );

@@ -73,7 +73,7 @@ function runSmokeSimulation(seed: number): ISimulationRunResult {
     );
 
   const runner = new SimulationRunner(seed, undefined, undefined, aiFactory);
-  const raw = runner.run(SMOKE_CONFIG);
+  const raw = runner.run({ ...SMOKE_CONFIG, seed });
 
   return { ...raw, schemaVersion: 2, participants: SMOKE_PARTICIPANTS };
 }
@@ -174,6 +174,8 @@ describe('Swarm smoke — SideKeyedAIPlayer + SimulationRunner (Task 5.11)', () 
     it('produces different results for different seeds (sanity check)', () => {
       const r1 = runSmokeSimulation(10001);
       const r2 = runSmokeSimulation(99999);
+      expect(r1.seed).toBe(10001);
+      expect(r2.seed).toBe(99999);
 
       // With different seeds at least one observable metric should differ.
       // We check turns and event count as proxies — both are extremely unlikely
@@ -207,13 +209,14 @@ describe('Swarm smoke — SideKeyedAIPlayer + SimulationRunner (Task 5.11)', () 
               new BotPlayer(random, behaviorB),
             );
 
+          const seed = 42;
           const runner = new SimulationRunner(
-            42,
+            seed,
             undefined,
             undefined,
             aiFactory,
           );
-          const result = runner.run(SMOKE_CONFIG);
+          const result = runner.run({ ...SMOKE_CONFIG, seed });
 
           // Filter out state-cycle detector hits — these are heuristic cycle
           // detections that fire on short (turnLimit=5) runs when units repeat

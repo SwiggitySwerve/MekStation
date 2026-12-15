@@ -40,7 +40,7 @@ export const GAMEPLAY_VIEW_BOUNDARY_EXCEPTIONS: readonly IImportBoundaryExceptio
     },
     {
       request: 'VM-R6',
-      why: 'Page session controllers in the view tree construct and drive the engine; needs an Engine-owned launch/session facade or a ruling on a controller home outside src/components/gameplay.',
+      why: 'The launch controller usePreBattleLaunch moved to src/pages-modules/gameplay/encounters/. The skirmish hook and session page lifecycle still drive the engine from the view tree until that orchestration moves to src/pages-modules/gameplay/.',
       imports: {
         [`${G}/pages/gameSession/GameSessionPage.lifecycle.ts`]: [
           'src/lib/combat/combatResolution',

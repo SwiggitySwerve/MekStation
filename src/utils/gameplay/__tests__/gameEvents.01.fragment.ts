@@ -12,10 +12,9 @@ import {
   GameSide,
   IGameConfig,
   IGameUnit,
-  Facing,
-  MovementType,
-  IToHitModifier,
 } from '@/types/gameplay';
+import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
+import { identitySeed } from '@/utils/gameplay/identitySeed';
 
 import {
   generateEventId,
@@ -23,24 +22,6 @@ import {
   createGameStartedEvent,
   createGameEndedEvent,
   createPhaseChangedEvent,
-  createInitiativeOrderSetEvent,
-  createInitiativeRolledEvent,
-  createMovementEnhancementActivatedEvent,
-  createGoProneMovementDeclaredEvent,
-  createMovementDeclaredEvent,
-  createMovementLockedEvent,
-  createAttackDeclaredEvent,
-  createAttacksRevealedEvent,
-  createAttackResolvedEvent,
-  createDamageAppliedEvent,
-  createHeatGeneratedEvent,
-  createHeatDissipatedEvent,
-  createPilotHitEvent,
-  createUnitDestroyedEvent,
-  serializeEvent,
-  deserializeEvent,
-  serializeEvents,
-  deserializeEvents,
 } from '../gameEvents';
 
 // =============================================================================
@@ -68,13 +49,6 @@ function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
     piloting: 5,
     ...overrides,
   };
-}
-
-function createTestModifiers(): readonly IToHitModifier[] {
-  return [
-    { name: 'Range', value: 2, source: 'range_calculator' },
-    { name: 'Target Movement', value: 1, source: 'target_movement' },
-  ];
 }
 
 // =============================================================================
@@ -134,8 +108,18 @@ describe('Lifecycle Event Factories', () => {
         units: readonly IGameUnit[];
       };
 
-      expect(payload.config).toBe(config);
-      expect(payload.units).toBe(units);
+      expect(payload.config).toEqual({
+        ...config,
+        seed: identitySeed('game-1'),
+        houseRules: STANDALONE_HOUSE_RULES,
+      });
+      expect(config).not.toHaveProperty('seed');
+      expect(config).not.toHaveProperty('houseRules');
+      expect(payload.units).toStrictEqual(units);
+      expect(payload.units).not.toBe(units);
+      expect(Object.isFrozen(payload.units[0])).toBe(true);
+      expect(Object.isFrozen(units[0])).toBe(false);
+      units.pop();
       expect(payload.units).toHaveLength(2);
     });
 

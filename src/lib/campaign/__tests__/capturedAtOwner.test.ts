@@ -10,25 +10,37 @@
  * `capturedAt`. A new mention fails here, so the question is asked again
  * instead of a reader being patched in quietly.
  *
- * @spec openspec/changes/fix-captured-at-time-domain/specs/campaign-refit-and-prestige/spec.md
+ * @spec openspec/specs/campaign-refit-and-prestige/spec.md
  */
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, relative, sep } from 'path';
 
 const SRC = join(__dirname, '..', '..', '..');
 
-/** Files whose code legitimately names `capturedAt`, and why. */
-const ALLOWED: Readonly<Record<string, string>> = {
-  'types/combat/CombatOutcome.ts':
-    'the field definition (wall-clock provenance)',
-  'lib/combat/outcome/combatOutcome.ts':
-    'the producer: stamps the wall clock unless a caller overrides it',
-  'engine/InteractiveSession.lifecycle.ts':
-    'passes the caller-supplied override through; reads nothing',
-  'lib/campaign/salvage/salvageEngine.ts':
-    'hands the value on as a record stamp; no date comparison',
-  'lib/campaign/salvage/salvageUnitRecovery.ts':
-    'a record stamp (`lastUpdated`); no date comparison',
+// Pin the expressions as well as the files. A new reader inside a known
+// producer must be reviewed just like a reader in a new module.
+const ALLOWED: Readonly<Record<string, readonly string[]>> = {
+  'types/combat/CombatOutcome.ts': ['readonly capturedAt: string;'],
+  'lib/combat/outcome/combatOutcome.ts': [
+    'readonly capturedAt?: string;',
+    'capturedAt: options.capturedAt ?? new Date().toISOString(),',
+  ],
+  'engine/InteractiveSession.lifecycle.ts': ['capturedAt: options.capturedAt,'],
+  // A completed session supplies its own stable wall-clock instant.
+  'lib/campaign/battle/campaignBattle.ts': ['capturedAt: session.updatedAt,'],
+  // Salvage passes the instant through to the record stamp.
+  'lib/campaign/salvage/salvageEngine.ts': ['outcome.capturedAt,'],
+  'lib/campaign/salvage/salvageUnitRecovery.ts': [
+    'capturedAt: string,',
+    'combatState: applyUnitDelta(undefined, delta, matchId, capturedAt),',
+  ],
+  // Browser snapshot provenance is independent of combat outcomes.
+  'services/persistence/cutover/browser/browserStoreTypes.ts': [
+    'readonly capturedAt: string;',
+  ],
+  'services/persistence/cutover/browser/captureBrowserStores.ts': [
+    'capturedAt: (options.now ?? (() => new Date().toISOString()))(),',
+  ],
 };
 
 function sourceFiles(dir: string): string[] {
@@ -64,24 +76,26 @@ function codeOnly(text: string): string {
 }
 
 describe('capturedAt has one owner and no campaign-time readers', () => {
-  const mentions = sourceFiles(SRC)
-    .filter((file) =>
-      codeOnly(readFileSync(file, 'utf8')).includes('capturedAt'),
-    )
-    .map((file) => relative(SRC, file).split(sep).join('/'))
-    .sort();
+  const mentions: Record<string, string[]> = {};
+  for (const file of sourceFiles(SRC)) {
+    const text = codeOnly(readFileSync(file, 'utf8'));
+    if (!text.includes('capturedAt')) continue;
+    mentions[relative(SRC, file).split(sep).join('/')] = text
+      .split('\n')
+      .filter((line) => line.includes('capturedAt'))
+      .map((line) => line.trim());
+  }
 
-  it('is named in code only by the producer, its definition, the override pass-through and the salvage record stamp', () => {
-    expect(mentions).toEqual(Object.keys(ALLOWED).sort());
+  it('limits capturedAt to the reviewed wall-clock definitions and stamps', () => {
+    expect(mentions).toEqual(ALLOWED);
   });
 
   it('is not read by the campaign morale code, which uses appliedOn', () => {
-    expect(mentions).not.toContain(
+    const readers = Object.keys(mentions);
+    expect(readers).not.toContain(
       'lib/campaign/prestige/gatherMoraleSignals.ts',
     );
-    expect(mentions).not.toContain(
-      'lib/campaign/processors/moraleProcessor.ts',
-    );
-    expect(mentions).not.toContain('lib/campaign/appliedOutcomes.ts');
+    expect(readers).not.toContain('lib/campaign/processors/moraleProcessor.ts');
+    expect(readers).not.toContain('lib/campaign/appliedOutcomes.ts');
   });
 });

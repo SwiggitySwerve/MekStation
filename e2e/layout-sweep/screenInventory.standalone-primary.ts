@@ -368,4 +368,42 @@ export const standalonePrimaryEntries: readonly SweptScreenEntry[] = [
     ],
     quarantine: [],
   },
+  {
+    // The desk needs a server-held solo campaign and the owner cookie of the
+    // browser that created it. No scenario pack seeds either, so the delegated
+    // solo journeys prove the desk. A literal goto deterministically reaches
+    // the refusal every other browser sees: a cookieless desk read returns
+    // 403 OWNER_REQUIRED (src/__tests__/api/campaigns/soloOperations.test.ts).
+    id: 'gameplay-campaign-operations-owner-refusal',
+    class: 'standalone',
+    label: 'solo campaign operations owner refusal',
+    manifestPaths: ['/gameplay/campaigns/[id]/operations'],
+    goto: '/gameplay/campaigns/layout-sweep-unowned-solo/operations',
+    primaryAffordances: [
+      affordance({
+        label: 'reload saved state action',
+        role: 'button',
+        name: /^Reload saved state$/i,
+      }),
+    ],
+    overlapTargets: [
+      affordance({
+        label: 'campaigns back link',
+        within: 'main',
+        role: 'link',
+        name: /^Campaigns$/i,
+      }),
+      affordance({ label: 'campaign operations title', testId: 'page-title' }),
+      affordance({
+        label: 'solo owner refusal message',
+        text: 'Open this solo campaign in the browser that created it.',
+      }),
+      affordance({
+        label: 'reload saved state action',
+        role: 'button',
+        name: /^Reload saved state$/i,
+      }),
+    ],
+    quarantine: [],
+  },
 ];

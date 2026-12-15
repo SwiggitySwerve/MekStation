@@ -8,6 +8,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import type { IPhysicalAttackResolvedPayload } from '@/types/gameplay';
+
 import { GameEventType } from '@/types/gameplay';
 
 import type { ISimulationRunResult } from '../runner/types';
@@ -463,7 +465,22 @@ describe('Simulation System Integration', () => {
 
       // Load snapshot and verify
       const loaded = snapshotManager.loadSnapshot(filepath);
-      expect(loaded.id).toBe(`snapshot-${seed}`);
+      // Current recordings preserve the match ID. Only legacy snapshots
+      // without a recorded opening use an ID derived from the snapshot seed.
+      const opening = result1.events[0];
+      expect(opening.type).toBe(GameEventType.GameCreated);
+      expect(loaded.id).toBe(opening.gameId);
+      expect(loaded.currentState.gameId).toBe(opening.gameId);
+      // CombatPhysicalBaselineSchemaPack permits JSON null for a refused
+      // physical attack. Keep every other value intact so NaN fails here.
+      const expectedEvents = result1.events.map((event) => {
+        if (event.type !== GameEventType.PhysicalAttackResolved) return event;
+        const payload = event.payload as IPhysicalAttackResolvedPayload;
+        if (payload.toHitNumber !== Infinity) return event;
+        expect(payload).toMatchObject({ hit: false, roll: 0 });
+        return { ...event, payload: { ...payload, toHitNumber: null } };
+      });
+      expect(loaded.events).toEqual(expectedEvents);
 
       // Run again with same seed and compare
       const runner2 = new SimulationRunner(seed);

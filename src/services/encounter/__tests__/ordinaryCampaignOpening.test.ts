@@ -23,6 +23,7 @@ import {
 import { getForceRepository } from '@/services/forces/ForceRepository';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { EncounterStatus } from '@/types/encounter';
+import { ForceType } from '@/types/force';
 import {
   GameSide,
   type IGameCreatedPayload,
@@ -321,6 +322,128 @@ it('refuses a re-signed opening whose rules or campaign the owner rejects, then 
   expect(service.canPublishEncounter(id, session.id, terminal)).toBe(true);
   expect(service.completeEncounter(id, session.id, terminal)).toMatchObject({
     success: true,
+  });
+});
+
+function storedOpenings(encounterId: string) {
+  return getSQLiteService()
+    .getDatabase()
+    .prepare(
+      'SELECT match_id,campaign_id,opening,digest FROM encounter_battle_openings WHERE encounter_id=?',
+    )
+    .all(encounterId);
+}
+
+function deleteForces(...forceIds: readonly string[]) {
+  for (const forceId of forceIds)
+    expect(getForceRepository().deleteForce(forceId)).toMatchObject({
+      success: true,
+    });
+}
+
+/**
+ * The force cascade considers Draft only once both slots are empty, so both
+ * forces go. This encounter is neither a solo battle nor a hosted match: its
+ * stored opening is the only thing that can keep it launched.
+ * @spec openspec/changes/activate-shared-campaign-battles/specs/encounter-system/spec.md
+ */
+it('keeps a stored campaign battle launched and linked after both forces are deleted, and deletable only once it completes', () => {
+  const { service, id, encounter, create } = fixture();
+  const session = create();
+  expect(service.linkGameSession(id, session.id, session.events)).toMatchObject(
+    { success: true },
+  );
+  const stored = storedOpenings(id);
+  expect(stored).toMatchObject([
+    { match_id: session.id, campaign_id: campaignId },
+  ]);
+  deleteForces(
+    encounter.playerForce!.forceId,
+    encounter.opponentForce!.forceId,
+  );
+  restart();
+  const fresh = getEncounterService();
+  const kept = fresh.getEncounter(id)!;
+  expect([kept.playerForce ?? null, kept.opponentForce ?? null]).toEqual([
+    null,
+    null,
+  ]);
+  expect(kept).toMatchObject({
+    status: EncounterStatus.Launched,
+    gameSessionId: session.id,
+  });
+  expect(storedOpenings(id)).toEqual(stored);
+  expect(fresh.deleteEncounter(id)).toMatchObject({
+    success: false,
+    error: expect.stringMatching(/launched/i),
+  });
+  const terminal = endGame(session, GameSide.Player, 'concede').events;
+  expect(fresh.canPublishEncounter(id, session.id, terminal)).toBe(true);
+  expect(fresh.completeEncounter(id, session.id, terminal)).toMatchObject({
+    success: true,
+  });
+  expect(fresh.getEncounter(id)).toMatchObject({
+    status: EncounterStatus.Completed,
+    gameSessionId: session.id,
+  });
+  expect(fresh.deleteEncounter(id)).toMatchObject({ success: true });
+  expect(fresh.getEncounter(id)).toBeNull();
+});
+
+/**
+ * A standalone launch stores no opening. The campaign battle's stored opening
+ * in the same database must not keep this other encounter launched.
+ * @spec openspec/changes/activate-shared-campaign-battles/specs/encounter-system/spec.md
+ */
+it('returns a launched encounter with no stored match to draft and clears its link beside a stored campaign battle', () => {
+  const { service, id, create } = fixture();
+  const bound = create();
+  expect(service.linkGameSession(id, bound.id, bound.events)).toMatchObject({
+    success: true,
+  });
+  const unbound = (name: string) => {
+    const force = getForceRepository().createForce({
+      name,
+      forceType: ForceType.Lance,
+    });
+    if (!force.id) throw new Error(force.error);
+    return force.id;
+  };
+  const playerForceId = unbound('Unbound player');
+  const opponentForceId = unbound('Unbound opponent');
+  const created = service.createEncounter({ name: 'Standalone' });
+  if (!created.id) throw new Error(created.error);
+  const standalone = created.id;
+  expect(
+    service.updateEncounter(standalone, { playerForceId, opponentForceId }),
+  ).toMatchObject({ success: true });
+  const local = startGame(
+    createGameSession(
+      buildGameConfigFromEncounter(service.getEncounter(standalone)!),
+      [],
+    ),
+    GameSide.Player,
+  );
+  expect(
+    service.linkGameSession(standalone, local.id, local.events),
+  ).toMatchObject({ success: true });
+  expect(service.getEncounter(standalone)).toMatchObject({
+    status: EncounterStatus.Launched,
+    gameSessionId: local.id,
+  });
+  expect(storedOpenings(standalone)).toEqual([]);
+  expect(storedOpenings(id)).toHaveLength(1);
+  deleteForces(playerForceId, opponentForceId);
+  const demoted = service.getEncounter(standalone)!;
+  expect([demoted.playerForce ?? null, demoted.opponentForce ?? null]).toEqual([
+    null,
+    null,
+  ]);
+  expect(demoted.status).toBe(EncounterStatus.Draft);
+  expect(demoted.gameSessionId).toBeUndefined();
+  expect(service.getEncounter(id)).toMatchObject({
+    status: EncounterStatus.Launched,
+    gameSessionId: bound.id,
   });
 });
 

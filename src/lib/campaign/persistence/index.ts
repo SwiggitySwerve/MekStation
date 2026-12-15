@@ -16,7 +16,11 @@ export {
   type CampaignMapKeys,
   type KeysOfType,
 } from './campaignFieldMap';
-export { buildSerializedCampaign, toCampaignSummary } from './campaignEnvelope';
+export {
+  buildSerializedCampaign,
+  toCampaignSummary,
+  withoutCampaignHouseRules,
+} from './campaignEnvelope';
 export {
   CAMPAIGN_LIST_OMISSIONS_HEADER,
   decodeCampaignListOmissions,

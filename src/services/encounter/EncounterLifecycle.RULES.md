@@ -6,12 +6,22 @@ server results. Presentation code must not calculate or persist status.
 
 Configuration recalculation preserves its existing force/victory-condition
 checks. Completed history stays completed. A launched encounter stays launched
-unless force deletion clears both force slots. Readiness changes belong to K6.
+unless force deletion clears both force slots and it has no stored match.
+Readiness changes belong to K6.
+
+A stored match is a solo battle, a hosted match link or the stored opening of
+an ordinary campaign battle, recorded for that encounter (`hasSoloBattle`,
+`isHostedEncounterLink`, `hasOrdinaryBattle`). It owns its own deployment, so
+its original force records may be deleted after launch. The encounter then stays
+Launched and keeps its session link, and an ordinary campaign battle still
+completes with that session's matching terminal history. The repository
+refuses deletion until the encounter completes.
 
 The single transition table allows Draft <-> Ready, Draft/Ready -> Launched,
 and Launched -> Completed. Completed has no outgoing transition. The guarded
-Launched -> Draft cascade clears linkage atomically. Same-session retries are
-acknowledged without changing timestamps. Ordinary linking cannot reassign a
+Launched -> Draft cascade needs both slots cleared and no stored match, and
+clears linkage atomically. Same-session retries are acknowledged without
+changing timestamps. Ordinary linking cannot reassign a
 session. Only explicit pre-battle restart intent may atomically replace a Launched session link. Completed remains terminal;
 completion/replay must match the current link, so an abandoned session is refused.
 Stale linkage on Draft/Ready and missing linkage on Launched are not adopted.

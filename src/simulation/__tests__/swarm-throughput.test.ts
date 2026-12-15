@@ -94,7 +94,7 @@ describe(`Swarm throughput — ${RUN_COUNT} sequential runs in < ${
           undefined,
           aiFactory,
         );
-        runner.run(THROUGHPUT_CONFIG);
+        runner.run({ ...THROUGHPUT_CONFIG, seed: runSeed });
       }
 
       const elapsedMs = Date.now() - startMs;
@@ -132,7 +132,7 @@ describe(`Swarm throughput — ${RUN_COUNT} sequential runs in < ${
           undefined,
           aiFactory,
         );
-        const result = runner.run(THROUGHPUT_CONFIG);
+        const result = runner.run({ ...THROUGHPUT_CONFIG, seed: runSeed });
         // Exclude state-cycle detector hits — these are heuristic cycle
         // detections that fire on short (turnLimit=5) runs when units repeat
         // positions on a small map. The invariant tested here is that no

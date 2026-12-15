@@ -14,7 +14,8 @@
  * `visibilitychange` events the wiring module registers, so the listener
  * install/uninstall pair is covered by the same file.
  *
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-authority/spec.md
+ * @spec openspec/specs/campaign-persistence/spec.md
+ * @spec openspec/specs/campaign-authority/spec.md
  *   - Requirement: Pending client mutations are flushed before the document is discarded
  */
 
@@ -30,6 +31,7 @@ import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthor
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
+import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 import { sha256Sync, toCanonicalJson } from '@/utils/events/hashUtils';
 
 import {
@@ -591,9 +593,8 @@ function parsePutBody(request: CapturedRequest): CampaignPutBody {
 
 /**
  * The row the server holds once a flush PUT has landed: the envelope
- * VERBATIM at `baseVersion + 1`, with the host's own instance and
- * authority pinned over the client's proposal - exactly the record
- * `prepareCampaignWrite` builds and `saveCampaign` stores.
+ * at `baseVersion + 1` with the host's identity and authority.
+ * A campaign created by an ordinary PUT also retains its server rules.
  */
 function storedFromFlush(request: CapturedRequest): SerializedCampaign {
   const { envelope, baseVersion } = parsePutBody(request);
@@ -734,10 +735,17 @@ describe('a flush the document survives is acknowledged by reading the record it
     expect(state.dirty).toBe(true);
   });
 
-  it('adopts the earned revision even when a mutation arrived after the flush', async () => {
+  it('keeps an edit made after a flush when the server retains its house rules', async () => {
     seedDirtyCampaign(campaign);
     flush();
-    server.record = storedFromFlush(putRequests()[0]);
+    const record = storedFromFlush(putRequests()[0]);
+    server.record = {
+      ...record,
+      body: {
+        ...record.body,
+        houseRules: { ...DEFAULT_HOUSE_RULES_DRAFT, revision: 3 },
+      },
+    };
     // A further edit before the tab came back. It clears the
     // already-flushed flag and arms its own save on the STALE token -
     // which is the save the reconciliation has to take over.

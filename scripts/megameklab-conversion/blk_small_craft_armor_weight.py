@@ -33,13 +33,15 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 _INT_PATTERN = re.compile(r"^[+-]?\d+$")
 _BRIDGE_TIMEOUT_SECONDS = 30
 
+# tsx compiles the repository's TypeScript as CommonJS. Node 22 cannot infer
+# its named exports when an ES module imports them from an eval script.
 _TS_BRIDGE_SCRIPT = """
-import { readFileSync } from 'node:fs';
-import { resolveSmallCraftBlkArmorWeightDivergence } from './src/services/conversion/BlkExportAerospaceMetadata';
-import { parseNativeSmallCraftArmorWeight } from './src/services/conversion/smallCraftArmorWeight';
-import { TechBase } from './src/types/enums/TechBase';
-import { isClanTechLevel } from './src/types/formats/ArmorTechSide';
-import { AerospaceMotionType } from './src/types/unit/BaseUnitInterfaces';
+const { readFileSync } = require('node:fs');
+const { resolveSmallCraftBlkArmorWeightDivergence } = require('./src/services/conversion/BlkExportAerospaceMetadata');
+const { parseNativeSmallCraftArmorWeight } = require('./src/services/conversion/smallCraftArmorWeight');
+const { TechBase } = require('./src/types/enums/TechBase');
+const { isClanTechLevel } = require('./src/types/formats/ArmorTechSide');
+const { AerospaceMotionType } = require('./src/types/unit/BaseUnitInterfaces');
 
 const input = JSON.parse(readFileSync(0, 'utf8'));
 const parsed = parseNativeSmallCraftArmorWeight({ armorWeight: input.rawArmorWeight });
@@ -159,10 +161,10 @@ def _parse_small_craft_armor_tech_level(tags: Mapping[str, Any], armor_type_tag:
 
 
 def _invoke_ts_small_craft_owner(payload: Dict[str, Any]) -> Dict[str, Any]:
-    """Call the single TypeScript Small Craft armorWeight owner via node --import tsx."""
+    """Call the single TypeScript Small Craft armorWeight owner through tsx."""
     try:
         completed = subprocess.run(
-            ["node", "--import", "tsx", "-e", _TS_BRIDGE_SCRIPT],
+            ["node", "--require", "tsx/cjs", "-e", _TS_BRIDGE_SCRIPT],
             input=json.dumps(payload),
             text=True,
             encoding="utf-8",
