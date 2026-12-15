@@ -21,7 +21,8 @@
  * never accepted, so the slot wins and the user is told. A slot is never
  * deleted here: orphans are kept and ignored.
  *
- * @spec openspec/changes/add-contract-lifecycle-s1b/specs/mission-contracts/spec.md
+ * @spec openspec/specs/mission-contracts/spec.md
+ * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type { StateStorage } from 'zustand/middleware';
 
@@ -29,6 +30,8 @@ import { bodyHoldsInertContract } from '@/lib/campaign/persistence/lifecycleRead
 
 import { clientSafeStorage } from './clientSafeStorage';
 
+/** The active campaign and its lifecycle slot use the same storage key. */
+export const CAMPAIGN_STORE_PERSIST_NAME = 'campaign-store';
 export const LIFECYCLE_SLOT_SUFFIX = '.lifecycle';
 
 interface ISlot {
@@ -146,7 +149,7 @@ function campaignIdentity(
     id?: unknown;
     name?: unknown;
   } | null;
-  if (name === 'campaign-store') {
+  if (name === CAMPAIGN_STORE_PERSIST_NAME) {
     return {
       id: typeof body?.id === 'string' ? body.id : null,
       name: typeof body?.name === 'string' ? body.name : null,
@@ -160,7 +163,7 @@ function campaignIdentity(
 }
 
 function tombstoneState(name: string, envelope: Envelope): unknown {
-  if (name === 'campaign-store') {
+  if (name === CAMPAIGN_STORE_PERSIST_NAME) {
     const log = envelope.state?.activityLog;
     return {
       campaign: null,
@@ -175,7 +178,7 @@ function tombstoneState(name: string, envelope: Envelope): unknown {
 /** Whether this key is one of the three older code reads. */
 function isProtectedKey(name: string): boolean {
   return (
-    name === 'campaign-store' ||
+    name === CAMPAIGN_STORE_PERSIST_NAME ||
     name.startsWith('missions-') ||
     name.startsWith('campaign-')
   );
@@ -189,7 +192,7 @@ function needsSlot(envelope: Envelope): boolean {
 function hasContent(name: string, envelope: Envelope): boolean {
   const state = envelope.state;
   if (typeof state !== 'object' || state === null) return false;
-  if (name === 'campaign-store') return bodyOf(envelope) !== null;
+  if (name === CAMPAIGN_STORE_PERSIST_NAME) return bodyOf(envelope) !== null;
   if (name.startsWith('missions-')) {
     const { missions, scenarios } = state as {
       missions?: unknown;
@@ -227,7 +230,7 @@ export function createLifecycleAwareStorage(
       if (envelope.lifecycleSlotReleased === slot.stamp) return raw;
 
       const identity = campaignIdentity(name, envelope);
-      if (name === 'campaign-store') {
+      if (name === CAMPAIGN_STORE_PERSIST_NAME) {
         if (identity.id === null || identity.id !== slot.campaignId) {
           return raw;
         }

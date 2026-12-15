@@ -25,7 +25,7 @@
  *     so a day-count mismatch can never masquerade as a balance
  *     divergence.
  *
- * @spec openspec/changes/add-campaign-fast-forward-api/specs/campaign-fast-forward-api/spec.md
+ * @spec openspec/specs/campaign-fast-forward-api/spec.md
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
@@ -33,6 +33,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
+import { establishFastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardBattleRules';
 import { fastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardCampaign';
 import { buildFastForwardFixture } from '@/lib/campaign/fastForward/fastForwardFixture';
 import {
@@ -95,6 +96,7 @@ interface RunResult {
 /** The fast-forward side of the comparison — legitimately imports the driver under test. */
 async function runFastForwardSide(): Promise<RunResult> {
   const fixture = buildFastForwardFixture({ useRoleBasedSalaries: false });
+  establishFastForwardCampaign(fixture.campaign);
   const store = useCampaignStore();
   const startingBalanceCents = fixture.campaign.finances.balance.centsValue;
   const captured: CapturedBattleOutcome[] = [];
@@ -129,6 +131,7 @@ async function runLiveEquivalentSide(
   deferFightsByDays: number,
 ): Promise<RunResult> {
   const fixture = buildFastForwardFixture({ useRoleBasedSalaries: false });
+  establishFastForwardCampaign(fixture.campaign);
   const startingBalanceCents = fixture.campaign.finances.balance.centsValue;
   const fetchImpl = createInProcessApiFetch();
 

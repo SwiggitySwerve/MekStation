@@ -45,6 +45,10 @@ scripts/**
 !scripts/
 !scripts/phase4/
 !scripts/phase4/**
+!scripts/phase5/
+!scripts/phase5/*.ts
+!scripts/phase5/browser/
+!scripts/phase5/browser/*.ts
 !scripts/AGENTS.md
 !scripts/expand-unit-type-requirements.mjs
 !scripts/schema-local-definitions.mjs
