@@ -1,15 +1,19 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 /**
  * Real campaign actions, persist rehydration and dirty wiring, with only the
  * HTTP boundary replaced by an in-memory CAS server. A lost keepalive is
  * captured but never delivered to that server.
- * @spec openspec/changes/adopt-pending-campaign-write/specs/campaign-persistence/spec.md
+ * @spec openspec/specs/campaign-persistence/spec.md
  */
 import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthority';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { Money } from '@/types/campaign/Money';
 import {
   COMBAT_OUTCOME_VERSION,
   CombatEndReason,
@@ -27,7 +31,10 @@ import {
   __resetCampaignPersistenceCoordinationForTests,
   useCampaignPersistenceStore,
 } from '../useCampaignPersistenceStore';
-import { useCampaignRosterStore } from '../useCampaignRosterStore';
+import {
+  CAMPAIGN_ROSTER_STORE_NAME,
+  useCampaignRosterStore,
+} from '../useCampaignRosterStore';
 import { createCampaignStore } from '../useCampaignStore';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
@@ -71,6 +78,29 @@ interface Put {
   keepalive: boolean;
 }
 
+function salariedPilot(amount: number): ICampaignRosterEntry {
+  return {
+    pilotId: 'salaried-pilot',
+    pilotName: 'Salaried Pilot',
+    status: CampaignPilotStatus.Active,
+    wounds: 0,
+    recoveryTime: 0,
+    xp: 0,
+    campaignXpEarned: 0,
+    campaignKills: 0,
+    campaignMissions: 0,
+    primaryRole: CampaignPersonnelRole.PILOT,
+    rankIndex: 0,
+    hireDate: new Date('3025-01-01T00:00:00.000Z'),
+    salary: new Money(amount),
+  };
+}
+
+/** The salary a request or the stored row carries for the only pilot. */
+function salaryIn(envelope: SerializedCampaign): number | undefined {
+  return envelope.body.rosterProjection?.pilots[0]?.salary;
+}
+
 describe('pending battle outcomes through a new document', () => {
   let store: ReturnType<typeof createCampaignStore>;
   let remote: SerializedCampaign;
@@ -89,6 +119,29 @@ describe('pending battle outcomes through a new document', () => {
     useCampaignRosterStore.getState().reset();
     if (saved === null) throw new Error('Missing persisted campaign');
     localStorage.setItem('campaign-store', saved);
+    store = createCampaignStore();
+    bindStore();
+  }
+
+  /**
+   * A new document that kept both browser copies. The campaign and the
+   * roster are stored under separate keys, and each store reads back only
+   * its own JSON.
+   */
+  async function reloadBothCopies(): Promise<void> {
+    uninstallCampaignPersistenceWiring();
+    const savedCampaign = localStorage.getItem('campaign-store');
+    const savedRoster = localStorage.getItem(CAMPAIGN_ROSTER_STORE_NAME);
+    if (savedCampaign === null || savedRoster === null) {
+      throw new Error('Missing a persisted browser copy');
+    }
+    persistence().reset();
+    __resetCampaignPersistenceCoordinationForTests();
+    // Clearing memory also rewrites the stored roster, so put it back.
+    useCampaignRosterStore.getState().reset();
+    localStorage.setItem('campaign-store', savedCampaign);
+    localStorage.setItem(CAMPAIGN_ROSTER_STORE_NAME, savedRoster);
+    await useCampaignRosterStore.persist.rehydrate();
     store = createCampaignStore();
     bindStore();
   }
@@ -151,6 +204,122 @@ describe('pending battle outcomes through a new document', () => {
     jest.useRealTimers();
     localStorage.clear();
   });
+
+  it.each([false, true])(
+    'recognizes a landed flush across two rehydrations and saves only later battle edits (edited: %s)',
+    async (edited) => {
+      store.getState().updateCampaign({ name: 'Flushed before a reload' });
+      persistence().flushPendingMutations();
+      expect(puts).toHaveLength(1);
+      expect(puts[0].keepalive).toBe(true);
+      remote = { ...puts[0].envelope, instanceId: HOST, version: 4 };
+      const claim = store.getState().pendingWrite;
+      expect(claim?.flush).toBeDefined();
+      reload();
+      jest
+        .spyOn(globalThis, 'fetch')
+        .mockRejectedValueOnce(new TypeError('offline'));
+      await expect(persistence().loadCampaign(remote.campaignId)).resolves.toBe(
+        false,
+      );
+      expect(persistence().baseVersion).toBe(0);
+      if (edited) store.getState().enqueueOutcome(outcome());
+      reload();
+      const expected = edited ? [outcome()] : [];
+      expect(store.getState().pendingBattleOutcomes).toEqual(expected);
+      await expect(persistence().loadCampaign(remote.campaignId)).resolves.toBe(
+        true,
+      );
+      expect(store.getState().pendingBattleOutcomes).toEqual(expected);
+      expect(persistence()).toMatchObject({
+        dirty: edited,
+        recoveredPendingWrite: edited,
+        baseVersion: 4,
+      });
+      await debounce();
+      expect(puts).toHaveLength(edited ? 2 : 1);
+      if (edited) {
+        expect(puts[1]).toMatchObject({ baseVersion: 4, keepalive: false });
+      }
+      expect(remote.body.pendingBattleOutcomes).toEqual(expected);
+      expect(remote.body.processedBattleIds).toEqual(['already-processed']);
+      expect(persistence().saveState).toBe('saved');
+      expect(store.getState().pendingWrite).toBeNull();
+    },
+  );
+
+  it.each([5000, 0])(
+    'keeps a pilot salary of %p through a reload of both browser copies, sending nothing until a later edit resaves it',
+    async (amount) => {
+      const campaignId = remote.campaignId;
+      const pilot = () => useCampaignRosterStore.getState().pilots[0];
+      useCampaignRosterStore.setState({
+        campaignId,
+        pilots: [salariedPilot(amount)],
+      });
+      store.getState().updateCampaign({ name: 'Flushed before a reload' });
+      persistence().flushPendingMutations();
+      expect(puts).toHaveLength(1);
+      expect(puts[0].keepalive).toBe(true);
+      expect(salaryIn(puts[0].envelope)).toBe(amount);
+      // The flush landed: the server row is what the request body carried.
+      remote = { ...puts[0].envelope, instanceId: HOST, version: 4 };
+      const flushedPilot = remote.body.rosterProjection?.pilots[0];
+      expect(store.getState().pendingWrite?.flush).toBeDefined();
+
+      await reloadBothCopies();
+      await expect(persistence().loadCampaign(campaignId)).resolves.toBe(true);
+      expect(persistence()).toMatchObject({
+        dirty: false,
+        recoveredPendingWrite: false,
+        baseVersion: 4,
+      });
+      await debounce();
+      expect(puts).toHaveLength(1);
+      expect(store.getState().pendingWrite).toBeNull();
+
+      store.getState().updateCampaign({ name: 'Edited after the reload' });
+      await debounce();
+      expect(puts).toHaveLength(2);
+      expect(puts[1]).toMatchObject({ baseVersion: 4, keepalive: false });
+      expect(salaryIn(puts[1].envelope)).toBe(amount);
+      expect(remote.version).toBe(5);
+      expect(remote.body.rosterProjection?.pilots[0]).toEqual(flushedPilot);
+
+      // A clean reload with no marker, then one more edit.
+      await reloadBothCopies();
+      await expect(persistence().loadCampaign(campaignId)).resolves.toBe(true);
+      await debounce();
+      expect(puts).toHaveLength(2);
+      store.getState().updateCampaign({ name: 'Edited after a clean reload' });
+      await debounce();
+      expect(puts).toHaveLength(3);
+      expect(puts[2]).toMatchObject({ baseVersion: 5, keepalive: false });
+      expect(salaryIn(puts[2].envelope)).toBe(amount);
+      expect(remote.body.rosterProjection?.pilots[0]).toEqual(flushedPilot);
+      expect(pilot().salary?.equals(new Money(amount))).toBe(true);
+    },
+  );
+
+  it.each([5000, 0])(
+    'reads a stored pilot salary of %p back as Money when the roster copy is reloaded',
+    async (amount) => {
+      useCampaignRosterStore.setState({
+        campaignId: remote.campaignId,
+        pilots: [salariedPilot(amount)],
+      });
+      await reloadBothCopies();
+      // The stored roster holds a bare number; the live entry is Money again.
+      expect(
+        JSON.parse(localStorage.getItem(CAMPAIGN_ROSTER_STORE_NAME) ?? '{}')
+          .state.pilots[0].salary,
+      ).toBe(amount);
+      const [pilot] = useCampaignRosterStore.getState().pilots;
+      expect(pilot.salary).toBeInstanceOf(Money);
+      expect(pilot.salary?.equals(new Money(amount))).toBe(true);
+      expect(pilot.pilotId).toBe('salaried-pilot');
+    },
+  );
 
   it('adopts an enqueued outcome after an undelivered flush, without applying or duplicating it on a later save', async () => {
     const battle = outcome();

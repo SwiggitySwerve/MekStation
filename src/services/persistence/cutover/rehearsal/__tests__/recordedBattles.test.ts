@@ -250,6 +250,8 @@ it('names a missing campaign referenced only by a hosted match', async () => {
 
 it.each([
   ['nested', { private: 'private field inside a malformed ID' }],
+  ['oversized', 'private field inside a malformed ID'.repeat(5)],
+  ['padded', '  private field inside a malformed ID '],
   ['null', null],
   ['empty', ''],
 ] as const)(

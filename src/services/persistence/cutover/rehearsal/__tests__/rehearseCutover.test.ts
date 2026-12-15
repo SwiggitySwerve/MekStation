@@ -436,7 +436,7 @@ it.each(['snapshot', 'journal'] as const)(
     const missing = report.blockers.filter(
       ({ code }) => code === 'missing-campaign',
     );
-    expect(missing).toHaveLength(mode === 'journal' ? 5 : 3);
+    expect(missing).toHaveLength(mode === 'journal' ? 7 : 3);
     expect(missing).toEqual(
       expect.arrayContaining([
         {
@@ -450,11 +450,14 @@ it.each(['snapshot', 'journal'] as const)(
           reason: 'solo_rule_receipts',
         })),
         ...(mode === 'journal'
-          ? ids.map((id) => ({
-              code: 'missing-campaign',
-              id,
-              reason: 'campaign-journal',
-            }))
+          ? ids.flatMap((id) => [
+              { code: 'missing-campaign', id, reason: 'campaign-journal' },
+              {
+                code: 'missing-campaign',
+                id,
+                reason: 'campaign_authority_migration',
+              },
+            ])
           : []),
       ]),
     );

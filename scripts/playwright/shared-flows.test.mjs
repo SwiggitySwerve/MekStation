@@ -50,6 +50,7 @@ test('solo campaign changes select the real operation and converted-copy journey
     'src/pages-modules/api/legacySoloWorkspaceGuard.ts',
     'src/components/gameplay/soloDesk/deployment/SoloDeploymentForm.tsx',
     'src/components/gameplay/soloBattle/SoloBattleBoard.tsx',
+    'src/components/gameplay/overlays/FiringArcOverlay.tsx',
     'src/components/gameplay/soloReview/SoloBattleReview.tsx',
     'src/lib/campaign/authority/soloCampaign.ts',
     'src/lib/campaign/battle/soloSettlement.ts',
@@ -355,6 +356,27 @@ test('a map change to notes or owner alone re-runs nothing', () => {
     specs: [],
     dropped: [],
   });
+});
+
+// @spec openspec/specs/campaign-persistence/spec.md
+test('the flush comparison, roster reload and reader gate select the recovery journeys and unload sweep', () => {
+  for (const file of [
+    'src/stores/campaign/campaignFlushedCopy.ts',
+    'src/stores/campaign/campaignRosterStore.helpers.ts',
+    'src/stores/campaign/useCampaignRosterStore.ts',
+    'src/pages-modules/api/campaignLifecycleGate.ts',
+    'e2e/helpers/campaignUnload.ts',
+  ]) {
+    const { specs } = flowSpecsForChanges(map, [file]);
+    for (const spec of specsOf('campaign-persistence'))
+      assert.ok(specs.includes(spec), file + ' should run ' + spec);
+    assert.ok(
+      nightlyFlowHits(map, [file]).some(
+        ({ id }) => id === 'campaign-persistence-sweep',
+      ),
+      file,
+    );
+  }
 });
 
 test('nightly-tier flows a change hits are reported, never selected', () => {

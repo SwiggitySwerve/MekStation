@@ -17,7 +17,6 @@ import { linkCampaignMembers, scanCampaigns } from './campaignLinks';
 import { scanConstructions, scanDesigns } from './designLinks';
 import { scanInstances } from './instanceLinks';
 import { scanRules } from './ruleLinks';
-import { scanSessions } from './sessionLinks';
 import { SqliteLinkCollector } from './sqliteLinkCollector';
 import { SqliteLinkReader } from './sqliteLinkReader';
 import {
@@ -79,7 +78,6 @@ export function inventorySqliteLinks(
     campaigns = scanCampaigns(campaign, out);
     linkCampaignMembers(campaign, campaigns, designs.index, out);
     instances = scanInstances(campaign, designs.index, campaigns, out);
-    scanSessions(campaign, campaigns, out);
     scanRules(campaign, campaigns, out);
   }
   const battles = scanBattles(campaign, matches, campaigns, out);

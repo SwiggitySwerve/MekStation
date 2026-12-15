@@ -48,7 +48,7 @@ import type {
 } from '@/lib/events/journal/EventHistoryExpectedHead';
 import type { AssignedDesignUnit } from '@/types/campaign/AssignedDesign';
 
-import { playerSlotPlaceholderId } from '@/lib/campaign/authority/campaignCreationCheckpoint';
+import { TACTICAL_SLOT_PLACEHOLDERS } from '@/lib/campaign/authority/campaignCreationCheckpoint';
 import {
   campaignLaunchHeadPorts,
   campaignStreamRef,
@@ -166,7 +166,6 @@ function readMissionContext(
     input.sessionId,
   ).filter((claim) => claim.missionId === input.missionId);
   const entry = getCampaignHostRegistry().get(input.sessionId);
-  const placeholders = [playerSlotPlaceholderId(1), playerSlotPlaceholderId(2)];
   // Even a revoked member proves this was a signed session, not a legacy
   // slot-only session. Losing claims or revoking members cannot restore slots.
   const hasSignedMembership =
@@ -177,11 +176,14 @@ function readMissionContext(
          WHERE campaign_id = ? AND session_id = ?
            AND participant_id NOT IN (?, ?) LIMIT 1`,
       )
-      .get(input.campaignId, input.sessionId, ...placeholders) !== undefined;
+      .get(input.campaignId, input.sessionId, ...TACTICAL_SLOT_PLACEHOLDERS) !==
+    undefined;
   if (
     !entry &&
     !hasSignedMembership &&
-    claims.every((claim) => placeholders.includes(claim.participantId))
+    claims.every((claim) =>
+      TACTICAL_SLOT_PLACEHOLDERS.includes(claim.participantId),
+    )
   ) {
     return { kind: 'legacy' };
   }

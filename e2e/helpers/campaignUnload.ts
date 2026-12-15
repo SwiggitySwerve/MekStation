@@ -16,7 +16,11 @@ export type SweepWindow = {
       subscribe: (listener: (state: CampaignSnapshot) => void) => () => void;
     };
     campaignPersistence: {
-      getState: () => { dirty: boolean; saveState: string };
+      getState: () => {
+        dirty: boolean;
+        saveState: string;
+        baseVersion: number;
+      };
     };
   };
 };

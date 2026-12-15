@@ -282,6 +282,7 @@ export default async function handler(
     SerializedCampaign | ConflictResponse | ErrorResponse | LiveWriteRefusal
   >,
 ): Promise<void> {
+  if (req.method === 'GET') varyByLifecycleRules(res);
   if (!initCampaignDb(res)) return;
 
   const id = readCampaignId(req, res, 'id', 'missing or invalid campaign id');
@@ -293,9 +294,6 @@ export default async function handler(
 
   switch (req.method) {
     case 'GET': {
-      // The answer depends on the caller's declared reader level, so a cache
-      // (the service worker's) must key on it.
-      varyByLifecycleRules(res);
       const result = readCampaign(id);
       if (result.kind === 'not_found') {
         // Only a missing row is not-found. Unreadable rows use 500

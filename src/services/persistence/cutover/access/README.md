@@ -35,7 +35,7 @@
 | `seat-generation-regressed`                            | An operation records a later generation than the seat holds, or its seat row is gone                                                                              | Same                                                                  |
 | `seat-key-shared`                                      | Two seats hold one public key and would derive one player ID                                                                                                      | `derivePlayerId`                                                      |
 
-Revoked grants, expired grants, revoked players, former GMs and their delivery cursors are history. They are counted and never refused. A seated session whose match row is absent is counted in `sessions.withoutMatch`, because `DurableMatchStore` deletes some match rows and nothing can attach to a session without its match.
+Revoked grants, expired grants, revoked players, former GMs and their delivery cursors are history. They are counted and never refused. The access check counts a seated session whose match row is absent in `sessions.withoutMatch`. The [link inventory](../links/README.md) separately requires evidence of the session from a revision row or a matching registration before activation.
 
 ## What the test proves with the production owners
 

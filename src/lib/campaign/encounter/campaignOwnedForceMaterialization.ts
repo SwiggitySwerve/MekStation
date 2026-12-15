@@ -66,6 +66,7 @@ import type {
 import { adoptRosterUnitReference } from '@/lib/campaign/authority/campaignAdoptedUnitReference';
 import {
   CAMPAIGN_CREATION_MISSION_ID,
+  TACTICAL_PLAYER_SLOTS,
   playerSlotPlaceholderId,
 } from '@/lib/campaign/authority/campaignCreationCheckpoint';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
@@ -73,7 +74,7 @@ import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryEx
 import type { AssignedForceUnit } from './materializeCampaignMissionEncounter.forceUnits';
 
 /** The tactical slots a launch materializes, in slot order. */
-export const TACTICAL_PLAYER_SLOTS: readonly TacticalPlayerSlot[] = [1, 2];
+export { TACTICAL_PLAYER_SLOTS };
 
 /**
  * Refusal codes. The three head codes are re-used verbatim from

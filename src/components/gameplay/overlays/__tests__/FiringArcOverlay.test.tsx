@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import { axe } from 'jest-axe';
 
 import type { ICombatRangeHex, IHexCoordinate } from '@/types/gameplay';
 
@@ -163,6 +164,98 @@ describe('FiringArcOverlay', () => {
     expect(screen.getByTestId('firing-arc-fill-0,-1')).toHaveAttribute(
       'data-combat-projection-weapons-in-arc',
       'front-laser',
+    );
+  });
+
+  describe('accessible semantics', () => {
+    // ARIA lets only an element with a role carry a name. A bare SVG `g` has
+    // none, so a screen reader may drop its aria-label, and axe reports it as
+    // aria-prohibited-attr (WCAG 4.1.2).
+    it('exposes the overlay as a named group holding one named image per shaded hex', () => {
+      renderOverlay({
+        combatProjectionLookup: projectionLookup([
+          createCombatProjection(hexNeighbor(origin, Facing.North)),
+        ]),
+      });
+
+      const overlay = screen.getByRole('group', { name: 'Firing arc overlay' });
+      expect(overlay).toBe(screen.getByTestId('firing-arc-overlay'));
+
+      const arcHexes = screen.getAllByTestId(/^firing-arc-hex-/);
+      expect(arcHexes).toHaveLength(6);
+      expect(within(overlay).getAllByRole('img')).toEqual(arcHexes);
+      for (const arcHex of arcHexes) {
+        const title = arcHex.querySelector(':scope > title')?.textContent;
+        expect(title).toMatch(/ arc at \(-?\d+, -?\d+\)/);
+        expect(arcHex).toHaveAccessibleName(title ?? '');
+      }
+
+      expect(
+        screen.getByRole('img', {
+          name: /^Front arc at \(0, -1\); Combat projection front arc; attackable; range short at 1 hex/,
+        }),
+      ).toBe(screen.getByTestId('firing-arc-hex-0,-1'));
+      expect(screen.getByRole('img', { name: 'Rear arc at (0, 1)' })).toBe(
+        screen.getByTestId('firing-arc-hex-0,1'),
+      );
+    });
+
+    it.each([
+      ['0,-1', 'FRONT', 'Front arc at (0, -1)'],
+      ['-1,1', 'L ARC', 'Left side arc at (-1, 1)'],
+      ['1,0', 'R ARC', 'Right side arc at (1, 0)'],
+      ['0,1', 'REAR', 'Rear arc at (0, 1)'],
+    ])(
+      'spells out the %s badge abbreviation in the name of its hex image',
+      (key, shortLabel, name) => {
+        renderOverlay();
+
+        const badge = screen.getByTestId(`firing-arc-label-${key}`);
+        expect(badge).toHaveTextContent(shortLabel);
+        expect(badge.closest('[role="img"]')).toBe(
+          screen.getByRole('img', { name }),
+        );
+      },
+    );
+
+    it.each([
+      ['with badges', 1],
+      ['zoomed out, without badges', 0.5],
+    ])(
+      'puts every accessible label on an element whose role can announce it (%s)',
+      async (_case, zoom) => {
+        const { container } = renderOverlay({ zoom });
+        const labelOwner = (element: Element) =>
+          `${element.getAttribute('data-testid')} role=${element.getAttribute('role')}`;
+        const labelled = Array.from(
+          container.querySelectorAll('[aria-label], [aria-labelledby]'),
+        );
+
+        expect(labelled.map(labelOwner)).toEqual([
+          'firing-arc-overlay role=group',
+          'firing-arc-hex-0,-1 role=img',
+          'firing-arc-hex-1,-1 role=img',
+          'firing-arc-hex-1,0 role=img',
+          'firing-arc-hex-0,1 role=img',
+          'firing-arc-hex--1,1 role=img',
+          'firing-arc-hex--1,0 role=img',
+        ]);
+        // The contents of an image are presentational, so a label below one
+        // would never be announced.
+        expect(
+          labelled
+            .filter((element) => element.parentElement?.closest('[role="img"]'))
+            .map(labelOwner),
+        ).toEqual([]);
+
+        // axe fails this rule only for a label with no text beneath it and files
+        // the rest under "incomplete", so both lists have to be empty.
+        const results = await axe(container, {
+          runOnly: { type: 'rule', values: ['aria-prohibited-attr'] },
+        });
+        expect(results.violations.flatMap((rule) => rule.nodes)).toEqual([]);
+        expect(results.incomplete.flatMap((rule) => rule.nodes)).toEqual([]);
+      },
     );
   });
 

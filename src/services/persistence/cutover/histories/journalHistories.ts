@@ -12,7 +12,13 @@
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 
+import { isOpaqueGrantId } from '@/lib/campaign/grants/campaignGrantGuards';
 import { campaignBranchSegmentReader } from '@/lib/campaign/rebuild/campaignBranchSegmentReader';
+import { campaignReplicaItemStreamId } from '@/lib/campaign/replica/campaignReplicaCommittedRules';
+import {
+  CAMPAIGN_REPLICA_STREAM_TYPE,
+  parseCampaignReplicaStreamId,
+} from '@/lib/campaign/replica/campaignReplicaTypes';
 import {
   materializeBranchPath,
   resolveBranchPath,
@@ -89,6 +95,19 @@ function collectStreams(reader: SqliteLinkReader): Map<string, IStreamRows> {
   return streams;
 }
 
+/**
+ * A damaged suffix can move a private grant into the apparent campaign ID.
+ * Require one identifiable grant before using either replica key as evidence.
+ */
+export function replicaJournalOwner(
+  streamId: string,
+): { readonly campaignId: string; readonly itemStreamId: string } | null {
+  const itemStreamId = campaignReplicaItemStreamId(streamId);
+  const item = parseCampaignReplicaStreamId(itemStreamId, isOpaqueGrantId);
+  if (!item) return null;
+  return { campaignId: item.campaignId, itemStreamId };
+}
+
 async function verifyJournal(
   reader: SqliteLinkReader,
 ): Promise<{ journal: SQLiteEventJournal | null; failure: string | null }> {
@@ -123,6 +142,19 @@ export async function inspectJournalHistories(
     const id = `${SqliteHistoryKind.JournalStream}:${stream.streamType}/${stream.streamId}`;
     if (failure !== null)
       out.issue(id, SqliteHistoryIssueCode.JournalUnverified, refs, failure);
+    if (stream.streamType === CAMPAIGN_REPLICA_STREAM_TYPE) {
+      const owner = replicaJournalOwner(stream.streamId);
+      if (
+        !owner ||
+        !streams.has(streamKey(stream.streamType, owner.itemStreamId))
+      )
+        out.issue(
+          id,
+          SqliteHistoryIssueCode.LinkageMismatch,
+          refs,
+          'the replica stream does not identify an existing item stream',
+        );
+    }
 
     const branches: ISqliteHistoryBranch[] = [];
     const supersessions: ISqliteHistorySupersession[] = [];

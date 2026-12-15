@@ -66,6 +66,7 @@ export enum SqliteLinkKind {
   InboxToOutbox = 'inbox-to-outbox',
   SessionToCampaignSession = 'session-to-campaign-session',
   ForceClaimToForce = 'force-claim-to-force',
+  ForceClaimToCreation = 'force-claim-to-creation',
   ForceClaimToMission = 'force-claim-to-mission',
   MatchToCampaign = 'match-to-campaign',
   MatchToCampaignSession = 'match-to-campaign-session',

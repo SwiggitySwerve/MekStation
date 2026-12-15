@@ -34,6 +34,8 @@ import { campaignReplicaStreamId } from './campaignReplicaTypes';
 export const CAMPAIGN_REPLICA_RULES_EVENT_TYPE =
   'CampaignReplicaCommittedRules';
 
+const RULES_STREAM_SUFFIX = '#committed-rules#';
+
 /**
  * Stream id of a grant's rules facts. An item stream id ends with a grant
  * id, which never contains `#`, so an id ending in `#` never names one.
@@ -42,7 +44,14 @@ export function campaignReplicaRulesStreamId(
   campaignId: string,
   grantId: string,
 ): string {
-  return `${campaignReplicaStreamId(campaignId, grantId)}#committed-rules#`;
+  return campaignReplicaStreamId(campaignId, grantId) + RULES_STREAM_SUFFIX;
+}
+
+/** The associated item key, even if only the committed rules survive. */
+export function campaignReplicaItemStreamId(streamId: string): string {
+  return streamId.endsWith(RULES_STREAM_SUFFIX)
+    ? streamId.slice(0, -RULES_STREAM_SUFFIX.length)
+    : streamId;
 }
 
 /** Durable payload: the committed-rules schema, `null` for none. */

@@ -108,6 +108,7 @@ describe('S1b reader gate: GET /api/campaigns/[id] (row A)', () => {
   it('serves a reader that declares it reads the stored rules, byte for byte', async () => {
     const answer = await callGated(idHandler, 'GET', ID, { reader: '2' });
     expect(answer.status).toBe(200);
+    expect(answer.headers['cache-control']).toBe('no-store');
     const stored = JSON.parse(
       rowBytes(ID)?.payload ?? '{}',
     ) as SerializedCampaign;
@@ -121,13 +122,16 @@ describe('S1b reader gate: GET /api/campaigns/[id] (row A)', () => {
     seedRow(envelopeHolding('s1b-legacy', [storedContract('old')]));
     const answer = await callGated(idHandler, 'GET', 's1b-legacy');
     expect(answer.status).toBe(200);
+    expect(answer.headers['cache-control']).toBe('no-store');
     expect(String(answer.headers['vary'])).toContain(
       'X-MekStation-Lifecycle-Rules',
     );
   });
 
   it('keeps 404 ahead of the gate', async () => {
-    expect((await callGated(idHandler, 'GET', 'missing')).status).toBe(404);
+    const answer = await callGated(idHandler, 'GET', 'missing');
+    expect(answer.status).toBe(404);
+    expect(answer.headers['cache-control']).toBe('no-store');
   });
 
   describe('an unreadable version value (answer 7)', () => {
@@ -139,6 +143,7 @@ describe('S1b reader gate: GET /api/campaigns/[id] (row A)', () => {
     it('is read-only for a reader that declares itself, with a named diagnostic', async () => {
       const answer = await callGated(idHandler, 'GET', UID, { reader: '1' });
       expect(answer.status).toBe(200);
+      expect(answer.headers['cache-control']).toBe('no-store');
       expect(answer.headers['x-mekstation-lifecycle-diagnostic']).toBe(
         'unreadable-contract-version',
       );

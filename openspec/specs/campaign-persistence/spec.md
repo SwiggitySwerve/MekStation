@@ -744,6 +744,22 @@ The coordinator SHALL require an explicit set of stopped copies, verify a backup
 - **THEN** the rehearsal SHALL block activation and report the missing campaign ID and referencing table or journal
 - **AND** retained receipts alone SHALL NOT establish an intentional deletion
 
+#### Scenario: Only a secondary record survives
+
+- **WHEN** the last reference is a replica journal, grant, cursor, applied view, migration, replacement receipt, operation review or staged operation
+- **THEN** the rehearsal SHALL block activation for each missing campaign and name each distinct source
+- **AND** item and committed-rules streams for one grant SHALL identify the same replica source
+- **AND** an unpaired rules stream SHALL block even if its owner is present
+- **AND** malformed or ambiguous replica keys SHALL block without exposing private grant IDs
+
+#### Scenario: A co-op session precedes its first revision
+
+- **WHEN** a seat, claim, hosted mission or encounter references a session without a revision row
+- **THEN** the registration match SHALL identify that session only if the stored match ID and campaign ID agree with the reference
+- **AND** an absent match store SHALL leave the reference unchecked and block activation
+- **AND** a creation claim SHALL require a reserved player slot, a recorded GM seat and a force in that campaign
+- **AND** a collision with a real mission or a claim for an unknown force or mission SHALL block activation
+
 #### Scenario: A solo battle outlives its encounter
 
 - **WHEN** a solo battle is inspected before or after settlement
@@ -768,7 +784,36 @@ The browser SHALL compare a pending flush with the stored record using the schem
 - **THEN** the browser SHALL recognize its write and use N+1 as the base for later edits
 - **AND** an edit made after the flush SHALL remain dirty
 
+#### Scenario: An earlier document could not adopt the saved row
+
+- **GIVEN** a flush landed and a second document edited that campaign before it could adopt the server revision
+- **WHEN** the next reload sees the original flush marker beside a newer local campaign, roster or pending battle result
+- **THEN** the local edit SHALL survive and the browser SHALL save it against the verified revision
+- **AND** browser defaults added on reload alone SHALL NOT cause a second write
+
+#### Scenario: A pending edit survives without its roster key
+
+- **WHEN** the verified base or landed flush carries a roster and the browser no longer has this campaign's roster
+- **THEN** the next save SHALL retain that verified roster alongside the later campaign edit
+- **AND** a roster present for the same campaign SHALL take precedence even when empty
+
+#### Scenario: Reloading the roster after a saved flush
+
+- **WHEN** the separate roster returns from browser storage with a numeric salary override
+- **THEN** the roster SHALL preserve that amount, including zero, through reload and the next save
+- **AND** a missing or null salary SHALL keep the role default
+
 #### Scenario: Another write has the same rules
 
 - **WHEN** the record at N+1 differs in a client-written field, save timestamp or origin device
 - **THEN** the browser SHALL NOT adopt that record as its own flush
+
+### Requirement: Keep lifecycle-gated campaign records out of offline caches
+
+A campaign record read SHALL require a network response so the server can check the caller's lifecycle reader level.
+
+#### Scenario: Offline readers cannot reuse another reader's campaign
+
+- **WHEN** a campaign record is requested with or without a declared lifecycle reader level
+- **THEN** the response SHALL include `Cache-Control: no-store` and vary by `X-MekStation-Lifecycle-Rules`
+- **AND** neither the service worker nor the browser HTTP cache may supply a saved response while offline

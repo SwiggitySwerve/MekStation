@@ -20,6 +20,40 @@ function deserializeOptionalDate(value: string | undefined): Date | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
+/**
+ * A roster salary as the C-bill number every stored copy carries.
+ *
+ * A live entry holds `Money`. The roster store's own browser copy is JSON,
+ * so an entry read back after a reload holds the bare number instead. Both
+ * are a salary, and so is zero: only an absent value means "use the role
+ * default".
+ */
+export function rosterSalaryAmount(salary: unknown): number | undefined {
+  if (salary instanceof Money) {
+    return salary.amount;
+  }
+  return typeof salary === 'number' ? salary : undefined;
+}
+
+/**
+ * Give an entry read from a JSON copy its `Money` salary back. An entry that
+ * needs no change is returned as it is.
+ */
+export function reviveRosterEntrySalary(
+  entry: ICampaignRosterEntry,
+): ICampaignRosterEntry {
+  const stored: unknown = entry.salary;
+  if (stored === undefined || stored instanceof Money) {
+    return entry;
+  }
+  const amount = rosterSalaryAmount(stored);
+  if (amount !== undefined) {
+    return { ...entry, salary: new Money(amount) };
+  }
+  const { salary: _notASalary, ...withoutSalary } = entry;
+  return withoutSalary;
+}
+
 export function serializeRosterEntry(
   entry: ICampaignRosterEntry,
 ): SerializedCampaignRosterEntry {
@@ -28,10 +62,11 @@ export function serializeRosterEntry(
     ...rest,
     hireDate: dateToIso(hireDate) ?? new Date(0).toISOString(),
   };
+  const salaryAmount = rosterSalaryAmount(salary);
   const promotionDate = dateToIso(lastPromotionDate);
   return {
     ...serialized,
-    ...(salary ? { salary: salary.amount } : {}),
+    ...(salaryAmount !== undefined ? { salary: salaryAmount } : {}),
     ...(promotionDate ? { lastPromotionDate: promotionDate } : {}),
   };
 }
@@ -40,10 +75,11 @@ export function deserializeRosterEntry(
   entry: SerializedCampaignRosterEntry,
 ): ICampaignRosterEntry {
   const { hireDate, lastPromotionDate, salary, ...rest } = entry;
+  const salaryAmount = rosterSalaryAmount(salary);
   return {
     ...rest,
     hireDate: deserializeOptionalDate(hireDate) ?? new Date(0),
-    ...(salary !== undefined ? { salary: new Money(salary) } : {}),
+    ...(salaryAmount !== undefined ? { salary: new Money(salaryAmount) } : {}),
     ...(lastPromotionDate
       ? { lastPromotionDate: deserializeOptionalDate(lastPromotionDate) }
       : {}),

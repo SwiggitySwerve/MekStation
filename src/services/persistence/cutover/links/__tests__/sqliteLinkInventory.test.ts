@@ -561,6 +561,30 @@ describe('inventorySqliteLinks flags each defect explicitly', () => {
     expect(codes(inventory)).toHaveLength(4);
   });
 
+  it('resolves a hosted encounter, mission and seats through the same registered session before its first revision', () => {
+    const inventory = inventoryOf({
+      campaign: 'DELETE FROM campaign_session',
+      matches: `INSERT INTO mp_matches (match_id, status, created_at, updated_at, meta_json)
+        SELECT 'sess-1', 'lobby', created_at, updated_at,
+          json_set(json_remove(meta_json, '$.coopMission'), '$.matchId', 'sess-1',
+            '$.coopCampaign', json_object('campaignId', '${CAMPAIGN}'))
+        FROM mp_matches WHERE match_id = '${HOSTED_MATCH}'`,
+    });
+    expect(codes(inventory)).toEqual([]);
+    for (const kind of [
+      SqliteLinkKind.HostedLinkToCampaignSession,
+      SqliteLinkKind.MatchToCampaignSession,
+      SqliteLinkKind.SessionToCampaignSession,
+    ]) {
+      const links = linksOf(inventory, kind);
+      expect(links.length).toBeGreaterThan(0);
+      for (const link of links) {
+        expect(link.status).toBe(SqliteLinkStatus.Resolved);
+        expect(link.targets.map((row) => row.table)).toEqual(['mp_matches']);
+      }
+    }
+  });
+
   it('keeps both campaign references when hosted mission and registration disagree', () => {
     const inventory = inventoryOf({
       matches: `UPDATE mp_matches SET meta_json = json_set(

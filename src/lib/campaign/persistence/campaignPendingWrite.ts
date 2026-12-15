@@ -19,7 +19,7 @@
  * Pure on purpose. It reads no store, no clock and no network; the caller
  * supplies every fact and applies the verdict.
  *
- * @spec openspec/changes/adopt-pending-campaign-write/specs/campaign-persistence/spec.md
+ * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 /** What the last discard-time flush sent: evidence, never an acknowledgement. */
@@ -206,6 +206,9 @@ export interface IPendingWriteDecisionInput {
   readonly digestOf: () => string;
   /** An edit this document made before its first read landed. */
   readonly editedBeforeLoad: boolean;
+  /** An earlier document may have edited before adopting a token, leaving
+   * the old marker intact. Check the copy only after proving our own write. */
+  readonly localCopyMatchesFlush: () => boolean;
 }
 
 /** The section 3 decision table, in order. */
@@ -239,7 +242,9 @@ export function decidePendingWrite(
     record.version === flush.baseVersion + 1 &&
     input.digestOf() === flush.digest
   ) {
-    return marker.editSeq === flush.editSeq && !input.editedBeforeLoad
+    return marker.editSeq === flush.editSeq &&
+      !input.editedBeforeLoad &&
+      input.localCopyMatchesFlush()
       ? { kind: 'adopt-flushed' }
       : { kind: 'keep-local', viaFlush: true };
   }

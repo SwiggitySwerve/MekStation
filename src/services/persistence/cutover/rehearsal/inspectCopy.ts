@@ -5,6 +5,9 @@
  */
 import Database from 'better-sqlite3';
 
+import { CAMPAIGN_REPLICA_STREAM_TYPE } from '@/lib/campaign/replica/campaignReplicaTypes';
+import { CAMPAIGN_COMBAT_OUTCOME_REPLACEMENT_TABLE } from '@/lib/multiplayer/server/history/CoordinatedOutcomeCorrectionTarget';
+
 import type { ICopyPaths } from './prepareCopies';
 
 import { verifyCopiedAccess } from '../access';
@@ -25,12 +28,15 @@ import {
   SqliteHistoryIssueCode,
   inspectAndVerifyHostedContinuations,
 } from '../histories';
+import { replicaJournalOwner } from '../histories/journalHistories';
 import {
   SqliteLinkKind,
   SqliteLinkStatus,
+  SqliteLinkStore,
   type ISqliteLink,
   type ISqliteLinkInventory,
 } from '../links';
+import { SqliteLinkReader, text } from '../links/sqliteLinkReader';
 import {
   CampaignJoinStatus,
   reconcileBrowserLinks,
@@ -97,6 +103,7 @@ function databaseSummary(
  * reference, never row keys that could include private owner or command IDs.
  */
 function missingCampaigns(
+  campaign: Database.Database,
   links: ISqliteLinkInventory,
   histories: ISqliteHistoryReport,
 ): IRehearsalBlocker[] {
@@ -116,17 +123,42 @@ function missingCampaigns(
   const present = new Set(
     links.campaigns.map((campaign) => campaign.campaignId),
   );
-  for (const history of histories.histories)
-    if (
-      history.kind === SqliteHistoryKind.JournalStream &&
-      history.campaignId !== null &&
-      !present.has(history.campaignId)
-    )
+  // Access, migration and solo evidence belongs to separate inspections.
+  // Join only the campaign identities here. Keep credentials, row keys and
+  // the contents of those records out of the link inventory.
+  const reader = new SqliteLinkReader(SqliteLinkStore.Campaign, campaign);
+  for (const table of [
+    'campaign_grant',
+    'campaign_participant_cursor',
+    'campaign_public_applied_view',
+    'campaign_authority_migration',
+    CAMPAIGN_COMBAT_OUTCOME_REPLACEMENT_TABLE,
+    'solo_operation_reviews',
+    'solo_operation_staging',
+  ]) {
+    for (const row of reader.table(table).rows) {
+      const id = text(row.cells.campaign_id);
+      if (!id?.trim())
+        issues.push({ code: 'sqlite-link', reason: 'unparseable-record' });
+      else if (!present.has(id))
+        issues.push({ code: 'missing-campaign', id, reason: table });
+    }
+  }
+
+  for (const history of histories.histories) {
+    if (history.kind !== SqliteHistoryKind.JournalStream) continue;
+    // A rules stream can still name its campaign after its item stream is lost.
+    const replica = history.streamType === CAMPAIGN_REPLICA_STREAM_TYPE;
+    const id = replica
+      ? replicaJournalOwner(history.streamId)?.campaignId
+      : history.campaignId;
+    if (id != null && !present.has(id))
       issues.push({
         code: 'missing-campaign',
-        id: history.campaignId,
-        reason: 'campaign-journal',
+        id,
+        reason: replica ? CAMPAIGN_REPLICA_STREAM_TYPE : 'campaign-journal',
       });
+  }
   return issues;
 }
 
@@ -241,13 +273,26 @@ export async function inspectCopy(
         inspection: await inspectSqliteHistories(handles),
         continuations: null,
       };
-  issues.push(...missingCampaigns(links, histories));
+  issues.push(...missingCampaigns(campaign, links, histories));
   // An old completed recording can still be reviewed without its rules.
   // Every other issue, including an unexplained discarded branch of a
   // completed match, needs resolution before the stores can switch.
-  for (const { historyId: id, code: reason } of histories.issues)
+  // Replica stream IDs contain private grant IDs. Only the history class
+  // belongs in a diagnostic when the stream cannot be identified safely.
+  const replicaIds = new Set(
+    histories.histories
+      .filter((h) => h.streamType === CAMPAIGN_REPLICA_STREAM_TYPE)
+      .map((h) => h.id),
+  );
+  for (const { historyId, code: reason } of histories.issues)
     if (reason !== SqliteHistoryIssueCode.ProvenanceMissing)
-      issues.push({ code: 'sqlite-history', id, reason });
+      issues.push({
+        code: 'sqlite-history',
+        id: replicaIds.has(historyId)
+          ? CAMPAIGN_REPLICA_STREAM_TYPE
+          : historyId,
+        reason,
+      });
   for (const check of hosted?.checks ?? [])
     if (!check.verified)
       issues.push({

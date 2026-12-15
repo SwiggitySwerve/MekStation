@@ -20,7 +20,8 @@ export const modeAvailability: Readonly<
   coop: {
     status: 'preview',
     label: 'Preview',
-    sentence: 'Some campaign changes can be lost after saving or reloading.',
+    sentence:
+      'Co-op missions may fail to launch or record results. You can lose changes after saving or reloading.',
   },
   p2p: {
     status: 'disabled',

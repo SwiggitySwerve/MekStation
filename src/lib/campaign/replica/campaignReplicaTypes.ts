@@ -50,6 +50,36 @@ export function campaignReplicaStreamId(
 }
 
 /**
+ * The campaign and grant an item stream id names, or null for an id
+ * `campaignReplicaStreamId` would not build. A grant id has no `#`, so the
+ * last `#` is the only place the two can meet. When inspecting an unknown
+ * copy, require a recognized grant and reject a second possible grant in
+ * the campaign portion before reporting that ID.
+ */
+export function parseCampaignReplicaStreamId(
+  streamId: string,
+  recognizesGrant?: (id: string) => boolean,
+): { readonly campaignId: string; readonly grantId: string } | null {
+  const cut = streamId.lastIndexOf('#');
+  if (cut < 0) return null;
+  const campaignId = streamId.slice(0, cut);
+  const grantId = streamId.slice(cut + 1);
+  if (
+    recognizesGrant &&
+    (!recognizesGrant(grantId) ||
+      campaignId.split('#').slice(1).some(recognizesGrant))
+  )
+    return null;
+  try {
+    return campaignReplicaStreamId(campaignId, grantId) === streamId
+      ? { campaignId, grantId }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Durable journal payload for one received delivery item.
  *
  * deliveryEpochId lives here (on every row) so a restart can resume

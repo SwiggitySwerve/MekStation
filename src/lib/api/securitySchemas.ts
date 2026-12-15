@@ -7,10 +7,10 @@ import {
   battleTurnLimitSchema,
 } from '@/types/gameplay/BattleLimits';
 import { TeamLayoutSchema } from '@/types/multiplayer/Lobby';
+import { MultiplayerEntityIdSchema } from '@/types/multiplayer/MultiplayerEntityId';
 
 const PASSWORD_MAX_LENGTH = 512;
 const DISPLAY_NAME_MAX_LENGTH = 64;
-const ID_MAX_LENGTH = 128;
 
 const LocalSeatIdSchema = z.enum(['local-seat-1', 'local-seat-2']);
 const LocalSeatOperatorFields = {
@@ -21,7 +21,7 @@ const LocalSeatOperatorFields = {
     .int()
     .nonnegative()
     .max(Number.MAX_SAFE_INTEGER),
-  operationId: z.string().trim().min(1).max(ID_MAX_LENGTH),
+  operationId: MultiplayerEntityIdSchema,
 };
 
 export const LocalSeatBodySchema = z.discriminatedUnion('action', [
@@ -46,13 +46,7 @@ export const LocalSeatBodySchema = z.discriminatedUnion('action', [
     .strict(),
 ]);
 
-const OptionalEntityIdSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(ID_MAX_LENGTH)
-  .nullable()
-  .optional();
+const OptionalEntityIdSchema = MultiplayerEntityIdSchema.nullable().optional();
 
 export const TokenIssueBodySchema = z
   .object({
@@ -79,11 +73,9 @@ export const UnlockIdentityBodySchema = z
   })
   .strict();
 
-const PlayerIdSchema = z.string().trim().min(1).max(ID_MAX_LENGTH);
-
 const SideAssignmentSchema = z
   .object({
-    playerId: PlayerIdSchema,
+    playerId: MultiplayerEntityIdSchema,
     side: z.enum(['player', 'opponent']),
   })
   .strict();
@@ -97,11 +89,11 @@ const HexCoordinateSchema = z
 
 const MatchUnitBootstrapEntrySchema = z
   .object({
-    unitId: z.string().trim().min(1).max(ID_MAX_LENGTH),
-    unitRef: z.string().trim().min(1).max(ID_MAX_LENGTH),
+    unitId: MultiplayerEntityIdSchema,
+    unitRef: MultiplayerEntityIdSchema,
     side: z.enum(['player', 'opponent']),
     name: z.string().trim().min(1).max(128).optional(),
-    pilotRef: z.string().trim().min(1).max(ID_MAX_LENGTH).optional(),
+    pilotRef: MultiplayerEntityIdSchema.optional(),
     gunnery: z.number().finite().int().min(0).max(8).optional(),
     piloting: z.number().finite().int().min(0).max(8).optional(),
     startHex: HexCoordinateSchema.optional(),
@@ -123,10 +115,10 @@ const MatchConfigSchema = z
 
 const CampaignRosterUnitSchema = z
   .object({
-    unitId: z.string().trim().min(1).max(ID_MAX_LENGTH),
+    unitId: MultiplayerEntityIdSchema,
     designation: z.string().trim().min(1).max(128),
     status: z.enum(['operational', 'damaged', 'destroyed']),
-    unitRef: z.string().trim().min(1).max(ID_MAX_LENGTH).optional(),
+    unitRef: MultiplayerEntityIdSchema.optional(),
     unitSource: z.enum(['canonical', 'custom']).optional(),
     // The library version pinned at enroll, which the co-op builder copies
     // onto each unit that has one: optional, and a positive integer when
@@ -138,27 +130,27 @@ const CampaignRosterUnitSchema = z
 
 const CampaignRosterPilotSchema = z
   .object({
-    pilotId: z.string().trim().min(1).max(ID_MAX_LENGTH),
+    pilotId: MultiplayerEntityIdSchema,
     name: z.string().trim().min(1).max(128),
   })
   .strict();
 
 const CampaignAcceptedContractSchema = z
   .object({
-    contractId: z.string().trim().min(1).max(ID_MAX_LENGTH),
+    contractId: MultiplayerEntityIdSchema,
     name: z.string().trim().min(1).max(128),
-    employerFactionId: z.string().trim().min(1).max(ID_MAX_LENGTH),
+    employerFactionId: MultiplayerEntityIdSchema,
   })
   .strict();
 
 const CampaignAuthoritativeStateSchema = z
   .object({
-    campaignId: z.string().trim().min(1).max(ID_MAX_LENGTH),
+    campaignId: MultiplayerEntityIdSchema,
     day: z.number().finite().int().nonnegative(),
     balance: z.number().finite(),
     rosterUnits: z.record(z.string(), CampaignRosterUnitSchema),
     forceUnits: z
-      .record(z.string(), z.array(z.string().trim().min(1).max(ID_MAX_LENGTH)))
+      .record(z.string(), z.array(MultiplayerEntityIdSchema))
       .optional(),
     pilots: z.record(z.string(), CampaignRosterPilotSchema),
     contracts: z.record(z.string(), CampaignAcceptedContractSchema),
@@ -169,7 +161,7 @@ const CampaignAuthoritativeStateSchema = z
 
 const CoopCampaignRegistrationSchema = z
   .object({
-    campaignId: z.string().trim().min(1).max(ID_MAX_LENGTH),
+    campaignId: MultiplayerEntityIdSchema,
     state: CampaignAuthoritativeStateSchema,
     arbitrationMode: z.enum(['auto-approve', 'host-review']).optional(),
   })
@@ -184,7 +176,7 @@ const CreateMultiplayerMatchObjectSchema = z
       .min(1)
       .max(DISPLAY_NAME_MAX_LENGTH)
       .optional(),
-    playerIds: z.array(PlayerIdSchema).min(1).max(8).optional(),
+    playerIds: z.array(MultiplayerEntityIdSchema).min(1).max(8).optional(),
     sideAssignments: z.array(SideAssignmentSchema).min(1).max(8).optional(),
     unitBootstrap: z
       .array(MatchUnitBootstrapEntrySchema)
@@ -210,19 +202,17 @@ export const CreateMultiplayerMatchBodySchema =
     path: ['aiSlots'],
   });
 
-const MissionEntityIdSchema = z.string().trim().min(1).max(ID_MAX_LENGTH);
-
 export const CreateCoopMissionMatchBodySchema =
   CreateMultiplayerMatchObjectSchema.extend({
     unitBootstrap: z.array(MatchUnitBootstrapEntrySchema).min(1).max(24),
     coopCampaign: z
       .object({
-        campaignId: MissionEntityIdSchema,
-        sessionId: MissionEntityIdSchema,
-        missionId: MissionEntityIdSchema,
+        campaignId: MultiplayerEntityIdSchema,
+        sessionId: MultiplayerEntityIdSchema,
+        missionId: MultiplayerEntityIdSchema,
         expectedHead: z
           .object({
-            branchId: MissionEntityIdSchema,
+            branchId: MultiplayerEntityIdSchema,
             revision: z
               .number()
               .int()
@@ -239,9 +229,9 @@ export const CreateCoopMissionMatchBodySchema =
           .array(
             z
               .object({
-                forceId: MissionEntityIdSchema,
+                forceId: MultiplayerEntityIdSchema,
                 choice: z.enum(['deploy', 'command-hq']),
-                unitIds: z.array(MissionEntityIdSchema).max(8),
+                unitIds: z.array(MultiplayerEntityIdSchema).max(8),
               })
               .strict(),
           )

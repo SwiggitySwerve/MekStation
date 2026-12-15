@@ -29,6 +29,7 @@ import { EncounterStatus } from '@/types/encounter';
 
 import type { ICampaignIndex } from './campaignLinks';
 import type { IHostedMatch } from './hostedMatchLinks';
+import type { CampaignSessionLookup } from './sessionLinks';
 
 import { indexBy, type SqliteLinkCollector } from './sqliteLinkCollector';
 import {
@@ -69,10 +70,18 @@ export interface IEncounterLaunchInputs {
   readonly encounters: ReadonlyMap<string, readonly ISqliteLinkRow[]>;
   /** Parseable hosted matches by match id. */
   readonly metas: ReadonlyMap<string, IHostedMatch>;
+  readonly session: CampaignSessionLookup;
 }
 
 export function scanEncounterLaunches(
-  { campaign, matches, campaigns, encounters, metas }: IEncounterLaunchInputs,
+  {
+    campaign,
+    matches,
+    campaigns,
+    encounters,
+    metas,
+    session,
+  }: IEncounterLaunchInputs,
   out: SqliteLinkCollector,
 ): IEncounterLaunchRecords {
   const openings = new Map<string, IEncounterOpeningRecord>();
@@ -195,11 +204,6 @@ export function scanEncounterLaunches(
   const matchRows = indexBy(matches?.table('mp_matches').rows ?? [], (row) =>
     text(row.cells.match_id),
   );
-  const sessionKey = (campaignId: unknown, sessionId: unknown) =>
-    JSON.stringify([campaignId, sessionId]);
-  const sessions = indexBy(campaign.table('campaign_session').rows, (row) =>
-    sessionKey(row.cells.campaign_id, row.cells.session_id),
-  );
   for (const row of campaign.table(HOSTED_ENCOUNTER_LINKS_TABLE).rows) {
     const matchId = text(row.cells.match_id) ?? '';
     const encounterId = text(row.cells.encounter_id) ?? '';
@@ -235,9 +239,7 @@ export function scanEncounterLaunches(
       from: row.ref,
       field: 'campaign_id+session_id',
       targetId: sessionId,
-      targets: (sessions.get(sessionKey(campaignId, sessionId)) ?? []).map(
-        (target) => target.ref,
-      ),
+      ...session(campaignId, sessionId),
       required: true,
     });
     out.link({

@@ -17,7 +17,6 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 import type {
   ICampaignSourceReplayFence,
   SerializedCampaign,
-  SerializedCampaignRosterMissionRecord,
   SerializedCampaignRosterState,
 } from '@/types/campaign/SerializedCampaign';
 
@@ -49,10 +48,7 @@ import {
   lifecycleRefusalMessageFor,
   lifecycleRulesRequestHeaders,
 } from '@/lib/campaign/persistence/lifecycleReaderGate';
-import {
-  serializeRosterEntry,
-  deserializeRosterEntry,
-} from '@/lib/campaign/persistence/rosterEntry';
+import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { normalizeRosterPilotDeparture } from '@/lib/campaign/personnel/statusRules';
 import { backfillLegacyRosterUnitRefs } from '@/lib/campaign/wizard/legacyRosterUnitBackfill';
 import { sha256Sync, toCanonicalJson } from '@/utils/events/hashUtils';
@@ -67,6 +63,8 @@ import type {
 } from './campaignSaveState';
 
 import { ensureCampaignCombatStateMigration } from './campaignCombatStateMigration';
+import { matchesFlushedCopy } from './campaignFlushedCopy';
+import { snapshotCampaignRoster } from './campaignRosterStore.helpers';
 import {
   INITIAL_CAMPAIGN_SAVE_STATE as INITIAL_STATE,
   isPendingWriteConflict,
@@ -467,32 +465,10 @@ function isCoopCampaign(campaign: ICampaign | null): boolean {
   return Boolean(campaign?.coopSession);
 }
 
-function cloneRosterMission(
-  mission: ReturnType<
-    typeof useCampaignRosterStore.getState
-  >['missions'][number],
-): SerializedCampaignRosterMissionRecord {
-  return {
-    ...mission,
-    deployedUnitIds: [...mission.deployedUnitIds],
-  };
-}
-
 function readLiveRosterSnapshot(
   campaignId: string,
 ): SerializedCampaignRosterState | undefined {
-  const roster = useCampaignRosterStore.getState();
-  if (roster.campaignId !== campaignId) {
-    return undefined;
-  }
-  return {
-    campaignId,
-    units: roster.units.map((unit) => ({ ...unit })),
-    pilots: roster.pilots.map(serializeRosterEntry),
-    missions: roster.missions.map(cloneRosterMission),
-    activeMissionId: roster.activeMissionId,
-    missionCount: roster.missionCount,
-  };
+  return snapshotCampaignRoster(campaignId, useCampaignRosterStore.getState());
 }
 
 function rosterUnitsOf(
@@ -1046,6 +1022,13 @@ async function runLoad(
         // An edit this document made before its first read landed is not in
         // the marker, so a flush that matches the marker alone must not clean.
         editedBeforeLoad: get().dirty && get().baseVersion === 0,
+        localCopyMatchesFlush: () =>
+          liveForPending !== null &&
+          matchesFlushedCopy(
+            liveForPending,
+            readLiveRosterSnapshot(id),
+            migrated.body,
+          ),
       });
       if (pending.kind === 'conflict') {
         // No push and no replace: the local copy stays visible and dirty, and
@@ -1058,6 +1041,15 @@ async function runLoad(
         return false;
       }
       if (pending.kind === 'keep-local' && marker) {
+        // The browser stores the roster separately. The verified base or
+        // our landed flush can be its only surviving copy. A local roster
+        // for this campaign takes precedence, even if deliberately empty.
+        if (
+          migrated.body.rosterProjection &&
+          useCampaignRosterStore.getState().campaignId !== id
+        ) {
+          restoreRosterProjection(id, migrated.body.rosterProjection);
+        }
         writeCachedCampaignKey(migrated);
         dispatchSaveEvent(set, {
           type: 'pending-write-adopted',

@@ -18,7 +18,9 @@
  *     assertion reads the real server record or the real UI. The second writer
  *     is a real second browser context driving the real UI.
  *   Faulted: the original SW-blocked cases route the campaign PUT through
- *     `injectPutFault`. The warm-worker cases take the context offline only
+ *     `injectFault`. The landed-flush cases route the campaign GET through it:
+ *     aborted (a read that fails) or held (a read that cannot race the flush).
+ *     The warm-worker cases take the context offline only
  *     while discarding to about:blank; the application then loads online.
  *     Offline affects that old context's network, not only its campaign PUT.
  *     No response is fabricated. Server assertions use the independent API
@@ -28,6 +30,10 @@
  * document says Saved and sends nothing) and S3 (the stale tab drops its day,
  * shows the writer's date and "Saved"). The S2 guard and the control are green
  * before and after.
+ *
+ * Red on a build that trusts the marker alone: the token-0 case (the third
+ * document takes its first flush for everything it owes and replaces the newer
+ * copy). Its landed-flush control is green before and after.
  *
  * @tags @campaign
  */
@@ -39,6 +45,7 @@ import {
   type Browser,
   type BrowserContext,
   type Page,
+  type Request,
 } from '@playwright/test';
 
 import { isJsonRecord, putBaseVersion } from './helpers/browserWriteComparison';
@@ -51,11 +58,13 @@ import {
 import {
   enqueueUnloadOutcome,
   probeController,
+  reloadAtOffset,
   waitForCleanCampaign,
   type SweepWindow,
 } from './helpers/campaignUnload';
 import {
   captureCampaignPuts,
+  compareCampaignPutRecord,
   readCampaignRecord,
   readCapturedPuts,
   resetCapturedPuts,
@@ -113,13 +122,52 @@ function letDebounceWindowClose(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 3_500));
 }
 
-/** The unsaved-edit marker the browser carries with its copy, or null. */
-function storedMarker(page: Page): Promise<unknown> {
+interface IStoredMarker {
+  campaignId: string;
+  baseVersion: number;
+  flush?: { baseVersion: number; digest: string };
+}
+
+/** The browser's persisted copy: its day and the unsaved-edit marker beside it. */
+function storedCopy(
+  page: Page,
+): Promise<{ currentDate: string | null; pendingWrite: IStoredMarker | null }> {
   return page.evaluate(() => {
     const raw = localStorage.getItem('campaign-store');
-    if (!raw) return null;
-    const stored = JSON.parse(raw) as { state?: { pendingWrite?: unknown } };
-    return stored.state?.pendingWrite ?? null;
+    const stored = raw
+      ? (JSON.parse(raw) as {
+          state?: {
+            campaign?: { currentDate?: string } | null;
+            pendingWrite?: IStoredMarker | null;
+          };
+        })
+      : null;
+    return {
+      currentDate: stored?.state?.campaign?.currentDate ?? null,
+      pendingWrite: stored?.state?.pendingWrite ?? null,
+    };
+  });
+}
+
+/** The unsaved-edit marker the browser carries with its copy, or null. */
+async function storedMarker(page: Page): Promise<IStoredMarker | null> {
+  return (await storedCopy(page)).pendingWrite;
+}
+
+/** What the running document holds: the visible day and its save token. */
+function liveCampaign(
+  page: Page,
+): Promise<{ currentDate: string; baseVersion: number; dirty: boolean }> {
+  return page.evaluate(() => {
+    const stores = (window as SweepWindow).__ZUSTAND_STORES__;
+    const selected = stores?.campaign.getState().campaign;
+    if (!stores || !selected) throw new Error('No campaign selected');
+    const { baseVersion, dirty } = stores.campaignPersistence.getState();
+    return {
+      currentDate: new Date(selected.currentDate).toISOString(),
+      baseVersion,
+      dirty,
+    };
   });
 }
 
@@ -142,32 +190,33 @@ async function expectSaveLabelAgreement(
   );
 }
 
-interface PutFault {
-  /** `pass` lets PUTs through; `abort` drops them; `hold` delays until release. */
+interface IRequestFault {
+  /** `pass` lets requests through; `abort` drops them; `hold` delays until release. */
   mode: 'pass' | 'abort' | 'hold';
-  /** PUTs dropped so far: evidence the fault was real, not assumed. */
+  /** Requests dropped so far: evidence the fault was real, not assumed. */
   aborted: number;
-  /** PUTs that arrived during a hold: proof a document pushed on its own. */
+  /** Requests that arrived during a hold: proof a document issued one on its own. */
   held: number;
-  /** End a hold: held PUTs continue and later ones pass. */
+  /** End a hold: held requests continue and later ones pass. */
   release: () => void;
 }
 
 /**
- * fault-injection: the browser -> server PUT of one campaign. Aborted to model
- * a network drop (the same state a crash or a refused flush leaves), or held to
- * make a transient state observable and countable. Everything else reaches the
- * real server.
+ * fault-injection: the browser -> server PUT or GET of one campaign. Aborted to
+ * model a network drop (the same state a crash or a refused flush leaves), or
+ * held to make a transient state observable and countable. Everything else
+ * reaches the real server.
  */
-async function injectPutFault(
+async function injectFault(
   context: BrowserContext,
   campaignId: string,
-): Promise<PutFault> {
+  method: 'PUT' | 'GET',
+): Promise<IRequestFault> {
   let openGate!: () => void;
   const gate = new Promise<void>((resolve) => {
     openGate = resolve;
   });
-  const fault: PutFault = {
+  const fault: IRequestFault = {
     mode: 'pass',
     aborted: 0,
     held: 0,
@@ -179,7 +228,7 @@ async function injectPutFault(
   await context.route(
     new RegExp(`/api/campaigns/${campaignId}$`),
     async (route) => {
-      if (route.request().method() !== 'PUT') return route.continue();
+      if (route.request().method() !== method) return route.fallback();
       if (fault.mode === 'abort') {
         fault.aborted += 1;
         return route.abort('failed');
@@ -192,6 +241,61 @@ async function injectPutFault(
     },
   );
   return fault;
+}
+
+/** Run `apply` as the page requests its next dashboard document (a reload). */
+function onNextDocument(
+  page: Page,
+  campaignId: string,
+  apply: () => void,
+): void {
+  const listener = (request: Request): void => {
+    if (
+      !request.isNavigationRequest() ||
+      !request.url().includes(`/gameplay/campaigns/${campaignId}`)
+    ) {
+      return;
+    }
+    page.off('request', listener);
+    apply();
+  };
+  page.on('request', listener);
+}
+
+/**
+ * Advance a day through the UI and reload 40 ms later, inside the 2 s debounce,
+ * so the discard-time flush is the only write the document issues. Then prove
+ * from the real server row that this flush, and nothing else, landed.
+ */
+async function reloadOverLandedFlush(
+  page: Page,
+  api: APIRequestContext,
+  campaignId: string,
+  before: CampaignRecord,
+): Promise<{
+  editedDate: string | null;
+  landed: CampaignRecord;
+}> {
+  await resetCapturedPuts(page);
+  const { expectedDate } = await reloadAtOffset(page, 40);
+  await expect
+    .poll(async () => (await serverRecord(api, campaignId)).version, {
+      message: 'premise: the discard-time flush must land',
+      timeout: 20_000,
+    })
+    .toBe(before.version + 1);
+  const landed = await serverRecord(api, campaignId);
+  const puts = await readCapturedPuts(page);
+  expect(puts).toHaveLength(1);
+  const [flush] = puts;
+  expect(flush.keepalive).toBe(true);
+  expect(flush.lifecycle).not.toBe('document-active');
+  expect(putBaseVersion(flush.postData)).toBe(before.version);
+  // The row carries this request's own timestamp: it is this write.
+  expect(compareCampaignPutRecord(landed, flush).savedAtMatches).toBe(true);
+  expect(expectedDate).not.toBe(before.body.currentDate);
+  expect(landed.body.currentDate).toBe(expectedDate);
+  return { editedDate: expectedDate, landed };
 }
 
 /**
@@ -227,7 +331,7 @@ test('a write the network dropped is pushed by the reloaded document, with no fu
 }) => {
   const campaignId = await seedSavedCampaign(page, 'Pending Write Catch-up');
   const before = await serverRecord(request, campaignId);
-  const fault = await injectPutFault(context, campaignId);
+  const fault = await injectFault(context, campaignId, 'PUT');
   fault.mode = 'abort';
 
   const mutatedDate = await advanceDayInUi(page);
@@ -305,7 +409,7 @@ test('S3: a stale tab reloads over a server that moved on, keeps its day, and as
 }) => {
   const campaignId = await seedSavedCampaign(page, 'Pending Write S3');
   const before = await serverRecord(request, campaignId);
-  const fault = await injectPutFault(context, campaignId);
+  const fault = await injectFault(context, campaignId, 'PUT');
   fault.mode = 'abort';
   const localDate = await advanceDayInUi(page);
   await expect
@@ -430,6 +534,102 @@ test('control: a reload with nothing pending sends no PUT and claims nothing @ca
   expect(await serverRecord(request, campaignId)).toEqual(before);
   expect(await storedMarker(page)).toBeNull();
 });
+
+// A failed read can leave the first flush's marker next to newer local
+// content. Hold the final GET until both the row and the copy are observed.
+for (const edited of [true, false]) {
+  const title = edited
+    ? 'an edit made after a failed read survives the next reload and is saved once'
+    : 'a landed flush with no later edit is adopted on reload without another write';
+  test(`${title} @campaign`, async ({ page, context, request }) => {
+    await captureCampaignPuts(page);
+    const campaignId = await seedSavedCampaign(page, 'Landed flush');
+    const reads = await injectFault(context, campaignId, 'GET');
+    try {
+      await waitForCleanCampaign(page);
+      const before = await serverRecord(request, campaignId);
+      onNextDocument(page, campaignId, () => {
+        reads.mode = edited ? 'abort' : 'hold';
+      });
+      const { editedDate, landed } = await reloadOverLandedFlush(
+        page,
+        request,
+        campaignId,
+        before,
+      );
+      let expectedDate = editedDate;
+      if (edited) {
+        await expect.poll(() => reads.aborted).toBeGreaterThan(0);
+        expect(await liveCampaign(page)).toMatchObject({
+          currentDate: editedDate,
+          baseVersion: 0,
+        });
+        onNextDocument(page, campaignId, () => {
+          reads.mode = 'hold';
+        });
+        const second = await reloadAtOffset(page, 40);
+        expect(second.expectedDate).not.toBe(editedDate);
+        expectedDate = second.expectedDate;
+      }
+
+      await expect
+        .poll(() => reads.held, { timeout: 20_000 })
+        .toBeGreaterThan(0);
+      expect(await storedCopy(page)).toMatchObject({
+        currentDate: expectedDate,
+        pendingWrite: {
+          campaignId,
+          baseVersion: before.version,
+          flush: { baseVersion: before.version, digest: expect.any(String) },
+        },
+      });
+      expect(await serverRecord(request, campaignId)).toEqual(landed);
+      await resetCapturedPuts(page);
+      reads.release();
+      await expect
+        .poll(async () => (await liveCampaign(page)).baseVersion)
+        .toBeGreaterThanOrEqual(landed.version);
+      expect(
+        (await liveCampaign(page)).currentDate,
+        'The reload must keep any edit made after the saved flush',
+      ).toBe(expectedDate);
+      await waitForCleanCampaign(page);
+      await expect(
+        page
+          .getByTestId('campaign-save-status-card')
+          .getByText('Saved', { exact: true }),
+      ).toBeVisible();
+      expect(await storedMarker(page)).toBeNull();
+
+      // Count even requests the server refused. A newer copy needs exactly
+      // one ordinary save against the landed row. A clean one needs none.
+      await letDebounceWindowClose();
+      const puts = await readCapturedPuts(page);
+      const after = await serverRecord(request, campaignId);
+      expect(puts).toHaveLength(edited ? 1 : 0);
+      if (edited) {
+        expect(puts[0].keepalive).toBe(false);
+        expect(putBaseVersion(puts[0].postData)).toBe(landed.version);
+        expect(compareCampaignPutRecord(after, puts[0]).savedAtMatches).toBe(
+          true,
+        );
+        expect(after.version).toBe(landed.version + 1);
+        expect(after.body.currentDate).toBe(expectedDate);
+      } else {
+        expect(after).toEqual(landed);
+      }
+      expect(await liveCampaign(page)).toEqual({
+        currentDate: expectedDate,
+        baseVersion: after.version,
+        dirty: false,
+      });
+    } finally {
+      reads.release();
+      await page.close();
+      await (await request.delete(`/api/campaigns/${campaignId}`)).dispose();
+    }
+  });
+}
 
 test.describe('browser cases standing in for engines without static routing', () => {
   test.use({ serviceWorkers: 'allow' });

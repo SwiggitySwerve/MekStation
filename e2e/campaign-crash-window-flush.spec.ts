@@ -203,8 +203,10 @@ test('a discarded document flushes its pending mutation and the cold reload read
     // Inside the 2 s debounce: nothing has been PUT, so the only write that
     // can reach the server is the one the discard path issues.
     expect(puts).toHaveLength(0);
-    // The discard. `runBeforeUnload` so the page's own unload handlers run.
-    await page.close({ runBeforeUnload: true });
+    // Wait for actual closure. With runBeforeUnload Playwright may return
+    // while WebKit still has a live tab and an ordinary save timer.
+    await page.close();
+    expect(page.isClosed()).toBe(true);
     await expect
       .poll(async () => (await serverRecord(request, campaignId)).version, {
         timeout: 20_000,
@@ -323,7 +325,8 @@ test('RED ARM: without the discard listeners the same mutation never reaches the
     // The SAME discard the positive case uses. A red arm that discarded a
     // different way would only prove that other way loses the mutation, and
     // the pair would stop discriminating.
-    await page.close({ runBeforeUnload: true });
+    await page.close();
+    expect(page.isClosed()).toBe(true);
     // Proving absence needs the 2 s debounce window to have closed.
     await new Promise((resolve) => setTimeout(resolve, 4_000));
     const after = await serverRecord(request, campaignId);

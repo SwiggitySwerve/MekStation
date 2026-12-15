@@ -125,6 +125,11 @@ export async function settleOnce(
       { times: 1 },
     );
     await button(page, label).click();
+    await expect
+      .poll(() => committed?.matchId, {
+        message: 'The intercepted Apply committed before its reply was dropped',
+      })
+      .toBe(matchId);
     await expect(
       page.getByRole('alert').filter({ hasText: /No reply/ }),
     ).toBeVisible();
