@@ -8,7 +8,8 @@
  * the client's CampaignSnapshot / CampaignEvent kinds so the existing
  * intent, veto, and arbitration frames stay on the same socket.
  *
- * @spec openspec/changes/design-campaign-authority-and-sync/tasks.md (3.5)
+ * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/tasks.md (3.5)
+ * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
 import type { ICampaignGrantLiveSource } from '@/lib/campaign/delivery/campaignGrantChannelSession';
@@ -25,6 +26,7 @@ import type {
 import { resolveOrIssueRoomCodeGuestGrant } from '@/lib/campaign/coop/resolveOrIssueRoomCodeGuestGrant';
 import {
   buildRoomCodeGuestHydration,
+  foldRoomCodeGuestReplica,
   grantCursorFromReplicaCursor,
   roomCodeGuestClientSnapshotEvent,
 } from '@/lib/campaign/coop/roomCodeGuestHydration';
@@ -32,6 +34,7 @@ import {
   buildScopedCampaignSnapshot,
   projectedHeadDeliverySequence,
 } from '@/lib/campaign/delivery/buildScopedCampaignSnapshot';
+import { campaignGrantPageView } from '@/lib/campaign/delivery/projectCampaignStreamForGrant';
 import { grantAllowsScope } from '@/lib/campaign/grants/campaignGrantGuards';
 import { createHostCampaignEventJournal } from '@/lib/campaign/sync/hostCampaignEventJournal';
 import { mintVerifiedPrincipal } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
@@ -392,6 +395,7 @@ async function hydrateFirstJoin(args: {
     built.page.deliveryEpochId,
     nowIso,
     deps.entry.hostPlayerId,
+    (state) => campaignGrantPageView(built.page, state),
   );
   const ingested = await replica.ingest(deps.entry.campaignId, grantId, {
     deliveryEpochId: built.page.deliveryEpochId,
@@ -459,7 +463,11 @@ async function sendReplicaSnapshot(
   grantId: string,
   replica: SQLiteCampaignReplicaStore,
 ): Promise<void> {
-  const read = await replica.readReplicaState(campaignId, grantId);
+  const read = await replica.readReplicaState(
+    campaignId,
+    grantId,
+    foldRoomCodeGuestReplica,
+  );
   const channel = deps.grantChannel;
   if (channel == null) return;
   const ts = channel.nowIso();

@@ -85,6 +85,8 @@ export interface ISoloOperationDesk {
   readonly head: SoloHead;
   /** null keeps existing matches accessible when future rules cannot be read. */
   readonly rules: IHouseRuleReview | null;
+  /** Present only for a verified older campaign awaiting a choice or pinned to v1. */
+  readonly ruleMigration?: 'unknown' | 'different' | 'equivalent';
   readonly offers: readonly ISoloOffer[];
   readonly operation: SoloOperationStatus | null;
   readonly units: readonly ISoloRosterUnit[];

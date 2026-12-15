@@ -1522,6 +1522,7 @@ describe('P2CG1C prepared co-op mission create (callable, not route-reached)', (
     registry.installApplicationReceipts({ database: campaignDb });
     const rebuilt = await registry.getOrCreate(fixture.entry.matchId);
     assert.ok(rebuilt?.launch);
+    rebuilt.syncSession.noteGmConnected();
     acceptFixtureParticipation(rebuilt, fixture.contributors);
     return rebuilt;
   }

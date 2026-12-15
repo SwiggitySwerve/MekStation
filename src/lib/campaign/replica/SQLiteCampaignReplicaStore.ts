@@ -9,12 +9,16 @@
  *
  * deliveryEpochId is persisted on every replica envelope (see
  * ICampaignReplicaEnvelope) so lastCursor survives restart without a
- * new SQLite migration: the journal tables already exist.
+ * new SQLite migration: the journal tables already exist. The public
+ * committed rules a page carried live in a second `campaign-replica`
+ * stream per grant (`campaignReplicaRulesStreamId`), so item rows never
+ * change to carry them.
  *
  * Connection status is process-local. Restart defaults to disconnected
  * (reads still work; mutation intents are refused typed, never queued).
  *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D6, D7)
+ * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md (D6, D7)
+ * @spec openspec/specs/campaign-replication/spec.md
  */
 
 import type Database from 'better-sqlite3';
@@ -44,7 +48,19 @@ import type { ICampaignReplicaEnvelope } from './campaignReplicaTypes';
 import type { ICampaignReplicaMutationIntent } from './campaignReplicaTypes';
 import type { ICampaignReplicaReadResult } from './campaignReplicaTypes';
 import type { IDeliveryCursor } from './campaignReplicaTypes';
+import type { CampaignReplicaFold } from './campaignReplicaTypes';
+import type { CampaignReplicaRulesRecordResult } from './campaignReplicaTypes';
+import type { ICampaignReplicaCommittedRules } from './campaignReplicaTypes';
 
+import {
+  CAMPAIGN_REPLICA_RULES_EVENT_TYPE,
+  campaignReplicaRulesEnvelope,
+  campaignReplicaRulesStreamId,
+  type ICampaignReplicaRulesEnvelope,
+  latestCampaignReplicaRules,
+  parseCampaignReplicaRulesEnvelope,
+  planCampaignReplicaRulesRecord,
+} from './campaignReplicaCommittedRules';
 import {
   EMPTY_CAMPAIGN_REPLICA_DURABLE,
   foldReplicaEnvelopes,
@@ -81,6 +97,8 @@ function replicaCommandId(streamId: string, deliverySequence: number): string {
 
 export class SQLiteCampaignReplicaStore {
   private readonly journal: IEventJournal<ICampaignReplicaEnvelope>;
+  /** The same handle, typed for the grant's committed-rules stream. */
+  private readonly rulesJournal: IEventJournal<ICampaignReplicaRulesEnvelope>;
   private connectionStatus: CampaignReplicaConnectionStatus = 'disconnected';
   /**
    * Per replica stream id: the last stored revision this instance read
@@ -98,8 +116,15 @@ export class SQLiteCampaignReplicaStore {
    * Binds a borrowed SQLite handle. The adapter does not own the
    * connection lifetime. Clock is required so recordedAt is injected.
    */
-  public constructor(db: Database.Database, clock: CampaignReplicaClock) {
+  public constructor(
+    db: Database.Database,
+    private readonly clock: CampaignReplicaClock,
+  ) {
     this.journal = new SQLiteEventJournal<ICampaignReplicaEnvelope>(db, clock);
+    this.rulesJournal = new SQLiteEventJournal<ICampaignReplicaRulesEnvelope>(
+      db,
+      clock,
+    );
   }
 
   /**
@@ -162,10 +187,15 @@ export class SQLiteCampaignReplicaStore {
    * Folds the stored replica stream through applyCampaignEvent (via the
    * shared delivery fold) and returns the resume cursor. Empty streams
    * yield empty authoritative state and a null cursor (join from zero).
+   * `fold` is the stream layout's reader; a room-code guest stream passes
+   * `foldRoomCodeGuestReplica` so its hydration snapshot keeps its rules.
+   * It also receives the latest rules fact that stands for the stored items
+   * (`recordCommittedRules`); the default plain fold ignores it.
    */
   public async readReplicaState(
     campaignId: string,
     grantId: string,
+    fold: CampaignReplicaFold = foldCampaignGrantDeliveryItems,
   ): Promise<ICampaignReplicaReadResult> {
     const streamId = campaignReplicaStreamId(campaignId, grantId);
     const stored = await this.readEnvelopes(streamId);
@@ -178,14 +208,76 @@ export class SQLiteCampaignReplicaStore {
         lastCursor: null,
       };
     }
+    const committedRules = latestCampaignReplicaRules(
+      await this.readRulesFacts(campaignId, grantId),
+      {
+        deliveryEpochId: last.deliveryEpochId,
+        lastAppliedSequence: last.deliverySequence,
+      },
+    );
     return {
-      state: foldCampaignGrantDeliveryItems(campaignId, items),
+      state: fold(campaignId, items, committedRules),
       lastDeliverySequence: last.deliverySequence,
       lastCursor: {
         deliveryEpochId: last.deliveryEpochId,
         afterSequence: last.deliverySequence,
       },
     };
+  }
+
+  /**
+   * Records the public committed rules a delivered page carried at the
+   * stored head, in the grant's own rules stream; the item stream is not
+   * touched. A fact that does not name the stored head is refused, and one
+   * the reader already answers is skipped (`planCampaignReplicaRulesRecord`).
+   */
+  public async recordCommittedRules(
+    campaignId: string,
+    grantId: string,
+    fact: ICampaignReplicaCommittedRules,
+  ): Promise<CampaignReplicaRulesRecordResult> {
+    const durable = await this.readDurable(
+      campaignReplicaStreamId(campaignId, grantId),
+    );
+    const facts = await this.readRulesFacts(campaignId, grantId);
+    const plan = planCampaignReplicaRulesRecord(
+      durable.state,
+      latestCampaignReplicaRules(facts, durable.state),
+      fact,
+    );
+    if (plan !== 'append') return { kind: plan };
+    const streamId = campaignReplicaRulesStreamId(campaignId, grantId);
+    const commandId = `campaign-replica-rules:${streamId}:${facts.length + 1}`;
+    const result = await this.rulesJournal.append({
+      streamType: CAMPAIGN_REPLICA_STREAM_TYPE,
+      streamId,
+      expectedBranchId: ROOT_EVENT_BRANCH_ID,
+      expectedRevision: facts.length,
+      commandId,
+      principal: replicaPrincipal(streamId),
+      events: [
+        {
+          eventId: commandId,
+          eventType: CAMPAIGN_REPLICA_RULES_EVENT_TYPE,
+          eventVersion: 1,
+          correlationId: commandId,
+          causationEventIds: [],
+          occurredAt: this.clock(),
+          payload: campaignReplicaRulesEnvelope(fact),
+          entityRefs: [
+            {
+              entityType: 'campaign',
+              entityId: campaignId,
+              role: 'replica-subject',
+            },
+          ],
+        },
+      ],
+    });
+    if (result.kind !== 'committed') {
+      throw new Error(`Replica rules append did not commit (${result.kind})`);
+    }
+    return { kind: 'recorded' };
   }
 
   /**
@@ -285,6 +377,30 @@ export class SQLiteCampaignReplicaStore {
         events.push(stored);
       }
       if (page.length < EVENT_JOURNAL_MAX_PAGE_SIZE) return events;
+      afterRevision = page[page.length - 1].streamRevision;
+    }
+  }
+
+  /** Every stored rules fact of one grant, in append order. */
+  private async readRulesFacts(
+    campaignId: string,
+    grantId: string,
+  ): Promise<readonly ICampaignReplicaCommittedRules[]> {
+    const streamId = campaignReplicaRulesStreamId(campaignId, grantId);
+    const facts: ICampaignReplicaCommittedRules[] = [];
+    let afterRevision = 0;
+    for (;;) {
+      const page = await this.rulesJournal.readStream({
+        streamType: CAMPAIGN_REPLICA_STREAM_TYPE,
+        streamId,
+        branchId: ROOT_EVENT_BRANCH_ID,
+        afterRevision,
+        limit: EVENT_JOURNAL_MAX_PAGE_SIZE,
+      });
+      for (const stored of page) {
+        facts.push(parseCampaignReplicaRulesEnvelope(stored.payload));
+      }
+      if (page.length < EVENT_JOURNAL_MAX_PAGE_SIZE) return facts;
       afterRevision = page[page.length - 1].streamRevision;
     }
   }

@@ -10,6 +10,10 @@ import {
   resolveCampaignLaunchHead,
 } from '@/lib/campaign/authority/campaignLaunchHead';
 import { readCampaignJournalState } from '@/lib/campaign/authority/campaignRecordJournalState';
+import {
+  reviewedSharedRules,
+  SharedRulesForbidden,
+} from '@/lib/campaign/authority/sharedCampaignRules';
 import { selectOpponentUnits } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
 import {
   selectUnitReadiness,
@@ -75,6 +79,7 @@ export function admitCoopMission(
   readonly playerIds: readonly string[];
   readonly pinnedCustomVersions: CoopPinnedCustomVersions;
   readonly assignedDesigns: CoopBoundDesigns;
+  readonly houseRules: ReturnType<typeof reviewedSharedRules>;
   readonly assignedCatalogUnits?: readonly IAssignedCatalogUnit[];
 } {
   const mission = body.coopCampaign;
@@ -102,11 +107,17 @@ export function admitCoopMission(
   }
   if (
     battlePatchError(body.config) ||
-    campaign.record.body.houseRules !== undefined ||
-    hasSoloBinding(getSQLiteService().getDatabase(), mission.campaignId) ||
-    entry.host.getState().houseRules !== undefined
+    hasSoloBinding(getSQLiteService().getDatabase(), mission.campaignId)
   ) {
     throw new CoopMissionRefusal(409, 'COOP_MISSION_HOUSE_RULES_UNSUPPORTED');
+  }
+  let houseRules;
+  try {
+    houseRules = reviewedSharedRules(entry, actorId);
+  } catch (error) {
+    if (error instanceof SharedRulesForbidden)
+      throw new CoopMissionRefusal(403, 'COOP_MISSION_FORBIDDEN');
+    throw new CoopMissionRefusal(409, 'COOP_MISSION_RULES_REVIEW_REQUIRED');
   }
   const records = entry.getParticipationRecords(mission.missionId);
   const claims = listCampaignSessionForceClaims(
@@ -286,6 +297,7 @@ export function admitCoopMission(
   assertCoopOpponentRows(body, opponents);
   return {
     unitBootstrap,
+    houseRules,
     playerIds: Array.from(players),
     pinnedCustomVersions: pins.versions,
     assignedDesigns: assigned.bound,

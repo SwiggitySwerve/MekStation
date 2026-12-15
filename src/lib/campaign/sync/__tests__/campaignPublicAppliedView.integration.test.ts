@@ -1,3 +1,4 @@
+/** @spec openspec/specs/coop-campaign-sync/spec.md */
 import type Database from 'better-sqlite3';
 
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -667,6 +668,45 @@ describe('P2CB captured launch view', () => {
       expect(p1Bytes).not.toContain(hidden);
     }
     expect(JSON.stringify(prepared)).not.toContain(head().digest);
+  });
+
+  it('hydrates every retained participant with the committed battle rules and nothing else from a withheld rules snapshot', async () => {
+    const rules = {
+      baseId: 'mekstation',
+      baseVersion: 1,
+      revision: 1,
+      overrides: { rangedPenaltyPerWound: 0 },
+    } as const;
+    await commit(fact(1));
+    await commit(fact(2, 'gm', 900));
+    // A shared SetHouseRules commit: the GM's whole state plus the rules.
+    await commit({
+      ...base(3, 'campaign'),
+      type: 'CampaignSnapshotPublished',
+      payload: {
+        state: {
+          ...createEmptyCampaignState(CAMPAIGN),
+          balance: 900,
+          houseRules: rules,
+        },
+        revision: 3,
+      },
+    });
+    for (const participantId of ['gm', 'p1', 'p2']) ack(participantId, 3);
+
+    const prepared = await view.prepare(launchKey);
+    expect(prepared.verdict).toEqual(READY);
+    const [gm, ...players] = prepared.hydration;
+    expect(gm.state).toMatchObject({ balance: 900, houseRules: rules });
+    expect(players.map((entry) => entry.participantId)).toEqual(['p1', 'p2']);
+    for (const player of players) {
+      expect(player.state).toEqual({
+        ...createEmptyCampaignState(CAMPAIGN),
+        balance: 100,
+        houseRules: rules,
+      });
+      expect(JSON.stringify(player)).not.toContain('900');
+    }
   });
 
   it.each([

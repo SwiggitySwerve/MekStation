@@ -44,6 +44,8 @@
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-management/spec.md
  */
 
+import type Database from 'better-sqlite3';
+
 import type { IEventHistoryEffectiveHead } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { IEventHistoryEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
@@ -144,9 +146,11 @@ export function resolveCampaignLaunchHead(
  * journal stream"; the head rows, a mutable pointer over those events,
  * are not asked.
  */
-function hasJournalStream(stream: IEventHistoryStreamRef): boolean {
-  const row = getSQLiteService()
-    .getDatabase()
+export function hasJournalStream(
+  db: Database.Database,
+  stream: IEventHistoryStreamRef,
+): boolean {
+  const row = db
     .prepare(
       `SELECT 1 AS ok FROM event_journal_events
         WHERE stream_type = ? AND stream_id = ? LIMIT 1`,
@@ -164,7 +168,8 @@ function hasJournalStream(stream: IEventHistoryStreamRef): boolean {
 export function campaignLaunchHeadPorts(): ICampaignLaunchHeadPorts {
   return {
     readCampaign,
-    hasJournalStream,
+    hasJournalStream: (stream) =>
+      hasJournalStream(getSQLiteService().getDatabase(), stream),
     requireEffectiveHead: (stream) =>
       new SQLiteEventHistoryBranchStore(
         getSQLiteService().getDatabase(),
@@ -179,3 +184,6 @@ export function campaignLaunchHeadPorts(): ICampaignLaunchHeadPorts {
     },
   };
 }
+
+/** Lives in a module free of SQLite so the browser can share it. */
+export { sameCampaignHead } from './campaignHeadEquality';

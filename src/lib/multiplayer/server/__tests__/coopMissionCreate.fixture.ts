@@ -13,6 +13,7 @@ import {
   appendCampaignGenesis,
   authoritativeStateFromSerializedCampaign,
 } from '@/lib/campaign/authority/campaignSourceGenesis';
+import { sharedCampaignRules } from '@/lib/campaign/authority/sharedCampaignRules';
 import { selectOpponentUnits } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
@@ -24,7 +25,9 @@ import { bindCampaignSessionParticipant } from '@/services/campaignPersistence/C
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
+import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
 import type { ICampaignHostRegistryEntry } from '../CampaignHostRegistry';
 import type {
@@ -227,6 +230,35 @@ export function acceptFixtureParticipation(
     }
     if (contributor.publish !== false)
       entry.publishParticipation(admitted.record);
+  }
+}
+
+/** Keep launch fixtures on the same review protocol as real participants.
+ * @spec openspec/specs/coop-campaign-sync/spec.md */
+export async function reviewFixtureRules(
+  entry: ICampaignHostRegistryEntry,
+  participants: readonly string[],
+) {
+  const review = { kind: 'ReviewHouseRules' } as const;
+  const gm = await sharedCampaignRules(entry, entry.hostPlayerId, review);
+  if (gm.offerId === null) {
+    assert.ok(gm.editHead);
+    await sharedCampaignRules(entry, entry.hostPlayerId, {
+      kind: 'SetHouseRules',
+      commandId: 'fixture-defaults',
+      selection: DEFAULT_HOUSE_RULES_DRAFT,
+      expected: gm.editHead,
+    });
+  }
+  for (const id of new Set([entry.hostPlayerId, ...participants])) {
+    const view = await sharedCampaignRules(entry, id, review);
+    assert.ok(view.offerId);
+    const acknowledged = await sharedCampaignRules(entry, id, {
+      kind: 'AcknowledgeHouseRules',
+      offerId: view.offerId,
+      digest: reviewHouseRules(view.selection).digest,
+    });
+    assert.ok(acknowledged.reviewed);
   }
 }
 

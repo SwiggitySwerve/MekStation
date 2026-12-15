@@ -14,7 +14,8 @@
  * control flow is the same: validateCursor before any projection or
  * assignSequences; a stale cursor returns the typed baseline only.
  *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D4)
+ * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md (D4)
+ * @spec openspec/specs/campaign-replication/spec.md
  */
 
 import type {
@@ -29,8 +30,10 @@ import type { IDeliveryCursor } from '@/lib/multiplayer/server/delivery/IDeliver
 import type { IDeliveryEpochStore } from '@/lib/multiplayer/server/delivery/IDeliveryEpochStore';
 import type {
   CampaignEventType,
+  ICampaignAuthoritativeState,
   ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
+import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
 import {
   EVENT_JOURNAL_MAX_PAGE_SIZE,
@@ -53,10 +56,15 @@ import type {
   CampaignGrantProjectionPosition,
   ICampaignGrantDeliveryItem,
   ICampaignGrantProjectedEvent,
+  IProjectCampaignStreamPage,
   ProjectCampaignStreamResult,
 } from './campaignDeliveryTypes';
 
 import { grantAllowsScope } from '../grants/campaignGrantGuards';
+import {
+  campaignCommittedHouseRules,
+  withCommittedHouseRules,
+} from '../sync/campaignPublicHouseRules';
 import { campaignBaselineReachesViewer } from '../sync/campaignViewerProjection';
 import {
   CAMPAIGN_STREAM_TYPE,
@@ -94,8 +102,9 @@ export interface IProjectCampaignStreamRequest {
 /**
  * What each position token handed out stands for: the epoch the page
  * assigned sequences in, the last stream revision it read (0 when none),
- * and the withhold latch after that row. Module-private, so the journal
- * position never appears on a public result type.
+ * the withhold latch after that row, and the committed rules through it.
+ * Module-private, so the journal position never appears on a public result
+ * type.
  */
 const positions = new WeakMap<
   CampaignGrantProjectionPosition,
@@ -103,8 +112,56 @@ const positions = new WeakMap<
     readonly deliveryEpochId: string;
     readonly afterRevision: number;
     readonly withheld: boolean;
+    readonly houseRules: CampaignHouseRules | undefined;
   }
 >();
+
+/**
+ * What each page was projected under, so its view below asks the same
+ * question without a second scope filter downstream: the scope predicate,
+ * and for each of the page's items the committed rules of every row read
+ * before that item's row (the rules a cut just below it encodes).
+ */
+const pageViews = new WeakMap<
+  IProjectCampaignStreamPage,
+  {
+    readonly admits: (scope: ICampaignEvent['scope']) => boolean;
+    readonly rulesBefore: readonly {
+      readonly deliverySequence: number;
+      readonly houseRules: CampaignHouseRules | undefined;
+    }[];
+  }
+>();
+
+/**
+ * One grant's view of a fold of this page's items (or a prefix of them):
+ * the fold with the page's committed rules, as `projectCampaignForViewer`
+ * gives the same viewer on the legacy arm. A cut at `asOfDeliverySequence`
+ * carries the rules committed before the page's next item after it, never a
+ * later commit; omitted, or at or past the page's last item, it carries the
+ * page's rules. A grant admitted to every scope keeps its own fold, which
+ * already carries them; a page this module did not project is returned
+ * unchanged.
+ */
+export function campaignGrantPageView(
+  page: IProjectCampaignStreamPage,
+  state: ICampaignAuthoritativeState,
+  asOfDeliverySequence?: number,
+): ICampaignAuthoritativeState {
+  const view = pageViews.get(page);
+  if (view === undefined) return state;
+  const next =
+    asOfDeliverySequence === undefined
+      ? undefined
+      : view.rulesBefore.find(
+          (entry) => entry.deliverySequence > asOfDeliverySequence,
+        );
+  return withCommittedHouseRules(
+    state,
+    next === undefined ? page.houseRules : next.houseRules,
+    view.admits,
+  );
+}
 
 /** Constant refused result: membership never minted a viewer. */
 function refusedResult(): ProjectCampaignStreamResult {
@@ -284,6 +341,7 @@ export async function projectCampaignStreamForGrant(
   const visible: {
     readonly event: ICampaignEvent;
     readonly projectedEventIdentity: string;
+    readonly houseRulesBefore: CampaignHouseRules | undefined;
   }[] = [];
   const admits = (scope: ICampaignEvent['scope']): boolean =>
     grantAllowsScope(grant, scope);
@@ -291,6 +349,13 @@ export async function projectCampaignStreamForGrant(
   // fact or a refused baseline), as campaignViewerVisibleEvents does;
   // carried over from the kept position.
   let withheld = from?.withheld ?? false;
+  // Committed rules are public to every admitted viewer, so they leave the
+  // projection beside the items rather than as one: a snapshot the baseline
+  // law withheld is not delivered, and nothing stands in for it at its cut.
+  // `rulesBefore` is the answer for every row before `unruled`, the rows
+  // read since the last visible one.
+  let rulesBefore = from?.houseRules;
+  let unruled: ICampaignEvent[] = [];
   for (const stored of storedEvents) {
     // D12: the SINGLE narrowing from a stored row to a wire campaign event.
     // Never `stored.payload.*` inline here -- a journal-private sibling of
@@ -298,6 +363,7 @@ export async function projectCampaignStreamForGrant(
     // unreachable from this path by construction, not by reviewer vigilance.
     const event = envelopeOf(stored);
     if (!admits(event.scope)) {
+      unruled.push(event);
       withheld = true;
       continue;
     }
@@ -313,12 +379,16 @@ export async function projectCampaignStreamForGrant(
       event.type === 'CampaignSnapshotPublished' &&
       !campaignBaselineReachesViewer(event, admits, withheld)
     ) {
+      unruled.push(event);
       withheld = true;
       continue;
     }
+    rulesBefore = campaignCommittedHouseRules(unruled, admits, rulesBefore);
+    unruled = [event];
     visible.push({
       event,
       projectedEventIdentity: stored.eventDigest,
+      houseRulesBefore: rulesBefore,
     });
   }
 
@@ -331,6 +401,10 @@ export async function projectCampaignStreamForGrant(
   );
 
   const items: ICampaignGrantDeliveryItem[] = [];
+  const itemRulesBefore: {
+    readonly deliverySequence: number;
+    readonly houseRules: CampaignHouseRules | undefined;
+  }[] = [];
   for (let index = 0; index < visible.length; index += 1) {
     const entry = visible[index];
     const mapping = assigned[index];
@@ -353,8 +427,12 @@ export async function projectCampaignStreamForGrant(
         event: toProjectedCampaignEvent(entry.event),
       }),
     );
+    itemRulesBefore.push(
+      Object.freeze({ deliverySequence, houseRules: entry.houseRulesBefore }),
+    );
   }
 
+  const houseRules = campaignCommittedHouseRules(unruled, admits, rulesBefore);
   const lastRow = storedEvents[storedEvents.length - 1];
   const position = Object.freeze({}) as CampaignGrantProjectionPosition;
   positions.set(position, {
@@ -364,8 +442,9 @@ export async function projectCampaignStreamForGrant(
         ? (from?.afterRevision ?? 0)
         : lastRow.streamRevision,
     withheld,
+    houseRules,
   });
-  return Object.freeze({
+  const page: IProjectCampaignStreamPage = Object.freeze({
     kind: 'page' as const,
     deliveryEpochId: baseline.deliveryEpochId,
     effectiveGeneration: baseline.effectiveGeneration,
@@ -375,5 +454,11 @@ export async function projectCampaignStreamForGrant(
       effectiveGeneration: baseline.effectiveGeneration,
     }),
     position,
+    ...(houseRules === undefined ? {} : { houseRules }),
   });
+  pageViews.set(page, {
+    admits,
+    rulesBefore: Object.freeze(itemRulesBefore),
+  });
+  return page;
 }

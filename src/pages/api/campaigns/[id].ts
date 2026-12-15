@@ -8,6 +8,10 @@
  *          record at its incremented `version`. A journal-native save or
  *          a create under journal authority commits the row with a journal
  *          snapshot in one transaction (`campaignRecordJournalSave`).
+ *          The first PUT of a new ordinary campaign (no prior row or
+ *          history) commits the pinned v1 battle rules at revision 1 by
+ *          SetHouseRules in that same create; every PUT keeps the server's
+ *          selection and ignores the one in the body (`newCampaignRules`).
  *          While a live co-op host holds the campaign (an entry of the
  *          shared `CampaignHostRegistry` whose host is not closed), only
  *          the host's own save is taken. "Own" is decided from the verified
@@ -49,6 +53,7 @@ import {
 } from '@/lib/campaign/authority/campaignAuthority';
 import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
 import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
+import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules';
 import { resolveCampaignAuthorityFromStores } from '@/lib/campaign/authority/resolveCampaignAuthorityFromStores';
 import { isCampaignJournalAuthorityEnabled } from '@/lib/campaign/sync/campaignJournalAuthorityEnabled';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
@@ -74,7 +79,6 @@ import { readCampaignMigrationMarker } from '@/services/campaignPersistence/Camp
 import {
   deleteCampaign,
   readCampaign,
-  saveCampaign,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { CampaignAssignmentError } from '@/services/campaignPersistence/captureAssignedConstructions';
 import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
@@ -419,7 +423,7 @@ export default async function handler(
             throw sessionChanged;
           }
           return purpose === null
-            ? saveCampaign(body.envelope, body.baseVersion)
+            ? saveOrdinaryCampaign(body.envelope, body.baseVersion)
             : saveCampaignRecordThroughJournal(
                 new SQLiteEventJournal(getSQLiteService().getDatabase(), () =>
                   new Date().toISOString(),
@@ -430,6 +434,7 @@ export default async function handler(
                   baseVersion: body.baseVersion,
                   hostInstanceId: getOrCreateHostInstanceId(),
                   occurredAt: new Date().toISOString(),
+                  origin: 'ordinary-put',
                 },
               );
         };

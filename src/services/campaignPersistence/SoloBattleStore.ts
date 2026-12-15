@@ -6,7 +6,7 @@
 import type Database from 'better-sqlite3';
 
 import type { ICampaignBattleSave } from '@/lib/campaign/battle/campaignBattle';
-import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
+import type { IGameEvent } from '@/types/gameplay';
 
 import {
   EncounterStatus,
@@ -14,9 +14,9 @@ import {
   type IEncounterCampaignMeta,
 } from '@/types/encounter';
 import { toCanonicalJson } from '@/utils/events/hashUtils';
-import { isPublishedBattleHistory } from '@/utils/gameplay/battleOpening';
 
 import { encounterSessionEvidenceError } from '../encounter/EncounterLifecycle';
+import { assignedCampaignIds } from '../forces/ForceAssignmentCampaigns';
 import { hasSoloBinding, hasSoloRegistry } from './SoloCampaignStore';
 import { installSoloReceipts } from './SoloSettlementStore';
 
@@ -196,7 +196,6 @@ export function soloEncounterEvidenceError(
   matchId: string | undefined,
   events?: readonly IGameEvent[],
 ): string | undefined {
-  const payload = events?.[0]?.payload as IGameCreatedPayload | undefined;
   const stored = installed(db)
     ? (db
         .prepare(
@@ -219,14 +218,7 @@ export function soloEncounterEvidenceError(
       ? undefined
       : refusal;
   }
-  if (!isPublishedBattleHistory(matchId ?? '', events ?? [])) return refusal;
-  // A reassignment after launch cannot invalidate a linked ordinary game.
-  if (next === EncounterStatus.Launched)
-    return legacyEncounterLaunchError(
-      db,
-      encounter,
-      payload?.config?.campaignId,
-    );
+  return refusal;
 }
 
 /** Shared by the cheap preflight and the final transaction. */
@@ -244,18 +236,11 @@ export function legacyEncounterLaunchError(
   )
     return refusal;
   if (
-    db
-      .prepare(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='force_assignments'",
-      )
-      .get() &&
-    db
-      .prepare(`SELECT 1 FROM force_assignments JOIN solo_campaign_owners USING(campaign_id)
-       WHERE force_id IN (?,?) LIMIT 1`)
-      .get(
-        encounter.playerForce?.forceId ?? null,
-        encounter.opponentForce?.forceId ?? null,
-      )
+    assignedCampaignIds(
+      db,
+      encounter.playerForce?.forceId,
+      encounter.opponentForce?.forceId,
+    ).some((id) => hasSoloBinding(db, id))
   )
     return refusal;
 }

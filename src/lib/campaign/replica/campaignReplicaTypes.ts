@@ -7,13 +7,15 @@
  * store, and never mutate a grant store. UI wiring is task 3.6;
  * transport is 3.3.
  *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D6)
+ * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md (D6)
+ * @spec openspec/specs/campaign-replication/spec.md
  */
 
 import type { ApplyCampaignGrantDeliveryResult } from '@/lib/campaign/delivery/applyCampaignGrantDelivery';
 import type { IDeliveryCursor } from '@/lib/campaign/delivery/campaignDeliveryTypes';
 import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
+import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
 /** Journal stream type for a consuming device's scoped replica log. */
 export const CAMPAIGN_REPLICA_STREAM_TYPE = 'campaign-replica' as const;
@@ -60,6 +62,36 @@ export interface ICampaignReplicaEnvelope {
   readonly deliverySequence: number;
   readonly event: ICampaignGrantDeliveryItem['event'];
 }
+
+/**
+ * The public committed battle rules a delivered grant page carried, as of
+ * the replica row `throughDeliverySequence` in `deliveryEpochId`. A page
+ * whose rules commit was withheld delivers no item, so this replica-owned
+ * fact is how the replica learns them; `houseRules` undefined means none
+ * are committed. It is never a delivered item and never on the wire.
+ */
+export interface ICampaignReplicaCommittedRules {
+  readonly deliveryEpochId: string;
+  readonly throughDeliverySequence: number;
+  readonly houseRules: CampaignHouseRules | undefined;
+}
+
+/**
+ * `recorded` appended a fact; `unchanged` found the replica already reading
+ * these rules; `not-at-head` refused a fact that does not name the stored
+ * head (a failed ingest or a stale page), so it cannot outrun its items.
+ */
+export type CampaignReplicaRulesRecordResult =
+  | { readonly kind: 'recorded' }
+  | { readonly kind: 'unchanged' }
+  | { readonly kind: 'not-at-head' };
+
+/** A stream layout's reader: the stored items and the latest valid rules fact. */
+export type CampaignReplicaFold = (
+  campaignId: string,
+  items: readonly ICampaignGrantDeliveryItem[],
+  committedRules?: ICampaignReplicaCommittedRules,
+) => ICampaignAuthoritativeState;
 
 /** Folded replica projection plus the resume cursor derived from the log. */
 export interface ICampaignReplicaReadResult {
