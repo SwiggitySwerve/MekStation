@@ -1,3 +1,4 @@
+/** @spec openspec/specs/campaign-refit-and-prestige/spec.md */
 import { useRouter } from 'next/router';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -7,15 +8,16 @@ import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
 import { Badge } from '@/components/ui';
 import { navigateToCampaignCustomizerReturn } from '@/lib/campaign/customizer/campaignCustomizerNavigation';
 import { buildCampaignCustomizerReturnHref } from '@/lib/campaign/customizer/campaignCustomizerRoute';
-import { extractMechBuildConfigFromUnitState } from '@/lib/campaign/customizer/campaignCustomizerSession';
-import { campaignJsonEquals } from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
+import {
+  countRefitConfigurationChanges,
+  extractMechBuildConfigFromUnitState,
+} from '@/lib/campaign/customizer/campaignCustomizerSession';
 import { commitRefitOrder } from '@/stores/campaign/campaignRefitActions';
 import {
   useCampaignPersistenceStore,
   type CampaignPersistenceSaveResult,
 } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useUnitStore, useUnitStoreApi } from '@/stores/useUnitStore';
-import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
 
 import { useCampaignCustomizerSession } from './CampaignCustomizerSessionContext';
@@ -35,23 +37,6 @@ function validationTabFor(message: string): CustomizerTabId {
     return 'structure';
   }
   return 'overview';
-}
-
-function countConfigurationChanges(
-  current: ReturnType<typeof extractMechBuildConfigFromUnitState>,
-  target: ReturnType<typeof extractMechBuildConfigFromUnitState>,
-): number {
-  const keys = Object.keys({ ...current, ...target }) as Array<
-    keyof typeof current
-  >;
-  // Legacy saves omit the Biped default; that alone is not a refit edit.
-  const valueFor = (config: typeof current, key: keyof typeof current) =>
-    key === 'configuration'
-      ? (config.configuration ?? MechConfiguration.BIPED)
-      : config[key];
-  return keys.filter(
-    (key) => !campaignJsonEquals(valueFor(current, key), valueFor(target, key)),
-  ).length;
 }
 
 export function CampaignRefitCommandBar({
@@ -77,7 +62,7 @@ export function CampaignRefitCommandBar({
   const changeCount = useMemo(
     () =>
       session
-        ? countConfigurationChanges(
+        ? countRefitConfigurationChanges(
             session.currentConfiguration,
             targetConfiguration,
           )
@@ -126,7 +111,7 @@ export function CampaignRefitCommandBar({
           );
           return;
         }
-        const latestChangeCount = countConfigurationChanges(
+        const latestChangeCount = countRefitConfigurationChanges(
           session.currentConfiguration,
           latestTarget,
         );

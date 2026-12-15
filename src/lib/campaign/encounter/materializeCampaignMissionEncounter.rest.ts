@@ -12,12 +12,14 @@
  * caller never has to re-check.
  *
  * @module lib/campaign/encounter/materializeCampaignMissionEncounter.rest
+ * @spec openspec/specs/encounter-system/spec.md
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IMission } from '@/types/campaign/Mission';
 import type { IForce } from '@/types/force';
 
+import { encounterPath } from '@/services/encounter/encounterApiPath';
 import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
 import { ForceType } from '@/types/force';
 
@@ -148,23 +150,20 @@ export async function createConfiguredEncounter({
     throw new Error('Encounter creation did not return an encounter id');
   }
 
-  const patchResponse = await fetchImpl(
-    `/api/encounters/${encodeURIComponent(encounterId)}`,
-    {
-      method: 'PATCH',
-      headers: apiJsonHeaders(),
-      body: JSON.stringify({
-        mapConfig: {
-          radius: 8,
-          terrain: TerrainPreset.Clear,
-          playerDeploymentZone: 'south',
-          opponentDeploymentZone: 'north',
-        },
-        victoryConditions: [{ type: VictoryConditionType.DestroyAll }],
-        optionalRules: [],
-      }),
-    },
-  );
+  const patchResponse = await fetchImpl(encounterPath(encounterId), {
+    method: 'PATCH',
+    headers: apiJsonHeaders(),
+    body: JSON.stringify({
+      mapConfig: {
+        radius: 8,
+        terrain: TerrainPreset.Clear,
+        playerDeploymentZone: 'south',
+        opponentDeploymentZone: 'north',
+      },
+      victoryConditions: [{ type: VictoryConditionType.DestroyAll }],
+      optionalRules: [],
+    }),
+  });
   const patched = await readApiJson<ApiFailurePayload>(
     patchResponse,
     'Failed to configure encounter',
@@ -184,14 +183,11 @@ export async function attachEncounterForce({
   readonly side: 'player-force' | 'opponent-force';
   readonly fetchImpl: FetchImpl;
 }): Promise<void> {
-  const response = await fetchImpl(
-    `/api/encounters/${encodeURIComponent(encounterId)}/${side}`,
-    {
-      method: 'PUT',
-      headers: apiJsonHeaders(),
-      body: JSON.stringify({ forceId }),
-    },
-  );
+  const response = await fetchImpl(`${encounterPath(encounterId)}/${side}`, {
+    method: 'PUT',
+    headers: apiJsonHeaders(),
+    body: JSON.stringify({ forceId }),
+  });
   const payload = await readApiJson<ApiFailurePayload>(
     response,
     `Failed to attach ${side}`,

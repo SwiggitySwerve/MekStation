@@ -10,7 +10,7 @@ import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
 import { readReplayBattleRules } from '@/components/audit/replay/replayBattleRules';
 import { open } from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
 import { soloPlayerView } from '@/lib/campaign/battle/soloPlayerView';
-import { createGameSession } from '@/utils/gameplay/gameSessionCore';
+import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
 
 import { readSoloReviewRules } from '../soloReviewRules';
 
@@ -32,7 +32,8 @@ function historicalOpening(
   config: Partial<IGameCreatedPayload['config']>,
 ): IGameEvent[] {
   return [
-    ...createGameSession(
+    historicalBattleOpening(
+      'old-solo',
       {
         mapRadius: 6,
         turnLimit: 30,
@@ -42,7 +43,7 @@ function historicalOpening(
         ...config,
       },
       [],
-    ).events,
+    ),
   ];
 }
 
@@ -67,7 +68,7 @@ describe('readSoloReviewRules', () => {
     expect(readSoloReviewRules(events)).toEqual({ kind: 'not-recorded' });
   });
 
-  it('refuses rules attached to a published opening', () => {
+  it('refuses rules attached to a historical opening', () => {
     const [first, ...rest] = withoutSeed(
       historicalOpening({ campaignId: 'c-1' }),
     );
@@ -81,7 +82,7 @@ describe('readSoloReviewRules', () => {
     });
   });
 
-  it('refuses a development opening that lost its rules record', () => {
+  it('refuses a recorded opening that lost its rules record', () => {
     const [first, ...rest] = soloPlayerView(open()).session.events;
     const payload = first.payload as IGameCreatedPayload;
     const { houseRules: _rules, ...config } = payload.config;

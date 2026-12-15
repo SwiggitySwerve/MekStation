@@ -10,7 +10,7 @@
  * Navigation target is `/gameplay/encounters/[encounterId]/sim` per the
  * spec scenario "Summary navigates to full panel".
  *
- * @spec openspec/changes/add-quick-sim-result-display/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import Link from 'next/link';
@@ -19,6 +19,7 @@ import React from 'react';
 import type { IBatchResult } from '@/types/simulation/QuickResolveResultTypes';
 
 import { Button } from '@/components/ui';
+import { buildEncounterQuickSimHref } from '@/pages-modules/gameplay/encounters/encounterRouteIdentity';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 // =============================================================================
@@ -28,6 +29,8 @@ import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 export interface QuickSimResultSummaryProps {
   /** Encounter id used to construct the deep-link URL. */
   encounterId: string;
+  /** Full results page, including the route's campaign and mission. */
+  fullResultsHref?: string;
   /** Aggregated Monte Carlo result; undefined for the empty state. */
   result?: IBatchResult | null;
   /** CTA handler for the empty state — kicks off `useQuickResolve()` with default runs. */
@@ -78,6 +81,7 @@ function buildBarAriaLabel(result: IBatchResult): string {
  */
 export function QuickSimResultSummary({
   encounterId,
+  fullResultsHref = buildEncounterQuickSimHref(encounterId, {}),
   result,
   onRunBatch,
   runBatchDisabled = false,
@@ -135,7 +139,7 @@ export function QuickSimResultSummary({
         {buildHeadline(r)}
       </span>
       <Link
-        href={`/gameplay/encounters/${encounterId}/sim`}
+        href={fullResultsHref}
         className="text-sm font-medium text-blue-400 hover:text-blue-300"
         data-testid="quick-sim-summary-view-link"
       >

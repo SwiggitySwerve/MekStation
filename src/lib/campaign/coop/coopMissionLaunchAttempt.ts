@@ -1,6 +1,8 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 
+import { encounterPath } from '@/services/encounter/encounterApiPath';
+
 import type { LaunchCoopMissionResult } from './launchCoopMission';
 
 import {
@@ -59,10 +61,9 @@ export async function readRecordedCoopEncounter(
   fetchImpl: typeof fetch = fetch,
 ): Promise<string | null> {
   for (const id of scenarioIds) {
-    const response = await fetchImpl(
-      `/api/encounters/${encodeURIComponent(id)}`,
-      { signal: AbortSignal.timeout(15_000) },
-    );
+    const response = await fetchImpl(encounterPath(id), {
+      signal: AbortSignal.timeout(15_000),
+    });
     if (response.status === 404) continue;
     if (!response.ok)
       throw new Error('Could not read the host encounter. Try again.');
@@ -90,7 +91,7 @@ export async function readRecordedCoopEncounter(
 /**
  * One retained attempt per mission. Capture the guard before calling anything
  * asynchronous; a rendered disabled button cannot protect two calls in one tick.
- * @spec openspec/changes/guard-coop-mission-launch/specs/coop-campaign-sync/spec.md
+ * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 export async function runCoopMissionLaunch(
   input: ICoopMissionLaunchInput,

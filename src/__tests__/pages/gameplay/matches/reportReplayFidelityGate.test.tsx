@@ -3,6 +3,7 @@
  * build's reader maximum, and a 409 reload-required answer reaches the
  * existing error branch, which shows `body.error` verbatim. That branch is
  * unchanged since v2.1.3, so this is also what a v2.1.3 tab shows.
+ * @spec openspec/specs/replay-library/spec.md
  */
 
 import '@testing-library/jest-dom';
@@ -40,7 +41,22 @@ describe('match report replay-fidelity reader gate (row 2.1.7)', () => {
 
     await screen.findByTestId('match-report-error');
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/matches/match-fidelity?replayFidelityReaderMax=2',
+      '/api/matches/match-fidelity?replayFidelityReaderMax=3',
+    );
+  });
+
+  it('rejects a success response with a missing required battle selection', async () => {
+    mockFetch(200, {
+      log: [
+        {
+          type: 'game_created',
+          payload: { replayFidelityVersion: 3, config: {}, units: [] },
+        },
+      ],
+    });
+    render(<MatchReportPage />);
+    expect(await screen.findByTestId('match-report-error')).toHaveTextContent(
+      'battle opening',
     );
   });
 

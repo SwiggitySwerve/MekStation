@@ -1,3 +1,4 @@
+/** @spec openspec/specs/encounter-system/spec.md */
 import React from 'react';
 
 import type { BreadcrumbItem } from '@/components/ui';
@@ -8,7 +9,9 @@ import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 import { CampaignAvailabilityFooter } from '@/components/campaign/CampaignAvailabilityFooter';
 import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
 import { CoopParticipationPicker } from '@/components/campaign/coop';
+import { SharedBattleRulesPanelConnected } from '@/components/campaign/coop/SharedBattleRulesPanelConnected';
 import { PageLayout } from '@/components/ui';
+import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { buildCampaignCustomizerHref } from '@/lib/campaign/customizer/campaignCustomizerRoute';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { generateUUID } from '@/utils/uuid';
@@ -217,6 +220,7 @@ export function CoopMissionLaunchSurface({
   const localPlayerName = localPlayerNameForMode(
     loadedCampaign.coopSession.mode,
   );
+  const sessionId = getCoopMatchId(loadedCampaign.coopSession);
   const guest = loadedCampaign.coopSession.mode === 'guest';
   const disabled =
     isLaunching || (!guest && (!canLaunch || dayAdvanceInFlight));
@@ -235,6 +239,12 @@ export function CoopMissionLaunchSurface({
       />
 
       <div className="mt-6 space-y-4">
+        {sessionId && (
+          <SharedBattleRulesPanelConnected
+            campaignId={loadedCampaign.id}
+            sessionId={sessionId}
+          />
+        )}
         <CoopParticipationPicker
           playerName={localPlayerName}
           value={localChoice}

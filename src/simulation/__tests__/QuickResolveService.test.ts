@@ -8,7 +8,7 @@
  * change introduces non-deterministic engine consumption, this test
  * MUST fail.
  *
- * @spec openspec/changes/add-quick-resolve-monte-carlo/specs/simulation-system/spec.md
+ * @spec openspec/specs/simulation-system/spec.md
  */
 
 import {
@@ -356,6 +356,58 @@ describe('QuickResolveService', () => {
         spy.mockRestore();
       }
     });
+  });
+});
+
+describe('QuickResolveService forecast configuration', () => {
+  it('runs every seed with the battle rules, flags and map it was given', async () => {
+    const houseRules = Object.freeze({
+      baseId: 'mekstation',
+      baseVersion: 1,
+      sourceRevision: 7,
+      values: Object.freeze({
+        rangedPenaltyPerWound: 0,
+        hullDownCover: 'stack',
+      }),
+    } as const);
+    const sessions: IGameSession[] = [];
+    const original = GameEngineModule.GameEngine.prototype.runToCompletion;
+    const spy = jest
+      .spyOn(GameEngineModule.GameEngine.prototype, 'runToCompletion')
+      .mockImplementation(function (
+        this: GameEngineModule.GameEngine,
+        ...args: Parameters<typeof original>
+      ) {
+        const session = original.apply(this, args);
+        sessions.push(session);
+        return session;
+      });
+    try {
+      const result = await runBatch(
+        {
+          ...battleConfig,
+          engineConfig: {
+            mapRadius: 6,
+            turnLimit: 2,
+            victoryConditions: ['turn_limit:2'],
+            optionalRules: ['tacops_grappling'],
+            houseRules,
+          },
+        },
+        { runs: 2, baseSeed: 5 },
+      );
+      expect(result.erroredRuns).toBe(0);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(sessions).toHaveLength(2);
+    for (const session of sessions) {
+      expect(session.config.houseRules).toEqual(houseRules);
+      expect(session.currentState.rangedRules).toEqual(houseRules.values);
+      expect(session.config.optionalRules).toEqual(['tacops_grappling']);
+      expect(session.config.mapRadius).toBe(6);
+      expect(session.config.victoryConditions).toEqual(['turn_limit:2']);
+    }
   });
 });
 

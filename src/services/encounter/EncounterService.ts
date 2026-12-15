@@ -1,3 +1,5 @@
+import { v4 as uuidv4 } from 'uuid';
+
 import type { IGameEvent } from '@/types/gameplay';
 /**
  * Encounter Service
@@ -14,6 +16,7 @@ import {
   attachRecordedCustomCombatSnapshots,
   type ReadCustomCombatDefinition,
 } from '@/engine/InteractiveSession.recovery';
+import { EncounterRulesRefused } from '@/lib/campaign/authority/encounterRules';
 import {
   IEncounter,
   ICreateEncounterInput,
@@ -26,6 +29,7 @@ import {
 } from '@/types/encounter';
 import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 import { battlePatchError } from '@/utils/gameplay/houseRules';
+import { identitySeed } from '@/utils/gameplay/identitySeed';
 
 import type { IEncounterSessionLinkOptions } from './EncounterLifecycle';
 
@@ -311,16 +315,24 @@ export class EncounterService {
     const linkageError =
       battlePatchError(options) ??
       battlePatchError(encounter) ??
-      validateContractLaunchLinkage(options) ??
-      this.repository.legacyLaunchError(
-        encounter,
-        normalizeLaunchId(options.campaignId),
-      );
+      validateContractLaunchLinkage(options);
     if (linkageError) {
       return {
         success: false,
         error: linkageError,
       };
+    }
+
+    let source;
+    try {
+      source = this.repository.battleRules(
+        encounter,
+        normalizeLaunchId(options.campaignId),
+      );
+    } catch (error) {
+      if (error instanceof EncounterRulesRefused)
+        return { success: false, error: error.message };
+      throw error;
     }
 
     // Build the game config and units from the encounter. Force/pilot
@@ -350,7 +362,7 @@ export class EncounterService {
     // stamped by `buildGameConfigFromEncounter`. Contract-bound launches
     // were validated above so incomplete linkage cannot produce a session.
     const config = buildGameConfigFromEncounter(encounter, {
-      campaignId: normalizeLaunchId(options.campaignId),
+      campaignId: source?.campaignId ?? null,
       contractId: normalizeLaunchId(options.contractId),
       scenarioId: normalizeLaunchId(options.scenarioId),
     });
@@ -398,7 +410,18 @@ export class EncounterService {
       };
     }
 
-    const session = createGameSession(config, recordedUnits, { encounterMeta });
+    const matchId = uuidv4();
+    const session = createGameSession(
+      source
+        ? {
+            ...config,
+            seed: identitySeed(matchId),
+            houseRules: source.rules.recorded,
+          }
+        : config,
+      recordedUnits,
+      { id: matchId, encounterMeta },
+    );
     return this.repository.linkGameSession(id, session.id, {}, session.events);
   };
 
@@ -418,6 +441,13 @@ export class EncounterService {
       ? { success: false, error }
       : this.repository.linkGameSession(id, gameSessionId, options, events);
   };
+
+  canPublishEncounter = (
+    encounterId: string,
+    matchId: string,
+    events: readonly IGameEvent[],
+  ): boolean =>
+    this.repository.canPublishEncounter(encounterId, matchId, events);
 
   /** The published replay library cannot accept a development match,
    * even if a client replaces its opening with a published one. */

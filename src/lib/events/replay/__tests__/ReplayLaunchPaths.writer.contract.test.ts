@@ -1,3 +1,4 @@
+/** @spec openspec/specs/replay-library/spec.md */
 import 'fake-indexeddb/auto';
 import type { NextRouter } from 'next/router';
 
@@ -58,6 +59,7 @@ import {
   ReplaySource,
   type IGameSession,
 } from '@/types/gameplay';
+import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 import {
   createQuickGameInstance,
   createQuickGameUnit,
@@ -191,6 +193,17 @@ async function launchPreBattle(
         optionalRules: [],
       },
       linkage,
+      reviewedRules: campaign
+        ? {
+            campaignId: 'launch-campaign',
+            encounterId: source.id,
+            selection: {
+              ...DEFAULT_HOUSE_RULES_DRAFT,
+              revision: 5,
+              overrides: { rangedPenaltyPerWound: 0 },
+            },
+          }
+        : undefined,
       router: router(),
       seedOverride: SEED,
       setSession: (value) => {
@@ -217,6 +230,8 @@ async function launchPreBattle(
     if (campaign) {
       expect(session.config).toMatchObject({
         campaignId: 'launch-campaign',
+        seed: SEED,
+        houseRules: { sourceRevision: 5, values: { rangedPenaltyPerWound: 0 } },
         contractId: 'launch-mission',
         scenarioId: source.id,
       });

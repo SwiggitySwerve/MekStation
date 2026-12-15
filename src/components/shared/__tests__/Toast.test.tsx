@@ -1,3 +1,4 @@
+/** @spec openspec/specs/toast-notifications/spec.md */
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
@@ -37,6 +38,10 @@ describe('shared ToastProvider', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show toast' }));
 
     const container = screen.getByTestId('toast-container');
+    expect(screen.getByRole('region', { name: 'Notifications' })).toBe(
+      container,
+    );
+    expect(container).toContainElement(screen.getByRole('alert'));
     expect(container).toHaveClass(
       'top-[calc(4.25rem+env(safe-area-inset-top,0px))]',
     );

@@ -3,8 +3,8 @@ import { useRouter } from 'next/router';
  * Encounters List Page
  * Browse, search, and manage encounter configurations.
  *
- * @spec openspec/changes/add-encounter-system/specs/encounter-system/spec.md
- * @spec openspec/changes/repair-broken-encounter-drafts/specs/game-session-management/spec.md
+ * @spec openspec/specs/encounter-system/spec.md
+ * @spec openspec/specs/game-session-management/spec.md
  *       (Requirement: Encounter List Surfaces Broken-Reference State,
  *        Requirement: Empty-State Seed Samples)
  */
@@ -21,6 +21,7 @@ import {
   EmptyState,
 } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
+import { buildEncounterDetailHref } from '@/pages-modules/gameplay/encounters/encounterRouteIdentity';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { IEncounter, EncounterStatus } from '@/types/encounter';
 import { getStatusLabel } from '@/utils/encounterStatus';
@@ -99,7 +100,7 @@ export default function EncountersListPage(): React.ReactElement {
   const handleEncounterClick = useCallback(
     (encounter: IEncounter) => {
       selectEncounter(encounter.id);
-      router.push(`/gameplay/encounters/${encounter.id}`);
+      router.push(buildEncounterDetailHref(encounter.id, {}));
     },
     [router, selectEncounter],
   );

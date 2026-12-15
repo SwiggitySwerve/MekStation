@@ -7,7 +7,7 @@
  * validates the config first and throws a precise error string when a
  * required piece is missing, so the UI can display the message verbatim.
  *
- * @spec openspec/changes/add-skirmish-setup-ui/specs/game-session-management/spec.md
+ * @spec openspec/specs/game-session-management/spec.md
  */
 
 import {
@@ -15,12 +15,14 @@ import {
   type IGameConfig,
   type IGameSession,
   type IGameUnit,
+  type IHexGrid,
   type IRepresentedMinefieldState,
   type RangeBracket,
 } from '@/types/gameplay';
 import { assertSkirmishUnitReference } from '@/types/unit/CombatUnitFamily';
 import { createGameSession } from '@/utils/gameplay/gameSession';
 import { projectSkirmishPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
+import { seedHexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
 
 export {
   assertSkirmishUnitReference,
@@ -98,12 +100,27 @@ export interface ISkirmishLaunchConfig {
   readonly opponent: ISkirmishSideConfig;
   /** Turn limit (engine default 30 if omitted). */
   readonly turnLimit?: number;
+  /** The encounter's configured scenario flags, recorded verbatim. */
+  readonly optionalRules?: readonly string[];
   /**
    * Explicit coordinate-authored represented minefields to seed into combat.
    * Abstract scenario modifiers must resolve to coordinates before launch.
    */
   readonly minefields?: Readonly<Record<string, IRepresentedMinefieldState>>;
 }
+
+/** Producer-owned inputs shared by the scaffold and the real launch. */
+export interface ISkirmishLaunchOpening {
+  /** The uint32 seed from `resolveSkirmishLaunchSeed`. */
+  readonly seed: number;
+  /** The launched map; its non-default terrain is recorded. */
+  readonly grid: IHexGrid;
+}
+
+/** Recorded by every skirmish launch since the interactive engine took over. */
+export const SKIRMISH_VICTORY_CONDITIONS: readonly string[] = ['elimination'];
+
+export { resolveBattleSeed as resolveSkirmishLaunchSeed } from './identitySeed';
 
 // =============================================================================
 // Validation
@@ -212,6 +229,9 @@ function toGameUnit(
  *
  * @throws Error with a user-readable message when validation fails.
  *
+ * Pass the launch `opening` so the scaffold records the same seed and map
+ * terrain as the real session the caller builds from the same values.
+ *
  * SCAFFOLD ONLY (per `extend-combat-seed-to-all-session-producers`): the
  * session this returns carries bare `IGameUnit` metadata whose derived state
  * has empty armor/structure. Its only production consumer
@@ -224,6 +244,7 @@ function toGameUnit(
  */
 export function buildFromSkirmishConfig(
   config: ISkirmishLaunchConfig,
+  opening?: ISkirmishLaunchOpening,
 ): IGameSession {
   validateSkirmishConfig(config);
 
@@ -237,12 +258,14 @@ export function buildFromSkirmishConfig(
   const gameConfig: IGameConfig = {
     mapRadius: config.mapRadius,
     turnLimit: config.turnLimit ?? 30,
-    victoryConditions: ['destroy_all'],
-    optionalRules: [],
+    victoryConditions: [...SKIRMISH_VICTORY_CONDITIONS],
+    optionalRules: [...(config.optionalRules ?? [])],
+    ...(opening ? { seed: opening.seed } : {}),
   };
 
   return createGameSession(gameConfig, [...playerUnits, ...opponentUnits], {
     minefields: config.minefields,
+    ...(opening ? { hexTerrain: seedHexTerrainFromGrid(opening.grid) } : {}),
   });
 }
 

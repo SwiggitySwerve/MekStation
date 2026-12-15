@@ -34,6 +34,7 @@ import type {
 } from '@/types/gameplay/TacticalShellInterfaces';
 
 import { mapWeightClass } from '@/components/gameplay/pages/forces/detail/ForceDetailPage.utils';
+import { pilotDisplayName } from '@/components/gameplay/pilotDisplayName';
 import { assertNoLeakedSecrets } from '@/services/intel/intelGuardrails';
 import { GameSide } from '@/types/gameplay';
 import { sumLocationValues as sumValues } from '@/types/gameplay/CombatLocationHelpers';
@@ -256,10 +257,9 @@ function chassisClassFor({
 
 function pilotNameFor({
   unitId,
-  gameUnit,
   supplemental,
 }: InspectorProjectionContext): string {
-  return supplemental.pilotNames?.[unitId] ?? `Pilot (${gameUnit.pilotRef})`;
+  return pilotDisplayName(supplemental.pilotNames, unitId);
 }
 
 function totalArmorRemaining({

@@ -1,3 +1,4 @@
+/** @spec openspec/specs/campaign-system/spec.md */
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
@@ -421,6 +422,50 @@ describe('CampaignDashboardPage reactivity', () => {
         .getState()
         .campaign?.missions.get(materializeInput?.missionId)?.scenarioIds,
     ).toContain('encounter-ready');
+  });
+
+  it('escapes a materialized encounter id when routing a generated campaign mission', async () => {
+    mockReadinessCanLaunch = true;
+    mockSelectedRosterUnits = [
+      {
+        unitId: 'unit-alpha',
+        unitName: 'Locust LCT-1V',
+        unitRef: 'locust-lct-1v',
+        pilotId: 'pilot-alpha',
+        readiness: 'Ready',
+      },
+    ];
+    mockMaterializeCampaignMissionEncounter.mockResolvedValue({
+      encounterId: 'enc/1 #a&b',
+      reused: false,
+      missionScenarioIds: ['enc/1 #a&b'],
+    });
+    mockRosterCreateMission.mockImplementation(
+      (
+        _name: string,
+        _unitIds: readonly string[],
+        _encounterId: string,
+        missionId: string,
+      ) => missionId,
+    );
+    render(<CampaignDashboardPage />);
+
+    await waitForLaunchReady();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Generate Mission' }),
+    );
+
+    await waitFor(() => {
+      expect(mockRouterPush).toHaveBeenCalledTimes(1);
+    });
+    const missionId =
+      mockMaterializeCampaignMissionEncounter.mock.calls[0]?.[0]?.missionId;
+    expect(mockRouterPush).toHaveBeenCalledWith(
+      `/gameplay/encounters/enc%2F1%20%23a%26b?${new URLSearchParams({
+        campaignId: mockRouteCampaignId,
+        missionId,
+      }).toString()}`,
+    );
   });
 
   it('re-reads stored copies at launch and stops on a refusal before materializing', async () => {

@@ -9,7 +9,7 @@ import { act, renderHook } from '@testing-library/react';
  *   - Older server builds that omit `rawForceIds` from the GET response
  *     leave the slot empty without crashing the loader.
  *
- * @spec openspec/changes/repair-broken-encounter-drafts/specs/game-session-management/spec.md
+ * @spec openspec/specs/game-session-management/spec.md
  *       (Requirement: Encounter List Surfaces Broken-Reference State)
  */
 
@@ -208,7 +208,50 @@ describe('encounter store lifecycle transport', () => {
   });
 });
 
-/** @spec openspec/changes/fix-store-mutation-reload-failures/specs/encounter-system/spec.md */
+/** @spec openspec/specs/encounter-system/spec.md */
+describe('encounter request identity', () => {
+  const id = 'enc/1 #a?b%';
+  it.each([
+    [
+      'PATCH',
+      '',
+      (s: EncounterStore) => s.updateEncounter(id, { name: 'Changed' }),
+    ],
+    ['DELETE', '', (s: EncounterStore) => s.deleteEncounter(id)],
+    ['PUT', '/player-force', (s: EncounterStore) => s.setPlayerForce(id, 'a')],
+    ['DELETE', '/player-force', (s: EncounterStore) => s.clearPlayerForce(id)],
+    [
+      'PUT',
+      '/opponent-force',
+      (s: EncounterStore) => s.setOpponentForce(id, 'b'),
+    ],
+    [
+      'DELETE',
+      '/opponent-force',
+      (s: EncounterStore) => s.clearOpponentForce(id),
+    ],
+    [
+      'PUT',
+      '/template',
+      (s: EncounterStore) => s.applyTemplate(id, ScenarioTemplateType.Duel),
+    ],
+    ['GET', '/validate', (s: EncounterStore) => s.validateEncounter(id)],
+    ['POST', '/launch', (s: EncounterStore) => s.launchEncounter(id)],
+    ['POST', '/clone', (s: EncounterStore) => s.cloneEncounter(id, 'Copy')],
+  ] as const)(
+    'keeps the entire id in one segment for %s %s',
+    async (method, suffix, request) => {
+      mockFetchResponse({ success: false }, false, 400);
+      await request(useEncounterStore.getState());
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      const [path, init] = mockFetch.mock.calls[0];
+      expect(path).toBe('/api/encounters/enc%2F1%20%23a%3Fb%25' + suffix);
+      expect(init?.method ?? 'GET').toBe(method);
+    },
+  );
+});
+
+/** @spec openspec/specs/encounter-system/spec.md */
 describe('encounter mutation refresh outcomes', () => {
   const encounter = makeEncounter('enc-1', 'Cached encounter');
   const session = createGameSession(

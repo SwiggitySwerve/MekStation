@@ -1,3 +1,4 @@
+/** @spec openspec/specs/campaign-system/spec.md */
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from 'zustand';
@@ -30,6 +31,7 @@ import { useAssignedDesignAdmissions } from '@/lib/campaign/readiness/useAssigne
 import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuthority';
 import { useCampaignRouteLoader } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { syncLaunchedMission } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
+import { buildEncounterDetailHref } from '@/pages-modules/gameplay/encounters/encounterRouteIdentity';
 import { selectRepairBay } from '@/stores/campaign/campaignBaySelectors';
 import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
 import { generateId } from '@/stores/campaign/campaignRosterStore.helpers';
@@ -294,7 +296,10 @@ export default function CampaignDashboardPage(): React.ReactElement {
       );
 
       await router.push(
-        `/gameplay/encounters/${result.encounterId}?campaignId=${currentCampaign.id}&missionId=${missionId}`,
+        buildEncounterDetailHref(result.encounterId, {
+          campaignId: currentCampaign.id,
+          missionId,
+        }),
       );
     } catch (error) {
       const failure = classifyLaunchFailure(error);

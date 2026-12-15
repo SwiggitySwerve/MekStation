@@ -19,7 +19,7 @@ import {
   type SoloEnrollment,
 } from '@/types/campaign/SoloEnrollment';
 import {
-  MEKSTATION_V1,
+  DEFAULT_HOUSE_RULES_DRAFT,
   type HouseRulesDraft,
 } from '@/types/gameplay/HouseRules';
 
@@ -32,11 +32,7 @@ import type {
 import { customEnrollmentRefusal } from './customEnrollmentVersion';
 
 /** Pinned defaults: a solo campaign needs no rule editing to be created. */
-export const DEFAULT_SOLO_BATTLE_RULES: HouseRulesDraft = Object.freeze({
-  baseId: MEKSTATION_V1.baseId,
-  baseVersion: MEKSTATION_V1.baseVersion,
-  overrides: Object.freeze({}),
-});
+export const DEFAULT_SOLO_BATTLE_RULES = DEFAULT_HOUSE_RULES_DRAFT;
 
 export interface ISoloEnrollmentDraft {
   readonly name: string;

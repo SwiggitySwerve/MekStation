@@ -1,3 +1,4 @@
+/** @spec openspec/specs/record-sheet-export/spec.md */
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { IAmmunition, WeaponCategory } from '@/types/equipment';
@@ -5,6 +6,7 @@ import {
   IRecordSheetEquipment,
   LOCATION_ABBREVIATIONS,
 } from '@/types/printing';
+import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 
 import type { IUnitConfig } from './types';
 
@@ -25,15 +27,34 @@ export function extractEquipment(
   const lookup = getEquipmentLookupService();
   const allWeapons = lookup.getAllWeapons();
   const allAmmunition = lookup.getAllAmmunition();
-  return unit.equipment
-    .filter(isCombatRecordSheetEquipment)
-    .map((eq) =>
+  return unit.equipment.flatMap((eq) => {
+    const identified = catalogWeapon(allWeapons, eq);
+    if (!identified && !isCombatRecordSheetEquipment(eq)) return [];
+    return [
       mapCombatEquipment(
         eq,
-        lookupWeapon(allWeapons, eq.name, eq.id),
+        identified ?? lookupWeapon(allWeapons, eq.name, eq.id),
         allAmmunition,
       ),
-    );
+    ];
+  });
+}
+
+/**
+ * The weapon a mount's catalog identity names. Names stay a fallback for
+ * callers without one. Ammunition can share its launcher's id;
+ * mapCombatEquipment prints it as ammunition regardless.
+ */
+function catalogWeapon(
+  weapons: readonly WeaponLookupResult[],
+  eq: UnitEquipment,
+): WeaponLookupResult | undefined {
+  if (!eq.equipmentId) return undefined;
+  const entryId = getEquipmentEntry(eq.equipmentId)?.id;
+  return (
+    weapons.find((weapon) => weapon.id === eq.equipmentId) ??
+    (entryId ? weapons.find((weapon) => weapon.id === entryId) : undefined)
+  );
 }
 
 function isCombatRecordSheetEquipment(eq: UnitEquipment): boolean {

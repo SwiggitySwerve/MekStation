@@ -18,7 +18,12 @@ import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recov
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
+import {
+  linkEncounterSession,
+  completeEncounterSession,
+} from '@/services/encounter/encounterLifecycleClient';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
+import { recordCampaignBattleUnitManifest } from '@/stores/campaign/campaignBattleUnitManifests';
 import { uninstallCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -33,6 +38,7 @@ import {
   type IForce,
 } from '@/types/force';
 import { GameSide } from '@/types/gameplay';
+import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 import { createGameSession } from '@/utils/gameplay/gameSession';
 
 import atlas from '../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
@@ -162,14 +168,26 @@ function launchHook(
   const setSession = jest.fn();
   const setInteractiveSession = jest.fn();
   const showToast = jest.fn();
-  const { result } = renderHook(() =>
+  const push = jest.fn(async () => true);
+  const onRetryChange = jest.fn();
+  const refreshReview = jest.fn();
+  const { result, rerender } = renderHook(() =>
     usePreBattleLaunch({
       playerForce: force('player', ref, 'roster-v1'),
       opponentForce: force('opfor', 'atlas-as7-d'),
       pilots: [],
       mapConfig: undefined,
-      linkage,
-      router: { push: jest.fn(async () => true) } as unknown as NextRouter,
+      linkage: linkage ? { ...linkage, encounterId: 'enc-test' } : undefined,
+      reviewedRules: linkage
+        ? {
+            campaignId: linkage.campaignId,
+            encounterId: 'enc-test',
+            selection: { ...DEFAULT_HOUSE_RULES_DRAFT, revision: 3 },
+          }
+        : undefined,
+      router: { push } as unknown as NextRouter,
+      onRetryChange,
+      refreshReview,
       setSession,
       setInteractiveSession,
       setSpectatorMode: jest.fn(),
@@ -184,7 +202,15 @@ function launchHook(
         | { getSession(): IGameSession }
         | undefined
     )?.getSession();
-  return { result, launched, showToast };
+  return {
+    result,
+    launched,
+    showToast,
+    push,
+    rerender,
+    onRetryChange,
+    refreshReview,
+  };
 }
 
 beforeEach(() => {
@@ -253,6 +279,136 @@ describe('usePreBattleLaunch campaign revision binding', () => {
       ]);
     },
   );
+  it.each<BattleMode>(['interactive', 'auto', 'spectator'])(
+    'does not persist, record a manifest or publish a rejected campaign %s launch',
+    async (mode) => {
+      loadRoster(CAMPAIGN);
+      useCampaignStore().setState({
+        campaign: { ...buildPopulatedCampaign(), id: CAMPAIGN },
+      });
+      jest
+        .mocked(linkEncounterSession)
+        .mockRejectedValueOnce(new Error('Review the saved rules.'));
+      jest.mocked(recordCampaignBattleUnitManifest).mockClear();
+      jest.mocked(persistInteractiveLaunchRecoveryLog).mockClear();
+      const hook = launchHook({ campaignId: CAMPAIGN, scenarioId: 'scn-1' });
+      await act(async () => hook.result.current(mode));
+      expect(hook.showToast).toHaveBeenCalledWith({
+        variant: 'error',
+        message: 'Review the saved rules.',
+      });
+      expect(persistInteractiveLaunchRecoveryLog).not.toHaveBeenCalled();
+      expect(recordCampaignBattleUnitManifest).not.toHaveBeenCalled();
+      expect(hook.launched()).toBeUndefined();
+    },
+  );
+
+  describe('campaign launch acknowledgements', () => {
+    beforeEach(() => {
+      loadRoster(CAMPAIGN);
+      useCampaignStore().setState({
+        campaign: { ...buildPopulatedCampaign(), id: CAMPAIGN },
+      });
+      jest.mocked(linkEncounterSession).mockClear();
+      jest.mocked(completeEncounterSession).mockClear();
+      jest.mocked(recordCampaignBattleUnitManifest).mockClear();
+      jest.mocked(persistInteractiveLaunchRecoveryLog).mockClear();
+    });
+    it.each<BattleMode>(['interactive', 'auto', 'spectator'])(
+      'retries the same %s launch after a lost acknowledgement',
+      async (mode) => {
+        const hook = launchHook({ campaignId: CAMPAIGN, scenarioId: 'scn-1' });
+        const link = jest.mocked(linkEncounterSession);
+        link.mockRejectedValueOnce(new TypeError('Connection lost'));
+        await act(async () => hook.result.current(mode));
+        const original = link.mock.calls[0][0];
+        expect(hook.onRetryChange).toHaveBeenCalledWith({
+          encounterId: 'enc-test',
+          mode,
+        });
+        expect(hook.refreshReview).not.toHaveBeenCalled();
+        expect(hook.push).not.toHaveBeenCalled();
+        hook.rerender();
+        await act(async () => hook.result.current(mode));
+        expect(link).toHaveBeenCalledTimes(2);
+        expect(link.mock.calls[1][0]).toBe(original);
+        expect(fetchAssignedDesign).toHaveBeenCalledTimes(1);
+        expect(hook.push).toHaveBeenCalledTimes(1);
+        expect(hook.onRetryChange).toHaveBeenLastCalledWith(null);
+        expect(recordCampaignBattleUnitManifest).toHaveBeenCalledTimes(1);
+        expect(persistInteractiveLaunchRecoveryLog).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('retries completion and navigation without re-creating the launch or replaying the outcome', async () => {
+      const hook = launchHook({ campaignId: CAMPAIGN, scenarioId: 'scn-1' });
+      jest
+        .mocked(completeEncounterSession)
+        .mockRejectedValueOnce(new TypeError('Lost completion reply'));
+      hook.push.mockResolvedValueOnce(false);
+      await act(async () => hook.result.current('auto'));
+      expect(hook.push).not.toHaveBeenCalled();
+      await act(async () => hook.result.current('auto'));
+      await act(async () => hook.result.current('auto'));
+      expect(linkEncounterSession).toHaveBeenCalledTimes(1);
+      expect(completeEncounterSession).toHaveBeenCalledTimes(2);
+      expect(hook.push).toHaveBeenCalledTimes(2);
+      expect(recordCampaignBattleUnitManifest).toHaveBeenCalledTimes(1);
+      expect(persistInteractiveLaunchRecoveryLog).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps recovery writes before the manifest and resumes without issuing a second accepted link', async () => {
+      const hook = launchHook({ campaignId: CAMPAIGN, scenarioId: 'scn-1' });
+      jest
+        .mocked(persistInteractiveLaunchRecoveryLog)
+        .mockRejectedValueOnce(new Error('Storage unavailable'));
+      await act(async () => hook.result.current('interactive'));
+      expect(recordCampaignBattleUnitManifest).not.toHaveBeenCalled();
+      await act(async () => hook.result.current('interactive'));
+      expect(linkEncounterSession).toHaveBeenCalledTimes(1);
+      expect(recordCampaignBattleUnitManifest).toHaveBeenCalledTimes(1);
+      expect(persistInteractiveLaunchRecoveryLog).toHaveBeenCalledTimes(2);
+    });
+
+    it('discards a refused launch and requests a fresh review before building a new attempt', async () => {
+      const hook = launchHook({ campaignId: CAMPAIGN, scenarioId: 'scn-1' });
+      const real = jest.requireActual<
+        typeof import('@/services/encounter/encounterLifecycleClient')
+      >('@/services/encounter/encounterLifecycleClient');
+      const link = jest.mocked(linkEncounterSession);
+      link.mockImplementationOnce((session, options) =>
+        real.linkEncounterSession(
+          {
+            ...session,
+            config: { ...session.config, encounterId: 'enc-test' },
+          },
+          options,
+          async () =>
+            ({
+              ok: false,
+              status: 409,
+              json: async () => ({
+                success: false,
+                error: 'Review the saved rules.',
+              }),
+            }) as Response,
+        ),
+      );
+      await act(async () => hook.result.current('interactive'));
+      expect(hook.refreshReview).toHaveBeenCalledTimes(1);
+      expect(hook.showToast).toHaveBeenCalledWith({
+        variant: 'error',
+        message: 'Review the saved rules.',
+      });
+      expect(hook.onRetryChange).toHaveBeenLastCalledWith(null);
+      hook.rerender();
+      await act(async () => hook.result.current('interactive'));
+      expect(link.mock.calls[1][0]).not.toBe(link.mock.calls[0][0]);
+      expect(fetchAssignedDesign).toHaveBeenCalledTimes(2);
+      expect(hook.push).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('can launch a deleted library design from the stored campaign copy', async () => {
     loadRoster(CAMPAIGN);
     useCampaignStore().setState({

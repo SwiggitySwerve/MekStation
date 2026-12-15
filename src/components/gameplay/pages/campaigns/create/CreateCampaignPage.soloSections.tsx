@@ -1,5 +1,5 @@
 /**
- * Wizard panels for the development-only solo campaign path: the opt-in on
+ * Wizard panels for the solo campaign path: the opt-in on
  * the first step, the battle rules beside the ordinary preset, and the
  * review of rules and enrollment problems.
  *

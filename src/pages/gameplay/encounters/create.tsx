@@ -3,12 +3,13 @@ import { useRouter } from 'next/router';
  * Create Encounter Page
  * Wizard for setting up a new encounter configuration.
  *
- * @spec openspec/changes/add-encounter-system/specs/encounter-system/spec.md
+ * @spec openspec/specs/encounter-system/spec.md
  */
 import { useState, useCallback } from 'react';
 
 import { useToast } from '@/components/shared/Toast';
 import { PageLayout, Card, Input, Textarea, Button } from '@/components/ui';
+import { buildEncounterDetailHref } from '@/pages-modules/gameplay/encounters/encounterRouteIdentity';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { SCENARIO_TEMPLATES, ScenarioTemplateType } from '@/types/encounter';
 
@@ -98,7 +99,7 @@ export default function CreateEncounterPage(): React.ReactElement {
           message: `Encounter "${name.trim()}" created successfully!`,
           variant: 'success',
         });
-        router.push(`/gameplay/encounters/${id}`);
+        router.push(buildEncounterDetailHref(id, {}));
       } else {
         showToast({ message: 'Failed to create encounter', variant: 'error' });
       }

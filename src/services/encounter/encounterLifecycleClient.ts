@@ -1,6 +1,11 @@
+/** @spec openspec/specs/encounter-system/spec.md */
 import type { IGameSession } from '@/types/gameplay';
 
-import type { IEncounterSessionLinkOptions } from './EncounterLifecycle';
+import { encounterPath } from './encounterApiPath';
+import {
+  EncounterSessionRefused,
+  type IEncounterSessionLinkOptions,
+} from './EncounterLifecycle';
 
 // Shared encounter transport limit: launch and completion carry event histories.
 const ENCOUNTER_SESSION_MIB = 16;
@@ -18,18 +23,15 @@ async function writeEncounterSession(
 ): Promise<void> {
   const encounterId = session.config.encounterId;
   if (!encounterId) return;
-  const response = await fetchImpl(
-    `/api/encounters/${encodeURIComponent(encounterId)}/session`,
-    {
-      method,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        gameId: session.id,
-        events: session.events,
-        ...(options.restart ? { restart: true } : {}),
-      }),
-    },
-  );
+  const response = await fetchImpl(`${encounterPath(encounterId)}/session`, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      gameId: session.id,
+      events: session.events,
+      ...(options.restart ? { restart: true } : {}),
+    }),
+  });
   const result: unknown = await response.json();
   if (
     !response.ok ||
@@ -45,6 +47,14 @@ async function writeEncounterSession(
       typeof result.error === 'string'
         ? result.error
         : 'Encounter session update failed';
+    if (
+      method === 'POST' &&
+      response.status >= 400 &&
+      response.status < 500 &&
+      response.status !== 408 &&
+      response.status !== 429
+    )
+      throw new EncounterSessionRefused(message);
     throw new Error(message);
   }
 }

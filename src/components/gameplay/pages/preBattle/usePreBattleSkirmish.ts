@@ -1,3 +1,4 @@
+/** @spec openspec/specs/encounter-system/spec.md */
 import type { NextRouter } from 'next/router';
 
 import { useCallback, useRef, useState } from 'react';
@@ -19,7 +20,10 @@ import { EncounterStatus, type IEncounter } from '@/types/encounter';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
 import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
-import { buildFromSkirmishConfig } from '@/utils/gameplay/preBattleSessionBuilder';
+import {
+  buildFromSkirmishConfig,
+  resolveSkirmishLaunchSeed,
+} from '@/utils/gameplay/preBattleSessionBuilder';
 import { logger } from '@/utils/logger';
 
 interface UsePreBattleSkirmishOptions {
@@ -30,8 +34,8 @@ interface UsePreBattleSkirmishOptions {
   /**
    * Debug `?seed=N` override parsed by the pre-battle page (design D5).
    * When present it replaces `Date.now()` as the skirmish engine's dice
-   * seed; absent/invalid values fall back to `Date.now()` (unchanged
-   * pre-change behavior).
+   * seed; absent/invalid values fall back to `Date.now()`. Either way the
+   * recorded seed is the uint32 `SeededRandom` uses.
    */
   seedOverride?: number;
 }
@@ -187,7 +191,18 @@ async function createInteractiveSkirmishSession(
   encounter: IEncounter,
   seedOverride?: number,
 ): Promise<InteractiveSession> {
-  const session = buildFromSkirmishConfig(config);
+  // One set of launch inputs: the scaffold and the real session must
+  // record the same seed, terrain, flags and victory conditions.
+  const launchConfig: ISkirmishLaunchConfig = {
+    ...config,
+    optionalRules: config.optionalRules ?? encounter.optionalRules,
+  };
+  const grid = createGridFromTerrainPreset(
+    launchConfig.mapRadius,
+    launchConfig.terrainPreset,
+  );
+  const seed = resolveSkirmishLaunchSeed(seedOverride);
+  const session = buildFromSkirmishConfig(launchConfig, { seed, grid });
   const [playerAdapted, opponentAdapted] = await Promise.all([
     Promise.all(
       config.player.units.map((unit) => adaptSelection(unit, GameSide.Player)),
@@ -205,10 +220,13 @@ async function createInteractiveSkirmishSession(
   ).map((unit, index) => ({ ...unit, id: session.units[index].id }));
 
   const engine = new GameEngine({
-    seed: seedOverride ?? Date.now(),
-    mapRadius: config.mapRadius,
-    turnLimit: config.turnLimit,
-    grid: createGridFromTerrainPreset(config.mapRadius, config.terrainPreset),
+    seed,
+    mapRadius: session.config.mapRadius,
+    turnLimit: session.config.turnLimit,
+    victoryConditions: session.config.victoryConditions,
+    optionalRules: session.config.optionalRules,
+    minefields: launchConfig.minefields,
+    grid,
   });
   return engine.createInteractiveSession(
     adaptedUnits.slice(0, config.player.units.length),

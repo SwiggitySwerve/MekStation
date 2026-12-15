@@ -5,6 +5,7 @@
  * Provides visual feedback for user actions and system events.
  *
  * @module components/shared/Toast
+ * @spec openspec/specs/toast-notifications/spec.md
  */
 
 import React, {
@@ -328,6 +329,7 @@ function ToastContainer({
   return (
     <div
       className="pointer-events-none fixed top-[calc(4.25rem+env(safe-area-inset-top,0px))] right-3 left-3 z-50 flex flex-col gap-2 sm:top-[calc(4.75rem+env(safe-area-inset-top,0px))] sm:left-auto sm:w-96"
+      role="region"
       aria-label="Notifications"
       data-testid="toast-container"
     >

@@ -2,6 +2,7 @@
  * Record Sheet Types
  *
  * Internal type definitions for record sheet service.
+ * @spec openspec/specs/record-sheet-export/spec.md
  */
 
 import type { IRecordSheetMechCrew } from '@/types/printing';
@@ -69,7 +70,10 @@ export interface IUnitConfig extends IBaseRecordSheetUnitConfig {
     jumpMP: number;
   };
   equipment: Array<{
+    /** Mount instance id; the printed row keeps it. */
     id: string;
+    /** Catalog identity of the mount, which owns the printed weapon figures. */
+    equipmentId?: string;
     name: string;
     location: string;
     heat?: number;

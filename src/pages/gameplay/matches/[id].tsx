@@ -2,6 +2,7 @@
  * Post-Battle Match Report Viewer
  *
  * Renders a stored IPostBattleReport fetched via GET /api/matches/[id].
+ * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import Head from 'next/head';
@@ -12,6 +13,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
 import { battleResultBanner } from '@/components/gameplay/post-battle/battleResultBanner';
 import { REPLAY_FIDELITY_READER_MAX_QUERY } from '@/types/gameplay/ReplayFidelityVersion';
+import { assertReadableBattleHistory } from '@/utils/gameplay/battleOpening';
 import {
   victoryReasonLabel,
   type IPostBattleReport,
@@ -243,6 +245,8 @@ export default function MatchReportPage(): React.ReactElement {
         if (cancelled) return;
         if (res.ok) {
           const report = (await res.json()) as IPostBattleReport;
+          if (cancelled) return;
+          assertReadableBattleHistory(report.log);
           setState({ status: 'ok', report });
           return;
         }

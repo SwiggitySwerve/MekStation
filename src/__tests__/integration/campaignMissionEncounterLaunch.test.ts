@@ -1,5 +1,9 @@
+/** @spec openspec/specs/encounter-system/spec.md */
 import type { IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
 
+import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules';
+import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
+import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import {
   getEncounterRepository,
   resetEncounterRepository,
@@ -8,7 +12,10 @@ import {
   getEncounterService,
   resetEncounterService,
 } from '@/services/encounter/EncounterService';
-import { resetForceRepository } from '@/services/forces/ForceRepository';
+import {
+  getForceRepository,
+  resetForceRepository,
+} from '@/services/forces/ForceRepository';
 import {
   getForceService,
   resetForceService,
@@ -26,24 +33,6 @@ import { ScenarioTemplateType } from '@/types/encounter';
 import { ForceType } from '@/types/force';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { PilotType } from '@/types/pilot';
-import { createGameSession } from '@/utils/gameplay/gameSessionCore';
-
-let mockSessionIdCounter = 0;
-
-jest.mock('@/utils/gameplay/gameSessionCore', () => ({
-  createGameSession: jest.fn((config, units) => {
-    mockSessionIdCounter += 1;
-    return {
-      id: `campaign-wave-3-session-${mockSessionIdCounter}`,
-      createdAt: '2026-07-08T00:00:00.000Z',
-      updatedAt: '2026-07-08T00:00:00.000Z',
-      config,
-      units,
-      events: [],
-      currentState: {},
-    };
-  }),
-}));
 
 jest.mock('@/engine/adapters/CompendiumAdapter', () => ({
   adaptUnit: jest.fn(async (unitRef: string, options?: { side?: unknown }) => ({
@@ -82,8 +71,6 @@ function resetDatabaseState(): void {
   resetPilotService();
   resetPilotRepository();
   resetSQLiteService();
-  mockSessionIdCounter = 0;
-  jest.mocked(createGameSession).mockClear();
 }
 
 function initializeTestDatabase(): void {
@@ -227,6 +214,25 @@ describe('campaign mission encounter launch integration', () => {
       encounterService.setOpponentForce(createEncounter.id!, opponentForceId),
     ).toMatchObject({ success: true });
 
+    const saved = saveOrdinaryCampaign(
+      buildSerializedCampaign(
+        { ...buildPopulatedCampaign(), id: 'campaign-1' },
+        'test',
+        0,
+      ),
+      0,
+    );
+    expect(saved.kind).toBe('ok');
+    const forceRepo = getForceRepository();
+    const assignment = forceRepo.getForceById(playerForceId)!.assignments[0];
+    expect(
+      forceRepo.updateAssignment(assignment.id, {
+        unitId: playerUnitRefs[0],
+        pilotId: sablePilotId,
+        rosterUnitId: 'campaign-sable',
+        campaignId: 'campaign-1',
+      }).success,
+    ).toBe(true);
     const launch = await encounterService.launchEncounter(createEncounter.id!, {
       campaignId: 'campaign-1',
       contractId: 'contract-1',
@@ -234,10 +240,26 @@ describe('campaign mission encounter launch integration', () => {
     });
 
     expect(launch.success).toBe(true);
-    expect(createGameSession).toHaveBeenCalledTimes(1);
-    const sessionUnits = jest.mocked(createGameSession).mock.calls[0]?.[1] as
-      | readonly IGameUnit[]
-      | undefined;
+    const rows = getSQLiteService()
+      .getDatabase()
+      .prepare(
+        'SELECT opening FROM encounter_battle_openings WHERE encounter_id=?',
+      )
+      .all(createEncounter.id) as { opening: string }[];
+    expect(rows).toHaveLength(1);
+    const created = JSON.parse(rows[0].opening);
+    expect(created).toMatchObject({
+      gameId: expect.any(String),
+      payload: {
+        replayFidelityVersion: 3,
+        config: {
+          campaignId: 'campaign-1',
+          seed: expect.any(Number),
+          houseRules: { sourceRevision: 1 },
+        },
+      },
+    });
+    const sessionUnits: readonly IGameUnit[] = created.payload.units;
     expect(sessionUnits).toBeDefined();
     const playerUnits =
       sessionUnits?.filter((unit) => unit.side === GameSide.Player) ?? [];
@@ -267,6 +289,6 @@ describe('campaign mission encounter launch integration', () => {
     ]);
     expect(
       getEncounterRepository().getEncounterById(createEncounter.id!),
-    ).toMatchObject({ gameSessionId: 'campaign-wave-3-session-1' });
+    ).toMatchObject({ gameSessionId: created.gameId });
   });
 });

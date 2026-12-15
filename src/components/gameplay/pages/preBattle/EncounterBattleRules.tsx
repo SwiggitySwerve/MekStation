@@ -1,0 +1,101 @@
+/** @spec openspec/specs/encounter-system/spec.md */
+import { useCallback, useEffect, useState } from 'react';
+
+import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
+import {
+  fetchEncounterPreview,
+  type EncounterRulePreview,
+} from '@/services/encounter/encounterRulePreview';
+import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
+import { reviewHouseRules } from '@/utils/gameplay/houseRules';
+
+import type { IResolvedLaunchCampaign } from './preBattleLaunchLinkage';
+
+interface IPreviewResult {
+  readonly key: string;
+  readonly review?: EncounterRulePreview;
+  readonly error?: string;
+}
+
+interface IBattleRulesStatus extends Omit<IPreviewResult, 'key'> {
+  readonly ready: boolean;
+  readonly refresh: () => void;
+}
+
+export function useEncounterBattleRules(
+  encounterId: string | undefined,
+  { campaignId, conflict }: IResolvedLaunchCampaign,
+): IBattleRulesStatus {
+  const [generation, renew] = useState(0);
+  const refresh = useCallback(() => renew((value) => value + 1), []);
+  const [held, setHeld] = useState<IPreviewResult>();
+  const key = JSON.stringify([encounterId, campaignId, generation, conflict]);
+  useEffect(() => {
+    if (!encounterId || !campaignId || conflict) return;
+    const abort = new AbortController();
+    void fetchEncounterPreview(encounterId, campaignId, abort.signal)
+      .then((review) => {
+        if (!abort.signal.aborted) setHeld({ key, review });
+      })
+      .catch((error: unknown) => {
+        if (!abort.signal.aborted)
+          setHeld({
+            key,
+            error:
+              error instanceof Error
+                ? error.message
+                : 'Cannot verify the battle rules.',
+          });
+      });
+    return () => abort.abort();
+  }, [key, campaignId, encounterId, conflict]);
+  const current = key === held?.key ? held : undefined;
+  const error = conflict
+    ? 'The selected forces belong to different campaigns. Check their assignments.'
+    : current?.error;
+  return {
+    ready: !conflict && (!campaignId || !!current?.review),
+    review: current?.review,
+    error,
+    refresh,
+  };
+}
+
+export function EncounterBattleRules({
+  ready,
+  review,
+  error,
+  refresh,
+}: IBattleRulesStatus): React.JSX.Element {
+  if (error)
+    return (
+      <div role="alert" className="mb-4 text-sm">
+        <p>{error}</p>
+        <button type="button" className="mt-2 underline" onClick={refresh}>
+          Refresh battle rules
+        </button>
+      </div>
+    );
+  if (!ready) return <p role="status">Loading battle rules…</p>;
+  return (
+    <div className="mb-6">
+      <BattleRulesSummary
+        heading="h2"
+        rules={
+          review
+            ? reviewHouseRules(review.selection).recorded
+            : STANDALONE_HOUSE_RULES
+        }
+      />
+      {review && (
+        <button
+          type="button"
+          className="mt-2 text-sm underline"
+          onClick={refresh}
+        >
+          Refresh battle rules
+        </button>
+      )}
+    </div>
+  );
+}

@@ -2,7 +2,7 @@
  * Gameplay Layout Component
  * Main split-view layout for the gameplay interface.
  *
- * @spec openspec/changes/add-gameplay-ui/specs/gameplay-ui/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import React, { useCallback, useMemo, useRef, useState } from 'react';
@@ -62,6 +62,7 @@ import {
   buildUnitInfoLookup,
   isUnitHiddenFromViewer,
 } from './GameplayLayout.viewModel';
+import { recordSheetHeatDissipation } from './recordSheetLiveFacts';
 
 export type { GameplayLayoutProps } from './GameplayLayout.types';
 
@@ -548,6 +549,7 @@ export function GameplayLayout({
   const attackComposerContext = useMemo<IAttackComposerContext>(() => {
     const unit = selectedUnitModel.selectedUnit;
     const attackerId = selectedUnitId ?? null;
+    const sessionUnit = selectedUnitModel.selectedUnitFromSession;
     return {
       active: Boolean(
         currentState.phase === GamePhase.WeaponAttack &&
@@ -562,7 +564,11 @@ export function GameplayLayout({
       grid: combatGrid,
       gunnery:
         units.find((candidate) => candidate.id === attackerId)?.gunnery ?? 4,
-      heatDissipation: attackerId ? (heatSinks[attackerId] ?? 0) : 0,
+      // Same working dissipation the record sheet and heat phase use.
+      heatDissipation:
+        attackerId && unit && sessionUnit
+          ? recordSheetHeatDissipation(heatSinks[attackerId], sessionUnit, unit)
+          : 0,
       movementHeat: unit ? computeMovementHeat(unit) : 0,
       viewerTokens: tokens,
     };
@@ -572,6 +578,7 @@ export function GameplayLayout({
     isPlayerTurn,
     selectedUnitId,
     selectedUnitModel.selectedUnit,
+    selectedUnitModel.selectedUnitFromSession,
     unitWeapons,
     session,
     combatGrid,

@@ -2,7 +2,7 @@
  * Encounter Detail Page
  * View and edit a single encounter configuration.
  *
- * @spec openspec/changes/add-encounter-system/specs/encounter-system/spec.md
+ * @spec openspec/specs/encounter-system/spec.md
  */
 
 import { useRouter } from 'next/router';
@@ -17,8 +17,11 @@ import {
 } from '@/components/gameplay/pages/EncounterDetailPage.sections';
 import { useToast } from '@/components/shared/Toast';
 import { PageLayout } from '@/components/ui';
+import { isCoopMissionMatchId } from '@/pages-modules/gameplay/encounters/coopMissionEntry';
+import { CoopMissionTacticalPanel } from '@/pages-modules/gameplay/encounters/CoopMissionTacticalPanel';
 import {
   buildEncounterBreadcrumbs,
+  buildEncounterQuickSimHref,
   EncounterDetailBody,
   EncounterDetailHeaderActions,
   findForceById,
@@ -28,6 +31,7 @@ import {
 } from '@/pages-modules/gameplay/encounters/encounterDetailPage.helpers';
 import {
   buildEncounterForceSelectionHref,
+  buildEncounterPreBattleHref,
   encounterRouteIdentityFromRouter,
 } from '@/pages-modules/gameplay/encounters/encounterRouteIdentity';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
@@ -36,41 +40,7 @@ import { usePilotSelector } from '@/stores/usePilotStore';
 import { EncounterStatus } from '@/types/encounter';
 import { logger } from '@/utils/logger';
 
-type RouteQueryValue = string | string[] | undefined;
-
-function routeQueryValue(value: RouteQueryValue): string | null {
-  const candidate = Array.isArray(value) ? value[0] : value;
-  if (typeof candidate !== 'string') {
-    return null;
-  }
-  const trimmed = candidate.trim();
-  return trimmed.length > 0 ? trimmed : null;
-}
-
-export function buildEncounterPreBattleHref(
-  encounterId: string,
-  query: {
-    readonly campaignId?: RouteQueryValue;
-    readonly missionId?: RouteQueryValue;
-  },
-): string {
-  const params = new URLSearchParams();
-  const campaignId = routeQueryValue(query.campaignId);
-  const missionId = routeQueryValue(query.missionId);
-
-  if (campaignId) {
-    params.set('campaignId', campaignId);
-  }
-  if (missionId) {
-    params.set('missionId', missionId);
-  }
-
-  const suffix = params.toString();
-  const path = `/gameplay/encounters/${encodeURIComponent(
-    encounterId,
-  )}/pre-battle`;
-  return suffix ? `${path}?${suffix}` : path;
-}
+export { buildEncounterPreBattleHref };
 
 export default function EncounterDetailPage(): React.ReactElement {
   const router = useRouter();
@@ -133,10 +103,7 @@ export default function EncounterDetailPage(): React.ReactElement {
     }
 
     void router.push(
-      buildEncounterPreBattleHref(encounterId, {
-        campaignId: campaignId ?? undefined,
-        missionId: missionId ?? undefined,
-      }),
+      buildEncounterPreBattleHref(encounterId, { campaignId, missionId }),
     );
   }, [campaignId, encounterId, missionId, router]);
 
@@ -185,11 +152,19 @@ export default function EncounterDetailPage(): React.ReactElement {
   const opponentForce = useMemo(() => {
     return findForceById(forces, encounter?.opponentForce?.forceId);
   }, [encounter, forces]);
+  const clearQuickResolveResult = useCallback(
+    () => setQuickResolveResult(null),
+    [],
+  );
   const quickResolve = useQuickResolveEncounterPrep({
+    encounter,
     playerForce,
     opponentForce,
     pilots,
+    routeCampaignId: campaignId,
+    routeMissionId: missionId,
     showToast,
+    onInvalidate: clearQuickResolveResult,
   });
 
   if (!isInitialized || isLoading) {
@@ -201,7 +176,10 @@ export default function EncounterDetailPage(): React.ReactElement {
   }
 
   const canLaunch = validation?.valid === true;
+  // A hosted co-op mission is fought on the server; this page never
+  // starts a local battle for it, whatever its local status says.
   const isBattleLocked =
+    isCoopMissionMatchId(encounter.gameSessionId) ||
     encounter.status === EncounterStatus.Launched ||
     encounter.status === EncounterStatus.Completed;
   const rawForceIds = getEncounterRawForceIds(encounterId);
@@ -226,6 +204,12 @@ export default function EncounterDetailPage(): React.ReactElement {
         />
       }
     >
+      <CoopMissionTacticalPanel
+        gameSessionId={encounter.gameSessionId}
+        encounterCampaignId={encounter.campaignMeta?.campaignId}
+        routeCampaignId={campaignId}
+        routeMissionId={missionId}
+      />
       <EncounterDetailBody
         encounter={encounter}
         encounterId={encounterId}
@@ -239,6 +223,7 @@ export default function EncounterDetailPage(): React.ReactElement {
           'opponent',
           routeIdentity,
         )}
+        quickSimHref={buildEncounterQuickSimHref(encounterId, routeIdentity)}
         validation={validation}
         template={template}
         error={error}

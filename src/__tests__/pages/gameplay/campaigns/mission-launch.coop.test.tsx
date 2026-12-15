@@ -1047,6 +1047,30 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     (globalThis as { WebSocket?: unknown }).WebSocket = originalWebSocket;
   });
 
+  it('reviews saved rules for the campaign and seat that will launch', async () => {
+    const fetchRules = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: false,
+      status: 409,
+      json: async () => ({ error: 'Refresh battle rules for this campaign.' }),
+    } as Response);
+    try {
+      await mountHost();
+      expect(
+        await screen.findByText('Refresh battle rules for this campaign.'),
+      ).toBeInTheDocument();
+      expect(fetchRules).toHaveBeenCalledWith(
+        `/api/campaigns/${CAMPAIGN}/battle-rules?sessionId=${MATCH}`,
+        expect.objectContaining({
+          method: 'POST',
+          headers: expect.objectContaining({ Authorization: 'Bearer wire' }),
+          body: JSON.stringify({ kind: 'ReviewHouseRules' }),
+        }),
+      );
+    } finally {
+      fetchRules.mockRestore();
+    }
+  });
+
   it('binds both launch creators to the campaign, not the match', async () => {
     await mountHost();
     expect(CAMPAIGN).not.toBe(MATCH);

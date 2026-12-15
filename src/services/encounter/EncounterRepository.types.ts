@@ -49,10 +49,17 @@ export interface IEncounterRepository {
     id: string,
     status: EncounterStatus,
   ): IEncounterOperationResult;
-  legacyLaunchError(
+  battleRules(
     encounter: IEncounter,
     campaignId?: string | null,
-  ): string | undefined;
+  ): ReturnType<
+    typeof import('@/lib/campaign/authority/encounterRules').readEncounterRules
+  >;
+  canPublishEncounter(
+    encounterId: string,
+    matchId: string,
+    events: readonly IGameEvent[],
+  ): boolean;
   linkGameSession(
     encounterId: string,
     gameSessionId: string,
