@@ -4,10 +4,10 @@
  * checked against its own stored digest, the encounter it names and, for
  * a hosted link, the durable match whose request fingerprint it binds.
  *
- * An encounter may legitimately move on: a pre-battle restart or a force
- * deletion leaves an older opening superseded, and a completed encounter
- * or a completed hosted match may be deleted or pruned. Those cases are
- * reported, not blocked. A hosted link whose encounter no longer names its
+ * A pre-battle restart or a demotion in an older database can leave an
+ * opening superseded. Current force deletion preserves stored matches.
+ * Completed encounters and hosted matches may be deleted or pruned.
+ * These cases are informational. A hosted link whose encounter no longer names its
  * match, or a completed encounter whose match is still running, is one
  * its owner would refuse, so it is a conflict.
  *
