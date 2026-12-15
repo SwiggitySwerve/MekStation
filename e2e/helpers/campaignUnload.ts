@@ -70,19 +70,23 @@ export interface ControllerProbe {
 
 /** A newly claimed WebKit page can have a controller during activation. */
 export async function waitForActivatedController(page: Page): Promise<void> {
-  await page.waitForFunction(
-    async () => {
-      const registration = await navigator.serviceWorker?.ready;
-      const controller = navigator.serviceWorker?.controller;
-      return (
-        controller?.state === 'activated' &&
-        registration?.active?.state === 'activated' &&
-        registration.active.scriptURL === controller.scriptURL
-      );
-    },
-    undefined,
-    { timeout: 30_000 },
-  );
+  // waitForFunction treats an async predicate's Promise as truthy on its first
+  // poll. Check the resolved registration and the controller on every attempt.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const registration = await navigator.serviceWorker?.getRegistration();
+          const controller = navigator.serviceWorker?.controller;
+          return (
+            controller?.state === 'activated' &&
+            registration?.active?.state === 'activated' &&
+            registration.active.scriptURL === controller.scriptURL
+          );
+        }),
+      { timeout: 30_000 },
+    )
+    .toBe(true);
 }
 
 export async function probeController(
