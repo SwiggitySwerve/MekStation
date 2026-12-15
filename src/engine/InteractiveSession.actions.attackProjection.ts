@@ -14,19 +14,13 @@ import type { IIndirectFireResolution } from '@/types/gameplay/IndirectFireInter
 
 import { GameEventType, RangeBracket } from '@/types/gameplay';
 import { attackingUnitIdsForState } from '@/utils/gameplay/attackResolutionLifecycle';
-import { primaryTargetThisTurn } from '@/utils/gameplay/attackTargets';
-import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
+import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { applyEnvironmentalConditionsToAttackDeclaredPayload } from '@/utils/gameplay/combatProjection.conditions';
 import { resolveSessionCombatLineOfSightContext } from '@/utils/gameplay/combatProjection.los';
-import {
-  combatStateForProjection,
-  combatStateWithRosterUnitTypes,
-} from '@/utils/gameplay/combatProjection.state';
+import { combatStateWithRosterUnitTypes } from '@/utils/gameplay/combatProjection.state';
 import { deriveFoldedState } from '@/utils/gameplay/gameState';
 import { mapEventSuffix } from '@/utils/gameplay/gameState/foldRevision';
-import { coordToKey } from '@/utils/gameplay/hexMath';
 import { calculateOccupiedLOS } from '@/utils/gameplay/lineOfSight.occupied';
-import { recordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 import { modifiersEqual } from '@/utils/gameplay/toHit/aggregation';
 
 import type { IApplyAttackInput } from './InteractiveSession.actions.attackTypes';
@@ -35,10 +29,6 @@ import {
   prepareAttackContext,
   type IAttackPreResolution,
 } from './attackContext';
-import {
-  projectionTokensForSession,
-  weaponStatusForAttack,
-} from './InteractiveSession.actions.attackProjectionInputs';
 
 export function indirectInterveningTerrainEffects(input: {
   readonly session: IGameSession;
@@ -86,57 +76,17 @@ function pilotSpasByUnitIdFromState(
   return pilotSpasByUnitId;
 }
 
-export function deriveCommittedAttackProjection({
-  input,
-  weaponAttacks,
-  targetHex,
-}: {
+/**
+ * The committed attack projection for the engine's attack input. Its one
+ * owner is `projectCommittedAttack`, which the solo battle board's weapon
+ * forecast also reads.
+ */
+export function deriveCommittedAttackProjection(params: {
   readonly input: IApplyAttackInput;
   readonly weaponAttacks: readonly IWeaponAttack[];
   readonly targetHex: IHexCoordinate;
 }): ICombatRangeHex | undefined {
-  if (!input.grid?.hexes.has(coordToKey(targetHex))) return undefined;
-
-  const tokens = projectionTokensForSession(
-    input.session,
-    input.attackerId,
-    input.targetId,
-  );
-  const attacker = tokens.find((token) => token.unitId === input.attackerId);
-  if (!attacker) return undefined;
-
-  const combatState = combatStateWithRosterUnitTypes(
-    combatStateForProjection(input.session.currentState),
-    input.session.units,
-  );
-
-  return deriveCombatRangeHexes({
-    attacker,
-    targetUnitId: input.targetId,
-    primaryTargetId: primaryTargetThisTurn(input.session, input.attackerId),
-    attackingUnitIds: attackingUnitIdsForState(
-      input.session.currentState,
-      input.session.events,
-    ),
-    firingFactsByUnit: recordedFiringFacts(
-      input.session.currentState,
-      input.session.events,
-      input.session.units,
-    ),
-    hexes: [targetHex],
-    grid: input.grid,
-    tokens,
-    weapons: weaponAttacks.map((weapon) =>
-      weaponStatusForAttack(
-        weapon,
-        combatState.units[input.attackerId],
-        input.weaponModesByWeaponId?.[weapon.weaponId],
-      ),
-    ),
-    combatState,
-    optionalRules: input.session.config.optionalRules,
-    environmentalConditions: input.session.config.environmentalConditions,
-  })[0];
+  return projectCommittedAttack(params);
 }
 
 function preResolutionFromProjection(

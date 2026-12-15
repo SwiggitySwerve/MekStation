@@ -1,9 +1,6 @@
 import type { IWeapon, IAIUnitState } from '@/simulation/ai/types';
 import type { IUnitGameState } from '@/types/gameplay/GameSessionInterfaces';
-import type {
-  IHexGrid,
-  IMovementCapability,
-} from '@/types/gameplay/HexGridInterfaces';
+import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 
 import { projectAIUnit } from '@/simulation/ai/AIUnitProjection';
 import { TerrainPreset } from '@/types/encounter';
@@ -17,13 +14,12 @@ import {
   createMinimalGrid,
 } from '@/utils/gameplay/sessionTerrain';
 
-import type { IAdaptedUnit } from './types';
-
 export { createGridFromHexTerrain, createMinimalGrid };
 export {
   hexTerrainFromGrid,
   seedHexTerrainFromGrid,
 } from '@/utils/gameplay/sessionTerrain';
+export { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
 
 export function createGridFromGeneratedMap(
   radius: number,
@@ -118,41 +114,5 @@ export function toAIUnitState(
     // Both voluntary retreat and forced withdrawal use edge-directed movement.
     isRetreating: unit.isRetreating || unit.isWithdrawing,
     retreatTargetEdge: unit.retreatTargetEdge,
-  };
-}
-
-export function toMovementCapability(
-  adapted: IAdaptedUnit,
-): IMovementCapability {
-  const capability: IMovementCapability = {
-    walkMP: adapted.walkMP,
-    runMP: adapted.runMP,
-    jumpMP: adapted.jumpMP,
-  };
-  return {
-    ...capability,
-    ...(adapted.movementMode ? { movementMode: adapted.movementMode } : {}),
-    ...(adapted.movementHeatProfile
-      ? { movementHeatProfile: adapted.movementHeatProfile }
-      : {}),
-    ...(adapted.movementTerrainProfile
-      ? { movementTerrainProfile: adapted.movementTerrainProfile }
-      : {}),
-    ...(adapted.turnsAreFree ? { turnsAreFree: true } : {}),
-    ...(adapted.pavementRoadBonusProfile
-      ? { pavementRoadBonusProfile: adapted.pavementRoadBonusProfile }
-      : {}),
-    ...(adapted.unitHeight !== undefined
-      ? { unitHeight: adapted.unitHeight }
-      : {}),
-    ...(adapted.unitHeightProfile
-      ? { unitHeightProfile: adapted.unitHeightProfile }
-      : {}),
-    ...(adapted.waterCapability
-      ? { waterCapability: adapted.waterCapability }
-      : {}),
-    ...(adapted.standUpCapability
-      ? { standUpCapability: adapted.standUpCapability }
-      : {}),
   };
 }

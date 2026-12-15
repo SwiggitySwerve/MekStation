@@ -4,11 +4,18 @@
  * roster, without supplying any inferred opponent facts.
  * @spec openspec/specs/game-engine-orchestration/spec.md
  */
-import type { ISoloPlayerView } from '@/lib/campaign/battle/soloPlayerView';
-import type { IGameSession } from '@/types/gameplay';
+import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 
-import { buildInteractiveSessionUnitMaps } from '@/engine/InteractiveSession.setup';
+import {
+  projectAdaptedUnits,
+  type IAdaptedUnitFacts,
+} from '@/utils/gameplay/adaptedUnitProjection';
+
+/** One of the player's own combat profiles, as the solo board reads it. */
+export interface ISoloCombatProfile extends IAdaptedUnitFacts {
+  readonly weapons: readonly IWeapon[];
+}
 
 interface ISoloRoster {
   readonly playerIds: ReadonlySet<string>;
@@ -18,14 +25,9 @@ interface ISoloRoster {
 }
 
 export function projectSoloRoster(
-  playerAdapted: ISoloPlayerView['playerAdapted'],
-  units: IGameSession['units'],
+  playerAdapted: readonly ISoloCombatProfile[],
 ): ISoloRoster {
-  const { movementByUnit, tonnageByUnit } = buildInteractiveSessionUnitMaps(
-    playerAdapted,
-    [],
-    units,
-  );
+  const { movementByUnit, tonnageByUnit } = projectAdaptedUnits(playerAdapted);
   const weaponNames = Object.fromEntries(
     playerAdapted.flatMap((unit) =>
       unit.weapons.map((weapon) => [weapon.id, weapon.name]),

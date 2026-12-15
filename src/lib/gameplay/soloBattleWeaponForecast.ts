@@ -3,16 +3,16 @@
  * stamps on a declared attack, shown before the player proposes it.
  * @spec openspec/specs/game-engine-orchestration/spec.md
  */
-import type { ISoloPlayerView } from '@/lib/campaign/battle/soloPlayerView';
+import type { ISoloCombatProfile } from '@/lib/gameplay/soloRoster';
 import type {
   ICombatWeaponRangeOption,
   IGameSession,
   IHexGrid,
 } from '@/types/gameplay';
 
-import { deriveCommittedAttackProjection } from '@/engine/InteractiveSession.actions.attackProjection';
 import { RangeBracket } from '@/types/gameplay';
 import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
+import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 import { sessionCombatState } from '@/utils/gameplay/unitRosterTypes';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
@@ -63,7 +63,7 @@ function readyNote(option: ICombatWeaponRangeOption, toHit: number): string {
 export function weaponOptions(
   session: IGameSession,
   grid: IHexGrid,
-  adapted: Pick<ISoloPlayerView['playerAdapted'][number], 'id' | 'weapons'>,
+  adapted: Pick<ISoloCombatProfile, 'id' | 'weapons'>,
   targetId: string | null,
 ): readonly IWeaponOption[] {
   const { units } = sessionCombatState(session);
@@ -80,15 +80,8 @@ export function weaponOptions(
     .map((weapon) => weapon.id);
   const projection =
     attacker && target && targetId && legalIds.length
-      ? deriveCommittedAttackProjection({
-          input: {
-            session,
-            grid,
-            weaponsByUnit: new Map([[adapted.id, adapted.weapons]]),
-            attackerId: adapted.id,
-            targetId,
-            weaponIds: legalIds,
-          },
+      ? projectCommittedAttack({
+          input: { session, grid, attackerId: adapted.id, targetId },
           weaponAttacks: buildWeaponAttacks(
             legalIds,
             adapted.weapons,

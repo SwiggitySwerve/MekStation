@@ -4,8 +4,9 @@
  * Extracted from `InteractiveSession` so the constructor stays a thin
  * wiring step. This module owns the two pieces of construction-time
  * derivation: building the per-unit lookup maps (weapons / movement /
- * gunnery / piloting / tonnage) and assembling the `IGameConfig` from
- * the raw constructor arguments + campaign linkage.
+ * gunnery / piloting / tonnage, with movement and tonnage projected by
+ * `utils/gameplay/adaptedUnitProjection`) and assembling the `IGameConfig`
+ * from the raw constructor arguments + campaign linkage.
  *
  * Both functions are pure with respect to their inputs. Behaviour is
  * preserved exactly — the Phase 1 tonnage stand-in (65t) and the
@@ -28,10 +29,10 @@ import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
+import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
 
 import type { IAdaptedUnit } from './types';
 
-import { toMovementCapability } from './GameEngine.helpers';
 import { recordedCustomCombatSnapshotPatch } from './InteractiveSession.recovery';
 
 type MutableGameUnitPatch = {
@@ -54,7 +55,9 @@ export interface IInteractiveSessionUnitMaps {
 /**
  * Build the per-unit lookup maps from the adapted units (weapons +
  * movement capability + tonnage) and the game units (gunnery +
- * piloting). Current adapted units carry catalog tonnage when available;
+ * piloting). Movement capability and represented tonnage come from their
+ * one owner, `projectAdaptedUnits`, which the solo battle board also reads.
+ * Current adapted units carry catalog tonnage when available;
  * missing/legacy fixtures still fall back to the 65t stand-in.
  */
 export function buildInteractiveSessionUnitMaps(
@@ -62,16 +65,14 @@ export function buildInteractiveSessionUnitMaps(
   opponentUnits: readonly IAdaptedUnit[],
   gameUnits: readonly IGameUnit[],
 ): IInteractiveSessionUnitMaps {
+  const adaptedUnits = [...playerUnits, ...opponentUnits];
   const weaponsByUnit = new Map<string, readonly IWeapon[]>();
-  const movementByUnit = new Map<string, IMovementCapability>();
+  const { movementByUnit, tonnageByUnit } = projectAdaptedUnits(adaptedUnits);
   const gunneryByUnit = new Map<string, number>();
   const pilotingByUnit = new Map<string, number>();
-  const tonnageByUnit = new Map<string, number>();
 
-  for (const u of [...playerUnits, ...opponentUnits]) {
+  for (const u of adaptedUnits) {
     weaponsByUnit.set(u.id, u.weapons);
-    movementByUnit.set(u.id, toMovementCapability(u));
-    tonnageByUnit.set(u.id, representedTonnage(u.tonnage));
   }
   for (const gu of gameUnits) {
     gunneryByUnit.set(gu.id, gu.gunnery);
@@ -85,12 +86,6 @@ export function buildInteractiveSessionUnitMaps(
     pilotingByUnit,
     tonnageByUnit,
   };
-}
-
-function representedTonnage(tonnage: number | undefined): number {
-  return tonnage !== undefined && Number.isFinite(tonnage) && tonnage > 0
-    ? tonnage
-    : 65;
 }
 
 /**
