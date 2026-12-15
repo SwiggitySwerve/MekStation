@@ -18,14 +18,14 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { GameEventType, GameSide } from '@/types/gameplay';
+import { GameEventType, GameSide, type IGameSession } from '@/types/gameplay';
 import { createGameSession } from '@/utils/gameplay/gameSession';
 
 export async function seedRehearsalMatches(
   campaign: string,
   matches: string,
   at: string,
-) {
+): Promise<IGameSession> {
   const service = getSQLiteService({ path: campaign });
   service.initialize();
   const meta: IMatchMeta = {

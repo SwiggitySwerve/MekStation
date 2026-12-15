@@ -207,7 +207,17 @@ const familyContracts = [
       },
       {
         path: 'src/components/customizer/aerospace/AerospacePreviewTab.tsx',
-        tokens: ['buildAerospaceUnitObject', 'AerospaceRecordSheetPreview'],
+        tokens: [
+          'useAerospaceRecordSheetUnit()',
+          'AerospaceRecordSheetPreview',
+        ],
+      },
+      {
+        path: 'src/components/customizer/aerospace/useAerospaceRecordSheetUnit.ts',
+        tokens: [
+          'useAerospaceRecordSheetUnit()',
+          'buildAerospaceUnitObject(input)',
+        ],
       },
       {
         path: 'src/components/customizer/aerospace/__tests__/AerospacePreviewTab.test.tsx',

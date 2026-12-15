@@ -30,7 +30,7 @@ function open(desk: IDesk) {
   return new Database(path, { fileMustExist: true });
 }
 
-export function designs(desk: IDesk) {
+export function designs(desk: IDesk): string {
   const db = open(desk);
   try {
     const rows = db
@@ -74,7 +74,11 @@ function evidence(db: Database.Database, desk: IDesk, matchId: string) {
   };
 }
 
-export async function settleOnce(page: Page, desk: IDesk, battle: IBattle) {
+export async function settleOnce(
+  page: Page,
+  desk: IDesk,
+  battle: IBattle,
+): Promise<IDesk['receipts'][number]> {
   const db = open(desk);
   const matchId = battle.session.id;
   const label = 'Apply battle result';
@@ -151,7 +155,10 @@ export async function settleOnce(page: Page, desk: IDesk, battle: IBattle) {
 }
 
 /** Compare the last visible replay row to the campaign's saved location totals. */
-export async function recordedCondition(page: Page, battle: IBattle) {
+export async function recordedCondition(
+  page: Page,
+  battle: IBattle,
+): Promise<(desk: IDesk, receipt: IDesk['receipts'][number]) => void> {
   const player = battle.session.units.find((unit) => unit.campaignCondition)!;
   const row = page.getByTestId('solo-review-replay-unit-' + player.id);
   await expect(row).toBeVisible();
@@ -162,7 +169,7 @@ export async function recordedCondition(page: Page, battle: IBattle) {
   function total(values: Record<string, number>) {
     return Object.values(values).reduce((sum, value) => sum + value, 0);
   }
-  return (desk: IDesk, receipt: IDesk['receipts'][number]) => {
+  return (desk, receipt) => {
     expect(receipt.matchId).toBe(battle.session.id);
     expect(receipt.pilotIds).toEqual([player.pilotRef]);
     const pilot = desk.pilots.find((p) => p.pilotId === player.pilotRef)!;
@@ -222,7 +229,7 @@ export async function checkSettledDesk(
   before: IDesk,
   after: IDesk,
   receipt: IDesk['receipts'][number],
-) {
+): Promise<void> {
   const { matchId, unitIds, pilotIds } = receipt;
   expect(after.receipts).toEqual([...before.receipts, receipt]);
   expect(after.operation).toBeNull();

@@ -12,9 +12,6 @@ import {
   GameSide,
   IGameConfig,
   IGameUnit,
-  Facing,
-  MovementType,
-  IToHitModifier,
 } from '@/types/gameplay';
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
@@ -25,24 +22,6 @@ import {
   createGameStartedEvent,
   createGameEndedEvent,
   createPhaseChangedEvent,
-  createInitiativeOrderSetEvent,
-  createInitiativeRolledEvent,
-  createMovementEnhancementActivatedEvent,
-  createGoProneMovementDeclaredEvent,
-  createMovementDeclaredEvent,
-  createMovementLockedEvent,
-  createAttackDeclaredEvent,
-  createAttacksRevealedEvent,
-  createAttackResolvedEvent,
-  createDamageAppliedEvent,
-  createHeatGeneratedEvent,
-  createHeatDissipatedEvent,
-  createPilotHitEvent,
-  createUnitDestroyedEvent,
-  serializeEvent,
-  deserializeEvent,
-  serializeEvents,
-  deserializeEvents,
 } from '../gameEvents';
 
 // =============================================================================
@@ -70,13 +49,6 @@ function createTestUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
     piloting: 5,
     ...overrides,
   };
-}
-
-function createTestModifiers(): readonly IToHitModifier[] {
-  return [
-    { name: 'Range', value: 2, source: 'range_calculator' },
-    { name: 'Target Movement', value: 1, source: 'target_movement' },
-  ];
 }
 
 // =============================================================================

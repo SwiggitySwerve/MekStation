@@ -41,7 +41,9 @@ function conversion<T>(request: object): T {
   return JSON.parse(line) as T;
 }
 
-export async function convertedCompany(context: BrowserContext) {
+export async function convertedCompany(
+  context: BrowserContext,
+): Promise<{ campaignId: string; unchanged: () => void }> {
   const selection = {
     baseId: 'mekstation',
     baseVersion: 1,

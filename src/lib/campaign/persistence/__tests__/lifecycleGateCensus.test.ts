@@ -32,22 +32,35 @@ function walk(dir: string, out: string[] = []): string[] {
 const rel = (file: string): string =>
   path.relative(SRC, file).split(path.sep).join('/');
 
-/** Calls to campaign routes that carry no campaign body either way. */
-const NO_BODY_CALLS: Record<string, string> = {
-  'pages-modules/gameplay/campaigns/CampaignCoopEntryPanel.tsx':
-    'DELETE: user intent; nothing read or returned',
-  'components/gameplay/pages/campaigns/dashboard/CampaignDashboardPage.tsx':
-    'DELETE: user intent; nothing read or returned',
-  'components/campaign/share/CampaignSharePanelConnected.tsx':
-    'grants: share records, no campaign body',
-  'lib/campaign/hooks/useCampaignActivityFeed.ts':
-    'activity: journal summaries, no campaign body',
-  'lib/campaign/encounter/requestLaunchAuthority.ts':
-    'launch-authority: owned flag and head, no campaign body',
-  'lib/campaign/encounter/readCampaignLaunchHead.ts':
-    'head: revision numbers, no campaign body',
-  'pages/gameplay/campaigns/index.tsx':
-    'GET /api/campaigns: summaries only, no contracts',
+// One marker per URL that neither sends nor receives a campaign body.
+// Checking both the marker and the count keeps a new call in an existing
+// file from inheriting its exemption.
+const NO_BODY_CALLS: Record<string, readonly string[]> = {
+  // These two clients delete a campaign without reading it.
+  'pages-modules/gameplay/campaigns/CampaignCoopEntryPanel.tsx': [
+    "method: 'DELETE'",
+  ],
+  'components/gameplay/pages/campaigns/dashboard/CampaignDashboardPage.tsx': [
+    "method: 'DELETE'",
+  ],
+  // Share records, journal summaries and authority metadata only.
+  'components/campaign/share/CampaignSharePanelConnected.tsx': [
+    '/grants`',
+    '/grants?grantId=',
+  ],
+  'lib/campaign/hooks/useCampaignActivityFeed.ts': ['/activity?'],
+  'lib/campaign/encounter/requestLaunchAuthority.ts': ['/launch-authority`'],
+  'lib/campaign/encounter/readCampaignLaunchHead.ts': ['/head`'],
+  // The index reads summaries only.
+  'pages/gameplay/campaigns/index.tsx': ["fetch('/api/campaigns')"],
+  // BattleRulesRequest in, parsed SharedRulesView out.
+  'components/campaign/coop/sharedBattleRulesClient.ts': [
+    '/battle-rules?sessionId=',
+  ],
+  // soloClient exchanges commands, desk or battle views and receipts.
+  'lib/campaign/soloRoutes.ts': [
+    "'/api/campaigns/' + encodeURIComponent(campaignId) + '/solo'",
+  ],
 };
 
 /**
@@ -90,28 +103,35 @@ describe('reader gate census', () => {
         offenders.push(`${name}: ${fetches} fetches, ${headers} headers`);
     }
     expect(offenders).toEqual([]);
-    // The persistence store is the one first-party client of the body routes.
-    expect(Object.keys(perSite)).toEqual([
-      'stores/campaign/useCampaignPersistenceStore.ts',
-    ]);
-    expect(
-      perSite['stores/campaign/useCampaignPersistenceStore.ts'].fetches,
-    ).toBe(4);
+    // The design copy reader also sends the header. Keep it distinct
+    // from the four calls that exchange serialized campaign bodies.
+    expect(perSite).toEqual({
+      'stores/campaign/useCampaignPersistenceStore.ts': {
+        fetches: 4,
+        headers: 4,
+      },
+      'services/campaignPersistence/fetchAssignedDesign.ts': {
+        fetches: 1,
+        headers: 1,
+      },
+    });
   });
 
-  it('every no-body allow-list entry still exists and still calls a campaign route', () => {
-    for (const name of Object.keys(NO_BODY_CALLS)) {
-      expect(
-        code(path.join(SRC, name)).match(CAMPAIGN_FETCH)?.length ?? 0,
-      ).toBeGreaterThan(0);
-    }
-  });
+  it.each(Object.entries(NO_BODY_CALLS))(
+    'only the reviewed no-body calls occur in %s',
+    (name, markers) => {
+      const text = code(path.join(SRC, name));
+      expect(text.match(CAMPAIGN_FETCH) ?? []).toHaveLength(markers.length);
+      for (const marker of markers) expect(text).toContain(marker);
+    },
+  );
 
   it.each([
     'pages/api/campaigns/[id].ts',
     'pages/api/campaigns/[id]/adopt.ts',
     'pages/api/campaigns/[id]/commands.ts',
     'pages/api/campaigns/redeem.ts',
+    'pages-modules/api/campaignAssignedDesignRoute.ts',
   ])('the route %s imports and calls the gate', (route) => {
     const text = fs.readFileSync(path.join(SRC, route), 'utf8');
     expect(text).toMatch(/from '@\/pages-modules\/api\/campaignLifecycleGate'/);
