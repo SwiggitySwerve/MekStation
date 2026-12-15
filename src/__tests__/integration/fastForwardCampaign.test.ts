@@ -50,7 +50,7 @@
  * comment (per that requirement's own "never silently" narrowing
  * discipline, mirroring how R9 is handled).
  *
- * @spec openspec/changes/add-campaign-fast-forward-api/specs/campaign-fast-forward-api/spec.md
+ * @spec openspec/specs/campaign-fast-forward-api/spec.md
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
@@ -66,6 +66,7 @@ import type {
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { publishCombatOutcome } from '@/engine/combatOutcomeBus';
+import { establishFastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardBattleRules';
 import { fastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardCampaign';
 import { buildFastForwardFixture } from '@/lib/campaign/fastForward/fastForwardFixture';
 import { initializeInProcessApiDatabase } from '@/lib/campaign/fastForward/inProcessApiRouter';
@@ -164,6 +165,7 @@ describe('fastForwardCampaign — capstone: full continuous chain, real engine c
       useRoleBasedSalaries: false,
       combatTeamCount: 1,
     });
+    establishFastForwardCampaign(fixture.campaign);
     const store = useCampaignStore();
 
     const startingBalanceCents = fixture.campaign.finances.balance.centsValue;
