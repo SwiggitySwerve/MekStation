@@ -13,6 +13,7 @@ import React, { useCallback } from 'react';
 
 import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
 
+import { MECH_DESIGN_YEAR } from '@/stores/unitTemplates';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { useUnitStore } from '@/stores/useUnitStore';
 import { TECH_BASE_MODE_LABELS } from '@/types/construction/TechBaseConfiguration';
@@ -249,8 +250,8 @@ function IdentityCard({
               value={year}
               onChange={handleYearChange}
               disabled={readOnly}
-              min={2000}
-              max={3200}
+              min={MECH_DESIGN_YEAR.min}
+              max={MECH_DESIGN_YEAR.max}
               className={`${cs.input.full} ${cs.input.noSpinners}`}
             />
           </div>

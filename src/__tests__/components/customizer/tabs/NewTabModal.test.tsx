@@ -27,11 +27,15 @@ describe('NewTabModal', () => {
     expect(screen.queryByText('Create New Unit')).not.toBeInTheDocument();
   });
 
-  it('should display mode tabs', () => {
+  it('offers setup in a named dialog without a false copy action', () => {
     render(<NewTabModal {...defaultProps} />);
-
-    expect(screen.getByText('New Unit')).toBeInTheDocument();
-    expect(screen.getByText('Copy Current')).toBeInTheDocument();
+    expect(
+      screen.getByRole('dialog', { name: 'Create New Unit' }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Close unit setup' }),
+    ).toHaveFocus();
+    expect(screen.queryByText('Copy Current')).not.toBeInTheDocument();
     expect(screen.queryByText('Import Data')).not.toBeInTheDocument();
   });
 

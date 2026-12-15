@@ -218,7 +218,9 @@ test('partial equipment catalog failure stays unavailable and recovers on retry 
     route.fulfill({ status: 503, body: 'Unavailable' }),
   );
   await page.goto('/customizer');
-  await page.getByRole('button', { name: 'Add Unit', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Load from Library', exact: true })
+    .click();
   await page
     .getByRole('dialog', { name: 'Add Unit', exact: true })
     .getByRole('button', { name: 'New Blank Unit', exact: true })

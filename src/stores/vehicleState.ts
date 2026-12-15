@@ -420,6 +420,7 @@ export interface CreateVehicleOptions extends IVehicleAllowanceSourceContext {
   tonnage: number;
   techBase: TechBase;
   motionType?: GroundMotionType;
+  cruiseMP?: number;
   unitType?: UnitType.VEHICLE | UnitType.VTOL | UnitType.SUPPORT_VEHICLE;
 }
 
@@ -442,7 +443,7 @@ export function createDefaultVehicleState(
   const unitType = options.unitType ?? UnitType.VEHICLE;
 
   // Derive propulsion from the effective motion type, including VTOL defaults.
-  const cruiseMP = 4;
+  const cruiseMP = options.cruiseMP ?? 4;
   const engineRating = computeStoredVehicleEngineRating(
     options.tonnage,
     cruiseMP,

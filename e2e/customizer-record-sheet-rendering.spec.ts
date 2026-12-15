@@ -481,15 +481,7 @@ test('Infantry preview shares zoom, fit modes, paper geometry and export @custom
 }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/customizer');
-  await page.getByRole('button', { name: 'Add Unit', exact: true }).click();
-  const add = page.getByRole('dialog', { name: 'Add Unit', exact: true });
-  await add
-    .getByRole('button', {
-      name: 'Set Up a New Unit…',
-      exact: true,
-    })
-    .click();
-  await page.getByRole('button', { name: 'Infantry', exact: true }).click();
+  await page.getByRole('radio', { name: 'Infantry', exact: true }).check();
   await page.getByRole('button', { name: 'Create Unit', exact: true }).click();
   await page.getByRole('tab', { name: 'Overview', exact: true }).click();
   await page.locator('#nonMechChassis').fill('Roadmap Infantry');

@@ -11,6 +11,7 @@ interface UnitActionsMenuProps {
   activeTabId: string | null;
   onSelectTab: (id: string) => void;
   onImport?: () => void;
+  onDuplicate?: () => void;
   onExport?: () => void;
   canExport: boolean;
   onOpenSavedHistory?: () => void;
@@ -22,6 +23,7 @@ export function UnitActionsMenu({
   activeTabId,
   onSelectTab,
   onImport,
+  onDuplicate,
   onExport,
   canExport,
   onOpenSavedHistory,
@@ -100,6 +102,15 @@ export function UnitActionsMenu({
                 ))}
               </select>
             </label>
+          )}
+          {onDuplicate && (
+            <button
+              type="button"
+              onClick={() => run(onDuplicate)}
+              className={itemClass}
+            >
+              Duplicate Active Unit
+            </button>
           )}
           {onImport && (
             <button

@@ -19,9 +19,8 @@ The system SHALL display a horizontal tab bar with icon-based toolbar actions.
 #### Scenario: No tabs state
 
 - **WHEN** no unit tabs exist
-- **THEN** full-screen empty state appears
-- **AND** "New Unit" button with document icon is prominently shown
-- **AND** "Load from Library" button with folder icon is shown
+- **THEN** the workbench shows the starting settings alongside Load from Library and available classic designs
+- **AND** the player can configure a draft without opening a picker
 
 ### Requirement: Tab Rendering
 
@@ -62,33 +61,39 @@ Users SHALL be able to switch between tabs by clicking.
 
 ### Requirement: Tab Creation
 
-Users SHALL be able to create new tabs via modal dialog.
+The customizer SHALL let the player create a unit with the selected starting settings in one step from the empty workbench. The same controls SHALL be available while another unit is open.
 
-#### Scenario: New tab button click
+#### Scenario: A BattleMech with custom settings
 
-- **WHEN** user clicks add button or Create New Unit button
-- **THEN** NewTabModal appears with creation options
-- **AND** modal has dark theme styling
+- **WHEN** a player chooses a chassis weight, walking speed, tech base and year
+- **THEN** the form shows the weight class, movement, engine rating and available tonnage from the same starting build as the editor
+- **AND** the player can see that year and tech base affect the equipment list
+- **AND** the new draft uses the chosen values even if its weight differs from every preset
 
-#### Scenario: Creation mode selection
+#### Scenario: Quick Fill and invalid years
 
-- **WHEN** NewTabModal is open
-- **THEN** three mode tabs are available: New Unit, Copy Current, Import Data
-- **AND** selected mode shows blue background
+- **WHEN** the player activates Quick Fill
+- **THEN** the preset sets tonnage and Walk MP without replacing the chosen year or tech base
+- **AND** the player can change either setting without remaining bound to a preset
+- **AND** submitting a missing or out-of-range year keeps the form open, announces the valid range and focuses the visible Year field without creating a tab
 
-#### Scenario: New Unit mode
+#### Scenario: Start equipping the draft
 
-- **WHEN** New Unit mode is selected
-- **THEN** template grid shows Light (25t), Medium (50t), Heavy (70t), Assault (100t)
-- **AND** selected template has blue border
-- **AND** template shows tonnage and movement stats
+- **WHEN** a new BattleMech has an empty loadout and the player is outside Equipment
+- **THEN** Browse Equipment opens the catalog and puts keyboard focus on search without modifying the draft
+- **AND** a phone keeps its separate loadout control accessible
 
-#### Scenario: Tab creation
+#### Scenario: A family-specific starter
 
-- **WHEN** user clicks Create Unit button
-- **THEN** new tab is created with specified configuration
-- **AND** new tab becomes active
-- **AND** modal closes
+- **WHEN** a player selects a different family
+- **THEN** the form offers only settings the family can actually use
+- **AND** a starter's displayed movement, class and squad details agree with the created unit wherever shown
+
+#### Scenario: Open a second unit
+
+- **WHEN** the player opens starting settings from Add Unit or with the New Unit shortcut
+- **THEN** the dialog identifies itself, keeps keyboard focus inside and returns focus on cancellation
+- **AND** cancelling leaves the open unit and the number of tabs unchanged
 
 ### Requirement: Tab Renaming
 
@@ -133,13 +138,18 @@ Users SHALL be able to close any tab including the last one.
 
 ### Requirement: Tab Context Menu
 
-Users SHALL access additional options via right-click context menu.
+The active unit's actions SHALL offer duplication when the editor can create an independent editable copy.
 
-#### Scenario: Duplicate action
+#### Scenario: Duplicate an editable BattleMech
 
-- **WHEN** user selects Duplicate
-- **THEN** new tab is created with copied configuration
-- **AND** new tab name has Copy suffix
+- **WHEN** a player duplicates the active BattleMech
+- **THEN** a new tab holds a copy of its current design under its own identity
+- **AND** editing the copy leaves the source unchanged
+
+#### Scenario: No source for a copy
+
+- **WHEN** no unit is open or the current editor cannot duplicate the unit
+- **THEN** the customizer does not present a copy command that would create a blank draft
 
 ### Requirement: State Persistence
 
@@ -197,21 +207,13 @@ The system SHALL display loading indicator during initialization.
 
 ### Requirement: Toolbar Icon Actions
 
-The tab bar SHALL provide icon-based actions for creating and loading units.
+The tab bar SHALL offer creation and loading from the Add Unit command.
 
-#### Scenario: Document icon for new unit
+#### Scenario: Add Unit from an open draft
 
-- **WHEN** user hovers over the document icon in tab bar
-- **THEN** tooltip displays "Create New Unit (Ctrl+N)"
-- **WHEN** user clicks the document icon
-- **THEN** NewTabModal opens for unit creation
-
-#### Scenario: Folder icon for load unit
-
-- **WHEN** user hovers over the folder icon in tab bar
-- **THEN** tooltip displays "Load Unit from Library (Ctrl+O)"
-- **WHEN** user clicks the folder icon
-- **THEN** UnitLoadDialog opens for unit selection
+- **WHEN** the player activates Add Unit beside the open tabs
+- **THEN** the picker offers a default blank BattleMech, starting settings and library selection
+- **AND** opening starting settings uses the same form as the empty workbench
 
 #### Scenario: Keyboard shortcuts
 
@@ -282,25 +284,28 @@ The system SHALL provide a dialog for loading existing units into tabs.
 
 The empty state SHALL provide quick access to unit creation and loading.
 
-#### Scenario: Empty state buttons
+#### Scenario: A direct choice of starting point
 
-- **WHEN** empty state is displayed
-- **THEN** a centered composition shows a large mech icon in a soft tinted circle, a title, and one short line that adds what the buttons do not say ("Each unit you open gets its own tab.")
-- **AND** "New Unit" and "Load from Library" actions use shared icons and at least 44px touch targets; "Load from Library" is outlined (strong border, transparent fill), the same secondary style as "Set Up a New Unit…" in the Add Unit dialog
-- **AND** phone layouts keep 16px side margins
+- **WHEN** the customizer has no open units
+- **THEN** Build a Unit offers starting settings and Load from Library independently
+- **AND** on desktop the form appears beside the available designs
+- **AND** on a phone the library remains accessible above the form
+- **AND** the buttons and radio targets are at least 44 CSS pixels high
+- **AND** the checked option has a visible mark and an accessible checked state
 
 #### Scenario: Empty state quick-start units
 
 - **WHEN** empty state is displayed and the canonical unit index has loaded
-- **THEN** up to four well-known canonical BattleMechs (Locust LCT-1V, Hunchback HBK-4G, Marauder MAD-3R, Atlas AS7-D) appear under the buttons as quick-start chips showing the unit name, whole-ton size without decimals (e.g. "20 t · Light") and weight class, each at least 44px tall
+- **THEN** up to four well-known canonical BattleMechs (Locust LCT-1V, Hunchback HBK-4G, Marauder MAD-3R, Atlas AS7-D) appear as quick-start chips showing the unit name, whole-ton size without decimals (e.g. "20 t · Light") and weight class, each at least 44px tall
 - **AND** a unit missing from the index is not shown, and no chips appear if the index is empty or fails to load
 - **AND** clicking a chip loads that unit through the same load path as choosing it in the Add Unit dialog (as a canonical unit, opening it in a new tab)
 - **AND** the chips are disabled while a unit is loading
 
-#### Scenario: Empty state new unit
+#### Scenario: Create without a catalog
 
-- **WHEN** user clicks "New Unit" in empty state
-- **THEN** the Add Unit dialog opens with blank-unit, starting-settings, and library choices
+- **WHEN** the player chooses Create Unit while the library is still loading or unavailable
+- **THEN** the app opens the draft with the selected settings in a new tab
+- **AND** loading a unit from the library remains a separate action
 
 #### Scenario: Add Unit dialog has one primary action
 
@@ -326,7 +331,7 @@ The empty state SHALL provide quick access to unit creation and loading.
 #### Scenario: Empty state icon matches the palette
 
 - **WHEN** the empty state is displayed
-- **THEN** its mech icon sits in a circle filled with the navy card surface (not a neutral grey) with a subtle accent ring
+- **THEN** the Build a Unit heading uses the accent mech icon where there is room for it
 
 #### Scenario: Empty state load unit
 

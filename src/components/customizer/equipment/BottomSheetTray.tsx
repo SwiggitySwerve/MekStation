@@ -33,6 +33,7 @@ import {
   MobileLoadoutStats,
   MobileEquipmentItem,
 } from '../mobile';
+import { BrowseEquipmentButton } from './BrowseEquipmentButton';
 
 // =============================================================================
 // Types
@@ -42,6 +43,7 @@ interface BottomSheetTrayProps {
   openRequest?: number;
   equipment: LoadoutEquipmentItem[];
   onRemoveEquipment: (instanceId: string) => void;
+  onBrowseEquipment?: () => void;
   onRemoveAllEquipment: () => void;
   selectedEquipmentId?: string | null;
   onSelectEquipment?: (instanceId: string | null) => void;
@@ -65,6 +67,7 @@ interface BottomSheetTrayProps {
 export function BottomSheetTray({
   openRequest = 0,
   equipment,
+  onBrowseEquipment,
   onRemoveEquipment,
   onRemoveAllEquipment,
   selectedEquipmentId,
@@ -161,7 +164,7 @@ export function BottomSheetTray({
     <>
       {/* Collapsed State: Status Bar */}
       <div
-        className={`${workbenchStyles.mobileLoadoutDock} fixed right-0 left-0 z-40 ${className}`}
+        className={`${workbenchStyles.mobileLoadoutDock} fixed right-0 left-0 z-40 flex items-center ${className}`}
       >
         <MobileLoadoutHeader
           stats={stats}
@@ -169,6 +172,9 @@ export function BottomSheetTray({
           onToggle={handleToggle}
           showStats={false}
         />
+        {onBrowseEquipment && !isExpanded && (
+          <BrowseEquipmentButton onClick={onBrowseEquipment} />
+        )}
       </div>
 
       {/* Expanded State: Full-Screen List */}

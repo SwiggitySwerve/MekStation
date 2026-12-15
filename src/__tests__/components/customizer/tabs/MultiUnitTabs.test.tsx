@@ -332,14 +332,27 @@ describe('MultiUnitTabs', () => {
   // ===========================================================================
   // Basic Rendering Tests
   // ===========================================================================
+  async function renderEmptyWorkbench() {
+    mockTabManager = createMockTabManager({ tabs: [], activeTabId: null });
+    // Let the canonical index request settle before the test unmounts.
+    await act(async () => {
+      renderWithToast(
+        <MultiUnitTabs>
+          <div>Content</div>
+        </MultiUnitTabs>,
+      );
+    });
+  }
+
   describe('Basic Rendering', () => {
-    it('should render tab bar', () => {
+    it('should render tab bar', async () => {
       renderWithToast(
         <MultiUnitTabs>
           <div>Content</div>
         </MultiUnitTabs>,
       );
 
+      expect(await screen.findByTestId('import-dialog')).toBeInTheDocument();
       expect(screen.getByTestId('tab-bar')).toBeInTheDocument();
     });
 
@@ -434,19 +447,13 @@ describe('MultiUnitTabs', () => {
       expect(screen.getByText('Loading...')).toBeInTheDocument();
     });
 
-    it('should render empty state when no tabs', () => {
-      mockTabManager = createMockTabManager({ tabs: [], activeTabId: null });
+    it('should render empty state when no tabs', async () => {
+      await renderEmptyWorkbench();
 
-      renderWithToast(
-        <MultiUnitTabs>
-          <div>Content</div>
-        </MultiUnitTabs>,
-      );
-
-      expect(screen.getByText('No Units Open')).toBeInTheDocument();
-      // One subtitle sentence, not two overlapping paragraphs.
-      const heading = screen.getByRole('heading', { name: 'No Units Open' });
-      expect(heading.parentElement?.querySelectorAll('p')).toHaveLength(1);
+      expect(
+        screen.getByRole('heading', { name: 'Build a Unit' }),
+      ).toBeVisible();
+      expect(screen.getByRole('form', { name: 'New unit' })).toBeVisible();
     });
   });
 
@@ -703,30 +710,17 @@ describe('MultiUnitTabs', () => {
   // Empty State Tests
   // ===========================================================================
   describe('Empty State', () => {
-    it('should show Add Unit and Load from Library buttons', () => {
-      mockTabManager = createMockTabManager({ tabs: [], activeTabId: null });
+    it('shows direct creation and library actions', async () => {
+      await renderEmptyWorkbench();
 
-      renderWithToast(
-        <MultiUnitTabs>
-          <div>Content</div>
-        </MultiUnitTabs>,
-      );
-
-      expect(screen.getByText('Add Unit')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Create Unit' })).toBeVisible();
       expect(screen.getByText('Load from Library')).toBeInTheDocument();
     });
 
-    it('opens the shared Add Unit flow from Add Unit in the empty state', () => {
-      mockTabManager = createMockTabManager({ tabs: [], activeTabId: null });
+    it('opens the picker only when the player chooses the library', async () => {
+      await renderEmptyWorkbench();
 
-      renderWithToast(
-        <MultiUnitTabs>
-          <div>Content</div>
-        </MultiUnitTabs>,
-      );
-
-      const newUnitButton = screen.getByText('Add Unit');
-      fireEvent.click(newUnitButton);
+      fireEvent.click(screen.getByText('Load from Library'));
 
       expect(screen.getByTestId('unit-load-dialog')).toHaveAttribute(
         'data-open',

@@ -124,10 +124,11 @@ export function UnitEditorWithRouting({
   const [loadoutRequest, setLoadoutRequest] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [statusPanelRequest, setStatusPanelRequest] = useState(0);
-  const [validationTarget, setValidationTarget] = useState<{
+  const [focusTarget, setFocusTarget] = useState<{
     unitId: string;
     tabId: CustomizerTabId;
     instanceId?: string;
+    search?: true;
   } | null>(null);
   const requestLoadout = useCallback(() => {
     if (window.innerWidth < 768) setLoadoutRequest((value) => value + 1);
@@ -138,6 +139,11 @@ export function UnitEditorWithRouting({
     () => ({ target: toolbarTarget, requestLoadout }),
     [toolbarTarget, requestLoadout],
   );
+  const browseEquipment = () => {
+    setDrawerOpen(false);
+    handleTabChange('equipment');
+    setFocusTarget({ unitId, tabId: 'equipment', search: true });
+  };
   const handleValidationIssue = useCallback(
     (issue: IUnitValidationError) => {
       const tabId = getTabForCategory(issue.category);
@@ -153,39 +159,42 @@ export function UnitEditorWithRouting({
         requestLoadout();
       }
       handleTabChange(tabId);
-      setValidationTarget({ unitId, tabId, instanceId });
+      setFocusTarget({ unitId, tabId, instanceId });
     },
     [equipment, handleSelectEquipment, handleTabChange, requestLoadout, unitId],
   );
 
   useEffect(() => {
     if (
-      !validationTarget ||
-      validationTarget.unitId !== unitId ||
-      validationTarget.tabId !== activeTabId
+      !focusTarget ||
+      focusTarget.unitId !== unitId ||
+      focusTarget.tabId !== activeTabId
     )
       return;
     let observer: MutationObserver | undefined;
     const focus = (): boolean => {
-      const candidates = validationTarget.instanceId
+      const candidates = focusTarget.search
         ? Array.from(
-            document.querySelectorAll<HTMLElement>(
-              '[data-equipment-placement],[data-equipment-select]',
-            ),
-          ).filter(
-            (element) =>
-              element.dataset.equipmentPlacement ===
-                validationTarget.instanceId ||
-              element.dataset.equipmentSelect === validationTarget.instanceId,
+            document.querySelectorAll<HTMLElement>('[data-equipment-search]'),
           )
-        : [document.getElementById(`tabpanel-${activeTabId}`)];
+        : focusTarget.instanceId
+          ? Array.from(
+              document.querySelectorAll<HTMLElement>(
+                '[data-equipment-placement],[data-equipment-select]',
+              ),
+            ).filter(
+              (element) =>
+                element.dataset.equipmentPlacement === focusTarget.instanceId ||
+                element.dataset.equipmentSelect === focusTarget.instanceId,
+            )
+          : [document.getElementById(`tabpanel-${activeTabId}`)];
       const target = candidates.find(
         (element) => element && element.getClientRects().length > 0,
       );
       if (!target) return false;
       target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       target.focus({ preventScroll: true });
-      setValidationTarget(null);
+      setFocusTarget(null);
       return true;
     };
     if (!focus()) {
@@ -195,7 +204,7 @@ export function UnitEditorWithRouting({
       observer.observe(document.body, { childList: true, subtree: true });
     }
     return () => observer?.disconnect();
-  }, [activeTabId, unitId, validationTarget, selectedEquipmentId]);
+  }, [activeTabId, unitId, focusTarget, selectedEquipmentId]);
 
   const { heatGenerated, heatDissipation, heatGeneration } = unitStats;
   const statusNotes = useMemo(
@@ -355,6 +364,11 @@ export function UnitEditorWithRouting({
           </div>
           <ErrorBoundary componentName="ResponsiveLoadoutTray">
             <ResponsiveLoadoutTray
+              onBrowseEquipment={
+                !loadoutEquipment.length && activeTabId !== 'equipment'
+                  ? browseEquipment
+                  : undefined
+              }
               hideDesktopSidebar={isWideWorkspace}
               drawerOpen={drawerOpen}
               onCloseDrawer={() => setDrawerOpen(false)}

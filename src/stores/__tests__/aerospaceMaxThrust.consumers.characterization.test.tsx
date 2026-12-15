@@ -14,18 +14,12 @@
  *
  * @spec openspec/changes/establish-all-unit-data-parity/specs/aerospace-unit-system/spec.md
  */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { AerospaceStatusBar } from '@/components/customizer/aerospace/AerospaceStatusBar';
-import {
-  AEROSPACE_TEMPLATES,
-  BATTLE_ARMOR_TEMPLATES,
-  INFANTRY_TEMPLATES,
-  PROTOMECH_TEMPLATES,
-  VEHICLE_TEMPLATES,
-} from '@/components/customizer/tabs/NewTabModal.constants';
-import { NewTabModalNewMode } from '@/components/customizer/tabs/NewTabModalNewMode';
+import { AEROSPACE_TEMPLATES } from '@/components/customizer/tabs/NewTabModal.constants';
+import { UnitSetupForm } from '@/components/customizer/tabs/UnitSetupForm';
 import { createMockBlkDocument as conventionalDocument } from '@/services/units/handlers/__tests__/ConventionalFighterUnitHandler.test-helpers';
 import { createMockBlkDocument as dropShipDocument } from '@/services/units/handlers/__tests__/DropShipUnitHandler.test-helpers';
 import { createMockBlkDocument as smallCraftDocument } from '@/services/units/handlers/__tests__/SmallCraftUnitHandler.test-helpers';
@@ -37,7 +31,6 @@ import { createConventionalFighterHandler } from '@/services/units/handlers/Conv
 import { createDropShipHandler } from '@/services/units/handlers/DropShipUnitHandler';
 import { createSmallCraftHandler } from '@/services/units/handlers/SmallCraftUnitHandler';
 import { createWarShipHandler } from '@/services/units/handlers/WarShipUnitHandler';
-import { UNIT_TEMPLATES } from '@/stores/useMultiUnitStore';
 import { TechBase } from '@/types/enums/TechBase';
 import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -223,31 +216,13 @@ describe('aerospace max thrust consumers', () => {
 
   it('new-unit aerospace templates summarize safe/max thrust', () => {
     const maxOf = new Map(MAX_BY_SAFE);
-    render(
-      <NewTabModalNewMode
-        unitType={UnitType.AEROSPACE}
-        setUnitType={jest.fn()}
-        selectedMechTemplate={UNIT_TEMPLATES[0]}
-        setSelectedMechTemplate={jest.fn()}
-        selectedVehicleTemplate={VEHICLE_TEMPLATES[0]}
-        setSelectedVehicleTemplate={jest.fn()}
-        selectedAerospaceTemplate={AEROSPACE_TEMPLATES[0]}
-        setSelectedAerospaceTemplate={jest.fn()}
-        selectedBattleArmorTemplate={BATTLE_ARMOR_TEMPLATES[0]}
-        setSelectedBattleArmorTemplate={jest.fn()}
-        selectedInfantryTemplate={INFANTRY_TEMPLATES[0]}
-        setSelectedInfantryTemplate={jest.fn()}
-        selectedProtoMechTemplate={PROTOMECH_TEMPLATES[0]}
-        setSelectedProtoMechTemplate={jest.fn()}
-        techBase={TechBase.INNER_SPHERE}
-        setTechBase={jest.fn()}
-      />,
-    );
+    render(<UnitSetupForm onCreateUnit={jest.fn()} />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Aerospace' }));
     for (const template of AEROSPACE_TEMPLATES) {
       const max = maxOf.get(template.safeThrust);
       expect(max).toBeDefined();
       expect(
-        screen.getByRole('button', { name: new RegExp(template.name) }),
+        screen.getByRole('radio', { name: template.name }).parentElement,
       ).toHaveTextContent(`Thrust ${template.safeThrust}/${max}`);
     }
   });

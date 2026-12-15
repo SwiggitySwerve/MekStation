@@ -25,6 +25,7 @@ import type {
 } from './GlobalLoadoutTray.types';
 
 import { useCustomizerConfirmation } from '../dialogs/CustomizerConfirmationProvider';
+import { BrowseEquipmentButton } from './BrowseEquipmentButton';
 import { groupEquipment, isFixedSystem } from './GlobalLoadoutTray.helpers';
 import { trayStyles } from './GlobalLoadoutTray.styles';
 import { GlobalLoadoutTrayAllocationSection } from './GlobalLoadoutTrayAllocationSection';
@@ -48,6 +49,7 @@ export type {
 export function GlobalLoadoutTray({
   equipment,
   equipmentCount,
+  onBrowseEquipment,
   onRemoveEquipment,
   onRemoveAllEquipment,
   isExpanded,
@@ -318,7 +320,12 @@ export function GlobalLoadoutTray({
               />
               {/* One line: the stat strip already says the loadout is
                   empty, so the header shows no "0 items" chip either. */}
-              <p className="text-text-theme-primary text-xs">No equipment</p>
+              <p className="text-text-theme-primary mb-3 text-xs">
+                No equipment
+              </p>
+              {onBrowseEquipment && (
+                <BrowseEquipmentButton onClick={onBrowseEquipment} />
+              )}
             </div>
           ) : (
             <>

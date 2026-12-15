@@ -199,14 +199,14 @@ export const standaloneCatalogEntries: readonly SweptScreenEntry[] = [
       affordance({
         label: 'customizer new unit CTA',
         role: 'button',
-        name: /^Add Unit$/i,
+        name: /^Create Unit$/i,
       }),
     ],
     overlapTargets: [
       affordance({
         label: 'customizer new unit CTA',
         role: 'button',
-        name: /^Add Unit$/i,
+        name: /^Create Unit$/i,
       }),
       affordance({
         label: 'customizer library load CTA',

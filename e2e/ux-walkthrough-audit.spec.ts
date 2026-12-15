@@ -338,20 +338,19 @@ test.describe('ux walkthrough audit — desktop', () => {
           timeout: 30_000,
         });
         await expect(
-          page.getByRole('heading', { name: 'No Units Open' }),
+          page.getByRole('heading', { name: 'Build a Unit' }),
         ).toBeVisible({ timeout: 20_000 });
       });
 
-      // Since #1634 the empty state's Add Unit button opens the combined 'Add Unit' dialog: a blank
-      // unit, starting settings, or a library unit.
+      // The library picker also offers a blank unit when no design is selected.
       const addUnit = page.getByRole('dialog', {
         name: 'Add Unit',
         exact: true,
       });
 
-      await walk.step('open the new-unit dialog', async () => {
+      await walk.step('open the library picker', async () => {
         await page
-          .getByRole('button', { name: 'Add Unit', exact: true })
+          .getByRole('button', { name: 'Load from Library', exact: true })
           .first()
           .click();
         await expect(addUnit).toBeVisible();
