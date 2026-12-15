@@ -26,7 +26,7 @@ You cannot yet select enemy targets, and some matches stop before they finish.
 
 **Co-op Campaigns: Preview**
 
-Some campaign changes can be lost after saving or reloading.
+Co-op missions may fail to launch or record results. You can lose changes after saving or reloading.
 
 <!-- multiplayer:coop:end -->
 
