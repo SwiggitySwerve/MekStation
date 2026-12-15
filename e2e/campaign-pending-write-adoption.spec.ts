@@ -57,6 +57,7 @@ import {
 } from './helpers/campaignFlow';
 import {
   enqueueUnloadOutcome,
+  openControlledHome,
   probeController,
   reloadAtOffset,
   waitForCleanCampaign,
@@ -640,6 +641,7 @@ test.describe('browser cases standing in for engines without static routing', ()
       context,
       request,
     }, testInfo) => {
+      await openControlledHome(page);
       await captureCampaignPuts(page);
       const campaignId = await seedSavedCampaign(
         page,

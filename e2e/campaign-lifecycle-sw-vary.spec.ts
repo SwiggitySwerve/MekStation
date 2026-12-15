@@ -28,7 +28,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { storedContractRulesV2 } from './fixtures/lifecycleContract';
-import { waitForActivatedController } from './helpers/campaignUnload';
+import { openControlledHome } from './helpers/campaignUnload';
 
 const HEADER = 'X-MekStation-Lifecycle-Rules';
 
@@ -130,8 +130,7 @@ test('the worker never replays a level 2 campaign body to a header-less request 
   expect(await refused.text()).not.toContain('lifecycleRulesVersion');
 
   // 2. The page, controlled by the real worker, fetches with header 2.
-  await page.goto('/');
-  await waitForActivatedController(page);
+  await openControlledHome(page);
   const online = await page.evaluate(
     async ({ target, header }) => {
       const res = await fetch(target, { headers: { [header]: '2' } });

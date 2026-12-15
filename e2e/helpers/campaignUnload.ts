@@ -89,6 +89,13 @@ export async function waitForActivatedController(page: Page): Promise<void> {
     .toBe(true);
 }
 
+/** Let the first document finish installing the worker before navigating.
+ * WebKit can otherwise leave the next document without a controller. */
+export async function openControlledHome(page: Page): Promise<void> {
+  await page.goto('/');
+  await waitForActivatedController(page);
+}
+
 export async function probeController(
   page: Page,
   warmFetchPath: string,
