@@ -23,6 +23,19 @@ The coordinator SHALL require an explicit set of stopped copies, verify a backup
 - **THEN** the report identifies the blocker and prevents activation
 - **AND** absent optional links remain available for investigation
 
+#### Scenario: A required campaign is missing
+
+- **WHEN** a retained row, hosted match or campaign journal names a campaign absent from the supplied campaign store
+- **THEN** the rehearsal SHALL block activation and report the missing campaign ID and referencing table or journal
+- **AND** retained receipts alone SHALL NOT establish an intentional deletion
+
+#### Scenario: A solo battle outlives its encounter
+
+- **WHEN** a solo battle is inspected before or after settlement
+- **THEN** an existing encounter SHALL name the saved match and agree with the state reconstructed from events
+- **AND** only a completed battle MAY lack an encounter row
+- **AND** a missing or different match ID on a present row SHALL block activation and continuation
+
 #### Scenario: A pending review survives a successful restoration
 
 - **WHEN** the supplied records reconcile but a GM decision remains

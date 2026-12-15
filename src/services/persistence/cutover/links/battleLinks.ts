@@ -107,12 +107,25 @@ export function scanBattles(
         [row.ref],
         `hosted match ${matchId}: metadata names match ${String(meta.matchId)}`,
       );
-    entry.hostedCampaignId =
-      meta.coopMission?.campaignId ?? meta.coopCampaign?.campaignId ?? null;
+    // Each co-op record must identify a campaign. Keep both claims when
+    // they disagree so the inventory can report the conflict and each
+    // missing target. Never copy a malformed JSON value into the report.
+    const campaignIds = new Set<string>();
+    for (const binding of [meta.coopMission, meta.coopCampaign]) {
+      if (binding === undefined) continue;
+      const id = binding?.campaignId;
+      if (typeof id !== 'string' || !id.trim()) {
+        unparseable(row.ref, `hosted match ${matchId}: invalid campaign id`);
+        continue;
+      }
+      campaignIds.add(id);
+      // Preserve the mission-first lookup used by outcome delivery.
+      entry.hostedCampaignId ??= id;
+    }
     entry.hostedSessionId = meta.coopMission?.sessionId ?? null;
     if (meta.config?.encounterId)
       entry.encounterIds.push(meta.config.encounterId);
-    metas.set(matchId, { row, meta });
+    metas.set(matchId, { row, meta, campaignIds });
   }
   const outboxByOutcome = indexBy(
     table(matches, 'mp_combat_outcome_outbox'),
@@ -353,14 +366,7 @@ export function scanBattles(
     });
   }
 
-  linkHostedMatches(
-    metas,
-    (matchId) => battle(matchId).hostedCampaignId,
-    campaign,
-    campaigns,
-    encounters,
-    out,
-  );
+  linkHostedMatches(metas, campaign, campaigns, encounters, out);
 
   return [...battles.values()]
     .map((entry) => {
@@ -368,7 +374,7 @@ export function scanBattles(
         ...new Set(
           [
             entry.soloBattle?.campaignId,
-            entry.hostedCampaignId,
+            ...(metas.get(entry.matchId)?.campaignIds ?? []),
             entry.encounterOpening?.campaignId,
             entry.hostedEncounterLink?.campaignId,
             ...entry.inbox.map((item) => item.campaignId),

@@ -7,6 +7,8 @@ import Database from 'better-sqlite3';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
+import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
 import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules';
 import { readOrdinaryCampaignRules } from '@/lib/campaign/authority/ordinaryCampaignRules';
 import { buildSoloEnrollment } from '@/lib/campaign/authority/soloEnrollment';
@@ -15,7 +17,9 @@ import {
   twoUnitCompany,
 } from '@/lib/campaign/battle/__tests__/soloOperationsFixture';
 import { loadSoloBattle } from '@/lib/campaign/battle/soloEncounter';
+import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { seedCoopCampaign } from '@/lib/multiplayer/server/__tests__/coopMissionCreate.fixture';
+import { deleteCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { DEFAULT_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import { HISTORICAL_BATTLE_SOURCE } from '@/utils/gameplay/battleOpening';
@@ -186,6 +190,36 @@ it('accounts for authorized journal changes and keeps changed and unknown campai
   expect(readFileSync(input.campaign).equals(before)).toBe(true);
 }, 30000);
 
+it('blocks an older campaign journal with no campaign row or creation receipt', async () => {
+  const id = 'earlier-journal';
+  const db = openArchive(sample.input.campaign);
+  try {
+    await seedCoopCampaign(id);
+    expect(deleteCampaign(id)).toEqual({ kind: 'ok' });
+    expect(
+      db
+        .prepare('SELECT count(*) FROM event_journal_events WHERE stream_id=?')
+        .pluck()
+        .get(id),
+    ).toBeGreaterThan(0);
+  } finally {
+    closeArchive();
+  }
+  const { report } = await rehearseCutover({
+    ...sample.input,
+    browser: null,
+    matches: null,
+    files: null,
+  });
+  expect(report.activationReady).toBe(false);
+  expect(report.clean).toBe(false);
+  expect(report.blockers).toContainEqual({
+    code: 'missing-campaign',
+    id,
+    reason: 'campaign-journal',
+  });
+});
+
 it('accounts for each browser-only campaign once and blocks until the owner adopts it', async () => {
   const { input } = sample;
   const secret = 'private campaign display name';
@@ -343,6 +377,90 @@ it('recognizes an ordinary host-created snapshot from its private creation recei
     closeArchive();
   }
 });
+
+it.each(['snapshot', 'journal'] as const)(
+  'identifies each missing %s campaign whether removed by its owner or lost',
+  async (mode) => {
+    const { campaign } = sample.input;
+    const db = openArchive(campaign);
+    const ids = ['deleted', 'lost'];
+    try {
+      for (const id of ids) {
+        const envelope = db
+          .transaction(() => buildSoloEnrollment(id, twoUnitCompany()))
+          .immediate();
+        const saved =
+          mode === 'snapshot'
+            ? saveOrdinaryCampaign(envelope, 0)
+            : await saveCampaignRecordThroughJournal(
+                new SQLiteEventJournal(db, () => envelope.savedAt),
+                {
+                  purpose: 'genesis',
+                  envelope,
+                  baseVersion: 0,
+                  hostInstanceId: getOrCreateHostInstanceId(db),
+                  occurredAt: envelope.savedAt,
+                  origin: 'ordinary-put',
+                },
+              );
+        expect(saved.kind).toBe('ok');
+      }
+      expect(deleteCampaign('deleted')).toEqual({ kind: 'ok' });
+      expect(
+        db.prepare('DELETE FROM campaigns WHERE id=?').run('lost').changes,
+      ).toBe(1);
+      expect(
+        db
+          .prepare(
+            'SELECT DISTINCT campaign_id FROM solo_rule_receipts ORDER BY campaign_id',
+          )
+          .pluck()
+          .all(),
+      ).toEqual(ids);
+    } finally {
+      closeArchive();
+    }
+    const original = readFileSync(campaign);
+    const { report } = await rehearseCutover({
+      ...sample.input,
+      browser: null,
+      matches: null,
+      files: null,
+    });
+    expect(readFileSync(campaign).equals(original)).toBe(true);
+    expect(report.clean).toBe(false);
+    expect(report.activationReady).toBe(false);
+    expect(report.campaigns).toEqual([]);
+    // The owner also removes frozen designs. A lost row may leave them
+    // behind, but both cases leave the same kind of creation receipt.
+    const missing = report.blockers.filter(
+      ({ code }) => code === 'missing-campaign',
+    );
+    expect(missing).toHaveLength(mode === 'journal' ? 5 : 3);
+    expect(missing).toEqual(
+      expect.arrayContaining([
+        {
+          code: 'missing-campaign',
+          id: 'lost',
+          reason: 'campaign_unit_construction',
+        },
+        ...ids.map((id) => ({
+          code: 'missing-campaign',
+          id,
+          reason: 'solo_rule_receipts',
+        })),
+        ...(mode === 'journal'
+          ? ids.map((id) => ({
+              code: 'missing-campaign',
+              id,
+              reason: 'campaign-journal',
+            }))
+          : []),
+      ]),
+    );
+    expect(JSON.stringify(report)).not.toContain('Red Thunder');
+  },
+);
 
 it('keeps a selection without its ordinary creation receipt unclaimed', async () => {
   const { db } = ordinarySnapshot();

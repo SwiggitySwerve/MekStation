@@ -16,7 +16,10 @@ import {
   recoverCampaignBattle,
 } from '@/lib/campaign/battle/campaignBattle';
 import { readCampaignBattleRecord } from '@/lib/campaign/battle/campaignBattleRecord';
-import { EncounterStatus } from '@/types/encounter';
+import {
+  soloEncounterLinkIssue,
+  SoloEncounterLinkIssue,
+} from '@/lib/campaign/battle/soloEncounterLink';
 
 import type { ISqliteRecordRef } from '../links/sqliteLinkTypes';
 
@@ -104,22 +107,31 @@ export function inspectSoloHistories(
         );
       state = foldedState(session.currentState.status);
       provenance = openingProvenance(session.events);
-      const encounterStatus = encounter ? text(encounter.cells.status) : null;
-      if (state === SqliteHistoryState.Suspended && encounterStatus === null)
+      const link = encounter
+        ? {
+            gameSessionId: text(encounter.cells.game_session_id),
+            status: text(encounter.cells.status),
+          }
+        : null;
+      const linkIssue = soloEncounterLinkIssue(
+        link,
+        matchId,
+        session.currentState.status,
+      );
+      if (linkIssue === SoloEncounterLinkIssue.MissingEncounter)
         report(
           SqliteHistoryIssueCode.LinkageMismatch,
           `unfinished battle has no encounter row ${encounterId}`,
         );
-      else if (
-        encounterStatus !== null &&
-        encounterStatus !==
-          (state === SqliteHistoryState.Completed
-            ? EncounterStatus.Completed
-            : EncounterStatus.Launched)
-      )
+      else if (linkIssue === SoloEncounterLinkIssue.WrongMatch)
+        report(
+          SqliteHistoryIssueCode.LinkageMismatch,
+          `encounter ${encounterId} does not name match ${matchId}`,
+        );
+      else if (linkIssue === SoloEncounterLinkIssue.WrongStatus)
         report(
           SqliteHistoryIssueCode.StatusDisagreesWithEvents,
-          `encounter ${encounterId} is ${encounterStatus} but the battle is ${state}`,
+          `encounter ${encounterId} is ${link?.status} but the battle is ${state}`,
         );
       if (provenance === SqliteHistoryProvenance.Missing)
         report(

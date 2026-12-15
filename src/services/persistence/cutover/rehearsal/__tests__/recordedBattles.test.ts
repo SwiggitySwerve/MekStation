@@ -218,6 +218,57 @@ it('distinguishes resumable and historical active matches from finished history'
   ]);
 });
 
+async function inspectHostedCampaignId(campaignId: unknown) {
+  const copy = openHistoryCopies(durable, fresh(), {
+    matches: (db) => {
+      db.prepare(
+        `UPDATE mp_matches SET meta_json = json_set(
+           meta_json, '$.coopCampaign.campaignId', json(?))
+         WHERE match_id = ?`,
+      ).run(JSON.stringify(campaignId), HOSTED_DONE);
+    },
+  });
+  try {
+    return await inspectCopy(
+      { ...copy.files, files: null, browser: null },
+      copy,
+      null,
+    );
+  } finally {
+    copy.close();
+  }
+}
+
+it('names a missing campaign referenced only by a hosted match', async () => {
+  const result = await inspectHostedCampaignId('lost-hosted-campaign');
+  expect(result.issues).toContainEqual({
+    code: 'missing-campaign',
+    id: 'lost-hosted-campaign',
+    reason: 'mp_matches',
+  });
+});
+
+it.each([
+  ['nested', { private: 'private field inside a malformed ID' }],
+  ['null', null],
+  ['empty', ''],
+] as const)(
+  'refuses hosted campaign IDs that are %s without reporting a missing campaign',
+  async (_label, campaignId) => {
+    const result = await inspectHostedCampaignId(campaignId);
+    expect(JSON.stringify(result)).not.toContain(
+      'private field inside a malformed ID',
+    );
+    expect(result.issues).toContainEqual({
+      code: 'sqlite-link',
+      reason: 'unparseable-record',
+    });
+    expect(result.issues).not.toContainEqual(
+      expect.objectContaining({ code: 'missing-campaign' }),
+    );
+  },
+);
+
 it('blocks unexplained superseded events even after the hosted match has ended', async () => {
   const control = async (extra: string) => {
     const copy = openHistoryCopies(durable, fresh(), {

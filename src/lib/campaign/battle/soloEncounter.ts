@@ -39,7 +39,6 @@ import {
   type SoloEncounterSelection,
   type SoloLaunch,
 } from '@/types/campaign/SoloEncounter';
-import { EncounterStatus } from '@/types/encounter';
 import { GameStatus, GameSide } from '@/types/gameplay';
 import { hashState } from '@/utils/events/hashUtils';
 import { DEVELOPMENT_MATCH_PREFIX } from '@/utils/gameplay/battleOpening';
@@ -61,6 +60,7 @@ import {
   type ICampaignBattle,
 } from './campaignBattle';
 import { readCampaignBattleRecord } from './campaignBattleRecord';
+import { soloEncounterLinkIssue } from './soloEncounterLink';
 import {
   planSoloEncounter,
   type ISoloEncounterPreview,
@@ -90,20 +90,15 @@ function recover(db: Database.Database, record: ISoloBattleRecord) {
   const encounter = getEncounterRepository().getEncounterById(
     record.encounterId,
   );
-  const expected =
-    session.currentState.status === GameStatus.Completed
-      ? EncounterStatus.Completed
-      : EncounterStatus.Launched;
-  // Completed encounter rows can be removed independently of their history.
-  const linked = encounter
-    ? encounter.gameSessionId === record.matchId &&
-      encounter.status === expected
-    : expected === EncounterStatus.Completed;
   if (
     session.id !== record.matchId ||
     session.config.campaignId !== record.campaignId ||
     session.config.encounterId !== record.encounterId ||
-    !linked
+    soloEncounterLinkIssue(
+      encounter,
+      record.matchId,
+      session.currentState.status,
+    ) !== null
   )
     throw new Error('Stored solo encounter and match disagree');
   if (!known) verifiedHistory.remember(db, record.matchId, record.save.digest);

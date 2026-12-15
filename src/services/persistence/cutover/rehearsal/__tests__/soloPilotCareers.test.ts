@@ -29,6 +29,7 @@ import {
   simulateSoloBattle,
 } from '@/lib/campaign/battle/soloEncounter';
 import { applySoloBattle } from '@/lib/campaign/battle/soloSettlement';
+import { deleteCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { GameSide } from '@/types/gameplay';
 
@@ -223,6 +224,44 @@ const pilotBlockers = (
   );
 const sorted = (blockers: readonly unknown[]) =>
   blockers.map((blocker) => JSON.stringify(blocker)).sort();
+
+it.each(['snapshot', 'journal'] as const)(
+  'keeps a removed headless %s campaign blocked even after settlement',
+  async (mode) => {
+    const s = samples.get(key('headless', mode))!;
+    const id = s.access.campaignId;
+    const removed = mutated(s.settled, (file) => {
+      const db = openArchive(file);
+      try {
+        expect(deleteCampaign(id)).toEqual({ kind: 'ok' });
+        expect(
+          db
+            .prepare(
+              'SELECT credential_hash IS NULL FROM solo_campaign_owners WHERE campaign_id=?',
+            )
+            .pluck()
+            .get(id),
+        ).toBe(1);
+      } finally {
+        closeArchive();
+      }
+    });
+    const report = await rehearse(s, removed);
+    expect(report.clean).toBe(false);
+    expect(report.activationReady).toBe(false);
+    expect(report.blockers).toContainEqual({
+      code: 'missing-campaign',
+      id,
+      reason: 'solo_battle_receipts',
+    });
+    expect(report.blockers).toContainEqual({
+      code: 'sqlite-history',
+      id: `${SqliteHistoryKind.SoloBattle}:match/${s.matchId}`,
+      reason: 'settlement-mismatch',
+    });
+  },
+  60000,
+);
 
 describe.each(['workspace', 'headless'] as const)('%s flow', (flow) => {
   describe.each(['snapshot', 'journal'] as const)('%s authority', (mode) => {

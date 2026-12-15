@@ -97,25 +97,36 @@ describe.each(['snapshot', 'journal'] as const)(
 
     it.each([
       [
-        'names another encounter',
+        'review names another encounter',
         "UPDATE solo_operation_reviews SET operation=json_set(operation,'$.selection.encounterId','not-this-battle') WHERE closed=0",
         SqliteHistoryIssueCode.OperationMismatch,
       ],
       [
-        'unreadable',
+        'review is unreadable',
         "UPDATE solo_operation_reviews SET operation='{}' WHERE closed=0",
         SqliteHistoryIssueCode.OperationUnreadable,
       ],
       [
-        'missing',
+        'review is missing',
         'DELETE FROM solo_operation_reviews WHERE closed=0',
         SqliteHistoryIssueCode.OperationMissing,
       ],
+      [
+        'encounter names another match',
+        "UPDATE encounters SET game_session_id='another-match' WHERE id=(SELECT encounter_id FROM solo_battles)",
+        SqliteHistoryIssueCode.LinkageMismatch,
+      ],
+      [
+        'encounter has lost its match',
+        'UPDATE encounters SET game_session_id=NULL WHERE id=(SELECT encounter_id FROM solo_battles)',
+        SqliteHistoryIssueCode.LinkageMismatch,
+      ],
     ])(
-      'blocks a suspended battle whose open review is %s',
+      'blocks a suspended battle whose %s',
       async (_label, sql, reason) => {
         const { report, id } = await rehearse(mode, sql);
         expect(report.clean).toBe(false);
+        expect(report.activationReady).toBe(false);
         // The history blocks, so recorded-battle checks refuse its continuation.
         expect(report.blockers).toEqual([
           { code: 'sqlite-history', id, reason },

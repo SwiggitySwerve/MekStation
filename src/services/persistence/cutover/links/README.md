@@ -21,6 +21,8 @@ Block activation on any finding. Severities are `conflict`, `dangling`, `ambiguo
 
 A roster unit's frozen construction is optional, because legacy and adopted assignments may never have had one, except for a unit that a solo battle's launch manifest names. Solo launch admits only a bound copy, and the copy is write-once. Solo settlement reads that copy again, so a missing copy is dangling there (`deployedRosterUnits` in `campaignLinks.ts`).
 
+For a hosted match, check each campaign named in the co-op mission and registration. A repeated ID counts once. Different IDs raise `battle-claimed-by-campaigns`, even if both campaigns exist. A missing target also raises `dangling-reference`. A co-op record without a nonblank string ID raises `unparseable-record`. The inventory keeps the mission as the first lookup for delivery checks.
+
 ## Phase 5 launch and rule evidence
 
 These tables are created by their owners on first use, so a store that never used a feature lists them in `absentTables`. That is not a finding.

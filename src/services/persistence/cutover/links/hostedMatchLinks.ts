@@ -18,32 +18,34 @@ import { SqliteLinkKind } from './sqliteLinkTypes';
 export interface IHostedMatch {
   readonly row: ISqliteLinkRow;
   readonly meta: IMatchMeta;
+  readonly campaignIds: ReadonlySet<string>;
 }
 
 export function linkHostedMatches(
   metas: ReadonlyMap<string, IHostedMatch>,
-  hostedCampaignId: (matchId: string) => string | null,
   campaign: SqliteLinkReader | null,
   campaigns: ICampaignIndex,
   encounters: ReadonlyMap<string, readonly ISqliteLinkRow[]>,
   out: SqliteLinkCollector,
 ): void {
-  for (const [matchId, { row, meta }] of metas) {
-    const campaignId = hostedCampaignId(matchId);
-    if (campaignId === null) continue;
-    const owner = campaigns.parsed.get(campaignId);
+  for (const { row, meta, campaignIds } of metas.values()) {
     const checked = campaign !== null;
-    out.link({
-      kind: SqliteLinkKind.MatchToCampaign,
-      from: row.ref,
-      field: 'meta_json.coopMission|coopCampaign.campaignId',
-      targetId: campaignId,
-      targets: owner ? [owner.row.ref] : [],
-      required: true,
-      checked,
-    });
+    for (const campaignId of campaignIds) {
+      const owner = campaigns.parsed.get(campaignId);
+      out.link({
+        kind: SqliteLinkKind.MatchToCampaign,
+        from: row.ref,
+        field: 'meta_json.coopMission|coopCampaign.campaignId',
+        targetId: campaignId,
+        targets: owner ? [owner.row.ref] : [],
+        required: true,
+        checked,
+      });
+    }
     const mission = meta.coopMission;
-    if (!mission) continue;
+    if (!mission || !campaignIds.has(mission.campaignId)) continue;
+    const { campaignId } = mission;
+    const owner = campaigns.parsed.get(campaignId);
     const sessions = (campaign?.table('campaign_session').rows ?? []).filter(
       (session) =>
         text(session.cells.campaign_id) === campaignId &&
