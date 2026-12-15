@@ -14,6 +14,7 @@ import type {
   CampaignAuthority,
   ICampaignSummary,
   SerializedCampaign,
+  SerializedCampaignBody,
   SerializedCampaignRosterState,
 } from '@/types/campaign/SerializedCampaign';
 
@@ -21,6 +22,20 @@ import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthor
 
 import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from './campaignMigration';
 import { serializeCampaign } from './serializeCampaign';
+
+/**
+ * Only SetHouseRules can change the stored selection. An ordinary write
+ * carries the other fields unchanged, including any roster projection.
+ *
+ * @spec openspec/specs/campaign-authority/spec.md
+ * @spec openspec/changes/activate-shared-campaign-battles/specs/campaign-persistence/spec.md
+ */
+export function withoutCampaignHouseRules(
+  body: SerializedCampaignBody,
+): Omit<SerializedCampaignBody, 'houseRules'> {
+  const { houseRules: _rules, ...rest } = body;
+  return rest;
+}
 
 /**
  * Build a `SerializedCampaign` envelope around a live campaign.
