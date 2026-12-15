@@ -9,7 +9,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { deserialize, serialize } from 'node:v8';
 
-import type { CampaignRosterBinding } from '@/components/gameplay/pages/preBattleSessionBuilder';
+import type { CampaignRosterBinding } from '@/lib/gameplay/preBattleSessionBuilder';
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IForce } from '@/types/force';
 
@@ -20,6 +20,7 @@ import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession
 import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recovery';
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
 import { refMatchesRecordedSource } from '@/lib/campaign/readiness/rosterDesignReference';
+import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
 import { MatchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
@@ -30,7 +31,6 @@ import { createGameSession } from '@/utils/gameplay/gameSession';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
 import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
-import { buildPreparedBattleData } from '../preBattleSessionBuilder';
 
 jest.mock('@/services/units/CanonicalUnitService', () => ({
   getCanonicalUnitService: () => ({

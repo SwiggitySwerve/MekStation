@@ -95,7 +95,7 @@ export const MEKSTATION_RPG_TOUGHNESS_PREBATTLE_SOURCE_REFS = [
   ),
   consciousnessMekStationRef(
     'MekStation force-assignment preBattleSessionBuilder maps explicit assigned-pilot rpgToughness into GameCreated pilotToughness seeds for combat state initialization.',
-    'src/components/gameplay/pages/preBattleSessionBuilder.ts#L64-L128',
+    'src/lib/gameplay/preBattleSessionBuilder.ts#L64-L128',
   ),
   consciousnessMekStationRef(
     'MekStation skirmish preBattleSessionBuilder maps explicit RPG Toughness snapshots into GameCreated pilotToughness seeds for combat state initialization.',

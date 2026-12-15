@@ -5,13 +5,13 @@ import path from 'node:path';
 
 import type { IAIPlayer, IAIUnitState } from '@/simulation/ai/IAIPlayer';
 
-import { buildPreparedBattleData } from '@/components/gameplay/pages/preBattleSessionBuilder';
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { GameEngine } from '@/engine/GameEngine';
 import { requireRecordedCustomCombatSnapshot } from '@/engine/InteractiveSession.recovery';
 import { COMBAT_LIFECYCLE_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatLifecycleBaselineSchemaPack';
 import { replayRegistryForOpening } from '@/lib/events/replay/ReplayEventAcceptance';
 import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
+import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
 import { ForceRepository } from '@/services/forces/ForceRepository';
 import {
   getSQLiteService,

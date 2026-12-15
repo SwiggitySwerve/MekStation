@@ -16,6 +16,7 @@ import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import { readBlkFieldLines } from '@/services/conversion/blkConstructionFields';
 import { parseJavaInt } from '@/services/conversion/BlkParserService.helpers';
 import { isClanSourceChassis } from '@/services/conversion/ValueMappings';
+import { JAVA_PRIMITIVE_FIGHTER_ARMOR_CODE } from '@/types/construction/ArmorIntroduction';
 import { isClanTechLevel } from '@/types/formats/ArmorTechSide';
 
 import { hasKnownChassisTechBase } from './aerospacePayloadLookup';
@@ -100,7 +101,7 @@ const FIGHTER_ARMOR_SLOTS: Readonly<Record<number, readonly [number, number]>> =
     25: [0, 0], // T_ARMOR_IMPACT_RESISTANT (:1099)
     26: [2, 2], // T_ARMOR_BALLISTIC_REINFORCED (:1145)
     27: [3, 3], // T_ARMOR_FERRO_ALUM_PROTO (:651)
-    39: [0, 0], // T_ARMOR_PRIMITIVE_FIGHTER (:783)
+    [JAVA_PRIMITIVE_FIGHTER_ARMOR_CODE]: [0, 0], // T_ARMOR_PRIMITIVE_FIGHTER (:783)
     40: [0, 0], // T_ARMOR_PRIMITIVE_AERO (:1366)
     41: [0, 0], // T_ARMOR_AEROSPACE (:1185,:1206)
   };

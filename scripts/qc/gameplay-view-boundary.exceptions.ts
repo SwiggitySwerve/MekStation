@@ -45,14 +45,6 @@ export const GAMEPLAY_VIEW_BOUNDARY_EXCEPTIONS: readonly IImportBoundaryExceptio
         [`${G}/pages/gameSession/GameSessionPage.lifecycle.ts`]: [
           'src/lib/combat/combatResolution',
         ],
-        [`${G}/pages/preBattle/usePreBattleLaunch.ts`]: [
-          'src/engine/InteractiveSession',
-          'src/engine/combatOutcomeBus',
-          'src/engine/GameEngine',
-          'src/engine/GameEngine.helpers',
-          'src/engine/InteractiveSession.persistence',
-          'src/lib/combat/outcome/combatOutcome',
-        ],
         [`${G}/pages/preBattle/usePreBattleSkirmish.ts`]: [
           'src/engine/InteractiveSession',
           'src/engine/types',
@@ -60,10 +52,6 @@ export const GAMEPLAY_VIEW_BOUNDARY_EXCEPTIONS: readonly IImportBoundaryExceptio
           'src/engine/GameEngine',
           'src/engine/GameEngine.helpers',
           'src/engine/InteractiveSession.persistence',
-        ],
-        [`${G}/pages/preBattleSessionBuilder.ts`]: [
-          'src/engine/types',
-          'src/engine/adapters/CompendiumAdapter',
         ],
       },
     },

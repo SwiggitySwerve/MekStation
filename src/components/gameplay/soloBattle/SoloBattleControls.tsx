@@ -4,15 +4,14 @@
  */
 import React, { useId } from 'react';
 
-import type { IAdaptedUnit } from '@/engine/types';
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
+import type { IWeaponOption } from '@/lib/gameplay/soloBattleWeaponForecast';
 import type { IMovementRangeHex, IUnitGameState } from '@/types/gameplay';
+import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
 import { Button } from '@/components/ui/Button';
 import { Facing } from '@/types/gameplay';
-
-import type { IWeaponOption } from './soloBattleWeaponForecast';
 
 import { FacingPicker } from '../FacingPicker';
 import { attackTypeLabel } from '../PhysicalAttackPanel.helpers';
@@ -36,7 +35,7 @@ import {
 } from './SoloBattleFormParts';
 
 export interface IMovementControlsProps {
-  readonly adapted: IAdaptedUnit;
+  readonly movement: IMovementCapability;
   readonly unit: IUnitGameState;
   readonly movementType: SoloMovementType;
   readonly destinations: readonly IMovementRangeHex[];
@@ -53,7 +52,7 @@ export function MovementControls(
   props: IMovementControlsProps,
 ): React.ReactElement {
   const selectId = useId();
-  const { adapted, unit, destinations, destination, busy } = props;
+  const { movement, unit, destinations, destination, busy } = props;
   const chosen = destinations.find((hex) => hexKey(hex.hex) === destination);
   const facing = props.facing ?? unit.facing;
   return (
@@ -62,7 +61,7 @@ export function MovementControls(
         label="Movement Mode"
         value={props.movementType}
         onChange={props.onMovementType}
-        options={movementModeOptions(adapted).map((mode) => ({
+        options={movementModeOptions(movement).map((mode) => ({
           value: mode.type,
           disabled: mode.mp <= 0,
           label: (
@@ -100,7 +99,7 @@ export function MovementControls(
           <p className="text-text-theme-secondary text-xs">
             {chosen.path ? `${chosen.path.length - 1} hexes along path · ` : ''}
             {chosen.mpCost} of{' '}
-            {movementModeOptions(adapted).find(
+            {movementModeOptions(movement).find(
               (mode) => mode.type === props.movementType,
             )?.mp ?? 0}{' '}
             MP

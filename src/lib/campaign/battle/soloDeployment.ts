@@ -11,7 +11,6 @@ import type { IForce } from '@/types/force';
 import type { IGameUnit } from '@/types/gameplay';
 import type { IPilot } from '@/types/pilot';
 
-import { buildPreparedBattleData } from '@/components/gameplay/pages/preBattleSessionBuilder';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { prepareFastForwardDesigns } from '@/lib/campaign/fastForward/fastForwardDesigns';
@@ -21,6 +20,7 @@ import {
   readyCanonicalCatalog,
 } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { projectReadinessAuthority } from '@/lib/campaign/readiness/selectUnitReadiness';
+import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
 import {
   hydrateEncounter,
   type IEncounterWithForces,

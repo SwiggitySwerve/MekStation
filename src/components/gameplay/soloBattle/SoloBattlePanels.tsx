@@ -4,8 +4,8 @@
  */
 import React, { useId, useState } from 'react';
 
-import type { IAdaptedUnit } from '@/engine/types';
 import type { IGameSession, IUnitGameState } from '@/types/gameplay';
+import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 
 import { Button } from '@/components/ui/Button';
 import { DialogTemplate } from '@/components/ui/DialogTemplate';
@@ -147,12 +147,12 @@ export function UnitInspector({
   session,
   unitId,
   mine,
-  adapted,
+  movement,
 }: {
   readonly session: IGameSession;
   readonly unitId: string;
   readonly mine: boolean;
-  readonly adapted: IAdaptedUnit | undefined;
+  readonly movement: IMovementCapability | undefined;
 }): React.ReactElement | null {
   const unit = session.currentState.units[unitId];
   const info = session.units.find((candidate) => candidate.id === unitId);
@@ -170,10 +170,10 @@ export function UnitInspector({
     ['Pilot Wounds', String(unit.pilotWounds)],
     ['Moved', `${unit.movementThisTurn} · ${unit.hexesMovedThisTurn} hexes`],
   ];
-  if (mine && adapted)
+  if (mine && movement)
     rows.push([
       'MP',
-      `${adapted.walkMP} / ${adapted.runMP} / ${adapted.jumpMP}`,
+      `${movement.walkMP} / ${movement.runMP} / ${movement.jumpMP}`,
     ]);
   return (
     <section aria-labelledby={`${unitId}-inspector`} className={panelClass}>

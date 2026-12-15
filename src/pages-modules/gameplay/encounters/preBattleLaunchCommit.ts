@@ -1,3 +1,4 @@
+import type { IPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
 import type { BattleUnitManifest } from '@/types/campaign/BattleUnitManifest';
 /**
  * Persist the exact opening before navigation. A campaign link must first
@@ -20,8 +21,6 @@ import {
 import { recordCampaignBattleUnitManifest } from '@/stores/campaign/campaignBattleUnitManifests';
 import { GameSide } from '@/types/gameplay';
 import { logger } from '@/utils/logger';
-
-import type { IPreparedBattleData } from '../preBattleSessionBuilder';
 
 export type BattleMode = 'auto' | 'interactive' | 'spectator';
 

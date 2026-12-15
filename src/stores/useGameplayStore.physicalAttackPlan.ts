@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import type { InteractiveSession } from '@/engine/GameEngine';
+import type { IWeaponLocationSource } from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import type {
   IPhysicalAttackInput,
   PhysicalAttackLimb,
@@ -12,15 +13,11 @@ import {
   MovementType,
   type PhysicalAttackINarcPodSelection,
 } from '@/types/gameplay';
-import {
-  armSideForPhysicalLimb,
-  resolveRuntimePhysicalWeaponUsage,
-  resolveWeaponsFiredForPhysicalAttack,
-  type IWeaponLocationSource,
-} from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import { isZweihanderPhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
 
 import type { IPhysicalAttackPlan } from './useGameplayStore.combatFlowTypes';
+
+import { selectPhysicalWeaponUsage } from './selectPhysicalWeaponUsage';
 
 export interface IPhysicalAttackPlanState {
   readonly physicalAttackPlan: IPhysicalAttackPlan;
@@ -174,29 +171,21 @@ export const usePhysicalAttackPlanStore = create<IPhysicalAttackPlanState>(
       const targetTonnage = args.targetTonnage ?? 65;
       const hexesMoved =
         args.hexesMoved ?? attackerState?.hexesMovedThisTurn ?? 0;
-      const attackerWeaponUsage = resolveRuntimePhysicalWeaponUsage({
-        unit: attackerState,
-        unitId: args.attackerId,
-        gameState: baseSession.currentState,
-        events: baseSession.events,
-        turn: baseSession.currentState.turn,
-        weapons:
-          args.attackerWeapons ??
+      const { arm, weaponsFiredFromArm } = selectPhysicalWeaponUsage(
+        { id: args.attackerId, state: attackerState },
+        baseSession,
+        args.attackerWeapons ??
           args.interactiveSession.getUnitWeapons?.(args.attackerId),
+      ).forAttack({
+        attackType: plan.attackType,
+        limb: plan.limb,
+        twoHandedZweihander: plan.twoHandedZweihander,
+        explicitWeaponsFiredFromArm: explicitWeaponsFiredFromArmForCommit(
+          plan.attackType,
+          plan.limb,
+          args,
+        ),
       });
-      const weaponsFiredFromArm = resolveWeaponsFiredForPhysicalAttack(
-        attackerWeaponUsage,
-        {
-          attackType: plan.attackType,
-          limb: plan.limb,
-          twoHandedZweihander: plan.twoHandedZweihander,
-          explicitWeaponsFiredFromArm: explicitWeaponsFiredFromArmForCommit(
-            plan.attackType,
-            plan.limb,
-            args,
-          ),
-        },
-      );
 
       args.interactiveSession.applyPhysicalAttack(
         args.attackerId,
@@ -212,7 +201,7 @@ export const usePhysicalAttackPlanStore = create<IPhysicalAttackPlanState>(
           attackerMovementMode: args.attackerMovementMode,
           optionalRules: args.optionalRules,
           targetUnitType: args.targetUnitType,
-          arm: armSideForPhysicalLimb(plan.limb),
+          arm,
           twoHandedZweihander: plan.twoHandedZweihander,
           selectedINarcPod: plan.selectedINarcPod,
           ...(weaponsFiredFromArm !== undefined ? { weaponsFiredFromArm } : {}),

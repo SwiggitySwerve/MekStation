@@ -2,9 +2,9 @@ import type { IAdaptedUnit } from '@/engine/types';
 import type { IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
 
-import { buildPreparedBattleData } from '@/components/gameplay/pages/preBattleSessionBuilder';
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { GameEngine } from '@/engine/GameEngine';
+import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
 import { ForcePosition, ForceStatus, ForceType } from '@/types/force';
 import {
   Facing,

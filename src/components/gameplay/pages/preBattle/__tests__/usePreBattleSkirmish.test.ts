@@ -11,11 +11,11 @@ import type {
   ISkirmishUnitSelection,
 } from '@/utils/gameplay/preBattleSessionBuilder';
 
-import { usePreBattleLaunch } from '../usePreBattleLaunch';
+import { usePreBattleLaunch } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
 
 const mockCompleteEncounterSession = jest.fn();
 const mockPreparedBattleData = jest.fn();
-jest.mock('@/components/gameplay/pages/preBattleSessionBuilder', () => ({
+jest.mock('@/lib/gameplay/preBattleSessionBuilder', () => ({
   getAssignedUnitIds: () => ['unit'],
   buildPreparedBattleData: () => mockPreparedBattleData(),
 }));

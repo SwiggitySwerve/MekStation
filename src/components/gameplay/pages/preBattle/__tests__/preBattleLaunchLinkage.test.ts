@@ -1,12 +1,11 @@
 import type { IEncounter } from '@/types/encounter/EncounterInterfaces';
 
+import { buildPreBattleLaunchLinkage } from '@/pages-modules/gameplay/encounters/preBattleLaunchLinkage';
 import {
   EncounterStatus,
   ScenarioTemplateType,
   TerrainPreset,
 } from '@/types/encounter/EncounterInterfaces';
-
-import { buildPreBattleLaunchLinkage } from '../preBattleLaunchLinkage';
 
 function makeEncounter(overrides: Partial<IEncounter> = {}): IEncounter {
   return {

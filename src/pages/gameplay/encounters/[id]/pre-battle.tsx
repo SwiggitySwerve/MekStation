@@ -22,18 +22,10 @@ import {
   useEncounterBattleRules,
 } from '@/components/gameplay/pages/preBattle/EncounterBattleRules';
 import {
-  buildPreBattleLaunchLinkage,
-  resolveLaunchCampaign,
-} from '@/components/gameplay/pages/preBattle/preBattleLaunchLinkage';
-import {
   PreBattleLoadError,
   PreBattleLoading,
   PreBattleNotFound,
 } from '@/components/gameplay/pages/preBattle/PreBattlePageStates';
-import {
-  usePreBattleLaunch,
-  type ILaunchRetry,
-} from '@/components/gameplay/pages/preBattle/usePreBattleLaunch';
 import { usePreBattleSkirmish } from '@/components/gameplay/pages/preBattle/usePreBattleSkirmish';
 import {
   BattlefieldCard,
@@ -54,6 +46,14 @@ import {
   buildEncounterDetailHref,
   encounterRouteIdentityFromRouter,
 } from '@/pages-modules/gameplay/encounters/encounterRouteIdentity';
+import {
+  buildPreBattleLaunchLinkage,
+  resolveLaunchCampaign,
+} from '@/pages-modules/gameplay/encounters/preBattleLaunchLinkage';
+import {
+  usePreBattleLaunch,
+  type ILaunchRetry,
+} from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useEncounterSelector } from '@/stores/useEncounterStore';

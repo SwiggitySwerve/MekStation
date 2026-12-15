@@ -14,12 +14,12 @@ import type { IGameSession, IGameState } from '@/types/gameplay';
 
 import { Button } from '@/components/ui/Button';
 import { useSharedReplayPlayer } from '@/hooks/replay';
+import { soloReplaySource } from '@/hooks/replay/soloReplayOpening';
 
 import { formatEvent } from '../EventLogDisplay.formatters';
 import { getPhaseDisplayName } from '../EventLogDisplay.helpers';
 import { cellClass, panelClass, unitNames } from '../soloUnitDisplay';
 import { ReviewTableViewport } from './SoloBattleReview.sections';
-import { soloReplaySource } from './soloReplayOpening';
 import { reviewUnitRows, sideLabel } from './soloReviewModel';
 
 export interface ISoloBattleReplayProps {

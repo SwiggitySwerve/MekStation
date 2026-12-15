@@ -31,6 +31,8 @@ export const JAVA_DATE_ES = 2100;
 export const JAVA_APPROXIMATE_MARGIN = 5;
 /** EquipmentType.java:92 (T_ARMOR_PATCHWORK). */
 export const JAVA_PATCHWORK_ARMOR_CODE = 7;
+/** MegaMek 48fcb2f64 EquipmentType.java:124 (T_ARMOR_PRIMITIVE_FIGHTER). */
+export const JAVA_PRIMITIVE_FIGHTER_ARMOR_CODE = 39;
 export {
   JAVA_SV_BAR_MIN_CODE,
   JAVA_SV_BAR_MAX_CODE,
@@ -239,7 +241,14 @@ const SPECS: readonly Spec[] = [
   [26, 'Ballistic-Reinforced', 'IS', A, p(ap(3120), 3131), null],
   // :744-787 Primitive & Primitive Fighter
   [17, 'Primitive', 'IS', S, p(ES, ap(2290), ap(2315)), null],
-  [39, 'Primitive Fighter', 'IS', A, p(ES, ap(2300), ap(2315)), null],
+  [
+    JAVA_PRIMITIVE_FIGHTER_ARMOR_CODE,
+    'Primitive Fighter',
+    'IS',
+    A,
+    p(ES, ap(2300), ap(2315)),
+    null,
+  ],
   // :1837-2063 Support Vehicle BAR 2..10
   [43, 'BAR 2 Armor', 'ALL', S, BAR_2_4, ALL_SAME, 'BAR 2 Armor'],
   [44, 'BAR 3 Armor', 'ALL', S, BAR_2_4, ALL_SAME, 'BAR 3 Armor'],

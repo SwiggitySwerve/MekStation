@@ -7,12 +7,12 @@ import type { IAdaptedUnit } from '@/engine/types';
 
 import { buildEncounterPersistBody } from '@/components/encounter/persistEncounterFromSession';
 import { persistEncounterGame } from '@/components/encounter/persistEncounterGame';
-import { buildPreBattleLaunchLinkage } from '@/components/gameplay/pages/preBattle/preBattleLaunchLinkage';
-import { buildPreparedBattleData } from '@/components/gameplay/pages/preBattleSessionBuilder';
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { GameEngine } from '@/engine/GameEngine';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
+import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
+import { buildPreBattleLaunchLinkage } from '@/pages-modules/gameplay/encounters/preBattleLaunchLinkage';
 import { scanReplayDirectory } from '@/replay-library/backfill-scan';
 import { readReplayIndex } from '@/replay-library/index-reader';
 import { createContract } from '@/types/campaign/Mission';
@@ -33,6 +33,8 @@ import {
   LockState,
   type IGameEvent,
 } from '@/types/gameplay';
+import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
+import { resolveHouseRules } from '@/utils/gameplay/houseRules';
 
 import { ReplayRow } from '../ReplayLibraryList';
 import ReplayLibraryPage from '../ReplayLibraryPage';
@@ -206,7 +208,17 @@ it.each(['encounter', 'mission'] as const)(
         pilots: [],
       });
       expect(prepared.gameUnits.every((unit) => !('bv' in unit))).toBe(true);
-      const engine = new GameEngine({ seed: 42, mapRadius: 3, turnLimit: 1 });
+      const reviewed = resolveHouseRules({
+        ...DEFAULT_HOUSE_RULES_DRAFT,
+        revision: 1,
+      });
+      if (!reviewed.ok) throw new Error('Invalid campaign rule selection');
+      const engine = new GameEngine({
+        seed: 42,
+        mapRadius: 3,
+        turnLimit: 1,
+        ...(kind === 'mission' ? { houseRules: reviewed.recorded } : {}),
+      });
       for (const session of [
         engine
           .createInteractiveSession(
@@ -223,6 +235,9 @@ it.each(['encounter', 'mission'] as const)(
           linkage,
         ),
       ]) {
+        expect(session.config.houseRules?.sourceRevision).toBe(
+          kind === 'mission' ? 1 : 0,
+        );
         const body = buildEncounterPersistBody(session);
         const result = await persistEncounterGame({
           ...body,

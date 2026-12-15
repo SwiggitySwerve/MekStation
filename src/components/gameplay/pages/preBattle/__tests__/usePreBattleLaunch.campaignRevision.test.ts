@@ -17,6 +17,10 @@ import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession
 import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recovery';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import {
+  usePreBattleLaunch,
+  type BattleMode,
+} from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
 import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
 import {
   linkEncounterSession,
@@ -42,7 +46,6 @@ import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 import { createGameSession } from '@/utils/gameplay/gameSession';
 
 import atlas from '../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
-import { usePreBattleLaunch, type BattleMode } from '../usePreBattleLaunch';
 
 function sessionFrom(units: readonly IGameUnit[]): IGameSession {
   return createGameSession(
