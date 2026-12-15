@@ -131,7 +131,7 @@ describe('campaign PUT genesis', () => {
     expect(effectiveCampaignBranchRows(id)).toBe(1);
   });
 
-  it('keeps a caller-supplied choice out of both the initial record and its journal genesis', async () => {
+  it('replaces a caller-supplied choice with the pinned v1 default in both the initial record and its journal genesis', async () => {
     const id = 'untrusted-genesis';
     const envelope = disjointEnvelope(id);
     const houseRules = {
@@ -144,11 +144,12 @@ describe('campaign PUT genesis', () => {
       baseVersion: 0,
       envelope: { ...envelope, body: { ...envelope.body, houseRules } },
     });
+    const pinned = { ...houseRules, overrides: {} };
     expect(put.res._getStatusCode()).toBe(200);
-    expect(put.res._getJSONData().body).not.toHaveProperty('houseRules');
+    expect(put.res._getJSONData().body.houseRules).toEqual(pinned);
     const stored = readCampaign(id);
     if (stored.kind !== 'ok') throw new Error(stored.kind);
-    expect(stored.record.body).not.toHaveProperty('houseRules');
+    expect(stored.record.body.houseRules).toEqual(pinned);
     const rows = getSQLiteService()
       .getDatabase()
       .prepare(`
@@ -156,7 +157,7 @@ describe('campaign PUT genesis', () => {
       FROM event_journal_events WHERE stream_type='campaign' AND stream_id=?
     `)
       .all(id);
-    expect(rows).toEqual([{ event_version: 1, rules: null }]);
+    expect(rows).toEqual([{ event_version: 2, rules: 'object' }]);
   });
 
   it.each(['maintenance-repairbay', 'economy-midcampaign'])(

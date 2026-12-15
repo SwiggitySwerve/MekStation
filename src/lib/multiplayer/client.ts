@@ -488,6 +488,10 @@ const SERVER_MESSAGE_HANDLERS: Record<
   CampaignGrantSnapshot: ({ message, emit }) => {
     emit('event', message);
   },
+  // A bare re-read prompt: no sequence, so nothing to apply or acknowledge.
+  CampaignRulesChanged: ({ message, emit }) => {
+    emit('event', message);
+  },
 };
 
 interface IApplyQueuedEventsContext {

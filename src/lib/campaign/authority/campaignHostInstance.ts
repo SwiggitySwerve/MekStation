@@ -10,7 +10,8 @@
  * store across process death. An in-memory uuid would change on
  * restart and break replica grants that pin `sourceInstanceId`.
  *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D2)
+ * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md (D2)
+ * @spec openspec/specs/campaign-authority/spec.md
  */
 
 import type Database from 'better-sqlite3';
@@ -49,7 +50,7 @@ export function getOrCreateHostInstanceId(
  * Read the singleton host instance id, or null when the row does not
  * exist yet (first boot before mint).
  */
-function readHostInstanceId(db: Database.Database): string | null {
+export function readHostInstanceId(db: Database.Database): string | null {
   const row = db
     .prepare(
       'SELECT instance_id AS instanceId FROM campaign_host_instance WHERE id = ?',

@@ -1,3 +1,4 @@
+/** @spec openspec/specs/coop-campaign-sync/spec.md */
 import type { ICampaignGrantLiveSource } from '@/lib/campaign/delivery/campaignGrantChannelSession';
 import type { ICampaignGrantSigner } from '@/lib/campaign/grants/ICampaignGrantStore';
 import type { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
@@ -62,6 +63,7 @@ import {
   isCampaignProgressionLateRefusal,
   PROGRESSION_BLOCKED_BEHIND,
 } from './CampaignProgressionGate';
+import { campaignRulesNoticeHub } from './campaignRulesNotice';
 import { refusedWhileCampaignRebuilding } from './campaignSyncRebuildAdmission';
 import { getDefaultMatchStore } from './getDefaultMatchStore';
 import {
@@ -971,6 +973,31 @@ async function handleCampaignHostIntent({
     return;
   }
 
+  if (envelope.intent.kind === 'SetHouseRules') {
+    const { intent, playerId } = envelope;
+    try {
+      const { sharedCampaignRules, SharedRulesForbidden } =
+        await import('@/lib/campaign/authority/sharedCampaignRules');
+      if (intent.campaignId !== entry.campaignId)
+        throw new SharedRulesForbidden();
+      await sharedCampaignRules(entry, playerId, {
+        kind: intent.kind,
+        commandId: intent.intentId,
+        ...intent.payload,
+      });
+    } catch {
+      send(
+        socket,
+        errorFrame(
+          matchId,
+          'INVALID_INTENT',
+          'campaign-rules-review-required',
+          intent.intentId,
+        ),
+      );
+    }
+    return;
+  }
   const launch = envelope.intent.kind === 'AdvanceDay' ? entry.launch : null;
   if (
     envelope.intent.kind === 'AdvanceDay' &&
@@ -1204,12 +1231,17 @@ async function handleCampaignJoin({
   // precedes socket attachment.
   const role: 'host' | 'guest' =
     verifiedPlayerId === entry.hostPlayerId ? 'host' : 'guest';
+  // Every accepted arm below ends here, so this is also where the socket
+  // starts hearing public rules changes.
   const acknowledge = (): void => {
     captureCampaignConnectionBaseline(socket, {
       playerId: verifiedPlayerId,
       role,
       revision: entry.revision,
     });
+    cleanupFns.add(
+      admitRulesNotice(entry, matchId, socket, verifiedPlayerId, membership),
+    );
   };
   // Receipt mode: every admitted role gets the same prepared public bundle.
   const hydrateApplication = async (app: CampaignApplicationConnection) => {
@@ -1723,6 +1755,31 @@ function broadcast(matchId: string, message: IServerMessage): void {
   const sockets = socketsByMatch.get(matchId);
   if (!sockets) return;
   sockets.forEach((socket) => send(socket, message));
+}
+
+/**
+ * Send this admitted socket a bare `CampaignRulesChanged` whenever the
+ * public battle rules move, while its seat stays active. Its rules panel
+ * re-reads over the authenticated route; the frame itself carries nothing.
+ */
+function admitRulesNotice(
+  entry: ICampaignHostRegistryEntry,
+  matchId: string,
+  socket: IWireCampaignSocket,
+  participantId: string,
+  membership?: ICampaignSessionMembershipPort | null,
+): () => void {
+  const hub = campaignRulesNoticeHub(entry, {
+    subscribe: entry.host.subscribe,
+    readHistory: () => entry.host.getEventLog().getCampaignEvents(0),
+  });
+  return hub.admit(socket, {
+    admitted: () =>
+      !membership ||
+      membership.isActive(entry.campaignId, matchId, participantId),
+    notify: () =>
+      send(socket, { kind: 'CampaignRulesChanged', matchId, ts: nowIso() }),
+  });
 }
 
 /**

@@ -29,7 +29,8 @@
  * is refused as foreign - reusing the task-3.3 fault vocabulary rather
  * than minting a second one.
  *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D4, D5)
+ * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md (D4, D5)
+ * @spec openspec/specs/campaign-replication/spec.md
  */
 
 import type { Database } from 'better-sqlite3';
@@ -137,13 +138,13 @@ export function readParticipantDeliveryCursor(
  * epoch. An acknowledgement beyond it is a claim about events that were
  * never sent.
  */
-function highestAssignedSequence(
-  deps: IProjectCampaignStreamDeps,
+export function highestAssignedSequence(
+  store: Pick<IProjectCampaignStreamDeps['deliveryStore'], 'readMappings'>,
   deliveryEpochId: string,
 ): number {
   let highest = 0;
   for (;;) {
-    const page = deps.deliveryStore.readMappings(deliveryEpochId, highest, 500);
+    const page = store.readMappings(deliveryEpochId, highest, 500);
     if (page.length === 0) return highest;
     highest = page[page.length - 1].deliverySequence;
   }
@@ -235,7 +236,7 @@ export async function recordParticipantAcknowledgement(
   }
 
   const highestAssigned = highestAssignedSequence(
-    deps,
+    deps.deliveryStore,
     request.deliveryEpochId,
   );
   if (request.ackedSequence > highestAssigned) {

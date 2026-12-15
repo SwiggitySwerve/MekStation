@@ -22,7 +22,14 @@
  * count: two streams that differ only in withheld events serialize to
  * the same restricted snapshot after id normalization.
  *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D4)
+ * The one addition is `houseRules`: the committed battle rules at the cut,
+ * which are public to every admitted viewer even when the baseline law
+ * withheld the snapshot that committed them (`campaignGrantPageView`). A
+ * cut below the head never carries a commit made after the grant's next
+ * delivered item; the tail's reader applies the page's rules after it.
+ *
+ * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md (D4)
+ * @spec openspec/specs/campaign-replication/spec.md
  */
 
 import type { ICampaignGrant } from '@/lib/campaign/grants/ICampaignGrantStore';
@@ -51,7 +58,10 @@ import {
   SNAPSHOT_GRANT_MISMATCH_REASON,
 } from './campaignGrantSnapshotTypes';
 import { foldCampaignGrantDeliveryItems } from './foldCampaignGrantDelivery';
-import { projectCampaignStreamForGrant } from './projectCampaignStreamForGrant';
+import {
+  campaignGrantPageView,
+  projectCampaignStreamForGrant,
+} from './projectCampaignStreamForGrant';
 
 export type {
   IScopedCampaignSnapshot,
@@ -176,7 +186,11 @@ export function scopedSnapshotFromProjectedPage(args: {
     snapshotScope: snapshotScopeFromGrant(args.grant),
     ts: args.nowIso,
     authorPlayerId: CAMPAIGN_GRANT_SNAPSHOT_AUTHOR,
-    state: foldCampaignGrantDeliveryItems(args.grant.campaignId, sliced.prefix),
+    state: campaignGrantPageView(
+      args.page,
+      foldCampaignGrantDeliveryItems(args.grant.campaignId, sliced.prefix),
+      args.asOfDeliverySequence,
+    ),
   });
   return {
     kind: 'snapshot',

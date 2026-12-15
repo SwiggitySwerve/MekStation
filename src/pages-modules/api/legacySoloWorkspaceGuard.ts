@@ -23,22 +23,16 @@ import {
   findSoloWorkspace,
   soloWorkspaceIds,
 } from '@/services/campaignPersistence/SoloWorkspaceStore';
+import {
+  assignedCampaignIds,
+  hasForceAssignments,
+} from '@/services/forces/ForceAssignmentCampaigns';
 
 export const SOLO_WORKSPACE_REFUSAL = 'Open this campaign in solo operations.';
 
 function namesWorkspace(db: Database.Database, ids: readonly unknown[]) {
   return ids.some(
     (id) => typeof id === 'string' && id !== '' && !!findSoloWorkspace(db, id),
-  );
-}
-
-function hasAssignments(db: Database.Database): boolean {
-  return Boolean(
-    db
-      .prepare(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='force_assignments'",
-      )
-      .get(),
   );
 }
 
@@ -55,7 +49,7 @@ export function assignmentsHoldSoloLink(
   db: Database.Database,
   assignmentIds: readonly string[],
 ): boolean {
-  if (!hasAssignments(db)) return false;
+  if (!hasForceAssignments(db)) return false;
   const read = db
     .prepare('SELECT campaign_id FROM force_assignments WHERE id = ?')
     .pluck();
@@ -70,16 +64,7 @@ export function forceHoldsSoloLink(
   db: Database.Database,
   forceId: string,
 ): boolean {
-  if (!hasAssignments(db)) return false;
-  return namesWorkspace(
-    db,
-    db
-      .prepare(
-        'SELECT DISTINCT campaign_id FROM force_assignments WHERE force_id = ?',
-      )
-      .pluck()
-      .all(forceId),
-  );
+  return namesWorkspace(db, assignedCampaignIds(db, forceId));
 }
 
 /** True when an enrolled workspace roster names this pilot. */

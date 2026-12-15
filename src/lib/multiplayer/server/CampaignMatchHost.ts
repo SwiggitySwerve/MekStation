@@ -31,8 +31,8 @@
  * gaps — the `IMatchStore` transactional-append guarantee, reused for
  * the campaign tier (design D2 / risk mitigation).
  *
- * @spec openspec/changes/add-shared-campaign-state/specs/coop-campaign-sync/spec.md
- * @spec openspec/changes/add-shared-campaign-state/design.md (D1, D2, D4)
+ * @spec openspec/specs/coop-campaign-sync/spec.md
+ * @see openspec/changes/archive/2026-05-19-add-shared-campaign-state/design.md (D1, D2, D4)
  */
 
 import type { ICoopBattleConsequences } from '@/lib/campaign/coop/reconcileCoopBattle';
@@ -238,6 +238,9 @@ export class CampaignMatchHost {
       intentContext: this.intentContext,
       isOpened: () => this.opened,
       isClosed: () => this.closed,
+      recoverExistingState: async () => {
+        this.state = await this.log.reconstructState();
+      },
       markOpened: () => {
         this.opened = true;
       },

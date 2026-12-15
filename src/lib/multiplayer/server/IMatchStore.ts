@@ -16,7 +16,7 @@
  *     >= fromSeq, in ascending order.
  *   - `closeMatch` is idempotent (closing twice is a no-op).
  *
- * @spec openspec/changes/add-multiplayer-server-infrastructure/specs/multiplayer-server/spec.md
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { StreamRebuildRefusal } from '@/lib/events/journal/EventHistoryCommandAdmission';
@@ -32,6 +32,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
+import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import type { IMatchSeat, TeamLayout } from '@/types/multiplayer/Lobby';
 import type { MatchStatus } from '@/types/multiplayer/MatchStatus';
 
@@ -75,6 +76,12 @@ export interface IMatchConfig {
   readonly fogOfWar?: boolean;
   readonly optionalRules?: readonly string[];
   readonly environmentalConditions?: IEnvironmentalConditions;
+  /**
+   * Settings the server resolved and froze at creation. Trusted internal
+   * metadata only: the strict wire schema never admits it. Absent on
+   * historical matches, which keep their original flags.
+   */
+  readonly houseRules?: RecordedHouseRules;
   readonly contractId?: string | null;
   readonly scenarioId?: string | null;
   readonly encounterId?: string | null;
@@ -166,7 +173,9 @@ export interface IMatchMeta {
 
 /**
  * Patch shape for `updateMatchMeta`. Only mutable fields are exposed —
- * `matchId` and `createdAt` are immutable post-create.
+ * Identity and campaign linkage are immutable. Config is editable only
+ * for historical matches without recorded rules. After a rules binding,
+ * stores also refuse changes to the original unit bootstrap.
  *
  * `roomCode` is widened to `string | null | undefined` so callers can
  * explicitly clear a previously-set invite code by passing `null`.

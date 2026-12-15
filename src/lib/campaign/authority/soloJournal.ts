@@ -57,6 +57,9 @@ const events = CAMPAIGN_BASELINE_SCHEMA_PACK.map((event) =>
       },
 );
 const registry = new ReplaySchemaRegistry({ events });
+const historical = new ReplaySchemaRegistry({
+  events: CAMPAIGN_BASELINE_SCHEMA_PACK,
+});
 const fingerprint = registry.fingerprintPipeline(
   events.map((event) => ({
     eventType: event.eventType,
@@ -144,6 +147,10 @@ export function readSoloJournalState(
   campaignId: string,
   revision: number,
   baseRevision?: number,
+  shared?: {
+    readonly scope: 'shared';
+    readonly onRemoval?: (participantId: string) => void;
+  },
 ): {
   readonly journalState: ICampaignAuthoritativeState;
   readonly journalBase: ICampaignAuthoritativeState | undefined;
@@ -241,7 +248,19 @@ export function readSoloJournalState(
           afterRevision,
           previous,
         );
-        registry.upcast(row.eventType, row.eventVersion, event.payload);
+        // A shared campaign can have a verified v1 prefix. Solo-only
+        // histories still require the original rules-bearing genesis.
+        const historicalSnapshot =
+          shared?.scope === 'shared' &&
+          event.type === 'CampaignSnapshotPublished' &&
+          row.eventVersion === 1;
+        (historicalSnapshot ? historical : registry).upcast(
+          row.eventType,
+          row.eventVersion,
+          event.payload,
+        );
+        if (event.type === 'ParticipantRemoved')
+          shared?.onRemoval?.(event.payload.participantId);
         if (event.type === 'CampaignSnapshotPublished') {
           state = applyCampaignEvent(
             createEmptyCampaignState(campaignId),
@@ -277,6 +296,7 @@ export function readSoloJournalState(
 
         if (
           rowFingerprint !== null &&
+          !historicalSnapshot &&
           event.type === 'CampaignSnapshotPublished' &&
           expectedPostStateDigest !== null &&
           event.payload.revision === event.sequence

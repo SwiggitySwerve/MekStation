@@ -16,6 +16,7 @@ import { getCampaignHostRegistry } from '../CampaignHostRegistry';
 import { getMatchHostRegistry } from '../MatchHostRegistry';
 import {
   acceptFixtureParticipation,
+  reviewFixtureRules,
   archiveRouteFixture,
   expectedOpponents,
   FIXTURE_AT,
@@ -55,7 +56,7 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
   });
 
   /** @spec openspec/specs/coop-campaign-sync/spec.md */
-  it('refuses a typed flag or stored solo selection before shared combat can silently lose it', async () => {
+  it('refuses a typed flag and rejects a stored selection that conflicts with the verified journal', async () => {
     const before = fixture.census();
     const request = fixture.request;
     const forged = await post(
@@ -87,14 +88,14 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
     const result = await post(request, fixture.host);
     expect(result.status).toBe(409);
     expect(result.body).toMatchObject({
-      code: 'COOP_MISSION_HOUSE_RULES_UNSUPPORTED',
+      code: 'COOP_MISSION_RULES_REVIEW_REQUIRED',
     });
     expect(fixture.census()).toEqual(before);
     expect(getMatchHostRegistry().size()).toBe(0);
   });
 
   /** @spec openspec/specs/coop-campaign-sync/spec.md */
-  it('refuses a solo-bound campaign whose record carries no selection', async () => {
+  it('refuses a solo-bound campaign even after participant review', async () => {
     const db = getSQLiteService().getDatabase();
     db.transaction(() =>
       bindNewSoloOwner(
@@ -115,7 +116,7 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
   });
 
   /** @spec openspec/specs/coop-campaign-sync/spec.md */
-  it('refuses when only the live host state carries a selection', async () => {
+  it('refuses a live selection that diverges from the reviewed settings', async () => {
     const host = fixture.entry.host;
     const real = host.getState;
     jest.spyOn(host, 'getState').mockImplementation(() => ({
@@ -132,7 +133,7 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
     const response = await post(fixture.request, fixture.host);
     expect(response.status).toBe(409);
     expect(response.body).toMatchObject({
-      code: 'COOP_MISSION_HOUSE_RULES_UNSUPPORTED',
+      code: 'COOP_MISSION_RULES_REVIEW_REQUIRED',
     });
     expect(announcement).not.toHaveBeenCalled();
     expect(fixture.census()).toEqual(before);
@@ -304,6 +305,10 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
       const entry = getCampaignHostRegistry().get(sessionId);
       assert.ok(entry);
       acceptFixtureParticipation(entry, fixture.contributors);
+      await reviewFixtureRules(
+        entry,
+        fixture.contributors.map((c) => c.playerId),
+      );
       const request = missionRequest(entry);
       const before = fixture.census();
       // When

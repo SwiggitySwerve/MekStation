@@ -246,9 +246,19 @@ describe('co-op mission launch of pinned custom revisions', () => {
         fixture.request.unitBootstrap.find(
           (unit) => unit.unitId === 'unit-custom',
         )?.unitRef,
-      ).toBe('atlas-as7-d');
+      ).toBe(fixture.designId);
+      // The host now restores the durable roster instead of the registration
+      // claim. Send the forged reference explicitly at the launch boundary.
+      const forged = {
+        ...fixture.request,
+        unitBootstrap: fixture.request.unitBootstrap.map((unit) =>
+          unit.unitId === 'unit-custom'
+            ? { ...unit, unitRef: 'atlas-as7-d' }
+            : unit,
+        ),
+      };
       const before = fixture.census();
-      const response = await post(fixture.request, fixture.host);
+      const response = await post(forged, fixture.host);
       expect(response.status).toBe(400);
       expect(response.body).toMatchObject({
         code: 'COOP_MISSION_INVALID_UNIT_REF',

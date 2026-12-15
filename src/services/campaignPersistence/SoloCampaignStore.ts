@@ -12,11 +12,14 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 
-import {
-  type ISoloCampaignAccess,
-  type RuleReceipt,
-  ruleReceiptSchema,
-} from '@/types/campaign/SoloCampaign';
+import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
+
+import { ensureRuleReceipts } from './CampaignRuleReceipts';
+
+export {
+  readRuleReceipt as readSoloRuleReceipt,
+  saveRuleReceipt as saveSoloRuleReceipt,
+} from './CampaignRuleReceipts';
 
 export type SoloMode = 'snapshot' | 'journal';
 interface IBinding {
@@ -49,16 +52,12 @@ export function bindNewSoloOwner(
     throw new Error('Verified solo owner required');
   if (!db.inTransaction)
     throw new Error('Solo creation requires the source transaction');
+  ensureRuleReceipts(db);
   db.exec(`
     CREATE TABLE IF NOT EXISTS solo_campaign_owners (
       campaign_id TEXT PRIMARY KEY, instance_id TEXT NOT NULL,
       mode TEXT NOT NULL CHECK (mode IN ('snapshot','journal')),
       owner_id TEXT UNIQUE NOT NULL, credential_hash BLOB
-    );
-    CREATE TABLE IF NOT EXISTS solo_rule_receipts (
-      campaign_id TEXT NOT NULL, command_id TEXT NOT NULL,
-      fingerprint TEXT NOT NULL, receipt TEXT NOT NULL,
-      PRIMARY KEY (campaign_id,command_id)
     );
     CREATE TRIGGER IF NOT EXISTS revoke_deleted_solo_owner AFTER DELETE ON campaigns
     BEGIN
@@ -90,6 +89,18 @@ export function hasSoloBinding(
       .prepare('SELECT 1 FROM solo_campaign_owners WHERE campaign_id=?')
       .get(campaignId)
   );
+}
+
+/** For reconciling stored references only. This does not authenticate a caller. */
+export function storedSoloOwnerId(
+  db: Database.Database,
+  campaignId: string,
+): string | undefined {
+  if (!hasSoloRegistry(db)) return undefined;
+  const row = db
+    .prepare('SELECT owner_id FROM solo_campaign_owners WHERE campaign_id=?')
+    .get(campaignId) as { owner_id: unknown } | undefined;
+  return typeof row?.owner_id === 'string' ? row.owner_id : undefined;
 }
 
 export function authenticateSoloOwner(
@@ -128,42 +139,5 @@ export function hasCampaignSession(
     UNION ALL SELECT 1 FROM campaign_session_participant WHERE campaign_id=?
     UNION ALL SELECT 1 FROM campaign_session_force_claim WHERE campaign_id=? LIMIT 1`)
       .get(campaignId, campaignId, campaignId) !== undefined
-  );
-}
-
-export function readSoloRuleReceipt(
-  db: Database.Database,
-  campaignId: string,
-  commandId: string,
-  fingerprint: string,
-): RuleReceipt | undefined {
-  const row = db
-    .prepare(
-      'SELECT fingerprint,receipt FROM solo_rule_receipts WHERE campaign_id=? AND command_id=?',
-    )
-    .get(campaignId, commandId) as
-    | { fingerprint: string; receipt: string }
-    | undefined;
-  if (!row) return undefined;
-  if (row.fingerprint !== fingerprint)
-    throw new Error('SetHouseRules command ID reused with different inputs');
-  const receipt = ruleReceiptSchema.parse(JSON.parse(row.receipt));
-  if (receipt.campaignId !== campaignId || receipt.commandId !== commandId)
-    throw new Error('Invalid stored rules receipt');
-  return receipt;
-}
-
-export function saveSoloRuleReceipt(
-  db: Database.Database,
-  fingerprint: string,
-  receipt: RuleReceipt,
-): void {
-  db.prepare(
-    'INSERT INTO solo_rule_receipts (campaign_id,command_id,fingerprint,receipt) VALUES (?,?,?,?)',
-  ).run(
-    receipt.campaignId,
-    receipt.commandId,
-    fingerprint,
-    JSON.stringify(receipt),
   );
 }

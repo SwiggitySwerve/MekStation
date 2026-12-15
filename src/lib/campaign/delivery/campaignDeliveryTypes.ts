@@ -8,7 +8,8 @@
  * commitPosition, and eventDigest stay off this surface so withheld
  * activity cannot be counted or timed.
  *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D4)
+ * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md (D4)
+ * @spec openspec/specs/campaign-replication/spec.md
  */
 
 import type {
@@ -19,6 +20,7 @@ import type {
   CampaignEventType,
   ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
+import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
 import { DELIVERY_EPOCH_STALE_MESSAGE } from '@/lib/multiplayer/server/delivery/IDeliveryEpochStore';
 
@@ -97,6 +99,13 @@ export interface IProjectCampaignStreamPage {
   readonly items: readonly ICampaignGrantDeliveryItem[];
   readonly baseline: IDeliveryEpochBaseline;
   readonly position: CampaignGrantProjectionPosition;
+  /**
+   * The committed battle rules of the latest snapshot this grant's scopes
+   * admit, through the whole stream read so far (carried by `position`),
+   * even when the baseline law kept that snapshot out of `items`. Public by
+   * design and never an item; absent when there are none.
+   */
+  readonly houseRules?: CampaignHouseRules;
 }
 
 /**

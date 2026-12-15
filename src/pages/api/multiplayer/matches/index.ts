@@ -50,6 +50,7 @@ import { buildDefaultMatchUnitBootstrap } from '@/lib/multiplayer/server/matchUn
 import { generateRoomCode } from '@/lib/p2p/roomCodes';
 import { refuseCoopStartOnLifecycleCampaign } from '@/pages-modules/api/campaignCoopLifecycleBlock';
 import { rejectUnexpectedMethod } from '@/pages-modules/api/routeHelpers';
+import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import {
   defaultSeats,
   defaultSeatsWithSpectatorHost,
@@ -238,6 +239,7 @@ function buildMatchMeta(
     updatedAt: now,
     config: {
       ...body.config,
+      houseRules: STANDALONE_HOUSE_RULES,
       fogOfWar: body.config.fogOfWar ?? false,
     },
     layout: body.layout,

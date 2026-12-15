@@ -1,3 +1,6 @@
+/** @spec openspec/specs/coop-campaign-sync/spec.md */
+import { isDeepStrictEqual } from 'node:util';
+
 import { generateRoomCode, normalizeRoomCode } from '@/lib/p2p/roomCodes';
 import { assertMatchStatusTransition } from '@/types/multiplayer/MatchStatus';
 
@@ -20,6 +23,24 @@ export function patchMatchMeta(
   before: IMatchMeta,
   patch: IMatchMetaPatch,
 ): IMatchMeta {
+  // A lobby handoff may change seats, never the accepted battle. Historic
+  // metadata permits legacy config edits but cannot acquire recorded rules.
+  if (
+    ['matchId', 'createdAt', 'coopMission', 'coopCampaign'].some((key) =>
+      Object.hasOwn(patch, key),
+    ) ||
+    (Object.hasOwn(patch, 'config') &&
+      (!patch.config ||
+        (before.config.houseRules
+          ? !isDeepStrictEqual(before.config, patch.config)
+          : Object.hasOwn(patch.config, 'houseRules')))) ||
+    (before.config.houseRules &&
+      Object.hasOwn(patch, 'unitBootstrap') &&
+      !isDeepStrictEqual(before.unitBootstrap, patch.unitBootstrap))
+  )
+    throw new Error(
+      'The accepted match identity and recorded battle settings are immutable.',
+    );
   if (patch.status !== undefined) {
     assertMatchStatusTransition(before.status, patch.status);
   }

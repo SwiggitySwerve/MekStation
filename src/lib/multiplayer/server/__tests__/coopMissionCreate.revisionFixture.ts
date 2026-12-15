@@ -2,6 +2,7 @@
  * Shared fixture for co-op launches of assigned designs: a library design
  * with three saved revisions, a server-persisted campaign roster (which
  * captures each unit's assigned construction) and a registered vessel.
+ * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -63,6 +64,7 @@ import {
 } from '../MatchHostRegistry';
 import {
   acceptFixtureParticipation,
+  reviewFixtureRules,
   FIXTURE_AT,
   fixtureIdentity,
   missionRequest,
@@ -303,6 +305,7 @@ export async function openRevisionFixture(
       { playerId: host.playerId, forceId: 'force-host', choice: 'deploy' },
       { playerId: guest.playerId, forceId: 'force-guest', choice: 'deploy' },
     ]);
+    await reviewFixtureRules(entry, [guest.playerId]);
     return {
       campaignId,
       designId,

@@ -1,11 +1,13 @@
 /**
  * Snapshot-versus-scoped-replay equivalence harness (task 3.4).
  *
- * For one campaign + grant + cut point, computes:
+ * For one campaign + grant + cut point, computes the grant's view
+ * (`campaignGrantPageView`) of:
  *   (a) fold(applyCampaignEvent) over the full projected stream
  *   (b) hydrate(snapshot at N) then fold the tail after N
  * and throws if those states are not deeply equal. Tests loop this
  * over every N in 0..head rather than pinning a single cut.
+ * @spec openspec/specs/campaign-replication/spec.md
  */
 
 import type { IVerifiedPrincipal } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
@@ -21,7 +23,10 @@ import {
   foldCampaignGrantDeliveryItems,
   hydrateCampaignGrantFromSnapshot,
 } from './foldCampaignGrantDelivery';
-import { projectCampaignStreamForGrant } from './projectCampaignStreamForGrant';
+import {
+  campaignGrantPageView,
+  projectCampaignStreamForGrant,
+} from './projectCampaignStreamForGrant';
 
 export class ScopedSnapshotEquivalenceError extends Error {
   public readonly name = 'ScopedSnapshotEquivalenceError';
@@ -92,10 +97,13 @@ export async function verifyScopedSnapshotEquivalence(
   }
 
   const campaignId = built.snapshot.campaignId;
-  const fullReplay = foldCampaignGrantDeliveryItems(campaignId, page.items);
-  const snapshotPlusTail = hydrateCampaignGrantFromSnapshot(
-    built.snapshot,
-    built.tail,
+  const fullReplay = campaignGrantPageView(
+    page,
+    foldCampaignGrantDeliveryItems(campaignId, page.items),
+  );
+  const snapshotPlusTail = campaignGrantPageView(
+    built.page,
+    hydrateCampaignGrantFromSnapshot(built.snapshot, built.tail),
   );
 
   if (!campaignJsonEquals(fullReplay, snapshotPlusTail)) {
