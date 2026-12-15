@@ -6,11 +6,12 @@ import {
 } from '@/components/customizer/dialogs/UnitLoadDialog';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { IUnitIndexEntry } from '@/services/common/types';
-import { TechBase } from '@/types/enums/TechBase';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
+
+import type { CreateUnit } from './NewTabModal.constants';
 
 import { NewTabModal } from './NewTabModal';
 import { QuickStartUnits } from './QuickStartUnits';
+import { UnitSetupForm } from './UnitSetupForm';
 
 interface MultiUnitTabsEmptyStateProps {
   className: string;
@@ -19,11 +20,7 @@ interface MultiUnitTabsEmptyStateProps {
   onOpenLoadDialog: () => void;
   isNewTabModalOpen: boolean;
   onCloseNewTabModal: () => void;
-  onCreateUnit: (
-    tonnage: number,
-    techBase?: TechBase,
-    unitType?: UnitType,
-  ) => string;
+  onCreateUnit: CreateUnit;
   isLoadDialogOpen: boolean;
   isLoadingUnit: boolean;
   onSelectionChange: () => void;
@@ -47,47 +44,49 @@ export function MultiUnitTabsEmptyState({
 }: MultiUnitTabsEmptyStateProps): React.ReactElement {
   return (
     <div
-      className={`flex h-full min-h-0 flex-col items-center justify-center overflow-auto px-4 py-8 ${className}`}
+      className={`flex h-full min-h-0 scroll-pb-36 flex-col overflow-auto px-4 pt-5 sm:px-6 sm:pt-9 ${className}`}
     >
-      <div className="my-auto w-full max-w-md text-center">
-        <div className="bg-surface-base border-border-theme ring-border-theme text-accent mx-auto mb-6 flex h-28 w-28 items-center justify-center rounded-full border ring-4">
+      <div className="mx-auto my-auto grid w-full max-w-5xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-4 pb-5 sm:gap-y-5 sm:pb-9 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:grid-rows-[auto_auto_auto_1fr] lg:items-start lg:gap-x-10">
+        <h1 className="text-text-theme-primary flex items-center gap-2 text-xl font-semibold max-[340px]:text-base sm:text-3xl lg:col-span-2">
           <AppIcon
             name="mech"
-            size="hero"
-            className="scale-150"
+            size="control"
+            className="text-accent max-[380px]:hidden"
             aria-hidden="true"
           />
+          Build a Unit
+        </h1>
+        <button
+          type="button"
+          onClick={onOpenLoadDialog}
+          className="border-border-theme-strong hover:bg-surface-base text-text-theme-primary focus-visible:outline-text-theme-primary flex min-h-11 items-center justify-center gap-2 rounded-md border bg-transparent px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 max-[340px]:!px-2 lg:col-start-2 lg:row-start-3 lg:w-full"
+        >
+          <AppIcon name="list" size="control" aria-hidden="true" />
+          Load from Library
+        </button>
+
+        <section className="bg-surface-base border-border-theme col-span-2 min-w-0 rounded-xl border p-4 sm:p-6 lg:col-span-1 lg:col-start-1 lg:row-span-3 lg:row-start-2">
+          <h2 className="text-text-theme-primary mb-4 text-lg font-semibold">
+            Start from Scratch
+          </h2>
+          <UnitSetupForm onCreateUnit={onCreateUnit} disabled={isLoadingUnit} />
+        </section>
+
+        <div className="col-span-2 min-w-0 lg:col-span-1 lg:col-start-2 lg:row-start-2 lg:pt-6">
+          <h2 className="text-text-theme-primary text-lg font-semibold">
+            Start from a Design
+          </h2>
+          <p className="text-text-theme-secondary mt-1 text-sm leading-relaxed">
+            Open a classic or a saved unit in its own tab. Your edits stay in a
+            draft until you save.
+          </p>
         </div>
-
-        <h2 className="text-text-theme-primary mb-2 text-2xl font-bold">
-          No Units Open
-        </h2>
-        <p className="text-text-theme-secondary mb-8">
-          Each unit you open gets its own tab.
-        </p>
-
-        <div className="flex flex-col justify-center gap-3 sm:flex-row">
-          <button
-            onClick={onOpenLoadDialog}
-            className="bg-accent hover:bg-accent-hover text-on-accent focus-visible:outline-text-theme-primary flex min-h-11 items-center justify-center gap-2 rounded-lg px-6 py-3 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
-            <AppIcon name="add" size="control" aria-hidden="true" />
-            Add Unit
-          </button>
-
-          <button
-            onClick={onOpenLoadDialog}
-            className="border-border-theme-strong hover:bg-surface-base text-text-theme-primary focus-visible:outline-text-theme-primary flex min-h-11 items-center justify-center gap-2 rounded-lg border bg-transparent px-6 py-3 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
-            <AppIcon name="list" size="control" aria-hidden="true" />
-            Load from Library
-          </button>
+        <div className="col-span-2 min-w-0 lg:col-span-1 lg:col-start-2 lg:row-start-4">
+          <QuickStartUnits
+            isLoadingUnit={isLoadingUnit}
+            onLoadUnit={onLoadUnit}
+          />
         </div>
-
-        <QuickStartUnits
-          isLoadingUnit={isLoadingUnit}
-          onLoadUnit={onLoadUnit}
-        />
       </div>
 
       <NewTabModal

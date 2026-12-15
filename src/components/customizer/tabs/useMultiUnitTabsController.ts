@@ -16,8 +16,8 @@ import { IUnitIndexEntry } from '@/services/common/types';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { LoadRequestCoordinator } from '@/services/units/unitLoaderService/LoadRequestCoordinator';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
-import { TechBase } from '@/types/enums/TechBase';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
+
+import type { CreateUnit } from './NewTabModal.constants';
 
 import { createNewUnitWithRouting } from './MultiUnitTabsCreateUnit';
 import {
@@ -84,11 +84,8 @@ interface UseMultiUnitTabsControllerResult {
   closeImportDialog: () => void;
   openSaveDialog: () => void;
   openSavedHistory: () => void;
-  createNewUnit: (
-    tonnage: number,
-    techBase?: TechBase,
-    unitType?: UnitType,
-  ) => string;
+  createNewUnit: CreateUnit;
+  duplicateActiveUnit: () => void;
   handleLoadUnit: (
     unit: IUnitIndexEntry,
     source: LoadUnitSource,
@@ -137,6 +134,7 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
   const storeCloseTab = useTabManagerStore((s) => s.closeTab);
   const renameTab = useTabManagerStore((s) => s.renameTab);
   const createTab = useTabManagerStore((s) => s.createTab);
+  const duplicateTab = useTabManagerStore((s) => s.duplicateTab);
   const addTab = useTabManagerStore((s) => s.addTab);
   const openNewTabModal = useTabManagerStore((s) => s.openNewTabModal);
   const closeNewTabModal = useTabManagerStore((s) => s.closeNewTabModal);
@@ -294,23 +292,22 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
     [createTab, navigateToTab, showToast],
   );
 
-  const createNewUnit = useCallback(
-    (
-      tonnage: number,
-      techBase: TechBase = TechBase.INNER_SPHERE,
-      unitType: UnitType = UnitType.BATTLEMECH,
-    ) => {
-      return createNewUnitWithRouting({
-        tonnage,
-        techBase,
-        unitType,
-        createTab,
-        addTab,
-        navigateToTab,
-      });
-    },
+  const createNewUnit = useCallback<CreateUnit>(
+    (setup) =>
+      createNewUnitWithRouting({ setup, createTab, addTab, navigateToTab }),
     [createTab, addTab, navigateToTab],
   );
+
+  const duplicateActiveUnit = useCallback(() => {
+    if (!activeTabId) return;
+    const id = duplicateTab(activeTabId);
+    if (id) navigateToTab(id);
+    else
+      showToast({
+        variant: 'error',
+        message: 'This draft is no longer available to duplicate.',
+      });
+  }, [activeTabId, duplicateTab, navigateToTab, showToast]);
 
   const canExport = buildActiveUnitExportData(activeTabId) !== null;
 
@@ -425,6 +422,7 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
     openSaveDialog,
     openSavedHistory,
     createNewUnit,
+    duplicateActiveUnit,
     handleLoadUnit,
     handleCloseDialogCancel,
     handleCloseDialogDiscard,

@@ -184,6 +184,7 @@ export function CompactFilterBar({
         <div className="relative max-w-full min-w-32 flex-1 basis-0 lg:basis-full">
           <input
             type="text"
+            data-equipment-search
             aria-label="Search equipment"
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}

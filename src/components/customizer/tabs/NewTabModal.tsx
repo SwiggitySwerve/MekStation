@@ -1,200 +1,51 @@
-import React, { useMemo, useState } from 'react';
+/** @spec openspec/specs/multi-unit-tabs/spec.md */
+import React, { useId } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { UNIT_TEMPLATES, UnitTemplate } from '@/stores/useMultiUnitStore';
-import { TechBase } from '@/types/enums/TechBase';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import {
-  AEROSPACE_TEMPLATES,
-  BATTLE_ARMOR_TEMPLATES,
-  INFANTRY_TEMPLATES,
-  PROTOMECH_TEMPLATES,
-  VEHICLE_TEMPLATES,
-  type AerospaceTemplate,
-  type BattleArmorTemplate,
-  type CreationMode,
-  type InfantryTemplate,
-  type ProtoMechTemplate,
-  type SupportedUnitType,
-  type VehicleTemplate,
-} from './NewTabModal.constants';
-import { NewTabModalNewMode } from './NewTabModalNewMode';
+import type { CreateUnit } from './NewTabModal.constants';
 
-interface NewTabModalProps {
+import { ModalOverlay } from '../dialogs/ModalOverlay';
+import { UnitSetupForm } from './UnitSetupForm';
+
+interface INewTabModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onCreateUnit: (
-    tonnage: number,
-    techBase?: TechBase,
-    unitType?: UnitType,
-  ) => string;
+  onCreateUnit: CreateUnit;
 }
 
 export function NewTabModal({
   isOpen,
   onClose,
   onCreateUnit,
-}: NewTabModalProps): React.ReactElement | null {
-  const [mode, setMode] = useState<CreationMode>('new');
-  const [unitType, setUnitType] = useState<SupportedUnitType>(
-    UnitType.BATTLEMECH,
-  );
-  const [selectedMechTemplate, setSelectedMechTemplate] =
-    useState<UnitTemplate>(UNIT_TEMPLATES[1]);
-  const [selectedVehicleTemplate, setSelectedVehicleTemplate] =
-    useState<VehicleTemplate>(VEHICLE_TEMPLATES[1]);
-  const [selectedAerospaceTemplate, setSelectedAerospaceTemplate] =
-    useState<AerospaceTemplate>(AEROSPACE_TEMPLATES[1]);
-  const [selectedBattleArmorTemplate, setSelectedBattleArmorTemplate] =
-    useState<BattleArmorTemplate>(BATTLE_ARMOR_TEMPLATES[0]);
-  const [selectedInfantryTemplate, setSelectedInfantryTemplate] =
-    useState<InfantryTemplate>(INFANTRY_TEMPLATES[0]);
-  const [selectedProtoMechTemplate, setSelectedProtoMechTemplate] =
-    useState<ProtoMechTemplate>(PROTOMECH_TEMPLATES[1]);
-  const [techBase, setTechBase] = useState<TechBase>(TechBase.INNER_SPHERE);
-
-  const selectedTonnage = useMemo(() => {
-    switch (unitType) {
-      case UnitType.BATTLEMECH:
-        return selectedMechTemplate.tonnage;
-      case UnitType.VEHICLE:
-        return selectedVehicleTemplate.tonnage;
-      case UnitType.AEROSPACE:
-        return selectedAerospaceTemplate.tonnage;
-      case UnitType.BATTLE_ARMOR:
-      case UnitType.INFANTRY:
-        return 0;
-      case UnitType.PROTOMECH:
-        return selectedProtoMechTemplate.tonnage;
-      default:
-        return 50;
-    }
-  }, [
-    unitType,
-    selectedMechTemplate,
-    selectedVehicleTemplate,
-    selectedAerospaceTemplate,
-    selectedProtoMechTemplate,
-  ]);
-
-  const effectiveTechBase = useMemo(() => {
-    if (unitType === UnitType.PROTOMECH) {
-      return TechBase.CLAN;
-    }
-    if (
-      unitType === UnitType.BATTLE_ARMOR &&
-      selectedBattleArmorTemplate.techBase === TechBase.CLAN
-    ) {
-      return TechBase.CLAN;
-    }
-    return techBase;
-  }, [unitType, techBase, selectedBattleArmorTemplate]);
-
-  if (!isOpen) {
-    return null;
-  }
-
-  const handleCreate = () => {
-    onCreateUnit(selectedTonnage, effectiveTechBase, unitType);
-    onClose();
-  };
-
-  const handleOverlayClick = (event: React.MouseEvent) => {
-    if (event.target === event.currentTarget) {
-      onClose();
-    }
-  };
-
-  const handleKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === 'Escape') {
-      onClose();
-    }
-  };
-
+}: INewTabModalProps): React.ReactElement | null {
+  const title = useId();
+  if (!isOpen) return null;
   return (
-    <div
-      className="bg-surface-deep/80 fixed inset-0 z-50 flex items-center justify-center"
-      onClick={handleOverlayClick}
-      onKeyDown={handleKeyDown}
+    <ModalOverlay
+      isOpen
+      onClose={onClose}
+      ariaLabelledBy={title}
+      fullScreenOnMobile
+      className="flex max-w-xl flex-col"
     >
-      <div className="bg-surface-base border-border-theme-subtle mx-4 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg border shadow-xl">
-        <div className="border-border-theme-subtle bg-surface-base sticky top-0 z-10 flex items-center justify-between border-b px-4 py-3">
-          <h2 className="text-text-theme-primary text-lg font-semibold">
-            Create New Unit
-          </h2>
-          <button
-            onClick={onClose}
-            className="text-text-theme-secondary hover:text-text-theme-primary transition-colors"
-          >
-            <AppIcon name="close" size="control" aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="border-border-theme-subtle flex border-b">
-          {(['new', 'copy'] as CreationMode[]).map((tabMode) => (
-            <button
-              key={tabMode}
-              onClick={() => setMode(tabMode)}
-              className={`flex-1 px-4 py-2 text-sm font-medium transition-colors ${
-                mode === tabMode
-                  ? 'bg-accent text-on-accent'
-                  : 'text-text-theme-secondary hover:bg-surface-raised hover:text-text-theme-primary'
-              }`}
-            >
-              {tabMode === 'new' && 'New Unit'}
-              {tabMode === 'copy' && 'Copy Current'}
-            </button>
-          ))}
-        </div>
-
-        <div className="p-4">
-          {mode === 'new' && (
-            <NewTabModalNewMode
-              unitType={unitType}
-              setUnitType={setUnitType}
-              selectedMechTemplate={selectedMechTemplate}
-              setSelectedMechTemplate={setSelectedMechTemplate}
-              selectedVehicleTemplate={selectedVehicleTemplate}
-              setSelectedVehicleTemplate={setSelectedVehicleTemplate}
-              selectedAerospaceTemplate={selectedAerospaceTemplate}
-              setSelectedAerospaceTemplate={setSelectedAerospaceTemplate}
-              selectedBattleArmorTemplate={selectedBattleArmorTemplate}
-              setSelectedBattleArmorTemplate={setSelectedBattleArmorTemplate}
-              selectedInfantryTemplate={selectedInfantryTemplate}
-              setSelectedInfantryTemplate={setSelectedInfantryTemplate}
-              selectedProtoMechTemplate={selectedProtoMechTemplate}
-              setSelectedProtoMechTemplate={setSelectedProtoMechTemplate}
-              techBase={techBase}
-              setTechBase={setTechBase}
-            />
-          )}
-
-          {mode === 'copy' && (
-            <div className="text-text-theme-secondary py-8 text-center">
-              <p>Creates a copy of the currently active unit.</p>
-              <p className="mt-2 text-sm">
-                Select this option when you want to create a variant.
-              </p>
-            </div>
-          )}
-        </div>
-
-        <div className="border-border-theme-subtle flex justify-end gap-2 border-t px-4 py-3">
-          <button
-            onClick={onClose}
-            className="text-text-theme-secondary hover:text-text-theme-primary px-4 py-2 text-sm font-medium transition-colors"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handleCreate}
-            className="bg-accent hover:bg-accent-hover text-on-accent rounded-lg px-4 py-2 text-sm font-medium transition-colors"
-          >
-            Create Unit
-          </button>
-        </div>
+      <div className="border-border-theme-subtle flex shrink-0 items-center justify-between border-b px-4 py-2 sm:px-6">
+        <h2
+          id={title}
+          className="text-text-theme-primary text-lg font-semibold"
+        >
+          Create New Unit
+        </h2>
+        <button
+          type="button"
+          aria-label="Close unit setup"
+          onClick={onClose}
+          className="text-text-theme-secondary hover:bg-surface-raised flex min-h-11 min-w-11 items-center justify-center rounded-md"
+        >
+          <AppIcon name="close" size="control" aria-hidden="true" />
+        </button>
       </div>
-    </div>
+      <UnitSetupForm onCreateUnit={onCreateUnit} onClose={onClose} />
+    </ModalOverlay>
   );
 }

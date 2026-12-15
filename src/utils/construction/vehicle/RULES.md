@@ -543,15 +543,12 @@ construction calculation remains. In-play flank after motive damage
 (`utils/gameplay/motiveDamage.ts` `computeEffectiveMP`) calls the owner on the
 reduced cruise: MegaMek subtracts motive damage from cruise in `Tank.getWalkMP`
 (`Tank.java:397`), and `Entity.getRunMP` then rounds up (`Entity.java:4016`).
-The same upstream rule still floors outside this owner, as separate follow-ups:
-
-- Aerospace max thrust (`aerospace/thrustCalculations.ts`, the aerospace
-  store, handlers and spec, and the new-unit template display in
-  `NewTabModalNewMode.tsx:163`). Airborne `Aero.getRunMP` delegates to
-  `Entity.getRunMP` (`Aero.java:1656-1658`), and MegaMekLab derives Flank MP and
-  Max Thrust from one `Math.ceil(walk * 1.5)` (`MovementView.java:295`).
-- BattleMech run MP in `services/construction/CalculationService.ts`
-  `calculateMovement`, which feeds customizer BattleMech BV.
+The other editors use their own movement owners. The aerospace starter,
+store and handlers call `calculateMaxThrust` in `aerospace/thrustCalculations.ts`.
+Airborne `Aero.getRunMP` delegates to `Entity.getRunMP` (`Aero.java:1656-1658`,
+MegaMek 48fcb2f64). MegaMekLab 62bf193 derives Flank MP and Max Thrust together
+(`MovementView.java:295`). BattleMech construction and the new-unit form both
+call `calculateRunMP` in `movementCalculations.ts`.
 
 ProtoMek run MP already rounds upward in `protomech/movementCaps.ts`.
 Boosters, modified cruise, rail/zero-MP BV special cases and complete BV parity

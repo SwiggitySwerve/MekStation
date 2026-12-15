@@ -17,21 +17,20 @@ import {
   calculateWalkMP,
 } from '@/utils/construction/engineCalculations';
 import {
+  getWalkMPRange,
+  MAX_ENGINE_RATING,
+} from '@/utils/construction/mechWalkRange';
+import {
   JumpJetType,
   calculateRunMP,
   getMaxJumpMP,
   calculateEnhancedMaxRunMP,
 } from '@/utils/construction/movementCalculations';
-
-// =============================================================================
-// Constants
-// =============================================================================
-
-/** Maximum engine rating per BattleTech TechManual */
-export const MAX_ENGINE_RATING = 400;
-
-/** Minimum engine rating */
-export const MIN_ENGINE_RATING = 10;
+export {
+  getWalkMPRange,
+  MAX_ENGINE_RATING,
+  MIN_ENGINE_RATING,
+} from '@/utils/construction/mechWalkRange';
 
 // =============================================================================
 // Types
@@ -71,33 +70,6 @@ export interface MovementCalculationsResult {
   clampWalkMP: (walkMP: number) => number;
   /** Clamp Jump MP to valid range */
   clampJumpMP: (jumpMP: number) => number;
-}
-
-// =============================================================================
-// Pure Calculation Functions
-// =============================================================================
-
-/**
- * Get valid Walk MP range for a given tonnage and cockpit.
- * The engine the owner sizes for the top walk must stay within 10-400: a primitive
- * cockpit needs walk x tonnage x 1.2, so its top walk can be lower. MegaMekLab 62bf193
- * BMStructureTab.recalculateEngineRating refuses a speed whose engine exceeds the maximum
- * (:626-632) and walkChanged keeps the old walk (:1512-1515).
- */
-export function getWalkMPRange(
-  tonnage: number,
-  cockpitType = '',
-): { min: number; max: number } {
-  const minWalk = Math.max(1, Math.ceil(MIN_ENGINE_RATING / tonnage));
-  let maxWalk = Math.min(12, Math.floor(MAX_ENGINE_RATING / tonnage));
-  while (
-    maxWalk > minWalk &&
-    calculateEngineRating(tonnage, maxWalk, cockpitType) > MAX_ENGINE_RATING
-  ) {
-    maxWalk -= 1;
-  }
-
-  return { min: minWalk, max: maxWalk };
 }
 
 // =============================================================================

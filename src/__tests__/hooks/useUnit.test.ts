@@ -141,7 +141,7 @@ describe('useUnit Hook', () => {
     });
 
     expect(mockMultiUnitStore.createTab).toHaveBeenCalledWith(
-      expect.objectContaining({ techBase: TechBase.CLAN }),
+      expect.objectContaining({ techBase: TechBase.CLAN, tonnage: 75 }),
     );
   });
 

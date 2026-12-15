@@ -76,7 +76,7 @@ export function QuickStartUnits({
   return (
     <section
       aria-labelledby="quick-start-units-title"
-      className="border-border-theme-subtle mt-8 min-h-[9.5rem] border-t pt-5"
+      className="border-border-theme-subtle min-h-[9.5rem] border-t pt-5"
       data-testid="quick-start-units"
     >
       <h3

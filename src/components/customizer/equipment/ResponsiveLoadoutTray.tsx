@@ -47,6 +47,7 @@ export interface ResponsiveLoadoutTrayProps {
   equipmentCount: number;
   /** Called when equipment is removed */
   onRemoveEquipment: (instanceId: string) => void;
+  onBrowseEquipment?: () => void;
   /** Called when removing all equipment */
   onRemoveAllEquipment: () => void;
   /** Whether the desktop sidebar is expanded */
@@ -93,6 +94,7 @@ export function ResponsiveLoadoutTray({
   onCloseDrawer = () => undefined,
   openRequest = 0,
   equipmentCount,
+  onBrowseEquipment,
   onRemoveEquipment,
   onRemoveAllEquipment,
   isExpanded,
@@ -116,6 +118,7 @@ export function ResponsiveLoadoutTray({
         <GlobalLoadoutTray
           equipment={equipment}
           equipmentCount={equipmentCount}
+          onBrowseEquipment={onBrowseEquipment}
           onRemoveEquipment={onRemoveEquipment}
           onRemoveAllEquipment={onRemoveAllEquipment}
           isExpanded={isExpanded}
@@ -151,6 +154,7 @@ export function ResponsiveLoadoutTray({
             <GlobalLoadoutTray
               equipment={equipment}
               equipmentCount={equipmentCount}
+              onBrowseEquipment={onBrowseEquipment}
               onRemoveEquipment={onRemoveEquipment}
               onRemoveAllEquipment={onRemoveAllEquipment}
               isExpanded
@@ -175,6 +179,7 @@ export function ResponsiveLoadoutTray({
         <BottomSheetTray
           openRequest={openRequest}
           equipment={equipment}
+          onBrowseEquipment={onBrowseEquipment}
           onRemoveEquipment={onRemoveEquipment}
           onRemoveAllEquipment={onRemoveAllEquipment}
           selectedEquipmentId={selectedEquipmentId}

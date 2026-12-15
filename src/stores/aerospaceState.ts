@@ -432,6 +432,7 @@ export interface CreateAerospaceOptions {
   tonnage: number;
   techBase: TechBase;
   isConventional?: boolean;
+  safeThrust?: number;
   isSmallCraft?: boolean;
   isFixedWingSupport?: boolean;
 }
@@ -486,7 +487,9 @@ export function createDefaultAerospaceState(
   const isFixedWingSupport = options.isFixedWingSupport ?? false;
 
   // Default thrust: larger fighters have lower thrust
-  const safeThrust = options.tonnage <= 30 ? 6 : options.tonnage <= 60 ? 5 : 4;
+  const safeThrust =
+    options.safeThrust ??
+    (options.tonnage <= 30 ? 6 : options.tonnage <= 60 ? 5 : 4);
 
   const aerospaceSubType = isSmallCraft
     ? AerospaceSubType.SMALL_CRAFT

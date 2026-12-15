@@ -1,3 +1,4 @@
+/** @spec openspec/specs/multi-unit-tabs/spec.md */
 import { expect, test, type Page } from '@playwright/test';
 
 test.use({ serviceWorkers: 'block' });
@@ -29,7 +30,9 @@ for (const catalogState of ['loading', 'failed'] as const) {
     });
     try {
       await page.goto('/customizer');
-      await page.getByRole('button', { name: 'Add Unit', exact: true }).click();
+      await page
+        .getByRole('button', { name: 'Load from Library', exact: true })
+        .click();
       const dialog = page.getByRole('dialog', {
         name: 'Add Unit',
         exact: true,
@@ -172,3 +175,196 @@ test('Add Unit keeps catalog loading and optional starting settings in one flow 
   await expect.poll(async () => (await readDraft(page))?.id).toBe(atlas.id);
   expect((await readDraft(page)).equipment).toEqual(atlas.equipment);
 });
+
+for (const width of [1366, 390]) {
+  test(`start with an exact design and duplicate its draft at ${width}px @customizer`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 768 });
+    await page.goto('/customizer');
+    const setup = page.getByRole('form', { name: 'New unit' });
+    await expect(setup).toBeVisible({ timeout: 7000 });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Load from Library' }),
+    ).toBeInViewport();
+    await expect(
+      setup.getByRole('button', { name: 'Create Unit' }),
+    ).toBeInViewport();
+    await expect(setup.getByText('Copy Current')).toHaveCount(0);
+    await setup
+      .getByRole('combobox', { name: 'Tonnage', exact: true })
+      .selectOption('65');
+    await setup
+      .getByRole('combobox', { name: 'Walk MP', exact: true })
+      .selectOption('4');
+    await setup
+      .getByRole('spinbutton', { name: 'Year', exact: true })
+      .fill('3052');
+    await setup.getByRole('radio', { name: 'Clan' }).check();
+    await expect(setup.getByRole('status')).toContainText(
+      /65 t.*4\/6 MP.*260 engine/,
+    );
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - innerWidth,
+      ),
+    ).toBe(0);
+    await page.screenshot({
+      path: testInfo.outputPath(`unit-setup-${width}.png`),
+      animations: 'disabled',
+    });
+    const free = (await setup.getByRole('status').innerText()).match(
+      /([\d.]+) t free/,
+    )!;
+    expect(free).toBeTruthy();
+    const create = setup.getByRole('button', { name: 'Create Unit' });
+    await create.focus();
+    await page.keyboard.press('Enter');
+    await expect
+      .poll(() => readDraft(page))
+      .toMatchObject({
+        tonnage: 65,
+        engineRating: 260,
+        year: 3052,
+        techBase: 'Clan',
+        equipment: [],
+      });
+    const source = await readDraft(page);
+    const weight = page.getByTestId('unit-info-stat-weight');
+    const expectedWeight = `${(65 - Number(free[1])).toFixed(1)} / 65.0 t`;
+    await expect(weight).toContainText(expectedWeight);
+    await page.reload();
+    await expect
+      .poll(() => readDraft(page))
+      .toMatchObject({
+        id: source.id,
+        year: 3052,
+        tonnage: 65,
+        engineRating: 260,
+      });
+    await expect(weight).toContainText(expectedWeight);
+    await page
+      .getByRole('button', { name: 'Unit Actions', exact: true })
+      .click();
+    await page.getByRole('button', { name: 'Duplicate Active Unit' }).click();
+    await expect
+      .poll(() => readDraft(page))
+      .toMatchObject({
+        id: expect.not.stringMatching(new RegExp(source.id)),
+        tonnage: 65,
+        year: 3052,
+        engineRating: 260,
+        techBase: 'Clan',
+      });
+    const copy = await readDraft(page);
+    expect(copy.id).toBeTruthy();
+    expect(copy.name).toMatch(/Copy/);
+    await page
+      .getByRole('button', { name: 'Increase tonnage', exact: true })
+      .click();
+    await expect
+      .poll(() => readDraft(page))
+      .toMatchObject({ id: copy.id, tonnage: 70 });
+    const original = await page.evaluate(
+      (id) => JSON.parse(localStorage.getItem(`megamek-unit-${id}`)!).state,
+      source.id,
+    );
+    expect(original).toMatchObject({
+      name: source.name,
+      tonnage: 65,
+      year: 3052,
+    });
+  });
+}
+
+for (const [width, height] of [
+  [320, 568],
+  [360, 640],
+  [390, 844],
+  [1366, 768],
+]) {
+  test(`correct a year and browse equipment from a new unit at ${width}px @customizer`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/customizer');
+    const setup = page.getByRole('form', { name: 'New unit' });
+    const create = setup.getByRole('button', { name: 'Create Unit' });
+    await expect(create).toBeInViewport({ ratio: 1 });
+    await page.screenshot({
+      path: testInfo.outputPath(`unit-setup-start-${width}.png`),
+      animations: 'disabled',
+    });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - innerWidth,
+      ),
+    ).toBe(0);
+    const year = setup.getByRole('spinbutton', { name: 'Year' });
+    await year.fill('0');
+    await create.focus();
+    await page.keyboard.press('Enter');
+    await expect(year).toBeFocused();
+    await expect(setup.getByRole('alert')).toContainText(/Enter a year/);
+    await expect(year).toBeInViewport({ ratio: 1 });
+    await page.screenshot({
+      path: testInfo.outputPath(`unit-setup-error-${width}.png`),
+      animations: 'disabled',
+    });
+    // A sticky action bar can cover an input that intersects the viewport.
+    await expect
+      .poll(
+        () =>
+          year.evaluate((field) => {
+            const bounds = field.getBoundingClientRect();
+            return (
+              document.elementFromPoint(
+                bounds.x + bounds.width / 2,
+                bounds.y + bounds.height / 2,
+              ) === field
+            );
+          }),
+        { timeout: 1500 },
+      )
+      .toBe(true);
+    await year.fill('3052');
+    await year.press('Enter');
+    await expect(page.getByTestId('customizer-workbench')).toBeVisible();
+    if (width < 768) {
+      const pairs = await Promise.all(
+        ['weight', 'slots', 'heat'].map((id) =>
+          page.getByTestId(`unit-info-stat-${id}`).evaluate((box) => {
+            const spans = Array.from(
+              box.querySelectorAll('span:not([role=tooltip])'),
+              (s) => s.getBoundingClientRect(),
+            ).filter((r) => r.width && r.height);
+            if (!spans.length) throw new Error('Capacity is hidden');
+            return {
+              left: Math.min(...spans.map((s) => s.left)),
+              right: Math.max(...spans.map((s) => s.right)),
+            };
+          }),
+        ),
+      );
+      expect(pairs[0].right).toBeLessThan(pairs[1].left);
+      expect(pairs[1].right).toBeLessThan(pairs[2].left);
+    }
+    const browse = page.getByRole('button', {
+      name: 'Browse Equipment',
+      exact: true,
+    });
+    await expect(browse).toBeInViewport({ ratio: 1, timeout: 3000 });
+    await page.screenshot({
+      path: testInfo.outputPath(`unit-setup-enter-${width}.png`),
+      animations: 'disabled',
+    });
+    await browse.focus();
+    await page.keyboard.press('Enter');
+    await expect(
+      page.getByRole('textbox', { name: 'Search equipment' }),
+    ).toBeFocused();
+    await expect(browse).toHaveCount(0);
+    expect((await readDraft(page)).equipment).toEqual([]);
+  });
+}

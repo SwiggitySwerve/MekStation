@@ -12,24 +12,16 @@
  *
  * @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md
  */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
-import {
-  AEROSPACE_TEMPLATES,
-  BATTLE_ARMOR_TEMPLATES,
-  INFANTRY_TEMPLATES,
-  PROTOMECH_TEMPLATES,
-  VEHICLE_TEMPLATES,
-} from '@/components/customizer/tabs/NewTabModal.constants';
-import { NewTabModalNewMode } from '@/components/customizer/tabs/NewTabModalNewMode';
+import { VEHICLE_TEMPLATES } from '@/components/customizer/tabs/NewTabModal.constants';
+import { UnitSetupForm } from '@/components/customizer/tabs/UnitSetupForm';
 import { VehicleStatusBar } from '@/components/customizer/vehicle/VehicleStatusBar';
-import { UNIT_TEMPLATES } from '@/stores/useMultiUnitStore';
 import { useVehicleStore, type VehicleStore } from '@/stores/useVehicleStore';
 import { EngineType } from '@/types/construction/EngineType';
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   computeFlankMP,
   validateVehicleEngine,
@@ -147,31 +139,13 @@ describe('vehicle base flank consumers', () => {
 
   it('new-unit vehicle templates summarize cruise/flank', () => {
     const flankOf = new Map(FLANK_BY_CRUISE);
-    render(
-      <NewTabModalNewMode
-        unitType={UnitType.VEHICLE}
-        setUnitType={jest.fn()}
-        selectedMechTemplate={UNIT_TEMPLATES[0]}
-        setSelectedMechTemplate={jest.fn()}
-        selectedVehicleTemplate={VEHICLE_TEMPLATES[0]}
-        setSelectedVehicleTemplate={jest.fn()}
-        selectedAerospaceTemplate={AEROSPACE_TEMPLATES[0]}
-        setSelectedAerospaceTemplate={jest.fn()}
-        selectedBattleArmorTemplate={BATTLE_ARMOR_TEMPLATES[0]}
-        setSelectedBattleArmorTemplate={jest.fn()}
-        selectedInfantryTemplate={INFANTRY_TEMPLATES[0]}
-        setSelectedInfantryTemplate={jest.fn()}
-        selectedProtoMechTemplate={PROTOMECH_TEMPLATES[0]}
-        setSelectedProtoMechTemplate={jest.fn()}
-        techBase={TechBase.INNER_SPHERE}
-        setTechBase={jest.fn()}
-      />,
-    );
+    render(<UnitSetupForm onCreateUnit={jest.fn()} />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Vehicle' }));
     for (const template of VEHICLE_TEMPLATES) {
       const flank = flankOf.get(template.cruiseMP);
       expect(flank).toBeDefined();
       expect(
-        screen.getByRole('button', { name: new RegExp(template.name) }),
+        screen.getByRole('radio', { name: template.name }).parentElement,
       ).toHaveTextContent(`${template.cruiseMP}/${flank} MP`);
     }
   });

@@ -24,6 +24,11 @@ import { TechBase } from '@/types/enums/TechBase';
 import { MechConfiguration, UnitType } from '@/types/unit/BattleMechInterfaces';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 
+import {
+  UNIT_TEMPLATES as MECH_TEMPLATES,
+  type IMechTemplate,
+} from './unitTemplates';
+
 // =============================================================================
 // Component Selections Interface
 // =============================================================================
@@ -105,55 +110,17 @@ export interface UnitTab {
   componentSelections: IComponentSelections;
 }
 
-/**
- * Unit template for creating new tabs
- */
-export interface UnitTemplate {
-  readonly id: string;
-  readonly name: string;
-  readonly tonnage: number;
-  readonly techBase: TechBase;
-  readonly walkMP: number;
+export interface UnitTemplate extends IMechTemplate {
   readonly jumpMP: number;
 }
 
-/**
- * Default unit templates
- */
-export const UNIT_TEMPLATES: readonly UnitTemplate[] = [
-  {
-    id: 'light',
-    name: 'Light Mech',
-    tonnage: 25,
-    techBase: TechBase.INNER_SPHERE,
-    walkMP: 8,
-    jumpMP: 0,
-  },
-  {
-    id: 'medium',
-    name: 'Medium Mech',
-    tonnage: 50,
-    techBase: TechBase.INNER_SPHERE,
-    walkMP: 5,
-    jumpMP: 0,
-  },
-  {
-    id: 'heavy',
-    name: 'Heavy Mech',
-    tonnage: 70,
-    techBase: TechBase.INNER_SPHERE,
-    walkMP: 4,
-    jumpMP: 0,
-  },
-  {
-    id: 'assault',
-    name: 'Assault Mech',
-    tonnage: 100,
-    techBase: TechBase.INNER_SPHERE,
-    walkMP: 3,
-    jumpMP: 0,
-  },
-];
+// This store also records the jump setting of an empty chassis.
+export function asMultiUnitTemplate(template: IMechTemplate): UnitTemplate {
+  return { ...template, jumpMP: 0 };
+}
+
+export const UNIT_TEMPLATES: readonly UnitTemplate[] =
+  MECH_TEMPLATES.map(asMultiUnitTemplate);
 
 // =============================================================================
 // Store State Interface

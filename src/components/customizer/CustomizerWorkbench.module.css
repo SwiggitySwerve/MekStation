@@ -1152,6 +1152,18 @@
   }
 }
 
+/* Leave room for all three capacity values on the narrowest phones. */
+@media (max-width: 359px) {
+  .compactBar {
+    grid-template-columns: minmax(0, 1fr) 44px 94px;
+  }
+
+  .compactStatus .buildStatusStatic {
+    white-space: normal;
+    text-align: center;
+  }
+}
+
 /* Toasts dock at the bottom right, inside the foot of the 240px Loadout
    rail (8px insets), sized to their message, so they never cover the armor
    diagram, a table or a card in the content column. Routine draft saves

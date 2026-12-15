@@ -20,6 +20,7 @@ import {
 } from '@/hooks/useEquipmentRegistry';
 import { useUnitLoadDiagnostics } from '@/hooks/useUnitLoadDiagnostics';
 import { useUnitValidation } from '@/hooks/useUnitValidation';
+import { getStoreForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { UnitStoreContext } from '@/stores/useUnitStore';
@@ -54,9 +55,11 @@ const ImportDialog: ComponentType<ImportDialogProps<IExportableUnit>> = dynamic(
   { ssr: false },
 );
 
+import { useCampaignCustomizerSession } from '../campaign/CampaignCustomizerSessionContext';
 import { MultiUnitTabsEmptyState } from './MultiUnitTabsEmptyState';
 import { getLibrarySaveStore } from './MultiUnitTabsUnitState';
 import { NewTabModal } from './NewTabModal';
+import { BLANK_MECH } from './NewTabModal.constants';
 import { SavedHistoryDialog } from './SavedHistoryDialog';
 import { TabBar } from './TabBar';
 import { getLibrarySaveReadiness } from './unitLibrarySave';
@@ -233,6 +236,7 @@ export function MultiUnitTabs({
     openSaveDialog,
     openSavedHistory,
     createNewUnit,
+    duplicateActiveUnit,
     handleLoadUnit,
     handleCloseDialogCancel,
     handleCloseDialogDiscard,
@@ -245,10 +249,17 @@ export function MultiUnitTabs({
     restoreHistoryVersion,
   } = useMultiUnitTabsController();
 
+  const campaign = useCampaignCustomizerSession();
   const activeUnitType = tabs.find((tab) => tab.id === activeTabId)?.unitType;
+  const canDuplicate =
+    !campaign &&
+    activeTabId &&
+    activeUnitType &&
+    getStoreForUnitType(activeUnitType) === 'battlemech' &&
+    Boolean(getUnitStore(activeTabId));
 
   const createBlankUnit = (): void => {
-    createNewUnit(50);
+    createNewUnit(BLANK_MECH);
     closeLoadDialog();
   };
   const configureNewUnit = (): void => {
@@ -293,6 +304,7 @@ export function MultiUnitTabs({
           onSelectTab={selectTab}
           onCloseTab={closeTab}
           onRenameTab={renameTab}
+          onDuplicate={canDuplicate ? duplicateActiveUnit : undefined}
           onLoadUnit={openLoadDialog}
           onExport={openExportDialog}
           onImport={openImportDialog}

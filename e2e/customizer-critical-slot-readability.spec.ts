@@ -6,7 +6,9 @@ test('critical panels use the workspace and keep slot names readable @customizer
   page,
 }, testInfo) => {
   await page.goto('/customizer');
-  await page.getByRole('button', { name: 'Add Unit', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Load from Library', exact: true })
+    .click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('combobox').first().selectOption('canonical');
   await page

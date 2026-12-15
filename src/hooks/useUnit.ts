@@ -9,15 +9,13 @@
 
 import { useMemo, useCallback } from 'react';
 
+import { mechTemplateFor } from '@/stores/unitTemplates';
 import {
   useCustomizerSelector,
   EquipmentSelection,
 } from '@/stores/useCustomizerStore';
-import {
-  useMultiUnitSelector,
-  UnitTab,
-  UNIT_TEMPLATES,
-} from '@/stores/useMultiUnitStore';
+import { useMultiUnitSelector, UnitTab } from '@/stores/useMultiUnitStore';
+import { asMultiUnitTemplate } from '@/stores/useMultiUnitStore.types';
 import { MechLocation } from '@/types/construction';
 import { TechBase } from '@/types/enums/TechBase';
 
@@ -92,11 +90,7 @@ export function useUnit(): UnitContext {
 
   const createNewUnit = useCallback(
     (tonnage: number, techBase: TechBase = TechBase.INNER_SPHERE) => {
-      // Find matching template
-      const template =
-        UNIT_TEMPLATES.find((t) => t.tonnage === tonnage) || UNIT_TEMPLATES[1]; // Default to medium
-      const templateWithTechBase = { ...template, techBase };
-      return createTab(templateWithTechBase);
+      return createTab(asMultiUnitTemplate(mechTemplateFor(tonnage, techBase)));
     },
     [createTab],
   );

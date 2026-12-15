@@ -22,6 +22,8 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { logger } from '@/utils/logger';
 import { isValidUUID, generateUUID } from '@/utils/uuid';
 
+import type { IMechTemplate as UnitTemplate } from './unitTemplates';
+
 import {
   createAndRegisterUnit,
   getUnitStore,
@@ -51,50 +53,8 @@ export interface TabInfo {
   lastSubTab?: string;
 }
 
-/**
- * Template for creating new units
- */
-export interface UnitTemplate {
-  readonly id: string;
-  readonly name: string;
-  readonly tonnage: number;
-  readonly techBase: TechBase;
-  readonly walkMP: number;
-}
-
-/**
- * Default unit templates
- */
-export const UNIT_TEMPLATES: readonly UnitTemplate[] = [
-  {
-    id: 'light',
-    name: 'Light Mech',
-    tonnage: 25,
-    techBase: TechBase.INNER_SPHERE,
-    walkMP: 8,
-  },
-  {
-    id: 'medium',
-    name: 'Medium Mech',
-    tonnage: 50,
-    techBase: TechBase.INNER_SPHERE,
-    walkMP: 5,
-  },
-  {
-    id: 'heavy',
-    name: 'Heavy Mech',
-    tonnage: 70,
-    techBase: TechBase.INNER_SPHERE,
-    walkMP: 4,
-  },
-  {
-    id: 'assault',
-    name: 'Assault Mech',
-    tonnage: 100,
-    techBase: TechBase.INNER_SPHERE,
-    walkMP: 3,
-  },
-];
+export { UNIT_TEMPLATES } from './unitTemplates';
+export type { IMechTemplate as UnitTemplate } from './unitTemplates';
 
 // =============================================================================
 // Store Interface
@@ -323,6 +283,7 @@ export const useTabManagerStore = create<TabManagerState>()(
           tonnage: template.tonnage,
           techBase: template.techBase,
           walkMP: template.walkMP,
+          ...(template.year !== undefined ? { year: template.year } : {}),
         });
 
         const unitState = store.getState();

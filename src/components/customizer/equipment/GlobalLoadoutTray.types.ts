@@ -35,6 +35,7 @@ export interface GlobalLoadoutTrayProps {
   equipment: LoadoutEquipmentItem[];
   equipmentCount: number;
   onRemoveEquipment: (instanceId: string) => void;
+  onBrowseEquipment?: () => void;
   onRemoveAllEquipment: () => void;
   isExpanded: boolean;
   onToggleExpand: () => void;

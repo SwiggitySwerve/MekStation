@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+/** @spec openspec/specs/multi-unit-tabs/spec.md */
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
 const RUN_ID_HEADER = 'x-playwright-e2e-run-id';
@@ -62,6 +63,41 @@ async function closeUnitActions(page: Page): Promise<void> {
   ).toBeHidden();
 }
 
+async function verifyVehicleExport(
+  page: Page,
+  action: Locator,
+  password: string,
+  id: string,
+  name: string | RegExp,
+) {
+  await expect(action).toBeEnabled();
+  await expect(
+    page.getByRole('button', { name: 'Duplicate Active Unit' }),
+  ).toHaveCount(0);
+  await action.click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByPlaceholder('Enter your vault password').fill(password);
+  const response = page.waitForResponse(
+    (res) =>
+      res.url().endsWith('/api/vault/sign') &&
+      res.request().method() === 'POST',
+  );
+  await dialog.getByRole('button', { name: 'Export', exact: true }).click();
+  const signed = await response;
+  expect(signed.status()).toBe(200);
+  const { bundle } = await signed.json();
+  const items = JSON.parse(bundle.payload);
+  expect(items).toHaveLength(1);
+  expect(items[0]).toMatchObject({ id, data: { id, unitType: 'Vehicle' } });
+  expect(items[0].name).toMatch(name);
+  expect(items[0].data.name).toBe(items[0].name);
+  await expect(
+    dialog.getByRole('heading', { name: 'Export Complete' }),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(dialog).toBeHidden();
+}
+
 function activeUnitId(page: Page): string {
   const match = /\/customizer\/([0-9a-f-]{36})/.exec(page.url());
   if (!match) throw new Error(`No unit id in ${page.url()}`);
@@ -95,7 +131,19 @@ test('vehicle tabs never carry a mech store, and vault import opens a vehicle in
 
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/customizer');
+    await page.goto('/settings#vault');
+    await page.getByPlaceholder('Enter your vault password').fill(password);
+    await page
+      .getByRole('button', { name: 'Unlock Vault', exact: true })
+      .click();
+    await expect(
+      page.getByText('Vault Unlocked', { exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Tools', exact: true }).hover();
+    await page
+      .getByRole('menuitem', { name: 'Customizer', exact: true })
+      .click();
+    await page.waitForURL(/\/customizer/);
 
     // A mech tab and a vehicle tab, then switch away and back through the
     // tab bar: each switch goes through the router into selectTab.
@@ -121,9 +169,13 @@ test('vehicle tabs never carry a mech store, and vault import opens a vehicle in
     await page.screenshot({
       path: testInfo.outputPath('vehicle-tab-export.png'),
     });
-    await expect(vehicleExport).toBeDisabled();
-    await expect(vehicleExport).toHaveAttribute('title', 'No unit to export');
-    await closeUnitActions(page);
+    await verifyVehicleExport(
+      page,
+      vehicleExport,
+      password,
+      vehicleId,
+      VEHICLE_TAB,
+    );
 
     // A vault bundle carrying that vehicle's editor state, signed by the
     // seeded identity exactly as the export dialog signs one.
@@ -199,8 +251,13 @@ test('vehicle tabs never carry a mech store, and vault import opens a vehicle in
     await page.screenshot({
       path: testInfo.outputPath('imported-vehicle-export.png'),
     });
-    await expect(importedExport).toBeDisabled();
-    await closeUnitActions(page);
+    await verifyVehicleExport(
+      page,
+      importedExport,
+      password,
+      importedId,
+      IMPORTED_NAME,
+    );
   } finally {
     const cleanup = await request.delete('/api/e2e/vault-identity', {
       headers: { [RUN_ID_HEADER]: runId },

@@ -7,7 +7,9 @@ async function loadUnit(page: Page, name = 'Atlas AS7-D', variant = 'AS7-D') {
   });
   if (await open.isVisible()) await open.click();
   else
-    await page.getByRole('button', { name: 'Add Unit', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Load from Library', exact: true })
+      .click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('combobox').first().selectOption('canonical');
   await page.getByPlaceholder('Search by chassis or variant...').fill(name);

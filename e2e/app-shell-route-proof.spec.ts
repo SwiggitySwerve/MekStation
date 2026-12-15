@@ -292,9 +292,13 @@ const routeProofs: readonly RouteProof[] = [
   {
     path: '/customizer',
     label: 'customizer',
-    heading: 'No Units Open',
+    heading: 'Build a Unit',
     affordances: [
-      { label: 'customizer new unit CTA', role: 'button', name: /^Add Unit$/i },
+      {
+        label: 'customizer new unit CTA',
+        role: 'button',
+        name: /^Create Unit$/i,
+      },
       {
         label: 'customizer library load CTA',
         role: 'button',

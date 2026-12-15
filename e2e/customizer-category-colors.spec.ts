@@ -80,7 +80,9 @@ test('equipment colors survive catalog, grouping, mounting and reload @customize
   page,
 }, testInfo) => {
   await page.goto('/customizer');
-  await page.getByRole('button', { name: 'Add Unit', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Load from Library', exact: true })
+    .click();
   await page
     .getByRole('dialog')
     .getByRole('combobox')

@@ -54,6 +54,8 @@ import type { AddEquipmentAtLocationResult } from './unit/catalogEquipmentPlacem
 import type { UnitEquipmentActions } from './unit/useUnitEquipmentStore';
 import type { ILibrarySaveReceipt } from './unitSaveState';
 
+import { MECH_DESIGN_YEAR } from './unitTemplates';
+
 // =============================================================================
 // Armor Allocation Types
 // =============================================================================
@@ -421,6 +423,7 @@ export interface CreateUnitOptions {
   tonnage: number;
   techBase: TechBase;
   walkMP?: number;
+  year?: number;
 }
 
 /**
@@ -485,7 +488,7 @@ export function createDefaultUnitState(options: CreateUnitOptions): UnitState {
     mulId: '-1', // -1 for custom units
     role: '',
     fluff: {},
-    year: 3145, // Default to Dark Age era
+    year: options.year ?? MECH_DESIGN_YEAR.initial,
     rulesLevel: RulesLevel.STANDARD,
     tonnage: options.tonnage,
     techBase: options.techBase,

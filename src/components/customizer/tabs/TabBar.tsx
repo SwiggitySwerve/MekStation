@@ -35,6 +35,7 @@ interface TabBarProps {
   onExport?: () => void;
   /** Called when import button is clicked */
   onImport?: () => void;
+  onDuplicate?: () => void;
   /** Whether export is available (has active unit) */
   canExport?: boolean;
   /** Open saved library history for the active unit */
@@ -59,6 +60,7 @@ export function TabBar({
   onLoadUnit,
   onExport,
   onImport,
+  onDuplicate,
   canExport = false,
   onOpenSavedHistory,
   savedHistoryDisabledReason = null,
@@ -141,6 +143,7 @@ export function TabBar({
             activeTabId={activeTabId}
             onSelectTab={onSelectTab}
             onImport={onImport}
+            onDuplicate={onDuplicate}
             onExport={onExport}
             canExport={canExport}
             onOpenSavedHistory={onOpenSavedHistory}
