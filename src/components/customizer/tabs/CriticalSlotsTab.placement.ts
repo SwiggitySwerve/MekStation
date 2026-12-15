@@ -150,15 +150,10 @@ export function useCriticalSlotPlacement({
       const option = placementOptions.find(
         (candidate) => candidate.location === location,
       );
-      if (readOnly || !selectedEquipment || !option?.canFit) return;
-      const slots =
-        selectedEquipment.criticalSlots === 0
-          ? []
-          : Array.from(
-              { length: selectedEquipment.criticalSlots },
-              (_, index) => option.start! + index,
-            );
-      updateEquipmentLocation(selectedEquipment.instanceId, location, slots);
+      if (readOnly || !selectedEquipment || !option?.assignment) return;
+      updateEquipmentLocation(selectedEquipment.instanceId, location, [
+        ...option.assignment.slots,
+      ]);
       onSelectEquipment?.(null);
     },
     [

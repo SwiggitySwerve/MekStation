@@ -125,6 +125,34 @@ describe('EquipmentBrowser', () => {
     (useEquipmentBrowser as jest.Mock).mockReturnValue(defaultMockHook);
   });
 
+  it('restores details and scroll only for the editor that opened them', () => {
+    const first = {},
+      second = {};
+    const view = () => <EquipmentBrowser onAddEquipment={jest.fn()} />;
+    const owner = (viewOwner: object) =>
+      (useEquipmentBrowser as jest.Mock).mockReturnValue({
+        ...defaultMockHook,
+        viewOwner,
+      });
+    const details = () =>
+      screen.getByRole('button', { name: 'Details for Medium Laser' });
+    const list = () => screen.getByTestId('equipment-catalog-scroll');
+    owner(first);
+    const active = render(view());
+    fireEvent.click(details());
+    fireEvent.scroll(list(), { target: { scrollTop: 147 } });
+    owner(second);
+    active.rerender(view());
+    expect(details()).toHaveAttribute('aria-expanded', 'false');
+    expect(list().scrollTop).toBe(0);
+    fireEvent.scroll(list(), { target: { scrollTop: 42 } });
+    active.unmount();
+    owner(first);
+    render(view());
+    expect(details()).toHaveAttribute('aria-expanded', 'true');
+    expect(list().scrollTop).toBe(147);
+  });
+
   it('puts the overflow cue of a single-page list outside rows and hides it at the end', () => {
     const height = jest
       .spyOn(HTMLElement.prototype, 'clientHeight', 'get')

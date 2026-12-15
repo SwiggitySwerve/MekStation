@@ -39,6 +39,36 @@ const nightlyOnly = tracked.filter(
   (file) => /^e2e\/.*\.spec\.ts$/.test(file) && !prSelectable.has(file),
 );
 
+// @spec openspec/specs/campaign-combat-loop/spec.md
+test('solo campaign changes select the real operation and converted-copy journeys', () => {
+  const spec = 'e2e/campaign-solo-operations.spec.ts';
+  for (const file of [
+    'src/pages/gameplay/campaigns/[id]/operations.tsx',
+    'src/pages/api/campaigns/[id]/solo.ts',
+    'src/pages-modules/gameplay/campaigns/solo/useSoloOperations.ts',
+    'src/pages-modules/api/soloCampaignCommands.ts',
+    'src/pages-modules/api/legacySoloWorkspaceGuard.ts',
+    'src/components/gameplay/soloDesk/deployment/SoloDeploymentForm.tsx',
+    'src/components/gameplay/soloBattle/SoloBattleBoard.tsx',
+    'src/components/gameplay/soloReview/SoloBattleReview.tsx',
+    'src/lib/campaign/authority/soloCampaign.ts',
+    'src/lib/campaign/battle/soloSettlement.ts',
+    'src/services/campaignPersistence/SoloOperationStore.ts',
+    'src/types/campaign/SoloOperations.ts',
+    'scripts/phase4/convertedSoloCopy.stdin.ts',
+    'e2e/helpers/convertedSoloCompany.ts',
+    'e2e/helpers/soloCampaignSettlement.ts',
+    spec,
+  ]) {
+    assert.ok(flowSpecsForChanges(map, [file]).specs.includes(spec), file);
+  }
+  assert.ok(
+    !flowSpecsForChanges(map, [
+      'src/lib/campaign/battle/__tests__/soloSettlement.test.ts',
+    ]).specs.includes(spec),
+  );
+});
+
 test('a save-dialog change selects the save, open and editor flows and nothing else', () => {
   const { flows, specs, dropped } = flowSpecsForChanges(map, [
     'src/components/customizer/dialogs/SaveUnitDialog.tsx',

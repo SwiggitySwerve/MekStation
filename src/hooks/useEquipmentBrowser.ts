@@ -12,7 +12,7 @@
  * @spec openspec/specs/equipment-browser/spec.md
  */
 
-import { useEffect, useMemo, useCallback, useContext, useState } from 'react';
+import { useEffect, useMemo, useCallback, useContext, useRef } from 'react';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { useEquipmentSelector, SortColumn } from '@/stores/useEquipmentStore';
@@ -27,6 +27,7 @@ import { isWeaponCategory } from '@/utils/equipment/ammunitionCompatibility';
  * Equipment browser state and actions
  */
 export interface EquipmentBrowserState {
+  readonly viewOwner?: object;
   // Data
   readonly equipment: readonly IEquipmentItem[];
   readonly filteredEquipment: readonly IEquipmentItem[];
@@ -90,78 +91,9 @@ export interface EquipmentBrowserState {
   readonly refresh: () => void;
 }
 
-/**
- * Hook to safely get unit store values if within a unit context
- *
- * INTENTIONAL DESIGN: This hook does NOT throw when used outside a provider context.
- * The equipment browser can function standalone (for browsing equipment) or within
- * a unit context (for availability filtering based on year/tech base).
- *
- * Supports both BattleMech (UnitStoreContext) and Vehicle (VehicleStoreContext).
- * Uses subscription pattern to avoid conditional hook calls.
- *
- * Returns null values when no context is available - this is expected behavior.
- */
-function useUnitContextValues(catalog: readonly IEquipmentItem[]): {
-  year: number | null;
-  techBase: TechBase | null;
-  weaponIds: readonly string[];
-} {
-  const unitStore = useContext(UnitStoreContext);
-  const vehicleStore = useContext(VehicleStoreContext);
-  const [values, setValues] = useState<{
-    year: number | null;
-    techBase: TechBase | null;
-    weaponIds: readonly string[];
-  }>({
-    year: null,
-    techBase: null,
-    weaponIds: [],
-  });
-
-  useEffect(() => {
-    const source = unitStore ?? vehicleStore;
-    if (!source) {
-      setValues({ year: null, techBase: null, weaponIds: [] });
-      return;
-    }
-    const project = () => {
-      const state = source.getState();
-      return {
-        year: state.year,
-        techBase: state.techBase,
-        weaponIds: state.equipment
-          .filter((eq) =>
-            'category' in eq
-              ? isWeaponCategory(eq.category)
-              : catalog.some(
-                  (item) =>
-                    item.id === eq.equipmentId &&
-                    isWeaponCategory(item.category),
-                ),
-          )
-          .map((eq) => eq.equipmentId),
-      };
-    };
-    let previous = source.getState();
-    setValues(project());
-    return source.subscribe(() => {
-      const state = source.getState();
-      if (
-        state.year === previous.year &&
-        state.techBase === previous.techBase &&
-        state.equipment === previous.equipment
-      )
-        return;
-      previous = state;
-      setValues(project());
-    });
-  }, [unitStore, vehicleStore, catalog]);
-
-  return values;
-}
-
 export interface EquipmentBrowserOptions {
+  /** Family editors without a BattleMech or vehicle context supply their store. */
+  readonly viewOwner?: object;
   readonly unitType?: UnitType;
   /**
    * Restricts the catalog before paging and totals, for editors whose unit
@@ -178,59 +110,66 @@ export function useEquipmentBrowser(
   options: EquipmentBrowserOptions = {},
 ): EquipmentBrowserState {
   const { catalogFilter, unitType } = options;
-  const equipment = useEquipmentSelector((state) => state.equipment);
-  const isLoading = useEquipmentSelector((state) => state.isLoading);
-  const error = useEquipmentSelector((state) => state.error);
-  const filters = useEquipmentSelector((state) => state.filters);
-  const unitContext = useEquipmentSelector((state) => state.unitContext);
-  const pagination = useEquipmentSelector((state) => state.pagination);
-  const sort = useEquipmentSelector((state) => state.sort);
-  const setEquipment = useEquipmentSelector((state) => state.setEquipment);
-  const setLoading = useEquipmentSelector((state) => state.setLoading);
-  const setError = useEquipmentSelector((state) => state.setError);
-  const setUnitContext = useEquipmentSelector((state) => state.setUnitContext);
-  const setSearch = useEquipmentSelector((state) => state.setSearch);
-  const setTechBaseFilter = useEquipmentSelector(
-    (state) => state.setTechBaseFilter,
-  );
-  const setCategoryFilter = useEquipmentSelector(
-    (state) => state.setCategoryFilter,
-  );
-  const selectCategory = useEquipmentSelector((state) => state.selectCategory);
-  const showAllCategories = useEquipmentSelector(
-    (state) => state.showAllCategories,
-  );
-  const toggleHidePrototype = useEquipmentSelector(
-    (state) => state.toggleHidePrototype,
-  );
-  const toggleHideOneShot = useEquipmentSelector(
-    (state) => state.toggleHideOneShot,
-  );
-  const toggleHideUnavailable = useEquipmentSelector(
-    (state) => state.toggleHideUnavailable,
-  );
-  const toggleHideAmmoWithoutWeapon = useEquipmentSelector(
-    (state) => state.toggleHideAmmoWithoutWeapon,
-  );
-  const clearFilters = useEquipmentSelector((state) => state.clearFilters);
-  const setPage = useEquipmentSelector((state) => state.setPage);
-  const setPageSize = useEquipmentSelector((state) => state.setPageSize);
-  const setSort = useEquipmentSelector((state) => state.setSort);
-  const getFilteredEquipment = useEquipmentSelector(
-    (state) => state.getFilteredEquipment,
-  );
 
-  // Get unit year, tech base, and weapon IDs from unit store context (if available)
+  const unit = useContext(UnitStoreContext);
+  const vehicle = useContext(VehicleStoreContext);
+  const source = unit ?? vehicle;
+  const viewOwner = source ?? options.viewOwner;
+  const { equipment, isLoading, error, setEquipment, setLoading, setError } =
+    useEquipmentSelector((state) => state);
   const {
-    year: unitYear,
-    techBase: unitTechBase,
-    weaponIds: unitWeaponIds,
-  } = useUnitContextValues(equipment);
+    filters,
+    unitContext,
+    pagination,
+    sort,
+    setUnitContext,
+    setSearch,
+    setTechBaseFilter,
+    setCategoryFilter,
+    selectCategory,
+    showAllCategories,
+    toggleHidePrototype,
+    toggleHideOneShot,
+    toggleHideUnavailable,
+    toggleHideAmmoWithoutWeapon,
+    clearFilters,
+    setPage,
+    setPageSize,
+    setSort,
+    getFilteredEquipment,
+  } = useEquipmentSelector((state) => state, viewOwner);
 
-  // Sync unit context with equipment store when unit changes
+  // Sync directly from the editor. A transient empty context on remount would
+  // discard the saved page before the real year and tech base arrive.
   useEffect(() => {
-    setUnitContext(unitYear, unitTechBase, unitWeaponIds);
-  }, [unitYear, unitTechBase, unitWeaponIds, setUnitContext]);
+    if (!source) {
+      setUnitContext(null, null, []);
+      return;
+    }
+    const sync = () => {
+      const state = source.getState();
+      const weaponIds = state.equipment
+        .filter((eq) =>
+          'category' in eq
+            ? isWeaponCategory(eq.category)
+            : equipment.some(
+                (item) =>
+                  item.id === eq.equipmentId && isWeaponCategory(item.category),
+              ),
+        )
+        .map((eq) => eq.equipmentId);
+      setUnitContext(state.year, state.techBase, weaponIds);
+    };
+    sync();
+    return source.subscribe((state, previous) => {
+      if (
+        state.year !== previous.year ||
+        state.techBase !== previous.techBase ||
+        state.equipment !== previous.equipment
+      )
+        sync();
+    });
+  }, [source, equipment, setUnitContext]);
 
   // Load equipment on mount
   useEffect(() => {
@@ -272,9 +211,14 @@ export function useEquipmentBrowser(
     return catalogFilter ? items.filter(catalogFilter) : items;
   }, [equipment, unitType, catalogFilter]);
 
+  const previousView = useRef({ viewOwner, unitType });
   useEffect(() => {
-    if (unitType !== undefined) setPage(1);
-  }, [unitType, setPage]);
+    const previous = previousView.current;
+    if (previous.viewOwner === viewOwner && previous.unitType !== unitType) {
+      setPage(1);
+    }
+    previousView.current = { viewOwner, unitType };
+  }, [viewOwner, unitType, setPage]);
 
   // Read the same subscribed context that the store's filter computation uses.
   const filteredEquipment = useMemo(
@@ -283,20 +227,34 @@ export function useEquipmentBrowser(
     // oxlint-disable-next-line react-hooks/exhaustive-deps
     [getFilteredEquipment, equipment, filters, sort, unitContext, candidates],
   );
+  const { pageSize } = pagination;
+  const totalPages = Math.ceil(filteredEquipment.length / pageSize);
+  const currentPage = Math.min(pagination.currentPage, Math.max(1, totalPages));
   const paginatedEquipment = useMemo(
     () =>
       filteredEquipment.slice(
-        (pagination.currentPage - 1) * pagination.pageSize,
-        pagination.currentPage * pagination.pageSize,
+        (currentPage - 1) * pageSize,
+        currentPage * pageSize,
       ),
-    [filteredEquipment, pagination.currentPage, pagination.pageSize],
+    [filteredEquipment, currentPage, pageSize],
   );
-
-  // Total pages calculation
-  const totalPages = useMemo(
-    () => Math.ceil(filteredEquipment.length / pagination.pageSize),
-    [filteredEquipment.length, pagination.pageSize],
-  );
+  useEffect(() => {
+    if (
+      !isLoading &&
+      !error &&
+      equipment.length &&
+      currentPage !== pagination.currentPage
+    ) {
+      setPage(currentPage);
+    }
+  }, [
+    currentPage,
+    pagination.currentPage,
+    equipment,
+    isLoading,
+    error,
+    setPage,
+  ]);
 
   // Pagination helpers
   const goToFirstPage = useCallback(() => setPage(1), [setPage]);
@@ -305,13 +263,12 @@ export function useEquipmentBrowser(
     [setPage, totalPages],
   );
   const goToPreviousPage = useCallback(
-    () => setPage(Math.max(1, pagination.currentPage - 1)),
-    [setPage, pagination.currentPage],
+    () => setPage(Math.max(1, currentPage - 1)),
+    [setPage, currentPage],
   );
   const goToNextPage = useCallback(
-    () =>
-      setPage(Math.min(Math.max(1, totalPages), pagination.currentPage + 1)),
-    [setPage, pagination.currentPage, totalPages],
+    () => setPage(Math.min(Math.max(1, totalPages), currentPage + 1)),
+    [setPage, currentPage, totalPages],
   );
 
   return {
@@ -323,12 +280,13 @@ export function useEquipmentBrowser(
     error,
 
     // Unit context
-    unitYear,
-    unitTechBase,
+    viewOwner,
+    unitYear: unitContext.unitYear,
+    unitTechBase: unitContext.unitTechBase,
 
     // Pagination
-    currentPage: pagination.currentPage,
-    pageSize: pagination.pageSize,
+    currentPage,
+    pageSize,
     totalPages,
     totalItems: filteredEquipment.length,
 

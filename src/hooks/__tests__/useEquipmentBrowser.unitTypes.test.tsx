@@ -101,3 +101,23 @@ it('keeps family candidates local and resets the page when switching family with
   expect(result.current.filteredEquipment).toEqual(mech);
   expect(useEquipmentStore.getState().equipment).toBe(shared);
 });
+
+it('keeps a family page on remount and gives a new unit its own first page', () => {
+  const owner = {};
+  const open = (viewOwner: object) =>
+    renderHook(() =>
+      useEquipmentBrowser({ unitType: UnitType.BATTLEMECH, viewOwner }),
+    );
+  const first = open(owner);
+  act(() => first.result.current.setPage(3));
+  expect(first.result.current.currentPage).toBe(3);
+  const page = first.result.current.paginatedEquipment;
+  expect(page).toHaveLength(25);
+  first.unmount();
+  const other = open({});
+  expect(other.result.current.currentPage).toBe(1);
+  other.unmount();
+  const back = open(owner);
+  expect(back.result.current.currentPage).toBe(3);
+  expect(back.result.current.paginatedEquipment).toEqual(page);
+});

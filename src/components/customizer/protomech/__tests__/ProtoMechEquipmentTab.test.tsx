@@ -68,6 +68,9 @@ function renderWith(
       {ui}
     </ProtoMechStoreContext.Provider>,
   );
+  fireEvent.change(screen.getByLabelText('Search equipment'), {
+    target: { value: protoLaser.name },
+  });
 }
 
 let protoLaser: IEquipmentItem;
@@ -106,7 +109,6 @@ beforeEach(() => {
   equipment.clearFilters();
   equipment.setUnitContext(null, null, []);
   equipment.setEquipment(getEquipmentLookupService().getAllEquipment());
-  equipment.setSearch(protoLaser.name);
 });
 
 const mountsOf = (store: Store, equipmentId: string) =>
@@ -124,7 +126,9 @@ describe('ProtoMechEquipmentTab', () => {
     expect(
       screen.getByRole('button', { name: `Add ${protoLaser.name}` }),
     ).toBeInTheDocument();
-    act(() => useEquipmentStore.getState().setSearch(mechLaser.name));
+    fireEvent.change(screen.getByLabelText('Search equipment'), {
+      target: { value: mechLaser.name },
+    });
     expect(
       screen.queryByRole('button', { name: `Add ${mechLaser.name}` }),
     ).toBeNull();

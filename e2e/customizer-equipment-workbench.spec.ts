@@ -88,7 +88,12 @@ test('catalog copies mount, move and persist independently @customizer', async (
   await page.getByRole('button', { name: 'Load Unit', exact: true }).click();
   await page.getByRole('dialog').waitFor({ state: 'hidden' });
   await page.getByRole('tab', { name: 'Equipment', exact: true }).click();
-  await expect(search).toHaveValue('Small Laser');
+  // @spec openspec/specs/equipment-browser/spec.md — Per-unit browsing
+  await expect(search).toHaveValue('');
+  await search.fill('Medium Laser');
+  await expect(
+    page.getByRole('button', { name: 'Add Medium Laser', exact: true }),
+  ).toBeVisible();
   expect(
     (await draft(page)).equipment.some((e) =>
       copies.some((copy) => copy.instanceId === e.instanceId),
@@ -217,7 +222,7 @@ test('catalog copies mount, move and persist independently @customizer', async (
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: /^Section:/ }).click();
   await page.getByRole('tab', { name: 'Equipment', exact: true }).click();
-  // Catalog filters are session-global, not persisted across a page reload.
+  // Reload creates a fresh editor. Catalog filters stay out of the saved draft.
   await expect(search).toHaveValue('');
   await search.fill('NoSuchWeapon12345');
   await expect(

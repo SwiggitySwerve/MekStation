@@ -1,20 +1,34 @@
+import type { EngineType } from '@/types/construction/EngineType';
+import type { GyroType } from '@/types/construction/GyroType';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
 import { MechLocation } from '@/types/construction';
-import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
+import {
+  MechConfiguration,
+  getLocationsForConfig,
+} from '@/types/construction/MechConfigurationSystem';
 import { isValidLocationForEquipment } from '@/types/equipment/EquipmentPlacement';
 import { canChangeEquipmentMount } from '@/utils/construction/equipmentMutationPolicy';
 
+import type { ArmActuatorConfig } from './topology';
 import type { SlotAssignment } from './types';
 
+import { getAvailableSlotIndices } from './queries';
 import { findEquipmentSlotAssignment } from './splitAllocation';
+
+export enum PlacementBlock {
+  ReadOnly = 'Read-only unit',
+  Fixed = 'Fixed OmniMech equipment',
+  Restricted = 'Restricted location',
+  NoSpace = 'No contiguous space',
+}
 
 export interface IEquipmentPlacementOption {
   readonly location: MechLocation;
   readonly start?: number;
   readonly availableSlots: number;
   readonly canFit: boolean;
-  readonly reason?: string;
+  readonly reason?: PlacementBlock;
   readonly assignment?: SlotAssignment;
 }
 
@@ -38,13 +52,13 @@ export function getEquipmentPlacementOption(
   );
   const start = assignment?.slots[0];
   const reason = readOnly
-    ? 'Read-only unit'
+    ? PlacementBlock.ReadOnly
     : !canChangeEquipmentMount(isOmni, equipment)
-      ? 'Fixed OmniMech equipment'
+      ? PlacementBlock.Fixed
       : !isValidLocationForEquipment(equipment.equipmentId, location)
-        ? 'Restricted location'
+        ? PlacementBlock.Restricted
         : !assignment
-          ? 'No contiguous space'
+          ? PlacementBlock.NoSpace
           : undefined;
   return {
     location,
@@ -54,4 +68,42 @@ export function getEquipmentPlacementOption(
     reason,
     assignment: reason ? undefined : assignment,
   };
+}
+
+/** @spec openspec/specs/equipment-browser/spec.md */
+export interface ISingleLocationLayout {
+  readonly configuration: MechConfiguration;
+  readonly engineType: EngineType;
+  readonly gyroType: GyroType;
+  readonly equipment: readonly IMountedEquipmentInstance[];
+  readonly armActuators?: ArmActuatorConfig;
+  readonly cockpitType?: string;
+  readonly isOmni: boolean;
+}
+
+/** The catalog and quick assignment offer one location at a time.
+ * For moves the caller supplies the other mounts, leaving the item's own slots free.
+ */
+export function singleLocationOptions(
+  item: IMountedEquipmentInstance,
+  layout: ISingleLocationLayout,
+  readOnly = false,
+): IEquipmentPlacementOption[] {
+  return getLocationsForConfig(layout.configuration).map((location) =>
+    getEquipmentPlacementOption(
+      item,
+      location,
+      getAvailableSlotIndices(
+        location,
+        layout.engineType,
+        layout.gyroType,
+        layout.equipment,
+        layout.armActuators,
+        layout.cockpitType,
+        layout.configuration,
+      ),
+      layout.isOmni,
+      readOnly,
+    ),
+  );
 }

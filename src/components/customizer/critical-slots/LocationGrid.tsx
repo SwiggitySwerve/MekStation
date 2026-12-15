@@ -22,21 +22,6 @@ import {
 import { DoubleSlotRow } from './DoubleSlotRow';
 import { SlotRow } from './SlotRow';
 
-const LOCATION_LABELS: Partial<Record<MechLocation, string>> = {
-  [MechLocation.HEAD]: 'Head',
-  [MechLocation.CENTER_TORSO]: 'Center Torso',
-  [MechLocation.LEFT_TORSO]: 'Left Torso',
-  [MechLocation.RIGHT_TORSO]: 'Right Torso',
-  [MechLocation.LEFT_ARM]: 'Left Arm',
-  [MechLocation.RIGHT_ARM]: 'Right Arm',
-  [MechLocation.LEFT_LEG]: 'Left Leg',
-  [MechLocation.RIGHT_LEG]: 'Right Leg',
-};
-
-function getLocationLabel(location: MechLocation): string {
-  return LOCATION_LABELS[location] ?? location;
-}
-
 interface LocationGridProps {
   /** Location */
   location: MechLocation;
@@ -82,7 +67,7 @@ export function LocationGrid({
   hideHeader = false,
 }: LocationGridProps): React.ReactElement {
   const slotCount = LOCATION_SLOT_COUNTS[location];
-  const label = getLocationLabel(location);
+  const label = location;
   const isSuperheavy = data?.isSuperheavy ?? false;
 
   // Build CritEntry[] from entries (preferred) or slots (backward compat)

@@ -10,7 +10,10 @@
 import React, { useCallback } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { useAerospaceStore } from '@/stores/useAerospaceStore';
+import {
+  useAerospaceStore,
+  useAerospaceStoreApi,
+} from '@/stores/useAerospaceStore';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { IEquipmentItem } from '@/types/equipment';
 import { IAerospaceMountedEquipment } from '@/types/unit/AerospaceInterfaces';
@@ -41,6 +44,7 @@ export function AerospaceEquipmentTab({
   className = '',
 }: AerospaceEquipmentTabProps): React.ReactElement {
   // Get state from store
+  const viewOwner = useAerospaceStoreApi();
   const equipment = useAerospaceStore((s) => s.equipment);
 
   // Get actions
@@ -87,6 +91,7 @@ export function AerospaceEquipmentTab({
       {/* Equipment Browser */}
       <div className="min-h-0 flex-1" data-testid="aerospace-equipment-browser">
         <EquipmentBrowser
+          viewOwner={viewOwner}
           unitType={useAerospaceStore((state) => state.unitType)}
           onAddEquipment={handleAddEquipment}
           className="h-full"

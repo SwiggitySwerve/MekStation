@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import React from 'react';
@@ -58,10 +58,15 @@ beforeEach(() => {
   localStorage.clear();
   const store = useEquipmentStore.getState();
   store.clearFilters();
-  store.toggleHideUnavailable();
   store.setUnitContext(null, null, []);
   store.setEquipment(getEquipmentLookupService().getAllEquipment());
 });
+
+function searchCatalog(value: string) {
+  fireEvent.change(screen.getByLabelText('Search equipment'), {
+    target: { value },
+  });
+}
 
 const options = {
   name: 'Eligibility',
@@ -163,15 +168,23 @@ it.each(families)(
       );
     if (!candidate) throw new Error(`No pinned energy weapon for ${unitType}`);
     const { ui, count } = setup();
-    useEquipmentStore.getState().setSearch(candidate.name);
     const before = count();
     render(ui);
+    expect(
+      screen.getByLabelText<HTMLInputElement>('Search equipment').value,
+    ).toBe('');
+    searchCatalog(candidate.name);
+    // This test checks unit-family eligibility independently of year and tech base.
+    const filters = screen.getByRole('button', { name: /^Visibility filters/ });
+    fireEvent.click(filters);
+    fireEvent.click(screen.getByRole('button', { name: 'Unavailable' }));
+    fireEvent.click(filters);
     fireEvent.click(
       screen.getAllByRole('button', { name: `Add ${candidate.name}` })[0],
     );
     expect(count()).toBe(before + 1);
     // lrm11 is pinned ProtoMech-only; every shared family caller must transmit its type.
-    act(() => useEquipmentStore.getState().setSearch('LRM 11'));
+    searchCatalog('LRM 11');
     expect(
       screen.queryAllByRole('button', { name: 'Add LRM 11' }).length > 0,
     ).toBe(unitType === UnitType.PROTOMECH);
@@ -205,12 +218,12 @@ it('keeps all 22 affected canonical ProtoMech ammo mounts reachable and addable 
       const store = createProtoMechStore(
         mapProtoMechDefinitionToState(definition),
       );
-      act(() => useEquipmentStore.getState().setSearch(ammo.name));
       const view = render(
         <ProtoMechStoreContext.Provider value={store}>
           <ProtoMechEquipmentTab />
         </ProtoMechStoreContext.Provider>,
       );
+      searchCatalog(ammo.name);
       const before = store.getState().equipment.length;
       const buttons = screen.getAllByRole('button', {
         name: `Add ${ammo.name}`,

@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 
 import { useUnitEditorLoadout } from '@/components/customizer/UnitEditorWithRoutingLoadout';
+import { previewCatalogEquipmentPlacement } from '@/stores/unit/catalogEquipmentPlacement';
 import { createNewUnitStore } from '@/stores/useUnitStore';
 import { MechLocation } from '@/types/construction';
 import { CockpitType } from '@/types/construction/CockpitType';
@@ -143,4 +144,148 @@ test('selection clears when the active unit changes even if the instance id is s
   rerender({ unitId: 'unit-b' });
 
   expect(result.current.selectedEquipmentId).toBeNull();
+});
+
+// @spec openspec/specs/equipment-browser/spec.md
+describe('the catalog and the loadout agree on each single-location choice', () => {
+  const arm = MechLocation.LEFT_ARM;
+  function fixture() {
+    const store = createNewUnitStore({
+      name: 'Fit',
+      tonnage: 50,
+      techBase: TechBase.INNER_SPHERE,
+    });
+    const updateEquipmentLocation = jest.fn(
+      store.getState().updateEquipmentLocation,
+    );
+    return {
+      store,
+      updateEquipmentLocation,
+      render: () =>
+        renderHook(() =>
+          useUnitEditorLoadout({
+            ...store.getState(),
+            unitId: store.getState().id,
+            updateEquipmentLocation,
+          }),
+        ),
+    };
+  }
+
+  test.each([
+    ['open', laser],
+    ['zero slots', { ...laser, id: 'zero', criticalSlots: 0 }],
+    [
+      'restricted',
+      {
+        ...laser,
+        id: 'case',
+        name: 'CASE',
+        category: EquipmentCategory.MISC_EQUIPMENT,
+      },
+    ],
+    ['cannot span locations', { ...laser, id: 'long', criticalSlots: 10 }],
+  ] as const)('%s', (_, item) => {
+    const { store, render, updateEquipmentLocation } = fixture();
+    const preview = previewCatalogEquipmentPlacement(item, store.getState());
+    expect(preview.locations).toHaveLength(8);
+    const id = store.getState().addEquipment(item);
+    const { result } = render();
+    const options = result.current.getAvailableLocationsForEquipment(id);
+    expect(
+      options.map(({ location, availableSlots, canFit }) => ({
+        location,
+        availableSlots,
+        canFit,
+      })),
+    ).toEqual(
+      preview.locations.map(({ location, availableSlots, canFit }) => ({
+        location,
+        availableSlots,
+        canFit,
+      })),
+    );
+    const target = preview.locations.find((option) => option.location === arm)!;
+    act(() => result.current.handleQuickAssign(id, arm));
+    if (target.canFit) {
+      expect(updateEquipmentLocation).toHaveBeenCalledWith(
+        id,
+        arm,
+        target.assignment?.slots,
+      );
+      expect(store.getState().equipment.at(-1)?.slots).toEqual(
+        target.assignment?.slots,
+      );
+    } else {
+      expect(updateEquipmentLocation).not.toHaveBeenCalled();
+    }
+  });
+
+  test('fragmented space cannot take the item even when its total slot count fits', () => {
+    const { store, render, updateEquipmentLocation } = fixture();
+    const occupied = store.getState().addEquipment(laser);
+    store.getState().updateEquipmentLocation(occupied, arm, [7]);
+    const item = { ...laser, criticalSlots: 6 };
+    const preview = previewCatalogEquipmentPlacement(item, store.getState());
+    const id = store.getState().addEquipment(item);
+    const { result } = render();
+    const option = result.current
+      .getAvailableLocationsForEquipment(id)
+      .find(({ location }) => location === arm)!;
+    expect(option.availableSlots).toBeGreaterThanOrEqual(item.criticalSlots);
+    expect(option.canFit).toBe(false);
+    expect(
+      preview.locations.find(({ location }) => location === arm)?.canFit,
+    ).toBe(false);
+    act(() => result.current.handleQuickAssign(id, arm));
+    expect(updateEquipmentLocation).not.toHaveBeenCalled();
+  });
+
+  test('moving a component may reuse its own slots, never a neighbour’s', () => {
+    const { store, render, updateEquipmentLocation } = fixture();
+    const state = store.getState();
+    const existing = state.addEquipment(laser);
+    state.updateEquipmentLocation(existing, arm, [4]);
+    const id = state.addEquipment({ ...laser, criticalSlots: 7 });
+    const slots = [5, 6, 7, 8, 9, 10, 11];
+    state.updateEquipmentLocation(id, arm, slots);
+    const { result } = render();
+    expect(
+      result.current
+        .getAvailableLocationsForEquipment(id)
+        .find((option) => option.location === arm),
+    ).toMatchObject({ canFit: true, availableSlots: 7 });
+    act(() => result.current.handleQuickAssign(id, arm));
+    expect(updateEquipmentLocation).toHaveBeenCalledWith(id, arm, slots);
+  });
+
+  test('a mounted fixed Omni component has no quick assignment, even from an old selection', () => {
+    const { store, render, updateEquipmentLocation } = fixture();
+    const id = store.getState().addEquipment(laser);
+    store.getState().updateEquipmentLocation(id, arm, [4]);
+    const [item] = store.getState().equipment;
+    store.setState({
+      isOmni: true,
+      equipment: [{ ...item, isOmniPodMounted: false }],
+    });
+    const { result, rerender } = render();
+    const options = result.current.getAvailableLocationsForEquipment(id);
+    expect(options).toHaveLength(8);
+    expect(
+      options.every(
+        (option) =>
+          !option.canFit && option.reason === 'Fixed OmniMech equipment',
+      ),
+    ).toBe(true);
+    act(() => result.current.handleQuickAssign(id, MechLocation.RIGHT_ARM));
+    expect(updateEquipmentLocation).not.toHaveBeenCalled();
+    store.setState({ isOmni: false });
+    rerender();
+    act(() => result.current.handleQuickAssign(id, MechLocation.RIGHT_ARM));
+    expect(updateEquipmentLocation).toHaveBeenCalledWith(
+      id,
+      MechLocation.RIGHT_ARM,
+      [4],
+    );
+  });
 });

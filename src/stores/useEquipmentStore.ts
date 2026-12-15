@@ -9,7 +9,13 @@
  * @spec openspec/specs/equipment-browser/spec.md
  */
 
-import { create } from 'zustand';
+import {
+  create,
+  createStore,
+  useStore,
+  type StateCreator,
+  type StoreApi,
+} from 'zustand';
 
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory, IEquipmentItem } from '@/types/equipment';
@@ -209,7 +215,7 @@ const DEFAULT_SORT: SortState = {
 /**
  * Equipment store for managing equipment browser state
  */
-export const useEquipmentStore = create<EquipmentStoreState>((set, get) => ({
+const equipmentState: StateCreator<EquipmentStoreState> = (set, get) => ({
   // Initial state
   equipment: [],
   isLoading: false,
@@ -251,7 +257,10 @@ export const useEquipmentStore = create<EquipmentStoreState>((set, get) => ({
           unitTechBase: techBase,
           unitWeaponIds: weaponIds,
         },
-        pagination: { ...state.pagination, currentPage: 1 },
+        pagination:
+          previous.unitYear === year && previous.unitTechBase === techBase
+            ? state.pagination
+            : { ...state.pagination, currentPage: 1 },
       };
     }),
 
@@ -410,10 +419,26 @@ export const useEquipmentStore = create<EquipmentStoreState>((set, get) => ({
 
     return filtered.slice(startIndex, endIndex);
   },
-}));
+});
+
+export const useEquipmentStore = create(equipmentState);
+
+// Editors keep their browsing state for the lifetime of their store, including
+// across tab remounts. A reopened design gets a fresh store, even with the same ID.
+// The inventory and its loading state always come from useEquipmentStore.
+const editorViews = new WeakMap<object, StoreApi<EquipmentStoreState>>();
+
+function equipmentView(owner: object): StoreApi<EquipmentStoreState> {
+  const existing = editorViews.get(owner);
+  if (existing) return existing;
+  const view = createStore(equipmentState);
+  editorViews.set(owner, view);
+  return view;
+}
 
 export function useEquipmentSelector<T>(
   selector: (state: EquipmentStoreState) => T,
+  owner?: object,
 ): T {
-  return useEquipmentStore(selector);
+  return useStore(owner ? equipmentView(owner) : useEquipmentStore, selector);
 }
