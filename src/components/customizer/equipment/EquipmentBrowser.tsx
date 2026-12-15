@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useId, useRef, useState } from 'react';
+import React, { useContext, useId, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
@@ -10,19 +10,17 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 /** @spec openspec/specs/equipment-browser/spec.md */
 import workbenchStyles from '../CustomizerWorkbench.module.css';
 import { MoreBelowCue } from '../shared/MoreBelowCue';
-import { hasContentBelow } from '../shared/scrollOverflow';
 import { CompactFilterBar } from './CompactFilterBar';
 import {
   getCatalogCapacityNotice,
   getCompactAvailabilitySummary,
-  getRowFillPadding,
-  getWholeRowListHeight,
 } from './EquipmentBrowser.model';
 import {
   EquipmentBrowserUnitContext,
   EquipmentBrowserUnitProvider,
 } from './EquipmentBrowserUnitContext';
 import { EquipmentCatalogCard } from './EquipmentCatalogCard';
+import { useCatalogViewport } from './useCatalogViewport';
 
 /**
  * Shown only when a single-page list overflows its viewport. A paged list
@@ -31,6 +29,7 @@ import { EquipmentCatalogCard } from './EquipmentCatalogCard';
 const SCROLL_HINT = 'More below';
 
 export interface EquipmentBrowserProps {
+  viewOwner?: object;
   unitType?: UnitType;
   onAddEquipment: (equipment: IEquipmentItem) => void;
   onAddAndPlace?: (equipment: IEquipmentItem) => void;
@@ -59,17 +58,23 @@ function EquipmentBrowserContent({
   addHint = 'Added to the unit.',
   catalogFilter,
   unitType,
+  viewOwner,
 }: EquipmentBrowserProps): React.ReactElement {
-  const browser = useEquipmentBrowser({ catalogFilter, unitType });
+  const browser = useEquipmentBrowser({ catalogFilter, unitType, viewOwner });
   const unit = useContext(EquipmentBrowserUnitContext);
   const capacity = unit ? getCatalogCapacityNotice(unit) : undefined;
   // At the limit every Add names the notice as its description.
   const limitNoteId = useId();
   const atLimitNoteId = capacity?.limitText ? limitNoteId : undefined;
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState({ message: '', count: 0 });
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [hasMoreBelow, setHasMoreBelow] = useState(false);
+  const { scrollRef, hasMoreBelow, selectedId, inspect } =
+    useCatalogViewport(browser);
+  const [feedback, setFeedback] = useState({
+    message: '',
+    count: 0,
+    owner: browser.viewOwner,
+  });
+  const showFeedback =
+    Boolean(feedback.message) && feedback.owner === browser.viewOwner;
   const {
     paginatedEquipment,
     isLoading,
@@ -83,54 +88,13 @@ function EquipmentBrowserContent({
     sortDirection,
   } = browser;
   const lastPage = Math.max(1, totalPages);
-  useEffect(() => {
-    const viewport = scrollRef.current;
-    if (!viewport) return;
-    const update = () => setHasMoreBelow(hasContentBelow(viewport));
-    // End the list on a whole row on every width, so the pager (or the
-    // viewport edge above it) never cuts one, and grow the rows slightly so
-    // those whole rows reach the pager instead of leaving an empty band.
-    const fitRows = () => {
-      viewport.style.maxHeight = '';
-      viewport.style.removeProperty('--catalog-row-fill');
-      const contentTop =
-        viewport.getBoundingClientRect().top - viewport.scrollTop;
-      const rowBottoms = Array.from(
-        viewport.querySelectorAll(':scope > ul > li'),
-        (row) => row.getBoundingClientRect().bottom - contentTop,
-      );
-      const height = getWholeRowListHeight(rowBottoms, viewport.clientHeight);
-      const fill = getRowFillPadding(rowBottoms, viewport.clientHeight);
-      const fitting = rowBottoms.filter(
-        (bottom) => bottom <= viewport.clientHeight,
-      ).length;
-      if (fill > 0)
-        viewport.style.setProperty('--catalog-row-fill', `${fill}px`);
-      // max-height is border-box: add the bottom border back.
-      if (height !== null)
-        viewport.style.maxHeight = `${Math.ceil(height + fitting * fill) + viewport.offsetHeight - viewport.clientHeight}px`;
-      update();
-    };
-    const observer =
-      typeof ResizeObserver === 'undefined'
-        ? undefined
-        : new ResizeObserver(fitRows);
-    if (viewport.parentElement) observer?.observe(viewport.parentElement);
-    observer?.observe(viewport);
-    for (const child of Array.from(viewport.children)) observer?.observe(child);
-    viewport.addEventListener('scroll', update, { passive: true });
-    fitRows();
-    return () => {
-      observer?.disconnect();
-      viewport.removeEventListener('scroll', update);
-    };
-  }, [paginatedEquipment, selectedId, isLoading, error]);
   const add = (equipment: IEquipmentItem): void => {
     if (readOnly) return;
     onAddEquipment(equipment);
     setFeedback((previous) => ({
       message: `${equipment.name}. ${addHint}`,
       count: previous.count + 1,
+      owner: browser.viewOwner,
     }));
   };
 
@@ -284,9 +248,7 @@ function EquipmentBrowserContent({
                     expanded={selectedId === entryKey}
                     readOnly={readOnly}
                     limitNoteId={atLimitNoteId}
-                    onInspect={() =>
-                      setSelectedId(selectedId === entryKey ? null : entryKey)
-                    }
+                    onInspect={() => inspect(entryKey)}
                     onAdd={() => add(equipment)}
                     onAddAndPlace={
                       onAddAndPlace ? () => onAddAndPlace(equipment) : undefined
@@ -309,14 +271,12 @@ function EquipmentBrowserContent({
         role="status"
         aria-atomic="true"
         className={
-          feedback.message || readOnly
+          showFeedback || readOnly
             ? 'text-text-theme-secondary shrink-0 px-3 py-1 text-xs'
             : 'sr-only'
         }
       >
-        {feedback.message && (
-          <span key={feedback.count}>{feedback.message}</span>
-        )}
+        {showFeedback && <span key={feedback.count}>{feedback.message}</span>}
         {readOnly && 'Read-only: equipment can be inspected but not added.'}
       </p>
       {totalPages > 1 && (

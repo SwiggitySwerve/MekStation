@@ -10,34 +10,22 @@ import type { ArmActuatorConfig } from '@/utils/construction/slotOperations/topo
 import { MechLocation } from '@/types/construction';
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
-import {
-  MechConfiguration,
-  getLocationsForConfig,
-} from '@/types/construction/MechConfigurationSystem';
+import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { EquipmentCategory } from '@/types/equipment';
-import { isValidLocationForEquipment } from '@/types/equipment/EquipmentPlacement';
 import { JUMP_JETS } from '@/types/equipment/MiscEquipmentTypes';
 import { hasAssignedCriticalSlots } from '@/utils/construction/slotOperations/placement';
-import { getAvailableSlotIndices } from '@/utils/construction/slotOperations/queries';
-import { findContiguousSlotStarts } from '@/utils/construction/slotOperations/topology';
+import {
+  PlacementBlock,
+  singleLocationOptions,
+} from '@/utils/construction/slotOperations/placementOptions';
 import { countsTowardTargetingComputer } from '@/utils/construction/targetingComputerMass';
 import { getWeaponById } from '@/utils/equipment/weapons/utilities';
 
 const JUMP_JET_IDS = new Set(JUMP_JETS.map((jj) => jj.id));
 
-const LOCATION_LABELS: Partial<Record<MechLocation, string>> = {
-  [MechLocation.HEAD]: 'Head',
-  [MechLocation.CENTER_TORSO]: 'Center Torso',
-  [MechLocation.LEFT_TORSO]: 'Left Torso',
-  [MechLocation.RIGHT_TORSO]: 'Right Torso',
-  [MechLocation.LEFT_ARM]: 'Left Arm',
-  [MechLocation.RIGHT_ARM]: 'Right Arm',
-  [MechLocation.LEFT_LEG]: 'Left Leg',
-  [MechLocation.RIGHT_LEG]: 'Right Leg',
-};
-
 interface UseUnitEditorLoadoutOptions {
   unitId: string;
+  isOmni: boolean;
   configuration?: MechConfiguration;
   equipment: readonly IMountedEquipmentInstance[];
   engineType: EngineType;
@@ -108,6 +96,7 @@ function toLoadoutEquipmentItem(
 
 export function useUnitEditorLoadout({
   unitId,
+  isOmni,
   configuration = MechConfiguration.BIPED,
   equipment,
   engineType,
@@ -163,39 +152,41 @@ export function useUnitEditorLoadout({
   );
 
   const getAvailableLocationsForEquipment = useCallback(
-    (instanceId: string): AvailableLocation[] => {
+    (instanceId: string) => {
       const item = equipment.find(
         (candidate) => candidate.instanceId === instanceId,
       );
       if (!item) return [];
-      return getLocationsForConfig(configuration).map((location) => {
-        const free = getAvailableSlotIndices(
-          location,
-          engineType,
-          gyroType,
-          equipment.filter((candidate) => candidate.instanceId !== instanceId),
-          armActuators,
-          cockpitType,
-          configuration,
-        );
-        const allowed = isValidLocationForEquipment(item.equipmentId, location);
-        const fits =
-          item.criticalSlots === 0 ||
-          findContiguousSlotStarts(free, item.criticalSlots).length > 0;
-        return {
-          location,
-          label: LOCATION_LABELS[location] ?? location,
-          availableSlots: free.length,
-          canFit: allowed && fits,
-          reason: !allowed
+      return singleLocationOptions(item, {
+        configuration,
+        engineType,
+        gyroType,
+        armActuators,
+        cockpitType,
+        equipment: equipment.filter(
+          (candidate) => candidate.instanceId !== instanceId,
+        ),
+        isOmni,
+      }).map((option) => ({
+        ...option,
+        label: option.location,
+        reason:
+          option.reason === PlacementBlock.Restricted
             ? 'Equipment is restricted from this location.'
-            : !fits
-              ? `Needs ${item.criticalSlots} contiguous slots; ${free.length} free.`
-              : undefined,
-        };
-      });
+            : option.reason === PlacementBlock.NoSpace
+              ? `Needs ${item.criticalSlots} contiguous slots; ${option.availableSlots} free.`
+              : option.reason,
+      }));
     },
-    [equipment, engineType, gyroType, configuration, armActuators, cockpitType],
+    [
+      equipment,
+      engineType,
+      gyroType,
+      configuration,
+      armActuators,
+      cockpitType,
+      isOmni,
+    ],
   );
 
   const availableLocations = useMemo(
@@ -208,44 +199,14 @@ export function useUnitEditorLoadout({
 
   const handleQuickAssign = useCallback(
     (instanceId: string, location: MechLocation) => {
-      const item = equipment.find(
-        (candidate) => candidate.instanceId === instanceId,
+      const option = getAvailableLocationsForEquipment(instanceId).find(
+        (candidate) => candidate.location === location,
       );
-      if (
-        !item ||
-        !getAvailableLocationsForEquipment(instanceId).some(
-          (candidate) => candidate.location === location && candidate.canFit,
-        )
-      )
-        return;
-      const free = getAvailableSlotIndices(
-        location,
-        engineType,
-        gyroType,
-        equipment.filter((candidate) => candidate.instanceId !== instanceId),
-        armActuators,
-        cockpitType,
-        configuration,
-      );
-      const start = findContiguousSlotStarts(free, item.criticalSlots)[0];
-      if (item.criticalSlots > 0 && start === undefined) return;
-      updateEquipmentLocation(
-        instanceId,
-        location,
-        Array.from({ length: item.criticalSlots }, (_, index) => start + index),
-      );
+      if (!option?.assignment) return;
+      updateEquipmentLocation(instanceId, location, option.assignment.slots);
       setSelectedEquipmentId(null);
     },
-    [
-      equipment,
-      engineType,
-      gyroType,
-      armActuators,
-      cockpitType,
-      configuration,
-      getAvailableLocationsForEquipment,
-      updateEquipmentLocation,
-    ],
+    [getAvailableLocationsForEquipment, updateEquipmentLocation],
   );
 
   return {

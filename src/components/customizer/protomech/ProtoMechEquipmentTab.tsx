@@ -16,7 +16,10 @@
 
 import React from 'react';
 
-import { useProtoMechStore } from '@/stores/useProtoMechStore';
+import {
+  useProtoMechStore,
+  useProtoMechStoreApi,
+} from '@/stores/useProtoMechStore';
 import { isProtoMechCatalogEquipment } from '@/utils/construction/protomech/equipmentLegality';
 
 import { EquipmentBrowser } from '../equipment/EquipmentBrowser';
@@ -32,6 +35,7 @@ export function ProtoMechEquipmentTab({
   readOnly = false,
   className = '',
 }: ProtoMechEquipmentTabProps): React.ReactElement {
+  const viewOwner = useProtoMechStoreApi();
   const unitId = useProtoMechStore((s) => s.id);
   const controls = useProtoMechEquipmentTabControls(readOnly);
 
@@ -47,6 +51,7 @@ export function ProtoMechEquipmentTab({
         data-testid="protomech-equipment-browser"
       >
         <EquipmentBrowser
+          viewOwner={viewOwner}
           unitType={useProtoMechStore((state) => state.unitType)}
           key={unitId}
           readOnly={readOnly}

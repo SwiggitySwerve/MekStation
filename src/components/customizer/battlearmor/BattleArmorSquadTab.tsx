@@ -8,7 +8,10 @@
 
 import React, { useCallback } from 'react';
 
-import { useBattleArmorStore } from '@/stores/useBattleArmorStore';
+import {
+  useBattleArmorStore,
+  useBattleArmorStoreApi,
+} from '@/stores/useBattleArmorStore';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { IEquipmentItem } from '@/types/equipment';
 import { getBattleArmorMaxArmorPoints } from '@/utils/construction/battlearmor/weightClass';
@@ -47,6 +50,7 @@ export function BattleArmorSquadTab({
   className = '',
 }: BattleArmorSquadTabProps): React.ReactElement {
   // Get state from store
+  const viewOwner = useBattleArmorStoreApi();
   const squadSize = useBattleArmorStore((s) => s.squadSize);
   const weightClass = useBattleArmorStore((s) => s.weightClass);
   const armorPerTrooper = useBattleArmorStore((s) => s.armorPerTrooper);
@@ -204,6 +208,7 @@ export function BattleArmorSquadTab({
         <h3 className={cs.text.sectionTitle}>Equipment</h3>
         <div className="min-h-0 flex-1">
           <EquipmentBrowser
+            viewOwner={viewOwner}
             unitType={useBattleArmorStore((state) => state.unitType)}
             onAddEquipment={handleAddEquipment}
             className="h-64"

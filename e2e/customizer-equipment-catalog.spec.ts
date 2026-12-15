@@ -201,6 +201,63 @@ async function expectInitialScrollBoundary(page: Page) {
   expect(cutRows, 'last visible row is whole').toBe(0);
 }
 
+// @spec openspec/specs/equipment-browser/spec.md
+test('each open unit keeps its catalog page, search and inspected row @customizer', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await loadAtlas(page);
+  const catalog = () =>
+    page.getByRole('tab', { name: 'Equipment', exact: true }).click();
+  const search = page.getByRole('textbox', {
+    name: 'Search equipment',
+    exact: true,
+  });
+  await search.fill('a');
+  const next = page.getByRole('button', { name: 'Next page', exact: true });
+  await next.click();
+  await next.click();
+  const pager = page.getByTestId('equipment-pagination');
+  await expect(pager).toContainText('Page 3 of');
+  const list = page.getByTestId('equipment-catalog-scroll');
+  const row = list.getByTestId('equipment-catalog-row').nth(8);
+  const name = await rowName(row);
+  const detail = row.getByRole('button', {
+    name: 'Details for ' + name,
+    exact: true,
+  });
+  await detail.click();
+  const offset = await list.evaluate((element) => element.scrollTop);
+  expect(offset).toBeGreaterThan(0);
+  const checkPosition = async () => {
+    await expect(search).toHaveValue('a');
+    await expect(pager).toContainText('Page 3 of');
+    await expect(detail).toHaveAttribute('aria-expanded', 'true');
+    await expect
+      .poll(() => list.evaluate((element) => element.scrollTop))
+      .toBe(offset);
+  };
+  await page.getByRole('tab', { name: 'Armor', exact: true }).click();
+  await catalog();
+  await checkPosition();
+  await page
+    .getByRole('button', { name: 'Add Unit (Ctrl+O)', exact: true })
+    .click();
+  await page
+    .getByRole('button', { name: 'New Blank Unit', exact: true })
+    .click();
+  await expect(
+    page.getByRole('tablist', { name: 'Open units' }).getByRole('tab'),
+  ).toHaveCount(2);
+  await catalog();
+  await expect(search).toHaveValue('');
+  await expect(pager).toContainText('Page 1 of');
+  await search.fill('Small Laser');
+  await page.getByRole('tab', { name: 'Atlas AS7-D', exact: true }).click();
+  await catalog();
+  await checkPosition();
+});
+
 test('short catalog results have an end marker without pagination @customizer', async ({
   page,
 }) => {

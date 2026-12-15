@@ -118,7 +118,7 @@ export function createEquipmentSlice(
       const option = preview.locations.find(
         (candidate) => candidate.location === location,
       );
-      if (!preview.equipment || !option?.canFit) {
+      if (!preview.equipment || !option?.assignment) {
         return {
           success: false,
           error:
@@ -132,10 +132,7 @@ export function createEquipmentSlice(
         ...preview.equipment,
         instanceId,
         location,
-        slots: Array.from(
-          { length: preview.equipment.criticalSlots },
-          (_, index) => option.start! + index,
-        ),
+        slots: option.assignment.slots,
       };
       set((state) => ({
         equipment: recalculateTargetingComputers([

@@ -435,7 +435,8 @@ The system SHALL provide a `useEquipmentStore` Zustand store that manages equipm
 - **GIVEN** unit year, tech base, or weapon IDs change
 - **WHEN** `setUnitContext(year, techBase, weaponIds)` is called
 - **THEN** unitContext is updated with new values
-- **AND** pagination resets to page 1
+- **AND** changes to the year or tech base return the catalog to page 1
+- **AND** weapon edits retain the current page while it exists and otherwise clamp to the last available page
 - **AND** filtered equipment reflects new availability rules
 
 #### Scenario: Search filtering
@@ -623,7 +624,14 @@ The visible list, result count and pages SHALL reflect the same current filter a
 
 - **WHEN** weapons are added, removed, undone, redone or the active unit changes
 - **THEN** compatible ammo updates without another filter interaction
-- **AND** pagination uses the same filtered result and resets appropriately
+- **AND** the result count and page reflect the same list, keeping the current page after edits if it still exists
+
+#### Scenario: Per-unit browsing
+
+- **WHEN** a player leaves Equipment, switches to another unit and returns
+- **THEN** the first unit retains search, filters, sort, page, expanded details and scroll position for the current editor session
+- **AND** a newly opened unit starts with its own defaults
+- **AND** browsing state stays outside the saved draft and undo history
 
 #### Scenario: Independent visibility constraints
 
@@ -670,6 +678,7 @@ The catalog SHALL offer optional Add and place with preview and validation throu
 - **THEN** the action explains the rejection
 - **AND** no partial addition or history entry remains
 - **AND** fixed OmniMech equipment is not moved or overwritten
+- **AND** the catalog, quick assignment and Critical Slots use the same placement rules for a single location, including fixed mounts and contiguous space
 
 #### Scenario: Cancellation, read-only and split allocation
 

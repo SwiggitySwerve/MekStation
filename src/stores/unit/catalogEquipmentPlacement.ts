@@ -2,17 +2,14 @@ import type { UnitState } from '@/stores/unitState';
 import type { IEquipmentItem } from '@/types/equipment/EquipmentItem';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
-import { MechLocation } from '@/types/construction';
-import { getLocationsForConfig } from '@/types/construction/MechConfigurationSystem';
 import {
   getPlacementRule,
   getSplitEquipmentRule,
 } from '@/types/equipment/EquipmentPlacement';
 import {
-  getEquipmentPlacementOption,
+  singleLocationOptions,
   type IEquipmentPlacementOption,
 } from '@/utils/construction/slotOperations/placementOptions';
-import { getAvailableSlotIndices } from '@/utils/construction/slotOperations/queries';
 import { tonnageDifference } from '@/utils/physical/tonnage';
 
 import {
@@ -81,23 +78,6 @@ export function previewCatalogEquipmentPlacement(
         'This equipment uses split allocation. Add it unassigned, then allocate it in Critical Slots.',
     };
   }
-  const locations = getLocationsForConfig(state.configuration).map(
-    (location: MechLocation) =>
-      getEquipmentPlacementOption(
-        equipment,
-        location,
-        getAvailableSlotIndices(
-          location,
-          state.engineType,
-          state.gyroType,
-          state.equipment,
-          state.armActuators,
-          state.cockpitType,
-          state.configuration,
-        ),
-        state.isOmni,
-        readOnly,
-      ),
-  );
+  const locations = singleLocationOptions(equipment, state, readOnly);
   return { equipment, locations, weightChange };
 }

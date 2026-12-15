@@ -298,6 +298,7 @@ describe('useEquipmentBrowser', () => {
     it('should expose goToPreviousPage action', () => {
       const paginatedState = createMockStoreState();
       paginatedState.pagination.currentPage = 3;
+      paginatedState.pagination.pageSize = 2;
       mockUseEquipmentStore.mockReturnValue(paginatedState);
 
       const { result } = renderHook(() => useEquipmentBrowser());

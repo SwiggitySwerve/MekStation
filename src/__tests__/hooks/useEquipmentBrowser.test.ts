@@ -67,9 +67,8 @@ describe('useEquipmentBrowser Hook', () => {
       hidePrototype: false,
       hideOneShot: false,
       hideUnavailable: false,
-      unitYear: null,
-      unitTechBase: null,
     },
+    unitContext: { unitYear: null, unitTechBase: null, unitWeaponIds: [] },
     pagination: {
       currentPage: 1,
       pageSize: 20,
@@ -204,7 +203,7 @@ describe('useEquipmentBrowser Hook', () => {
 
     it('should go to previous page', () => {
       const mockStore = createMockStore({
-        pagination: { currentPage: 3, pageSize: 20 },
+        pagination: { currentPage: 3, pageSize: 1 },
       });
       mockUseEquipmentStore.mockReturnValue(mockStore);
 

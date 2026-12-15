@@ -94,6 +94,7 @@ export function UnitEditorWithRouting({
     handleQuickAssign,
     getAvailableLocationsForEquipment,
   } = useUnitEditorLoadout({
+    isOmni,
     armActuators,
     cockpitType,
     unitId,
