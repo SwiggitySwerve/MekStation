@@ -62,7 +62,10 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { resetPilotRepository } from '@/services/pilots/PilotRepository';
+import {
+  getPilotRepository,
+  resetPilotRepository,
+} from '@/services/pilots/PilotRepository';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import {
   getUnitRepository,
@@ -82,6 +85,10 @@ import type { FastForwardBattleRunner } from '../fastForwardCampaign';
 
 import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { deriveBattleSeed } from '../deriveBattleSeed';
+import {
+  establishFastForwardCampaign,
+  FastForwardRulesRefused,
+} from '../fastForwardBattleRules';
 import { fastForwardCampaign } from '../fastForwardCampaign';
 import {
   createFastForwardCombatRunner,
@@ -247,6 +254,7 @@ describe('runFastForwardBattle', () => {
 
   it('runs one bridged scenario end-to-end: real SQLite rows, W1-stamped derived seed, outcome lands in pendingBattleOutcomes via the store, and the NEXT advanceDay() applies pilot attribution through vault-shaped ids', async () => {
     const fixture = buildFastForwardFixture({ useRoleBasedSalaries: false });
+    establishFastForwardCampaign(fixture.campaign);
     const store = useCampaignStore();
     store.getState().switchCampaign(fixture.campaign);
 
@@ -418,10 +426,13 @@ describe('runFastForwardBattle', () => {
    * Bring the fixture to a bridged encounter, which is the point the
    * launch gate sits in front of.
    */
-  async function bridgeOneScenario() {
+  async function bridgeOneScenario({ establish = true } = {}) {
     const fixture = buildFastForwardFixture({
       useRoleBasedSalaries: false,
     });
+    const rules = establish
+      ? establishFastForwardCampaign(fixture.campaign)
+      : undefined;
     const store = useCampaignStore();
     store.getState().switchCampaign(fixture.campaign);
     const dayOneReport = await store.getState().advanceDay();
@@ -438,8 +449,52 @@ describe('runFastForwardBattle', () => {
       scenarioId,
       bridgedEncounter,
       campaignMeta: bridgedEncounter.campaignMeta,
+      campaign: fixture.campaign,
+      rules,
     };
   }
+
+  describe('campaign battle rules', () => {
+    it('records the pinned campaign rules on the opening with the same derived seed', async () => {
+      const { scenarioId, bridgedEncounter, campaignMeta, campaign, rules } =
+        await bridgeOneScenario();
+      const detail = await runFastForwardBattle({
+        scenarioId,
+        contractId: campaignMeta.contractId,
+        encounterId: bridgedEncounter.id,
+      });
+      if (!detail) throw new Error('runFastForwardBattle returned null');
+      const opening = detail.session.events[0].payload as {
+        config: { houseRules?: unknown; seed?: number; campaignId?: unknown };
+      };
+      expect(rules).toBeDefined();
+      expect(opening.config.houseRules).toEqual(rules);
+      expect(detail.session.config.houseRules).toEqual(rules);
+      expect(opening.config.campaignId).toBe(campaign.id);
+      expect(opening.config.seed).toBe(
+        deriveBattleSeed(resolveCampaignSeed(campaign), scenarioId),
+      );
+    });
+
+    it('refuses a campaign that was never established before any write', async () => {
+      const { scenarioId, bridgedEncounter, campaignMeta } =
+        await bridgeOneScenario({ establish: false });
+      const fetchImpl = jest.fn(createInProcessApiFetch());
+      await expect(
+        runFastForwardBattle(
+          {
+            scenarioId,
+            contractId: campaignMeta.contractId,
+            encounterId: bridgedEncounter.id,
+          },
+          { fetchImpl },
+        ),
+      ).rejects.toThrow(FastForwardRulesRefused);
+      expect(fetchImpl).not.toHaveBeenCalled();
+      expect(getPilotRepository().list()).toEqual([]);
+      expect(useCampaignStore().getState().getPendingOutcomeCount()).toBe(0);
+    });
+  });
 
   describe('encounter completion without a mounted page (S1b)', () => {
     it('links the materialized encounter to the fought session and completes it', async () => {
@@ -1014,6 +1069,7 @@ describe('runFastForwardBattle', () => {
 
   it('wires into fastForwardCampaign() via createFastForwardCombatRunner() — the group-2 callback drives the real runner end-to-end', async () => {
     const fixture = buildFastForwardFixture({ useRoleBasedSalaries: false });
+    establishFastForwardCampaign(fixture.campaign);
     const details: string[] = [];
     const runner: FastForwardBattleRunner = async (handoff) => {
       const detail = await runFastForwardBattle(handoff);
