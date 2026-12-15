@@ -25,7 +25,10 @@ import {
   freshAccess,
   operationSettings,
 } from '@/lib/campaign/battle/__tests__/soloOperationsFixture';
-import { simulateSoloBattle } from '@/lib/campaign/battle/soloEncounter';
+import {
+  loadSoloBattle,
+  simulateSoloBattle,
+} from '@/lib/campaign/battle/soloEncounter';
 import {
   cancelSoloOperation,
   launchSoloOperation,
@@ -422,6 +425,63 @@ describe.each(['snapshot', 'journal'] as const)(
           forceId: desk.forces[0].id,
         });
       };
+
+      it.each([
+        ['names another match', "'another-match'"],
+        ['names no match', 'NULL'],
+      ])(
+        'refuses a copied encounter that %s',
+        async (_label, value) => {
+          const s = states();
+          const change = `UPDATE encounters SET game_session_id = ${value}
+          WHERE id = (SELECT encounter_id FROM solo_battles)`;
+          for (const state of [s.launched, s.completed, s.settled]) {
+            const file = writable(state, change);
+            await expect(
+              withOwners(file, (access) => loadSoloBattle(access, s.matchId)),
+            ).rejects.toThrow('Stored solo encounter and match disagree');
+            if (state !== s.launched)
+              await expect(settle(file)).rejects.toThrow(
+                'Stored solo encounter and match disagree',
+              );
+            const report = await inspect(file);
+            expect(codesOf(report, solo(s.matchId))).toEqual([
+              SqliteHistoryIssueCode.LinkageMismatch,
+            ]);
+            expect(report.clean).toBe(false);
+            expect(report.histories).toContainEqual(
+              expect.objectContaining({
+                id: solo(s.matchId),
+                reviewable: false,
+                resumable: false,
+              }),
+            );
+          }
+        },
+        120000,
+      );
+
+      it('allows a removed encounter only after completion', async () => {
+        const s = states();
+        const remove =
+          'DELETE FROM encounters WHERE id = (SELECT encounter_id FROM solo_battles)';
+        const launched = writable(s.launched, remove);
+        await expect(
+          withOwners(launched, (access) => loadSoloBattle(access, s.matchId)),
+        ).rejects.toThrow('Stored solo encounter and match disagree');
+        const live = await inspect(launched);
+        expect(codesOf(live, solo(s.matchId))).toEqual([
+          SqliteHistoryIssueCode.LinkageMismatch,
+        ]);
+        expect(resumable(live, s.matchId)).toBe(false);
+        for (const state of [s.completed, s.settled]) {
+          const file = writable(state, remove);
+          expect((await inspect(file)).clean).toBe(true);
+          await expect(settle(file)).resolves.toMatchObject({
+            matchId: s.matchId,
+          });
+        }
+      }, 120000);
 
       it('settles the clean completed battle and refuses each blocked one', async () => {
         const s = states();

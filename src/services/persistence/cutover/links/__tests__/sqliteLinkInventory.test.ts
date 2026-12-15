@@ -561,6 +561,41 @@ describe('inventorySqliteLinks flags each defect explicitly', () => {
     expect(codes(inventory)).toHaveLength(4);
   });
 
+  it('keeps both campaign references when hosted mission and registration disagree', () => {
+    const inventory = inventoryOf({
+      matches: `UPDATE mp_matches SET meta_json = json_set(
+        meta_json, '$.coopCampaign.campaignId', 'other-campaign')`,
+    });
+    const battle = inventory.battles.find((b) => b.matchId === HOSTED_MATCH);
+    expect(battle?.hostedCampaignId).toBe(CAMPAIGN);
+    expect(battle?.campaignIds).toEqual([CAMPAIGN, 'other-campaign']);
+    expect(linksOf(inventory, SqliteLinkKind.MatchToCampaign)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          targetId: CAMPAIGN,
+          status: SqliteLinkStatus.Resolved,
+        }),
+        expect.objectContaining({
+          targetId: 'other-campaign',
+          status: SqliteLinkStatus.Dangling,
+        }),
+      ]),
+    );
+    expect(inventory.findings.map(({ code }) => code)).toContain(
+      SqliteLinkFindingCode.BattleClaimedByCampaigns,
+    );
+  });
+
+  it('checks a repeated hosted campaign ID once and preserves the mission link', () => {
+    const inventory = inventoryOf({
+      matches: `UPDATE mp_matches SET meta_json = json_set(
+        meta_json, '$.coopCampaign.campaignId', '${CAMPAIGN}')`,
+    });
+    expect(inventory.findings).toEqual([]);
+    expect(linksOf(inventory, SqliteLinkKind.MatchToCampaign)).toHaveLength(1);
+    expect(linksOf(inventory, SqliteLinkKind.MatchToMission)).toHaveLength(1);
+  });
+
   it('a battle claimed by two campaigns', () => {
     const inventory = inventoryOf({
       campaign: `INSERT INTO campaigns SELECT 'camp-2', version, schema_version, name, faction_id,

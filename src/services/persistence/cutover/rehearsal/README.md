@@ -56,6 +56,24 @@ Standard output gives the report location, hashes, flags and counts. Store the b
 - Inspect `conversion`, `campaigns`, `reviewRequired`, `blockers` and `repeated`. The [conversion](../campaign/convertCampaignRules.ts) verifies the source, preserves active selections and replicas, and records each new decision. Only the programmatic verifier can supply trusted [historical behavior](../campaign/battleBehavior.ts) for the specific campaign, source instance and original payload hash. Exact equivalence permits one authorized v1 pin. A difference or uncertainty requires GM review. The CLI accepts no self-reported historical evidence. Browser-only campaigns remain `unconverted` and block until an authorized adoption is reconciled.
 - The [history checks](../histories/README.md) and [browser checks](../reconcile/README.md) distinguish review of completed recordings from proof of continued play. Unexplained rewinds, missing required constructions, unresumable active battles, conflicts between copies, unchecked links and unresolved [access](../access/README.md) or [delivery](../delivery/README.md) issues block the rehearsal. Optional links can include retired matches and pruned library versions. Investigate any required external catalog or pinned design outside the copied data.
 
+## Investigate a missing campaign
+
+An exit of 2 means activation is blocked. Open the report at the path printed by the command. A `missing-campaign` entry in `blockers` names the missing campaign in `id` and the referencing table or journal in `reason`. For example, a journal can verify internally even when its campaign can no longer be opened.
+
+```json
+{
+  "code": "missing-campaign",
+  "id": "earlier-journal",
+  "reason": "campaign-journal"
+}
+```
+
+1. Look up each affected ID in the private inventory. The report lists each ID and source once across both copies. A dangling table reference also keeps the general `sqlite-link` finding with reason `dangling-reference`. When a hosted mission and registration disagree, check both campaign IDs in the private inventory. A malformed hosted campaign ID produces `unparseable-record` without exposing its contents.
+2. Compare those records with an independent backup and the owner's account. A retained rule receipt or revoked solo credential can survive deletion. Neither proves intent. A remaining frozen design is another clue because the ordinary delete action removes those designs.
+3. Preserve the receipts and history. If data was lost, recover a consistent set from a verified backup and rehearse fresh copies. If deletion and loss remain indistinguishable, leave activation blocked. The command cannot waive the finding.
+
+For a solo battle with `sqlite-history` and reason `linkage-mismatch`, use the match ID in the history identifier to compare the saved opening, battle row and encounter. A suspended battle needs its encounter. A completed battle can outlive the encounter, but any surviving encounter must still name the original match. Restore consistent copies before retrying.
+
 ## Interruption, retry and restoration
 
 The coordinator places verified backups under `backups/<sourceHash>/`. Each run creates a new `attempts/run-*/` containing `stage/` and `restore/`. Only the staged campaign database receives conversion writes. The separate restore comes from the backup. The coordinator checks the sources, backup and both copies, then repeats conversion on the stage using persisted decisions without new historical evidence. It compares the decisions and row changes and rechecks the copies before writing `report.json`.

@@ -332,6 +332,19 @@ it('never caches credentials, access checks, or encounter linkage, and preserves
     firstCampaign.selection.encounterId,
   );
 
+  const relink = db.prepare(
+    'UPDATE encounters SET game_session_id=? WHERE id=?',
+  );
+  for (const wrongMatch of [null, 'another-match']) {
+    relink.run(wrongMatch, firstCampaign.selection.encounterId);
+    expect(() => loadSoloBattle(firstCampaign.access, matchId)).toThrow(
+      /Stored solo encounter and match disagree/,
+    );
+  }
+  relink.run(matchId, firstCampaign.selection.encounterId);
+  expect(loadSoloBattle(firstCampaign.access, matchId)).toEqual(active);
+  expect(fullProofs).toHaveBeenCalledTimes(0);
+
   // Stale expectedEvents and refused commands must still throw without poisoning the cache.
   expect(() =>
     commitSoloAction(

@@ -738,8 +738,37 @@ The coordinator SHALL require an explicit set of stopped copies, verify a backup
 - **THEN** the report identifies the blocker and prevents activation
 - **AND** absent optional links remain available for investigation
 
+#### Scenario: A required campaign is missing
+
+- **WHEN** a retained row, hosted match or campaign journal names a campaign absent from the supplied campaign store
+- **THEN** the rehearsal SHALL block activation and report the missing campaign ID and referencing table or journal
+- **AND** retained receipts alone SHALL NOT establish an intentional deletion
+
+#### Scenario: A solo battle outlives its encounter
+
+- **WHEN** a solo battle is inspected before or after settlement
+- **THEN** an existing encounter SHALL name the saved match and agree with the state reconstructed from events
+- **AND** only a completed battle MAY lack an encounter row
+- **AND** a missing or different match ID on a present row SHALL block activation and continuation
+
 #### Scenario: A pending review survives a successful restoration
 
 - **WHEN** the supplied records reconcile but a GM decision remains
 - **THEN** the report distinguishes clean data from readiness and the command exits with status 3
 - **AND** status 0 requires no blockers and no outstanding review for the supplied set
+
+### Requirement: Recognize a saved campaign edit with server-owned rules
+
+The browser SHALL compare a pending flush with the stored record using the schema version, campaign id, save timestamp, origin device and every body field except the server-owned house rules. The existing instance and version checks SHALL still apply.
+
+#### Scenario: A reload or return follows a successful flush
+
+- **GIVEN** an edit flushed at version N and retained house rules on the server
+- **WHEN** the same campaign instance returns the matching write at N+1
+- **THEN** the browser SHALL recognize its write and use N+1 as the base for later edits
+- **AND** an edit made after the flush SHALL remain dirty
+
+#### Scenario: Another write has the same rules
+
+- **WHEN** the record at N+1 differs in a client-written field, save timestamp or origin device
+- **THEN** the browser SHALL NOT adopt that record as its own flush
