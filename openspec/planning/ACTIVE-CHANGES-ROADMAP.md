@@ -1,6 +1,6 @@
 # MekStation rework
 
-**Phases 0–5 are complete in the repository.** The campaign wizard offers **Solo campaign battles**. The current writer records the reviewed battle inputs. The [Phase 5 audit](../../docs/audits/2026-12-14-phase-5-shared-battles.md) covers shared play, recovery and conversion on isolated copies. Live stores are untouched. Phase 6 remains pending.
+**Phases 0–5 are complete in the repository.** The campaign wizard offers **Solo campaign battles**. The [Phase 5 audit](../../docs/audits/2026-12-14-phase-5-shared-battles.md) covers shared rules review, recorded battle inputs and conversion on isolated copies. The [recovery follow-up](../../docs/audits/2026-12-15-phase-5-recovery.md) confirms server recovery of an accepted request. Two browsers could not launch a co-op mission, and completing one on the server did not settle the campaign. Live stores are untouched. Phase 6 remains pending.
 
 ## Decisions · 12 December 2026
 
@@ -66,7 +66,7 @@
 
 ## 5 · Convert and switch once
 
-**5.1 · Shared play and conversion.** The [shared campaign source](../../src/lib/campaign/authority/sharedCampaignRules.ts) verifies the GM at commit. Members review the saved rules before launch. Solo, shared, standalone and simulated battles use the recorded opening. The [Phase 5 audit](../../docs/audits/2026-12-14-phase-5-shared-battles.md) records where designs, visibility, retries, replay, rewind and continued play were checked.
+**5.1 · Shared rules and conversion.** The [shared campaign source](../../src/lib/campaign/authority/sharedCampaignRules.ts) verifies the GM at commit. Members review the saved rules before launch. Solo, shared, standalone and simulated battles use the recorded opening. The [Phase 5 audit](../../docs/audits/2026-12-14-phase-5-shared-battles.md) records where designs, visibility, replay, rewind and continued play were checked. A host can retry the original request from the same page or reopen a checkpointed encounter. [Co-op preview limits](../../docs/audits/2026-12-15-phase-5-recovery.md#co-op-preview-limits) include a reload before that checkpoint, participation across browsers and delivery of hosted outcomes.
 
 **House rules.** [Shared review and older saves](CAMPAIGN-HOUSE-RULES.md#phase-5--compatibility-and-cutover) use the authenticated campaign source. Only verified equivalence permits an automatic v1 selection. A difference or unknown prior behavior needs a GM decision. A saved choice applies to future battles.
 

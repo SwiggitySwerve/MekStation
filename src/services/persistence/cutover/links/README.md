@@ -21,7 +21,13 @@ Block activation on any finding. Severities are `conflict`, `dangling`, `ambiguo
 
 A roster unit's frozen construction is optional, because legacy and adopted assignments may never have had one, except for a unit that a solo battle's launch manifest names. Solo launch admits only a bound copy, and the copy is write-once. Solo settlement reads that copy again, so a missing copy is dangling there (`deployedRosterUnits` in `campaignLinks.ts`).
 
-For a hosted match, check each campaign named in the co-op mission and registration. A repeated ID counts once. Different IDs raise `battle-claimed-by-campaigns`, even if both campaigns exist. A missing target also raises `dangling-reference`. A co-op record without a nonblank string ID raises `unparseable-record`. The inventory keeps the mission as the first lookup for delivery checks.
+For a hosted match, check each campaign named in the co-op mission and registration. A repeated ID counts once. Different IDs raise `battle-claimed-by-campaigns`, even if both campaigns exist. A missing target also raises `dangling-reference`. The stored ID must already match the [multiplayer identity rule](../../../../types/multiplayer/MultiplayerEntityId.ts). Blank, untrimmed and oversized IDs raise `unparseable-record`. The inventory keeps the mission as the first lookup for delivery checks.
+
+## Co-op sessions and claims
+
+[Session lookup](sessionLinks.ts) first checks the campaign and session pair in `campaign_session`. Registration can precede the first readiness or branch revision. Until that row exists, the registering match can supply the session identity. Both its key and stored match ID must equal the session ID, and its co-op registration must name the same campaign. A mission match alone cannot stand in for registration. An omitted match store leaves the reference unchecked. A supplied store with no matching registration leaves it dangling. Seats, claims, mission matches and hosted encounters all use this lookup.
+
+[Campaign creation](../../../../lib/campaign/authority/campaignCreationCheckpoint.ts) reserves a claim for each tactical slot. A `ForceClaimToCreation` link requires a slot placeholder and evidence of the GM seat in the same session, including a historical binding. Each referenced force must exist. An actual mission with the reserved ID is ambiguous. Every other claim must name an existing mission.
 
 ## Phase 5 launch and rule evidence
 

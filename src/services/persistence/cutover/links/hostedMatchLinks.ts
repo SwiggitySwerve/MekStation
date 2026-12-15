@@ -6,13 +6,13 @@
  */
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
+import { MultiplayerEntityIdSchema } from '@/types/multiplayer/MultiplayerEntityId';
+
+import type { CampaignSessionLookup } from './sessionLinks';
+
 import { type ICampaignIndex } from './campaignLinks';
 import { type SqliteLinkCollector } from './sqliteLinkCollector';
-import {
-  type ISqliteLinkRow,
-  type SqliteLinkReader,
-  text,
-} from './sqliteLinkReader';
+import { type ISqliteLinkRow, type SqliteLinkReader } from './sqliteLinkReader';
 import { SqliteLinkKind } from './sqliteLinkTypes';
 
 export interface IHostedMatch {
@@ -21,11 +21,35 @@ export interface IHostedMatch {
   readonly campaignIds: ReadonlySet<string>;
 }
 
+/**
+ * Read bindings in delivery order, including any registered state.
+ * Retain conflicting IDs but never use an arbitrary payload as an ID.
+ */
+export function hostedCampaignIds(
+  meta: IMatchMeta,
+  invalid: () => void,
+): ReadonlySet<string> {
+  const ids = new Set<string>();
+  for (const binding of [
+    meta.coopMission,
+    meta.coopCampaign,
+    meta.coopCampaign?.state,
+  ]) {
+    if (binding === undefined) continue;
+    const id = binding?.campaignId;
+    const parsed = MultiplayerEntityIdSchema.safeParse(id);
+    if (!parsed.success || parsed.data !== id) invalid();
+    else ids.add(id);
+  }
+  return ids;
+}
+
 export function linkHostedMatches(
   metas: ReadonlyMap<string, IHostedMatch>,
   campaign: SqliteLinkReader | null,
   campaigns: ICampaignIndex,
   encounters: ReadonlyMap<string, readonly ISqliteLinkRow[]>,
+  session: CampaignSessionLookup,
   out: SqliteLinkCollector,
 ): void {
   for (const { row, meta, campaignIds } of metas.values()) {
@@ -46,19 +70,13 @@ export function linkHostedMatches(
     if (!mission || !campaignIds.has(mission.campaignId)) continue;
     const { campaignId } = mission;
     const owner = campaigns.parsed.get(campaignId);
-    const sessions = (campaign?.table('campaign_session').rows ?? []).filter(
-      (session) =>
-        text(session.cells.campaign_id) === campaignId &&
-        text(session.cells.session_id) === mission.sessionId,
-    );
     out.link({
       kind: SqliteLinkKind.MatchToCampaignSession,
       from: row.ref,
       field: 'meta_json.coopMission.sessionId',
       targetId: mission.sessionId,
-      targets: sessions.map((session) => session.ref),
+      ...session(campaignId, mission.sessionId),
       required: true,
-      checked,
     });
     out.link({
       kind: SqliteLinkKind.MatchToMission,

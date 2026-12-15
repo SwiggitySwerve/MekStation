@@ -20,13 +20,10 @@ import {
 import { analyzeFileHistory, type IFileInventory } from '../files';
 import {
   inspectSqliteHistories,
-  type ISqliteHistoryReport,
   SqliteHistoryKind,
-  SqliteHistoryIssueCode,
   inspectAndVerifyHostedContinuations,
 } from '../histories';
 import {
-  SqliteLinkKind,
   SqliteLinkStatus,
   type ISqliteLink,
   type ISqliteLinkInventory,
@@ -38,6 +35,7 @@ import {
 } from '../reconcile';
 import { inventorySqliteDatabase } from '../sqlite';
 import { checkStandaloneDatabase } from '../sqlite/sqliteCopyFiles';
+import { campaignEvidenceBlockers } from './campaignEvidence';
 import {
   checkRecordedBattles,
   type IRehearsalBlocker,
@@ -88,46 +86,6 @@ function databaseSummary(
     rows: inventory.tables.reduce((n, t) => n + t.rowCount, 0),
     references: inventory.edges.reduce((n, e) => n + e.edgeCount, 0),
   };
-}
-
-/**
- * Receipts can survive deletion and older journals may have no receipt.
- * Neither proves that the owner intended to remove the campaign. Keep the
- * original findings and expose only the missing ID and the source of the
- * reference, never row keys that could include private owner or command IDs.
- */
-function missingCampaigns(
-  links: ISqliteLinkInventory,
-  histories: ISqliteHistoryReport,
-): IRehearsalBlocker[] {
-  const issues: IRehearsalBlocker[] = [];
-  for (const link of links.links)
-    if (
-      link.status === SqliteLinkStatus.Dangling &&
-      (link.kind === SqliteLinkKind.RowToCampaign ||
-        link.kind === SqliteLinkKind.MatchToCampaign)
-    )
-      issues.push({
-        code: 'missing-campaign',
-        id: link.targetId,
-        reason: link.from.table,
-      });
-
-  const present = new Set(
-    links.campaigns.map((campaign) => campaign.campaignId),
-  );
-  for (const history of histories.histories)
-    if (
-      history.kind === SqliteHistoryKind.JournalStream &&
-      history.campaignId !== null &&
-      !present.has(history.campaignId)
-    )
-      issues.push({
-        code: 'missing-campaign',
-        id: history.campaignId,
-        reason: 'campaign-journal',
-      });
-  return issues;
 }
 
 async function browserProof(
@@ -241,13 +199,7 @@ export async function inspectCopy(
         inspection: await inspectSqliteHistories(handles),
         continuations: null,
       };
-  issues.push(...missingCampaigns(links, histories));
-  // An old completed recording can still be reviewed without its rules.
-  // Every other issue, including an unexplained discarded branch of a
-  // completed match, needs resolution before the stores can switch.
-  for (const { historyId: id, code: reason } of histories.issues)
-    if (reason !== SqliteHistoryIssueCode.ProvenanceMissing)
-      issues.push({ code: 'sqlite-history', id, reason });
+  issues.push(...campaignEvidenceBlockers(campaign, links, histories));
   for (const check of hosted?.checks ?? [])
     if (!check.verified)
       issues.push({

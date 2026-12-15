@@ -16,7 +16,11 @@ export type SweepWindow = {
       subscribe: (listener: (state: CampaignSnapshot) => void) => () => void;
     };
     campaignPersistence: {
-      getState: () => { dirty: boolean; saveState: string };
+      getState: () => {
+        dirty: boolean;
+        saveState: string;
+        baseVersion: number;
+      };
     };
   };
 };
@@ -64,11 +68,39 @@ export interface ControllerProbe {
   visibilityState: DocumentVisibilityState;
 }
 
+/** A newly claimed WebKit page can have a controller during activation. */
+export async function waitForActivatedController(page: Page): Promise<void> {
+  // waitForFunction treats an async predicate's Promise as truthy on its first
+  // poll. Check the resolved registration and the controller on every attempt.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const registration = await navigator.serviceWorker?.getRegistration();
+          const controller = navigator.serviceWorker?.controller;
+          return (
+            controller?.state === 'activated' &&
+            registration?.active?.state === 'activated' &&
+            registration.active.scriptURL === controller.scriptURL
+          );
+        }),
+      { timeout: 30_000 },
+    )
+    .toBe(true);
+}
+
+/** Let the first document finish installing the worker before navigating.
+ * WebKit can otherwise leave the next document without a controller. */
+export async function openControlledHome(page: Page): Promise<void> {
+  await page.goto('/');
+  await waitForActivatedController(page);
+}
+
 export async function probeController(
   page: Page,
   warmFetchPath: string,
 ): Promise<ControllerProbe> {
-  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  await waitForActivatedController(page);
   return page.evaluate(async (path) => {
     const snapshot = () => ({
       controlled: navigator.serviceWorker.controller !== null,

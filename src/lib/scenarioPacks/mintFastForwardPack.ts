@@ -9,23 +9,9 @@
  * headless jest run does not:
  *
  *  1. **A roster-projection snapshot.** The live GET returns whatever the
- *     server persisted, which already includes `rosterProjection` (the
- *     server mirrors `useCampaignRosterStore` on every PUT). A headless
- *     fast-forward run never PUTs anything — `fastForwardCampaign()` drives
- *     `useCampaignStore` directly (module doc: "imports nothing from
- *     dayAdvancement.ts... loops `useCampaignStore().advanceDay()`") — so
- *     this module builds the SAME `SerializedCampaignRosterState` shape
- *     `useCampaignPersistenceStore.ts`'s own (private, unexported)
- *     `readLiveRosterSnapshot`/`serializeRosterEntry`/`cloneRosterMission`
- *     trio builds, reading `useCampaignRosterStore.getState()` directly
- *     (the fast-forward fixture seeds this store — `fastForwardFixture.ts`'s
- *     `seedFastForwardRoster` — and `postBattleProcessor`'s pilot-attribution
- *     writes land there too, design D9). Duplicated here rather than
- *     exporting the private helpers: the persistence store's version reads
- *     `roster.campaignId` implicitly (the store IS the roster for whichever
- *     campaign is currently loaded); this version takes `campaignId`
- *     explicitly so a minter never accidentally serializes an unrelated
- *     roster.
+ *     server persisted. Headless runs read the same roster projection
+ *     as campaign saves. The pack builder also requires a match with the
+ *     requested campaign ID before it can include the roster.
  *  2. **The envelope wrap + canonicalization pass**, composed here as one
  *     call so every fast-forward mint mode (economy, maintenance) shares
  *     the exact same dump path — `buildSerializedCampaign` (pre-existing
@@ -40,59 +26,19 @@
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
-import type {
-  SerializedCampaignRosterEntry,
-  SerializedCampaignRosterMissionRecord,
-  SerializedCampaignRosterState,
-} from '@/types/campaign/SerializedCampaign';
+import type { SerializedCampaignRosterState } from '@/types/campaign/SerializedCampaign';
 
 import {
   buildSerializedCampaign,
   getDeviceId,
 } from '@/lib/campaign/persistence';
+import { snapshotCampaignRoster } from '@/stores/campaign/campaignRosterStore.helpers';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
 import type { CampaignPackPayload } from './packSchemas';
 
 import { campaignPackSchema } from './packSchemas';
 import { canonicalizePackPayload } from './packStamping';
-
-// =============================================================================
-// Roster-projection snapshot (mirrors useCampaignPersistenceStore.ts's
-// private readLiveRosterSnapshot/serializeRosterEntry/cloneRosterMission —
-// see module doc point 1 for why this cannot simply import them).
-// =============================================================================
-
-function dateToIsoOrEpoch(value: Date | string | undefined): string {
-  if (!value) return new Date(0).toISOString();
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime())
-    ? new Date(0).toISOString()
-    : date.toISOString();
-}
-
-function dateToIsoOrUndefined(
-  value: Date | string | undefined,
-): string | undefined {
-  if (!value) return undefined;
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
-}
-
-/** `ICampaignRosterEntry` -> `SerializedCampaignRosterEntry` — the exact transform `useCampaignPersistenceStore.ts`'s `serializeRosterEntry` performs. */
-function serializeRosterPilotEntry(
-  entry: ICampaignRosterEntry,
-): SerializedCampaignRosterEntry {
-  const { hireDate, lastPromotionDate, salary, ...rest } = entry;
-  const promotionDate = dateToIsoOrUndefined(lastPromotionDate);
-  return {
-    ...rest,
-    hireDate: dateToIsoOrEpoch(hireDate),
-    ...(salary ? { salary: salary.amount } : {}),
-    ...(promotionDate ? { lastPromotionDate: promotionDate } : {}),
-  };
-}
 
 /**
  * Builds a `SerializedCampaignRosterState` snapshot from the LIVE
@@ -107,24 +53,13 @@ export function buildFastForwardRosterProjectionSnapshot(
   campaignId: string,
 ): SerializedCampaignRosterState {
   const roster = useCampaignRosterStore.getState();
-  if (roster.campaignId !== campaignId) {
+  const snapshot = snapshotCampaignRoster(campaignId, roster);
+  if (!snapshot) {
     throw new Error(
       `buildFastForwardRosterProjectionSnapshot: roster store's campaignId "${roster.campaignId}" does not match requested "${campaignId}" — the fast-forward fixture must seed the roster store before minting`,
     );
   }
-  return {
-    campaignId,
-    units: roster.units.map((unit) => ({ ...unit })),
-    pilots: roster.pilots.map(serializeRosterPilotEntry),
-    missions: roster.missions.map(
-      (mission): SerializedCampaignRosterMissionRecord => ({
-        ...mission,
-        deployedUnitIds: [...mission.deployedUnitIds],
-      }),
-    ),
-    activeMissionId: roster.activeMissionId,
-    missionCount: roster.missionCount,
-  };
+  return snapshot;
 }
 
 // =============================================================================

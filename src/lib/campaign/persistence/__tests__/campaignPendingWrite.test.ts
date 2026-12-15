@@ -5,7 +5,7 @@
  * No row in this file reads a timestamp, and the first group pins that: the
  * decision input has no clock to read.
  *
- * @spec openspec/changes/adopt-pending-campaign-write/specs/campaign-persistence/spec.md
+ * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 import {
@@ -47,6 +47,7 @@ function decide(
     liveIsCoop: false,
     cachedInstanceId: INSTANCE,
     editedBeforeLoad: false,
+    localCopyMatchesFlush: () => true,
     ...overrides,
     digestOf,
     record: {
@@ -114,6 +115,26 @@ describe('decidePendingWrite', () => {
         kind: 'keep-local',
         viaFlush: true,
       });
+    });
+
+    it('checks the local copy even when the old edit counters agree', () => {
+      const localCopyMatchesFlush = jest.fn(() => false);
+      expect(
+        decide({ marker: flushed, version: 8, localCopyMatchesFlush }).decision,
+      ).toEqual({ kind: 'keep-local', viaFlush: true });
+      expect(localCopyMatchesFlush).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not compare the local copy until the server proves the flush landed', () => {
+      const localCopyMatchesFlush = jest.fn(() => true);
+      const { decision } = decide({
+        marker: flushed,
+        version: 8,
+        digestOf: () => 'different-write',
+        localCopyMatchesFlush,
+      });
+      expect(decision).toMatchObject({ kind: 'conflict' });
+      expect(localCopyMatchesFlush).not.toHaveBeenCalled();
     });
 
     it('keeps local when this document edited before its first read landed', () => {

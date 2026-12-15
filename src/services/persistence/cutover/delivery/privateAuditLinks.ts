@@ -23,6 +23,10 @@ import { DeliveryIssueCode as Code } from './deliveryTypes';
 
 const COMMITTED = new Set(['accepted', 'published']);
 
+export function isCommittedAction(row: ISqliteLinkRow): boolean {
+  return COMMITTED.has(str(row, 'lifecycle_state') ?? '');
+}
+
 /** Audit column -> journal batch column holding the same value. */
 const RANGE_FIELDS = [
   ['stream_type', 'stream_type'],
@@ -72,7 +76,7 @@ export function checkPrivateAuditLinks(ctx: IDeliveryContext): {
   const receipts = matchCommands(ctx);
   const audited = new Set(audit.map((row) => str(row, 'command_id')));
   for (const row of audit) {
-    if (!COMMITTED.has(str(row, 'lifecycle_state') ?? '')) continue;
+    if (!isCommittedAction(row)) continue;
     const commandId = str(row, 'command_id');
     const batch = batches.get(commandId);
     if (batch) {

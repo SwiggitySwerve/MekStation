@@ -1,10 +1,12 @@
+/** @spec openspec/specs/coop-campaign-sync/spec.md */
 import { expect, test } from '@playwright/test';
 
 import { assertPreviewAccessibility } from './helpers/multiplayerPreviewAccessibility';
 
 const hosted =
   'You cannot yet select enemy targets, and some matches stop before they finish.';
-const coop = 'Some campaign changes can be lost after saving or reloading.';
+const coop =
+  'Co-op missions may fail to launch or record results. You can lose changes after saving or reloading.';
 const p2p =
   "Peer-to-peer lobbies can't connect because the connection service they use is unavailable. Battles also do not yet stay in sync between two players.";
 

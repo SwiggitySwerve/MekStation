@@ -225,7 +225,6 @@ export default function handler(
   }
   // The reader gate depends on the caller's declared level.
   varyByLifecycleRules(res);
-  res.setHeader('Cache-Control', 'no-store');
   let outcome: Outcome;
   try {
     outcome = resolve(req, res, campaignId, asked);

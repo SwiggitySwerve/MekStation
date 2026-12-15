@@ -10,17 +10,41 @@
  * @see ./useCampaignRosterStore.ts
  */
 
+import type { SerializedCampaignRosterState } from '@/types/campaign/SerializedCampaign';
 import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
 
+import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import {
   deriveRosterReadiness,
   type IRosterUnitProjection,
 } from '@/types/campaign/RosterUnitProjection';
 
 import type {
+  CampaignRosterState,
   IUnitDamageState,
   UnitReadiness,
 } from './campaignRosterStore.types';
+
+/** A save and a fast-forward pack must carry the same campaign's roster.
+ * @spec openspec/specs/campaign-persistence/spec.md
+ */
+export function snapshotCampaignRoster(
+  campaignId: string,
+  roster: CampaignRosterState,
+): SerializedCampaignRosterState | undefined {
+  if (roster.campaignId !== campaignId) return undefined;
+  return {
+    campaignId,
+    units: roster.units.map((unit) => ({ ...unit })),
+    pilots: roster.pilots.map(serializeRosterEntry),
+    missions: roster.missions.map((mission) => ({
+      ...mission,
+      deployedUnitIds: [...mission.deployedUnitIds],
+    })),
+    activeMissionId: roster.activeMissionId,
+    missionCount: roster.missionCount,
+  };
+}
 
 /**
  * Generate a short, collision-resistant id.

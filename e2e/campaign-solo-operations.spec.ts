@@ -32,7 +32,9 @@ import {
   recordedCondition,
 } from './helpers/soloCampaignSettlement';
 
-test.use({ trace: 'off', video: 'off' });
+// The lost-reply check must intercept the Apply request. WebKit can send
+// requests from a controlled page past Playwright's route handler.
+test.use({ trace: 'off', video: 'off', serviceWorkers: 'block' });
 test.describe('Solo campaign operations @campaign', () => {
   test.setTimeout(240_000);
   test('create, deploy, close, recover and review a real battle', async ({
@@ -75,7 +77,9 @@ test.describe('Solo campaign operations @campaign', () => {
     });
     await expect(inherited).toBeChecked();
     await expect(inherited).toBeFocused();
-    await inherited.press('ArrowRight');
+    // The default is last. Move to the preceding choice without relying
+    // on a browser wrapping from the end of a native radio group.
+    await inherited.press('ArrowUp');
     await expect(
       editor.getByRole('radio', { name: '0', exact: true }),
     ).toBeChecked();

@@ -23,8 +23,17 @@ import {
 /** Response header naming why a read-only response was served. */
 export const LIFECYCLE_DIAGNOSTIC_HEADER = 'X-MekStation-Lifecycle-Diagnostic';
 
-/** Marks a response as varying by the caller's declared reader level. */
+function preventLifecycleCaching(res: NextApiResponse): void {
+  res.setHeader('Cache-Control', 'no-store');
+}
+
+/**
+ * The reader level affects the answer, but an offline HTTP cache can
+ * replay a response without checking Vary. Keep these reads network-only.
+ * @spec openspec/specs/pwa-offline-system/spec.md
+ */
 export function varyByLifecycleRules(res: NextApiResponse): void {
+  preventLifecycleCaching(res);
   const current = res.getHeader('Vary');
   const tokens = (Array.isArray(current) ? current : [String(current ?? '')])
     .flatMap((value) => value.split(','))
@@ -61,7 +70,7 @@ export function refuseCampaignLifecycle(
   }
   const upgrade = lifecycleUpgradeValue(verdict);
   if (upgrade !== null) res.setHeader('Upgrade', upgrade);
-  res.setHeader('Cache-Control', 'no-store');
+  preventLifecycleCaching(res);
   res.status(verdict.status).json(lifecycleRefusalBody(verdict));
   return true;
 }

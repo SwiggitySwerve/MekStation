@@ -6,8 +6,9 @@
  * worker used to store every ok same-origin GET and replay it offline, and the
  * server's `Vary: X-MekStation-Lifecycle-Rules` on `GET /api/campaigns/[id]`
  * was the only thing keying that copy by reader level. API GETs are now
- * network-only (W1.2-swapicache): the worker leaves them to the browser. This
- * spec drives a production build with the worker controlling the page:
+ * network-only in the worker. Firefox can also replay an HTTP cache entry
+ * offline without checking Vary. The server must send no-store so neither
+ * reader can receive that copy. The production worker controls the page.
  *
  *   1. a campaign row holding a version 2 contract is stored (header 2);
  *   2. the page, under the worker, fetches it with header 2;
@@ -27,6 +28,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { storedContractRulesV2 } from './fixtures/lifecycleContract';
+import { openControlledHome } from './helpers/campaignUnload';
 
 const HEADER = 'X-MekStation-Lifecycle-Rules';
 
@@ -128,15 +130,7 @@ test('the worker never replays a level 2 campaign body to a header-less request 
   expect(await refused.text()).not.toContain('lifecycleRulesVersion');
 
   // 2. The page, controlled by the real worker, fetches with header 2.
-  await page.goto('/');
-  await page.waitForFunction(
-    async () => {
-      const registration = await navigator.serviceWorker?.ready;
-      return Boolean(registration && navigator.serviceWorker.controller);
-    },
-    undefined,
-    { timeout: 30_000 },
-  );
+  await openControlledHome(page);
   const online = await page.evaluate(
     async ({ target, header }) => {
       const res = await fetch(target, { headers: { [header]: '2' } });

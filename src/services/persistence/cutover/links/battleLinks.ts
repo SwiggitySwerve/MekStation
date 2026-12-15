@@ -19,7 +19,12 @@ import {
   reportLaunchOverlaps,
   scanEncounterLaunches,
 } from './encounterLinks';
-import { type IHostedMatch, linkHostedMatches } from './hostedMatchLinks';
+import {
+  hostedCampaignIds,
+  type IHostedMatch,
+  linkHostedMatches,
+} from './hostedMatchLinks';
+import { campaignSessionLookup, scanSessions } from './sessionLinks';
 import { indexBy, type SqliteLinkCollector } from './sqliteLinkCollector';
 import {
   integer,
@@ -107,21 +112,10 @@ export function scanBattles(
         [row.ref],
         `hosted match ${matchId}: metadata names match ${String(meta.matchId)}`,
       );
-    // Each co-op record must identify a campaign. Keep both claims when
-    // they disagree so the inventory can report the conflict and each
-    // missing target. Never copy a malformed JSON value into the report.
-    const campaignIds = new Set<string>();
-    for (const binding of [meta.coopMission, meta.coopCampaign]) {
-      if (binding === undefined) continue;
-      const id = binding?.campaignId;
-      if (typeof id !== 'string' || !id.trim()) {
-        unparseable(row.ref, `hosted match ${matchId}: invalid campaign id`);
-        continue;
-      }
-      campaignIds.add(id);
-      // Preserve the mission-first lookup used by outcome delivery.
-      entry.hostedCampaignId ??= id;
-    }
+    const campaignIds = hostedCampaignIds(meta, () =>
+      unparseable(row.ref, `hosted match ${matchId}: invalid campaign id`),
+    );
+    entry.hostedCampaignId ??= campaignIds.values().next().value ?? null;
     entry.hostedSessionId = meta.coopMission?.sessionId ?? null;
     if (meta.config?.encounterId)
       entry.encounterIds.push(meta.config.encounterId);
@@ -270,7 +264,9 @@ export function scanBattles(
         `receipt ${matchId}: the receipt was issued for another battle digest or campaign`,
       );
   }
-  const launches = { campaign, matches, campaigns, encounters, metas };
+  const session = campaignSessionLookup(campaign, matches, metas);
+  if (campaign) scanSessions(campaign, campaigns, session, out);
+  const launches = { campaign, matches, campaigns, encounters, metas, session };
   attachEncounterLaunches(scanEncounterLaunches(launches, out), battle);
   for (const { identity, record } of campaigns.parsed.values()) {
     const id = identity.campaignId;
@@ -366,7 +362,7 @@ export function scanBattles(
     });
   }
 
-  linkHostedMatches(metas, campaign, campaigns, encounters, out);
+  linkHostedMatches(metas, campaign, campaigns, encounters, session, out);
 
   return [...battles.values()]
     .map((entry) => {

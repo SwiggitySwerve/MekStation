@@ -39,6 +39,7 @@ import {
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
+import { reviveRosterEntrySalary } from '@/lib/campaign/persistence/rosterEntry';
 import { normalizeRosterPilotDeparture } from '@/lib/campaign/personnel/statusRules';
 import { selectUnitReadiness } from '@/lib/campaign/readiness/selectUnitReadiness';
 import { backfillLegacyRosterUnitRefs } from '@/lib/campaign/wizard/legacyRosterUnitBackfill';
@@ -317,7 +318,8 @@ export const useCampaignRosterStore = create<CampaignRosterStore>()(
       // until the user sets a real rank).
       version: CAMPAIGN_ROSTER_STORE_VERSION,
       // Merge runs for current-version saves too; a version migration alone
-      // would leave existing v3 Active departures unchanged.
+      // would leave existing v3 Active departures unchanged. The stored copy
+      // is JSON, so a pilot's salary comes back as a number until revived.
       merge: (persistedState, currentState) => {
         const state = persistedState as
           | Partial<CampaignRosterState>
@@ -325,8 +327,8 @@ export const useCampaignRosterStore = create<CampaignRosterStore>()(
         return {
           ...currentState,
           ...state,
-          pilots: (state?.pilots ?? currentState.pilots).map(
-            normalizeRosterPilotDeparture,
+          pilots: (state?.pilots ?? currentState.pilots).map((pilot) =>
+            normalizeRosterPilotDeparture(reviveRosterEntrySalary(pilot)),
           ),
         };
       },

@@ -18,6 +18,12 @@
 
 The engine reconstructs completion from events. A completed solo battle must also yield `campaignOutcome`. The [same encounter check as live recovery](../../../../lib/campaign/battle/soloEncounterLink.ts) applies before and after settlement. A missing encounter row is allowed only after completion. A present row must name the recorded match. A missing or different match ID raises `linkage-mismatch` and prevents review and continuation. A conflicting status raises `status-disagrees-with-events`. An unfinished battle also needs successful recovery and settlement checks.
 
+## Replica journals
+
+The [journal reader](journalHistories.ts) uses the replica owner's item and committed-rules keys. A rules stream needs a corresponding item stream. A missing item stream, malformed grant suffix or ambiguous grant identity raises `linkage-mismatch`. The private history still identifies its stream. The rehearsal names the affected campaign when its ID can be read safely. Otherwise it reports only the stream class, keeping grant IDs out of the summary.
+
+If verification fails, the reader also checks for streams named only by batches, correction leases or artifact manifests. A rejected journal with no surviving stream still raises `journal-unverified`.
+
 ## Hosted match identity
 
 New hosted events carry the server match ID from the opening onward. The [history reader](hostedHistories.ts) validates that ID and every sequence in place. An older host could create its own version 4 session UUID and start using the server match ID on restart. For historical producers only, the opening and game start may share that UUID if no other match or opening claims it. From the third event onward the ID may change once to this match's own ID. An early switch, a second switch or a foreign ID blocks inspection. The reader preserves the stored bytes. This allowance for review gives no permission to continue an active battle with unproven rules.

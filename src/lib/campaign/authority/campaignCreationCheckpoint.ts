@@ -80,6 +80,11 @@ export function playerSlotPlaceholderId(slot: TacticalPlayerSlot): string {
   return `campaign-player-slot:${slot}`;
 }
 
+/** Creation, launch and recovery use these slots in the same order. */
+export const TACTICAL_PLAYER_SLOTS: readonly TacticalPlayerSlot[] = [1, 2];
+export const TACTICAL_SLOT_PLACEHOLDERS: readonly string[] =
+  TACTICAL_PLAYER_SLOTS.map(playerSlotPlaceholderId);
+
 /** The six authority pieces, in the order the requirement names them. */
 export type CampaignCreationCheckpointStage =
   | 'campaign-record'
@@ -286,7 +291,7 @@ function mintPlayerSlots(
       ),
     };
   }
-  const slots: readonly ICommittedPlayerSlot[] = ([1, 2] as const).map(
+  const slots: readonly ICommittedPlayerSlot[] = TACTICAL_PLAYER_SLOTS.map(
     (slot) => ({
       slot,
       placeholderParticipantId: playerSlotPlaceholderId(slot),

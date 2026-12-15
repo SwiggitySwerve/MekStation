@@ -68,6 +68,10 @@ An exit of 2 means activation is blocked. Open the report at the path printed by
 }
 ```
 
+A source stream is reported as `campaign-journal` and a receiving device's item and rules streams as `campaign-replica`. The same ID can have both. A rules stream without its items also raises `sqlite-history` with reason `linkage-mismatch`. If the replica key cannot safely identify a campaign, the diagnostic names only the stream class.
+
+The [campaign evidence check](campaignEvidence.ts) also names surviving assignments, grants, participant cursors, applied views, authority migrations, replacement receipts, operation reviews and staging rows. Check detached journal references, delivery epochs, generations and committed actions by their listed table. A rejected request or a private session ID alone cannot establish campaign ownership. A saved battle report can preserve a reference in its opening, but cannot authorize a launch or prove an outcome. An unreadable reference names only the affected table.
+
 1. Look up each affected ID in the private inventory. The report lists each ID and source once across both copies. A dangling table reference also keeps the general `sqlite-link` finding with reason `dangling-reference`. When a hosted mission and registration disagree, check both campaign IDs in the private inventory. A malformed hosted campaign ID produces `unparseable-record` without exposing its contents.
 2. Compare those records with an independent backup and the owner's account. A retained rule receipt or revoked solo credential can survive deletion. Neither proves intent. A remaining frozen design is another clue because the ordinary delete action removes those designs.
 3. Preserve the receipts and history. If data was lost, recover a consistent set from a verified backup and rehearse fresh copies. If deletion and loss remain indistinguishable, leave activation blocked. The command cannot waive the finding.

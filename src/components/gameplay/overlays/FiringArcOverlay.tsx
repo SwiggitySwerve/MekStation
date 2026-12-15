@@ -222,11 +222,12 @@ function ArcTextBadge({
   const width = style.shortLabel.length * 6 + 10;
   const key = coordToKey(hex);
 
+  // No label of its own: the enclosing hex image's name starts with the
+  // unabbreviated arc label, and an image's contents are presentational.
   return (
     <g
       data-testid={`firing-arc-label-${key}`}
       data-arc-label={style.shortLabel}
-      aria-label={style.label}
     >
       <rect
         x={x - width / 2}
@@ -352,6 +353,7 @@ function FiringArcOverlayComponent({
     <g
       pointerEvents="none"
       data-testid={testId}
+      role="group"
       aria-label="Firing arc overlay"
     >
       {arcHexes.map(({ hex, arc }) => {
@@ -373,6 +375,7 @@ function FiringArcOverlayComponent({
             key={key}
             data-testid={`firing-arc-hex-${key}`}
             data-arc={typedArc}
+            role="img"
             aria-label={title}
             {...projectionAttributes}
           >

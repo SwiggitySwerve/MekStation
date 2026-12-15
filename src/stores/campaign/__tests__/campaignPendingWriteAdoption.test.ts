@@ -231,6 +231,44 @@ describe('a reloaded document that owes the server edits', () => {
       reloadDocument();
     });
 
+    it.each([null, 'other-campaign', 'local'] as const)(
+      'keeps the verified base roster only when its browser copy is missing (%s)',
+      async (rosterKey) => {
+        const base = row(remote, BASE);
+        const roster = {
+          campaignId: local.id,
+          units: [],
+          pilots: [],
+          missions: [],
+          activeMissionId: null,
+          missionCount: 4,
+        };
+        server.record = {
+          ...base,
+          body: { ...base.body, rosterProjection: roster },
+        };
+        if (rosterKey !== null) {
+          useCampaignRosterStore
+            .getState()
+            .initRoster(rosterKey === 'local' ? local.id : rosterKey);
+          useCampaignRosterStore.setState({
+            missionCount: rosterKey === 'local' ? 0 : 9,
+          });
+        }
+
+        await expect(persistence().loadCampaign(local.id)).resolves.toBe(true);
+        await tickDebounce();
+
+        expect(puts()).toHaveLength(1);
+        expect(putBody(0).baseVersion).toBe(BASE);
+        expect(putBody(0).envelope.body.name).toBe(local.name);
+        expect(putBody(0).envelope.body.rosterProjection).toEqual({
+          ...roster,
+          missionCount: rosterKey === 'local' ? 0 : 4,
+        });
+      },
+    );
+
     it('keeps the local copy, comes up dirty and recovered, and replaces nothing', async () => {
       const held = store.getState().campaign;
 
@@ -357,6 +395,94 @@ describe('a reloaded document that owes the server edits', () => {
   });
 
   describe('our flush landed', () => {
+    it('keeps later roster edits when the campaign and the edit counter still match', async () => {
+      editInOldDocument();
+      useCampaignRosterStore.getState().initRoster(local.id);
+      pagehide();
+      server.record = landed(puts()[0]);
+      expect(server.record.body.rosterProjection?.missionCount).toBe(0);
+      reloadDocument();
+      useCampaignRosterStore.setState({ missionCount: 1 });
+
+      await expect(persistence().loadCampaign(local.id)).resolves.toBe(true);
+
+      expect(useCampaignRosterStore.getState().missionCount).toBe(1);
+      expect(persistence().dirty).toBe(true);
+      await tickDebounce();
+      expect(puts()).toHaveLength(2);
+      expect(putBody(1).baseVersion).toBe(BASE + 1);
+      expect(putBody(1).envelope.body.rosterProjection?.missionCount).toBe(1);
+    });
+
+    it('restores a missing roster from the proven flush before saving later campaign edits', async () => {
+      editInOldDocument();
+      useCampaignRosterStore.getState().initRoster(local.id);
+      useCampaignRosterStore.setState({ missionCount: 2 });
+      pagehide();
+      server.record = landed(puts()[0]);
+      reloadDocument();
+      useCampaignRosterStore.getState().reset();
+      store.getState().updateCampaign({ name: 'Edited offline' });
+
+      await expect(persistence().loadCampaign(local.id)).resolves.toBe(true);
+
+      expect(useCampaignRosterStore.getState().missionCount).toBe(2);
+      await tickDebounce();
+      expect(puts()).toHaveLength(2);
+      expect(putBody(1).envelope.body.name).toBe('Edited offline');
+      expect(putBody(1).envelope.body.rosterProjection).toEqual(
+        server.record.body.rosterProjection,
+      );
+    });
+
+    it.each(['failed read', 'held conflict'])(
+      'preserves edits made in a previous document before it could adopt a row (%s)',
+      async (mode) => {
+        editInOldDocument();
+        pagehide();
+        const saved = landed(puts()[0]);
+        const originalClaim = marker();
+        expect(originalClaim?.flush).toBeDefined();
+        reloadDocument();
+        // An older reader could hold a conflict even on its own successful
+        // flush. Simulate the mismatch without changing the stored marker.
+        server.record =
+          mode === 'failed read'
+            ? undefined
+            : { ...saved, savedAt: '1984-01-01T00:00:00.000Z' };
+        await expect(persistence().loadCampaign(local.id)).resolves.toBe(false);
+        expect(persistence()).toMatchObject({
+          saveState: mode === 'failed read' ? 'error' : 'conflict',
+          baseVersion: 0,
+        });
+        store.getState().updateCampaign({ name: 'Played on' });
+        persistence().markDirty();
+        // Carry exactly what an earlier browser saved, including its frozen
+        // edit counter. A new document has no memory of the intervening edit.
+        store.getState().setPendingWrite(originalClaim);
+        reloadDocument();
+        server.record = saved;
+
+        await expect(persistence().loadCampaign(local.id)).resolves.toBe(true);
+
+        expect(switched).toHaveLength(0);
+        expect(store.getState().campaign?.name).toBe('Played on');
+        expect(persistence()).toMatchObject({
+          dirty: true,
+          recoveredPendingWrite: true,
+          baseVersion: BASE + 1,
+        });
+        await tickDebounce();
+        expect(puts()).toHaveLength(2);
+        expect(putBody(1)).toMatchObject({
+          baseVersion: BASE + 1,
+          envelope: { body: { name: 'Played on' } },
+        });
+        expect(marker()).toBeNull();
+        expect(persistence().baseVersion).toBe(BASE + 2);
+      },
+    );
+
     it.each(['legacy', 'server rules'])(
       'adopts a landed flush without a second push (%s)',
       async (mode) => {
@@ -700,6 +826,87 @@ describe('a reloaded document that owes the server edits', () => {
       await tickDebounce();
       expect(puts()).toHaveLength(1);
       expect(putBody(0).baseVersion).toBe(BASE);
+    });
+  });
+
+  describe('a verified record without a roster projection', () => {
+    it.each([
+      { pending: true, matches: false },
+      { pending: false, matches: false },
+      { pending: true, matches: true },
+      { pending: false, matches: true },
+    ])(
+      'binds the roster to the live campaign (pending=$pending, matching=$matches)',
+      async ({ pending, matches }) => {
+        if (pending) {
+          editInOldDocument();
+          reloadDocument();
+        } else {
+          installStore(local);
+        }
+        const held = store.getState().campaign;
+        const roster = useCampaignRosterStore.getState();
+        roster.initRoster(matches ? local.id : 'other-campaign');
+        const unit = {
+          unitId: 'unit-a',
+          unitName: 'Wolverine A',
+          chassisVariant: 'WVR-6R',
+          readiness: 'Ready' as const,
+        };
+        roster.addUnit(unit);
+        useCampaignRosterStore.setState({ missionCount: 3 });
+        const expected = {
+          campaignId: local.id,
+          units: matches ? [unit] : [],
+          pilots: [],
+          missions: [],
+          activeMissionId: null,
+          missionCount: matches ? 3 : 0,
+        };
+        expect(server.record?.body.rosterProjection).toBeUndefined();
+        await expect(persistence().loadCampaign(local.id)).resolves.toBe(true);
+        expect(store.getState().campaign).toBe(held);
+        expect(switched).toHaveLength(0);
+        expect(useCampaignRosterStore.getState()).toMatchObject(expected);
+        await tickDebounce();
+        if (!pending) {
+          expect(puts()).toHaveLength(0);
+          store.getState().updateCampaign({ name: 'After load' });
+          persistence().markDirty();
+          await tickDebounce();
+        }
+        expect(puts()).toHaveLength(1);
+        expect(putBody(0).baseVersion).toBe(BASE);
+        expect(putBody(0).envelope.body.rosterProjection).toEqual(expected);
+      },
+    );
+
+    it('stops a guarded refresh if resetting the roster invalidates its owner', async () => {
+      installStore(local);
+      useCampaignPersistenceStore.setState({
+        campaignId: local.id,
+        baseVersion: BASE,
+      });
+      useCampaignRosterStore.getState().initRoster('other-campaign');
+      let current = true;
+      const unsubscribe = useCampaignRosterStore.subscribe((roster) => {
+        if (roster.campaignId === local.id) current = false;
+      });
+      try {
+        await expect(
+          persistence().refreshAfterCommittedCommand(
+            { kind: 'committed', state: { campaignId: local.id } },
+            { isCurrent: () => current },
+          ),
+        ).resolves.toBe(false);
+      } finally {
+        unsubscribe();
+      }
+      expect(current).toBe(false);
+      expect(switched).toHaveLength(0);
+      expect(persistence()).toMatchObject({ saveState: 'idle', dirty: false });
+      await tickDebounce();
+      expect(puts()).toHaveLength(0);
     });
   });
 
