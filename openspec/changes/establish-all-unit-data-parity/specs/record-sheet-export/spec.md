@@ -34,7 +34,14 @@ Vehicle record-sheet extraction SHALL use explicit `turretConfig`, defaulting to
 
 ### Requirement: Vehicle turret template identity fidelity
 
-Vehicle SVG bindings SHALL map primary `Turret` to the rear turret (`armorPipsTU`, `textArmor_TU`) and secondary `Turret 2` to the front turret (`armorPipsFT`, `textArmor_FT`) on the supported dual-turret template, independently of armor array order. Single-turret VTOL `Turret` or `Chin` SHALL bind to `TU`; rotor armor SHALL bind independently to `RO`. Unsupported dual-turret VTOL configurations SHALL fail extraction and template selection with a clear error.
+Vehicle SVG bindings SHALL map primary `Turret` to the rear turret and secondary `Turret 2` to the front turret (`armorPipsFT`, `textArmor_FT`) independently of armor array order. Standard sheets SHALL use rear `TU` anchors. Superheavy sheets SHALL use rear `RT` anchors and support the older `TU` text and pip IDs when the corresponding `RT` IDs are absent. Single-turret VTOL `Turret` or `Chin` SHALL bind to `TU`. Rotor armor SHALL bind independently to `RO`. Unsupported dual-turret VTOL configurations SHALL fail extraction and template selection with a clear error.
+
+#### Scenario: Superheavy rear armor on both template versions
+
+- **GIVEN** a superheavy dual-turret vehicle and a Letter or A4 template with rear anchors named `TU` or `RT`
+- **WHEN** preview or export applies the vehicle bindings
+- **THEN** the rear and front labels and pip counts SHALL match their separate armor values
+- **AND** the original template asset SHALL remain unchanged
 
 #### Scenario: Unequal dual turrets in reversed array order
 

@@ -55,6 +55,7 @@ import {
 import { bindProtoMech } from './protomech/bindings';
 import { selectProtoMechTemplate } from './protomech/selectTemplate';
 import { renderProtoMechSVG } from './protoMechRenderer';
+import { VEHICLE_TEMPLATE_IDS } from './templateElementIds';
 import {
   TemplateRecordSheetRenderer,
   type PipFill,
@@ -126,9 +127,11 @@ async function renderViaTemplate(
     pips: readonly PipFill[];
     inventory?: readonly IRecordSheetEquipment[];
   },
+  prepareTemplate?: (doc: Document) => void,
 ): Promise<string> {
   const renderer = new TemplateRecordSheetRenderer();
   await renderer.loadTemplate(templatePath(templateKey, paperSize));
+  prepareTemplate?.(renderer.document);
   // Resolve the inventory region before mount detaches the SVG from its document.
   if (bindings.inventory)
     renderEquipmentTable(renderer.document, bindings.inventory, {
@@ -207,6 +210,23 @@ async function renderViaSmallUnitTemplate(
 }
 
 /**
+ * The bundled v0.3.1 sheets use TU for the superheavy rear turret.
+ * Normalize only the parsed copy, before mount detaches it from its document.
+ * @spec openspec/changes/establish-all-unit-data-parity/specs/record-sheet-export/spec.md
+ */
+function normalizeRearTurretAnchors(doc: Document): void {
+  const ids = VEHICLE_TEMPLATE_IDS;
+  for (const [legacy, current] of [
+    [ids.textArmor_TU, ids.textArmor_RT],
+    [ids.armorPipsTU, ids.armorPipsRT],
+  ] as const) {
+    if (!doc.getElementById(current)) {
+      doc.getElementById(legacy)?.setAttribute('id', current);
+    }
+  }
+}
+
+/**
  * Render a vehicle unit, template-primary with skeleton fallback.
  */
 export async function renderVehicleTemplated(
@@ -215,7 +235,15 @@ export async function renderVehicleTemplated(
 ): Promise<string> {
   try {
     const key = selectVehicleTemplate(data);
-    return await renderViaTemplate(key, paperSize, bindVehicle(data));
+    const bindings = bindVehicle(data);
+    return await renderViaTemplate(
+      key,
+      paperSize,
+      bindings,
+      bindings.pipCounts.RT === undefined
+        ? undefined
+        : normalizeRearTurretAnchors,
+    );
   } catch (error) {
     logger.warn(
       'Templated vehicle render failed — falling back to skeleton renderer',

@@ -22,9 +22,7 @@ import { VehicleRecordSheetDataSchema } from '@/types/printing/RecordSheetSchema
 
 import assetConfig from '../../../../../../config/mm-data-assets.json';
 import { extractVehicleData } from '../../../recordsheet/dataExtractors.vehicle';
-import { layoutPipsInGroup } from '../../pipEngine';
 import { renderVehicleTemplated } from '../../renderTemplated';
-import { TemplateRecordSheetRenderer } from '../../templateRecordSheetRenderer';
 import { renderVehicleSVG } from '../../vehicleRenderer';
 import { bindVehicle, computeVehiclePipCounts } from '../bindings';
 import { selectVehicleTemplate } from '../selectTemplate';
@@ -299,22 +297,16 @@ const TURRET_ANCHOR_FRAGMENT = `<svg xmlns="http://www.w3.org/2000/svg" width="5
   <g id="armorPipsRO" transform="translate(487.3295,184.18)"><rect x="-87.3" width="174.6" y="0" height="6.8" id="armorRORow00"/></g>
 </svg>`;
 
-async function renderTurretAnchors(data: IVehicleRecordSheetData) {
+async function renderTurretAnchors(
+  data: IVehicleRecordSheetData,
+  template = TURRET_ANCHOR_FRAGMENT,
+) {
   const load = jest
     .spyOn(getMmDataAssetService(), 'loadSVG')
-    .mockResolvedValue(TURRET_ANCHOR_FRAGMENT);
+    .mockResolvedValue(template);
   try {
-    const renderer = new TemplateRecordSheetRenderer();
-    await renderer.loadTemplate(
-      '/record-sheets/templates_us/turret-fixture.svg',
-    );
-    const bindings = bindVehicle(data);
-    renderer.applyBindings(bindings.texts);
-    renderer.applyPips(bindings.pips, (doc, group, fill) => {
-      layoutPipsInGroup(doc, group, fill.count);
-    });
     return new DOMParser().parseFromString(
-      renderer.getSVGString(),
+      await renderVehicleTemplated(data),
       'image/svg+xml',
     );
   } finally {
@@ -323,6 +315,38 @@ async function renderTurretAnchors(data: IVehicleRecordSheetData) {
 }
 
 describe('vehicle turret SVG identity', () => {
+  // @spec openspec/changes/establish-all-unit-data-parity/specs/record-sheet-export/spec.md
+  it.each([
+    ['TU', 7],
+    ['TU', 0],
+    ['RT', 7],
+  ] as const)(
+    'renders superheavy rear armor from the %s template anchor with %i points',
+    async (anchor, current) => {
+      const doc = await renderTurretAnchors(
+        vehicle({
+          isSuperheavy: true,
+          turretConfig: 'Dual',
+          armorLocations: [
+            { location: 'Turret 2', current: 3, maximum: 12 },
+            { location: 'Turret', current, maximum: 10 },
+          ],
+        }),
+        TURRET_ANCHOR_FRAGMENT.replaceAll('TU', anchor),
+      );
+      expect(doc.getElementById('textArmor_RT')?.textContent).toBe(
+        String(current),
+      );
+      expect(
+        doc.getElementById('armorPipsRT')?.querySelectorAll('circle'),
+      ).toHaveLength(current);
+      expect(doc.getElementById('textArmor_FT')?.textContent).toBe('3');
+      expect(
+        doc.getElementById('armorPipsFT')?.querySelectorAll('circle'),
+      ).toHaveLength(3);
+    },
+  );
+
   it.each([false, true])(
     'renders unequal dual turrets with reversed order=%s',
     async (reverse) => {
