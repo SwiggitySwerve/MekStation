@@ -1,15 +1,11 @@
+/** @spec openspec/specs/simulation-system/spec.md */
 import { explicitQuadVeeConversionModeFromUnitData } from '@/engine/adapters/CompendiumAdapter.conversionModes';
 import { mekChassisIdentityFromUnitData } from '@/engine/adapters/CompendiumAdapter.unitIdentity';
-import {
-  Facing,
-  GameSide,
-  IUnitGameState,
-  LockState,
-  MovementType,
-} from '@/types/gameplay';
+import { IUnitGameState, LockState, MovementType } from '@/types/gameplay';
 
 import type { IHydratedUnitData } from './UnitHydrationTypes';
 
+import { facingForPositionedUnit } from '../deployment';
 import { DEFAULT_COMPONENT_DAMAGE } from './SimulationRunnerConstants';
 import { hydrateAmmoStateFromFullUnit } from './UnitHydrationAmmo';
 import {
@@ -78,7 +74,7 @@ export function createHydratedUnitState(
       : {}),
     side,
     position,
-    facing: side === GameSide.Player ? Facing.South : Facing.North,
+    facing: facingForPositionedUnit(side),
     heat: 0,
     movementThisTurn: MovementType.Stationary,
     hexesMovedThisTurn: 0,

@@ -23,6 +23,7 @@
  * recovery row runs after a COLD REOPEN of both.
  *
  * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/design.md (S4)
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -152,6 +153,8 @@ async function openingEvents(): Promise<IGameEvent[]> {
   const scratch = new InMemoryMatchStore({ quiet: true });
   await scratch.createMatch(meta());
   ServerMatchHost.create(MATCH_ID, scratch, {
+    // Production bootstraps carry the match's immutable identity.
+    matchId: MATCH_ID,
     mapRadius: 4,
     turnLimit: 5,
     random: new SeededRandom(42),

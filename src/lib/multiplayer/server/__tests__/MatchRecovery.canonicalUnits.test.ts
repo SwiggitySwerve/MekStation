@@ -5,7 +5,7 @@
  * A restarted active match must still hold adapted catalog units and
  * accept a real unit action, with no HTTP catalog request at all.
  *
- * @spec openspec/changes/harden-multiplayer-transport/specs/multiplayer-server/spec.md
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import * as fs from 'fs';
@@ -13,13 +13,16 @@ import * as path from 'path';
 
 import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
 
+import { toMovementCapability } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
+import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recovery';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { readServerCustomCombatDefinition } from '@/services/units/serverCustomCombatDefinition';
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { Facing } from '@/types/gameplay/HexGridInterfaces';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { nowIso, type IServerMessage } from '@/types/multiplayer/Protocol';
+import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 
 import type { IMatchMeta } from '../IMatchStore';
@@ -255,9 +258,12 @@ describe('boot recovery resolves canonical units before the listener is up', () 
     await registry.closeMatch(RECOVERY_MATCH_ID);
   });
 
-  it('rebuilds the same adapted units from disk as the listening HTTP catalog', async () => {
+  it('rebuilds the same adapted units from disk as the listening HTTP catalog (legacy producer)', async () => {
     const store = await launchedStoreInMovement();
-    const events = await store.getEvents(RECOVERY_MATCH_ID, 0);
+    // The hosted log as every match stored it before activation.
+    const events = historicalBattleEvents(
+      await store.getEvents(RECOVERY_MATCH_ID, 0),
+    );
 
     global.fetch = mockListeningCatalogFetch();
     resetCanonicalUnitService();
@@ -288,10 +294,54 @@ describe('boot recovery resolves canonical units before the listener is up', () 
     expect(viaDisk.getState()).toEqual(viaHttp.getState());
   });
 
-  it('keeps the fromSessionAsync reseed rule for a seeded recovered session', async () => {
+  it('rebuilds the same adapted units from disk as the listening HTTP catalog (current producer)', async () => {
     const store = await launchedStoreInMovement();
+    const events = await store.getEvents(RECOVERY_MATCH_ID, 0);
+    const session = hydrateGameSessionFromEvents(RECOVERY_MATCH_ID, events);
+    // A hosted opening records the match's identity and public seed, and
+    // its dice come from the host's provider, not from that seed.
+    expect(events.every((event) => event.gameId === RECOVERY_MATCH_ID)).toBe(
+      true,
+    );
+    expect(typeof session.config.seed).toBe('number');
+    expect(session.config.houseRules).toBeDefined();
+
+    // The HTTP adapter fromSessionAsync uses, against the listening catalog.
+    global.fetch = mockListeningCatalogFetch();
+    resetCanonicalUnitService();
+    const viaHttp = await deriveAdaptedUnitsFromSession(
+      session,
+      readServerCustomCombatDefinition,
+    );
+
+    resetCanonicalUnitService();
+    const preListenFetch = jest.fn(mockPreListenFetch());
+    global.fetch = preListenFetch as unknown as typeof fetch;
+    const viaDisk = await rebuildSessionFromEvents(RECOVERY_MATCH_ID, events);
+    expect(preListenFetch).not.toHaveBeenCalled();
+
+    expect(viaHttp.map((unit) => unit.id).sort()).toEqual([
+      'opponent-1-marauder-mad-3r',
+      'player-1-atlas-as7-d',
+    ]);
+    for (const unit of viaHttp) {
+      expect(viaDisk.getMovementCapability(unit.id)).not.toBeNull();
+      expect(viaDisk.getMovementCapability(unit.id)).toEqual(
+        toMovementCapability(unit),
+      );
+      expect(viaDisk.getUnitWeapons(unit.id).length).toBeGreaterThan(0);
+      expect(viaDisk.getUnitWeapons(unit.id)).toEqual(unit.weapons);
+    }
+    expect(viaDisk.getSession().config).toEqual(session.config);
+    expect(viaDisk.getState()).toEqual(session.currentState);
+  });
+
+  it('keeps the fromSessionAsync reseed rule for a seeded recovered session (legacy producer)', async () => {
+    const store = await launchedStoreInMovement();
+    // A seeded producer 2 opening. A current opening's seed is part of its
+    // frozen record, so only a legacy one can be given a seed here.
     const events = withRecoverySeed(
-      await store.getEvents(RECOVERY_MATCH_ID, 0),
+      historicalBattleEvents(await store.getEvents(RECOVERY_MATCH_ID, 0)),
       4242,
     );
 

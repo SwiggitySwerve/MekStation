@@ -1,0 +1,54 @@
+/**
+ * State shared by a committed move and its replay. Movement ends any
+ * previous torso twist. Costs, heat and posture belong to their own phases.
+ * @spec openspec/specs/game-session-management/spec.md
+ */
+import {
+  MovementType,
+  type IMovementDeclaredPayload,
+  type IUnitGameState,
+} from '@/types/gameplay';
+
+import {
+  movementStepsUseBackwardMovement,
+  movementStepsUseMechanicalJumpBooster,
+} from './stepPredicates';
+
+type Move = Pick<
+  IMovementDeclaredPayload,
+  'to' | 'facing' | 'movementType' | 'mpUsed' | 'hexesMoved' | 'steps'
+>;
+
+type DeclaredMovementState = Pick<
+  IUnitGameState,
+  | 'position'
+  | 'facing'
+  | 'secondaryFacing'
+  | 'torsoTwist'
+  | 'movementThisTurn'
+  | 'hexesMovedThisTurn'
+  | 'movedBackwardThisTurn'
+  | 'usedMechanicalJumpBoosterThisTurn'
+  | 'isEvading'
+  | 'evasionBonus'
+  | 'sprintedThisTurn'
+>;
+
+export function declaredMovementState(payload: Move): DeclaredMovementState {
+  const isEvading = payload.movementType === MovementType.Evade;
+  return {
+    position: payload.to,
+    facing: payload.facing,
+    secondaryFacing: payload.facing,
+    torsoTwist: undefined,
+    movementThisTurn: payload.movementType,
+    hexesMovedThisTurn: payload.hexesMoved ?? payload.mpUsed,
+    movedBackwardThisTurn: movementStepsUseBackwardMovement(payload.steps),
+    usedMechanicalJumpBoosterThisTurn: movementStepsUseMechanicalJumpBooster(
+      payload.steps,
+    ),
+    isEvading,
+    evasionBonus: isEvading ? 1 : undefined,
+    sprintedThisTurn: payload.movementType === MovementType.Sprint,
+  };
+}

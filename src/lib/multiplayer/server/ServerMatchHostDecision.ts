@@ -46,6 +46,8 @@ export interface IDecideCommandBatchDeps {
    * When set, the scratch session consumes this roller instead of
    * re-seeding from `diceSeed`. The journal-authority host passes the
    * live capture so decide continues the match dice cursor (L1).
+   * Server-owned commands (the co-op opponent) must pass it too: a
+   * `diceSeed` derived from public facts would make their rolls predictable.
    */
   readonly d6Roller?: D6Roller;
 }

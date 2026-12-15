@@ -4,7 +4,8 @@
  *
  * Only the event-log owner may build an IGameSession that sets `events` or
  * `currentState`: createGameSession and hydrateGameSessionFromEvents
- * (gameSessionCore.ts) and appendEvent (gameSessionEvents.ts). A session built
+ * (gameSessionCore.ts), appendEvent and adoptLocalBatch (gameSessionEvents.ts).
+ * The latter only attaches local draw evidence to the held fold. A session built
  * anywhere else carries a state no event of its log produced, which an
  * incremental append would persist (D-8). Existing builders are allow-listed
  * by file and enclosing function, each with its reason.
@@ -31,6 +32,7 @@ const OWNER = new Set([
   'src/utils/gameplay/gameSessionCore.ts#createGameSession',
   'src/utils/gameplay/gameSessionCore.ts#hydrateGameSessionFromEvents',
   'src/utils/gameplay/gameSessionEvents.ts#appendEvent',
+  'src/utils/gameplay/gameSessionEvents.ts#adoptLocalBatch',
 ]);
 
 /**

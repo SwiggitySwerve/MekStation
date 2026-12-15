@@ -1,7 +1,5 @@
-import type {
-  IMapPreset,
-  IObjectiveMarker,
-} from '@/types/scenario/ScenarioInterfaces';
+/** @spec openspec/specs/simulation-system/spec.md */
+import type { IMapPreset } from '@/types/scenario/ScenarioInterfaces';
 
 import {
   type IUnitTemplate,
@@ -10,7 +8,6 @@ import {
 import {
   IGameSession,
   IGameState,
-  IGameConfig,
   IGameUnit,
   IUnitGameState,
   GamePhase,
@@ -26,20 +23,16 @@ import {
   MovementType,
 } from '@/types/gameplay/HexGridInterfaces';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
-import {
-  deriveObjectivePlacementConfig,
-  placeObjectives,
-} from '@/utils/gameplay/objectives';
 
 import { SeededRandom } from '../core/SeededRandom';
 import { ISimulationConfig } from '../core/types';
 import { WeightedTable } from '../core/WeightedTable';
+import { simulationDeployment } from '../deployment';
 import {
   createGridFromMapPreset,
   generatePresetTerrainTiles,
 } from '../presetTerrain';
-import { DEFAULT_GENERATION_OPTIONS } from './types';
+import { simulationBattleConfig } from '../simulationBattleConfig';
 
 /**
  * Per `polish-wave-6.2-gaps` (gap #12, closes PT-003): the default turn
@@ -74,16 +67,6 @@ export function createDefaultTerrainWeights(): WeightedTable<string> {
   return table;
 }
 
-interface UnitRowPlacementContext {
-  readonly units: readonly IGameUnit[];
-  readonly targetR: number;
-  readonly baseFacing: Facing;
-  readonly radius: number;
-  readonly random: SeededRandom;
-  readonly occupiedPositions: Set<string>;
-  readonly unitStates: Record<string, IUnitGameState>;
-}
-
 export class ScenarioGenerator {
   constructor(
     private readonly unitWeights: WeightedTable<IUnitTemplate>,
@@ -91,8 +74,9 @@ export class ScenarioGenerator {
   ) {}
 
   generate(config: ISimulationConfig, random: SeededRandom): IGameSession {
-    const _options = DEFAULT_GENERATION_OPTIONS;
-    const grid = this.generateMap(config.mapRadius, random, config);
+    const gameConfig = simulationBattleConfig(config, config.seed);
+    // Terrain generation precedes force selection on the scenario RNG stream.
+    this.generateMap(config.mapRadius, random, config);
 
     const playerUnits = this.generateForce(
       GameSide.Player,
@@ -108,24 +92,17 @@ export class ScenarioGenerator {
     const allUnits = [...playerUnits, ...opponentUnits];
     const gameUnits = this.createGameUnits(allUnits);
 
-    const unitStates = this.placeUnits(gameUnits, grid, random);
-
-    // Per `add-scenario-objective-engine` (task 2): place objective
-    // hexes for a non-`destroy` scenario. Placement is seeded from the
-    // scenario seed so identical seeds yield identical objective maps.
-    const objectives = this.placeScenarioObjectives(config);
-
-    const objectiveType = config.objectiveType ?? ScenarioObjectiveType.Destroy;
-    const gameConfig: IGameConfig = {
-      mapRadius: config.mapRadius,
-      turnLimit: config.turnLimit,
-      victoryConditions: [
-        objectiveType === ScenarioObjectiveType.Destroy
-          ? 'destruction'
-          : objectiveType,
-      ],
-      optionalRules: [],
-    };
+    const { placements, objectives } = simulationDeployment(config, gameUnits);
+    const unitStates: Record<string, IUnitGameState> = {};
+    gameUnits.forEach((unit, index) => {
+      const { position, facing } = placements[index];
+      unitStates[unit.id] = this.createUnitGameState(
+        unit,
+        position,
+        facing,
+        this.findTemplateByName(unit.name),
+      );
+    });
 
     const gameState: IGameState = {
       gameId: `sim-${config.seed}`,
@@ -134,6 +111,7 @@ export class ScenarioGenerator {
       phase: GamePhase.Initiative,
       activationIndex: 0,
       units: unitStates,
+      rangedRules: gameConfig.houseRules!.values,
       turnEvents: [],
       ...(Object.keys(objectives).length > 0 ? { objectives } : {}),
     };
@@ -149,45 +127,6 @@ export class ScenarioGenerator {
       events: [],
       currentState: gameState,
     };
-  }
-
-  /**
-   * Per `add-scenario-objective-engine` (task 2 + 2.2): derives the
-   * objective placement config from the scenario objective type +
-   * victory conditions, then places objective hexes deterministically
-   * from the scenario seed. Returns an empty map for a markerless
-   * (`destroy` / unset) scenario.
-   *
-   * Deployment rows mirror `placeUnits`: the player occupies
-   * `-(radius - 1)` and the opponent occupies `radius - 1`.
-   */
-  private placeScenarioObjectives(
-    config: ISimulationConfig,
-  ): Record<string, IObjectiveMarker> {
-    const objectiveType = config.objectiveType;
-    if (
-      objectiveType === undefined ||
-      objectiveType === ScenarioObjectiveType.Destroy
-    ) {
-      return {};
-    }
-
-    const placementConfig = deriveObjectivePlacementConfig(
-      objectiveType,
-      config.victoryConditions ?? [],
-    );
-    if (placementConfig === null) return {};
-
-    const radius = config.mapRadius;
-    return placeObjectives(
-      placementConfig,
-      {
-        radius,
-        playerRow: -(radius - 1),
-        opponentRow: radius - 1,
-      },
-      config.seed,
-    );
   }
 
   /**
@@ -289,104 +228,6 @@ export class ScenarioGenerator {
     });
   }
 
-  private placeUnits(
-    gameUnits: IGameUnit[],
-    grid: IHexGrid,
-    random: SeededRandom,
-  ): Record<string, IUnitGameState> {
-    const unitStates: Record<string, IUnitGameState> = {};
-    const occupiedPositions = new Set<string>();
-    const radius = grid.config.radius;
-
-    const playerUnits = gameUnits.filter((u) => u.side === GameSide.Player);
-    const opponentUnits = gameUnits.filter((u) => u.side === GameSide.Opponent);
-
-    const playerRow = -(radius - 1);
-    const opponentRow = radius - 1;
-
-    this.placeUnitsOnRow({
-      units: playerUnits,
-      targetR: playerRow,
-      baseFacing: Facing.South,
-      radius,
-      random,
-      occupiedPositions,
-      unitStates,
-    });
-
-    this.placeUnitsOnRow({
-      units: opponentUnits,
-      targetR: opponentRow,
-      baseFacing: Facing.North,
-      radius,
-      random,
-      occupiedPositions,
-      unitStates,
-    });
-
-    return unitStates;
-  }
-
-  private placeUnitsOnRow(context: UnitRowPlacementContext): void {
-    const {
-      baseFacing,
-      occupiedPositions,
-      radius,
-      random,
-      targetR,
-      units,
-      unitStates,
-    } = context;
-    const availablePositions = this.getPositionsAtRow(targetR, radius);
-
-    for (const unit of units) {
-      const template = this.findTemplateByName(unit.name);
-      let position: IHexCoordinate | null = null;
-
-      const shuffled = this.shuffleArray([...availablePositions], random);
-      for (const pos of shuffled) {
-        const key = `${pos.q},${pos.r}`;
-        if (!occupiedPositions.has(key)) {
-          position = pos;
-          occupiedPositions.add(key);
-          break;
-        }
-      }
-
-      if (!position) {
-        position = { q: 0, r: targetR };
-      }
-
-      const facingVariation = random.nextInt(3) - 1;
-      const facing = ((baseFacing + facingVariation + 6) % 6) as Facing;
-
-      unitStates[unit.id] = this.createUnitGameState(
-        unit,
-        position,
-        facing,
-        template,
-      );
-    }
-  }
-
-  private getPositionsAtRow(r: number, radius: number): IHexCoordinate[] {
-    const positions: IHexCoordinate[] = [];
-    for (let q = -radius; q <= radius; q++) {
-      if (Math.abs(q + r) <= radius) {
-        positions.push({ q, r });
-      }
-    }
-    return positions;
-  }
-
-  private shuffleArray<T>(array: T[], random: SeededRandom): T[] {
-    for (let i = array.length - 1; i > 0; i--) {
-      const j = random.nextInt(i + 1);
-      [array[i], array[j]] = [array[j], array[i]];
-    }
-    return array;
-  }
-
   private findTemplateByName(name: string): IUnitTemplate | null {
     return UNIT_TEMPLATES.find((t) => t.name === name) || null;
   }
@@ -424,6 +265,7 @@ export class ScenarioGenerator {
       side: unit.side,
       position,
       facing,
+      secondaryFacing: facing,
       heat: 0,
       movementThisTurn: MovementType.Stationary,
       hexesMovedThisTurn: 0,

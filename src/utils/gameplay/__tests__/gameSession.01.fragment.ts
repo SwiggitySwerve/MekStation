@@ -1,4 +1,5 @@
 /**
+ * @spec openspec/specs/game-session-management/spec.md
  * Game Session Tests
  *
  * Comprehensive tests for the game session management module.
@@ -19,6 +20,8 @@ import {
   IGameEvent,
   IHexCoordinate,
 } from '@/types/gameplay';
+import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
+import { identitySeed } from '@/utils/gameplay/identitySeed';
 
 import {
   createGameSession,
@@ -132,7 +135,13 @@ describe('createGameSession', () => {
 
     const session = createGameSession(config, units);
 
-    expect(session.config).toEqual(config);
+    expect(session.config).toEqual({
+      ...config,
+      seed: identitySeed(session.id),
+      houseRules: STANDALONE_HOUSE_RULES,
+    });
+    expect(config).not.toHaveProperty('seed');
+    expect(config).not.toHaveProperty('houseRules');
     expect(session.units).toEqual(units);
   });
 

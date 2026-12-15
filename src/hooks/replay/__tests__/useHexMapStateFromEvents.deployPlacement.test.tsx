@@ -60,7 +60,7 @@ const MIRRORED_2V2_DEPLOYMENT = {
 
 describe('GameCreated seeds tokens at the engine deploy hex and facing', () => {
   /** @spec openspec/specs/replay-library/spec.md */
-  it('uses only the validated campaign deployment for a small development map', () => {
+  it('uses only the validated campaign deployment for a small recorded map', () => {
     const { units, config } = makeMirrored2v2GameCreatedEvent()
       .payload as IGameCreatedPayload;
     const match = createGameSession(
@@ -76,7 +76,6 @@ describe('GameCreated seeds tokens at the engine deploy hex and facing', () => {
         },
       },
       units,
-      { developmentBattle: true },
     );
     const events = JSON.parse(JSON.stringify(match.events));
     const tokens = deriveHexMapStateFromEvents(events, 0).tokens;
@@ -86,7 +85,9 @@ describe('GameCreated seeds tokens at the engine deploy hex and facing', () => {
         match.currentState.units[token.unitId].position,
       );
     events[0].payload.replayFidelityVersion = 2;
-    expect(() => deriveHexMapStateFromEvents(events, 0)).toThrow(/development/);
+    expect(() => deriveHexMapStateFromEvents(events, 0)).toThrow(
+      /recorded battle opening/,
+    );
   });
 
   it('seeds a mirrored 2v2 at players r=+5 North, opponents r=-5 South, q = per-side index - 2', () => {

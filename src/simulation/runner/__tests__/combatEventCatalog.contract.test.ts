@@ -1,3 +1,4 @@
+/** @spec openspec/specs/combat-catalog-rules-parity/spec.md */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -131,7 +132,7 @@ describe('BattleMech combat event support catalog', () => {
     expect(urlsFor(GameEventType.GameCreated)).toEqual(
       expect.arrayContaining([
         'src/utils/gameplay/gameEvents/lifecycle.ts#L72-L180',
-        'src/simulation/runner/SimulationRunner.ts#L235-L479',
+        'src/simulation/runner/SimulationRunner.ts#L234-L464',
       ]),
     );
     expect(urlsFor(GameEventType.AttackResolved)).toEqual(
@@ -150,7 +151,7 @@ describe('BattleMech combat event support catalog', () => {
     expect(urlsFor(GameEventType.ObjectiveCaptured)).toEqual(
       expect.arrayContaining([
         'src/utils/gameplay/objectives/objectiveEvents.ts#L25-L185',
-        'src/simulation/runner/SimulationRunner.ts#L391-L404',
+        'src/simulation/runner/SimulationRunner.ts#L376-L407',
       ]),
     );
     expect(urlsFor(GameEventType.AttacksRevealed)).toEqual(
@@ -177,7 +178,7 @@ describe('BattleMech combat event support catalog', () => {
     );
     expect(urlsFor(GameEventType.UnitStuck)).toEqual(
       expect.arrayContaining([
-        'src/utils/gameplay/gameEvents/statusChecksUnitState.ts#L1-L215',
+        'src/utils/gameplay/gameEvents/statusChecksUnitState.ts#L1-L213',
         'src/utils/gameplay/gameSessionPSRResolution.ts#L53-L412',
         'src/simulation/runner/phases/postCombatPsr.ts#L77-L244',
       ]),

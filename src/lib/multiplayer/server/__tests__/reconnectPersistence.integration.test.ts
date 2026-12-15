@@ -1,3 +1,4 @@
+/** @spec openspec/specs/multiplayer-server/spec.md */
 import './reconnectPersistence.integration.test-helpers';
 import { randomUUID } from 'node:crypto';
 import { unlinkSync } from 'node:fs';
@@ -44,6 +45,8 @@ it('persists spectator removal across SQLite reopen while retaining M-M12 viewer
       ),
     });
     const host = ServerMatchHost.create(matchId, store, {
+      // Production bootstraps carry the match's immutable identity.
+      matchId,
       mapRadius: 4,
       turnLimit: 5,
       random: new SeededRandom(1),

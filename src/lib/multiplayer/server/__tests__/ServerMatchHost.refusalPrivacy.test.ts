@@ -1,4 +1,4 @@
-/** @spec openspec/changes/fix-mp-refusals-sender-only/specs/multiplayer-server/spec.md */
+/** @spec openspec/specs/multiplayer-server/spec.md */
 import { EventEmitter } from 'node:events';
 
 import { replaceInteractiveState } from '@/__tests__/helpers/sessionState';
@@ -505,8 +505,10 @@ const cases: Case[] = [
     name: 'journal projection divergence',
     code: 'INTERNAL_ERROR',
     prepare: () => {
-      overrideContext({ journalAuthority: journal() });
+      const authority = journal();
+      overrideContext({ journalAuthority: authority });
       journalAuthority._setApplyCommittedForTests((live, events, deps) => {
+        expect(deps.d6Roller).toBe(authority.d6);
         const applied = journalAuthority.foldCommittedEvents(
           live,
           events,

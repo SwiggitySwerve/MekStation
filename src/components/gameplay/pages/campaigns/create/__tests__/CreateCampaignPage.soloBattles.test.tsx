@@ -1,8 +1,8 @@
 /**
- * Development-only "Solo campaign battles" path of the creation wizard.
+ * "Solo campaign battles" path of the creation wizard.
  * The solo submit sends one validated SoloEnrollment to the server through
  * the client helper and never writes the browser campaign or pilot stores.
- * The ordinary wizard is unchanged when the choice is off or unavailable.
+ * The ordinary wizard is unchanged when the choice is off.
  *
  * @spec openspec/specs/campaign-authority/spec.md
  * @spec openspec/specs/campaign-presets/spec.md
@@ -25,12 +25,6 @@ jest.mock('@/components/shared/Toast', () => {
   const actual = jest.requireActual('@/components/shared/Toast');
   return { ...actual, useToast: () => ({ showToast: mockShowToast }) };
 });
-
-let mockDevelopmentBattles = true;
-jest.mock('@/types/gameplay/ReplayFidelityVersion', () => ({
-  ...jest.requireActual('@/types/gameplay/ReplayFidelityVersion'),
-  developmentBattleEnabled: () => mockDevelopmentBattles,
-}));
 
 // Only the solo client boundary is mocked; the wizard and its stores are real.
 const mockCreateSoloWorkspace = jest.fn();
@@ -78,7 +72,6 @@ function resetWorld(): void {
   mockShowToast.mockClear();
   mockCreateSoloWorkspace.mockReset();
   listMock.mockReset().mockResolvedValue([]);
-  mockDevelopmentBattles = true;
 }
 
 beforeEach(() => {
@@ -157,9 +150,23 @@ function expectStoresUntouched(): void {
 }
 
 describe('solo campaign battles choice', () => {
-  it('is absent outside development and the ordinary wizard is unchanged', async () => {
-    mockDevelopmentBattles = false;
-    await openWizard({ solo: false });
+  it('offers solo battles in production and leaves the ordinary wizard available', async () => {
+    const env = jest.replaceProperty(process, 'env', {
+      ...process.env,
+      NODE_ENV: 'production',
+    });
+    try {
+      render(<CreateCampaignPage />);
+      expect(
+        screen.getByRole('checkbox', { name: /Solo campaign battles/ }),
+      ).not.toBeChecked();
+      fireEvent.change(screen.getByTestId('campaign-name-input'), {
+        target: { value: 'Solo Lance' },
+      });
+      next();
+    } finally {
+      env.restore();
+    }
     next(); // -> Preset
     expect(screen.queryByTestId('battle-rules-editor')).toBeNull();
     next(); // -> Roster
@@ -170,7 +177,7 @@ describe('solo campaign battles choice', () => {
     expect(useCampaignStore().getState().campaign?.name).toBe('Solo Lance');
   });
 
-  it('is off by default in development and keeps the ordinary path', async () => {
+  it('is off by default and keeps the ordinary path', async () => {
     render(<CreateCampaignPage />);
     const toggle = screen.getByRole('checkbox', {
       name: /Solo campaign battles/,

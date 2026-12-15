@@ -1,3 +1,4 @@
+import type { IWeapon } from '@/simulation/ai/types';
 /**
  * @spec openspec/specs/replay-library/spec.md
  * @spec openspec/specs/to-hit-resolution/spec.md
@@ -25,8 +26,6 @@
  * - `src/utils/gameplay/hitLocation.ts:230-238,308-314`
  *   (front-arc hull-down leg hits redirect to `center_torso` before tripod/cover checks)
  */
-
-import type { IWeapon } from '@/simulation/ai/types';
 import type {
   IAttackDeclaredPayload,
   IAttackResolvedPayload,
@@ -57,6 +56,7 @@ import {
   TerrainType,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 
 import { HISTORICAL_BATTLE_SOURCE } from '../battleOpening';
 import { buildDefaultCriticalSlotManifest } from '../criticalHitResolution';
@@ -352,7 +352,7 @@ it.each([
   'resumes a historical %s shot at %j on the original leg (%s, hull-down %s, cover %s)',
   (arc, locationDice, leg, targetHullDown, targetPartialCover, toHitNumber) => {
     const original = buildWeaponAttackSession({ arc, targetHullDown });
-    const bytes = JSON.stringify(original.events);
+    const bytes = JSON.stringify(historicalBattleEvents(original.events));
     const session = hydrateGameSessionFromEvents(
       original.id,
       JSON.parse(bytes),

@@ -32,19 +32,7 @@ export type RandomFn = () => number;
 /** The same two inputs are available on the stored campaign body. */
 type SeededCampaign = Pick<ICampaign, 'id'> & { readonly rngSeed?: number };
 
-/**
- * FNV-1a 32-bit hash — stable string → uint32 derivation used for the
- * legacy-campaign fallback seed and for folding day/stream keys into the
- * campaign seed. Chosen for determinism + zero dependencies, not crypto.
- */
-function fnv1a(text: string): number {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return hash >>> 0;
-}
+import { identitySeed } from '@/utils/gameplay/identitySeed';
 
 /**
  * Resolve the campaign's RNG seed. Prefers the persisted `rngSeed`
@@ -54,7 +42,7 @@ function fnv1a(text: string): number {
 export function resolveCampaignSeed(campaign: SeededCampaign): number {
   return campaign.rngSeed !== undefined
     ? campaign.rngSeed >>> 0
-    : fnv1a(campaign.id);
+    : identitySeed(campaign.id);
 }
 
 /**
@@ -77,7 +65,8 @@ export function createDailyRandom(
   // failed-save replay) must reproduce identical rolls.
   const dayKey = date.toISOString().slice(0, 10);
   const seed =
-    (resolveCampaignSeed(campaign) ^ fnv1a(`${dayKey}:${streamId}`)) >>> 0;
+    (resolveCampaignSeed(campaign) ^ identitySeed(`${dayKey}:${streamId}`)) >>>
+    0;
   const rng = new SeededRandom(seed);
   return () => rng.next();
 }

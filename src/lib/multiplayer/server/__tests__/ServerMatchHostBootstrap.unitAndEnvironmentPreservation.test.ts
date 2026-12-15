@@ -8,7 +8,7 @@
  * 2. Direct buildHostSession preserves validated environmentalConditions on
  *    live config, GameCreated, live ranged to-hit calculations, and recovery,
  *    while isolating caller mutations, rejecting invalid/smuggled condition
- *    payloads, and keeping config.seed undefined even when diceSeed is set.
+ *    payloads, and recording the public seed, never the diceSeed.
  * 3. Trust boundaries & compatibility controls: `buildMatchHostBootstrapFromMeta`
  *    validates and forwards allowlisted `environmentalConditions` while failing
  *    closed on malformed payloads and dropping unauthorized smuggled `meta.config`
@@ -16,6 +16,7 @@
  *    custom units carry `weaponLocationById` in authoritative `GameCreated` (for
  *    server arm/leg legality, redacted under fog by `fogOfWar.ts`), and
  *    legacy/historic fixtures and logs stay intact.
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import { readFileSync } from 'node:fs';
@@ -35,6 +36,7 @@ import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import {
   gameConfigSchema,
   gameUnitSchema,
+  recordedGameConfigSchema,
 } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { resetNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
@@ -47,6 +49,7 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import {
   firedWeaponIdsFromMountedArm,
@@ -59,6 +62,7 @@ import type { IMatchHostBootstrap } from '../ServerMatchHostBootstrap';
 import atlasFixture from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import {
   buildMatchHostBootstrapFromMeta,
+  DEFAULT_SERVER_RANDOM_SEED,
   recoverStoredMatchSession,
 } from '../matchUnitBootstrap';
 import { buildHostSession } from '../ServerMatchHostBootstrap';
@@ -379,16 +383,29 @@ describe('A9c server host bootstrap unit-type, weapon-location, and environmenta
     );
     const createdConfig = (created?.payload as IGameCreatedPayload).config;
 
-    expect(gameConfigSchema.safeParse(createdConfig).success).toBe(true);
+    // Producer 3 validates against the recorded config; a retained recording
+    // of the same launch still parses against the published strict config.
+    expect(recordedGameConfigSchema.safeParse(createdConfig).success).toBe(
+      true,
+    );
+    const legacyEvents = historicalBattleEvents(
+      JSON.parse(JSON.stringify(envLive.events)),
+    );
+    const legacyConfig = (legacyEvents[0].payload as IGameCreatedPayload)
+      .config;
+    expect(gameConfigSchema.safeParse(legacyConfig).success).toBe(true);
     expect(envLive.config.environmentalConditions).toEqual(
       VALID_DUSK_RAIN_CONDITIONS,
     );
     expect(createdConfig.environmentalConditions).toEqual(
       VALID_DUSK_RAIN_CONDITIONS,
     );
-    // Trust boundary: diceSeed never leaks into persisted GameCreated config.seed.
-    expect(envLive.config.seed).toBeUndefined();
-    expect(createdConfig.seed).toBeUndefined();
+    // Trust boundary: diceSeed never leaks into persisted GameCreated
+    // config.seed. Producer 3 records the public simulation seed instead.
+    expect(envLive.config.seed).toBe(DEFAULT_SERVER_RANDOM_SEED);
+    expect(createdConfig.seed).toBe(DEFAULT_SERVER_RANDOM_SEED);
+    expect(createdConfig.seed).not.toBe(555);
+    expect(Object.hasOwn(legacyConfig, 'seed')).toBe(false);
 
     // Behavioral rules check (MegaMek 48fcb2f64 ComputeEnvironmentalToHitMods.java:61-127):
     // Default deploy places units 10 hexes apart ((-2,5) vs (-2,-5)), in LRM-20 medium range;
@@ -416,18 +433,21 @@ describe('A9c server host bootstrap unit-type, weapon-location, and environmenta
     expect(envTn).toBeDefined();
     expect(envTn!).toBeGreaterThan(clearTn!);
 
-    // Restart recovery preserves environmentalConditions on both session.config and runtimeContext.
-    const hydrated = hydrateGameSessionFromEvents(
-      meta.matchId,
+    // Restart recovery preserves environmentalConditions on both session.config
+    // and runtimeContext, for the current opening and the retained recording.
+    for (const events of [
       JSON.parse(JSON.stringify(envLive.events)),
-    );
-    const recovered = await recoverStoredMatchSession(hydrated, meta);
-    expect(recovered.getSession().config.environmentalConditions).toEqual(
-      VALID_DUSK_RAIN_CONDITIONS,
-    );
-    expect(
-      runtimeContextOf(recovered).gameConfig.environmentalConditions,
-    ).toEqual(VALID_DUSK_RAIN_CONDITIONS);
+      legacyEvents,
+    ]) {
+      const hydrated = hydrateGameSessionFromEvents(meta.matchId, events);
+      const recovered = await recoverStoredMatchSession(hydrated, meta);
+      expect(recovered.getSession().config.environmentalConditions).toEqual(
+        VALID_DUSK_RAIN_CONDITIONS,
+      );
+      expect(
+        runtimeContextOf(recovered).gameConfig.environmentalConditions,
+      ).toEqual(VALID_DUSK_RAIN_CONDITIONS);
+    }
   });
 
   it('preserves represented BattleMech unitType and weaponLocationById on direct buildHostSession with bare gameUnits', () => {
@@ -539,7 +559,8 @@ describe('A9c server host bootstrap unit-type, weapon-location, and environmenta
     expect(liveConfig.environmentalConditions).toEqual(
       VALID_DUSK_RAIN_CONDITIONS,
     );
-    expect(liveConfig.seed).toBeUndefined();
+    // The smuggled seed is dropped; the recorded seed is the producer's.
+    expect(liveConfig.seed).toBe(DEFAULT_SERVER_RANDOM_SEED);
     expect(liveConfig.forcedWithdrawal).toBeUndefined();
     expect(liveConfig.injectedKey).toBeUndefined();
 

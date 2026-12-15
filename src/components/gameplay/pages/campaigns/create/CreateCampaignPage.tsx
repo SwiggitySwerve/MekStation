@@ -305,10 +305,9 @@ export default function CreateCampaignPage(): React.ReactElement {
   );
 
   const soloPanels: Partial<Record<number, React.ReactNode>> = {};
-  if (solo.available)
-    soloPanels[0] = (
-      <SoloBattlesChoice enabled={solo.enabled} onChange={solo.setEnabled} />
-    );
+  soloPanels[0] = (
+    <SoloBattlesChoice enabled={solo.enabled} onChange={solo.setEnabled} />
+  );
   if (soloDerivation) {
     soloPanels[2] = (
       <SoloBattleRulesPanel

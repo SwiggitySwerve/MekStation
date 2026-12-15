@@ -1,6 +1,7 @@
 /**
  * The unowned-append test-file allow-list (A6) may only shrink, and every
  * entry names a real test file with a category and a reason.
+ * @spec openspec/specs/game-session-management/spec.md
  */
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -24,7 +25,7 @@ describe('unowned-append test-file allow-list', () => {
     };
     for (const [, entry] of entries) counts[entry.category] += 1;
     expect(counts).toEqual(UNOWNED_APPEND_CATEGORY_CEILINGS);
-    expect(entries).toHaveLength(71);
+    expect(entries).toHaveLength(60);
   });
 
   it('names existing test files, each with a reason', () => {

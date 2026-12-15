@@ -15,7 +15,7 @@
  * high-water, and the full-replay fallback are byte-identical before
  * and after.
  *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
+ * @spec openspec/specs/event-store/spec.md
  */
 
 import type Database from 'better-sqlite3';
@@ -382,5 +382,120 @@ describe('SQLite replay checkpoint repository', () => {
       expectation({ schemaPipelineFingerprint: 'e'.repeat(64) }),
     );
     expect(fallback.kind).toBe('full-replay');
+  });
+
+  it('selectRecoveryBaseAtRevision checks only the exact revision without falling back', () => {
+    const db = database();
+    const repo = repository(db);
+    repo.record('ckpt-20', metadataAt(20), stateAt(20).stateJson, RECORDED_AT);
+    repo.record(
+      'ckpt-41-stale',
+      metadataAt(41, { sourceTailDigest: '2'.repeat(64) }),
+      stateAt(41).stateJson,
+      RECORDED_AT,
+    );
+
+    // Exact lookup at rev 41 must skip rev 41 and NOT fall back to rev 20.
+    expect(repo.selectRecoveryBaseAtRevision(expectation(), 41)).toEqual({
+      kind: 'full-replay',
+      skippedCheckpointIds: ['ckpt-41-stale'],
+    });
+
+    // Exact lookup at missing rev 30 returns full-replay with no skips.
+    expect(repo.selectRecoveryBaseAtRevision(expectation(), 30)).toEqual({
+      kind: 'full-replay',
+      skippedCheckpointIds: [],
+    });
+
+    // Exact lookup at rev 20 admits rev 20 directly.
+    const exact = repo.selectRecoveryBaseAtRevision(expectation(), 20);
+    expect(exact.kind).toBe('checkpoint');
+    if (exact.kind === 'checkpoint') {
+      expect(exact.checkpoint.checkpointId).toBe('ckpt-20');
+      expect(exact.checkpoint.metadata.revision).toBe(20);
+      expect(exact.skippedCheckpointIds).toEqual([]);
+    }
+  });
+
+  it('skips parsing state payloads for stale digests while preserving skip diagnostics and verifying corrupt matching rows', () => {
+    const db = database();
+    const repo = repository(db);
+    repo.record('ckpt-10', metadataAt(10), stateAt(10).stateJson, RECORDED_AT);
+    for (const rev of [20, 30, 40, 50]) {
+      repo.record(
+        `ckpt-stale-${rev}`,
+        metadataAt(rev, { sourceTailDigest: `${rev}`.padStart(64, 'a') }),
+        stateAt(rev).stateJson,
+        RECORDED_AT,
+      );
+    }
+    // Stale digest + torn JSON at rev 60
+    db.prepare(PLANT_INSERT).run(
+      'ckpt-stale-torn-60',
+      60,
+      FINGERPRINT,
+      'b'.repeat(64),
+      stateAt(60).stateDigest,
+      '{"applied":',
+      RECORDED_AT,
+    );
+    // Matching digest + corrupt state at rev 70
+    db.prepare(PLANT_INSERT).run(
+      'ckpt-corrupt-70',
+      70,
+      FINGERPRINT,
+      TAIL_DIGEST,
+      stateAt(70).stateDigest,
+      '{"applied":999}',
+      RECORDED_AT,
+    );
+
+    const parseSpy = jest.spyOn(JSON, 'parse');
+    try {
+      const base = repo.selectRecoveryBase(expectation());
+      expect(base.kind).toBe('checkpoint');
+      if (base.kind === 'checkpoint') {
+        expect(base.checkpoint.checkpointId).toBe('ckpt-10');
+        expect(base.skippedCheckpointIds).toEqual([
+          'ckpt-corrupt-70',
+          'ckpt-stale-torn-60',
+          'ckpt-stale-50',
+          'ckpt-stale-40',
+          'ckpt-stale-30',
+          'ckpt-stale-20',
+        ]);
+      }
+      // Only rev 70 (matching digest, corrupt state) and rev 10 (matching valid)
+      // should have parsed state_json; the 5 stale rows must be skipped without parsing.
+      expect(parseSpy).toHaveBeenCalledTimes(2);
+
+      parseSpy.mockClear();
+      expect(repo.selectRecoveryBaseAtRevision(expectation(), 50)).toEqual({
+        kind: 'full-replay',
+        skippedCheckpointIds: ['ckpt-stale-50'],
+      });
+      expect(parseSpy).toHaveBeenCalledTimes(0);
+
+      parseSpy.mockClear();
+      expect(repo.selectRecoveryBaseAtRevision(expectation(), 70)).toEqual({
+        kind: 'full-replay',
+        skippedCheckpointIds: ['ckpt-corrupt-70'],
+      });
+      expect(parseSpy).toHaveBeenCalledTimes(1);
+
+      parseSpy.mockClear();
+      expect(
+        repo.selectRecoveryBaseAtRevision(
+          expectation({ sourceTailDigest: undefined as unknown as string }),
+          10,
+        ),
+      ).toEqual({
+        kind: 'full-replay',
+        skippedCheckpointIds: ['ckpt-10'],
+      });
+      expect(parseSpy).toHaveBeenCalledTimes(0);
+    } finally {
+      parseSpy.mockRestore();
+    }
   });
 });

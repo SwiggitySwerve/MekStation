@@ -91,7 +91,7 @@ async function create() {
   });
   return credential;
 }
-it('checks the entry guard, JSON, verb, query, deployment gate and command shape before a write', async () => {
+it('checks the entry guard, JSON, verb, query, production access and command shape before a write', async () => {
   expect(
     (
       await call(
@@ -131,7 +131,8 @@ it('checks the entry guard, JSON, verb, query, deployment gate and command shape
     NODE_ENV: 'production',
   });
   try {
-    expect((await call({ kind: 'Begin' })).status).toBe(404);
+    await begin();
+    expect((await call()).status).toBe(403);
   } finally {
     env.restore();
   }
@@ -186,7 +187,7 @@ it('binds one owner before a dropped creation response, protects ordinary saves 
   expect(design.body).not.toHaveProperty('design');
   expect((await call(undefined, credential)).body.desk).toEqual(desk);
 });
-it('omits development workspaces when their routes are disabled and keeps earlier campaign records visible', async () => {
+it('keeps owned workspaces and prior records available in production without granting anonymous access', async () => {
   const credential = await create();
   setupSolo('snapshot', 'headless');
   const before = listCampaignSummaries();
@@ -196,13 +197,9 @@ it('omits development workspaces when their routes are disabled and keeps earlie
     NODE_ENV: 'production',
   });
   try {
-    expect((await call(undefined, credential)).status).toBe(404);
-    expect(listCampaignSummaries()).toEqual({
-      summaries: before.summaries.filter(
-        (summary) => summary.id === 'headless',
-      ),
-      omitted: [],
-    });
+    expect((await call(undefined, credential)).status).toBe(200);
+    expect((await call()).status).toBe(403);
+    expect(listCampaignSummaries()).toEqual(before);
   } finally {
     env.restore();
   }

@@ -13,31 +13,25 @@ import type {
 import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
 import { readDurableStreamRebuild } from '@/lib/events/journal/EventHistoryDurableRebuild';
-import { evaluateExpectedBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
-import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
-import {
-  authenticateSoloOwner,
-  hasCampaignSession,
-} from '@/services/campaignPersistence/SoloCampaignStore';
+import { authenticateSoloOwner } from '@/services/campaignPersistence/SoloCampaignStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { campaignHouseRulesSchema } from '@/types/gameplay/HouseRules';
-import { assertDevelopmentBattleEnabled } from '@/types/gameplay/ReplayFidelityVersion';
 
 import { resolveCampaignAuthorityMode } from './campaignAuthorityMode';
-import { getOrCreateHostInstanceId } from './campaignHostInstance';
 import {
   campaignLaunchHeadPorts,
   campaignStreamRef,
   resolveCampaignLaunchHead,
+  sameCampaignHead as sameSoloHead,
 } from './campaignLaunchHead';
+import { isCampaignSourceHere, isSharedCampaign } from './localCampaignSource';
 import { readSoloJournalState, soloJournalMarker } from './soloJournal';
 import { SoloOperationConflict } from './soloOperationConflict';
 
 export function soloDatabase(): Database.Database {
-  assertDevelopmentBattleEnabled();
   return getSQLiteService().getDatabase();
 }
 
@@ -45,18 +39,9 @@ export function assertSoloSource(
   db: Database.Database,
   record: SerializedCampaign,
 ): void {
-  const { campaignId } = record;
-  if (
-    campaignId !== record.body.id ||
-    record.authority.role !== 'source' ||
-    record.instanceId !== getOrCreateHostInstanceId(db)
-  )
+  if (!isCampaignSourceHere(db, record))
     throw new Error('Unresolved solo campaign authority');
-  if (
-    record.body.coopSession !== undefined ||
-    hasCampaignSession(db, campaignId) ||
-    getCampaignHostRegistry().liveEntryFor(campaignId)
-  )
+  if (isSharedCampaign(db, record))
     throw new Error('Shared campaigns do not support solo battle rules');
 }
 
@@ -180,12 +165,7 @@ export function readSoloSource(
   return resolveSoloSource(readSoloAuthority(db, access));
 }
 
-export function sameSoloHead(actual: SoloHead, expected: SoloHead): boolean {
-  return actual.kind === 'snapshot'
-    ? expected.kind === 'snapshot' && actual.version === expected.version
-    : expected.kind === 'head' &&
-        evaluateExpectedBranchHead(actual, expected, null).kind === 'current';
-}
+export { sameSoloHead };
 
 export function assertSoloOperationHead(
   actual: SoloHead,

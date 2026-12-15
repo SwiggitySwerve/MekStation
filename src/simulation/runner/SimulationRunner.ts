@@ -1,3 +1,4 @@
+/** @spec openspec/specs/simulation-system/spec.md */
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import {
@@ -9,7 +10,6 @@ import {
   type IGameSession,
 } from '@/types/gameplay';
 import { GameSide } from '@/types/gameplay';
-import { CURRENT_REPLAY_FIDELITY_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { runObjectiveControlPass } from '@/utils/gameplay/objectives';
 
 import type { IAIPlayer, AIPlayerFactory } from '../ai/IAIPlayer';
@@ -47,6 +47,7 @@ import {
   IAnomalyDetectors,
   runAllAnomalyDetectors,
 } from './SimulationRunnerDetection';
+import { createRunnerOpening } from './SimulationRunnerOpening';
 import {
   createInitialState,
   determineWinner,
@@ -87,7 +88,7 @@ export class SimulationRunner {
       await runnerHydrationFromSession(session),
     );
   }
-  private readonly random: SeededRandom;
+  private readonly seed: number;
   private readonly invariantRunner: InvariantRunner;
   private readonly detectorConfig: IDetectorConfig;
   private readonly aiPlayerFactory: AIPlayerFactory;
@@ -140,7 +141,7 @@ export class SimulationRunner {
     aiPlayerFactoryBySide?: { A: AIPlayerFactory; B: AIPlayerFactory },
     hydration?: UnitHydrationMap,
   ) {
-    this.random = new SeededRandom(seed);
+    this.seed = seed;
     this.invariantRunner = invariantRunner ?? new InvariantRunner();
     this.detectorConfig = detectorConfig ?? {};
     // Per design D3: factory defaults to BotPlayer so every existing callsite
@@ -217,8 +218,9 @@ export class SimulationRunner {
     const events: IGameEvent[] = [];
     const gameId = `sim-${config.seed}`;
 
+    const units = synthesizeGameUnits(config, this.hydration);
+    const initialState = createInitialState(config, this.hydration, units);
     const { grid, seededHexTerrain } = createRunnerBoard(config);
-    const state = createInitialState(config, this.hydration);
     const manifestsByUnit = this.createCriticalSlotManifestRunMap();
 
     // Per `emit-game-created-from-runner` (`simulation-system` delta —
@@ -229,7 +231,13 @@ export class SimulationRunner {
     // logs that started with `movement_declared`, leaving downstream
     // consumers without the unit list; the replay viewer's hex map
     // could not render any tokens.
-    const gameUnits = synthesizeGameUnits(config, this.hydration);
+    const { opening, state } = createRunnerOpening({
+      config,
+      units,
+      initialState,
+      seededHexTerrain,
+      producerSeed: this.seed,
+    });
     events.push(
       createGameEvent(
         gameId,
@@ -239,31 +247,7 @@ export class SimulationRunner {
         GameEventType.GameCreated,
         0, // turn 0 — pre-turn-loop setup
         GamePhase.Initiative,
-        {
-          config: {
-            mapRadius: config.mapRadius,
-            turnLimit: config.turnLimit,
-            // Synthetic — the runner is single-mode today (destruction-
-            // win). When victory conditions become
-            // configurable, this MUST move to the real source.
-            victoryConditions: ['destruction'],
-            optionalRules: config.optionalRules ?? [],
-          },
-          units: gameUnits,
-          replayFidelityVersion: CURRENT_REPLAY_FIDELITY_VERSION,
-          ...(seededHexTerrain ? { hexTerrain: seededHexTerrain } : {}),
-          // Per `add-scenario-objective-engine`: stamp the placed
-          // objective markers so the event log fully replays
-          // objective state. Omitted for markerless runs.
-          ...(state.objectives !== undefined &&
-          Object.keys(state.objectives).length > 0
-            ? { objectives: state.objectives }
-            : {}),
-          ...(state.c3Network !== undefined &&
-          state.c3Network.networks.length > 0
-            ? { c3Network: state.c3Network }
-            : {}),
-        },
+        opening,
       ),
     );
 
@@ -274,15 +258,16 @@ export class SimulationRunner {
     // BotPlayer's runtime behavior. DEFAULT_BEHAVIOR is passed so the
     // factory can thread the correct preset into BotPlayer (or any other
     // IAIPlayer implementation).
-    const botPlayer: IAIPlayer = this.aiPlayerFactory(
-      this.random,
-      DEFAULT_BEHAVIOR,
-    );
+    const random = new SeededRandom(this.seed);
+    const settings = opening.config;
+    const botPlayer: IAIPlayer = this.aiPlayerFactory(random, DEFAULT_BEHAVIOR);
 
     let currentState = state;
     let turn = 1;
     const turnLimit =
-      config.turnLimit > 0 ? Math.min(config.turnLimit, MAX_TURNS) : MAX_TURNS;
+      settings.turnLimit > 0
+        ? Math.min(settings.turnLimit, MAX_TURNS)
+        : MAX_TURNS;
     let haltedByCriticalAnomaly = false;
 
     while (turn <= turnLimit) {
@@ -294,41 +279,41 @@ export class SimulationRunner {
         state: currentState,
         botPlayer,
         grid,
-        environmentalConditions: config.environmentalConditions,
-        optionalRules: config.optionalRules,
+        environmentalConditions: settings.environmentalConditions,
+        optionalRules: settings.optionalRules,
         invariantRunner: this.invariantRunner,
         violations,
         events,
         gameId,
         weaponsByUnit: this.weaponsByUnit,
         movementCapabilitiesByUnit: this.movementCapabilitiesByUnit,
-        random: this.random,
+        random,
       });
 
       currentState = runAttackPhase({
         state: currentState,
         botPlayer,
         grid,
-        environmentalConditions: config.environmentalConditions,
+        environmentalConditions: settings.environmentalConditions,
         invariantRunner: this.invariantRunner,
         violations,
         events,
         gameId,
-        random: this.random,
+        random,
         weaponsByUnit: this.weaponsByUnit,
         manifestsByUnit,
-        optionalRules: config.optionalRules,
+        optionalRules: settings.optionalRules,
       });
 
       currentState = runPSRPhase({
         state: currentState,
         events,
         gameId,
-        random: this.random,
+        random,
         manifestsByUnit,
       });
 
-      if (isGameOver(currentState, config.turnLimit)) {
+      if (isGameOver(currentState, settings.turnLimit)) {
         break;
       }
 
@@ -340,9 +325,9 @@ export class SimulationRunner {
         events,
         gameId,
         grid,
-        random: this.random,
+        random,
         movementCapabilitiesByUnit: this.movementCapabilitiesByUnit,
-        optionalRules: config.optionalRules,
+        optionalRules: settings.optionalRules,
         manifestsByUnit,
       });
 
@@ -350,21 +335,21 @@ export class SimulationRunner {
         state: currentState,
         events,
         gameId,
-        random: this.random,
+        random,
         manifestsByUnit,
       });
 
-      if (isGameOver(currentState, config.turnLimit)) {
+      if (isGameOver(currentState, settings.turnLimit)) {
         break;
       }
 
       currentState = runHeatPhase({
         state: currentState,
         grid,
-        environmentalConditions: config.environmentalConditions,
+        environmentalConditions: settings.environmentalConditions,
         events,
         gameId,
-        random: this.random,
+        random,
         weaponsByUnit: this.weaponsByUnit,
         manifestsByUnit,
       });
@@ -375,7 +360,7 @@ export class SimulationRunner {
         state: currentState,
         events,
         gameId,
-        random: this.random,
+        random,
         manifestsByUnit,
       });
 
@@ -417,7 +402,7 @@ export class SimulationRunner {
       // Per `add-scenario-objective-engine` (task 5): an objective win
       // detected by the End-phase control pass ends the match
       // immediately — even with units alive on both sides.
-      if (isGameOver(currentState, config.turnLimit)) {
+      if (isGameOver(currentState, settings.turnLimit)) {
         break;
       }
 
@@ -441,7 +426,7 @@ export class SimulationRunner {
     }
 
     const durationMs = Date.now() - startTime;
-    const winner = determineWinner(currentState, config.turnLimit);
+    const winner = determineWinner(currentState, settings.turnLimit);
 
     // Phase 0.5 — engine-layer match terminal state. Survivor counts are
     // derived from the same `isUnitOperable` predicate used by
@@ -522,7 +507,7 @@ export class SimulationRunner {
     // overrides this to schemaVersion: 2 when a participants[] payload is supplied.
     return {
       schemaVersion: 1 as const,
-      seed: config.seed,
+      seed: this.seed,
       winner,
       turns: currentState.turn,
       durationMs,

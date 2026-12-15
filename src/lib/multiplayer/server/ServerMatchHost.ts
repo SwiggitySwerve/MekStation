@@ -37,8 +37,8 @@
  *   - Lobby intents (Wave 3b)
  *   - Outcome bus passthrough (Wave 5 wires it).
  *
- * @spec openspec/changes/add-multiplayer-server-infrastructure/specs/multiplayer-server/spec.md
- * @spec openspec/changes/add-authoritative-roll-arbitration/specs/multiplayer-server/spec.md
+ * @spec openspec/specs/multiplayer-server/spec.md
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 export type { WebSocket as WsWebSocket } from 'ws';
@@ -111,6 +111,7 @@ import {
   MATCH_BASELINE_BRANCH_ID,
   MATCH_BASELINE_FIRST_GENERATION,
   digestRetainedMatchHistory,
+  isLivePathBranchId,
 } from './matchAuthorityBaseline';
 import {
   getCombatJournalAuthorityMode,
@@ -123,6 +124,7 @@ import {
   deriveMatchJournalAuthorityStartedHead,
   type IMatchJournalAuthorityStartedHead,
 } from './matchJournalAuthorityStartedDerived';
+import { proveRewoundEffectiveGeneration } from './matchRewoundRollbackGeneration';
 import {
   MATCH_ROLLBACK_PRESERVED_FACTS,
   selectMatchRollbackReader,
@@ -150,6 +152,7 @@ import { PendingPeerTracker } from './reconnection/PendingPeerTracker';
 import { SeededDiceRoller } from './RollCapture';
 import { ServerMatchBroadcaster } from './ServerMatchBroadcaster';
 import {
+  bindBootstrapMatchId,
   buildHostSession,
   type IMatchHostBootstrap,
 } from './ServerMatchHostBootstrap';
@@ -502,7 +505,9 @@ export class ServerMatchHost {
     store: IMatchStore,
     bootstrap: IMatchHostBootstrap,
   ): ServerMatchHost {
-    const { session, sourceRoller, captureRef } = buildHostSession(bootstrap);
+    const { session, sourceRoller, captureRef } = buildHostSession(
+      bindBootstrapMatchId(matchId, bootstrap),
+    );
     const host = new ServerMatchHost(matchId, store, session, sourceRoller, {
       journalAuthority: resolveBootstrapJournalAuthority(
         bootstrap.journalAuthority,
@@ -1944,7 +1949,12 @@ export async function selectRecoveredMatchRollbackReader(
       started: startedHead,
       recordedHead,
       refoldedHead,
-      supportedEffectiveGeneration: MATCH_BASELINE_FIRST_GENERATION,
+      supportedEffectiveGeneration: await supportedRecoveredGeneration(
+        matchId,
+        store,
+        startedHead,
+        session,
+      ),
     });
   } catch (error) {
     logger.warn('[ServerMatchHost] rollback reader selection failed', error);
@@ -1954,6 +1964,34 @@ export async function selectRecoveredMatchRollbackReader(
       preserved: MATCH_ROLLBACK_PRESERVED_FACTS,
     };
   }
+}
+
+/**
+ * The generation this reader reads for a started head. The live path is
+ * the first generation. A rewound head's generation is supported only when
+ * `proveRewoundEffectiveGeneration` re-derives it from the journal path,
+ * the supersession chain and the cut match log; the stored head alone never
+ * raises it. The selector still holds the head to the receipt.
+ */
+async function supportedRecoveredGeneration(
+  matchId: string,
+  store: IMatchStore,
+  startedHead: IMatchJournalAuthorityStartedHead,
+  session: InteractiveSession,
+): Promise<number> {
+  if (isLivePathBranchId(startedHead.branchId))
+    return MATCH_BASELINE_FIRST_GENERATION;
+  const proof = await proveRewoundEffectiveGeneration(
+    matchId,
+    store,
+    startedHead,
+    session.getSession().events,
+  );
+  if (proof.kind === 'proven') return proof.effectiveGeneration;
+  logger.warn(
+    `[ServerMatchHost] rewound generation ${startedHead.effectiveGeneration} of match ${matchId} is unproven: ${proof.reason}`,
+  );
+  return MATCH_BASELINE_FIRST_GENERATION;
 }
 
 function headFromLegacyEvents(

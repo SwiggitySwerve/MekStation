@@ -3,39 +3,98 @@
  * @spec openspec/specs/game-session-management/spec.md
  */
 import type {
+  IGameConfig,
   IGameCreatedPayload,
   IGameEvent,
   IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
 
-import { developmentGameCreatedSchema } from '@/lib/events/replay/CombatLifecycleBaselineSchemaPack';
-import { deepFreeze, eventStorageCopy } from '@/lib/events/replay/eventValues';
+import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
+import { eventStorageCopy } from '@/lib/events/replay/eventValues';
+import {
+  readBattleOpening,
+  isVerifiedOpening,
+} from '@/lib/events/replay/RecordedBattleOpening';
+import { battleSeedSchema } from '@/types/gameplay/BattleLimits';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import {
   HISTORICAL_RANGED_RULES,
+  STANDALONE_HOUSE_RULES,
   type RangedRules,
   type RecordedHouseRules,
 } from '@/types/gameplay/HouseRules';
-import {
-  DEVELOPMENT_REPLAY_RELEASE,
-  isReplayFidelityRuleEnabled,
-  readReplayFidelityVersion,
-} from '@/types/gameplay/ReplayFidelityVersion';
+import { ReplayFidelityVersionError } from '@/types/gameplay/ReplayFidelityVersion';
 import { toCanonicalJson } from '@/utils/events/hashUtils';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import { validateBattleFlags } from './houseRules';
+import { identitySeed } from './identitySeed';
 
-const verifiedOpenings = new WeakSet<IGameCreatedPayload>();
+export {
+  battleRuleEnabled,
+  readBattleOpening,
+} from '@/lib/events/replay/RecordedBattleOpening';
+
+/** The producer owns the seed. Scenarios may supply flags, never a campaign selection. */
+export function prepareUnlinkedBattle(
+  config: IGameConfig,
+  seed: number,
+): IGameConfig {
+  if (config.campaignId != null || Object.hasOwn(config, 'houseRules'))
+    throw new Error('A linked battle needs its authorized campaign rules.');
+  if (config.seed != null && config.seed !== seed)
+    throw new Error('Battle seed differs from the producer seed.');
+  validateBattleFlags(config.optionalRules);
+  return {
+    ...config,
+    optionalRules: [...config.optionalRules],
+    seed: battleSeedSchema.parse(seed),
+    houseRules: STANDALONE_HOUSE_RULES,
+  };
+}
+
+/** Bare session builders (notably lobby mirrors) have only the host's
+ * immutable match id. Engines and simulations supply the seed they use.
+ * A bound selection must arrive complete, including its own seed. */
+export function battleConfigForRecording(
+  config: IGameConfig,
+  gameId: string,
+): IGameConfig {
+  if (Object.hasOwn(config, 'houseRules')) return config;
+  return prepareUnlinkedBattle(config, config.seed ?? identitySeed(gameId));
+}
+
 /** Both public replay partitions share an ID index. Keep new development
  * IDs out of it even if a caller substitutes a published opening. */
 export const DEVELOPMENT_MATCH_PREFIX = 'dev-campaign-v3-';
 
-function hasPrivateBattleFields(payload: IGameCreatedPayload): boolean {
+/** A filtered display may omit sealed events. A playable log has no gaps. */
+export function invalidBattleEventIndex(
+  matchId: string,
+  events: readonly IGameEvent[],
+  filtered: boolean,
+): number {
+  return events.findIndex((_, index) =>
+    invalidBattleEventAt(matchId, events, index, filtered),
+  );
+}
+
+/** Validate an event in its original log, including its absolute sequence. */
+export function invalidBattleEventAt(
+  expectedGameId: string,
+  events: readonly IGameEvent[],
+  index: number,
+  filtered: boolean,
+): boolean {
+  const event = events[index];
   return (
-    Object.hasOwn(payload.config ?? {}, 'houseRules') ||
-    (payload.units?.some((unit) => Object.hasOwn(unit, 'campaignCondition')) ??
-      false)
+    !expectedGameId ||
+    event.gameId !== expectedGameId ||
+    (index > 0 && event.type === GameEventType.GameCreated) ||
+    (filtered && index > 0
+      ? !Number.isSafeInteger(event.sequence) ||
+        event.sequence <= events[index - 1].sequence
+      : event.sequence !== index)
   );
 }
 
@@ -45,53 +104,72 @@ export function isPublishedBattleHistory(
   matchId: string,
   events: readonly IGameEvent[],
 ): boolean {
-  if (matchId.startsWith(DEVELOPMENT_MATCH_PREFIX)) return false;
+  return isPublicHistoryFor(matchId, events);
+}
+
+/** Only the server's ordinary encounter admission supplies a binding.
+ * A public writer with no binding can accept only the standalone choice. */
+export function isPublicHistoryFor(
+  matchId: string,
+  events: readonly IGameEvent[],
+  binding?: {
+    readonly campaignId: string;
+    readonly houseRules: RecordedHouseRules;
+  },
+): boolean {
+  if (
+    matchId.startsWith(DEVELOPMENT_MATCH_PREFIX) ||
+    isCoopMissionMatchId(matchId)
+  )
+    return false;
+  if (binding && events[0]?.type !== GameEventType.GameCreated) return false;
   try {
     return events.every((event) => {
       if (event.gameId.startsWith(DEVELOPMENT_MATCH_PREFIX)) return false;
       if (event.type !== GameEventType.GameCreated) return true;
-      readReplayFidelityVersion(event.payload);
-      return !hasPrivateBattleFields(event.payload as IGameCreatedPayload);
+      const opening = readBattleOpening(event.payload as IGameCreatedPayload);
+      if (!opening.config?.houseRules) return !binding;
+      // Ordinary submissions cannot establish campaign authority or supply
+      // private starting conditions. Those use the verified campaign store.
+      return (
+        event === events[0] &&
+        invalidBattleEventIndex(matchId, events, false) === -1 &&
+        (opening.config.campaignId ?? null) === (binding?.campaignId ?? null) &&
+        sameRecordedValue(
+          opening.config.houseRules,
+          binding?.houseRules ?? STANDALONE_HOUSE_RULES,
+        ) &&
+        !opening.units.some((unit) => Object.hasOwn(unit, 'campaignCondition'))
+      );
     });
   } catch {
     return false;
   }
 }
 
-export function battleRuleEnabled(
-  payload: IGameCreatedPayload,
-  name: keyof typeof DEVELOPMENT_REPLAY_RELEASE.rules,
-): boolean {
-  const version = readReplayFidelityVersion(
-    payload,
-    DEVELOPMENT_REPLAY_RELEASE.writer,
-  );
-  return isReplayFidelityRuleEnabled(
-    version,
-    DEVELOPMENT_REPLAY_RELEASE.rules[name],
-  );
+/** Reject invalid recorded settings before a client acknowledges or shows them. */
+export function readClientBattleOpening(value: unknown): IGameCreatedPayload {
+  try {
+    return readBattleOpening(value as IGameCreatedPayload);
+  } catch (error) {
+    if (error instanceof ReplayFidelityVersionError) throw error;
+    throw new ReplayFidelityVersionError('invalid-battle-opening');
+  }
 }
 
-/** Preserve historical payloads by reference. Never upgrade them implicitly. */
-export function readBattleOpening(
-  payload: IGameCreatedPayload,
-): IGameCreatedPayload {
-  if (verifiedOpenings.has(payload)) return payload;
-  if (!battleRuleEnabled(payload, 'recordedHouseRules')) {
-    if (hasPrivateBattleFields(payload))
-      throw new Error(
-        'houseRules and campaignCondition require a development battle opening',
-      );
-    return payload;
+export function assertReadableBattleHistory(
+  events: readonly IGameEvent[],
+): void {
+  for (const event of events) {
+    if (event.type !== GameEventType.GameCreated) continue;
+    const opening = readClientBattleOpening(event.payload);
+    if (
+      opening.config?.houseRules &&
+      (event !== events[0] ||
+        invalidBattleEventIndex(event.gameId, events, true) !== -1)
+    )
+      throw new ReplayFidelityVersionError('invalid-battle-opening');
   }
-  // Validate the exact detached image a new process will read, retaining
-  // the producer's key order. A caller's own freeze proves nothing.
-  const detached = eventStorageCopy(payload);
-  developmentGameCreatedSchema.parse(detached);
-  validateBattleFlags(detached.config.optionalRules);
-  deepFreeze(detached);
-  verifiedOpenings.add(detached);
-  return detached;
 }
 
 function sameRecordedValue(expected: unknown, actual: unknown) {
@@ -137,7 +215,7 @@ export function copyBattleDecisionEvents(
   session: IGameSession,
 ): readonly IGameEvent[] {
   const opening = assertBattleOpeningMatches(session);
-  if (!opening || !verifiedOpenings.has(opening))
+  if (!opening || !isVerifiedOpening(opening))
     return eventStorageCopy(session.events);
   const { payload: _payload, ...envelope } = session.events[0];
   return [

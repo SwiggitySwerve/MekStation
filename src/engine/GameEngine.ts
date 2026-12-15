@@ -1,6 +1,7 @@
 /**
  * Game Engine
  * Orchestrates battles with auto-resolve and interactive modes.
+ * @spec openspec/specs/game-engine-orchestration/spec.md
  */
 
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
@@ -11,7 +12,7 @@ import {
   type IGameOutcome,
 } from '@/services/game-resolution/GameOutcomeCalculator';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
-import { SeededD6Roller, SeededRandom } from '@/simulation/core';
+import { SeededRandom } from '@/simulation/core';
 import { MAX_TURNS } from '@/simulation/runner/SimulationRunnerConstants';
 import {
   GameSide,
@@ -34,6 +35,7 @@ import {
 } from '@/utils/gameplay/gameSession';
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
+import { resolveBattleSeed } from '@/utils/gameplay/identitySeed';
 import { copySessionGrid } from '@/utils/gameplay/sessionTerrain';
 import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
@@ -51,6 +53,7 @@ import {
   runPhysicalAttackPhase,
 } from './GameEngine.phases';
 import { InteractiveSession } from './InteractiveSession';
+import { LocalRandomRecorder } from './InteractiveSession.localRandom';
 import {
   buildInteractiveSessionGameConfig,
   buildInteractiveSessionUnitMaps,
@@ -106,13 +109,21 @@ export class GameEngine {
   private readonly random: SeededRandom;
   private readonly grid: IHexGrid;
   private readonly optionalRules: readonly string[];
+  private readonly opening: Pick<
+    IGameEngineConfig,
+    'houseRules' | 'minefields'
+  >;
   private readonly environmentalConditions?: IGameConfig['environmentalConditions'];
 
   constructor(config: IGameEngineConfig = {}) {
     this.mapRadius = config.mapRadius ?? config.grid?.config.radius ?? 7;
     this.turnLimit = config.turnLimit ?? 30;
     this.victoryConditions = [...(config.victoryConditions ?? ['elimination'])];
-    this.seed = config.seed ?? Date.now();
+    this.opening = {
+      houseRules: config.houseRules,
+      minefields: config.minefields,
+    };
+    this.seed = resolveBattleSeed(config.seed);
     this.random = new SeededRandom(this.seed);
     this.grid = config.grid ?? createMinimalGrid(this.mapRadius);
     this.optionalRules = [...(config.optionalRules ?? [])];
@@ -149,6 +160,7 @@ export class GameEngine {
       this.victoryConditions,
       this.seed,
       this.environmentalConditions,
+      this.opening.houseRules,
     );
 
     // Same combat-seed splice as the interactive constructor — without it,
@@ -161,6 +173,7 @@ export class GameEngine {
         encounterMeta: linkage.encounterMeta,
         quickMeta: linkage.quickMeta,
         hexTerrain: seedHexTerrainFromGrid(grid),
+        minefields: this.opening.minefields,
       },
     );
     session = startGame(session, GameSide.Player);
@@ -267,6 +280,8 @@ export class GameEngine {
    * and stamps the resolved `seed` onto the session config so recovery
    * can re-seed deterministically (D4). Direct `InteractiveSession`
    * constructions that omit these args (MP, most tests) are unaffected.
+   * The local recorder stamps what each batch drew from both streams, so a
+   * browser reload resumes them where the log stops.
    */
   createInteractiveSession(
     playerUnits: readonly IAdaptedUnit[],
@@ -274,6 +289,10 @@ export class GameEngine {
     gameUnits: readonly IGameUnit[],
     linkage?: IBattleLaunchLinkage,
   ): InteractiveSession {
+    const localRandom = new LocalRandomRecorder(
+      this.random,
+      new SeededRandom(this.seed),
+    );
     return new InteractiveSession(
       this.mapRadius,
       this.turnLimit,
@@ -283,11 +302,14 @@ export class GameEngine {
       opponentUnits,
       gameUnits,
       linkage,
-      new SeededD6Roller(this.seed).asD6Roller(),
+      localRandom.d6Roller,
       this.optionalRules,
       this.victoryConditions,
       this.seed,
       this.environmentalConditions,
+      undefined,
+      this.opening,
+      localRandom,
     );
   }
 

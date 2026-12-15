@@ -1,3 +1,4 @@
+/** @spec openspec/specs/replay-library/spec.md */
 import {
   REPLAY_FIDELITY_READER_MAX_VERSION,
   ReplayFidelityVersionError,
@@ -47,9 +48,9 @@ describe('replay producer-rules reader preparation', () => {
   );
 
   it('refuses above its maximum with a named reload error', () => {
-    expect(REPLAY_FIDELITY_READER_MAX_VERSION).toBe(2);
+    expect(REPLAY_FIDELITY_READER_MAX_VERSION).toBe(3);
     expect(() =>
-      readReplayFidelityVersion({ replayFidelityVersion: 3 }),
+      readReplayFidelityVersion({ replayFidelityVersion: 4 }),
     ).toThrow(
       expect.objectContaining({
         code: 'reload-required',
@@ -62,13 +63,13 @@ describe('replay producer-rules reader preparation', () => {
     expect(readReplayFidelityVersion({ replayFidelityVersion: 3 }, 3)).toBe(3);
   });
 
-  it('stamps the real new-session producer with 2', () => {
+  it('stamps the real new-session producer with 3', () => {
     const session = createGameSession(
       { mapRadius: 3, turnLimit: 1, victoryConditions: [], optionalRules: [] },
       [],
     );
     expect(
       Reflect.get(session.events[0].payload, 'replayFidelityVersion'),
-    ).toBe(2);
+    ).toBe(3);
   });
 });

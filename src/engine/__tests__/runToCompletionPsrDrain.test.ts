@@ -4,7 +4,7 @@
  * PSRs (kicks, critical hits, terrain) and the next turn boundary dropped
  * them unresolved.
  *
- * @spec openspec/changes/wire-interactive-terrain-psrs/specs/piloting-skill-rolls/spec.md
+ * @spec openspec/specs/piloting-skill-rolls/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';
@@ -99,10 +99,10 @@ function gameUnit(id: string, side: GameSide): IGameUnit {
 }
 
 /** The C4 auto-resolve baseline setup: one Mek per side, 1-damage 1-hex lasers. */
-function play(seed: number): IGameSession {
+function play(seed: number, mapRadius = 7): IGameSession {
   const player = adapted('player-1', GameSide.Player);
   const opponent = adapted('opponent-1', GameSide.Opponent);
-  return new GameEngine({ seed, turnLimit: 20, mapRadius: 7 }).runToCompletion(
+  return new GameEngine({ seed, turnLimit: 20, mapRadius }).runToCompletion(
     [player],
     [opponent],
     [gameUnit(player.id, player.side), gameUnit(opponent.id, opponent.side)],
@@ -118,8 +118,24 @@ const isQueuedPsr = (event: IGameEvent): boolean =>
 describe('GameEngine.runToCompletion End-phase PSR drain', () => {
   it('T-D1 resolves every queued PSR in its own turn, at the End phase', () => {
     let queued = 0;
-    for (const seed of [42, 12345]) {
-      const session = play(seed);
+    // Retain both original runs. The small board also puts the one-hex
+    // attacks in reach and produces an actual engine-hit check.
+    for (const [seed, mapRadius] of [
+      [42, 7],
+      [12345, 7],
+      [42, 1],
+    ] as const) {
+      const session = play(seed, mapRadius);
+      if (mapRadius === 1) {
+        expect(session.events).toContainEqual(
+          expect.objectContaining({
+            type: GameEventType.PSRTriggered,
+            payload: expect.objectContaining({
+              reasonCode: PSRTrigger.EngineHit,
+            }),
+          }),
+        );
+      }
       const byTurn = new Map<number, { triggered: number; resolved: number }>();
       for (const event of session.events.filter(isQueuedPsr)) {
         const entry = byTurn.get(event.turn) ?? { triggered: 0, resolved: 0 };
@@ -150,14 +166,17 @@ describe('GameEngine.runToCompletion End-phase PSR drain', () => {
     expect(queued).toBeGreaterThan(0);
   });
 
-  it('T-D2 the drain draws from the seeded stream, so a seed repeats exactly', () => {
-    const strip = (session: IGameSession) =>
-      session.events.map(({ type, turn, phase, payload }) => ({
-        type,
-        turn,
-        phase,
-        payload,
-      }));
-    expect(strip(play(42))).toEqual(strip(play(42)));
-  });
+  it.each([7, 1])(
+    'T-D2 the drain draws from the seeded stream, so a seed repeats exactly (radius %i)',
+    (mapRadius) => {
+      const strip = (session: IGameSession) =>
+        session.events.map(({ type, turn, phase, payload }) => ({
+          type,
+          turn,
+          phase,
+          payload,
+        }));
+      expect(strip(play(42, mapRadius))).toEqual(strip(play(42, mapRadius)));
+    },
+  );
 });

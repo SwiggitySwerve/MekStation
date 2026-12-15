@@ -28,6 +28,7 @@ import {
   MovementType,
   type IGameUnit,
 } from '@/types/gameplay';
+import { recordedHouseRulesSchema } from '@/types/gameplay/HouseRules';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import {
   EventMessageSchema,
@@ -240,7 +241,7 @@ function eventObjects(rawFrames: readonly string[]): unknown[] {
 
 function walkKeys(
   value: unknown,
-  visit: (key: string, nested: unknown) => void,
+  visit: (key: string, nested: unknown, parent: object) => void,
 ): void {
   if (Array.isArray(value)) {
     for (const item of value) walkKeys(item, visit);
@@ -248,13 +249,44 @@ function walkKeys(
   }
   if (typeof value !== 'object' || value === null) return;
   for (const [key, nested] of Object.entries(value)) {
-    visit(key, nested);
+    visit(key, nested, value);
     walkKeys(nested, visit);
   }
 }
 
 function isIdShaped(key: string): boolean {
   return /id$/i.test(key) || /seq/i.test(key) || key.startsWith('_');
+}
+
+function unexpectedFrameKeys(frame: IServerMessage): string[] {
+  const events =
+    frame.kind === 'Event'
+      ? [frame.event]
+      : frame.kind === 'ReplayChunk'
+        ? frame.events
+        : [];
+  const publicRules = new Set<unknown>();
+  for (const entry of events) {
+    const event = entry as {
+      type?: unknown;
+      payload?: { config?: { houseRules?: unknown } };
+    };
+    if (event?.type !== GameEventType.GameCreated) continue;
+    const rules = event.payload?.config?.houseRules;
+    if (recordedHouseRulesSchema.safeParse(rules).success)
+      publicRules.add(rules);
+  }
+  const unexpected: string[] = [];
+  walkKeys(frame, (key, _value, parent) => {
+    if (key === 'baseId' && publicRules.has(parent)) return;
+    if (
+      FORBIDDEN_METADATA_KEYS.has(key) ||
+      (isIdShaped(key) && !PUBLIC_ID_SHAPED_KEYS.has(key))
+    ) {
+      unexpected.push(key);
+    }
+  });
+  return unexpected;
 }
 
 /** Keys that would name an authority position rather than a game fact. */
@@ -546,14 +578,32 @@ describe('viewer frame raw-wire negative sweep', () => {
 
       const unexpected = new Set<string>();
       for (const raw of rawFrames) {
-        walkKeys(JSON.parse(raw), (key) => {
-          if (FORBIDDEN_METADATA_KEYS.has(key)) unexpected.add(key);
-          if (isIdShaped(key) && !PUBLIC_ID_SHAPED_KEYS.has(key)) {
-            unexpected.add(key);
-          }
-        });
+        for (const key of unexpectedFrameKeys(JSON.parse(raw)))
+          unexpected.add(key);
       }
       expect(Array.from(unexpected).sort()).toEqual([]);
+    });
+
+    it('rejects a private baseId outside the validated opening rules', () => {
+      const event = {
+        type: GameEventType.GameCreated,
+        payload: {
+          config: { houseRules: { baseId: PRIVATE_RECORD_REF_SENTINEL } },
+        },
+      };
+      const envelope = {
+        kind: 'Event',
+        matchId: 'm-raw-ids',
+        ts: nowIso(),
+        event,
+      } as const;
+      expect(unexpectedFrameKeys(envelope)).toEqual(['baseId']);
+      expect(
+        unexpectedFrameKeys({
+          ...envelope,
+          event: { payload: { baseId: 'mekstation' } },
+        }),
+      ).toEqual(['baseId']);
     });
 
     it('removes a planted private-record opaque ref from a player-safe fact while retaining it for the GM', async () => {

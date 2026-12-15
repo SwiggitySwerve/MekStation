@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
+import { recoverServerInteractiveSession } from '@/lib/multiplayer/server/matchUnitBootstrap';
 import { decideCommandBatch } from '@/lib/multiplayer/server/ServerMatchHostDecision';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
@@ -292,25 +293,35 @@ it('restores the recorded match identity, full configuration and next command fr
   }
 });
 
-it('adopts the full development configuration and next initiative dice in all three interactive factories and scratch', async () => {
+it('keeps the recorded campaign settings and next initiative on the campaign dice stream', async () => {
   const battle = turnTwo();
   const session = resume(battle).session;
   const expected = resolveCampaignAction(battle, advance).session;
-  const cursor = new SeededRandom(session.config.seed!);
-  cursor.restore(battle.diceState);
-  const sync = InteractiveSession.fromSession(
-    session,
-    new SeededD6Roller(cursor).asD6Roller(),
-  );
+  const nextRoller = () => {
+    const cursor = new SeededRandom(session.config.seed!);
+    cursor.restore(battle.diceState);
+    return new SeededD6Roller(cursor).asD6Roller();
+  };
+  const sync = InteractiveSession.fromSession(session, nextRoller());
   const adapter = jest
     .spyOn(getCanonicalUnitService(), 'getById')
     .mockImplementation(async (id) =>
       getNodeCanonicalUnitService().getByIdSync(id),
     );
   try {
-    const recovered = await InteractiveSession.fromSessionAsync(session);
+    const recovered = await recoverServerInteractiveSession(
+      session,
+      undefined,
+      nextRoller(),
+    );
+    // Campaign command batches use their own capture. A browser-local
+    // reader must never accept those dice as local recording evidence.
+    await expect(InteractiveSession.fromSessionAsync(session)).rejects.toThrow(
+      /outside a local stamp/,
+    );
     const scratch = InteractiveSession.fromHydratedSession(session, {
       random: new SeededRandom(session.config.seed!),
+      d6Roller: nextRoller(),
       suppressOutcomePublication: true,
     });
     const normalized = (e: IGameEvent) => {
@@ -338,11 +349,15 @@ it('adopts the full development configuration and next initiative dice in all th
       /settings/i,
     );
     expect(() =>
-      InteractiveSession.fromHydratedSession(patched, { random: cursor }),
+      InteractiveSession.fromHydratedSession(patched, {
+        random: new SeededRandom(session.config.seed!),
+      }),
     ).toThrow(/settings/i);
+    adapter.mockClear();
     await expect(InteractiveSession.fromSessionAsync(patched)).rejects.toThrow(
       /settings/i,
     );
+    expect(adapter).not.toHaveBeenCalled();
   } finally {
     adapter.mockRestore();
   }

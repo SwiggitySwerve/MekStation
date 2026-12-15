@@ -1,4 +1,6 @@
 /**
+ * @spec openspec/specs/game-session-management/spec.md
+ * @spec openspec/specs/to-hit-resolution/spec.md
  * F3 item 3 regression suite: `optionalRules` (TacOps LOS1 direct/indirect
  * LOS, PLAYTEST_3 C3 spotter LOS) and `environmentalConditions` (light,
  * precipitation, fog, energy blowing sand, missile wind, Environmental
@@ -53,14 +55,16 @@ import {
 } from '@/utils/gameplay/gameEvents';
 import {
   advancePhase,
-  createGameSession,
   declareAttack,
   hydrateGameSessionFromEvents,
   rollInitiative,
   startGame,
 } from '@/utils/gameplay/gameSession';
 import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
-import { seedHexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
+import {
+  readEventPrefix,
+  trackEventPrefix,
+} from '@/utils/gameplay/gameState/foldRevision';
 import { auditRangedAttackCalculation } from '@/utils/gameplay/toHit/calculationAudit';
 import {
   buildWeaponAttacks,
@@ -74,7 +78,15 @@ import {
 import type { IApplyAttackInput } from '../InteractiveSession.actions.attackTypes';
 
 import { declareInteractiveSessionAttackGroup } from '../InteractiveSession.actions.attack';
-import { deriveCommittedAttackProjection } from '../InteractiveSession.actions.attackProjection';
+import {
+  deriveCommittedAttackProjection,
+  enrichAttackDeclaredEventFromProjection,
+} from '../InteractiveSession.actions.attackProjection';
+import {
+  LEGACY_VEHICLE,
+  makeVehicleInit,
+  openAttackProjectionSession,
+} from './attackProjectionOpening.test-helpers';
 
 const MEDIUM_LASER: IWeapon = {
   id: 'ml-1',
@@ -243,7 +255,7 @@ function buildWeaponAttackSession(options: {
       ...options.spotterOverrides,
     } as IGameUnit);
   }
-  let session = createGameSession(
+  let session = openAttackProjectionSession(
     {
       mapRadius: 7,
       turnLimit: 0,
@@ -252,11 +264,9 @@ function buildWeaponAttackSession(options: {
       ...(options.environmentalConditions !== undefined
         ? { environmentalConditions: options.environmentalConditions }
         : {}),
-    } as never,
+    },
     units,
-    options.recordedGrid
-      ? { hexTerrain: seedHexTerrainFromGrid(options.recordedGrid) }
-      : undefined,
+    options.recordedGrid,
   );
   session = startGame(session, GameSide.Player);
   session = rollInitiative(session);
@@ -315,6 +325,57 @@ function latestAttackDeclared(session: IGameSession): IAttackDeclaredPayload {
 }
 
 describe('F3 item 3: optionalRules & environmentalConditions attack parity', () => {
+  it('carries the recorded prefix through an enriched attack only up to the first edit', () => {
+    const session = buildWeaponAttackSession({
+      environmentalConditions: createEnvironmentalConditions({ light: 'dusk' }),
+    });
+    const targetHex = { q: 2, r: 0 };
+    const input = {
+      session,
+      weaponsByUnit: new Map([['a1', [MEDIUM_LASER]]]),
+      attackerId: 'a1',
+      targetId: 't1',
+      weaponIds: ['ml-1'],
+      grid: makeBaseGrid(),
+      targetHex,
+    };
+    const previous = trackEventPrefix(session.events);
+    const declared = declareInteractiveSessionAttackGroup(input);
+    expect(latestAttackDeclared(declared).range).toBe(RangeBracket.Short);
+    expect(readEventPrefix(declared.events)).toBe(previous);
+    session.events.forEach((event, index) =>
+      expect(declared.events[index]).toBe(event),
+    );
+    expect(declared.currentState).toEqual(
+      hydrateGameSessionFromEvents(session.id, declared.events).currentState,
+    );
+
+    // A proof covering the declaration itself cannot survive a rewrite.
+    const includingDeclaration = trackEventPrefix(declared.events);
+    const weaponAttacks = buildWeaponAttacks(
+      input.weaponIds,
+      [MEDIUM_LASER],
+      'a1',
+    );
+    const projection = deriveCommittedAttackProjection({
+      input,
+      weaponAttacks,
+      targetHex,
+    });
+    const changed = enrichAttackDeclaredEventFromProjection({
+      ...input,
+      session: declared,
+      appendedFromIndex: session.events.length,
+      projection,
+      weaponAttacks,
+    });
+    expect(latestAttackDeclared(changed)).not.toBe(
+      latestAttackDeclared(declared),
+    );
+    expect(readEventPrefix(changed.events)).toBeUndefined();
+    expect(readEventPrefix(declared.events)).toBe(includingDeclaration);
+  });
+
   it.each([false, true])(
     'charges the spotter attack penalty from session history (JSON reopen %s)',
     (reopen) => {
@@ -1005,74 +1066,84 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
       }
     });
 
-    it('preserves F3 non-Mek cover denial and Gunnery Specialist weaponCategory alongside environmentalConditions', () => {
-      const grid = makeBaseGrid([makeHex(1, 0, TerrainType.Clear, 1)]);
-      const session = buildWeaponAttackSession({
-        optionalRules: [],
-        environmentalConditions: createEnvironmentalConditions({
-          light: 'dusk', // +1
-        }),
-        attackerOverrides: {
-          abilities: ['specialist'],
-          designatedWeaponCategory: 'energy',
-        },
-        targetOverrides: {
-          unitType: 'CombatVehicle' as unknown as UnitType,
-        },
-      });
-      const tokens = buildTokens(session);
-      const attacker = tokens.find((t) => t.unitId === 'a1')!;
-      const weapons = [MEDIUM_LASER, LRM_10];
+    it.each([LEGACY_VEHICLE, UnitType.VEHICLE])(
+      'preserves F3 non-Mek cover denial and Gunnery Specialist weaponCategory alongside environmentalConditions for %s',
+      (unitType) => {
+        const grid = makeBaseGrid([makeHex(1, 0, TerrainType.Clear, 1)]);
+        const session = buildWeaponAttackSession({
+          optionalRules: [],
+          environmentalConditions: createEnvironmentalConditions({
+            light: 'dusk', // +1
+          }),
+          attackerOverrides: {
+            abilities: ['specialist'],
+            designatedWeaponCategory: 'energy',
+          },
+          targetOverrides: {
+            unitType,
+            ...(unitType === UnitType.VEHICLE
+              ? { vehicleInit: makeVehicleInit() }
+              : {}),
+          },
+        });
+        expect(session.units[1].unitType).toBe(unitType);
+        expect(session.events[0].payload).toMatchObject({
+          replayFidelityVersion: unitType === LEGACY_VEHICLE ? 2 : 3,
+        });
+        const tokens = buildTokens(session);
+        const attacker = tokens.find((t) => t.unitId === 'a1')!;
+        const weapons = [MEDIUM_LASER, LRM_10];
 
-      const uiProjection = deriveCombatRangeHexes({
-        attacker,
-        targetUnitId: 't1',
-        hexes: [{ q: 2, r: 0 }],
-        grid,
-        tokens,
-        weapons: weapons.map(weaponToStatus),
-        combatState: session.currentState,
-        optionalRules: session.config.optionalRules,
-        environmentalConditions: session.config.environmentalConditions,
-      })[0];
-
-      // Non-Mek target gets NO partial cover; ML gets -1 specialist + 1 dusk = 4; LRM gets +1 specialist + 1 dusk = 6
-      expect(uiProjection.targetPartialCover).toBe(false);
-      expect(uiProjection.toHitNumber).toBe(4);
-      expect(
-        uiProjection.weaponRangeOptions.find((w) => w.weaponId === 'ml-1')
-          ?.toHitNumber,
-      ).toBe(4);
-      expect(
-        uiProjection.weaponRangeOptions.find((w) => w.weaponId === 'lrm-10-1')
-          ?.toHitNumber,
-      ).toBe(6);
-
-      const declared = latestAttackDeclared(
-        declareInteractiveSessionAttackGroup({
-          session,
-          weaponsByUnit: new Map([['a1', weapons]]),
-          attackerId: 'a1',
-          targetId: 't1',
-          weaponIds: ['ml-1', 'lrm-10-1'],
+        const uiProjection = deriveCombatRangeHexes({
+          attacker,
+          targetUnitId: 't1',
+          hexes: [{ q: 2, r: 0 }],
           grid,
-          targetHex: { q: 2, r: 0 },
-        }),
-      );
-      expect(declared.toHitNumber).toBe(4);
-      expect(
-        declared.weaponAttacks?.find((w) => w.weaponId === 'lrm-10-1')
-          ?.toHitNumber,
-      ).toBe(6);
-      expect(declared.modifiers.some((m) => m.name === 'Partial Cover')).toBe(
-        false,
-      );
-      expect(
-        auditRangedAttackCalculation({
-          projection: uiProjection,
-          declared,
-        }).summary.findings,
-      ).toBe(0);
-    });
+          tokens,
+          weapons: weapons.map(weaponToStatus),
+          combatState: session.currentState,
+          optionalRules: session.config.optionalRules,
+          environmentalConditions: session.config.environmentalConditions,
+        })[0];
+
+        // Non-Mek target gets NO partial cover; ML gets -1 specialist + 1 dusk = 4; LRM gets +1 specialist + 1 dusk = 6
+        expect(uiProjection.targetPartialCover).toBe(false);
+        expect(uiProjection.toHitNumber).toBe(4);
+        expect(
+          uiProjection.weaponRangeOptions.find((w) => w.weaponId === 'ml-1')
+            ?.toHitNumber,
+        ).toBe(4);
+        expect(
+          uiProjection.weaponRangeOptions.find((w) => w.weaponId === 'lrm-10-1')
+            ?.toHitNumber,
+        ).toBe(6);
+
+        const declared = latestAttackDeclared(
+          declareInteractiveSessionAttackGroup({
+            session,
+            weaponsByUnit: new Map([['a1', weapons]]),
+            attackerId: 'a1',
+            targetId: 't1',
+            weaponIds: ['ml-1', 'lrm-10-1'],
+            grid,
+            targetHex: { q: 2, r: 0 },
+          }),
+        );
+        expect(declared.toHitNumber).toBe(4);
+        expect(
+          declared.weaponAttacks?.find((w) => w.weaponId === 'lrm-10-1')
+            ?.toHitNumber,
+        ).toBe(6);
+        expect(declared.modifiers.some((m) => m.name === 'Partial Cover')).toBe(
+          false,
+        );
+        expect(
+          auditRangedAttackCalculation({
+            projection: uiProjection,
+            declared,
+          }).summary.findings,
+        ).toBe(0);
+      },
+    );
   });
 });

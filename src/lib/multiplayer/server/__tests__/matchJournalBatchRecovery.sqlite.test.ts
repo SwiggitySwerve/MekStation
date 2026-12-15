@@ -1,3 +1,4 @@
+/** @spec openspec/specs/multiplayer-server/spec.md */
 import Database from 'better-sqlite3';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -79,6 +80,8 @@ async function openingEvents(): Promise<readonly IGameEvent[]> {
     if (persisted === 2) resolveOpening();
   };
   ServerMatchHost.create(MATCH_ID, scratch, {
+    // Production bootstraps carry the match's immutable identity.
+    matchId: MATCH_ID,
     mapRadius: 4,
     turnLimit: 5,
     random: new SeededRandom(42),

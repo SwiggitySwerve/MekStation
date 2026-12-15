@@ -19,32 +19,53 @@
  * scratch projection and on the live engine produced identical event
  * types, order, turns, phases and visibility — and DIFFERENT dice. One
  * run gave `opponentRoll: 8` on the scratch against `opponentRoll: 5`
- * live. `InteractiveSession.fromSessionAsync` re-seeds its dice stream
- * rather than continuing the live one, which is correct for recovery
- * and fatal for "decide here, then re-dispatch there".
+ * live. A scratch recovered from the snapshot rolls on its own explicit
+ * dice rather than continuing the live stream, which is correct for
+ * recovery and fatal for "decide here, then re-dispatch there".
  *
  * So a decided batch MUST carry its own rolls and the apply must consume
  * them. A design that decides on a scratch and then re-dispatches on the
  * live engine would commit one set of numbers and apply another, which
  * is precisely the post-apply divergence task 2.4 exists to catch.
  *
- * SCOPE, STATED: zero units on both sides. `fromSessionAsync` re-derives
+ * The scratch is a hosted session, so it is rebuilt by the server's
+ * recovery owner (`recoverServerInteractiveSession`) with an explicit
+ * roller, never adopted as a browser-local log.
+ *
+ * SCOPE, STATED: zero units on both sides. The recovery re-derives
  * adapted-unit maps from the catalog, and whether a scratch projection
  * stays faithful with units deployed is NOT established here.
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
-import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
+import type { InteractiveSession } from '@/engine/InteractiveSession';
+import type {
+  IGameEvent,
+  IGameSession,
+} from '@/types/gameplay/GameSessionInterfaces';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
-import { InteractiveSession } from '@/engine/InteractiveSession';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
+import { recoverServerInteractiveSession } from '../matchUnitBootstrap';
+import { SeededDiceRoller } from '../RollCapture';
 import { ServerMatchHost } from '../ServerMatchHost';
 import { dispatchToEngine } from '../ServerMatchHostEngineDispatch';
 
 const MATCH_ID = 'match-scratch-decision';
+/** The scratch's own dice, as a decide scratch without the live capture. */
+const SCRATCH_DICE_SEED = 7;
+
+/** A scratch projection of the hosted session, on its own explicit dice. */
+function scratchOf(live: IGameSession): Promise<InteractiveSession> {
+  return recoverServerInteractiveSession(
+    live,
+    undefined,
+    new SeededDiceRoller(new SeededRandom(SCRATCH_DICE_SEED)).asD6Roller(),
+  );
+}
 
 async function makeHost(): Promise<ServerMatchHost> {
   const store = new InMemoryMatchStore({ quiet: true });
@@ -94,7 +115,7 @@ describe('scratch decision projection', () => {
     const before = live.events.length;
 
     // Decide on a scratch projection built from the live snapshot.
-    const scratch = await InteractiveSession.fromSessionAsync(
+    const scratch = await scratchOf(
       JSON.parse(JSON.stringify(live)) as typeof live,
     );
     dispatchToEngine(scratch, { kind: 'AdvancePhase' } as never);
@@ -123,7 +144,7 @@ describe('scratch decision projection', () => {
   it('leaves the live session untouched, deep copy or not', async () => {
     // The deep copy above is defensive, NOT load-bearing, and saying so
     // matters because the obvious explanation is wrong. Handing the
-    // LIVE session object straight to `fromSessionAsync` was tried:
+    // LIVE session object straight to the scratch recovery was tried:
     // the host's events and phase still did not move. Isolation comes
     // from the engine REPLACING the session on each step rather than
     // mutating it in place, so the scratch's dispatch swaps the
@@ -136,7 +157,7 @@ describe('scratch decision projection', () => {
     const live = host.getSessionForTests();
     const before = live.events.length;
 
-    const scratch = await InteractiveSession.fromSessionAsync(
+    const scratch = await scratchOf(
       JSON.parse(JSON.stringify(live)) as typeof live,
     );
     dispatchToEngine(scratch, { kind: 'AdvancePhase' } as never);

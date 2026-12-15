@@ -26,7 +26,6 @@
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import {
   REPLAY_FIDELITY_READER_MAX_VERSION,
-  readReplayFidelityVersion,
   ReplayFidelityVersionError,
   isReplayFidelityReloadRequired,
 } from '@/types/gameplay/ReplayFidelityVersion';
@@ -47,6 +46,7 @@ import {
   type IReplayEnd,
   nowIso,
 } from '@/types/multiplayer/Protocol';
+import { readClientBattleOpening } from '@/utils/gameplay/battleOpening';
 
 import { credentialProtocols } from './socketCredentialProtocol';
 
@@ -971,7 +971,7 @@ function handleServerMessage(
         event !== null &&
         Reflect.get(event, 'type') === GameEventType.GameCreated
       )
-        readReplayFidelityVersion(Reflect.get(event, 'payload'));
+        readClientBattleOpening(Reflect.get(event, 'payload'));
     }
   } catch (error) {
     if (!(error instanceof ReplayFidelityVersionError)) throw error;

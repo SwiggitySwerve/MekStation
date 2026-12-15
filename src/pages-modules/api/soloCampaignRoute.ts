@@ -29,7 +29,6 @@ import {
   newSoloCredential,
 } from '@/services/campaignPersistence/SoloCampaignStore';
 import { soloRequestIdSchema } from '@/types/campaign/SoloCampaign';
-import { developmentBattleEnabled } from '@/types/gameplay/ReplayFidelityVersion';
 import { logger } from '@/utils/logger';
 
 import { initializeApiDatabase, rejectUnexpectedMethod } from './routeHelpers';
@@ -126,10 +125,6 @@ export default async function handler(
 ): Promise<void> {
   res.setHeader('Cache-Control', 'private, no-store');
   if (rejectUnlessSameHost(req, res)) return;
-  if (!developmentBattleEnabled()) {
-    res.status(404).json({ error: 'Solo campaigns are unavailable.' });
-    return;
-  }
   if (rejectUnexpectedMethod(req, res, ['GET', 'POST'])) return;
   const query = querySchema.safeParse(req.query);
   if (

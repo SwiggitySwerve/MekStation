@@ -1,4 +1,5 @@
 /**
+ * @spec openspec/specs/to-hit-resolution/spec.md
  * F3 regression suite: cover eligibility and weaponCategory projection parity
  * between UI projections (`unitStateToToken`, `useGameplayStore` weapon
  * projection, `deriveTargetCoverState`, `deriveCombatRangeHexes`) and
@@ -31,7 +32,6 @@ import type {
 
 import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
 import { setInteractiveSessionLogic } from '@/stores/useGameplayStore.session';
-import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { WeaponCategory } from '@/types/equipment/weapons/interfaces';
 import {
   Facing,
@@ -42,7 +42,6 @@ import {
   TerrainType,
   TokenUnitType,
 } from '@/types/gameplay';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import { deriveTargetCoverState } from '@/utils/gameplay/combatProjection.rangeHexState';
@@ -53,7 +52,6 @@ import {
 } from '@/utils/gameplay/gameEvents';
 import {
   advancePhase,
-  createGameSession,
   rollInitiative,
   startGame,
 } from '@/utils/gameplay/gameSession';
@@ -68,6 +66,11 @@ import type { IApplyAttackInput } from '../InteractiveSession.actions.attackType
 
 import { declareInteractiveSessionAttackGroup } from '../InteractiveSession.actions.attack';
 import { deriveCommittedAttackProjection } from '../InteractiveSession.actions.attackProjection';
+import {
+  LEGACY_VEHICLE,
+  makeVehicleInit,
+  openAttackProjectionSession,
+} from './attackProjectionOpening.test-helpers';
 
 const MEDIUM_LASER: IWeapon = {
   id: 'ml-1',
@@ -139,21 +142,6 @@ function makeGridWithCover(
   return { config: { radius: 4 }, hexes };
 }
 
-function makeVehicleInit(): NonNullable<IGameUnit['vehicleInit']> {
-  const armor: Partial<Record<VehicleLocation, number>> = {
-    [VehicleLocation.FRONT]: 20,
-  };
-  const structure: Partial<Record<VehicleLocation, number>> = {
-    [VehicleLocation.FRONT]: 10,
-  };
-  return {
-    motionType: GroundMotionType.TRACKED,
-    originalCruiseMP: 4,
-    armor,
-    structure,
-  };
-}
-
 function placeAndLockUnit(
   session: IGameSession,
   unitId: string,
@@ -223,13 +211,13 @@ function buildEventOwnedWeaponAttackSession(options?: {
       ...options?.targetOverrides,
     } as IGameUnit,
   ];
-  let session = createGameSession(
+  let session = openAttackProjectionSession(
     {
       mapRadius: 4,
       turnLimit: 0,
       victoryConditions: ['elimination'],
       optionalRules: [],
-    } as never,
+    },
     units,
   );
   session = startGame(session, GameSide.Player);
@@ -451,7 +439,7 @@ describe('F3 cover eligibility and weaponCategory projection parity', () => {
     it.each([
       {
         label: 'legacy vehicle',
-        targetOverrides: { unitType: 'CombatVehicle' as UnitType },
+        targetOverrides: { unitType: LEGACY_VEHICLE },
         incompleteShip: false,
       },
       {
@@ -533,7 +521,7 @@ describe('F3 cover eligibility and weaponCategory projection parity', () => {
       const grid = makeGridWithCover('hill');
       const session = buildEventOwnedWeaponAttackSession({
         targetOverrides: {
-          unitType: 'CombatVehicle' as unknown as UnitType,
+          unitType: LEGACY_VEHICLE,
         },
       });
       const staleMechToken = {

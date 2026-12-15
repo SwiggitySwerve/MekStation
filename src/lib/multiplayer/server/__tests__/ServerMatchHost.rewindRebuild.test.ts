@@ -10,6 +10,7 @@
  * the live head. Driving a live host first wrote extra events, an
  * outbox row, or a 14.3 lease and the commit refused before rebuild
  * could run.
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type Database from 'better-sqlite3';
@@ -23,7 +24,6 @@ import type { ICorrectionLeaseHandle } from '@/lib/events/journal/EventHistoryCo
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
-import { InteractiveSession } from '@/engine/InteractiveSession';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
@@ -59,6 +59,7 @@ import { MATCH_BASELINE_BRANCH_ID } from '../matchAuthorityBaseline';
 import { _setCombatJournalAuthorityModeForTests } from '../matchJournalAuthority';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { foldMatchSession } from '../MatchSessionProjector';
+import { recoverServerInteractiveSession } from '../matchUnitBootstrap';
 import { SeededDiceRoller } from '../RollCapture';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 
@@ -500,13 +501,18 @@ describe('ServerMatchHost rewind rebuild', () => {
     const events = await store.getEvents(MATCH_ID);
     expectMirroredHead(events);
     // Recovered host so create() cannot persist a second GameCreated
-    // line or grab the 14.3 lease the commit module must acquire.
+    // line or grab the 14.3 lease the commit module must acquire. The
+    // session is rebuilt as ServerMatchHost.recover rebuilds it: by the
+    // server recovery owner, rolling on this host's capture.
+    const recovered = await recoverServerInteractiveSession(
+      foldMatchSession(MATCH_ID, events),
+      undefined,
+      () => host.d6ForTests(),
+    );
     const host = new ServerMatchHost(
       MATCH_ID,
       store,
-      await InteractiveSession.fromSessionAsync(
-        foldMatchSession(MATCH_ID, events),
-      ),
+      recovered,
       new SeededDiceRoller(new SeededRandom(SEED)),
       {
         recovered: true,

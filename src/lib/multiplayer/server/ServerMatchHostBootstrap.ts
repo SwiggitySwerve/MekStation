@@ -1,3 +1,4 @@
+/** @spec openspec/specs/multiplayer-server/spec.md */
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 import type {
@@ -5,6 +6,7 @@ import type {
   IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
+import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
@@ -20,6 +22,7 @@ import {
 import { RollCapture, SeededDiceRoller } from './RollCapture';
 
 export interface IMatchHostBootstrap {
+  readonly matchId?: string;
   readonly mapRadius: number;
   readonly turnLimit: number;
   readonly random: SeededRandom;
@@ -31,6 +34,8 @@ export interface IMatchHostBootstrap {
   readonly optionalRules?: readonly string[];
   readonly victoryConditions?: readonly string[];
   readonly environmentalConditions?: IGameConfig['environmentalConditions'];
+  /** Frozen server-resolved settings; only `buildMatchHostBootstrapFromMeta` binds them. */
+  readonly houseRules?: RecordedHouseRules;
   readonly diceSeed?: number;
   readonly journalAuthority?: boolean;
   readonly randomSeed?: number;
@@ -38,11 +43,32 @@ export interface IMatchHostBootstrap {
   readonly privacyGates?: IJournalAuthorityPrivacyGateWiring;
 }
 
+/**
+ * The host's match id is the trusted one: a bootstrap that omits it takes
+ * it, and one that names any other id is refused before a session exists.
+ */
+export function bindBootstrapMatchId(
+  matchId: string,
+  bootstrap: IMatchHostBootstrap,
+): IMatchHostBootstrap {
+  if (bootstrap.matchId === undefined) return { ...bootstrap, matchId };
+  if (bootstrap.matchId !== matchId)
+    throw new Error(
+      `Bootstrap match ID '${bootstrap.matchId}' conflicts with host match '${matchId}'`,
+    );
+  return bootstrap;
+}
+
 export function buildHostSession(bootstrap: IMatchHostBootstrap): {
   readonly session: InteractiveSession;
   readonly sourceRoller: IServerDiceRoller;
   readonly captureRef: { current: RollCapture };
 } {
+  if (bootstrap.houseRules && !bootstrap.matchId)
+    throw new Error('A bound opening needs its match ID');
+  // The simulation seed is public. Private server dice stay on the capture
+  // callback and are never reconstructed from this seed on recovery.
+  const seed = (bootstrap.randomSeed ?? bootstrap.random.snapshot()) >>> 0;
   const environmentalConditions = parseBootstrapEnvironmentalConditions(
     bootstrap.environmentalConditions,
   );
@@ -74,8 +100,10 @@ export function buildHostSession(bootstrap: IMatchHostBootstrap): {
       bootstrap.victoryConditions
         ? [...bootstrap.victoryConditions]
         : undefined,
-      undefined,
+      seed,
       environmentalConditions,
+      undefined,
+      { id: bootstrap.matchId, houseRules: bootstrap.houseRules },
     ),
   };
 }

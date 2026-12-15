@@ -13,7 +13,7 @@
  * `capturedAt` via the helper signature or freeze the clock at the
  * test boundary.
  *
- * @spec openspec/changes/add-combat-outcome-model/specs/after-combat-report/spec.md
+ * @spec openspec/specs/after-combat-report/spec.md
  */
 
 import {
@@ -210,6 +210,15 @@ function unitToDelta(
   };
 }
 
+/** Unit condition at the current head, including before a battle ends. */
+export function deriveUnitCombatDeltas(
+  session: IGameSession,
+): IUnitCombatDelta[] {
+  return session.units.map((unit) =>
+    unitToDelta(unit, session.currentState.units[unit.id]),
+  );
+}
+
 /**
  * Pure derivation of `ICombatOutcome` from a session. Reuses
  * `derivePostBattleReport` for the UI-compatible Phase 1 shape and adds
@@ -227,9 +236,7 @@ export function deriveCombatOutcome(
   // gate on session status before calling.
   const endReason = toCombatEndReason(report.reason);
 
-  const unitDeltas = session.units.map((u) =>
-    unitToDelta(u, session.currentState.units[u.id]),
-  );
+  const unitDeltas = deriveUnitCombatDeltas(session);
 
   return {
     version: COMBAT_OUTCOME_VERSION,

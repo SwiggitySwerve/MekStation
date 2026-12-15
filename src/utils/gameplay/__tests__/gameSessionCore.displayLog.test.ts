@@ -9,6 +9,7 @@ import {
   type IGameCreatedPayload,
   type IGameEvent,
 } from '@/types/gameplay';
+import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
 
 import {
   createGameSession,
@@ -33,13 +34,11 @@ const houseRules = {
   values: { rangedPenaltyPerWound: 0, hullDownCover: 'stack' },
 } as const;
 
-/** A development battle log of three events, and its middle one left out. */
+/** A recorded battle log of three events, and its middle one left out. */
 function gapped() {
   const match = endGame(
     startGame(
-      createGameSession({ ...config, houseRules }, [], {
-        developmentBattle: true,
-      }),
+      createGameSession({ ...config, houseRules }, []),
       GameSide.Player,
     ),
     'draw',
@@ -125,7 +124,8 @@ describe('hydrateGameSessionFromEvents display', () => {
   );
 
   it('keeps historical openings on the ordinary review path', () => {
-    const { id, events } = createGameSession(config, []);
+    const id = 'retained';
+    const events = [historicalBattleOpening(id, config)];
     const review = hydrateGameSessionFromEvents(id, events);
     expect(review.config.seed).toBe(config.seed);
     expect(isOwnedGameSession(review)).toBe(true);

@@ -1,3 +1,4 @@
+/** @spec openspec/specs/game-session-management/spec.md */
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 
@@ -12,9 +13,9 @@ jest.mock('@/engine/adapters/CompendiumAdapter', () => {
   };
 });
 
-import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { GameEngine } from '@/engine/GameEngine';
 import {
-  InteractiveSession,
+  type InteractiveSession,
   recoverInteractiveSession,
 } from '@/engine/InteractiveSession';
 import {
@@ -29,7 +30,6 @@ import {
   flushMatchLogWrites,
   matchLogStorage,
 } from '@/lib/p2p/matchLogStorage';
-import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { loadSessionLogic } from '@/stores/useGameplayStore.session';
 import { useQuickGameStore } from '@/stores/useQuickGameStore';
@@ -176,12 +176,14 @@ function makeUnits(): readonly IGameUnit[] {
   ];
 }
 
+// A browser-recoverable local battle comes from the local producer, which
+// records the random each batch consumed (recoverLocalBattleRandom).
 function makeBootstrapInteractiveSession(): InteractiveSession {
-  return new InteractiveSession(
-    7,
-    30,
-    new SeededRandom(42),
-    createMinimalGrid(7),
+  return new GameEngine({
+    seed: 42,
+    mapRadius: 7,
+    turnLimit: 30,
+  }).createInteractiveSession(
     [makeAdaptedUnit('atlas-as7-d', GameSide.Player)],
     [makeAdaptedUnit('marauder-mad-3r', GameSide.Opponent)],
     makeUnits(),

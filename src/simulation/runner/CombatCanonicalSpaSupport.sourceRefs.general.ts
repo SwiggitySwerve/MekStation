@@ -1,3 +1,4 @@
+/** @spec openspec/specs/combat-catalog-rules-parity/spec.md */
 import { combatFeatureSourceRef as canonicalSpaSourceRef } from './CombatFeatureSourceReference';
 import { type ICombatFeatureSourceReference } from './CombatFeatureSupport';
 
@@ -58,8 +59,8 @@ export const CANONICAL_EAGLE_EYES_SOURCE_REFS = [
   ),
   canonicalSpaSourceRef(
     'mekstation-deviation',
-    'MekStation createInitialState seeds eagleEyesRangeBonus from hydrated fullUnit ability ids for represented active-probe state.',
-    'src/simulation/runner/SimulationRunnerState.ts#L136-L147',
+    'MekStation buildElectronicWarfareState, called by createInitialState, seeds eagleEyesRangeBonus from hydrated fullUnit ability ids for represented active-probe state.',
+    'src/simulation/runner/SimulationRunnerState.ts#L100-L114',
     'MekStation working-tree',
   ),
   canonicalSpaSourceRef(

@@ -2,6 +2,7 @@
  * DECIDE -> APPEND-AT-REVISION -> APPLY-COMMITTED-BATCH -> VERIFY -> PUBLISH.
  * Apply consumes the committed envelope; mismatch rebuilds from the journal.
  * Failures fold into one host-side recovery result (task 2.4).
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
@@ -177,12 +178,12 @@ export async function commitJournalAuthorityCommand(
   }
 
   const rollbackDice = ctx.installFreshCapture();
+  // Keep the same trusted source when adopting the committed command or
+  // rebuilding a divergent projection. The match's opening seed is public.
+  const hostDeps = { ...journal.decideDeps, d6Roller: journal.d6 };
   let decided;
   try {
-    decided = decide({
-      ...journal.decideDeps,
-      d6Roller: journal.d6,
-    });
+    decided = decide(hostDeps);
   } catch (e) {
     if (typeof rollbackDice === 'function') rollbackDice();
     const err = errorMessage(
@@ -297,7 +298,7 @@ export async function commitJournalAuthorityCommand(
   const appliedSession = matchJournalAuthority.applyCommittedEvents(
     ctx.session,
     events,
-    journal.decideDeps,
+    hostDeps,
   );
   const appliedDigest = digestCommandPostState(appliedSession.getSession());
   if (
@@ -309,10 +310,7 @@ export async function commitJournalAuthorityCommand(
       matchJournalAuthority.hydrateJournalAuthoritySession(
         ctx.matchId,
         journalEvents,
-        {
-          ...journal.decideDeps,
-          d6Roller: journal.decideDeps.d6Roller ?? journal.d6,
-        },
+        hostDeps,
       ),
     );
     const err = errorMessage(

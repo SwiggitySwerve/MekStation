@@ -10,6 +10,8 @@
  * Every decision applies foldMatchSession. appendEvent is never called:
  * it stamps updatedAt from the clock, which is not byte-stable across
  * two recoveries of the same log.
+ *
+ * @spec openspec/specs/game-session-management/spec.md
  */
 
 import type { IBranchCheckpointPipeline } from '@/lib/events/checkpoints/BranchCheckpointCache';
@@ -33,7 +35,11 @@ import {
   GameStatus,
   isGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
-import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
+import {
+  hydrateGameSessionFromEvents,
+  isOwnedGameSession,
+} from '@/utils/gameplay/gameSession';
+import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 
 export const MATCH_AUTHORITATIVE_PROJECTOR_ID = 'match.authoritative';
 export const MATCH_AUTHORITATIVE_PROJECTOR_VERSION = 1;
@@ -90,9 +96,21 @@ export function foldMatchSession(
  * shape it can ever hand us is the JSON shape; normalizing through the same
  * round-trip here makes the live fold and the cached fold the same bytes.
  * Safe because the session is plain data: ISO strings, no Map, Set or Date.
+ *
+ * The image keeps the owner's stamp (gameState/foldRevision.ts), bound to
+ * its own events array: it is the JSON image of a fold the owner just made
+ * in this process from those very events, so an append onto a recovered
+ * host folds only the new event instead of the whole log. Ownership is
+ * carried from an owned fold, never granted: a session parsed from JSON
+ * (a checkpoint row, transport) is not passed through here and stays
+ * unowned, and so does a base handed back for an empty tail.
  */
 function canonicalSession(session: IGameSession): IGameSession {
-  return JSON.parse(JSON.stringify(session)) as IGameSession;
+  const image = JSON.parse(JSON.stringify(session)) as IGameSession;
+  if (isOwnedGameSession(session)) {
+    stampFoldRevision(image.currentState, image.events);
+  }
+  return image;
 }
 
 function gameEventPayload(payload: unknown): IGameEvent {

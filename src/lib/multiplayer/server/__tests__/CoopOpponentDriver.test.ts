@@ -1,3 +1,4 @@
+/** @spec openspec/specs/multiplayer-server/spec.md */
 import { createHash } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -21,6 +22,7 @@ import {
   LockState,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import {
   IntentSchema,
@@ -31,6 +33,7 @@ import {
   canAdvancePhase,
   getActivePhaseUnitId,
 } from '@/utils/gameplay/gameSessionCore';
+import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
 import type { IMatchMeta } from '../IMatchStore';
 
@@ -40,6 +43,7 @@ import {
   _resetCampaignHostRegistry,
 } from '../CampaignHostRegistry';
 import * as coopOpponentDriver from '../CoopOpponentDriver';
+import { CryptoDiceRoller } from '../CryptoDiceRoller';
 import { DurableMatchStore } from '../DurableMatchStore';
 import {
   _setDefaultMatchStoreForTests,
@@ -54,8 +58,13 @@ import {
 } from '../matchJournalAuthority';
 import { consultMatchRecoveryJournalHead } from '../MatchRecoveryJournalHead';
 import { foldMatchSession } from '../MatchSessionProjector';
-import { buildMatchHostBootstrapFromMeta } from '../matchUnitBootstrap';
+import {
+  buildMatchHostBootstrapFromMeta,
+  recoverStoredMatchSession,
+} from '../matchUnitBootstrap';
+import { SeededDiceRoller } from '../RollCapture';
 import { ServerMatchHost } from '../ServerMatchHost';
+import * as hostDecision from '../ServerMatchHostDecision';
 import {
   decideCommandBatch,
   digestCommandPostState,
@@ -104,7 +113,20 @@ jest.mock('../ServerMatchHostJournalAuthority', () => ({
   ),
 }));
 
+jest.mock('../ServerMatchHostDecision', () => ({
+  __esModule: true,
+  ...jest.requireActual<typeof import('../ServerMatchHostDecision')>(
+    '../ServerMatchHostDecision',
+  ),
+}));
+
 const MATCH = 'coop-opponent-driver';
+// Admission binds a linked battle to its campaign's reviewed rules
+// (reviewedSharedRules); here, revision 1 committed the default draft.
+const CAMPAIGN_RULES = reviewHouseRules({
+  ...DEFAULT_HOUSE_RULES_DRAFT,
+  revision: 1,
+}).recorded;
 const AT = '2026-09-28T00:00:00.000Z';
 let dir: string;
 let store: DurableMatchStore;
@@ -150,7 +172,7 @@ async function fixture(
   enabled: boolean,
   scope: 'mission' | 'versus' | 'vessel' = 'mission',
   diceSeed = 1,
-  options: { secondOpponent?: boolean } = {},
+  options: { secondOpponent?: boolean; cryptoDice?: boolean } = {},
 ) {
   _setCombatJournalAuthorityModeForTests(enabled ? 'enabled' : null);
   const created = getUnitRepository().create({
@@ -172,7 +194,12 @@ async function fixture(
     status: 'active',
     createdAt: AT,
     updatedAt: AT,
-    config: { mapRadius: 6, turnLimit: 5, fogOfWar: true },
+    config: {
+      mapRadius: 6,
+      turnLimit: 5,
+      fogOfWar: true,
+      ...(scope === 'versus' ? {} : { houseRules: CAMPAIGN_RULES }),
+    },
     unitBootstrap: [
       {
         unitId: 'player-a',
@@ -231,8 +258,10 @@ async function fixture(
       : {}),
   };
   await store.createMatch(meta);
+  // cryptoDice: production admission passes no seed, so the host source is
+  // a CryptoDiceRoller, as on every recovered host.
   const bootstrap = await buildMatchHostBootstrapFromMeta(meta, {
-    diceSeed,
+    diceSeed: options.cryptoDice ? undefined : diceSeed,
   });
   const seed = store.seedJournalFromInitialEvents;
   let openingComplete!: () => void;
@@ -319,6 +348,86 @@ function assertHidden(frames: readonly IServerMessage[]) {
   expect(JSON.stringify(frames)).not.toContain('requestFingerprint');
 }
 
+/**
+ * Test-only: script the host's private entropy. The host source stays the
+ * real CryptoDiceRoller (production admission and every recovered host);
+ * only its faces are named so committed rolls can be compared. The public
+ * command-digest roller is a SeededDiceRoller and is not affected.
+ */
+function scriptHostDice(faces: readonly number[]) {
+  let next = 0;
+  return jest
+    .spyOn(CryptoDiceRoller.prototype, 'd6')
+    .mockImplementation(() => faces[next++ % faces.length]);
+}
+
+/**
+ * Test-only: the fixture's opposing activations roll no dice, so inside the
+ * real decide draw `count` dice through the scratch session's engine roller
+ * (the callback every engine resolver receives), then run the real AI turn.
+ * `refuseFirst` makes the first opponent decision fail after rolling, as an
+ * engine rejection mid-resolution would.
+ */
+function probeOpponentDice(count: number, refuseFirst = false) {
+  const actual = jest.requireActual<
+    typeof import('../ServerMatchHostDecision')
+  >('../ServerMatchHostDecision').decideCommandBatch;
+  let refused = !refuseFirst;
+  return jest
+    .spyOn(hostDecision, 'decideCommandBatch')
+    .mockImplementation((live, command, deps) =>
+      typeof command !== 'function'
+        ? actual(live, command, deps)
+        : actual(
+            live,
+            (scratch) => {
+              const roll = Reflect.get(scratch, 'd6Roller') as () => number;
+              for (let i = 0; i < count; i += 1) roll();
+              if (!refused) {
+                refused = true;
+                throw new Error('probe-refused-after-rolling');
+              }
+              command(scratch);
+            },
+            deps,
+          ),
+    );
+}
+
+/** The dice a command-digest seed would have produced (the public seed). */
+function publicDigestDice(commandId: string, count: number) {
+  const roller = new SeededDiceRoller(
+    new SeededRandom(parseInt(commandId.slice(16, 24), 16)),
+  );
+  return Array.from({ length: count }, () => roller.d6());
+}
+
+async function opponentBatch() {
+  const receipt = (await store.getLastCommandReceipt(MATCH))!;
+  expect(receipt.commandId.startsWith('coop-ai:')).toBe(true);
+  const events = (await store.getEvents(MATCH)).filter(
+    (event) =>
+      event.sequence >= receipt.firstRevision &&
+      event.sequence <= receipt.lastRevision,
+  );
+  return {
+    receipt,
+    events,
+    rolls: (events[0].payload as { rolls?: number[] }).rolls,
+  };
+}
+
+/**
+ * No socket frame carries the hidden opponent declaration (which holds the
+ * batch's rolls), a refused decision's engine reason, or a dice seed.
+ */
+function assertPrivate(frames: readonly IServerMessage[]) {
+  assertHidden(frames);
+  const wire = JSON.stringify(frames);
+  expect(wire).not.toContain('probe-refused-after-rolling');
+  expect(wire).not.toContain('diceSeed');
+}
+
 async function coldReopen() {
   // A crash removes transports without executing the graceful durable close.
   const close = jest.spyOn(store, 'closeMatch').mockResolvedValue(undefined);
@@ -333,8 +442,10 @@ async function coldReopen() {
     capabilityDb: () => getSQLiteService().getDatabase(),
   });
   _setDefaultMatchStoreForTests(store);
-  const rebuilt = await InteractiveSession.fromSessionAsync(
+  // The same rebuild as MatchRecovery's registerRecoveredHost.
+  const rebuilt = await recoverStoredMatchSession(
     foldMatchSession(MATCH, await store.getEvents(MATCH)),
+    await store.getMatchMeta(MATCH),
   );
   host = await ServerMatchHost.recover(MATCH, store, rebuilt);
   await host.restorePersistedViewerDeliveries();
@@ -773,7 +884,13 @@ describe.each([false, true])('CoopOpponentDriver authority=%s', (enabled) => {
     const reference = InteractiveSession.fromHydratedSession(
       foldMatchSession(MATCH, prefix),
       {
+        // The public decision seed: the digest's first word.
         random: new SeededRandom(parseInt(commandId.slice(8, 16), 16)),
+        // Dice are the host's private source and cannot be rebuilt from the
+        // digest; this activation draws none.
+        d6Roller: () => {
+          throw new Error('the reference activation rolls no dice');
+        },
         playerUnits: bootstrap.playerUnits,
         opponentUnits: bootstrap.opponentUnits,
         suppressOutcomePublication: true,
@@ -815,6 +932,486 @@ describe.each([false, true])('CoopOpponentDriver authority=%s', (enabled) => {
       digestCommandPostState(reference.getSession()),
     );
     assertHidden(guest.frames);
+  });
+
+  describe('opponent dice come from the host', () => {
+    // Distinct, non-repeating faces so every draw is attributable.
+    const FACES = [1, 2, 3, 4, 5, 6, 6, 4, 2, 5, 3, 1, 2, 6, 3, 5, 4, 1];
+
+    async function crypticMatch() {
+      const sockets = await fixture(enabled, 'mission', 1, {
+        cryptoDice: true,
+      });
+      const source = scriptHostDice(FACES);
+      await intent({ kind: 'AdvancePhase' }, 'start-movement');
+      const opening = source.mock.calls.length;
+      expect(opening).toBeGreaterThanOrEqual(4);
+      return { ...sockets, source, opening };
+    }
+
+    it('rolls from the private host source, never the public command digest', async () => {
+      const { hostSocket, guestSocket, source, opening } = await crypticMatch();
+      probeOpponentDice(3);
+      expect(
+        (await playerMove()).filter((frame) => frame.kind === 'Error'),
+      ).toEqual([]);
+      const { receipt, rolls } = await opponentBatch();
+      expect(rolls).toEqual(FACES.slice(opening, opening + 3));
+      expect(rolls).not.toEqual(publicDigestDice(receipt.commandId, 3));
+      expect(source).toHaveBeenCalledTimes(opening + 3);
+      assertPrivate(hostSocket.frames);
+      assertPrivate(guestSocket.frames);
+      if (process.env.PAI_EVIDENCE_DIR)
+        await writeFile(
+          path.join(process.env.PAI_EVIDENCE_DIR, `host-dice-${enabled}.json`),
+          JSON.stringify(
+            {
+              source: 'CryptoDiceRoller (faces scripted by the test)',
+              commandId: receipt.commandId,
+              committedRolls: rolls,
+              hostFacesConsumed: FACES.slice(opening, opening + 3),
+              publicDigestDice: publicDigestDice(receipt.commandId, 3),
+            },
+            null,
+            2,
+          ),
+        );
+    });
+
+    it('returns a refused decision’s dice to the host cursor, as for player commands', async () => {
+      const { hostSocket, guestSocket, source, opening } = await crypticMatch();
+      probeOpponentDice(3, true);
+      const before = await store.getEvents(MATCH);
+      await playerMove();
+      const afterRefusal = await store.getEvents(MATCH);
+      expect(
+        afterRefusal.slice(before.length).map((event) => event.actorId),
+      ).not.toContain('opponent');
+      expect(source).toHaveBeenCalledTimes(opening + 3);
+      // A seated join retries the opponent; it consumes the same dice.
+      await host!.handleSessionJoin(
+        hostSocket,
+        'host',
+        undefined,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
+      const { rolls } = await opponentBatch();
+      expect(rolls).toEqual(FACES.slice(opening, opening + 3));
+      expect(source).toHaveBeenCalledTimes(opening + 3);
+      assertPrivate(hostSocket.frames);
+      assertPrivate(guestSocket.frames);
+    });
+
+    it('rolls from the recovered host after a restart before the append', async () => {
+      const { source, opening } = await crypticMatch();
+      const read = store.getCommandReceipt;
+      let commandId = '';
+      const interrupted = jest
+        .spyOn(store, 'getCommandReceipt')
+        .mockImplementation(async (matchId, id) => {
+          if (id.startsWith('coop-ai:')) {
+            commandId = id;
+            throw new Error('injected-before-decision');
+          }
+          return read(matchId, id);
+        });
+      await playerMove();
+      interrupted.mockRestore();
+      expect(source).toHaveBeenCalledTimes(opening);
+      probeOpponentDice(3);
+      const reopened = await coldReopen();
+      const guest = socket();
+      await host!.admitSocket(guest, 'guest');
+      await host!.handleSessionJoin(
+        guest,
+        'guest',
+        undefined,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
+      const { receipt, rolls } = await opponentBatch();
+      // Same public identity; the dice are the recovered host's.
+      expect(receipt.commandId).toBe(commandId);
+      expect(rolls).toEqual(FACES.slice(opening, opening + 3));
+      expect(rolls).not.toEqual(publicDigestDice(commandId, 3));
+      const stored = await store.getEvents(MATCH);
+      expect(digestCommandPostState(foldMatchSession(MATCH, stored))).toBe(
+        digestCommandPostState(host!.getSessionForTests()),
+      );
+      assertPrivate(reopened.frames);
+      assertPrivate(guest.frames);
+    });
+
+    it('resumes a committed batch after restart without rolling again', async () => {
+      const { source, opening } = await crypticMatch();
+      probeOpponentDice(3);
+      const append = store.appendCommandBatch;
+      const commits = jest
+        .spyOn(store, 'appendCommandBatch')
+        .mockImplementation(async (matchId, batch) => {
+          const result = await append(matchId, batch);
+          if (batch.commandId.startsWith('coop-ai:'))
+            throw new Error('injected-after-persist');
+          return result;
+        });
+      await playerMove();
+      commits.mockRestore();
+      const stored = await store.getEvents(MATCH);
+      const { rolls } = await opponentBatch();
+      expect(rolls).toEqual(FACES.slice(opening, opening + 3));
+      const reopened = await coldReopen();
+      expect(await store.getEvents(MATCH)).toEqual(stored);
+      expect(source).toHaveBeenCalledTimes(opening + 3);
+      assertPrivate(reopened.frames);
+    });
+
+    it('continues the seeded debug host cursor when the host is seeded', async () => {
+      // Seed 1 lets the players move first (see the serialized-host test).
+      await fixture(enabled, 'mission', 1);
+      await intent({ kind: 'AdvancePhase' }, 'start-movement');
+      const initiative = (await store.getEvents(MATCH)).find(
+        (event) => event.type === GameEventType.InitiativeRolled,
+      )!.payload as { rolls: number[] };
+      probeOpponentDice(3);
+      await playerMove();
+      const { receipt, rolls } = await opponentBatch();
+      const seeded = new SeededDiceRoller(new SeededRandom(1));
+      const stream = Array.from({ length: initiative.rolls.length + 3 }, () =>
+        seeded.d6(),
+      );
+      expect(stream.slice(0, initiative.rolls.length)).toEqual(
+        initiative.rolls,
+      );
+      expect(rolls).toEqual(stream.slice(initiative.rolls.length));
+      if (process.env.PAI_EVIDENCE_DIR)
+        await writeFile(
+          path.join(
+            process.env.PAI_EVIDENCE_DIR,
+            `seeded-host-dice-${enabled}.json`,
+          ),
+          JSON.stringify(
+            {
+              source: 'SeededDiceRoller(diceSeed 1), debug seeded host',
+              commandId: receipt.commandId,
+              committedRolls: rolls,
+              hostCursorContinuation: stream.slice(initiative.rolls.length),
+              publicDigestDice: publicDigestDice(receipt.commandId, 3),
+            },
+            null,
+            2,
+          ),
+        );
+    });
+
+    it('refuses rather than rolling from a seed when the host offers no dice', async () => {
+      const { hostSocket, source, opening } = await crypticMatch();
+      probeOpponentDice(3);
+      const actual = jest.requireActual<
+        typeof import('../ServerMatchHostJournalAuthority')
+      >('../ServerMatchHostJournalAuthority').commitJournalAuthorityCommand;
+      jest
+        .spyOn(journalAuthority, 'commitJournalAuthorityCommand')
+        .mockImplementation((ctx, envelope, decide) =>
+          actual(ctx, envelope, (deps) =>
+            decide({ ...deps, d6Roller: undefined }),
+          ),
+        );
+      const before = await store.getEvents(MATCH);
+      await playerMove();
+      const after = await store.getEvents(MATCH);
+      expect(
+        after.slice(before.length).map((event) => event.actorId),
+      ).not.toContain('opponent');
+      expect(source).toHaveBeenCalledTimes(opening);
+      assertPrivate(hostSocket.frames);
+    });
+  });
+
+  // No probe here: the prone opponent's own AI activation rolls its stand-up
+  // PSR (2d6) through the engine roller that decide binds to the host capture.
+  describe('a real opponent activation that rolls: prone stand-up', () => {
+    // Faces 0-3 open turn 1 and 4-7 roll turn 2's initiative (the opponent
+    // moves first); 8-9 are the opponent's stand-up dice (target number 5).
+    const OPENING = [1, 2, 3, 4, 5, 6, 6, 4];
+    const STANDS = [...OPENING, 2, 5, 3, 1];
+    const FALLS = [...OPENING, 1, 2, 3, 1];
+    const STOOD = [
+      GameEventType.PSRTriggered,
+      GameEventType.PSRResolved,
+      GameEventType.UnitStood,
+      GameEventType.MovementDeclared,
+      GameEventType.MovementLocked,
+    ];
+
+    async function guestMove() {
+      const unit = host!.getSessionForTests().currentState.units['player-b'];
+      return host!.handleIntent(
+        {
+          kind: 'Intent',
+          matchId: MATCH,
+          ts: AT,
+          playerId: 'guest',
+          intentId: 'guest-move',
+          intent: {
+            kind: 'Move',
+            unitId: unit.id,
+            to: unit.position,
+            facing: unit.facing,
+            movementType: 'stationary',
+          },
+        },
+        'guest-connection',
+        'guest',
+      );
+    }
+
+    /**
+     * Turn 1 leaves the opponent prone and stops before turn 2's initiative.
+     * Test-only setup: no client may command the opponent unit, so its turn-1
+     * activation is a server-owned go-prone committed through the real engine
+     * and journal. It rolls no dice.
+     */
+    async function proneOpponent(faces: readonly number[]) {
+      const sockets = await fixture(enabled, 'mission', 1, {
+        cryptoDice: true,
+      });
+      const source = scriptHostDice(faces);
+      const driver = jest
+        .spyOn(coopOpponentDriver, 'driveCoopOpponent')
+        .mockResolvedValue([]);
+      await intent({ kind: 'AdvancePhase' }, 'start-movement');
+      await playerMove();
+      const ctx = driver.mock.calls.at(-1)![0].context();
+      expect(getActivePhaseUnitId(ctx.session.getSession())).toBe('opponent');
+      const dropped = await commitJournalAuthorityCommand(
+        ctx,
+        { playerId: 'server:coop-opponent', intentId: 'setup-opponent-prone' },
+        (deps) =>
+          decideCommandBatch(
+            ctx.session,
+            (scratch) => scratch.goProne('opponent'),
+            deps,
+          ),
+      );
+      expect(dropped.messages.filter((m) => m.kind === 'Error')).toEqual([]);
+      driver.mockRestore();
+      expect((await guestMove()).filter((m) => m.kind === 'Error')).toEqual([]);
+      for (let step = 1; step <= 5; step += 1)
+        await intent({ kind: 'AdvancePhase' }, `turn-one-${step}`);
+      const state = host!.getSessionForTests().currentState;
+      expect([state.turn, state.phase, state.units.opponent.prone]).toEqual([
+        2,
+        GamePhase.Initiative,
+        true,
+      ]);
+      expect(source).toHaveBeenCalledTimes(4);
+      return { ...sockets, source };
+    }
+
+    /** Turn 2: the host's initiative, then the opponent (first mover) stands. */
+    async function turnTwo() {
+      const frames = await intent({ kind: 'AdvancePhase' }, 'turn-two');
+      const initiative = (await store.getEvents(MATCH))
+        .filter((event) => event.type === GameEventType.InitiativeRolled)
+        .at(-1)!;
+      expect((initiative.payload as { rolls: number[] }).rolls).toEqual(
+        OPENING.slice(4, 8),
+      );
+      expect(host!.getSessionForTests().currentState.firstMover).toBe(
+        GameSide.Opponent,
+      );
+      return frames;
+    }
+
+    /** Opponent events a socket received, as sent. */
+    function wireOpponentEvents(frames: readonly IServerMessage[]) {
+      return frames.flatMap((frame) =>
+        (frame.kind === 'Event'
+          ? [frame.event as IGameEvent]
+          : frame.kind === 'ReplayChunk'
+            ? (frame.events as IGameEvent[])
+            : []
+        ).filter((event) => event.actorId === 'opponent'),
+      );
+    }
+
+    /**
+     * The wire never carries a seed, a refusal reason or the opponent's
+     * unrevealed turn-2 declaration (turn 1's was revealed when movement
+     * ended), and any opponent event it carries is the committed one.
+     */
+    async function assertWire(frames: readonly IServerMessage[]) {
+      const wire = JSON.stringify(frames);
+      expect(wire).not.toContain('diceSeed');
+      expect(wire).not.toContain('requestFingerprint');
+      expect(wire).not.toContain('injected-');
+      expect(
+        wireOpponentEvents(frames).filter(
+          (event) =>
+            event.type === GameEventType.MovementDeclared && event.turn === 2,
+        ),
+      ).toEqual([]);
+      const stored = new Map(
+        (await store.getEvents(MATCH)).map((event) => [event.id, event]),
+      );
+      for (const event of wireOpponentEvents(frames))
+        expect(event.payload).toEqual(stored.get(event.id)?.payload);
+    }
+
+    it.each([
+      ['stands', STANDS, true],
+      ['stays prone', FALLS, false],
+    ] as const)(
+      'the opponent %s on the private host dice, not the public digest',
+      async (_label, faces, passed) => {
+        const { hostSocket, guestSocket, source } = await proneOpponent(faces);
+        await turnTwo();
+        const { receipt, events, rolls } = await opponentBatch();
+        const dice = faces.slice(8, 10);
+        expect(receipt.actorId).toBe('server:coop-opponent');
+        expect(rolls).toEqual(dice);
+        expect(source).toHaveBeenCalledTimes(10);
+        const digestDice = publicDigestDice(receipt.commandId, 2);
+        expect(rolls).not.toEqual(digestDice);
+        // Anyone could compute these from the public command id; they would
+        // stand, so the prone case is decided by the private dice alone.
+        expect(digestDice[0] + digestDice[1]).toBeGreaterThanOrEqual(5);
+        expect(events.map((event) => event.type)).toEqual(
+          passed ? STOOD : STOOD.filter((t) => t !== GameEventType.UnitStood),
+        );
+        expect(events.every((event) => event.actorId === 'opponent')).toBe(
+          true,
+        );
+        expect(events[0].payload).toEqual(
+          expect.objectContaining({
+            unitId: 'opponent',
+            reasonCode: 'standing_up',
+            rolls: dice,
+            intentId: receipt.commandId,
+          }),
+        );
+        expect(events[1].payload).toEqual(
+          expect.objectContaining({
+            unitId: 'opponent',
+            roll: dice[0] + dice[1],
+            targetNumber: 5,
+            passed,
+          }),
+        );
+        expect(
+          host!.getSessionForTests().currentState.units.opponent.prone,
+        ).toBe(!passed);
+        await assertWire(hostSocket.frames);
+        await assertWire(guestSocket.frames);
+        if (process.env.REAL_OPPONENT_EVIDENCE_DIR)
+          await writeFile(
+            path.join(
+              process.env.REAL_OPPONENT_EVIDENCE_DIR,
+              `standup-${_label.replace(' ', '-')}-${enabled}.json`,
+            ),
+            JSON.stringify(
+              {
+                source: 'CryptoDiceRoller (faces scripted by the test)',
+                commandId: receipt.commandId,
+                receipt,
+                committedRolls: rolls,
+                hostFacesConsumed: dice,
+                hostDrawsTotal: source.mock.calls.length,
+                publicDigestDice: digestDice,
+                publicDigestOutcome:
+                  digestDice[0] + digestDice[1] >= 5 ? 'stands' : 'prone',
+                batch: events,
+                wireOpponentEvents: {
+                  host: wireOpponentEvents(hostSocket.frames),
+                  guest: wireOpponentEvents(guestSocket.frames),
+                },
+              },
+              null,
+              2,
+            ),
+          );
+      },
+    );
+
+    it('stands on the recovered host dice after a restart before the append', async () => {
+      const { source } = await proneOpponent(STANDS);
+      const read = store.getCommandReceipt;
+      let commandId = '';
+      const interrupted = jest
+        .spyOn(store, 'getCommandReceipt')
+        .mockImplementation(async (matchId, id) => {
+          if (id.startsWith('coop-ai:')) {
+            commandId = id;
+            throw new Error('injected-before-decision');
+          }
+          return read(matchId, id);
+        });
+      await turnTwo();
+      interrupted.mockRestore();
+      expect(commandId.startsWith('coop-ai:')).toBe(true);
+      expect(source).toHaveBeenCalledTimes(8);
+      expect(host!.getSessionForTests().currentState.units.opponent.prone).toBe(
+        true,
+      );
+      const reopened = await coldReopen();
+      expect(source).toHaveBeenCalledTimes(8);
+      const guest = socket();
+      await host!.admitSocket(guest, 'guest');
+      await host!.handleSessionJoin(
+        guest,
+        'guest',
+        undefined,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
+      const { receipt, events, rolls } = await opponentBatch();
+      expect(receipt.commandId).toBe(commandId);
+      expect(rolls).toEqual(STANDS.slice(8, 10));
+      expect(events.map((event) => event.type)).toEqual(STOOD);
+      expect(source).toHaveBeenCalledTimes(10);
+      const stored = await store.getEvents(MATCH);
+      expect(digestCommandPostState(foldMatchSession(MATCH, stored))).toBe(
+        digestCommandPostState(host!.getSessionForTests()),
+      );
+      expect(host!.getSessionForTests().currentState.units.opponent.prone).toBe(
+        false,
+      );
+      await assertWire(reopened.frames);
+      await assertWire(guest.frames);
+    });
+
+    it('resumes a committed stand-up after restart without rolling again', async () => {
+      const { source } = await proneOpponent(STANDS);
+      const append = store.appendCommandBatch;
+      const commits = jest
+        .spyOn(store, 'appendCommandBatch')
+        .mockImplementation(async (matchId, batch) => {
+          const result = await append(matchId, batch);
+          if (batch.commandId.startsWith('coop-ai:'))
+            throw new Error('injected-after-persist');
+          return result;
+        });
+      await turnTwo();
+      commits.mockRestore();
+      const stored = await store.getEvents(MATCH);
+      const { events, rolls } = await opponentBatch();
+      expect(rolls).toEqual(STANDS.slice(8, 10));
+      expect(events.map((event) => event.type)).toEqual(STOOD);
+      expect(source).toHaveBeenCalledTimes(10);
+      const reopened = await coldReopen();
+      expect(await store.getEvents(MATCH)).toEqual(stored);
+      expect(source).toHaveBeenCalledTimes(10);
+      const live = host!.getSessionForTests();
+      expect(live.currentState.units.opponent.prone).toBe(false);
+      expect(digestCommandPostState(live)).toBe(
+        digestCommandPostState(foldMatchSession(MATCH, stored)),
+      );
+      await assertWire(reopened.frames);
+    });
   });
 
   it('ignores duplicate state signals and redelivery', async () => {
@@ -1357,6 +1954,9 @@ describe.each([false, true])('CoopOpponentDriver authority=%s', (enabled) => {
       host!.getSessionForTests(),
       {
         random: new SeededRandom(9),
+        d6Roller: new SeededDiceRoller(
+          new SeededRandom(bootstrap.diceSeed!),
+        ).asD6Roller(),
         playerUnits: bootstrap.playerUnits,
         opponentUnits: bootstrap.opponentUnits,
         suppressOutcomePublication: true,

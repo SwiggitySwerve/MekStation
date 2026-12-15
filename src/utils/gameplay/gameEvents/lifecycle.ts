@@ -17,13 +17,9 @@ import {
   type IRepresentedGroundObjectState,
   type IRepresentedMinefieldState,
 } from '@/types/gameplay';
-import {
-  assertDevelopmentBattleEnabled,
-  DEVELOPMENT_REPLAY_RELEASE,
-  CURRENT_REPLAY_FIDELITY_VERSION,
-} from '@/types/gameplay/ReplayFidelityVersion';
+import { CURRENT_REPLAY_FIDELITY_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 
-import { readBattleOpening } from '../battleOpening';
+import { readBattleOpening, battleConfigForRecording } from '../battleOpening';
 import { createEventBase } from './base';
 
 type GameCreatedEventArgs = [
@@ -39,7 +35,6 @@ type GameCreatedEventArgs = [
 ];
 
 export interface ICreateGameCreatedEventInput {
-  readonly developmentBattle?: boolean;
   readonly gameId: string;
   readonly config: IGameConfig;
   readonly units: readonly IGameUnit[];
@@ -81,12 +76,9 @@ export function createGameCreatedEvent(
   ...args: [ICreateGameCreatedEventInput] | GameCreatedEventArgs
 ): IGameEvent {
   const input = normalizeGameCreatedEventInput(args);
-  if (input.developmentBattle) assertDevelopmentBattleEnabled();
   const payload: IGameCreatedPayload = {
-    replayFidelityVersion: input.developmentBattle
-      ? DEVELOPMENT_REPLAY_RELEASE.writer
-      : CURRENT_REPLAY_FIDELITY_VERSION,
-    config: input.config,
+    replayFidelityVersion: CURRENT_REPLAY_FIDELITY_VERSION,
+    config: battleConfigForRecording(input.config, input.gameId),
     units: input.units,
     ...(input.encounterMeta !== undefined
       ? { encounterMeta: input.encounterMeta }

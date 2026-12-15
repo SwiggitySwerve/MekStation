@@ -35,6 +35,7 @@
  * fix takes effect.
  *
  * @module lib/campaign/fastForward/fastForwardCombatRunner
+ * @spec openspec/specs/campaign-fast-forward-api/spec.md
  */
 
 import fs from 'node:fs';
@@ -74,6 +75,7 @@ import { resolveCampaignSeed } from '@/lib/campaign/utils/campaignRng';
 import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
+import { encounterPath } from '@/services/encounter/encounterApiPath';
 import {
   completeEncounterSession,
   linkEncounterSession,
@@ -92,6 +94,7 @@ import type { FastForwardBridgedScenarioHandoff } from './fastForwardCampaign';
 
 import { assertSessionInflictedDamage } from './assertSessionInflictedDamage';
 import { deriveBattleSeed } from './deriveBattleSeed';
+import { readFastForwardBattleRules } from './fastForwardBattleRules';
 import { prepareFastForwardDesigns } from './fastForwardDesigns';
 import { createInProcessApiFetch } from './inProcessApiRouter';
 
@@ -160,9 +163,7 @@ async function readEncounter(
   fetchImpl: FetchImpl,
   encounterId: string,
 ): Promise<IEncounter> {
-  const response = await fetchImpl(
-    `/api/encounters/${encodeURIComponent(encounterId)}`,
-  );
+  const response = await fetchImpl(encounterPath(encounterId));
   const payload = await readJson<EncounterApiGetResponse>(
     response,
     `GET /api/encounters/${encounterId}`,
@@ -391,6 +392,8 @@ export async function runFastForwardBattle(
   if (!launchGate.admitted) {
     throw new Error(launchGate.blocker.message);
   }
+  // Committed rules, read before any pilot, force or encounter write.
+  const houseRules = readFastForwardBattleRules(campaign.id);
   const launchRoster = ensureRealPilotIds(rosterUnits);
 
   // Design D2: synthesize a one-mission `CampaignMissionSource` view
@@ -483,7 +486,9 @@ export async function runFastForwardBattle(
     resolveCampaignSeed(campaign),
     handoff.scenarioId,
   );
-  const engine = new GameEngine({ seed });
+  // Flags from the read-back encounter; map and victory stay default (D2).
+  const { optionalRules } = materializedEncounter;
+  const engine = new GameEngine({ seed, houseRules, optionalRules });
 
   const linkage: IBattleLaunchLinkage = {
     campaignId: bridged.campaignMeta?.campaignId ?? campaign.id,

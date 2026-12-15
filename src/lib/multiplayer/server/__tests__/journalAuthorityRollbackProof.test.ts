@@ -2,6 +2,7 @@
  * End-to-end rollback authority proof (adopt-combat-event-journal-authority
  * task 4.4). These rows use the production SQLite store and recovery entry;
  * corruption is deliberately written through a second SQLite connection.
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import Database from 'better-sqlite3';
@@ -124,6 +125,8 @@ async function createHost(
 ): Promise<ServerMatchHost> {
   await store.createMatch(meta(matchId));
   const host = ServerMatchHost.create(matchId, store, {
+    // Production bootstraps carry the match's immutable identity.
+    matchId,
     mapRadius: 4,
     turnLimit: 5,
     random: new SeededRandom(42),

@@ -13,18 +13,18 @@
  * fails to rebuild reopens on every restart, and nothing in the suite
  * would have noticed, because the window's own unit tests keep passing
  * regardless of whether anything wires them up.
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
-import { InteractiveSession } from '@/engine/InteractiveSession';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
-import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
+import { rebuildSessionFromEvents } from '../MatchRecovery';
 import { ServerMatchHost } from '../ServerMatchHost';
 
 const MATCH_ID = 'match-intent-replay';
@@ -107,12 +107,14 @@ function duplicateRefusals(
   );
 }
 
-/** Rebuilds the host the way a server restart does. */
+/**
+ * Rebuilds the host the way a server restart does: the stored log through
+ * the server's recovery owner, then the host on its own dice.
+ */
 async function restart(store: InMemoryMatchStore): Promise<ServerMatchHost> {
   const events = await store.getEvents(MATCH_ID, 0);
-  const session = hydrateGameSessionFromEvents(MATCH_ID, [...events]);
-  const interactive = await InteractiveSession.fromSessionAsync(session);
-  return await ServerMatchHost.recover(MATCH_ID, store, interactive);
+  const session = await rebuildSessionFromEvents(MATCH_ID, events);
+  return await ServerMatchHost.recover(MATCH_ID, store, session);
 }
 
 describe('intent replay window', () => {

@@ -1,8 +1,8 @@
 /**
  * MP-RECOVERY-UNITS-2: a real activated journal branch rebuilds without HTTP.
  * MP-REWIND-DICE-1: live rolls use capture; recovery and replay consume no dice.
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/specs/multiplayer-server/spec.md
- * @spec openspec/changes/add-authoritative-roll-arbitration/specs/multiplayer-server/spec.md
+ * @spec openspec/specs/multiplayer-server/spec.md
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 import Database from 'better-sqlite3';
 import { readFileSync } from 'node:fs';
@@ -28,13 +28,13 @@ import {
   getNodeCanonicalUnitService,
   resetNodeCanonicalUnitService,
 } from '@/services/units/NodeCanonicalUnitService';
-import { SeededD6Roller } from '@/simulation/core';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
   GamePhase,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
+import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 
 import type { IMatchMeta } from '../IMatchStore';
 import type { IRewindRebuildHost } from '../ServerMatchHostRewindRebuild';
@@ -50,8 +50,9 @@ import {
   buildMatchHostBootstrapFromMeta,
   recoverServerInteractiveSession,
 } from '../matchUnitBootstrap';
-import { RollCapture } from '../RollCapture';
+import { RollCapture, SeededDiceRoller } from '../RollCapture';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+import { buildHostSession } from '../ServerMatchHostBootstrap';
 import {
   rebuildHostFromActivatedBranch,
   tryFoldActivatedRewindBranch,
@@ -96,7 +97,16 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-async function committedFixture() {
+/** The host's public random seed. A current opening records it. */
+const RANDOM_SEED = 4242;
+
+/**
+ * `current` is a hosted producer 3 opening: the match's own ID, the
+ * recorded seed and the hosted dice provider. `legacy` keeps the same
+ * IDs and suffix under a producer 2 opening with no seed, the shape
+ * every hosted match stored before activation.
+ */
+async function committedFixture(producer: 'current' | 'legacy' = 'current') {
   const meta: IMatchMeta = {
     matchId: ID,
     hostPlayerId: 'host',
@@ -111,16 +121,13 @@ async function committedFixture() {
     config: { mapRadius: 4, turnLimit: 8 },
     unitBootstrap: buildDefaultMatchUnitBootstrap('1v1', 4),
   };
-  const boot = await buildMatchHostBootstrapFromMeta(meta);
-  const initial = new InteractiveSession(
-    4,
-    8,
-    new SeededRandom(42),
-    boot.grid,
-    boot.playerUnits,
-    boot.opponentUnits,
-    boot.gameUnits,
-  );
+  const boot = await buildMatchHostBootstrapFromMeta(meta, { diceSeed: 7 });
+  const { session: initial } = buildHostSession({
+    ...boot,
+    random: new SeededRandom(RANDOM_SEED),
+    randomSeed: RANDOM_SEED,
+  });
+  expect(initial.getSession().config.seed).toBe(RANDOM_SEED);
   for (
     let step = 0;
     step < 6 && initial.getState().phase !== GamePhase.Movement;
@@ -128,16 +135,24 @@ async function committedFixture() {
   )
     initial.advancePhase();
   expect(initial.getState().phase).toBe(GamePhase.Movement);
-  const prefix = [...initial.getSession().events],
-    targetRevision = prefix.length;
+  const played =
+    producer === 'current'
+      ? [...initial.getSession().events]
+      : historicalBattleEvents(initial.getSession().events);
   initial.advancePhase();
+  const stored =
+    producer === 'current'
+      ? initial.getSession().events
+      : historicalBattleEvents(initial.getSession().events);
+  const prefix = stored.slice(0, played.length),
+    targetRevision = prefix.length;
   await store.createMatch(meta);
   expect(
     await store.appendCommandBatch(ID, {
       commandId: 'opening-log',
       actorId: 'host',
       expectedRevision: 0,
-      events: initial.getSession().events,
+      events: stored,
     }),
   ).toMatchObject({ kind: 'committed' });
   const db = getSQLiteService().getDatabase(),
@@ -170,100 +185,126 @@ async function committedFixture() {
   return { meta, initial, prefix, targetRevision, result };
 }
 
-it('rebuilds the activated prefix from disk with the host roller and retains the reset protocol', async () => {
-  const { prefix, targetRevision, result } = await committedFixture();
-  const roller = jest.fn(new SeededD6Roller(4242).asD6Roller());
-  resetCanonicalUnitService();
-  const fetch = jest.fn(async () => {
-    throw new Error('no HTTP listener');
-  });
-  global.fetch = fetch as unknown as typeof global.fetch;
-  const order: string[] = [];
-  let rebuilt: InteractiveSession | undefined;
-  const host: IRewindRebuildHost & { d6: D6Roller } = {
-    d6: roller,
-    matchId: ID,
-    store,
-    journalRandomSeed: 4242,
-    journalDiceSeed: 7,
-    nowIso: () => AT,
-    replaceSession: (session) => {
-      rebuilt = session;
-      order.push('replace');
-    },
-    setServedBranchId: (branch) => {
-      expect(branch).toBe(result.activatedBranchId);
-      order.push('branch');
-    },
-    reseedDice: (seed) => {
-      expect(seed).toBe(7);
-      order.push('dice');
-    },
-    resetIntentWindow: (events) => {
-      expect(events.map((e) => e.id)).toEqual(prefix.map((e) => e.id));
-      order.push('intents');
-    },
-    resetBroadcastCursor: (seq) => {
-      expect(seq).toBe(prefix.at(-1)!.sequence);
-      order.push('cursor');
-    },
-    setRewindReplayCeiling: (seq) => {
-      expect(seq).toBe(prefix.at(-1)!.sequence);
-      order.push('ceiling');
-    },
-    discardViewerDeliveries: () => {
-      order.push('discard');
-    },
-    markViewersForResync: (ids) => {
-      expect(ids).toEqual(['host', 'guest']);
-      order.push('resync');
-    },
-    replayToAttachedViewers: async () => {
-      expect(rebuilt).toBeDefined();
-      order.push('replay');
-    },
-  };
-  await rebuildHostFromActivatedBranch(host, {
-    branchId: result.activatedBranchId,
-    effectiveRevision: targetRevision,
-    effectiveGeneration: result.effectiveGeneration,
-  });
-  expect(fetch).not.toHaveBeenCalled();
-  expect(roller).not.toHaveBeenCalled();
-  expect(rebuilt!.getSession().events.map((e) => e.id)).toEqual(
-    prefix.map((e) => e.id),
-  );
-  expect(rebuilt!.getMovementCapability('player-1-atlas-as7-d')).not.toBeNull();
-  expect(
-    rebuilt!.getUnitWeapons('player-1-atlas-as7-d').length,
-  ).toBeGreaterThan(0);
-  expect(order).toEqual([
-    'replace',
-    'branch',
-    'dice',
-    'intents',
-    'cursor',
-    'ceiling',
-    'discard',
-    'resync',
-    'replay',
-  ]);
-  const folded = foldMatchSession(ID, prefix),
-    control = await recoverServerInteractiveSession({
-      ...folded,
-      config: { ...folded.config, seed: 4242 },
+it.each(['current', 'legacy'] as const)(
+  'rebuilds the activated prefix from disk with the host roller and retains the reset protocol (%s producer)',
+  async (producer) => {
+    const { prefix, targetRevision, result } = await committedFixture(producer);
+    // The host's trusted dice after a rewind: a seeded host reseeds its
+    // capture from the journal dice seed (`rewindRebuildPort`), never from
+    // the opening's public random seed.
+    const trustedHostDice = () =>
+      new SeededDiceRoller(new SeededRandom(7)).asD6Roller();
+    const roller = jest.fn(trustedHostDice());
+    resetCanonicalUnitService();
+    const fetch = jest.fn(async () => {
+      throw new Error('no HTTP listener');
     });
-  const shape = (events: readonly IGameEvent[]) =>
-    events.map(({ type, payload }) => ({ type, payload }));
-  for (let step = 0; step < 7; step++) {
-    rebuilt!.advancePhase();
-    control.advancePhase();
-  }
-  expect(roller).toHaveBeenCalled();
-  expect(shape(rebuilt!.getSession().events.slice(prefix.length))).toEqual(
-    shape(control.getSession().events.slice(prefix.length)),
-  );
-});
+    global.fetch = fetch as unknown as typeof global.fetch;
+    const order: string[] = [];
+    let rebuilt: InteractiveSession | undefined;
+    const host: IRewindRebuildHost & { d6: D6Roller } = {
+      d6: roller,
+      matchId: ID,
+      store,
+      journalRandomSeed: 4242,
+      journalDiceSeed: 7,
+      nowIso: () => AT,
+      replaceSession: (session) => {
+        rebuilt = session;
+        order.push('replace');
+      },
+      setServedBranchId: (branch) => {
+        expect(branch).toBe(result.activatedBranchId);
+        order.push('branch');
+      },
+      reseedDice: (seed) => {
+        expect(seed).toBe(7);
+        order.push('dice');
+      },
+      resetIntentWindow: (events) => {
+        expect(events.map((e) => e.id)).toEqual(prefix.map((e) => e.id));
+        order.push('intents');
+      },
+      resetBroadcastCursor: (seq) => {
+        expect(seq).toBe(prefix.at(-1)!.sequence);
+        order.push('cursor');
+      },
+      setRewindReplayCeiling: (seq) => {
+        expect(seq).toBe(prefix.at(-1)!.sequence);
+        order.push('ceiling');
+      },
+      discardViewerDeliveries: () => {
+        order.push('discard');
+      },
+      markViewersForResync: (ids) => {
+        expect(ids).toEqual(['host', 'guest']);
+        order.push('resync');
+      },
+      replayToAttachedViewers: async () => {
+        expect(rebuilt).toBeDefined();
+        order.push('replay');
+      },
+    };
+    await rebuildHostFromActivatedBranch(host, {
+      branchId: result.activatedBranchId,
+      effectiveRevision: targetRevision,
+      effectiveGeneration: result.effectiveGeneration,
+    });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(roller).not.toHaveBeenCalled();
+    expect(rebuilt!.getSession().events.map((e) => e.id)).toEqual(
+      prefix.map((e) => e.id),
+    );
+    expect(
+      rebuilt!.getMovementCapability('player-1-atlas-as7-d'),
+    ).not.toBeNull();
+    expect(
+      rebuilt!.getUnitWeapons('player-1-atlas-as7-d').length,
+    ).toBeGreaterThan(0);
+    expect(order).toEqual([
+      'replace',
+      'branch',
+      'dice',
+      'intents',
+      'cursor',
+      'ceiling',
+      'discard',
+      'resync',
+      'replay',
+    ]);
+    const folded = foldMatchSession(ID, prefix);
+    // The rebuild never rewrites the recorded opening: a current one keeps
+    // its own seed, and a legacy one stays unseeded although the host
+    // injects its journal seed into the RNG.
+    expect(rebuilt!.getSession().config).toEqual(folded.config);
+    if (producer === 'current') {
+      expect(folded.config.seed).toBe(RANDOM_SEED);
+    } else {
+      expect('seed' in rebuilt!.getSession().config).toBe(false);
+    }
+    // Control: a session seeded with the host's journal seed from the start.
+    // A legacy opening can only receive that seed outside its recording.
+    // Recovery never rolls a current opening's public seed by default, so
+    // the control rolls on its own copy of the host's trusted dice.
+    const control = await recoverServerInteractiveSession(
+      producer === 'current'
+        ? folded
+        : { ...folded, config: { ...folded.config, seed: RANDOM_SEED } },
+      undefined,
+      trustedHostDice(),
+    );
+    const shape = (events: readonly IGameEvent[]) =>
+      events.map(({ type, payload }) => ({ type, payload }));
+    for (let step = 0; step < 7; step++) {
+      rebuilt!.advancePhase();
+      control.advancePhase();
+    }
+    expect(roller).toHaveBeenCalled();
+    expect(shape(rebuilt!.getSession().events.slice(prefix.length))).toEqual(
+      shape(control.getSession().events.slice(prefix.length)),
+    );
+  },
+);
 
 it('captures crypto dice after live rewind across intents and replays durable rolls without new entropy', async () => {
   const { initial, prefix, targetRevision, result } = await committedFixture();
@@ -272,7 +313,12 @@ it('captures crypto dice after live rewind across intents and replays durable ro
     store,
     await recoverServerInteractiveSession(initial.getSession()),
     undefined,
-    { recovered: true, rollbackReader: { kind: 'legacy-compatible' } },
+    {
+      recovered: true,
+      rollbackReader: { kind: 'legacy-compatible' },
+      // As ServerMatchHost.recover: the journal seed is the recorded seed.
+      randomSeed: RANDOM_SEED,
+    },
   );
   hosts.push(host);
   const crypto = jest.spyOn(CryptoDiceRoller.prototype, 'd6');
@@ -363,6 +409,7 @@ it('captures crypto dice after live rewind across intents and replays durable ro
   const replayHost = new ServerMatchHost(ID, store, recovered, undefined, {
     recovered: true,
     rollbackReader: { kind: 'legacy-compatible' },
+    randomSeed: RANDOM_SEED,
   });
   hosts.push(replayHost);
   frames.length = 0;

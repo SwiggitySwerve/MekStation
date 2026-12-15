@@ -16,7 +16,13 @@
  * to the journal's event at its base, and after the rewind the next
  * command lands on the candidate itself, where the match store has no
  * branch to answer from.
+ *
+ * The path reads take an explicit campaign read handle and default to the
+ * global service, so a copy can be read with the same owner.
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
+
+import type Database from 'better-sqlite3';
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
@@ -85,14 +91,15 @@ const REBUILD_LEASE_OWNER = (): string => `rewind-rebuild:${process.pid}`;
  * in revision order, read from the journal: the parent prefix the
  * candidate inherited, then the candidate's own events. Each segment is
  * verified by the resolver. Asking the match store's getEvents(0) here
- * would fold the superseded tail.
+ * would fold the superseded tail. `db` is the campaign handle to read;
+ * the default is the global service's. Only statements are prepared.
  */
 export async function readActivatedBranchGameEvents(
   matchId: string,
   branchId: string,
   throughRevision: number,
+  db: Database.Database = getSQLiteService().getDatabase(),
 ): Promise<readonly IGameEvent[]> {
-  const db = getSQLiteService().getDatabase();
   const branches = new SQLiteEventHistoryBranchStore(db);
   const path = resolveBranchPath(
     branches,
@@ -116,6 +123,44 @@ export async function readActivatedBranchGameEvents(
     events.push(event.payload);
   }
   return events;
+}
+
+/** The effective rewind path a restart folds, as read from one handle. */
+export interface IActivatedRewindPath {
+  readonly branchId: string;
+  readonly effectiveGeneration: number;
+  /** The effective branch's head revision; the store is cut here. */
+  readonly throughRevision: number;
+  readonly events: readonly IGameEvent[];
+}
+
+/**
+ * The activated path on `db` when the effective head is off the live
+ * path, else null. Reads only. The live-path test is the one below.
+ */
+export async function readActivatedRewindPath(
+  db: Database.Database,
+  matchId: string,
+): Promise<IActivatedRewindPath | null> {
+  const branches = new SQLiteEventHistoryBranchStore(db);
+  const stream = matchStreamRef(matchId);
+  const head = branches.readEffectiveHead(stream);
+  if (head === null || isLivePathBranchId(head.branchId)) {
+    return null;
+  }
+  const streamHead = readEffectiveStreamHead(db, branches, stream);
+  const events = await readActivatedBranchGameEvents(
+    matchId,
+    head.branchId,
+    streamHead.revision,
+    db,
+  );
+  return {
+    branchId: head.branchId,
+    effectiveGeneration: head.effectiveGeneration,
+    throughRevision: streamHead.revision,
+    events,
+  };
 }
 
 /** Boot fold result: the truncated session and the branch it serves. */
@@ -144,20 +189,12 @@ export async function tryFoldActivatedRewindBranch(
 ): Promise<IFoldedActivatedRewind | null> {
   const sqlite = getSQLiteService();
   if (!sqlite.isInitialized()) return null;
-  const db = sqlite.getDatabase();
-  const branches = new SQLiteEventHistoryBranchStore(db);
-  const stream = matchStreamRef(matchId);
-  const head = branches.readEffectiveHead(stream);
-  if (head === null || isLivePathBranchId(head.branchId)) {
-    return null;
-  }
-  const streamHead = readEffectiveStreamHead(db, branches, stream);
-  const events = await readActivatedBranchGameEvents(
+  const activated = await readActivatedRewindPath(
+    sqlite.getDatabase(),
     matchId,
-    head.branchId,
-    streamHead.revision,
   );
-  const session = foldMatchSession(matchId, events);
+  if (activated === null) return null;
+  const session = foldMatchSession(matchId, activated.events);
   const { coopMission } = await store.getMatchMeta(matchId);
   if (coopMission?.assignedCatalogUnits !== undefined) {
     readRecordedCatalogDesigns(
@@ -168,10 +205,10 @@ export async function tryFoldActivatedRewindBranch(
   // Move the store tail here, not in commit. 15.2 checkpoint law is
   // unchanged: an old-head checkpoint is already unattested by digest
   // against this activated prefix.
-  await supersedeActivatedTail(store, matchId, streamHead.revision);
+  await supersedeActivatedTail(store, matchId, activated.throughRevision);
   return {
     session,
-    branchId: head.branchId,
+    branchId: activated.branchId,
   };
 }
 

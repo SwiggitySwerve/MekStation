@@ -1,7 +1,11 @@
+/**
+ * @spec openspec/specs/piloting-skill-rolls/spec.md
+ * @spec openspec/specs/replay-library/spec.md
+ */
 import { createHash } from 'node:crypto';
 
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
-import { createGameCreatedEvent } from '@/utils/gameplay/gameEvents/lifecycle';
+import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
 import {
   createPSRResolvedEvent,
   createPSRTriggeredEvent,
@@ -35,15 +39,17 @@ it('rejects the pre-automatic-failure checkpoint and rebuilds exactly the same s
   });
   const gameId = 'psr-checkpoint-identity';
   const events = [
-    createGameCreatedEvent({
+    // The pre-widening checkpoint predates recorded battle rules. Its only
+    // incompatible registry entries must be the two piloting checks.
+    historicalBattleOpening(
       gameId,
-      config: {
+      {
         mapRadius: 4,
         turnLimit: 3,
         victoryConditions: [],
         optionalRules: [],
       },
-      units: [
+      [
         {
           id: 'mek',
           name: 'Atlas',
@@ -54,7 +60,7 @@ it('rejects the pre-automatic-failure checkpoint and rebuilds exactly the same s
           piloting: 5,
         },
       ],
-    }),
+    ),
     createPSRTriggeredEvent({
       gameId,
       sequence: 1,

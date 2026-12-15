@@ -21,17 +21,17 @@ import { buildHostSession } from '@/lib/multiplayer/server/ServerMatchHostBootst
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   CURRENT_REPLAY_FIDELITY_VERSION,
+  RECORDED_BATTLE_RELEASE,
   REPLAY_FIDELITY_RULES,
   REPLAY_FIDELITY_RELEASES,
   readReplayFidelityVersion,
   assertReplayFidelityRuleRelease,
   isReplayFidelityRuleEnabled,
 } from '@/types/gameplay/ReplayFidelityVersion';
+/** @spec openspec/specs/replay-library/spec.md */
+import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
 import { createGameCreatedEvent } from '@/utils/gameplay/gameEvents/lifecycle';
-import {
-  createGameSession,
-  hydrateGameSessionFromEvents,
-} from '@/utils/gameplay/gameSessionCore';
+import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 
 import {
   R11A_RELEASE,
@@ -52,27 +52,27 @@ describe('producer-rules version contract', () => {
     });
     expect(session.getSession().events[0].payload).toHaveProperty(
       'replayFidelityVersion',
-      2,
+      3,
     );
     expect(createDemoSession().events[0].payload).toHaveProperty(
       'replayFidelityVersion',
-      2,
+      3,
     );
   });
 
-  it('stamps both factory overloads with the shared writer 2', () => {
+  it('stamps both factory overloads with the shared writer 3', () => {
     const config = {
       mapRadius: 3,
       turnLimit: 1,
       victoryConditions: [],
       optionalRules: [],
     };
-    expect(CURRENT_REPLAY_FIDELITY_VERSION).toBe(2);
+    expect(CURRENT_REPLAY_FIDELITY_VERSION).toBe(3);
     for (const event of [
       createGameCreatedEvent('stamp-test', config, []),
       createGameCreatedEvent({ gameId: 'stamp-test', config, units: [] }),
     ])
-      expect(event.payload).toHaveProperty('replayFidelityVersion', 2);
+      expect(event.payload).toHaveProperty('replayFidelityVersion', 3);
   });
 
   it('keeps the historical recording raw bytes and absent stamp unchanged on import/export', () => {
@@ -100,11 +100,12 @@ describe('producer-rules version contract', () => {
     ).toEqual(bytes);
   });
 
-  it('freezes release 2 without a counter rule and requires the next semantic release to be 3', () => {
-    expect(REPLAY_FIDELITY_RULES).toEqual(R11A_RELEASE.rules);
+  it('keeps release 2 rule-free and appends release 3 alongside the historical witness', () => {
+    expect(REPLAY_FIDELITY_RULES).toBe(RECORDED_BATTLE_RELEASE.rules);
     expect(REPLAY_FIDELITY_RELEASES).toEqual([
       { writer: 1, rules: {} },
       R11A_RELEASE,
+      RECORDED_BATTLE_RELEASE,
     ]);
     const next = {
       writer: C1C_2B_WITNESS.writer,
@@ -168,22 +169,20 @@ describe('retained histories keep their producer stamp', () => {
   it.each([undefined, 1, 2] as const)(
     'keeps stamp %s on every import, recovery, adoption and mirror path',
     async (version) => {
-      const source = createGameSession(
-        {
-          mapRadius: 3,
-          turnLimit: 1,
-          victoryConditions: [],
-          optionalRules: [],
-        },
-        [],
-        { id: 'retained-match' },
-      );
-      const retained = JSON.parse(
-        JSON.stringify(source.events),
-      ) as IGameEvent[];
-      const seed = retained[0].payload as unknown as Record<string, unknown>;
-      delete seed.replayFidelityVersion;
-      if (version !== undefined) seed.replayFidelityVersion = version;
+      const source = { id: 'retained-match' };
+      const retained = [
+        historicalBattleOpening(
+          source.id,
+          {
+            mapRadius: 3,
+            turnLimit: 1,
+            victoryConditions: [],
+            optionalRules: [],
+          },
+          [],
+          version ?? 'absent',
+        ),
+      ];
       const bytes = JSON.stringify(retained);
       const copy = () => JSON.parse(bytes) as IGameEvent[];
       const storage = { getEventsForMatch: async () => copy() };

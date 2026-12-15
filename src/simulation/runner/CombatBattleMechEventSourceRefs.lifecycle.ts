@@ -1,3 +1,4 @@
+/** @spec openspec/specs/combat-catalog-rules-parity/spec.md */
 import type { ICombatFeatureSourceReference } from './CombatFeatureSourceReference';
 
 import { remappedMekStationDeviationSourceRef as mekstationDeviationSourceRef } from './CombatRemappedSourceReference';
@@ -16,7 +17,7 @@ export const BATTLEMECH_LIFECYCLE_EVENT_SOURCE_REFS = [
   mekstationDeviationSourceRef(
     'MekStation SimulationRunner emits runner GameCreated and terminal GameEnded events for automated BattleMech combat.',
     'src/simulation/runner/SimulationRunner.ts',
-    'L235-L479',
+    'L234-L464',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 
@@ -44,7 +45,7 @@ export const BATTLEMECH_TURN_PHASE_EVENT_SOURCE_REFS = [
   mekstationDeviationSourceRef(
     'MekStation SimulationRunner emits TurnStarted through the runner turn-boundary factory and TurnEnded at the End phase after objective control resolution.',
     'src/simulation/runner/SimulationRunner.ts',
-    'L289-L405',
+    'L276-L400',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 

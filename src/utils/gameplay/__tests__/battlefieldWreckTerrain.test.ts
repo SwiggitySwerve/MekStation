@@ -1,3 +1,4 @@
+/** @spec openspec/specs/terrain-system/spec.md */
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IWeapon } from '@/simulation/ai/types';
 import type {
@@ -240,7 +241,11 @@ describe('battlefield wreck terrain', () => {
       (event) => event.type === GameEventType.TerrainChanged,
     );
 
-    expect(grid.hexes.get(terrainKey)?.terrain).toBe(TerrainType.Rough);
+    // The battle owns a detached grid. Another launch must not inherit its wrecks.
+    expect(interactive.getGrid().hexes.get(terrainKey)?.terrain).toBe(
+      TerrainType.Rough,
+    );
+    expect(grid.hexes.get(terrainKey)?.terrain).toBe(TerrainType.Clear);
     expect(
       updatedSession.currentState.terrainOverrides?.[terrainKey]?.terrain,
     ).toBe(TerrainType.Rough);

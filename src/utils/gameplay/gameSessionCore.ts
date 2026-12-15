@@ -18,6 +18,7 @@ import {
 } from '@/types/gameplay';
 
 import {
+  invalidBattleEventIndex,
   readBattleOpening,
   battleContinuationRules,
   battleRuleEnabled,
@@ -61,7 +62,6 @@ export {
 } from './gameSessionCore.movement';
 
 export interface ICreateGameSessionOptions {
-  readonly developmentBattle?: boolean;
   readonly id?: string;
   readonly createdAt?: string;
   readonly hostPeerId?: string | null;
@@ -96,7 +96,6 @@ export function createGameSession(
       gameId: id,
       config,
       units,
-      developmentBattle: options.developmentBattle,
       encounterMeta: options.encounterMeta,
       hexTerrain: options.hexTerrain,
       c3Network: options.c3Network,
@@ -143,18 +142,6 @@ function withoutSeed(payload: IGameCreatedPayload): IGameCreatedPayload {
   return { ...payload, config };
 }
 
-function inSequence(
-  events: readonly IGameEvent[],
-  index: number,
-  display: boolean,
-): boolean {
-  const { sequence } = events[index];
-  if (!display || index === 0) return sequence === index;
-  return (
-    Number.isSafeInteger(sequence) && sequence > events[index - 1].sequence
-  );
-}
-
 export function hydrateGameSessionFromEvents(
   matchId: string,
   events: readonly IGameEvent[],
@@ -180,22 +167,16 @@ export function hydrateGameSessionFromEvents(
     )
   )
     throw new Error('Duplicate battle opening');
-  const development = battleRuleEnabled(payload, 'recordedHouseRules');
+  const recorded = battleRuleEnabled(payload, 'recordedHouseRules');
   const display = options !== undefined && 'display' in options;
   if (
     display &&
-    (!development || options.display !== true || 'continuation' in options)
+    (!recorded || options.display !== true || 'continuation' in options)
   )
     throw new Error('Invalid display mode for battle log');
-  if (development) {
-    if (
-      !matchId ||
-      events.some(
-        (event, index) =>
-          event.gameId !== matchId || !inSequence(events, index, display),
-      )
-    )
-      throw new Error('Invalid development battle identity or sequence');
+  if (recorded) {
+    if (invalidBattleEventIndex(matchId, events, display) !== -1)
+      throw new Error('Invalid recorded battle identity or sequence');
     orderedEvents[0] = { ...createdEvent, payload };
   }
   const lastEvent = orderedEvents[orderedEvents.length - 1];

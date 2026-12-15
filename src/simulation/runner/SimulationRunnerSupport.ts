@@ -1,5 +1,5 @@
+/** @spec openspec/specs/simulation-system/spec.md */
 import {
-  Facing,
   GameSide,
   IHexCoordinate,
   IHexGrid,
@@ -18,6 +18,7 @@ import type { IAIUnitState, IWeapon } from '../ai/types';
 import type { ISimulationConfig } from '../core/types';
 
 import { projectAIUnit } from '../ai/AIUnitProjection';
+import { facingForPositionedUnit } from '../deployment';
 import { createGridFromMapPreset } from '../presetTerrain';
 
 export { applyDestroyedArtemisFcsToWeapons } from '../ai/AIUnitProjection';
@@ -85,8 +86,8 @@ export function createMinimalUnitState(
     unitType: 'BattleMech',
     side,
     position,
-    facing: side === GameSide.Player ? Facing.South : Facing.North,
-    secondaryFacing: side === GameSide.Player ? Facing.South : Facing.North,
+    facing: facingForPositionedUnit(side),
+    secondaryFacing: facingForPositionedUnit(side),
     heat: 0,
     movementThisTurn: MovementType.Stationary,
     hexesMovedThisTurn: 0,

@@ -5,7 +5,7 @@
  * placement config, and places objective hexes deterministically from
  * the scenario seed.
  *
- * @spec openspec/changes/add-scenario-objective-engine/specs/scenario-objectives/spec.md
+ * @spec openspec/specs/scenario-objectives/spec.md
  */
 
 import type { IHexCoordinate } from '@/types/gameplay';
@@ -157,18 +157,14 @@ function pickSeeded<T>(
   return arr.slice(0, n);
 }
 
-/**
- * Deployment-zone occupancy rows used by `ScenarioGenerator`: the
- * player deploys at `-(radius - 1)` (south) and the opponent at
- * `radius - 1` (north). Interior placement excludes both rows plus the
- * outer edge so Capture objectives sit between the two armies.
- */
+/** Use the actual formation, including any rows needed for overflow. */
 export interface IObjectiveZoneConfig {
   readonly radius: number;
   /** Player deployment row r-coordinate. */
   readonly playerRow: number;
   /** Opponent deployment row r-coordinate. */
   readonly opponentRow: number;
+  readonly deploymentRows?: ReadonlySet<number>;
 }
 
 /**
@@ -181,7 +177,7 @@ export interface IObjectiveZoneConfig {
  *   - Breakthrough — exit hexes on the map edge opposite the attacker
  *     (player deploys south → exits are on the north edge).
  *
- * @spec scenario-objectives — Objective Placement During Scenario Generation
+ * @spec openspec/specs/scenario-objectives/spec.md — Objective Placement During Scenario Generation
  */
 export function placeObjectives(
   config: IObjectivePlacementConfig,
@@ -197,25 +193,25 @@ export function placeObjectives(
     // Interior hexes: not on either deployment row, not on the outer
     // ring. Falls back to anything off the deployment rows if the map
     // is too small for a true interior.
+    const outsideDeployment = (c: IHexCoordinate) =>
+      c.r !== zone.playerRow &&
+      c.r !== zone.opponentRow &&
+      !zone.deploymentRows?.has(c.r);
     pool = all.filter(
       (c) =>
-        c.r !== zone.playerRow &&
-        c.r !== zone.opponentRow &&
+        outsideDeployment(c) &&
         Math.abs(c.q) + Math.abs(c.r) + Math.abs(-c.q - c.r) < radius * 2,
     );
     if (pool.length === 0) {
-      pool = all.filter(
-        (c) => c.r !== zone.playerRow && c.r !== zone.opponentRow,
-      );
+      pool = all.filter(outsideDeployment);
     }
   } else if (config.objectiveType === 'defend') {
     // Defender (opponent) deployment zone.
     pool = all.filter((c) => c.r === zone.opponentRow);
   } else {
-    // Breakthrough: exit edge opposite the attacker. The player
-    // deploys on the south row (most-negative r); the exit edge is the
-    // north row (most-positive r).
-    pool = all.filter((c) => c.r === radius);
+    // Opposite the attacker, including scenarios with reversed sides.
+    const exitRow = zone.playerRow > zone.opponentRow ? -radius : radius;
+    pool = all.filter((c) => c.r === exitRow);
   }
 
   if (pool.length === 0) return {};

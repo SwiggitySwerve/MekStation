@@ -1,3 +1,4 @@
+/** @spec openspec/specs/simulation-system/spec.md */
 /** Construction and hit transport between the runner and existing family owners. */
 import {
   adaptUnitFromData,
@@ -15,7 +16,6 @@ import {
   GameEventType,
   GamePhase,
   GameSide,
-  Facing,
   MovementType,
   type IGameState,
   type IGameEvent,
@@ -33,6 +33,7 @@ import { resolveNativeAttackHitEvents } from '@/utils/gameplay/nativeAttackHitEv
 import type { resolveWeaponHit } from './phases/weaponAttackHitResolution';
 import type { IHydratedUnitData } from './UnitHydrationTypes';
 
+import { facingForPositionedUnit } from '../deployment';
 import { createGameEvent } from './phases/utils';
 import { consumeWeaponAmmo } from './phases/weaponAttackHitResolution.helpers';
 import { DEFAULT_GUNNERY, DEFAULT_PILOTING } from './SimulationRunnerConstants';
@@ -75,7 +76,7 @@ export function nativeRunnerConstruction(data: IRunnerHydratedUnitData): {
     state: createInitialUnitState(
       unit,
       data.position,
-      data.side === GameSide.Player ? Facing.South : Facing.North,
+      facingForPositionedUnit(data.side),
     ),
   };
 }

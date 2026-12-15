@@ -2,9 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import type { InteractiveSession } from '@/engine/InteractiveSession';
-
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { InteractiveSession } from '@/engine/InteractiveSession';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -19,6 +18,7 @@ import {
   type IGameUnit,
 } from '@/types/gameplay';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
+import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 import {
   createPilotHitEvent,
   createShutdownCheckEvent,
@@ -41,6 +41,10 @@ import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
 import * as bootstrap from '../ServerMatchHostBootstrap';
 import { digestCommandPostState } from '../ServerMatchHostDecision';
+import {
+  expectOnlyApprovedLockDelta,
+  PRODUCER_2_LOCK_POSITIONS,
+} from './commandDigestLock.test-helpers';
 
 jest.mock('../ServerMatchHostBootstrap', () => {
   const actual = jest.requireActual<
@@ -71,7 +75,7 @@ function roster(extraIds: readonly string[] = []): IGameUnit[] {
   }));
 }
 
-/** @spec openspec/changes/fix-engine-relock-revealed/specs/game-engine-orchestration/spec.md */
+/** @spec openspec/specs/game-engine-orchestration/spec.md */
 describe.each(['memory', 'sqlite'] as const)(
   'revealed attack locking (%s)',
   (storage) => {
@@ -104,7 +108,14 @@ describe.each(['memory', 'sqlite'] as const)(
       }
     });
 
-    async function createHost(extraIds: readonly string[] = []): Promise<void> {
+    /**
+     * `producer 2` hosts the same launch from a producer 2 copy of its
+     * opening (`historicalBattleEvents`), on the same dice and capture.
+     */
+    async function createHost(
+      extraIds: readonly string[] = [],
+      opening: 'producer 3' | 'producer 2' = 'producer 3',
+    ): Promise<void> {
       const now = '2026-06-30T12:00:00.000Z';
       await store.createMatch({
         matchId: MATCH_ID,
@@ -129,8 +140,20 @@ describe.each(['memory', 'sqlite'] as const)(
         .spyOn(bootstrap, 'buildHostSession')
         .mockImplementation((input) => {
           const built = build(input);
-          engine = built.session;
-          return built;
+          engine =
+            opening === 'producer 3'
+              ? built.session
+              : InteractiveSession.fromHydratedSession(
+                  hydrateGameSessionFromEvents(
+                    built.session.getSession().id,
+                    historicalBattleEvents(built.session.getSession().events),
+                  ),
+                  {
+                    random: input.random,
+                    d6Roller: () => built.captureRef.current.d6(),
+                  },
+                );
+          return { ...built, session: engine };
         });
       try {
         host = ServerMatchHost.create(MATCH_ID, store, {
@@ -208,58 +231,90 @@ describe.each(['memory', 'sqlite'] as const)(
       ).toEqual([]);
     }
 
-    it('legally completes WeaponAttack then advances with the unchanged 12-entry signature and digest', async () => {
-      await createHost();
-      await enterWeaponAttack();
-      complete(lockAttack);
-      expect(
-        ACTIVE_IDS.map(
-          (id) => engine.getSession().currentState.units[id].lockState,
-        ),
-      ).toEqual([LockState.Revealed, LockState.Revealed]);
-      expect(canAdvancePhase(engine.getSession())).toBe(true);
-      await advance('weapon');
+    /**
+     * The digest was measured on a producer 2 opening and stays exact there.
+     * A producer 3 launch differs from the same log refolded under a
+     * producer 2 opening only by its approved opening and placement.
+     */
+    it.each(['producer 2', 'producer 3'] as const)(
+      'legally completes WeaponAttack then advances with the unchanged 12-entry signature and digest (%s opening)',
+      async (opening) => {
+        await createHost([], opening);
+        await enterWeaponAttack();
+        complete(lockAttack);
+        expect(
+          ACTIVE_IDS.map(
+            (id) => engine.getSession().currentState.units[id].lockState,
+          ),
+        ).toEqual([LockState.Revealed, LockState.Revealed]);
+        expect(canAdvancePhase(engine.getSession())).toBe(true);
+        await advance('weapon');
 
-      const events = await store.getEvents(MATCH_ID);
-      expectNoRelockAfterReveal(events, ACTIVE_IDS);
-      expect(events.map((event) => `${event.sequence}:${event.type}`)).toEqual([
-        '0:game_created',
-        '1:game_started',
-        '2:initiative_rolled',
-        '3:initiative_order_set',
-        '4:phase_changed',
-        '5:movement_locked',
-        '6:movement_locked',
-        '7:phase_changed',
-        '8:attack_locked',
-        '9:attack_locked',
-        '10:attacks_revealed',
-        '11:phase_changed',
-      ]);
-      expect(digestCommandPostState(engine.getSession())).toBe(
-        '164f29962e280bee5b09130ed0ff5b37475df5a2afe4d267aca665e76c4b5262',
-      );
-      expect(
-        digestCommandPostState(
-          hydrateGameSessionFromEvents(engine.getSession().id, events),
-        ),
-      ).toBe(digestCommandPostState(engine.getSession()));
-
-      if (durable) {
-        await host?.closeMatch();
-        host = undefined;
-        durable.close();
-        durable = new DurableMatchStore({ path: dbPath });
-        store = durable;
-        const reopened = await store.getEvents(MATCH_ID);
-        expect(reopened).toEqual(events);
+        const events = await store.getEvents(MATCH_ID);
+        expectNoRelockAfterReveal(events, ACTIVE_IDS);
+        expect(
+          events.map((event) => `${event.sequence}:${event.type}`),
+        ).toEqual([
+          '0:game_created',
+          '1:game_started',
+          '2:initiative_rolled',
+          '3:initiative_order_set',
+          '4:phase_changed',
+          '5:movement_locked',
+          '6:movement_locked',
+          '7:phase_changed',
+          '8:attack_locked',
+          '9:attack_locked',
+          '10:attacks_revealed',
+          '11:phase_changed',
+        ]);
+        const historical =
+          opening === 'producer 2'
+            ? engine.getSession()
+            : hydrateGameSessionFromEvents(
+                engine.getSession().id,
+                historicalBattleEvents(events),
+              );
+        expect(digestCommandPostState(historical)).toBe(
+          '164f29962e280bee5b09130ed0ff5b37475df5a2afe4d267aca665e76c4b5262',
+        );
+        if (opening === 'producer 2') {
+          expect(events[0].payload).toMatchObject({ replayFidelityVersion: 2 });
+          expect(events[0].payload).not.toHaveProperty('config.seed');
+          expect(events[0].payload).not.toHaveProperty('config.houseRules');
+          expect(
+            Object.fromEntries(
+              ACTIVE_IDS.map((id) => [
+                id,
+                engine.getSession().currentState.units[id].position,
+              ]),
+            ),
+          ).toEqual(PRODUCER_2_LOCK_POSITIONS);
+        } else {
+          expectOnlyApprovedLockDelta(events, engine.getSession(), historical);
+        }
         expect(
           digestCommandPostState(
-            hydrateGameSessionFromEvents(engine.getSession().id, reopened),
+            hydrateGameSessionFromEvents(engine.getSession().id, events),
           ),
         ).toBe(digestCommandPostState(engine.getSession()));
-      }
-    });
+
+        if (durable) {
+          await host?.closeMatch();
+          host = undefined;
+          durable.close();
+          durable = new DurableMatchStore({ path: dbPath });
+          store = durable;
+          const reopened = await store.getEvents(MATCH_ID);
+          expect(reopened).toEqual(events);
+          expect(
+            digestCommandPostState(
+              hydrateGameSessionFromEvents(engine.getSession().id, reopened),
+            ),
+          ).toBe(digestCommandPostState(engine.getSession()));
+        }
+      },
+    );
 
     it('skips a later-key Locked unit that becomes Revealed mid-loop on a mixed-board raw advance', async () => {
       await createHost();

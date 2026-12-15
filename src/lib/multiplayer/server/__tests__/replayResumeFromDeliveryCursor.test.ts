@@ -13,6 +13,7 @@
  * numbers and no server-side test had ever quoted it on a resume, which
  * is how a recovery that asks the right question and gets an answer one
  * event short stayed invisible.
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { IAdaptedUnit } from '@/engine/types';
@@ -26,6 +27,10 @@ import {
   MovementType,
   type IGameUnit,
 } from '@/types/gameplay';
+import {
+  REPLAY_FIDELITY_READER_MAX_VERSION,
+  REPLAY_FIDELITY_RELOAD_REASON,
+} from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
@@ -212,6 +217,22 @@ async function advance(
 }
 
 describe('resuming a viewer from their delivery cursor', () => {
+  it('refuses an older reader before sending the missing frame', async () => {
+    const { host, matchId, sockA } = await seatedHost();
+    await advance(host, 0);
+    expect(deliveredEvents(sockA).length).toBeGreaterThan(1);
+    const oldReader = makeSocket();
+    await host.handleSessionJoin(oldReader, 'pA', undefined, matchId, 0, 2);
+    expect(deliveredEvents(oldReader)).toEqual([]);
+    expect(oldReader.sent).toContainEqual(
+      expect.objectContaining({
+        kind: 'Close',
+        code: 'PROTOCOL_VIOLATION',
+        reason: REPLAY_FIDELITY_RELOAD_REASON,
+      }),
+    );
+  });
+
   it('replays the frame the cursor says is missing', async () => {
     const { host, matchId, sockA } = await seatedHost();
     for (let n = 0; n < 3; n += 1) await advance(host, n);
@@ -229,7 +250,7 @@ describe('resuming a viewer from their delivery cursor', () => {
       undefined,
       matchId,
       0,
-      2,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
     );
 
     const replayed = deliveredEvents(resumeSocket);
@@ -257,7 +278,7 @@ describe('resuming a viewer from their delivery cursor', () => {
       undefined,
       matchId,
       0,
-      2,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
     );
 
     const replayed = deliveredEvents(resumeSocket);
@@ -273,7 +294,14 @@ describe('resuming a viewer from their delivery cursor', () => {
     await advance(host, 0);
 
     const cold = makeSocket();
-    await host.handleSessionJoin(cold as never, 'pB', undefined, matchId, 7, 2);
+    await host.handleSessionJoin(
+      cold,
+      'pB',
+      undefined,
+      matchId,
+      7,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
 
     const seqs = deliveredEvents(cold).map((e) => e.deliverySequence ?? -1);
     expect(seqs.length).toBeGreaterThan(0);

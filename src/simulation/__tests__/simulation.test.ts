@@ -1,3 +1,4 @@
+/** @spec openspec/specs/simulation-system/spec.md */
 import type { ISimulationRunResult } from '../runner/types';
 
 import { ISimulationConfig } from '../core/types';
@@ -76,7 +77,7 @@ describe('Simulation Integration Tests', () => {
     it('should run with invariant checking', () => {
       const invariantRunner = createInvariantRunner();
       const runner = new SimulationRunner(12345, invariantRunner);
-      const config = createTestConfig();
+      const config = createTestConfig({ seed: 12345 });
 
       const result = runner.run(config);
 
@@ -86,7 +87,7 @@ describe('Simulation Integration Tests', () => {
 
     perfIt('should complete within 1 second', () => {
       const runner = new SimulationRunner(12345);
-      const config = createTestConfig();
+      const config = createTestConfig({ seed: 12345 });
 
       const startTime = Date.now();
       runner.run(config);
@@ -174,7 +175,7 @@ describe('Simulation Integration Tests', () => {
   describe.each(unitCountTestCases)('Unit Count Variations', (unitCount) => {
     it(`should handle ${unitCount.player}v${unitCount.opponent} units`, () => {
       const runner = new SimulationRunner(12345);
-      const config = createTestConfig({ unitCount });
+      const config = createTestConfig({ seed: 12345, unitCount });
 
       const result = runner.run(config);
 
@@ -186,7 +187,7 @@ describe('Simulation Integration Tests', () => {
   describe('Turn Limit Variations', () => {
     it.each([1, 3, 5, 10])('should respect turn limit of %i', (turnLimit) => {
       const runner = new SimulationRunner(12345);
-      const config = createTestConfig({ turnLimit });
+      const config = createTestConfig({ seed: 12345, turnLimit });
 
       const result = runner.run(config);
 
@@ -197,7 +198,7 @@ describe('Simulation Integration Tests', () => {
   describe('Map Radius Variations', () => {
     it.each([3, 5, 7, 10])('should handle map radius %i', (mapRadius) => {
       const runner = new SimulationRunner(12345);
-      const config = createTestConfig({ mapRadius });
+      const config = createTestConfig({ seed: 12345, mapRadius });
 
       const result = runner.run(config);
 
@@ -237,7 +238,7 @@ describe('Simulation Integration Tests', () => {
   describe('Performance', () => {
     perfIt('should run single simulation in under 1 second', () => {
       const runner = new SimulationRunner(12345);
-      const config = createTestConfig();
+      const config = createTestConfig({ seed: 12345 });
 
       const result = runner.run(config);
 
@@ -263,7 +264,7 @@ describe('Simulation Integration Tests', () => {
   describe('Timeout Prevention', () => {
     it('should not hang on turn limit 0 (no limit)', () => {
       const runner = new SimulationRunner(12345);
-      const config = createTestConfig({ turnLimit: 0 });
+      const config = createTestConfig({ seed: 12345, turnLimit: 0 });
 
       const result = runner.run(config);
 
@@ -274,6 +275,7 @@ describe('Simulation Integration Tests', () => {
     it('should complete game that ends early via victory', () => {
       const runner = new SimulationRunner(98765);
       const config = createTestConfig({
+        seed: 98765,
         turnLimit: 100,
         unitCount: { player: 1, opponent: 1 },
       });

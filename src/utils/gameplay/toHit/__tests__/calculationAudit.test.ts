@@ -56,6 +56,7 @@ import {
 } from '@/types/gameplay';
 import { HISTORICAL_RANGED_RULES } from '@/types/gameplay/HouseRules';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 import {
   HISTORICAL_BATTLE_SOURCE,
   reviewBattleRules,
@@ -202,7 +203,6 @@ function buildWeaponAttackSession(options: {
       ...(options.houseRules && { houseRules: options.houseRules, seed: 91 }),
     },
     BASE_UNITS,
-    { developmentBattle: !!options.houseRules },
   );
   session = startGame(session, GameSide.Player);
   session = rollInitiative(session, GameSide.Player, () => 6);
@@ -393,7 +393,7 @@ describe('ranged attack calculation audit', () => {
         values: { rangedPenaltyPerWound: 1, hullDownCover: 'replace' },
       },
     });
-    const bytes = JSON.stringify(historical.events);
+    const bytes = JSON.stringify(historicalBattleEvents(historical.events));
     const events = JSON.parse(bytes);
     const attackerId = 'opponent-1',
       targetId = 'player-1';

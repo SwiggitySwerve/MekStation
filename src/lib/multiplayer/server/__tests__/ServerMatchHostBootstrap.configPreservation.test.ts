@@ -1,8 +1,11 @@
+/** @spec openspec/specs/multiplayer-server/spec.md */
 import type { IInteractiveSessionRuntimeContext } from '@/engine/InteractiveSession.runtime';
 import type {
   IGameCreatedPayload,
+  IGameEvent,
   IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
+import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
@@ -10,15 +13,26 @@ import {
   GameEventType,
   GameSide,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
+import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 
 import type { IMatchMeta } from '../IMatchStore';
 
 import {
   buildMatchHostBootstrapFromMeta,
+  DEFAULT_SERVER_RANDOM_SEED,
   recoverStoredMatchSession,
 } from '../matchUnitBootstrap';
 import { buildHostSession } from '../ServerMatchHostBootstrap';
+
+/** A linked battle opens only with the campaign's authorized rules. */
+const BOUND_RULES: RecordedHouseRules = {
+  baseId: 'mekstation',
+  baseVersion: 1,
+  sourceRevision: 2,
+  values: { rangedPenaltyPerWound: 0, hullDownCover: 'stack' },
+};
 
 interface IInspectableInteractiveSession {
   readonly runtimeContext: IInteractiveSessionRuntimeContext;
@@ -51,13 +65,19 @@ function makeMatchMeta(overrides: Partial<IMatchMeta> = {}): IMatchMeta {
   };
 }
 
+/** As the co-op create path stores it: the campaign's rules bound at creation. */
+function withBoundRules(overrides: Partial<IMatchMeta>): IMatchMeta {
+  const meta = makeMatchMeta(overrides);
+  return { ...meta, config: { ...meta.config, houseRules: BOUND_RULES } };
+}
+
 function runtimeContextOf(session: unknown): IInteractiveSessionRuntimeContext {
   return (session as IInspectableInteractiveSession).runtimeContext;
 }
 
 describe('R4a server host bootstrap config preservation and trust boundary', () => {
   it('preserves authorized optionalRules and linkage from meta through bootstrap and GameCreated', async () => {
-    const meta = makeMatchMeta({
+    const meta = withBoundRules({
       coopMission: {
         campaignId: 'campaign-coop-1',
         sessionId: 'session-1',
@@ -97,9 +117,12 @@ describe('R4a server host bootstrap config preservation and trust boundary', () 
     expect(createdConfig.contractId).toBe('contract-42');
     expect(createdConfig.scenarioId).toBe('scenario-9');
     expect(createdConfig.encounterId).toBe('encounter-7');
-    // Trust boundary: debug diceSeed never leaks into persisted GameCreated config.seed.
-    expect(live.config.seed).toBeUndefined();
-    expect(createdConfig.seed).toBeUndefined();
+    expect(createdConfig.houseRules).toEqual(BOUND_RULES);
+    // Trust boundary: debug diceSeed never leaks into persisted GameCreated
+    // config.seed. Producer 3 records the public simulation seed instead.
+    expect(live.config.seed).toBe(DEFAULT_SERVER_RANDOM_SEED);
+    expect(createdConfig.seed).toBe(DEFAULT_SERVER_RANDOM_SEED);
+    expect(createdConfig.seed).not.toBe(4242);
   });
 
   it('drops smuggled unauthorized fields on meta.config and isolates caller array mutation', async () => {
@@ -117,6 +140,7 @@ describe('R4a server host bootstrap config preservation and trust boundary', () 
       forcedWithdrawal: true,
       victoryConditions: ['smuggled_win'],
       injectedAuthorityField: 'nope',
+      houseRules: BOUND_RULES,
     } as unknown as IMatchMeta['config'];
 
     const meta = makeMatchMeta({
@@ -137,62 +161,95 @@ describe('R4a server host bootstrap config preservation and trust boundary', () 
 
     expect(liveConfig.optionalRules).toEqual(['tacops_los1']);
     expect(liveConfig.campaignId).toBe('authorized-campaign');
-    expect(liveConfig.seed).toBeUndefined();
+    // The smuggled seed is dropped; the recorded seed is the producer's.
+    expect(liveConfig.seed).toBe(DEFAULT_SERVER_RANDOM_SEED);
+    expect(liveConfig.houseRules).toEqual(BOUND_RULES);
     expect(liveConfig.forcedWithdrawal).toBeUndefined();
     expect(liveConfig.victoryConditions).toEqual(['elimination']);
     expect(liveConfig.injectedAuthorityField).toBeUndefined();
   });
 
-  it('preserves authorized config and outcome linkage across server restart hydration and resume', async () => {
-    const meta = makeMatchMeta({
-      coopMission: {
-        campaignId: 'campaign-resume-1',
-        sessionId: 'session-resume-1',
-        missionId: 'mission-resume-1',
-        acceptedHead: {
-          branchId: 'main',
-          revision: 5,
-          effectiveGeneration: 1,
+  it.each(['current', 'legacy'] as const)(
+    'preserves authorized config and outcome linkage across server restart hydration and resume (%s opening)',
+    async (producer) => {
+      const meta = withBoundRules({
+        coopMission: {
+          campaignId: 'campaign-resume-1',
+          sessionId: 'session-resume-1',
+          missionId: 'mission-resume-1',
+          acceptedHead: {
+            branchId: 'main',
+            revision: 5,
+            effectiveGeneration: 1,
+          },
+          requestFingerprint: 'fp-resume-1',
         },
-        requestFingerprint: 'fp-resume-1',
-      },
-    });
-    const bootstrap = await buildMatchHostBootstrapFromMeta(meta, {
-      diceSeed: 1337,
-    });
-    const { session: initial } = buildHostSession(bootstrap);
+      });
+      const bootstrap = await buildMatchHostBootstrapFromMeta(meta, {
+        diceSeed: 1337,
+      });
+      const { session: initial } = buildHostSession(bootstrap);
 
-    // Round-trip through JSON serialization as DurableMatchStore does.
-    const persistedEvents = JSON.parse(
-      JSON.stringify(initial.getSession().events),
-    );
-    const hydrated = hydrateGameSessionFromEvents(
-      meta.matchId,
-      persistedEvents,
-    );
-    const recovered = await recoverStoredMatchSession(hydrated, meta);
-    const ctx = runtimeContextOf(recovered);
+      // Round-trip through JSON serialization as DurableMatchStore does.
+      // `legacy` is the same launch as a retained recording.
+      const written: IGameEvent[] = JSON.parse(
+        JSON.stringify(initial.getSession().events),
+      );
+      const persistedEvents =
+        producer === 'current' ? written : historicalBattleEvents(written);
+      const hydrated = hydrateGameSessionFromEvents(
+        meta.matchId,
+        persistedEvents,
+      );
+      const recovered = await recoverStoredMatchSession(hydrated, meta);
+      const ctx = runtimeContextOf(recovered);
 
-    expect(recovered.getSession().config.optionalRules).toEqual([
-      'tacops_los1',
-      'tacops_leg_damage',
-    ]);
-    expect(ctx.gameConfig.optionalRules).toEqual([
-      'tacops_los1',
-      'tacops_leg_damage',
-    ]);
-    expect(ctx.gameConfig.campaignId).toBe('campaign-resume-1');
-    expect(ctx.gameConfig.contractId).toBe('contract-42');
-    expect(ctx.gameConfig.scenarioId).toBe('scenario-9');
-    expect(ctx.gameConfig.encounterId).toBe('encounter-7');
+      if (producer === 'current') {
+        expect(recovered.getSession().config.seed).toBe(
+          DEFAULT_SERVER_RANDOM_SEED,
+        );
+        expect(recovered.getSession().config.houseRules).toEqual(BOUND_RULES);
+      } else {
+        expect(Object.hasOwn(recovered.getSession().config, 'seed')).toBe(
+          false,
+        );
+        expect(Object.hasOwn(recovered.getSession().config, 'houseRules')).toBe(
+          false,
+        );
+      }
 
-    recovered.concede(GameSide.Player);
-    const outcome = recovered.getOutcome({
-      capturedAt: '2026-12-12T12:00:00.000Z',
-    });
-    expect(outcome.contractId).toBe('contract-42');
-    expect(outcome.scenarioId).toBe('scenario-9');
-  });
+      // A stored producer 3 match rolls only on its trusted host's dice; its
+      // recorded seed is public. A legacy match keeps the recorded reseed rule.
+      const rolling = await recoverStoredMatchSession(hydrated, meta);
+      if (producer === 'current') {
+        expect(() => rolling.advancePhase()).toThrow(
+          'A recovered match rolls only on its trusted host dice',
+        );
+      } else {
+        expect(() => rolling.advancePhase()).not.toThrow();
+      }
+
+      expect(recovered.getSession().config.optionalRules).toEqual([
+        'tacops_los1',
+        'tacops_leg_damage',
+      ]);
+      expect(ctx.gameConfig.optionalRules).toEqual([
+        'tacops_los1',
+        'tacops_leg_damage',
+      ]);
+      expect(ctx.gameConfig.campaignId).toBe('campaign-resume-1');
+      expect(ctx.gameConfig.contractId).toBe('contract-42');
+      expect(ctx.gameConfig.scenarioId).toBe('scenario-9');
+      expect(ctx.gameConfig.encounterId).toBe('encounter-7');
+
+      recovered.concede(GameSide.Player);
+      const outcome = recovered.getOutcome({
+        capturedAt: '2026-12-12T12:00:00.000Z',
+      });
+      expect(outcome.contractId).toBe('contract-42');
+      expect(outcome.scenarioId).toBe('scenario-9');
+    },
+  );
 
   it('keeps legacy defaults when direct buildHostSession omits optional config fields', () => {
     const units: readonly IGameUnit[] = [];
@@ -213,6 +270,8 @@ describe('R4a server host bootstrap config preservation and trust boundary', () 
     expect(config.contractId).toBeNull();
     expect(config.scenarioId).toBeNull();
     expect(config.encounterId).toBeNull();
-    expect(config.seed).toBeUndefined();
+    // Producer 3 records the simulation seed and the standalone rules.
+    expect(config.seed).toBe(new SeededRandom(7).snapshot() >>> 0);
+    expect(config.houseRules).toEqual(STANDALONE_HOUSE_RULES);
   });
 });

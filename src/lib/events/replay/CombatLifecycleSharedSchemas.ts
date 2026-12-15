@@ -16,7 +16,7 @@
  * PR-4 independent schema review), so validating a payload needs no
  * catalog, clock, or RNG access (task 4.3).
  *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
+ * @spec openspec/specs/event-store/spec.md
  */
 
 import { z } from 'zod';
@@ -259,7 +259,7 @@ export const gameConfigSchema = z
 
 // =============================================================================
 // Producer 3 extends the published strict config without widening its parser.
-export const developmentGameConfigSchema = gameConfigSchema.extend({
+export const recordedGameConfigSchema = gameConfigSchema.extend({
   mapRadius: battleRadiusSchema,
   turnLimit: battleTurnLimitSchema(0),
   seed: battleSeedSchema,
