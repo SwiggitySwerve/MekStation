@@ -28,6 +28,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { storedContractRulesV2 } from './fixtures/lifecycleContract';
+import { waitForActivatedController } from './helpers/campaignUnload';
 
 const HEADER = 'X-MekStation-Lifecycle-Rules';
 
@@ -130,14 +131,7 @@ test('the worker never replays a level 2 campaign body to a header-less request 
 
   // 2. The page, controlled by the real worker, fetches with header 2.
   await page.goto('/');
-  await page.waitForFunction(
-    async () => {
-      const registration = await navigator.serviceWorker?.ready;
-      return Boolean(registration && navigator.serviceWorker.controller);
-    },
-    undefined,
-    { timeout: 30_000 },
-  );
+  await waitForActivatedController(page);
   const online = await page.evaluate(
     async ({ target, header }) => {
       const res = await fetch(target, { headers: { [header]: '2' } });

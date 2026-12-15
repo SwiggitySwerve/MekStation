@@ -68,11 +68,28 @@ export interface ControllerProbe {
   visibilityState: DocumentVisibilityState;
 }
 
+/** A newly claimed WebKit page can have a controller during activation. */
+export async function waitForActivatedController(page: Page): Promise<void> {
+  await page.waitForFunction(
+    async () => {
+      const registration = await navigator.serviceWorker?.ready;
+      const controller = navigator.serviceWorker?.controller;
+      return (
+        controller?.state === 'activated' &&
+        registration?.active?.state === 'activated' &&
+        registration.active.scriptURL === controller.scriptURL
+      );
+    },
+    undefined,
+    { timeout: 30_000 },
+  );
+}
+
 export async function probeController(
   page: Page,
   warmFetchPath: string,
 ): Promise<ControllerProbe> {
-  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  await waitForActivatedController(page);
   return page.evaluate(async (path) => {
     const snapshot = () => ({
       controlled: navigator.serviceWorker.controller !== null,

@@ -19,6 +19,7 @@ import {
   CAMPAIGN_REPLICA_STREAM_TYPE,
   parseCampaignReplicaStreamId,
 } from '@/lib/campaign/replica/campaignReplicaTypes';
+import { CAMPAIGN_STREAM_TYPE } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import {
   materializeBranchPath,
   resolveBranchPath,
@@ -53,6 +54,15 @@ const HEADS = 'event_journal_stream_heads';
 const BRANCHES = 'event_history_branches';
 const EFFECTIVE = 'event_history_effective_heads';
 const SUPERSESSIONS = 'event_history_supersessions';
+const STREAM_TABLES = [EVENTS, HEADS, BRANCHES, EFFECTIVE, SUPERSESSIONS];
+// In a verified journal these rows belong to streams already identified by
+// their events or branches. After damage they can be the last surviving keys.
+const RECOVERY_TABLES = [
+  'event_journal_batches',
+  'event_history_correction_leases',
+  'event_history_artifact_manifests',
+  'event_history_artifact_manifest_entries',
+];
 
 const streamKey = (type: string, id: string) => JSON.stringify([type, id]);
 
@@ -64,7 +74,10 @@ interface IStreamRows {
 }
 
 /** Every stream any journal or branch row names, with its own rows. */
-function collectStreams(reader: SqliteLinkReader): Map<string, IStreamRows> {
+function collectStreams(
+  reader: SqliteLinkReader,
+  damaged: boolean,
+): Map<string, IStreamRows> {
   const streams = new Map<string, IStreamRows>();
   const entry = (type: string, id: string) => {
     const key = streamKey(type, id);
@@ -79,12 +92,16 @@ function collectStreams(reader: SqliteLinkReader): Map<string, IStreamRows> {
     }
     return found;
   };
-  for (const name of [EVENTS, HEADS, BRANCHES, EFFECTIVE, SUPERSESSIONS]) {
+  const tables = damaged
+    ? [...STREAM_TABLES, ...RECOVERY_TABLES]
+    : STREAM_TABLES;
+  for (const name of tables) {
     for (const row of reader.table(name).rows) {
       const type = text(row.cells.stream_type);
       const id = text(row.cells.stream_id);
       if (type === null || id === null) continue;
       const found = entry(type, id);
+      if (RECOVERY_TABLES.includes(name)) continue;
       if (name !== EVENTS) found.refs.push(row.ref);
       const branch = text(row.cells.branch_id);
       const revision = integer(row.cells.stream_revision);
@@ -130,9 +147,21 @@ export async function inspectJournalHistories(
   reader: SqliteLinkReader,
   out: SqliteHistoryCollector,
 ): Promise<ISqliteJournalVerdict | null> {
-  if (!reader.has(EVENTS)) return null;
-  const streams = collectStreams(reader);
+  if (
+    ![...STREAM_TABLES, ...RECOVERY_TABLES, 'event_journal_store_state'].some(
+      (name) => reader.has(name),
+    )
+  )
+    return null;
   const { journal, failure } = await verifyJournal(reader);
+  const streams = collectStreams(reader, failure !== null);
+  if (failure !== null && streams.size === 0)
+    out.issue(
+      'campaign-journal',
+      SqliteHistoryIssueCode.JournalUnverified,
+      [],
+      failure,
+    );
   const branchStore = reader.has(BRANCHES)
     ? new SQLiteEventHistoryBranchStore(reader.handle)
     : null;
@@ -235,7 +264,8 @@ export async function inspectJournalHistories(
       store: reader.store,
       streamType: stream.streamType,
       streamId: stream.streamId,
-      campaignId: stream.streamType === 'campaign' ? stream.streamId : null,
+      campaignId:
+        stream.streamType === CAMPAIGN_STREAM_TYPE ? stream.streamId : null,
       encounterId: null,
       refs,
       state: SqliteHistoryState.Open,

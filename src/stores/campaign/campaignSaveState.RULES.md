@@ -84,7 +84,10 @@ version, journal revision, or replay fence.
   counters and an unchanged campaign and roster prove that no save is owed.
   [The comparison](campaignFlushedCopy.ts) accounts for browser defaults.
   A missing roster is restored from the verified base or landed write
-  before saving. An empty local roster still takes precedence.
+  before saving. An empty local roster still takes precedence. If the row
+  has no roster, a retained campaign keeps its own roster or initializes
+  an empty one for its ID. A roster belonging to another campaign must
+  never appear on the loaded campaign, even on a cache hit.
   A later local edit stays dirty until the ordinary save is acknowledged.
 - **Roster copies.** The [roster snapshot](campaignRosterStore.helpers.ts)
   belongs to the requested campaign. Saves and fast-forward packs use the

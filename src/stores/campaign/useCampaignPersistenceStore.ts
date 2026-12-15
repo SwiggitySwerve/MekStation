@@ -484,6 +484,15 @@ function rosterUnitsOf(
   );
 }
 
+/** A retained campaign keeps its own roster, even an intentionally empty one. */
+function ensureRosterOwner(
+  campaignId: string,
+  projection: SerializedCampaignRosterState | undefined,
+): void {
+  if (useCampaignRosterStore.getState().campaignId !== campaignId)
+    restoreRosterProjection(campaignId, projection);
+}
+
 function restoreRosterProjection(
   campaignId: string,
   rosterProjection: SerializedCampaignRosterState | undefined,
@@ -1044,13 +1053,10 @@ async function runLoad(
         // The browser stores the roster separately. The verified base or
         // our landed flush can be its only surviving copy. A local roster
         // for this campaign takes precedence, even if deliberately empty.
-        if (
-          migrated.body.rosterProjection &&
-          useCampaignRosterStore.getState().campaignId !== id
-        ) {
-          restoreRosterProjection(id, migrated.body.rosterProjection);
-        }
+        ensureRosterOwner(id, migrated.body.rosterProjection);
+        if (!current()) return false;
         writeCachedCampaignKey(migrated);
+        if (!current()) return false;
         dispatchSaveEvent(set, {
           type: 'pending-write-adopted',
           campaignId: id,
@@ -1058,6 +1064,7 @@ async function runLoad(
           record: migrated,
           campaign: deserializeCampaignRecord(migrated),
         });
+        if (!current()) return false;
         // The row is now the token's base, so the ordinary save is owed.
         armAutoSaveTimer(set, get);
         await ensureCampaignCombatStateMigration();
@@ -1094,7 +1101,9 @@ async function runLoad(
             deserializeCampaignRecord(migrated),
             liveCampaign,
           );
-      if (!cacheStands && guard) {
+      if (cacheStands) {
+        ensureRosterOwner(id, migrated.body.rosterProjection);
+      } else if (guard) {
         const projection = migrated.body.rosterProjection;
         const roster = useCampaignRosterStore.getState();
         const units = projection
@@ -1114,7 +1123,7 @@ async function runLoad(
         writeLiveCampaign(loadedCampaign, 'server');
         if (!current()) return false;
         restoreRosterProjection(id, projection, [...units]);
-      } else if (!cacheStands) {
+      } else {
         writeLiveCampaign(loadedCampaign, 'server');
         restoreRosterProjection(id, migrated.body.rosterProjection);
       }

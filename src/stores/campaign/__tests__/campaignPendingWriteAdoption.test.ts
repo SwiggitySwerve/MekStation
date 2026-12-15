@@ -829,6 +829,87 @@ describe('a reloaded document that owes the server edits', () => {
     });
   });
 
+  describe('a verified record without a roster projection', () => {
+    it.each([
+      { pending: true, matches: false },
+      { pending: false, matches: false },
+      { pending: true, matches: true },
+      { pending: false, matches: true },
+    ])(
+      'binds the roster to the live campaign (pending=$pending, matching=$matches)',
+      async ({ pending, matches }) => {
+        if (pending) {
+          editInOldDocument();
+          reloadDocument();
+        } else {
+          installStore(local);
+        }
+        const held = store.getState().campaign;
+        const roster = useCampaignRosterStore.getState();
+        roster.initRoster(matches ? local.id : 'other-campaign');
+        const unit = {
+          unitId: 'unit-a',
+          unitName: 'Wolverine A',
+          chassisVariant: 'WVR-6R',
+          readiness: 'Ready' as const,
+        };
+        roster.addUnit(unit);
+        useCampaignRosterStore.setState({ missionCount: 3 });
+        const expected = {
+          campaignId: local.id,
+          units: matches ? [unit] : [],
+          pilots: [],
+          missions: [],
+          activeMissionId: null,
+          missionCount: matches ? 3 : 0,
+        };
+        expect(server.record?.body.rosterProjection).toBeUndefined();
+        await expect(persistence().loadCampaign(local.id)).resolves.toBe(true);
+        expect(store.getState().campaign).toBe(held);
+        expect(switched).toHaveLength(0);
+        expect(useCampaignRosterStore.getState()).toMatchObject(expected);
+        await tickDebounce();
+        if (!pending) {
+          expect(puts()).toHaveLength(0);
+          store.getState().updateCampaign({ name: 'After load' });
+          persistence().markDirty();
+          await tickDebounce();
+        }
+        expect(puts()).toHaveLength(1);
+        expect(putBody(0).baseVersion).toBe(BASE);
+        expect(putBody(0).envelope.body.rosterProjection).toEqual(expected);
+      },
+    );
+
+    it('stops a guarded refresh if resetting the roster invalidates its owner', async () => {
+      installStore(local);
+      useCampaignPersistenceStore.setState({
+        campaignId: local.id,
+        baseVersion: BASE,
+      });
+      useCampaignRosterStore.getState().initRoster('other-campaign');
+      let current = true;
+      const unsubscribe = useCampaignRosterStore.subscribe((roster) => {
+        if (roster.campaignId === local.id) current = false;
+      });
+      try {
+        await expect(
+          persistence().refreshAfterCommittedCommand(
+            { kind: 'committed', state: { campaignId: local.id } },
+            { isCurrent: () => current },
+          ),
+        ).resolves.toBe(false);
+      } finally {
+        unsubscribe();
+      }
+      expect(current).toBe(false);
+      expect(switched).toHaveLength(0);
+      expect(persistence()).toMatchObject({ saveState: 'idle', dirty: false });
+      await tickDebounce();
+      expect(puts()).toHaveLength(0);
+    });
+  });
+
   describe('nothing owed: the existing load behaviour', () => {
     it("ignores another campaign's marker", async () => {
       editInOldDocument();

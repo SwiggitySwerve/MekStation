@@ -610,6 +610,23 @@ describe('inventorySqliteLinks flags each defect explicitly', () => {
     );
   });
 
+  it('keeps a conflicting campaign ID in the registered campaign state', () => {
+    const inventory = inventoryOf({
+      matches: `UPDATE mp_matches SET meta_json = json_set(
+        meta_json, '$.coopCampaign.campaignId', '${CAMPAIGN}',
+        '$.coopCampaign.state.campaignId', 'lost-state')`,
+    });
+    expect(linksOf(inventory, SqliteLinkKind.MatchToCampaign)).toContainEqual(
+      expect.objectContaining({
+        targetId: 'lost-state',
+        status: SqliteLinkStatus.Dangling,
+      }),
+    );
+    expect(inventory.findings.map(({ code }) => code)).toContain(
+      SqliteLinkFindingCode.BattleClaimedByCampaigns,
+    );
+  });
+
   it('checks a repeated hosted campaign ID once and preserves the mission link', () => {
     const inventory = inventoryOf({
       matches: `UPDATE mp_matches SET meta_json = json_set(

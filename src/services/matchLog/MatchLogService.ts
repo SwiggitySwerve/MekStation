@@ -117,10 +117,14 @@ export function readMatchLog(id: string): MatchLogReadResult {
     .prepare('SELECT payload FROM match_logs WHERE id = ?')
     .get(id) as { payload: string } | undefined;
   if (!row) return { kind: 'not_found' };
+  return parseStoredMatchLog(row.payload);
+}
 
+/** Use the same version handshake when inspecting an isolated database copy. */
+export function parseStoredMatchLog(payload: string): MatchLogReadResult {
   let parsed: Partial<IPostBattleReport>;
   try {
-    parsed = JSON.parse(row.payload) as Partial<IPostBattleReport>;
+    parsed = JSON.parse(payload) as Partial<IPostBattleReport>;
   } catch {
     // Corrupt JSON in storage — treat as unversioned so the API
     // route returns the same 400 surface as a missing-version blob.

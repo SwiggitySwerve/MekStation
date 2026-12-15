@@ -443,7 +443,9 @@ test.describe('long campaign browser signoff', () => {
         'No active contract',
       );
 
-      await page.reload({ waitUntil: 'networkidle' });
+      // The worker can still be fetching assets after the campaign is ready.
+      // Wait for the reloaded stores and their ten rendered missions.
+      await page.reload();
       await waitForCampaignStoresReady(page);
       await expect(page.getByTestId('campaign-dashboard')).toBeVisible({
         timeout: 20_000,
@@ -507,7 +509,7 @@ test.describe('long campaign browser signoff', () => {
         page.getByTestId(`activity-log-row-${seeded.finalLogId}`),
       ).toContainText('E2E Long Contract 10');
 
-      await page.reload({ waitUntil: 'networkidle' });
+      await page.reload();
       await waitForCampaignStoresReady(page);
       await expect(
         page.getByTestId(`activity-log-row-${seeded.finalLogId}`),

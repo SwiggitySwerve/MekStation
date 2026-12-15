@@ -82,6 +82,12 @@ The browser SHALL compare a pending flush with the stored record using the schem
 - **THEN** the next save SHALL retain that verified roster alongside the later campaign edit
 - **AND** a roster present for the same campaign SHALL take precedence even when empty
 
+#### Scenario: The verified row has no roster
+
+- **WHEN** a verified load keeps a pending edit or a current cached campaign and the row has no roster
+- **THEN** the browser SHALL keep the roster for that campaign if present and otherwise initialize an empty roster for it
+- **AND** a clean cache hit SHALL NOT cause a save just to initialize the roster
+
 #### Scenario: Reloading the roster after a saved flush
 
 - **WHEN** the separate roster returns from browser storage with a numeric salary override

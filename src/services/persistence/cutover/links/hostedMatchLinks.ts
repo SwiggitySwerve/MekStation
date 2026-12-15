@@ -22,15 +22,19 @@ export interface IHostedMatch {
 }
 
 /**
- * Read both bindings in delivery order. Retain conflicting IDs for the
- * inventory but never use an arbitrary payload as a campaign identifier.
+ * Read bindings in delivery order, including any registered state.
+ * Retain conflicting IDs but never use an arbitrary payload as an ID.
  */
 export function hostedCampaignIds(
   meta: IMatchMeta,
   invalid: () => void,
 ): ReadonlySet<string> {
   const ids = new Set<string>();
-  for (const binding of [meta.coopMission, meta.coopCampaign]) {
+  for (const binding of [
+    meta.coopMission,
+    meta.coopCampaign,
+    meta.coopCampaign?.state,
+  ]) {
     if (binding === undefined) continue;
     const id = binding?.campaignId;
     const parsed = MultiplayerEntityIdSchema.safeParse(id);

@@ -1,6 +1,6 @@
 {
   "name": "activate-shared-campaign-battles",
   "status": "implemented",
-  "reason": "Phase 5 verified shared campaign authority, current battle readers and writers, recovery, conversion and restoration on isolated copies. Follow-up work covers reloads with later edits, offline readers, replica evidence, retained references, co-op session registration and solo encounter links. Live stores still require a coordinated operational switch.",
+  "reason": "Phase 5 verified shared rules review, server retries of accepted requests, current battle readers and writers, conversion and restoration on isolated copies. Recovery checks cover later edits, roster ownership, offline reads, journal and delivery evidence, co-op registration and solo encounter links. Two-browser launch, host reload before a checkpoint and automatic hosted outcome settlement remain unresolved. Live stores still require a coordinated operational switch.",
   "lastReviewed": "2026-12-15"
 }

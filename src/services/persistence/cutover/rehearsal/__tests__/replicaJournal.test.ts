@@ -240,7 +240,7 @@ it.each([
         : []),
       {
         code: 'sqlite-history',
-        id: CAMPAIGN_REPLICA_STREAM_TYPE,
+        id: owner ?? CAMPAIGN_REPLICA_STREAM_TYPE,
         reason: 'linkage-mismatch',
       },
     ]);
@@ -250,6 +250,28 @@ it.each([
     expect(report.activationReady).toBe(false);
   },
 );
+
+it('names the present campaign whose rules have lost their item stream', async () => {
+  const id = 'present-owner';
+  const db = openArchive(sample.input.campaign);
+  try {
+    const saved = db
+      .transaction(() =>
+        saveOrdinaryCampaign(buildSoloEnrollment(id, twoUnitCompany()), 0),
+      )
+      .immediate();
+    expect(saved.kind).toBe('ok');
+    await appendStray(db, campaignReplicaRulesStreamId(id, orphanGrant));
+  } finally {
+    closeArchive();
+  }
+  const { report } = await rehearse();
+  expect(report.blockers).toEqual([
+    { code: 'sqlite-history', id, reason: 'linkage-mismatch' },
+  ]);
+  expect(report.activationReady).toBe(false);
+  expect(JSON.stringify(report)).not.toContain(orphanGrant);
+});
 
 it('keeps the stored item and committed-rules keys byte for byte', () => {
   expect(campaignReplicaStreamId('camp#east', 'grant')).toBe('camp#east#grant');

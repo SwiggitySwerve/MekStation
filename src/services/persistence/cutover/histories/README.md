@@ -20,7 +20,9 @@ The engine reconstructs completion from events. A completed solo battle must als
 
 ## Replica journals
 
-The [journal reader](journalHistories.ts) uses the replica owner's item and committed-rules keys. A rules stream needs a corresponding item stream. A missing item stream, malformed grant suffix or ambiguous grant identity raises `linkage-mismatch`. The private history still identifies its stream. The rehearsal reports the stream class and any safely identified missing campaign, keeping grant IDs out of the summary.
+The [journal reader](journalHistories.ts) uses the replica owner's item and committed-rules keys. A rules stream needs a corresponding item stream. A missing item stream, malformed grant suffix or ambiguous grant identity raises `linkage-mismatch`. The private history still identifies its stream. The rehearsal names the affected campaign when its ID can be read safely. Otherwise it reports only the stream class, keeping grant IDs out of the summary.
+
+If verification fails, the reader also checks for streams named only by batches, correction leases or artifact manifests. A rejected journal with no surviving stream still raises `journal-unverified`.
 
 ## Hosted match identity
 

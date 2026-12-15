@@ -436,13 +436,18 @@ it.each(['snapshot', 'journal'] as const)(
     const missing = report.blockers.filter(
       ({ code }) => code === 'missing-campaign',
     );
-    expect(missing).toHaveLength(mode === 'journal' ? 7 : 3);
+    expect(missing).toHaveLength(mode === 'journal' ? 8 : 4);
     expect(missing).toEqual(
       expect.arrayContaining([
         {
           code: 'missing-campaign',
           id: 'lost',
           reason: 'campaign_unit_construction',
+        },
+        {
+          code: 'missing-campaign',
+          id: 'lost',
+          reason: 'campaign_unit_assignment',
         },
         ...ids.map((id) => ({
           code: 'missing-campaign',
