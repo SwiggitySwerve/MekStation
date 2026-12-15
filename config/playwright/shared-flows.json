@@ -129,6 +129,28 @@
       "notes": "C4 day advancement uses two files, not a nonexistent dayAdvancement directory. Includes shared campaign UI and save boundaries; crash-window-flush stays mapped. The pending save-loss sweep is owned by campaign-persistence, whose paths also overlap this save boundary."
     },
     {
+      "id": "campaign-solo-operations",
+      "owner": "C4",
+      "paths": [
+        "src/pages/gameplay/campaigns/*/operations.tsx",
+        "src/pages/api/campaigns/*/solo.ts",
+        "src/pages-modules/gameplay/campaigns/solo/**",
+        "src/pages-modules/api/soloCampaign*.ts",
+        "src/pages-modules/api/legacySoloWorkspaceGuard.ts",
+        "src/components/gameplay/solo*/**",
+        "src/lib/campaign/authority/solo*.ts",
+        "src/lib/campaign/battle/solo*.ts",
+        "src/services/campaignPersistence/Solo*.ts",
+        "src/types/campaign/Solo*.ts",
+        "scripts/phase4/**",
+        "e2e/helpers/convertedSoloCompany.ts",
+        "e2e/helpers/soloCampaign*.ts"
+      ],
+      "specs": ["e2e/campaign-solo-operations.spec.ts"],
+      "tier": "pr",
+      "notes": "C4 solo creation, launch, recovery, settlement and stale-review refusal. Includes rehearsal on a converted copy. The initial file weight comes from the three passing Chromium cases on the 2026-12-14 integrated build."
+    },
+    {
       "id": "campaign-customizer-refit",
       "owner": "C4",
       "paths": [
