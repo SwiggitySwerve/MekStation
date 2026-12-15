@@ -1,12 +1,15 @@
+/** @spec openspec/specs/campaign-refit-and-prestige/spec.md */
 import type { UnitState } from '@/stores/unitState';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { RulesLevel } from '@/types/enums/RulesLevel';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
+import { campaignJsonEquals } from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
 import {
   armorResultToAllocation,
   createDefaultUnitState,
 } from '@/stores/unitState';
+import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
@@ -93,6 +96,24 @@ export function extractMechBuildConfigFromUnitState(
   state: Parameters<typeof projectMechBuildConfig>[0],
 ): MechBuildConfig {
   return projectMechBuildConfig(state);
+}
+
+/** Build fields that differ between two refit configurations. */
+export function countRefitConfigurationChanges(
+  current: MechBuildConfig,
+  target: MechBuildConfig,
+): number {
+  const keys = Object.keys({ ...current, ...target }) as Array<
+    keyof MechBuildConfig
+  >;
+  // Legacy saves omit the Biped default; that alone is not a refit edit.
+  const valueFor = (config: MechBuildConfig, key: keyof MechBuildConfig) =>
+    key === 'configuration'
+      ? (config.configuration ?? MechConfiguration.BIPED)
+      : config[key];
+  return keys.filter(
+    (key) => !campaignJsonEquals(valueFor(current, key), valueFor(target, key)),
+  ).length;
 }
 
 export function campaignEditorSessionKey(

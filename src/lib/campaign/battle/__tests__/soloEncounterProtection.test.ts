@@ -65,10 +65,12 @@ it('keeps an ordinary launched match completable when the force changes campaign
   expect(service.getEncounter(id)?.status).toBe(EncounterStatus.Completed);
 });
 
-it('refuses development evidence and rechecks the assigned campaign on ordinary linking', () => {
+it('refuses forged openings and rechecks the assigned campaign on ordinary linking', () => {
   const { service, id, session, reassign } = ordinaryEncounter();
   for (const patch of [
-    { replayFidelityVersion: 3 },
+    { replayFidelityVersion: 4 },
+    { replayFidelityVersion: 2 },
+    { config: { ...session.config, seed: undefined } },
     { units: [{ campaignCondition: {} }] },
     { config: { ...session.config, houseRules: {} } },
   ]) {

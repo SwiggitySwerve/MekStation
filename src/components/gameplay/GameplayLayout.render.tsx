@@ -1,3 +1,4 @@
+/** @spec openspec/specs/tactical-map-interface/spec.md */
 import React from 'react';
 
 import type { InteractivePhase } from '@/stores/useGameplayStore';
@@ -41,6 +42,7 @@ import type {
 import type { PhaseAdvanceControlProps } from './TacticalTurnRail';
 
 import { GameplayActionDockSlot } from './GameplayLayout.actionDockSlot';
+import { RecordSheetOrInspector } from './GameplayLayout.desktopRightTray';
 import {
   GameplayEventLogSlot,
   GameplayMobileRecordSheetDrawer,
@@ -265,7 +267,23 @@ export function GameplayLayoutView({
           drawerOpen={drawerOpen}
           onToggleDrawer={onToggleDrawer}
         >
-          {recordSheetBody}
+          {/* Same friendly/opponent split as the desktop tray, so the
+              drawer never shows an enemy's full record sheet. */}
+          <RecordSheetOrInspector
+            selectedUnitId={selectedUnitId}
+            session={session}
+            viewerPlayerId={localFogPlayerId}
+            viewerSide={playerSide}
+            fogContactFor={fogContactFor}
+            supplemental={{
+              pilotNames,
+              unitWeapons,
+              maxArmor,
+              maxStructure,
+              heatSinks,
+            }}
+            friendlyRecordSheet={recordSheetBody}
+          />
         </GameplayMobileRecordSheetDrawer>
         <GameplayActionDockSlot
           actionContext={actionContext}

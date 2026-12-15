@@ -4,7 +4,7 @@ import { parseCustomCombatDefinition } from '@/services/units/customCombatDefini
  *
  * Tests for encounter management and launch operations.
  *
- * @spec openspec/changes/add-encounter-system/specs/encounter-system/spec.md
+ * @spec openspec/specs/encounter-system/spec.md
  */
 import {
   IEncounter,
@@ -250,7 +250,19 @@ function updateMockEncounter(
 const mockCompleteEncounter = jest.fn();
 jest.mock('../EncounterRepository', () => ({
   getEncounterRepository: () => ({
-    legacyLaunchError: jest.fn(),
+    battleRules: (_encounter: IEncounter, campaignId?: string | null) => {
+      if (!campaignId) return undefined;
+      const { reviewHouseRules } = jest.requireActual<
+        typeof import('@/utils/gameplay/houseRules')
+      >('@/utils/gameplay/houseRules');
+      const { DEFAULT_HOUSE_RULES_DRAFT } = jest.requireActual<
+        typeof import('@/types/gameplay/HouseRules')
+      >('@/types/gameplay/HouseRules');
+      return {
+        campaignId,
+        rules: reviewHouseRules({ ...DEFAULT_HOUSE_RULES_DRAFT, revision: 1 }),
+      };
+    },
     completeEncounter: mockCompleteEncounter,
     createEncounter: jest.fn(createMockEncounter),
     getEncounterById: (id: string) => mockEncounters.get(id) ?? null,

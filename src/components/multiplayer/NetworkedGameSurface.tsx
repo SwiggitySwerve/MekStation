@@ -17,7 +17,7 @@ import React, { useCallback, useMemo, useState } from 'react';
  * unauthorized action is rejected by the server with an `Error`
  * envelope, surfaced here as a non-fatal toast (D3).
  *
- * @spec openspec/changes/complete-multiplayer-game-surface/specs/multiplayer-game-surface/spec.md
+ * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import type {
@@ -160,6 +160,14 @@ export interface INetworkedGameSurfaceProps {
    * produce an `Intent` from the UI. Defaults to `false` (player mode).
    */
   readonly spectator?: boolean;
+  /**
+   * The local side the server assigned in its match metadata, for a
+   * hosted co-op mission that has no lobby seats. Only a caller that read
+   * it through the authenticated match route passes it; absent, the side
+   * comes from `seats` as before. The server still refuses any command it
+   * does not authorize.
+   */
+  readonly verifiedLocalSide?: GameSide;
 }
 
 // =============================================================================
@@ -195,6 +203,7 @@ export function NetworkedGameSurface({
   clientLifecycle = LIVE_CLIENT_LIFECYCLE,
   projectionSignal = null,
   spectator = false,
+  verifiedLocalSide,
 }: INetworkedGameSurfaceProps): React.ReactElement {
   // Map-selection state owned here so the action bar stays a controlled
   // presentational component (D3 — the surface is the single source of
@@ -204,8 +213,8 @@ export function NetworkedGameSurface({
   const [targetUnitId, setTargetUnitId] = useState<string | null>(null);
 
   const localSide = useMemo(
-    () => localSideFromSeats(seats, playerId),
-    [seats, playerId],
+    () => verifiedLocalSide ?? localSideFromSeats(seats, playerId),
+    [verifiedLocalSide, seats, playerId],
   );
   const ownership = useMemo(
     () => deriveTurnOwnership(mirrorSession, localSide),

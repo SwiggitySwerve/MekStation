@@ -56,7 +56,16 @@ const mockGetEncounter = jest.fn();
 jest.mock('@/services/encounter/EncounterService', () => ({
   getEncounterService: () => ({
     getEncounter: mockGetEncounter,
-    isSoloBattle: () => false,
+    canPublishEncounter: (
+      _id: string,
+      gameId: string,
+      events: readonly IGameEvent[],
+    ) =>
+      jest
+        .requireActual<typeof import('@/utils/gameplay/battleOpening')>(
+          '@/utils/gameplay/battleOpening',
+        )
+        .isPublishedBattleHistory(gameId, events),
     completeEncounter: mockCompleteEncounter,
   }),
 }));

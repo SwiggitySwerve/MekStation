@@ -1,3 +1,4 @@
+/** @spec openspec/specs/record-sheet-export/spec.md */
 import React from 'react';
 
 import { ArmorPipRail } from './ArmorPipRail';
@@ -9,6 +10,8 @@ import { LOCATION_NAMES, getStatusColor } from './recordSheet.helpers';
 
 interface LocationStatusRowProps {
   location: string;
+  /** Display label; defaults to the biped name for `location`. */
+  label?: string;
   armor: number;
   maxArmor: number;
   structure: number;
@@ -34,6 +37,7 @@ interface LocationStatusRowProps {
 
 export function LocationStatusRow({
   location,
+  label,
   armor,
   maxArmor,
   structure,
@@ -43,7 +47,7 @@ export function LocationStatusRow({
   maxRearArmor,
   damageHitCount = 0,
 }: LocationStatusRowProps): React.ReactElement {
-  const displayName = LOCATION_NAMES[location] || location;
+  const displayName = label ?? (LOCATION_NAMES[location] || location);
   const armorColor = getStatusColor(armor, maxArmor);
   const structureColor = getStatusColor(structure, maxStructure);
   const rearArmorColor =

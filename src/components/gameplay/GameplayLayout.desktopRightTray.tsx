@@ -1,3 +1,4 @@
+/** @spec openspec/specs/tactical-map-interface/spec.md */
 import React from 'react';
 
 import type { IInspectorSupplementalData } from '@/hooks/gameplay/useUnitInspectorProjection';
@@ -8,14 +9,13 @@ import type { IFoggedContact } from './fogVisibility';
 import { ShellSlot, useTacticalShell } from './TacticalCommandShell';
 import { TacticalUnitInspector } from './TacticalUnitInspector';
 
-interface DesktopRightTrayProps {
+export interface RecordSheetOrInspectorProps {
   readonly selectedUnitId: string | null;
   readonly session: IGameSession;
   readonly viewerPlayerId: string;
   readonly viewerSide: GameSide;
   /** Non-null when fog hides that unit from the viewer right now. */
   readonly fogContactFor: (unitId: string) => IFoggedContact | null;
-  readonly mapPanelWidth: number;
   readonly supplemental: IInspectorSupplementalData;
   /**
    * The legacy rich `RecordSheetBody` rendered as the friendly-unit
@@ -25,16 +25,24 @@ interface DesktopRightTrayProps {
   readonly friendlyRecordSheet: React.ReactNode;
 }
 
-export function DesktopRightTray({
+interface DesktopRightTrayProps extends RecordSheetOrInspectorProps {
+  readonly mapPanelWidth: number;
+}
+
+/**
+ * The unit detail surface shared by the desktop tray and the narrow drawer:
+ * the full record sheet for the viewer's own units, the redacting
+ * `TacticalUnitInspector` for everyone else.
+ */
+export function RecordSheetOrInspector({
   selectedUnitId,
   session,
   viewerPlayerId,
   viewerSide,
   fogContactFor,
-  mapPanelWidth,
   supplemental,
   friendlyRecordSheet,
-}: DesktopRightTrayProps): React.ReactElement {
+}: RecordSheetOrInspectorProps): React.ReactElement {
   const { state } = useTacticalShell();
   const inspectedUnitId = state.inspectedUnit ?? selectedUnitId;
   const inspectedUnitSide = inspectedUnitId
@@ -42,6 +50,25 @@ export function DesktopRightTray({
     : null;
   const isFriendly = inspectedUnitSide === viewerSide;
 
+  return isFriendly || inspectedUnitId === null ? (
+    <>{friendlyRecordSheet}</>
+  ) : (
+    <TacticalUnitInspector
+      inspectedUnitId={inspectedUnitId}
+      session={session}
+      viewerPlayerId={viewerPlayerId}
+      viewerSide={viewerSide}
+      opponentVisibilityScopes={state.opponentVisibilityScopes}
+      supplemental={supplemental}
+      fogContact={fogContactFor(inspectedUnitId)}
+    />
+  );
+}
+
+export function DesktopRightTray({
+  mapPanelWidth,
+  ...detail
+}: DesktopRightTrayProps): React.ReactElement {
   return (
     <ShellSlot id="right-tray" ownerId="RecordSheetPanel">
       <div
@@ -54,19 +81,7 @@ export function DesktopRightTray({
         style={{ width: `${100 - mapPanelWidth}%` }}
         data-testid="record-sheet-panel"
       >
-        {isFriendly || inspectedUnitId === null ? (
-          friendlyRecordSheet
-        ) : (
-          <TacticalUnitInspector
-            inspectedUnitId={inspectedUnitId}
-            session={session}
-            viewerPlayerId={viewerPlayerId}
-            viewerSide={viewerSide}
-            opponentVisibilityScopes={state.opponentVisibilityScopes}
-            supplemental={supplemental}
-            fogContact={fogContactFor(inspectedUnitId)}
-          />
-        )}
+        <RecordSheetOrInspector {...detail} />
       </div>
     </ShellSlot>
   );

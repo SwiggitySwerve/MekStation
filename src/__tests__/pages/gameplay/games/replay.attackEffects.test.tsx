@@ -13,7 +13,7 @@
  * (rendered when no upload + no DB events) intentionally does NOT
  * mount the layer, matching the spec's empty-state behavior.
  *
- * @spec openspec/changes/add-replay-step-and-effect-animations/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import {
@@ -283,7 +283,7 @@ describe('Standalone replay route — AttackEffectsLayer integration', () => {
   });
 });
 
-/** @spec openspec/changes/fix-replay-load-recovery/specs/quick-session/spec.md */
+/** @spec openspec/specs/quick-session/spec.md */
 describe('Standalone replay load recovery', () => {
   it('shows a missing banner and retry while keeping file upload available', async () => {
     render(<GameReplayPage />);
@@ -342,7 +342,7 @@ describe('Standalone replay load recovery', () => {
     expect(screen.getByRole('button', { name: 'Retrying...' })).toBeDisabled();
     expect(request).toHaveBeenCalledTimes(2);
     expect(request).toHaveBeenLastCalledWith(
-      '/api/matches/g-replay-test?replayFidelityReaderMax=2',
+      '/api/matches/g-replay-test?replayFidelityReaderMax=3',
     );
     expect(mockRefresh).toHaveBeenCalledTimes(1);
 
@@ -561,7 +561,7 @@ describe('Standalone replay replay-fidelity reader gate', () => {
     render(<GameReplayPage />);
     await screen.findByRole('alert');
     expect(global.fetch).toHaveBeenCalledWith(
-      '/api/matches/g-replay-test?replayFidelityReaderMax=2',
+      '/api/matches/g-replay-test?replayFidelityReaderMax=3',
     );
   });
 
@@ -582,17 +582,20 @@ describe('Standalone replay replay-fidelity reader gate', () => {
     expectNoReplayState();
   });
 
-  it('refuses a served log stamped above the reader maximum with the same banner and no state', async () => {
-    jest
-      .mocked(global.fetch)
-      .mockResolvedValueOnce(matchResponse(200, stampedLog(3)));
-    render(<GameReplayPage />);
+  it.each([3, 4])(
+    'rejects incomplete or unsupported producer %i before building replay state',
+    async (version) => {
+      jest
+        .mocked(global.fetch)
+        .mockResolvedValueOnce(matchResponse(200, stampedLog(version)));
+      render(<GameReplayPage />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Could not load the replay. Retry or load a .jsonl file.',
-    );
-    expectNoReplayState();
-  });
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Could not load the replay. Retry or load a .jsonl file.',
+      );
+      expectNoReplayState();
+    },
+  );
 
   it.each([
     ['an unstamped v1 log', makeStandardEvents()],

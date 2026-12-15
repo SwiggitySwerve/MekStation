@@ -1,3 +1,4 @@
+/** @spec openspec/specs/campaign-refit-and-prestige/spec.md */
 import type { NextRouter } from 'next/router';
 import type { ParsedUrlQuery } from 'querystring';
 
@@ -18,6 +19,11 @@ import {
   buildCampaignEditorUnitState,
   campaignEditorSessionKey,
 } from '@/lib/campaign/customizer/campaignCustomizerSession';
+import {
+  loadCampaignRefitDesign,
+  resolveAssignedRefitBaseline,
+  type CampaignRefitDesignLoad,
+} from '@/lib/campaign/customizer/campaignRefitAssignedDesign';
 import { resolveUnitConfiguration } from '@/lib/campaign/refit/unitConfiguration';
 import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
@@ -27,9 +33,21 @@ import {
   createUnitFromFullState,
   getUnitStore,
 } from '@/stores/unitStoreRegistry';
+import { logger } from '@/utils/logger';
 import { generateUUID } from '@/utils/uuid';
 
 import type { CampaignCustomizerSession } from './CampaignCustomizerSessionContext';
+
+type EditorSource =
+  | { readonly kind: 'pending' }
+  | {
+      readonly kind: 'ready';
+      readonly currentConfiguration: CampaignCustomizerSession['currentConfiguration'];
+      readonly assignedState:
+        | Extract<CampaignRefitDesignLoad, { kind: 'assigned' }>['state']
+        | null;
+    }
+  | { readonly kind: 'refused'; readonly message: string };
 
 interface UseCampaignCustomizerRoutingArgs {
   readonly activeTabId: string | null;
@@ -128,22 +146,99 @@ export function useCampaignCustomizerRouting({
         : null,
     [campaignRoute, rosterUnits],
   );
+  // The editor opens a bound unit's verified assigned copy; the identity is
+  // part of the key, so a roster change never reuses another unit's copy.
+  const designKey =
+    campaignRoute?.editorUnitId &&
+    campaign?.id === campaignRoute.campaignId &&
+    campaignUnit &&
+    !awaitingServerCopy
+      ? [
+          campaignEditorSessionKey(
+            campaignRoute.campaignId,
+            campaignRoute.unitId,
+            campaignRoute.editorUnitId,
+          ),
+          campaignUnit.unitRef ?? '',
+          campaignUnit.unitSource ?? '',
+          campaignUnit.sourceVersion ?? '',
+        ].join('|')
+      : null;
+  const [designLoad, setDesignLoad] = useState<{
+    readonly key: string;
+    readonly load: CampaignRefitDesignLoad;
+  } | null>(null);
+  const requestedDesignKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!designKey || !campaignRoute?.editorUnitId || !campaignUnit) return;
+    if (requestedDesignKeyRef.current === designKey) return;
+    requestedDesignKeyRef.current = designKey;
+    void loadCampaignRefitDesign({
+      campaignId: campaignRoute.campaignId,
+      unit: campaignUnit,
+      editorUnitId: campaignRoute.editorUnitId,
+      rulesLevel: campaignRoute.rulesLevel,
+    })
+      .catch(
+        (error: unknown): CampaignRefitDesignLoad => ({
+          kind: 'refused',
+          message: `The assigned design could not be opened: ${String(error)}`,
+        }),
+      )
+      .then((load) => {
+        if (requestedDesignKeyRef.current !== designKey) return;
+        setDesignLoad({ key: designKey, load });
+      });
+  }, [campaignRoute, campaignUnit, designKey]);
+
+  const editorSource = useMemo((): EditorSource | null => {
+    if (!designKey || !campaign || !campaignRoute) return null;
+    const load = designLoad?.key === designKey ? designLoad.load : null;
+    if (!load) return { kind: 'pending' };
+    if (load.kind === 'refused') return load;
+    if (load.kind === 'legacy') {
+      return {
+        kind: 'ready',
+        currentConfiguration: resolveUnitConfiguration(
+          campaign,
+          campaignRoute.unitId,
+        ),
+        assignedState: null,
+      };
+    }
+    const baseline = resolveAssignedRefitBaseline(
+      load.state,
+      campaign.unitConfigurations?.[campaignRoute.unitId],
+    );
+    return baseline.kind === 'ready'
+      ? {
+          kind: 'ready',
+          currentConfiguration: baseline.currentConfiguration,
+          assignedState: load.state,
+        }
+      : baseline;
+  }, [campaign, campaignRoute, designKey, designLoad]);
+  const refusalMessage =
+    editorSource?.kind === 'refused' ? editorSource.message : null;
+
+  useEffect(() => {
+    if (refusalMessage) {
+      logger.warn(`[campaign refit] ${refusalMessage}`);
+    }
+  }, [refusalMessage]);
+
   const campaignSession = useMemo(() => {
     if (!campaignRoute || !campaign || !campaignUnit) return null;
-    if (campaign.id !== campaignRoute.campaignId || awaitingServerCopy) {
-      return null;
-    }
+    if (editorSource?.kind !== 'ready') return null;
     return {
       route: campaignRoute,
       unit: campaignUnit,
       campaignName: campaign.name,
-      currentConfiguration: resolveUnitConfiguration(
-        campaign,
-        campaignRoute.unitId,
-      ),
+      currentConfiguration: editorSource.currentConfiguration,
       returnHref: buildCampaignCustomizerReturnHref(campaignRoute),
     };
-  }, [awaitingServerCopy, campaign, campaignRoute, campaignUnit]);
+  }, [campaign, campaignRoute, campaignUnit, editorSource]);
 
   useEffect(() => {
     if (!campaignRoute) return;
@@ -191,19 +286,18 @@ export function useCampaignCustomizerRouting({
       campaignRoute.unitId,
       campaignRoute.editorUnitId,
     );
+    if (editorSource?.kind !== 'ready') return;
     if (ensuredCampaignSessionRef.current !== sessionKey) {
-      const currentConfiguration = resolveUnitConfiguration(
-        campaign,
-        campaignRoute.unitId,
-      );
+      const { assignedState, currentConfiguration } = editorSource;
       if (!getUnitStore(campaignRoute.editorUnitId)) {
         createUnitFromFullState(
-          buildCampaignEditorUnitState({
-            editorUnitId: campaignRoute.editorUnitId,
-            unit: campaignUnit,
-            currentConfiguration,
-            rulesLevel: campaignRoute.rulesLevel,
-          }),
+          assignedState ??
+            buildCampaignEditorUnitState({
+              editorUnitId: campaignRoute.editorUnitId,
+              unit: campaignUnit,
+              currentConfiguration,
+              rulesLevel: campaignRoute.rulesLevel,
+            }),
         );
       }
 
@@ -228,6 +322,7 @@ export function useCampaignCustomizerRouting({
     campaign,
     campaignRoute,
     campaignUnit,
+    editorSource,
     isHydrated,
     nextRouter,
     routerIsReady,
@@ -247,10 +342,13 @@ export function useCampaignCustomizerRouting({
     (!campaign ||
       campaign.id !== campaignRoute.campaignId ||
       awaitingServerCopy ||
-      !campaignRoute.editorUnitId),
+      !campaignRoute.editorUnitId ||
+      editorSource?.kind === 'pending'),
   );
   const unavailableUnitId =
-    campaignRoute && !isCampaignLoading && !campaignUnit
+    campaignRoute &&
+    !isCampaignLoading &&
+    (!campaignUnit || editorSource?.kind === 'refused')
       ? campaignRoute.unitId
       : null;
   const returnToCampaign = useCallback(() => {

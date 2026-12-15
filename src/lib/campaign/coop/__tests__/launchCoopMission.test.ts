@@ -6,7 +6,7 @@
  * existing campaign encounter launch path; a zero-`deploy` launch is
  * blocked before any encounter is created.
  *
- * @spec openspec/changes/add-coop-campaign-play/specs/coop-campaign-sync/spec.md
+ * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
 import * as fs from 'node:fs';
@@ -479,66 +479,73 @@ describe('launchCoopMission - authenticated shared mission creation', () => {
 });
 
 describe('launchCoopMission browser HTTP default', () => {
-  it('creates the shared match first and retains distinct encounter and session receipts', async () => {
-    const localFetch = jest.spyOn(global, 'fetch').mockImplementation(
-      async () =>
-        ({
+  it('creates the shared match first, then links the encounter to it instead of a second session', async () => {
+    missionFetch.mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url === '/api/multiplayer/matches')
+        return {
           ok: true,
-          status: 200,
-          json: async () => ({
-            success: true,
-            id: 'http-encounter-1',
-            encounter: {
-              ...BASE_ENCOUNTER,
-              id: 'http-encounter-1',
-              status: EncounterStatus.Launched,
-              gameSessionId: 'http-session-1',
-            },
-          }),
-        }) as Response,
-    );
-    const progress: { missionMatchId?: string; encounterId?: string } = {};
-    try {
-      expect(
-        await launchCoopMission(
-          BASE_ENCOUNTER,
-          hostDeploy(),
-          undefined,
-          launchAdmission(),
-          progress,
-        ),
-      ).toMatchObject({
+          status: 201,
+          json: async () => ({ missionMatchId: 'shared-mission-1' }),
+        } as Response;
+      return {
         ok: true,
-        missionMatchId: 'shared-mission-1',
-        encounterId: 'http-encounter-1',
-        gameSessionId: 'http-session-1',
-      });
-      expect(missionFetch.mock.invocationCallOrder[0]).toBeLessThan(
-        localFetch.mock.invocationCallOrder[0],
-      );
-      expect(progress).toEqual({
-        missionMatchId: 'shared-mission-1',
-        encounterId: 'http-encounter-1',
-      });
+        status: 200,
+        json: async () => ({
+          success: true,
+          id: 'http-encounter-1',
+          encounter: {
+            ...BASE_ENCOUNTER,
+            id: 'http-encounter-1',
+            status:
+              init?.method === 'GET'
+                ? EncounterStatus.Launched
+                : EncounterStatus.Ready,
+            gameSessionId:
+              init?.method === 'GET' ? 'shared-mission-1' : undefined,
+          },
+        }),
+      } as Response;
+    });
+    const progress: { missionMatchId?: string; encounterId?: string } = {};
+    expect(
       await launchCoopMission(
         BASE_ENCOUNTER,
         hostDeploy(),
         undefined,
         launchAdmission(),
         progress,
-      );
-      expect(missionFetch).toHaveBeenCalledTimes(1);
-      expect(localFetch.mock.calls.map(([, init]) => init?.method)).toEqual([
-        'POST',
-        'PATCH',
-        'PUT',
-        'POST',
-        'GET',
-        'GET',
-      ]);
-    } finally {
-      localFetch.mockRestore();
-    }
+      ),
+    ).toMatchObject({
+      ok: true,
+      missionMatchId: 'shared-mission-1',
+      encounterId: 'http-encounter-1',
+      gameSessionId: 'shared-mission-1',
+    });
+    expect(progress).toEqual({
+      missionMatchId: 'shared-mission-1',
+      encounterId: 'http-encounter-1',
+    });
+    await launchCoopMission(
+      BASE_ENCOUNTER,
+      hostDeploy(),
+      undefined,
+      launchAdmission(),
+      progress,
+    );
+    expect(
+      missionFetch.mock.calls.map(
+        ([input, init]) => `${init?.method ?? 'GET'} ${String(input)}`,
+      ),
+    ).toEqual([
+      'POST /api/multiplayer/matches',
+      'POST /api/encounters',
+      'PATCH /api/encounters/http-encounter-1',
+      'PUT /api/encounters/http-encounter-1/player-force',
+      'POST /api/encounters/http-encounter-1/hosted-link',
+      'GET /api/encounters/http-encounter-1',
+      'GET /api/encounters/http-encounter-1',
+    ]);
   });
 });
 

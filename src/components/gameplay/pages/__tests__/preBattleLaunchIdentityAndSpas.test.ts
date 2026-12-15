@@ -3,7 +3,7 @@
  * assigned-pilot SPA projection (G6).
  *
  * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
- * @spec openspec/changes/full-combat-parity/specs/spa-combat-integration/spec.md
+ * @spec openspec/specs/spa-combat-integration/spec.md
  */
 
 import type { NextRouter } from 'next/router';
@@ -42,8 +42,10 @@ import {
 } from '@/types/encounter';
 import { ForcePosition, ForceStatus, ForceType } from '@/types/force';
 import { GameSide, RangeBracket } from '@/types/gameplay';
+import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 import { PilotStatus, PilotType } from '@/types/pilot';
 import { resolveBattleMechAmmoExplosionPilotDamage } from '@/utils/gameplay/ammoTracking';
+import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 import { buildFromSkirmishConfig } from '@/utils/gameplay/preBattleSessionBuilder';
 import { getConsciousnessCheckModifier } from '@/utils/gameplay/spaModifiers';
 
@@ -225,7 +227,14 @@ describe('G5: Pre-battle launch unit-reference identity normalization', () => {
     expect(prepared.gameUnits[0]?.unitRef).toBe('atlas-as7-d');
     expect(prepared.assignedCatalogUnits).toHaveLength(1);
 
-    const engine = new GameEngine({ seed: 77, mapRadius: 5 });
+    const engine = new GameEngine({
+      seed: 77,
+      mapRadius: 5,
+      houseRules: reviewHouseRules({
+        ...DEFAULT_HOUSE_RULES_DRAFT,
+        revision: 1,
+      }).recorded,
+    });
     const session = engine
       .createInteractiveSession(
         prepared.playerAdapted,
@@ -359,6 +368,11 @@ describe('G5: Pre-battle launch unit-reference identity normalization', () => {
         opponentForce: OPPONENT_FORCE,
         mapConfig: makeEncounter().mapConfig,
         linkage: { encounterId: 'enc-slot-only' },
+        reviewedRules: {
+          campaignId,
+          encounterId: 'enc-slot-only',
+          selection: { ...DEFAULT_HOUSE_RULES_DRAFT, revision: 4 },
+        },
         pilots: [],
         router: { push: jest.fn(async () => true) } as unknown as NextRouter,
         setSession: jest.fn(),
@@ -377,6 +391,11 @@ describe('G5: Pre-battle launch unit-reference identity normalization', () => {
     expect(showToast).not.toHaveBeenCalledWith(
       expect.objectContaining({ variant: 'error' }),
     );
+    expect(launchedSession?.getSession().config).toMatchObject({
+      campaignId,
+      houseRules: { sourceRevision: 4 },
+      seed: 11,
+    });
     expect(fetchAssignedDesign).toHaveBeenCalledWith(
       campaignId,
       expect.objectContaining({

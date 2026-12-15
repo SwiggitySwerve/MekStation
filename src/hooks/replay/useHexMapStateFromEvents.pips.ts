@@ -4,7 +4,8 @@
  *
  * Delegates location alias parsing to existing pure owners
  * (`damageLocationShortLabel` in `damageEffectHelpers.ts` and
- * `normalizeWeaponMountLocation` in `hullDownRestrictions.ts`) instead of
+ * `normalizeWeaponMountLocation` in `hullDownRestrictions.ts`) and quad leg
+ * placement to `quadLegAtLocation` (`quadLegLocation.ts`) instead of
  * duplicating alias tables.
  *
  * Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587` parity citations:
@@ -15,6 +16,7 @@
  * - `megamek/src/megamek/common/units/QuadMek.java:66-70,88-96` (quad legs in arm/leg slots)
  * - `megamek/src/megamek/common/units/TripodMek.java:63-66` (tripod `CL` / Center Leg)
  * - `megamek/src/megamek/common/units/Entity.java:4658-4674` (shared torso internal structure)
+ * @spec openspec/specs/replay-library/spec.md
  */
 
 import type { IDamageAppliedPayload } from '@/types/gameplay';
@@ -27,6 +29,7 @@ import type {
 } from '@/types/gameplay/UnitSpriteTypes';
 
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
+import { quadLegAtLocation } from '@/components/gameplay/quadLegLocation';
 import { normalizeWeaponMountLocation } from '@/utils/gameplay/hullDownRestrictions';
 
 export type CanonicalMechLocationCode =
@@ -95,20 +98,19 @@ const BIPED_LOCATION_BY_CODE: Readonly<
   RL: 'rightLeg',
 };
 
-const QUAD_LOCATION_BY_CODE: Readonly<
+/** A quad's legs come from `quadLegAtLocation`; only its body is local. */
+const QUAD_BODY_BY_CODE: Readonly<
   Partial<Record<CanonicalMechLocationCode, QuadPipLocation>>
 > = {
   HD: 'head',
   CT: 'centerTorso',
-  FLL: 'frontLeftLeg',
-  LA: 'frontLeftLeg',
-  FRL: 'frontRightLeg',
-  RA: 'frontRightLeg',
-  RLL: 'rearLeftLeg',
-  LL: 'rearLeftLeg',
-  RRL: 'rearRightLeg',
-  RL: 'rearRightLeg',
 };
+
+function quadPipLocation(
+  code: CanonicalMechLocationCode,
+): QuadPipLocation | null {
+  return QUAD_BODY_BY_CODE[code] ?? quadLegAtLocation(code) ?? null;
+}
 
 const PIP_SEVERITY: Readonly<Record<PipLocationState, number>> = {
   missing: -1,
@@ -217,7 +219,7 @@ function applyPipTargetState(
 
   const base = prev ?? emptyArmorPipState(archetype);
   if (base.archetype === 'quad') {
-    const key = QUAD_LOCATION_BY_CODE[code] ?? null;
+    const key = quadPipLocation(code);
     if (key === null) return prev;
     const current = base.locations[key];
     const next = mergeMonotonicPipState(current, target);

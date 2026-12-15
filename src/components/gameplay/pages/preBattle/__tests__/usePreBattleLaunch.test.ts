@@ -1,7 +1,7 @@
-import 'fake-indexeddb/auto';
 import type { NextRouter } from 'next/router';
 
 import { act, renderHook } from '@testing-library/react';
+import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 
 import type { IForce } from '@/types/force';
@@ -28,11 +28,14 @@ import {
   type IGameSession,
   type IGameUnit,
 } from '@/types/gameplay';
+/** @spec openspec/specs/encounter-system/spec.md */
+import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 import {
   createGameSession,
   endGame,
   startGame,
 } from '@/utils/gameplay/gameSession';
+import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
 import {
   buildGameSessionRoute,
@@ -174,6 +177,11 @@ describe('pre-battle launch campaign linkage helpers', () => {
     const base = createGameSession(
       {
         ...makeConfig(),
+        seed: 17,
+        houseRules: reviewHouseRules({
+          ...DEFAULT_HOUSE_RULES_DRAFT,
+          revision: 1,
+        }).recorded,
         campaignId: 'campaign-alpha',
         contractId: 'contract-17',
         scenarioId: 'scenario-3',

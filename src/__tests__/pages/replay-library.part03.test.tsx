@@ -14,6 +14,7 @@
  * because Next.js's TypeScript route validator inspects every file under
  * src/pages/ during `next build` and treats test files as broken API
  * routes (they lack a default export shaped like a handler).
+ * @spec openspec/specs/replay-library/spec.md
  */
 
 import { act, render, screen, waitFor } from '@testing-library/react';
@@ -295,7 +296,7 @@ describe('ReplayLibraryPage', () => {
       }
       if (
         url ===
-        '/api/replay-library/encounter/enc-watch-1?replayFidelityReaderMax=2'
+        '/api/replay-library/encounter/enc-watch-1?replayFidelityReaderMax=3'
       ) {
         return Promise.resolve({
           ok: true,
@@ -328,7 +329,7 @@ describe('ReplayLibraryPage', () => {
     );
     expect(calledUrls).toContain('/api/replay-library');
     expect(calledUrls).toContain(
-      '/api/replay-library/encounter/enc-watch-1?replayFidelityReaderMax=2',
+      '/api/replay-library/encounter/enc-watch-1?replayFidelityReaderMax=3',
     );
   });
 

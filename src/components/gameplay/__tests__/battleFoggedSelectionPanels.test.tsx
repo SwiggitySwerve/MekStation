@@ -6,6 +6,7 @@
  * armour, structure, heat, ammo, posture, the live hex or its terrain. The
  * panels say plainly that the contact is out of sight. Own units, visible
  * enemies and fog-off matches keep their full panels.
+ * @spec openspec/specs/fog-of-war/spec.md
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -31,6 +32,7 @@ import {
   type IHexCoordinate,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 
 const OWN = 'unit-player-1';
 const ENEMY = 'unit-opponent-1';
@@ -39,9 +41,25 @@ const SECOND_ENEMY = 'unit-opponent-2';
 const UNLISTED = 'unit-unlisted';
 const ENEMY_NAME = 'Hunchback HBK-4G';
 const LAST_KNOWN_LABEL = 'Last Known: Not in Line of Sight';
-// The enemy was never observed, so its ghost sits at its public deploy
-// placement (second side, first unit: q = -2, r = -5). Its live hex is 2,0.
-const GHOST_HEX_TEXT = '-2,-5';
+// This enemy has never been observed. Its public opening hex is independent
+// of its hidden live position at 2,0. Producer 3 fits it inside radius 5.
+const CONTACTS = [
+  { producer: 2, hex: '-2,-5' },
+  { producer: 3, hex: '-2,-3' },
+] as const;
+
+function unseenEnemy(producer: 2 | 3): IGameSession {
+  const session = fogSession();
+  if (producer === 3) return session;
+  const { houseRules: _rules, seed: _seed, ...config } = session.config;
+  const { rangedRules: _values, ...currentState } = session.currentState;
+  return {
+    ...session,
+    config,
+    currentState,
+    events: historicalBattleEvents(session.events),
+  };
+}
 const LIVE_HEAT = 23;
 const LIVE_AMMO = 7;
 
@@ -180,15 +198,18 @@ function expectNoLiveEnemyState(panel: HTMLElement): void {
 }
 
 describe('desktop tray with a fogged enemy selected', () => {
-  it('shows the last-known contact panel instead of live state', () => {
-    renderLayout(fogSession(), ENEMY);
+  it.each(CONTACTS)(
+    'shows the producer $producer last-known contact instead of live state',
+    ({ producer, hex }) => {
+      renderLayout(unseenEnemy(producer), ENEMY);
 
-    const tray = screen.getByTestId('record-sheet-panel');
-    expectNoLiveEnemyState(tray);
-    expect(within(tray).getByText(LAST_KNOWN_LABEL)).toBeInTheDocument();
-    expect(tray).toHaveTextContent(ENEMY_NAME);
-    expect(tray).toHaveTextContent(GHOST_HEX_TEXT);
-  });
+      const tray = screen.getByTestId('record-sheet-panel');
+      expectNoLiveEnemyState(tray);
+      expect(within(tray).getByText(LAST_KNOWN_LABEL)).toBeInTheDocument();
+      expect(tray).toHaveTextContent(ENEMY_NAME);
+      expect(tray).toHaveTextContent(hex);
+    },
+  );
 });
 
 describe('narrow record-sheet drawer with a fogged enemy selected', () => {
@@ -227,16 +248,19 @@ describe('narrow record-sheet drawer with a fogged enemy selected', () => {
     });
   });
 
-  it('shows the last-known contact panel instead of the live record sheet', () => {
-    renderLayout(fogSession(), ENEMY);
-    fireEvent.click(screen.getByTestId('record-sheet-drawer-toggle'));
+  it.each(CONTACTS)(
+    'shows the producer $producer last-known contact instead of the live record sheet',
+    ({ producer, hex }) => {
+      renderLayout(unseenEnemy(producer), ENEMY);
+      fireEvent.click(screen.getByTestId('record-sheet-drawer-toggle'));
 
-    const drawer = screen.getByTestId('record-sheet-drawer');
-    expectNoLiveEnemyState(drawer);
-    expect(within(drawer).getByText(LAST_KNOWN_LABEL)).toBeInTheDocument();
-    expect(drawer).toHaveTextContent(ENEMY_NAME);
-    expect(drawer).toHaveTextContent(GHOST_HEX_TEXT);
-  });
+      const drawer = screen.getByTestId('record-sheet-drawer');
+      expectNoLiveEnemyState(drawer);
+      expect(within(drawer).getByText(LAST_KNOWN_LABEL)).toBeInTheDocument();
+      expect(drawer).toHaveTextContent(ENEMY_NAME);
+      expect(drawer).toHaveTextContent(hex);
+    },
+  );
 });
 
 describe('action dock with a fogged enemy selected', () => {

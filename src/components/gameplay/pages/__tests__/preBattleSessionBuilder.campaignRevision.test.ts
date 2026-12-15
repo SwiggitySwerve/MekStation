@@ -25,7 +25,9 @@ import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssigne
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { ForcePosition, ForceStatus, ForceType } from '@/types/force';
 import { GameSide } from '@/types/gameplay';
+import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 import { createGameSession } from '@/utils/gameplay/gameSession';
+import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
 import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { buildPreparedBattleData } from '../preBattleSessionBuilder';
@@ -237,7 +239,12 @@ describe('campaign launch revision binding', () => {
       campaignRoster: [binding],
       readCampaignDesign: () => stored,
     });
-    const engine = new GameEngine({ seed: 42, mapRadius: 7 });
+    const houseRules = reviewHouseRules({
+      ...DEFAULT_HOUSE_RULES_DRAFT,
+      revision: 2,
+      overrides: { rangedPenaltyPerWound: 0 },
+    }).recorded;
+    const engine = new GameEngine({ seed: 42, mapRadius: 7, houseRules });
     const live = engine.createInteractiveSession(
       prepared.playerAdapted,
       prepared.opponentAdapted,
@@ -265,6 +272,11 @@ describe('campaign launch revision binding', () => {
       expect(JSON.stringify(session.events)).not.toContain(stored.digest);
       jest.mocked(fetchAssignedDesign).mockResolvedValue(stored);
       const recovered = await recoverInteractiveSession(session.id, cold);
+      expect(recovered.getSession().config).toMatchObject({
+        campaignId,
+        houseRules,
+        seed: 42,
+      });
       expect(recovered.getMovementCapability(player)?.walkMP).toBe(5);
       expect(fetchAssignedDesign).toHaveBeenCalledWith(campaignId, binding);
       jest

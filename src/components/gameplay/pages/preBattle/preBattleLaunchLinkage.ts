@@ -1,3 +1,4 @@
+/** @spec openspec/specs/encounter-system/spec.md */
 import type { IEncounter } from '@/types/encounter/EncounterInterfaces';
 import type { IForce } from '@/types/force';
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
@@ -102,12 +103,14 @@ export interface IResolvedLaunchCampaign {
  */
 export function resolveLaunchCampaign(
   linkageCampaignId: string | null | undefined,
-  force: IForce,
+  force?: IForce,
+  opponent?: IForce,
 ): IResolvedLaunchCampaign {
   const fromLinkage = queryValue(linkageCampaignId);
-  const rosterSlots = (force.assignments ?? []).filter(
-    (slot) => slot.unitId && slot.rosterUnitId,
-  );
+  const rosterSlots = [
+    ...(force?.assignments ?? []),
+    ...(opponent?.assignments ?? []),
+  ].filter((slot) => slot.unitId && slot.rosterUnitId);
   if (rosterSlots.length === 0) {
     return { campaignId: fromLinkage, conflict: false };
   }

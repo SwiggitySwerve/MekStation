@@ -17,7 +17,7 @@
  * than co-located under src/pages/ so Next.js's TypeScript route
  * validator doesn't treat them as broken API routes.
  *
- * @spec openspec/changes/repair-broken-encounter-drafts/specs/game-session-management/spec.md
+ * @spec openspec/specs/game-session-management/spec.md
  *       (Requirement: Encounter List Surfaces Broken-Reference State,
  *        Requirement: Empty-State Seed Samples)
  */
@@ -273,6 +273,31 @@ describe('EncountersListPage — broken pills', () => {
     // place of the missing-pill — the predicate is broken-not-empty.
     expect(screen.getByText('No Player Force')).toBeInTheDocument();
     expect(screen.getByText('No Opponent')).toBeInTheDocument();
+  });
+});
+
+describe('EncountersListPage — card navigation', () => {
+  async function clickCard(id: string): Promise<void> {
+    setupFetchMock({
+      encounters: [makeEncounter({ id, name: 'Linked Encounter' })],
+      count: 1,
+      rawForceIds: { [id]: { playerForceId: null, opponentForceId: null } },
+    });
+    await renderPage();
+    const card = await screen.findByTestId(`encounter-card-${id}`);
+    await userEvent.click(card);
+  }
+
+  it('opens the encounter detail page', async () => {
+    await clickCard('enc-1');
+    expect(mockRouterPush).toHaveBeenCalledWith('/gameplay/encounters/enc-1');
+  });
+
+  it('escapes an encounter id with path and query characters', async () => {
+    await clickCard('enc/1 #a?b');
+    expect(mockRouterPush).toHaveBeenCalledWith(
+      '/gameplay/encounters/enc%2F1%20%23a%3Fb',
+    );
   });
 });
 

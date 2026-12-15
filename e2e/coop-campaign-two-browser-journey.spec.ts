@@ -8,6 +8,7 @@
  *   - guest sends a campaign proposal over the campaign-sync socket
  *   - host approves it through the GM review surface
  *   - guest mirror updates from rendered UI and survives reload
+ *   - a saved GM rule change invalidates both reviews and persists on reload
  *
  * Mission launch/post-battle browser proof is intentionally bounded here:
  * the current campaign snapshot synchronizes the campaign ledger projection,
@@ -15,6 +16,8 @@
  * participation and post-battle reconciliation contract tests.
  *
  * @tags @game @smoke @playtest @coop @multiplayer
+ * @spec openspec/specs/coop-campaign-sync/spec.md
+ * @spec openspec/specs/campaign-authority/spec.md
  */
 
 import {
@@ -256,6 +259,59 @@ async function expectGuestDashboardSynced(page: Page): Promise<void> {
   );
 }
 
+async function reviewSharedRules(host: Page, guest: Page): Promise<void> {
+  const hostPanel = host.getByTestId('shared-battle-rules');
+  const guestPanel = guest.getByTestId('shared-battle-rules');
+  const edit = { name: 'Edit battle rules' };
+  const acknowledge = { name: 'I have reviewed these rules' };
+  for (const panel of [hostPanel, guestPanel]) {
+    await expect(panel).toContainText('Using defaults');
+    await panel.getByRole('button', acknowledge).click();
+    await expect(panel).toContainText('You reviewed these rules.');
+  }
+  await expect(guestPanel.getByRole('button', edit)).toHaveCount(0);
+  const [refreshed] = await Promise.all([
+    host.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname.endsWith('/battle-rules') &&
+        response.request().method() === 'POST' &&
+        response.request().postDataJSON()?.kind === 'ReviewHouseRules',
+      { timeout: 30_000 },
+    ),
+    hostPanel.getByRole('button', { name: 'Refresh rules' }).click(),
+  ]);
+  expect(refreshed.status()).toBe(200);
+  expect((await refreshed.json()).awaitingCount).toBe(0);
+  await expect(hostPanel).toContainText(
+    'Every member has reviewed these rules.',
+  );
+  await hostPanel.getByRole('button', edit).click();
+  await hostPanel.getByRole('radio', { name: 'Stack', exact: true }).check();
+  await hostPanel.getByRole('button', { name: 'Review rule changes' }).click();
+  await expect(guestPanel).toContainText('Using defaults');
+  await hostPanel.getByRole('button', { name: 'Save battle rules' }).click();
+  await expect(hostPanel).toContainText(
+    'Battle rules saved for future battles.',
+  );
+  // The guest receives the campaign change without refreshing or polling.
+  for (const panel of [hostPanel, guestPanel]) {
+    await expect(panel.getByTestId('battle-rules-summary')).toContainText(
+      'Stack',
+    );
+    await expect(panel).toContainText(
+      '2 members have not reviewed these rules yet.',
+    );
+    await expect(panel.getByRole('button', acknowledge)).toBeEnabled();
+  }
+  for (const panel of [guestPanel, hostPanel]) {
+    await panel.getByRole('button', acknowledge).click();
+    await expect(panel).toContainText('You reviewed these rules.');
+  }
+  await expect(hostPanel).toContainText(
+    'Every member has reviewed these rules.',
+  );
+}
+
 test.describe('live co-op campaign two-browser journey', () => {
   test('host and guest create, join, arbitrate, and reload through campaign-sync', async ({
     browser,
@@ -362,6 +418,7 @@ test.describe('live co-op campaign two-browser journey', () => {
       const initialGuestBalance = await readGuestMirrorBalance(guestPage);
       const initialGuestDate = await readDashboardDate(guestPage);
 
+      await reviewSharedRules(hostPage, guestPage);
       await hostPage.getByTestId('advance-day-btn').click();
       await expect
         .poll(() => readServerCampaignDate(request, guestCampaignId), {
@@ -430,6 +487,14 @@ test.describe('live co-op campaign two-browser journey', () => {
       ]);
       await expectGuestDashboardSynced(guestPage);
       expect(new URL(reloadCampaignGet.url()).pathname).toBe(campaignPath);
+      const savedRules = guestPage.getByTestId('shared-battle-rules');
+      await expect(savedRules).toContainText('You reviewed these rules.');
+      await expect(savedRules).toContainText(
+        'Every member has reviewed these rules.',
+      );
+      await expect(
+        savedRules.getByTestId('battle-rules-summary'),
+      ).toContainText('Stack');
       expect(await readServerCampaignDate(request, guestCampaignId)).toBe(
         advancedDate,
       );

@@ -2,8 +2,8 @@
  * Record Sheet Display Component
  * Shows unit status in traditional record sheet format.
  *
- * @spec openspec/changes/add-gameplay-ui/specs/gameplay-ui/spec.md
- * @spec openspec/changes/add-interactive-combat-core-ui/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import React, { useMemo } from 'react';
@@ -23,7 +23,10 @@ import {
 } from '@/types/gameplay';
 
 import { PendingPilotingChecks } from './PendingPilotingChecks';
-import { LOCATION_ORDER, REAR_ARMOR_LOCATIONS } from './recordSheet.helpers';
+import {
+  projectRecordSheetLocations,
+  type RecordSheetLocationProjection,
+} from './recordSheetLiveFacts';
 import {
   LocationStatusRow,
   WeaponRow,
@@ -56,6 +59,11 @@ export interface RecordSheetDisplayProps {
   piloting: number;
   /** Heat sink count */
   heatSinks: number;
+  /**
+   * Working dissipation per turn (double sinks, destroyed sinks). Defaults
+   * to `heatSinks` for callers that only know the count.
+   */
+  heatDissipation?: number;
   /** Selected weapon IDs (for attack UI) */
   selectedWeaponIds?: readonly string[];
   /** Callback when weapon selection changes */
@@ -138,26 +146,6 @@ function projectUnitEvents(
   return { pilotHitCount, damageHitsByLocation };
 }
 
-function buildLocationStatuses(
-  state: IUnitGameState,
-  maxArmor: Record<string, number>,
-  maxStructure: Record<string, number>,
-) {
-  return LOCATION_ORDER.map((location) => {
-    const hasRear = REAR_ARMOR_LOCATIONS.includes(location);
-    return {
-      location,
-      armor: state.armor[location] ?? 0,
-      maxArmor: maxArmor[location] ?? 0,
-      structure: state.structure[location] ?? 0,
-      maxStructure: maxStructure[location] ?? 0,
-      destroyed: state.destroyedLocations.includes(location),
-      rearArmor: hasRear ? (state.armor[`${location}_rear`] ?? 0) : undefined,
-      maxRearArmor: hasRear ? (maxArmor[`${location}_rear`] ?? 0) : undefined,
-    };
-  });
-}
-
 // =============================================================================
 // Component
 // =============================================================================
@@ -176,6 +164,7 @@ export function RecordSheetDisplay({
   gunnery,
   piloting,
   heatSinks,
+  heatDissipation = heatSinks,
   selectedWeaponIds = [],
   onWeaponToggle,
   side,
@@ -196,9 +185,9 @@ export function RecordSheetDisplay({
     [unitId, events],
   );
 
-  // Build location statuses
-  const locationStatuses = useMemo(
-    () => buildLocationStatuses(state, maxArmor, maxStructure),
+  // The unit's real locations, or an explicit unavailable state.
+  const locations = useMemo(
+    () => projectRecordSheetLocations(state, maxArmor, maxStructure),
     [state, maxArmor, maxStructure],
   );
 
@@ -242,7 +231,7 @@ export function RecordSheetDisplay({
         <h3 className="text-text-theme-primary mb-2 text-sm font-bold">
           HEAT ({heatSinks} sinks)
         </h3>
-        <SimpleHeatDisplay heat={state.heat} heatSinks={heatSinks} />
+        <SimpleHeatDisplay heat={state.heat} heatSinks={heatDissipation} />
       </div>
 
       {/* Armor/Structure — per task 2.4: each row receives a
@@ -253,17 +242,10 @@ export function RecordSheetDisplay({
         <h3 className="text-text-theme-primary mb-2 text-sm font-bold">
           ARMOR / STRUCTURE
         </h3>
-        <div className="border-border-theme divide-y rounded border">
-          {locationStatuses.map((loc) => (
-            <LocationStatusRow
-              key={loc.location}
-              {...loc}
-              damageHitCount={
-                unitEvents.damageHitsByLocation[loc.location] ?? 0
-              }
-            />
-          ))}
-        </div>
+        <LocationRows
+          locations={locations}
+          damageHitsByLocation={unitEvents.damageHitsByLocation}
+        />
       </div>
 
       {/* Weapons */}
@@ -313,6 +295,42 @@ export function RecordSheetDisplay({
           </span>
         )}
       </div>
+    </div>
+  );
+}
+
+function LocationRows({
+  locations,
+  damageHitsByLocation,
+}: {
+  readonly locations: RecordSheetLocationProjection;
+  readonly damageHitsByLocation: Record<string, number>;
+}): React.ReactElement {
+  if (locations.status === 'unavailable') {
+    return (
+      <p
+        className="text-text-theme-secondary text-sm italic"
+        data-testid="armor-structure-unavailable"
+        data-reason={locations.reason}
+        data-family={
+          locations.reason === 'family' ? locations.family : undefined
+        }
+      >
+        {locations.reason === 'family'
+          ? 'Location armor is not shown on this sheet for this unit type.'
+          : 'Armor and structure maximums are not available for this unit.'}
+      </p>
+    );
+  }
+  return (
+    <div className="border-border-theme divide-y rounded border">
+      {locations.rows.map((loc) => (
+        <LocationStatusRow
+          key={loc.location}
+          {...loc}
+          damageHitCount={damageHitsByLocation[loc.location] ?? 0}
+        />
+      ))}
     </div>
   );
 }

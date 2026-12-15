@@ -1,3 +1,4 @@
+/** @spec openspec/specs/encounter-system/spec.md */
 import type { IEncounter } from '@/types/encounter';
 
 import { EncounterStatus } from '@/types/encounter';
@@ -7,6 +8,9 @@ import {
   type IGameEvent,
   type IGameConfig,
 } from '@/types/gameplay/GameSessionInterfaces';
+
+/** A definitive refusal permits a fresh review. A missing reply does not. */
+export class EncounterSessionRefused extends Error {}
 
 /** Only an explicit pre-battle launch opts into replacing an active session. */
 export interface IEncounterSessionLinkOptions {

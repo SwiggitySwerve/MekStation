@@ -1,0 +1,261 @@
+/**
+ * The encounter page a co-op launch hands to host and guests. A hosted
+ * mission seats a player only from the server's metadata for its public
+ * match id, read with that player's stored co-op bearer; anything it
+ * cannot verify ends in a refusal that names the way back in.
+ *
+ * @spec openspec/specs/coop-campaign-sync/spec.md
+ * @spec openspec/specs/multiplayer-game-surface/spec.md
+ */
+import '@testing-library/jest-dom';
+import { render, screen, waitFor } from '@testing-library/react';
+import React from 'react';
+
+import type { ICoopCampaignStoredToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import type { ICoopMissionEntryPorts } from '@/pages-modules/gameplay/encounters/useCoopMissionEntry';
+
+import { CoopMissionTacticalPanel } from '@/pages-modules/gameplay/encounters/CoopMissionTacticalPanel';
+import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+
+const sessionCalls: unknown[][] = [];
+const surfaceProps: Record<string, unknown>[] = [];
+let sessionStatus = 'ready';
+let sessionClosedInfo: { code?: string; reason?: string } | null = null;
+
+jest.mock('@/hooks/useMultiplayerSession', () => ({
+  useMultiplayerSession: (...args: unknown[]) => {
+    sessionCalls.push(args);
+    return {
+      status: sessionStatus,
+      lobbyState: null,
+      events: [],
+      error: null,
+      sendIntent: jest.fn(),
+      lastSeq: -1,
+      mirrorSession: null,
+      mirrorEvents: [],
+      mirrorBlocked: null,
+      sendGameIntent: jest.fn(() => true),
+      intentError: null,
+      clearIntentError: jest.fn(),
+      pausedInfo: null,
+      closedInfo: sessionClosedInfo,
+      projectionSignal: null,
+    };
+  },
+}));
+
+jest.mock('@/components/multiplayer/NetworkedGameSurface', () => ({
+  NetworkedGameSurface: (props: Record<string, unknown>) => {
+    surfaceProps.push(props);
+    return <div data-testid="networked-game-surface" />;
+  },
+}));
+
+const MATCH_ID = `coop-${'ab'.repeat(32)}`;
+const GUEST = 'pid_Guest';
+const HOST = 'pid_Host';
+
+function wire(expiresAt: string, playerId = GUEST): string {
+  return Buffer.from(
+    JSON.stringify({
+      playerId,
+      issuedAt: '2026-12-14T00:00:00.000Z',
+      expiresAt,
+      publicKey: 'cHVibGlj',
+      signature: 'c2lnbmF0dXJl',
+    }),
+  ).toString('base64');
+}
+
+const FUTURE = '2099-01-01T00:00:00.000Z';
+const PAST = '2000-01-01T00:00:00.000Z';
+
+function storedToken(expiresAt = FUTURE): ICoopCampaignStoredToken {
+  return {
+    matchId: 'session-1',
+    playerId: GUEST,
+    wireToken: wire(expiresAt),
+    displayName: 'Guest',
+  };
+}
+
+function matchMeta(overrides: Record<string, unknown> = {}): unknown {
+  return {
+    matchId: MATCH_ID,
+    hostPlayerId: HOST,
+    playerIds: [HOST, GUEST],
+    sideAssignments: [
+      { playerId: HOST, side: 'player' },
+      { playerId: GUEST, side: 'player' },
+    ],
+    status: 'active',
+    config: {},
+    coopMission: {
+      campaignId: 'campaign-1',
+      sessionId: 'session-1',
+      missionId: 'mission-1',
+      acceptedHead: { branchId: 'main', revision: 4, effectiveGeneration: 1 },
+      requestFingerprint: 'f'.repeat(64),
+      deployingPlayerIds: [GUEST, HOST],
+    },
+    ...overrides,
+  };
+}
+
+function response(status: number, body: unknown): Response {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => body,
+  } as Response;
+}
+
+function ports(
+  overrides: Partial<ICoopMissionEntryPorts> = {},
+): ICoopMissionEntryPorts & { fetchImpl: jest.Mock } {
+  return {
+    readSessionId: jest.fn(async () => 'session-1'),
+    readCredential: jest.fn(() => storedToken()),
+    fetchImpl: jest.fn(async () => response(200, { meta: matchMeta() })),
+    now: () => Date.parse('2026-12-14T12:00:00.000Z'),
+    ...overrides,
+  } as ICoopMissionEntryPorts & { fetchImpl: jest.Mock };
+}
+
+function renderPanel(
+  props: Partial<React.ComponentProps<typeof CoopMissionTacticalPanel>> = {},
+) {
+  return render(
+    <CoopMissionTacticalPanel
+      gameSessionId={MATCH_ID}
+      encounterCampaignId="campaign-1"
+      routeCampaignId="campaign-1"
+      routeMissionId="mission-1"
+      ports={ports()}
+      {...props}
+    />,
+  );
+}
+
+beforeEach(() => {
+  sessionCalls.length = 0;
+  surfaceProps.length = 0;
+  sessionStatus = 'ready';
+  sessionClosedInfo = null;
+});
+
+describe('CoopMissionTacticalPanel', () => {
+  it('renders nothing for an encounter that is not a hosted co-op mission', () => {
+    const p = ports();
+    const { container } = renderPanel({
+      gameSessionId: 'session-local-1',
+      ports: p,
+    });
+    expect(container).toBeEmptyDOMElement();
+    expect(p.fetchImpl).not.toHaveBeenCalled();
+    expect(sessionCalls).toHaveLength(0);
+  });
+
+  it('seats a deploying player from the server metadata it read with the stored bearer', async () => {
+    const p = ports();
+    renderPanel({ ports: p });
+    await screen.findByTestId('networked-game-surface');
+
+    const [url, init] = p.fetchImpl.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`/api/multiplayer/matches/${MATCH_ID}`);
+    expect((init.headers as Record<string, string>).Authorization).toBe(
+      `Bearer ${storedToken().wireToken}`,
+    );
+
+    const last = sessionCalls[sessionCalls.length - 1];
+    expect(last[1]).toBe(MATCH_ID);
+    expect(last[2]).toEqual({
+      playerId: GUEST,
+      token: storedToken().wireToken,
+    });
+    expect(String(last[0])).not.toContain('token');
+
+    const props = surfaceProps[surfaceProps.length - 1];
+    expect(props.verifiedLocalSide).toBe(GameSide.Player);
+    expect(props.playerId).toBe(GUEST);
+    expect(props.hostPlayerId).toBe(HOST);
+  });
+
+  it('refuses an expired bearer before any request and names the rejoin path', async () => {
+    const p = ports({ readCredential: jest.fn(() => storedToken(PAST)) });
+    renderPanel({ ports: p });
+    const refusal = await screen.findByTestId('coop-mission-refusal');
+    expect(refusal).toHaveTextContent(/expired/i);
+    expect(
+      screen.getByRole('link', { name: /rejoin this mission/i }),
+    ).toHaveAttribute(
+      'href',
+      '/gameplay/campaigns/campaign-1/missions/mission-1/launch',
+    );
+    expect(p.fetchImpl).not.toHaveBeenCalled();
+    expect(sessionCalls).toHaveLength(0);
+  });
+
+  it('refuses when no co-op bearer is stored for the campaign session', async () => {
+    const p = ports({ readCredential: jest.fn(() => null) });
+    renderPanel({ ports: p });
+    expect(await screen.findByTestId('coop-mission-refusal')).toBeVisible();
+    expect(p.fetchImpl).not.toHaveBeenCalled();
+    expect(sessionCalls).toHaveLength(0);
+  });
+
+  it('refuses a bearer the server rejects', async () => {
+    const p = ports({
+      fetchImpl: jest.fn(async () => response(401, { error: 'Unauthorized' })),
+    });
+    renderPanel({ ports: p });
+    const refusal = await screen.findByTestId('coop-mission-refusal');
+    expect(refusal).toHaveTextContent(/could not verify/i);
+    expect(sessionCalls).toHaveLength(0);
+  });
+
+  it('refuses a server binding to another mission than the route expects', async () => {
+    const p = ports();
+    renderPanel({ ports: p, routeMissionId: 'mission-2' });
+    expect(await screen.findByTestId('coop-mission-refusal')).toBeVisible();
+    expect(sessionCalls).toHaveLength(0);
+  });
+
+  it('refuses a route that names another campaign than the encounter', async () => {
+    const p = ports();
+    renderPanel({ ports: p, routeCampaignId: 'campaign-2' });
+    expect(await screen.findByTestId('coop-mission-refusal')).toBeVisible();
+    expect(p.fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('sends a participant who did not deploy to command HQ, not the map', async () => {
+    const meta = matchMeta() as { coopMission: Record<string, unknown> };
+    const p = ports({
+      fetchImpl: jest.fn(async () =>
+        response(200, {
+          meta: {
+            ...meta,
+            coopMission: { ...meta.coopMission, deployingPlayerIds: [HOST] },
+          },
+        }),
+      ),
+    });
+    renderPanel({ ports: p });
+    expect(await screen.findByTestId('coop-mission-command-hq')).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: /open campaign command/i }),
+    ).toHaveAttribute('href', '/gameplay/campaigns/campaign-1');
+    expect(sessionCalls).toHaveLength(0);
+  });
+
+  it('shows a refused socket as a rejoin path instead of an empty map', async () => {
+    sessionStatus = 'closed';
+    sessionClosedInfo = { code: 'RECONNECT_LIMIT', reason: 'gave up' };
+    renderPanel();
+    expect(await screen.findByTestId('coop-mission-refusal')).toBeVisible();
+    await waitFor(() =>
+      expect(screen.queryByTestId('networked-game-surface')).toBeNull(),
+    );
+  });
+});

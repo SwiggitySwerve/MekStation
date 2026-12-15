@@ -1,4 +1,7 @@
+/** @spec openspec/specs/encounter-system/spec.md */
 import type { IEncounterValidationResult } from '@/types/encounter';
+
+import { encounterPath } from '@/services/encounter/encounterApiPath';
 
 export type FetchImpl = typeof fetch;
 
@@ -51,9 +54,7 @@ export async function encounterExists(
   encounterId: string,
   fetchImpl: FetchImpl,
 ): Promise<boolean> {
-  const response = await fetchImpl(
-    `/api/encounters/${encodeURIComponent(encounterId)}`,
-  );
+  const response = await fetchImpl(encounterPath(encounterId));
   if (response.ok) return true;
   if (response.status === 404) return false;
   await readApiJson(response, 'Failed to check existing encounter');
@@ -64,9 +65,7 @@ export async function validateExistingEncounter(
   encounterId: string,
   fetchImpl: FetchImpl,
 ): Promise<IEncounterValidationResult> {
-  const response = await fetchImpl(
-    `/api/encounters/${encodeURIComponent(encounterId)}/validate`,
-  );
+  const response = await fetchImpl(`${encounterPath(encounterId)}/validate`);
   const payload = await readApiJson<EncounterValidationApiResponse>(
     response,
     'Failed to validate existing encounter',

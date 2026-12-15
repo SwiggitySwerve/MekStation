@@ -5,7 +5,7 @@
  * entries as a card grid. Each row shows shared fields (id, createdAt,
  * turns, winner, bvTotal) plus source-specific metadata.
  *
- * @spec openspec/changes/add-replay-library/specs/replay-library/spec.md
+ * @spec openspec/specs/replay-library/spec.md
  */
 
 import { useRouter } from 'next/router';
@@ -35,6 +35,7 @@ import {
 import { AppIcon } from '@/components/ui/AppIcon';
 import { IGameEvent } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_QUERY } from '@/types/gameplay/ReplayFidelityVersion';
+import { assertReadableBattleHistory } from '@/utils/gameplay/battleOpening';
 import { logger } from '@/utils/logger';
 
 interface IViewerState {
@@ -141,6 +142,7 @@ function useReplayViewer(): ReplayViewerController {
           readonly events: readonly IGameEvent[];
         };
         if (!cancelled) {
+          assertReadableBattleHistory(data.events);
           setViewer({ entry, events: data.events, error: null, blocked: null });
         }
       } catch (err) {

@@ -1,7 +1,9 @@
+/** @spec openspec/specs/encounter-system/spec.md */
 import Link from 'next/link';
 import React from 'react';
 
-import { Card, PageLayout } from '@/components/ui';
+import { InlineErrorMessage } from '@/components/common/InlineErrorMessage';
+import { Button, Card, PageLayout } from '@/components/ui';
 
 interface PreBattleLoadingProps {
   backLink: string;
@@ -22,6 +24,34 @@ export function PreBattleLoading({
           <p className="text-text-theme-muted">Loading encounter data...</p>
         </div>
       </div>
+    </PageLayout>
+  );
+}
+
+interface IPreBattleLoadErrorProps {
+  readonly backLink: string;
+  readonly message: string;
+  readonly reload: () => void;
+}
+
+export function PreBattleLoadError({
+  backLink,
+  message,
+  reload,
+}: IPreBattleLoadErrorProps): React.ReactElement {
+  return (
+    <PageLayout
+      title="Encounter unavailable"
+      backLink={backLink}
+      backLabel="Back to Encounter"
+      data-testid="pre-battle-load-error"
+    >
+      <Card className="p-6">
+        <div role="alert">
+          <InlineErrorMessage message={message} />
+        </div>
+        <Button onClick={reload}>Reload encounter</Button>
+      </Card>
     </PageLayout>
   );
 }

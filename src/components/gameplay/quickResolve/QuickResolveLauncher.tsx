@@ -8,7 +8,7 @@
  * the aggregated `IBatchResult` up via `onComplete` so the parent can
  * route the user to that surface.
  *
- * @spec openspec/changes/add-quick-resolve-monte-carlo/specs/simulation-system/spec.md § 6
+ * @spec openspec/specs/simulation-system/spec.md § 6
  */
 
 import Link from 'next/link';
@@ -21,10 +21,13 @@ import { QuickSimResultPanel } from '@/components/gameplay/QuickSimResultPanel';
 import { Button } from '@/components/ui';
 import { DialogTemplate } from '@/components/ui/DialogTemplate';
 import { useQuickResolve } from '@/hooks/useQuickResolve';
+import { buildEncounterQuickSimHref } from '@/pages-modules/gameplay/encounters/encounterRouteIdentity';
 
 export interface IQuickResolveLauncherProps {
   readonly battle: IQuickResolveBattleConfig;
   readonly encounterId: string;
+  /** Full Quick Sim page, including the route's campaign and mission. */
+  readonly fullPageHref?: string;
   readonly runCount: number;
   readonly onRunCountChange: (next: number) => void;
   readonly onClose: () => void;
@@ -42,6 +45,7 @@ export const QUICK_RESOLVE_RUN_COUNT_OPTIONS = [25, 100, 500] as const;
 export function QuickResolveLauncher({
   battle,
   encounterId,
+  fullPageHref = buildEncounterQuickSimHref(encounterId, {}),
   runCount,
   onRunCountChange,
   onClose,
@@ -179,7 +183,7 @@ export function QuickResolveLauncher({
             <QuickSimResultPanel result={result} unitMeta={battle.gameUnits} />
             <div className="flex justify-end">
               <Link
-                href={`/gameplay/encounters/${encounterId}/sim`}
+                href={fullPageHref}
                 className="text-sm font-medium text-blue-400 hover:text-blue-300"
                 data-testid="quick-resolve-view-full-link"
               >
