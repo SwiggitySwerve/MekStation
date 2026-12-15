@@ -52,8 +52,8 @@ export interface ToastConfig {
  * Toast context value
  */
 interface ToastContextValue {
-  /** Show a toast notification */
-  showToast: (config: Omit<ToastConfig, 'id'>) => void;
+  /** Return the id so a caller can withdraw just this notification. */
+  showToast: (config: Omit<ToastConfig, 'id'>) => string;
   /** Dismiss a specific toast */
   dismissToast: (id: string) => void;
   /** Dismiss all toasts */
@@ -234,7 +234,7 @@ function Toast({
   onDismiss,
 }: {
   config: ToastConfig;
-  onDismiss: () => void;
+  onDismiss: (id: string) => void;
 }): React.ReactElement {
   const [isExiting, setIsExiting] = useState(false);
   const styles = VARIANT_STYLES[config.variant];
@@ -244,9 +244,9 @@ function Toast({
   const handleDismiss = useCallback(() => {
     setIsExiting(true);
     setTimeout(() => {
-      onDismiss();
+      onDismiss(config.id);
     }, 200); // Match animation duration
-  }, [onDismiss]);
+  }, [config.id, onDismiss]);
 
   // Auto-dismiss timer
   useEffect(() => {
@@ -263,24 +263,27 @@ function Toast({
     <div
       role="alert"
       aria-live="polite"
-      className={`flex w-full min-w-0 items-center gap-3 rounded-lg border px-4 py-3 shadow-lg sm:max-w-[400px] sm:min-w-[280px] ${styles.bg} ${styles.border} transform transition-all duration-200 ease-out ${isExiting ? 'translate-x-4 opacity-0' : 'translate-x-0 opacity-100'} `}
+      className={`grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 rounded-lg border px-4 py-3 shadow-lg sm:max-w-[400px] sm:min-w-[min(280px,100%)] ${styles.bg} ${styles.border} transform transition-all duration-200 ease-out ${isExiting ? 'translate-x-4 opacity-0' : 'translate-x-0 opacity-100'} `}
     >
       {/* Icon */}
       <div className={`flex-shrink-0 ${styles.icon}`}>{icon}</div>
 
       {/* Message */}
-      <div className={`flex-1 text-sm font-medium ${styles.text}`}>
+      <div
+        className={`min-w-0 text-sm font-medium [overflow-wrap:anywhere] ${styles.text}`}
+      >
         {config.message}
       </div>
 
       {/* Action button (optional) */}
       {config.action && (
         <button
+          type="button"
           onClick={() => {
             config.action?.onClick();
             handleDismiss();
           }}
-          className={`flex-shrink-0 rounded px-2 py-1 text-sm font-medium transition-colors hover:bg-white/10 ${styles.text}`}
+          className={`col-span-2 col-start-2 row-start-2 mt-1 -mb-2 min-h-11 min-w-0 justify-self-start rounded !px-0 text-left text-sm font-medium underline underline-offset-2 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-current ${styles.text}`}
         >
           {config.action.label}
         </button>
@@ -289,8 +292,9 @@ function Toast({
       {/* Dismiss button: a 44px target; negative margins keep the toast's
           own size. Important padding beats the global button rule. */}
       <button
+        type="button"
         onClick={handleDismiss}
-        className={`-my-2.5 -mr-2.5 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded !p-0 transition-colors hover:bg-white/10 ${styles.text}`}
+        className={`col-start-3 row-start-1 -my-2.5 -mr-2.5 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded !p-0 transition-colors hover:bg-white/10 ${styles.text}`}
         aria-label="Dismiss notification"
       >
         <SvgIcon
@@ -335,7 +339,7 @@ function ToastContainer({
     >
       {toasts.map((toast) => (
         <div key={toast.id} className="pointer-events-auto">
-          <Toast config={toast} onDismiss={() => onDismiss(toast.id)} />
+          <Toast config={toast} onDismiss={onDismiss} />
         </div>
       ))}
     </div>
@@ -378,10 +382,13 @@ export function ToastProvider({
       if (index === -1) return [...prev, { ...config, id }];
       return prev.map((toast, i) => (i === index ? { ...config, id } : toast));
     });
+    return id;
   }, []);
 
   const dismissToast = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
+    setToasts((prev) =>
+      prev.some((t) => t.id === id) ? prev.filter((t) => t.id !== id) : prev,
+    );
   }, []);
 
   const dismissAll = useCallback(() => {

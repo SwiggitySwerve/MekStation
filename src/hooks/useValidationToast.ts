@@ -4,7 +4,7 @@
  * Shows toast notifications when new critical/error validation issues appear.
  * Provides action buttons to navigate to the relevant tab.
  *
- * @spec openspec/specs/unit-validation-framework/spec.md
+ * @spec openspec/specs/validation-patterns/spec.md
  */
 
 import { useEffect, useRef } from 'react';
@@ -27,101 +27,94 @@ interface UseValidationToastOptions {
   enabled?: boolean;
 }
 
+/** One rule can flag several mounts and several copies can have the same name. */
+function sameIssue(a: IUnitValidationError, b: IUnitValidationError): boolean {
+  return (
+    a.ruleId === b.ruleId &&
+    a.field === b.field &&
+    a.severity === b.severity &&
+    a.message === b.message
+  );
+}
+
+function newIssue(
+  previous: readonly IUnitValidationError[],
+  current: readonly IUnitValidationError[],
+  severity: UnitValidationSeverity,
+): IUnitValidationError | undefined {
+  const before = previous.filter((error) => error.severity === severity);
+  const after = current.filter((error) => error.severity === severity);
+  if (after.length <= before.length) return;
+  // Consume one occurrence at a time, including repeated identical diagnostics.
+  for (const error of after) {
+    const index = before.findIndex((old) => sameIssue(old, error));
+    if (index === -1) return error;
+    before.splice(index, 1);
+  }
+}
+
 export function useValidationToast(
   validation: UnitValidationState,
   options: UseValidationToastOptions = {},
 ): void {
   const { onNavigate, enabled = true } = options;
-  const { showToast } = useToast();
-  const prevCriticalCountRef = useRef<number>(0);
-  const prevErrorCountRef = useRef<number>(0);
-  const hasInitializedRef = useRef(false);
+  const { showToast, dismissToast } = useToast();
+  const previous = useRef<readonly IUnitValidationError[] | null>(null);
+  const shown = useRef<{ id: string; error: IUnitValidationError } | null>(
+    null,
+  );
+
+  useEffect(
+    () => () => {
+      if (shown.current) dismissToast(shown.current.id);
+    },
+    [dismissToast],
+  );
 
   useEffect(() => {
-    if (!enabled || !validation.result) return;
+    const errors =
+      enabled && validation.result && !validation.isValidating
+        ? validation.result.results.flatMap((rule) => rule.errors)
+        : null;
+    const before = previous.current;
+    if (!validation.isValidating || !enabled) previous.current = errors;
 
-    if (!hasInitializedRef.current) {
-      hasInitializedRef.current = true;
-      prevCriticalCountRef.current = validation.result.criticalErrorCount;
-      prevErrorCountRef.current = validation.errorCount;
-      return;
-    }
+    const next =
+      before && errors
+        ? (newIssue(before, errors, UnitValidationSeverity.CRITICAL_ERROR) ??
+          newIssue(before, errors, UnitValidationSeverity.ERROR))
+        : undefined;
 
-    const currentCriticalCount = validation.result.criticalErrorCount;
-    const currentErrorCount = validation.errorCount;
-    const prevCriticalCount = prevCriticalCountRef.current;
-    const prevErrorCount = prevErrorCountRef.current;
-
-    if (currentCriticalCount > prevCriticalCount) {
-      const newCriticalError = findFirstErrorBySeverity(
-        validation.result,
-        UnitValidationSeverity.CRITICAL_ERROR,
-      );
-      if (newCriticalError) {
-        const tabId = getPrimaryFixTab(newCriticalError.category);
-        const tabLabel = getTabLabel(tabId);
-
-        showToast({
-          message: formatValidationMessage(newCriticalError.message),
-          variant: 'error',
-          duration: 6000,
-          action: onNavigate
-            ? {
-                label: `Go to ${tabLabel}`,
-                onClick: () => onNavigate(tabId),
-              }
-            : undefined,
-        });
-      }
-    } else if (
-      currentErrorCount > prevErrorCount &&
-      currentCriticalCount === prevCriticalCount
+    const active = shown.current;
+    if (
+      active &&
+      (next || !errors?.some((error) => sameIssue(error, active.error)))
     ) {
-      const newError = findFirstErrorBySeverity(
-        validation.result,
-        UnitValidationSeverity.ERROR,
-      );
-      if (newError) {
-        const tabId = getPrimaryFixTab(newError.category);
-        const tabLabel = getTabLabel(tabId);
-
-        showToast({
-          message: formatValidationMessage(newError.message),
-          variant: 'warning',
-          duration: 4000,
-          action: onNavigate
-            ? {
-                label: `Go to ${tabLabel}`,
-                onClick: () => onNavigate(tabId),
-              }
-            : undefined,
-        });
-      }
+      dismissToast(active.id);
+      shown.current = null;
     }
+    if (!next) return;
 
-    prevCriticalCountRef.current = currentCriticalCount;
-    prevErrorCountRef.current = currentErrorCount;
+    const critical = next.severity === UnitValidationSeverity.CRITICAL_ERROR;
+    const tabId = getPrimaryFixTab(next.category);
+    const id = showToast({
+      message: formatValidationMessage(next.message),
+      variant: critical ? 'error' : 'warning',
+      duration: critical ? 6000 : 4000,
+      action: onNavigate
+        ? {
+            label: `Go to ${getTabLabel(tabId)}`,
+            onClick: () => onNavigate(tabId),
+          }
+        : undefined,
+    });
+    shown.current = { id, error: next };
   }, [
     validation.result,
-    validation.errorCount,
+    validation.isValidating,
     enabled,
     showToast,
+    dismissToast,
     onNavigate,
   ]);
-}
-
-function findFirstErrorBySeverity(
-  result: UnitValidationState['result'],
-  targetSeverity: UnitValidationSeverity,
-): IUnitValidationError | null {
-  if (!result) return null;
-
-  for (const ruleResult of result.results) {
-    for (const error of ruleResult.errors) {
-      if (error.severity === targetSeverity) {
-        return error;
-      }
-    }
-  }
-  return null;
 }

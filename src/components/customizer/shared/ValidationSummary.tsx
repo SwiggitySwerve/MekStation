@@ -114,6 +114,7 @@ export function ValidationSummary({
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
   const id = useId();
   const issues = useMemo(
     () => flattenErrors(validation.result),
@@ -137,11 +138,20 @@ export function ValidationSummary({
     ],
   );
   const shown = showAll ? issues : issues.slice(0, maxItems);
+  const restoreFocus = (): void => {
+    const opener = returnFocus.current;
+    (opener?.isConnected ? opener : trigger.current)?.focus({
+      preventScroll: true,
+    });
+  };
   const handledOpenRequest = useRef(openRequest);
   useEffect(() => {
     if (openRequest === handledOpenRequest.current) return;
     handledOpenRequest.current = openRequest;
-    setShowAll(false);
+    const opener = document.activeElement;
+    returnFocus.current =
+      opener instanceof HTMLElement && opener !== document.body ? opener : null;
+    setShowAll(true);
     setOpen(true);
   }, [openRequest]);
 
@@ -167,7 +177,7 @@ export function ValidationSummary({
       if (event.key === 'Escape') {
         event.preventDefault();
         setOpen(false);
-        trigger.current?.focus({ preventScroll: true });
+        restoreFocus();
       }
     };
     window.addEventListener('resize', updatePosition);
@@ -287,6 +297,7 @@ export function ValidationSummary({
         aria-haspopup="dialog"
         aria-controls={open ? id : undefined}
         onClick={() => {
+          returnFocus.current = null;
           setShowAll(false);
           setOpen((value) => !value);
         }}
@@ -312,6 +323,9 @@ export function ValidationSummary({
           unitName={unitName}
           notes={notes}
           shown={shown}
+          validationUnavailable={
+            !validation.result && !validation.isValid && !busy
+          }
           totalIssues={issues.length}
           showAll={showAll}
           details={details}
@@ -319,7 +333,7 @@ export function ValidationSummary({
           onDismiss={close}
           onCloseButton={() => {
             close();
-            trigger.current?.focus();
+            restoreFocus();
           }}
           issueDestinations={issueDestinations}
           noteDestinations={noteDestinations}

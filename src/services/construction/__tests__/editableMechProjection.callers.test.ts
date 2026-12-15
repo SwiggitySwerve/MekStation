@@ -109,10 +109,8 @@ const ALLOWED_INPUT_TYPE_FILES: Record<string, string> = {
 
 /** Production callers of the status-bar stats hook; each must hand over bvContext or the whole state. */
 const ALLOWED_STATS_HOOK_CALLERS: Record<string, string> = {
-  'src/components/customizer/UnitEditorWithRouting.tsx':
-    'the editor passes the unit store fields, including bvContext',
   'src/components/customizer/tabs/overview/useOverviewBuildSummary.ts':
-    'the overview passes the unit store fields, including bvContext',
+    'the shared editor and overview pass the unit store fields, including bvContext',
   'scripts/lib/runtime-parity/status-observer.js':
     'the parity observer spreads the whole unit store state',
 };

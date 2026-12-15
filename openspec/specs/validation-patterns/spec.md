@@ -247,7 +247,7 @@ The system SHALL map validation categories to customizer tabs using a fixed mapp
 
 The system SHALL show toast notifications when new critical or error validation issues appear.
 
-**Source**: `src/hooks/useValidationToast.ts:29-110`
+The editor tracks the previous result in `src/hooks/useValidationToast.ts`.
 
 #### Scenario: New critical error appears
 
@@ -291,8 +291,15 @@ The system SHALL show toast notifications when new critical or error validation 
 - **GIVEN** useValidationToast hook first renders
 - **WHEN** validation state has existing errors
 - **THEN** no toast SHALL be shown (initialization only)
-- **AND** prevCriticalCountRef SHALL be set to current count
-- **AND** prevErrorCountRef SHALL be set to current count
+- **AND** the current errors SHALL establish the baseline for the next edit
+
+#### Scenario: A subsequent edit changes the issue
+
+- **WHEN** another item fails a rule that already flagged a different installation
+- **THEN** the notification identifies the newly failing item and links to its correction
+- **AND** the earlier notification and its action disappear
+- **AND** resolving the problem or leaving the unit withdraws the notification without dismissing unrelated messages
+- **AND** an unchanged issue keeps its original expiry
 
 ## Validation Navigation
 

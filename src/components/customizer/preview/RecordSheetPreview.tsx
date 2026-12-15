@@ -9,7 +9,6 @@ import React, { useMemo, useRef } from 'react';
 import type { IUnitConfig } from '@/services/printing/recordsheet/types';
 
 import { useEquipmentRegistry } from '@/hooks/useEquipmentRegistry';
-import { usePreviewValidation } from '@/hooks/useUnitValidation';
 import { PaperSize, PAPER_DIMENSIONS } from '@/types/printing';
 
 import {
@@ -18,7 +17,6 @@ import {
 } from './RecordSheetCanvasPreview';
 import { buildBattleMechPreviewProjection } from './recordSheetPreview.logic';
 import { RecordSheetPreviewUnavailable } from './RecordSheetPreviewUnavailable';
-import { RecordSheetPreviewValidationBanner } from './RecordSheetPreviewValidationBanner';
 import { usePreviewUnitState } from './usePreviewUnitState';
 
 interface RecordSheetPreviewProps {
@@ -53,7 +51,6 @@ export function RecordSheetPreview({
     [unitConfig, previewState, equipmentRegistryReady],
   );
 
-  const validation = usePreviewValidation();
   const canvasRef = useRecordSheetCanvasRenderer({
     unitObject: resolvedUnitConfig,
     paperSize,
@@ -72,32 +69,14 @@ export function RecordSheetPreview({
   }
 
   return (
-    <div
-      className={`record-sheet-preview ${className}`}
-      style={{
-        position: 'relative',
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100%',
-        minHeight: 0,
-      }}
-    >
-      <RecordSheetPreviewValidationBanner
-        issues={validation.issues}
-        errorCount={validation.errorCount}
-        warningCount={validation.warningCount}
-      />
-
-      <div style={{ flex: 1, minHeight: 0 }}>
-        <RecordSheetCanvasPreview
-          canvasRef={canvasRef}
-          testId="battlemech-record-sheet-canvas"
-          width={width}
-          height={height}
-          scale={scale}
-        />
-      </div>
-    </div>
+    <RecordSheetCanvasPreview
+      className={className}
+      canvasRef={canvasRef}
+      testId="battlemech-record-sheet-canvas"
+      width={width}
+      height={height}
+      scale={scale}
+    />
   );
 }
 
