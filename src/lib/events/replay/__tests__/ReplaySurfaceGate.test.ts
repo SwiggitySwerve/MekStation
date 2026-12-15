@@ -12,7 +12,7 @@
  * corrupt error on a blocked gate (no partial baseline) while a
  * healthy CONTROL match in the same storage keeps recovering.
  *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/replay-library/spec.md
+ * @spec openspec/specs/replay-library/spec.md
  */
 
 import type { IGameEvent } from '@/types/gameplay';
@@ -57,7 +57,7 @@ const HISTORY: readonly IGameEvent[] = [
 ];
 
 describe('replay surface gate', () => {
-  it.each([3, 0])(
+  it.each([4, 3, 0])(
     'distinguishes unsupported from malformed GameCreated version %s across gate, library and recovery',
     async (version) => {
       const created = envelope(0, 'game_created', {
@@ -70,7 +70,7 @@ describe('replay surface gate', () => {
         units: [],
         replayFidelityVersion: version,
       });
-      const reason = version === 3 ? 'reload-required' : 'invalid-payload';
+      const reason = version === 4 ? 'reload-required' : 'invalid-payload';
       expect(buildMirrorSessionGated([created])).toMatchObject({
         kind: 'blocked',
         blockedEvents: [expect.objectContaining({ reason })],
@@ -96,7 +96,7 @@ describe('replay surface gate', () => {
       const recovered = hydrateRecoverableSessionWithReport(STREAM_ID, {
         getEventsForMatch: async () => [created],
       });
-      if (version === 3)
+      if (version === 4)
         await expect(recovered).rejects.toMatchObject({
           name: 'ReplayFidelityVersionError',
           code: 'reload-required',

@@ -1,18 +1,19 @@
+/** @spec openspec/specs/combat-catalog-rules-parity/spec.md */
 const MEKSTATION_SOURCE_REF_ANCHOR_REMAP: Readonly<Record<string, string>> = {
   'src/engine/__tests__/InteractiveSession.legAttack.scenario.test.ts#L175-L205':
     'src/engine/__tests__/InteractiveSession.legAttack.scenario.test-helpers.ts#L175-L205',
   'src/engine/adapters/CompendiumAdapter.ts#L185-L208':
     'src/engine/adapters/CompendiumAdapter.weapons.ts#L33-L68',
   'src/engine/GameEngine.phases.ts#L388-L479':
-    'src/engine/GameEngine.phases.ts#L353-L455',
+    'src/engine/GameEngine.phases.ts#L204-L287',
   'src/engine/InteractiveSession.actions.ts#L1-L1634':
-    'src/engine/InteractiveSession.actions.attackProjection.ts#L22-L60',
+    'src/engine/InteractiveSession.actions.attackProjection.ts#L43-L70',
   'src/engine/InteractiveSession.actions.ts#L192-L235':
-    'src/engine/InteractiveSession.actions.attack.ts#L60-L266',
+    'src/engine/InteractiveSession.actions.attack.ts#L80-L319',
   'src/engine/InteractiveSession.actions.ts#L326-L397':
     'src/engine/InteractiveSession.actions.battleArmor.ts#L119-L145',
   'src/engine/InteractiveSession.actions.ts#L80-L132':
-    'src/engine/InteractiveSession.actions.movement.ts#L91-L162',
+    'src/engine/InteractiveSession.actions.movement.ts#L81-L325',
   'src/lib/p2p/intentTranslation.ts#L187-L444':
     'src/lib/p2p/intentTranslation.ts#L285-L349',
   'src/lib/p2p/intentTranslation.ts#L189-L468':
@@ -126,11 +127,11 @@ const MEKSTATION_SOURCE_REF_ANCHOR_REMAP: Readonly<Record<string, string>> = {
   'src/simulation/runner/phases/weaponAttack.ts#L1006-L1208':
     'src/simulation/runner/phases/weaponAttackShotContext.ts#L238-L261',
   'src/simulation/runner/phases/weaponAttack.ts#L1044-L1062':
-    'src/simulation/runner/phases/weaponAttackModifierPayload.ts#L97-L118',
+    'src/utils/gameplay/combatProjection.conditions.ts#L37-L62',
   'src/simulation/runner/phases/weaponAttack.ts#L1072-L1081':
-    'src/simulation/runner/phases/weaponAttackModifierPayload.ts#L97-L118',
+    'src/utils/gameplay/combatProjection.conditions.ts#L37-L62',
   'src/simulation/runner/phases/weaponAttack.ts#L1072-L1082':
-    'src/simulation/runner/phases/weaponAttackModifierPayload.ts#L97-L118',
+    'src/utils/gameplay/combatProjection.conditions.ts#L37-L62',
   'src/simulation/runner/phases/weaponAttack.ts#L1178-L1229':
     'src/simulation/runner/phases/weaponAttackShots.ts#L123-L192',
   'src/simulation/runner/phases/weaponAttack.ts#L1212-L1221':
@@ -140,7 +141,7 @@ const MEKSTATION_SOURCE_REF_ANCHOR_REMAP: Readonly<Record<string, string>> = {
   'src/simulation/runner/phases/weaponAttack.ts#L1273-L1302':
     'src/simulation/runner/phases/weaponAttackShots.ts#L193-L226',
   'src/simulation/runner/phases/weaponAttack.ts#L141-L166':
-    'src/simulation/runner/phases/weaponAttackC3.ts#L51-L68',
+    'src/utils/gameplay/missileGuidance.ts#L12-L33',
   'src/simulation/runner/phases/weaponAttack.ts#L395-L1320':
     'src/simulation/runner/phases/weaponAttackShots.ts#L118-L260',
   'src/simulation/runner/phases/weaponAttack.ts#L395-L475':
@@ -156,7 +157,7 @@ const MEKSTATION_SOURCE_REF_ANCHOR_REMAP: Readonly<Record<string, string>> = {
   'src/simulation/runner/phases/weaponAttack.ts#L880-L940':
     'src/simulation/runner/phases/weaponAttackToHit.ts#L25-L103',
   'src/simulation/runner/phases/weaponAttack.ts#L969-L1004':
-    'src/simulation/runner/phases/weaponAttackModifierPayload.ts#L97-L118',
+    'src/simulation/runner/phases/weaponAttackModifierPayload.ts#L75-L99',
   'src/simulation/runner/UnitHydration.ts#L1136-L1141':
     'src/simulation/runner/UnitHydrationAmmo.ts#L61-L69',
   'src/simulation/runner/UnitHydration.ts#L1160-L1184':
@@ -327,8 +328,6 @@ const MEKSTATION_SOURCE_REF_ANCHOR_REMAP: Readonly<Record<string, string>> = {
     'src/utils/gameplay/lineOfSight.traceEvaluation.ts#L123-L287',
   'src/utils/gameplay/movement/calculations.ts#L466-L486':
     'src/utils/gameplay/movement/movementStepCost.ts#L116-L134',
-  'src/utils/gameplay/movement/reachable.ts#L447-L472':
-    'src/utils/gameplay/movement/reachableDestination.ts#L1-L64',
   'src/utils/gameplay/physicalAttacks/damage.ts#L789-L799':
     'src/utils/gameplay/physicalAttacks/missConsequences.ts#L13-L33',
   'src/utils/gameplay/physicalAttacks/eligibility.ts#L221-L233':

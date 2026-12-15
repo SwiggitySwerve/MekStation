@@ -1,3 +1,4 @@
+/** @spec openspec/specs/simulation-system/spec.md */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,6 +10,7 @@ import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { GameEngine } from '@/engine/GameEngine';
 import { requireRecordedCustomCombatSnapshot } from '@/engine/InteractiveSession.recovery';
 import { COMBAT_LIFECYCLE_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatLifecycleBaselineSchemaPack';
+import { replayRegistryForOpening } from '@/lib/events/replay/ReplayEventAcceptance';
 import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 import { ForceRepository } from '@/services/forces/ForceRepository';
 import {
@@ -544,7 +546,7 @@ it.each(['catalog', 'saved'] as const)(
     );
     const created = result.events[0].payload as IGameCreatedPayload;
     expect(
-      replaySchemas.upcast(
+      replayRegistryForOpening(created).upcast(
         GameEventType.GameCreated,
         1,
         JSON.parse(JSON.stringify(created)),

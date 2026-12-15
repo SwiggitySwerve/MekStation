@@ -23,6 +23,7 @@ import {
   combatStateWithRosterUnitTypes,
 } from '@/utils/gameplay/combatProjection.state';
 import { deriveFoldedState } from '@/utils/gameplay/gameState';
+import { mapEventSuffix } from '@/utils/gameplay/gameState/foldRevision';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { calculateOccupiedLOS } from '@/utils/gameplay/lineOfSight.occupied';
 import { recordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
@@ -345,31 +346,34 @@ export function enrichAttackDeclaredEventFromProjection(input: {
       }),
     };
   }
-  const events = session.events.map((candidate, index) => {
-    if (index === eventIndex) {
-      return {
-        ...candidate,
-        payload: enrichedPayload,
-      };
-    }
-    if (
-      index > eventIndex &&
-      candidate.type === GameEventType.IndirectFireSpotterSelected &&
-      projection?.indirectFireSpotterId
-    ) {
-      // Audit C-5: stamp the spotter-attacked flag (the retired
-      // spotterGunnery/spotterSkillModifier stamps described an
-      // artillery-only modifier that never applied to LRM indirect fire).
-      return {
-        ...candidate,
-        payload: {
-          ...candidate.payload,
-          spotterAttackedThisTurn: projection.indirectFireSpotterAttacked,
-        },
-      };
-    }
-    return candidate;
-  });
+  const events = mapEventSuffix(
+    session.events,
+    eventIndex,
+    (candidate, index) => {
+      if (index === eventIndex) {
+        return {
+          ...candidate,
+          payload: enrichedPayload,
+        };
+      }
+      if (
+        candidate.type === GameEventType.IndirectFireSpotterSelected &&
+        projection?.indirectFireSpotterId
+      ) {
+        // Audit C-5: stamp the spotter-attacked flag (the retired
+        // spotterGunnery/spotterSkillModifier stamps described an
+        // artillery-only modifier that never applied to LRM indirect fire).
+        return {
+          ...candidate,
+          payload: {
+            ...candidate.payload,
+            spotterAttackedThisTurn: projection.indirectFireSpotterAttacked,
+          },
+        };
+      }
+      return candidate;
+    },
+  );
 
   return {
     ...session,

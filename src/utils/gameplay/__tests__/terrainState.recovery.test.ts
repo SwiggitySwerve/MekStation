@@ -1,7 +1,9 @@
+/** @spec openspec/specs/terrain-system/spec.md */
 import * as fs from 'fs';
 import * as path from 'path';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
+import { GameEngine } from '@/engine/GameEngine';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { hydrateRecoverableSessionFromMatchLog } from '@/engine/InteractiveSession.persistence';
 import { createRecoveredGridFromSession } from '@/engine/InteractiveSession.recovery';
@@ -10,6 +12,7 @@ import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpoin
 import { rebuildSessionFromEvents } from '@/lib/multiplayer/server/MatchRecovery';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import { SeededD6Roller } from '@/simulation/core/SeededD6Roller';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   Facing,
@@ -179,6 +182,8 @@ describe('applyTerrainOverridesToGrid direct semantics', () => {
   });
 });
 
+const COVER_BATTLE_SEED = 123;
+
 describe('browser and server recovery terrain elevation parity', () => {
   const originalFetch = global.fetch;
 
@@ -192,7 +197,15 @@ describe('browser and server recovery terrain elevation parity', () => {
     resetCanonicalUnitService();
   });
 
+  /**
+   * `local`: a battle as GameEngine launches it. Its recorder stamps each
+   * batch's dice, so the browser reload resumes the same stream. `hosted`:
+   * the server's own session, built directly with an injected roller on the
+   * same seeded dice. The host wire never admits a local stamp, so each
+   * recovery reads the log its own producer writes.
+   */
   function buildCoverBattleSession(options: {
+    readonly producer: 'local' | 'hosted';
     readonly pilotWounds: number;
     readonly oppHullDown: boolean;
     readonly terrainEvents: ReadonlyArray<{
@@ -245,20 +258,28 @@ describe('browser and server recovery terrain elevation parity', () => {
     const grid = makeGrid(6, [
       { coord: { q: 1, r: 0 }, elevation: 1, terrain: TerrainType.Clear },
     ]);
-    const session = new InteractiveSession(
-      grid.config.radius,
-      20,
-      new SeededRandom(123),
-      grid,
-      [playerAdapted],
-      [oppAdapted],
-      gameUnits,
-      {},
-      () => 6,
-      [],
-      ['elimination'],
-      123,
-    );
+    const session =
+      options.producer === 'local'
+        ? new GameEngine({
+            seed: COVER_BATTLE_SEED,
+            grid,
+            turnLimit: 20,
+            victoryConditions: ['elimination'],
+          }).createInteractiveSession([playerAdapted], [oppAdapted], gameUnits)
+        : new InteractiveSession(
+            grid.config.radius,
+            20,
+            new SeededRandom(COVER_BATTLE_SEED),
+            grid,
+            [playerAdapted],
+            [oppAdapted],
+            gameUnits,
+            {},
+            new SeededD6Roller(COVER_BATTLE_SEED).asD6Roller(),
+            [],
+            ['elimination'],
+            COVER_BATTLE_SEED,
+          );
 
     const stepPath = (
       from: IHexCoordinate,
@@ -403,6 +424,67 @@ describe('browser and server recovery terrain elevation parity', () => {
     return { session, mediumLaserId: mediumLaser.id };
   }
 
+  type CoverBattleOptions = Omit<
+    Parameters<typeof buildCoverBattleSession>[0],
+    'producer'
+  >;
+
+  function storedEvents(session: InteractiveSession): IGameEvent[] {
+    return JSON.parse(
+      JSON.stringify(session.getSession().events),
+    ) as IGameEvent[];
+  }
+
+  /** The same battle from both producers, each recovered by its own reader. */
+  async function recoverCoverBattle(options: CoverBattleOptions) {
+    const local = buildCoverBattleSession({ ...options, producer: 'local' });
+    const hosted = buildCoverBattleSession({ ...options, producer: 'hosted' });
+    const localEvents = storedEvents(local.session);
+    const hostedEvents = storedEvents(hosted.session);
+    // Browser cold recovery path: hydrateRecoverableSessionFromMatchLog -> createRecoveredGridFromSession -> fromSessionAsync
+    const browserHydrated = await hydrateRecoverableSessionFromMatchLog(
+      local.session.getSession().id,
+      { getEventsForMatch: async () => localEvents },
+    );
+    const browserGrid = createRecoveredGridFromSession(browserHydrated);
+    const browserRecovered =
+      await InteractiveSession.fromSessionAsync(browserHydrated);
+    // Server recovery path: rebuildSessionFromEvents
+    const serverRecovered = await rebuildSessionFromEvents(
+      hosted.session.getSession().id,
+      hostedEvents,
+    );
+    // Both producers played the same battle on the same dice.
+    expect(hosted.session.getState().units).toEqual(
+      local.session.getState().units,
+    );
+    expect(hosted.session.getState().terrainOverrides).toStrictEqual(
+      local.session.getState().terrainOverrides,
+    );
+    expect(browserRecovered.getState()).toEqual(local.session.getState());
+    expect(serverRecovered.getState()).toEqual(hosted.session.getState());
+    return {
+      live: local.session,
+      hosted: hosted.session,
+      mediumLaserId: local.mediumLaserId,
+      localEvents,
+      hostedEvents,
+      browserHydrated,
+      browserGrid,
+      browserRecovered,
+      serverRecovered,
+    };
+  }
+
+  function replayHexAt10(events: readonly IGameEvent[]) {
+    return deriveHexMapStateFromEvents(
+      events,
+      events[events.length - 1].sequence,
+    ).hexTerrain.find(
+      (hex) => hex.coordinate.q === 1 && hex.coordinate.r === 0,
+    );
+  }
+
   function declareMediumLaserAttack(
     session: InteractiveSession,
     weaponId: string,
@@ -418,7 +500,17 @@ describe('browser and server recovery terrain elevation parity', () => {
   }
 
   it('preserves base elevation +1, partial cover (+1), and covered hull-down (+2) across live, browser cold recovery, server recovery, and replay projection after partial TerrainChanged', async () => {
-    const { session: live, mediumLaserId } = buildCoverBattleSession({
+    const {
+      live,
+      hosted,
+      mediumLaserId,
+      localEvents,
+      hostedEvents,
+      browserHydrated,
+      browserGrid,
+      browserRecovered,
+      serverRecovered,
+    } = await recoverCoverBattle({
       pilotWounds: 2,
       oppHullDown: true,
       terrainEvents: [
@@ -426,47 +518,28 @@ describe('browser and server recovery terrain elevation parity', () => {
       ],
     });
 
-    const matchId = live.getSession().id;
-    const wireEvents = JSON.parse(
-      JSON.stringify(live.getSession().events),
-    ) as IGameEvent[];
-
-    // Browser cold recovery path: hydrateRecoverableSessionFromMatchLog -> createRecoveredGridFromSession -> fromSessionAsync
-    const browserHydrated = await hydrateRecoverableSessionFromMatchLog(
-      matchId,
-      { getEventsForMatch: async () => wireEvents },
-    );
-    const browserGrid = createRecoveredGridFromSession(browserHydrated);
-    const browserRecovered =
-      await InteractiveSession.fromSessionAsync(browserHydrated);
-
-    // Server recovery path: rebuildSessionFromEvents
-    const serverRecovered = await rebuildSessionFromEvents(matchId, wireEvents);
-
     // Replay map projection path
-    const replayState = deriveHexMapStateFromEvents(
-      wireEvents,
-      wireEvents[wireEvents.length - 1].sequence,
-    );
-    const replayHex = replayState.hexTerrain.find(
-      (hex) => hex.coordinate.q === 1 && hex.coordinate.r === 0,
-    );
+    const replayHex = replayHexAt10(localEvents);
+    expect(replayHexAt10(hostedEvents)).toEqual(replayHex);
 
     // Exact event-boundary state parity across live, browser, and server recovery
     expect(browserHydrated.currentState.terrainOverrides).toStrictEqual(
       live.getState().terrainOverrides,
     );
     expect(serverRecovered.getState().terrainOverrides).toStrictEqual(
+      hosted.getState().terrainOverrides,
+    );
+    expect(serverRecovered.getState().terrainOverrides).toStrictEqual(
       live.getState().terrainOverrides,
     );
     expect(browserHydrated.currentState).toEqual(live.getState());
-    expect(serverRecovered.getState()).toEqual(live.getState());
+    expect(serverRecovered.getState()).toEqual(hosted.getState());
     expect(
       JSON.parse(JSON.stringify(browserHydrated.currentState)),
     ).toStrictEqual(JSON.parse(JSON.stringify(live.getState())));
     expect(
       JSON.parse(JSON.stringify(serverRecovered.getState())),
-    ).toStrictEqual(JSON.parse(JSON.stringify(live.getState())));
+    ).toStrictEqual(JSON.parse(JSON.stringify(hosted.getState())));
     expect(
       digestReplayCheckpointState(
         browserHydrated.currentState.terrainOverrides,
@@ -487,7 +560,9 @@ describe('browser and server recovery terrain elevation parity', () => {
         JSON.parse(JSON.stringify(serverRecovered.getState())),
       ),
     ).toBe(
-      digestReplayCheckpointState(JSON.parse(JSON.stringify(live.getState()))),
+      digestReplayCheckpointState(
+        JSON.parse(JSON.stringify(hosted.getState())),
+      ),
     );
 
     // Recovered grid elevation & terrain parity
@@ -507,6 +582,7 @@ describe('browser and server recovery terrain elevation parity', () => {
 
     // Combat to-hit parity: Gunnery 4 + Hull-Down +2 + Pilot Wounds +2 = 8
     const liveDecl = declareMediumLaserAttack(live, mediumLaserId);
+    const hostedDecl = declareMediumLaserAttack(hosted, mediumLaserId);
     const browserDecl = declareMediumLaserAttack(
       browserRecovered,
       mediumLaserId,
@@ -514,6 +590,8 @@ describe('browser and server recovery terrain elevation parity', () => {
     const serverDecl = declareMediumLaserAttack(serverRecovered, mediumLaserId);
 
     expect(liveDecl.toHitNumber).toBe(8);
+    expect(hostedDecl.toHitNumber).toBe(8);
+    expect(hostedDecl.modifiers).toEqual(liveDecl.modifiers);
     expect(browserDecl.toHitNumber).toBe(8);
     expect(serverDecl.toHitNumber).toBe(8);
     expect(browserDecl.modifiers).toEqual(liveDecl.modifiers);
@@ -527,28 +605,25 @@ describe('browser and server recovery terrain elevation parity', () => {
   });
 
   it('preserves partial cover (+1 -> TN 5) without hull-down across browser and server recovery after partial TerrainChanged', async () => {
-    const { session: live, mediumLaserId } = buildCoverBattleSession({
+    const {
+      live,
+      hosted,
+      mediumLaserId,
+      localEvents,
+      hostedEvents,
+      browserRecovered,
+      serverRecovered,
+    } = await recoverCoverBattle({
       pilotWounds: 0,
       oppHullDown: false,
       terrainEvents: [
         { terrain: TerrainType.Rough, reason: 'battlefield_wreckage' },
       ],
     });
-
-    const matchId = live.getSession().id;
-    const wireEvents = JSON.parse(
-      JSON.stringify(live.getSession().events),
-    ) as IGameEvent[];
-
-    const browserHydrated = await hydrateRecoverableSessionFromMatchLog(
-      matchId,
-      { getEventsForMatch: async () => wireEvents },
-    );
-    const browserRecovered =
-      await InteractiveSession.fromSessionAsync(browserHydrated);
-    const serverRecovered = await rebuildSessionFromEvents(matchId, wireEvents);
+    expect(replayHexAt10(hostedEvents)).toEqual(replayHexAt10(localEvents));
 
     const liveDecl = declareMediumLaserAttack(live, mediumLaserId);
+    const hostedDecl = declareMediumLaserAttack(hosted, mediumLaserId);
     const browserDecl = declareMediumLaserAttack(
       browserRecovered,
       mediumLaserId,
@@ -556,6 +631,8 @@ describe('browser and server recovery terrain elevation parity', () => {
     const serverDecl = declareMediumLaserAttack(serverRecovered, mediumLaserId);
 
     expect(liveDecl.toHitNumber).toBe(5);
+    expect(hostedDecl.toHitNumber).toBe(5);
+    expect(hostedDecl.modifiers).toEqual(liveDecl.modifiers);
     expect(browserDecl.toHitNumber).toBe(5);
     expect(serverDecl.toHitNumber).toBe(5);
     expect(browserDecl.modifiers).toEqual(liveDecl.modifiers);
@@ -566,7 +643,15 @@ describe('browser and server recovery terrain elevation parity', () => {
   });
 
   it('lowers base elevation to 0 on explicit elevation 0 and keeps 0 across a later partial TerrainChanged in browser and server recovery', async () => {
-    const { session: live, mediumLaserId } = buildCoverBattleSession({
+    const {
+      live,
+      hosted,
+      mediumLaserId,
+      localEvents,
+      hostedEvents,
+      browserRecovered,
+      serverRecovered,
+    } = await recoverCoverBattle({
       pilotWounds: 2,
       oppHullDown: true,
       terrainEvents: [
@@ -578,26 +663,8 @@ describe('browser and server recovery terrain elevation parity', () => {
         { terrain: TerrainType.Rough, reason: 'battlefield_wreckage' },
       ],
     });
-
-    const matchId = live.getSession().id;
-    const wireEvents = JSON.parse(
-      JSON.stringify(live.getSession().events),
-    ) as IGameEvent[];
-
-    const browserHydrated = await hydrateRecoverableSessionFromMatchLog(
-      matchId,
-      { getEventsForMatch: async () => wireEvents },
-    );
-    const browserRecovered =
-      await InteractiveSession.fromSessionAsync(browserHydrated);
-    const serverRecovered = await rebuildSessionFromEvents(matchId, wireEvents);
-    const replayState = deriveHexMapStateFromEvents(
-      wireEvents,
-      wireEvents[wireEvents.length - 1].sequence,
-    );
-    const replayHex = replayState.hexTerrain.find(
-      (hex) => hex.coordinate.q === 1 && hex.coordinate.r === 0,
-    );
+    const replayHex = replayHexAt10(localEvents);
+    expect(replayHexAt10(hostedEvents)).toEqual(replayHex);
 
     expect(browserRecovered.getGrid().hexes.get('1,0')).toMatchObject({
       elevation: 0,
@@ -610,6 +677,8 @@ describe('browser and server recovery terrain elevation parity', () => {
     expect(replayHex?.elevation).toBe(0);
 
     // With cover elevation lowered to 0, hull-down and partial cover no longer apply -> Gunnery 4 + Wounds 2 = 6
+    const liveDecl = declareMediumLaserAttack(live, mediumLaserId);
+    const hostedDecl = declareMediumLaserAttack(hosted, mediumLaserId);
     const browserDecl = declareMediumLaserAttack(
       browserRecovered,
       mediumLaserId,
@@ -617,6 +686,14 @@ describe('browser and server recovery terrain elevation parity', () => {
     const serverDecl = declareMediumLaserAttack(serverRecovered, mediumLaserId);
     expect(browserDecl.toHitNumber).toBe(6);
     expect(serverDecl.toHitNumber).toBe(6);
+    for (const current of [liveDecl, hostedDecl]) {
+      expect(current.toHitNumber).toBe(browserDecl.toHitNumber);
+      expect(current.modifiers).toEqual(browserDecl.modifiers);
+    }
+    expect(serverDecl.modifiers).toEqual(browserDecl.modifiers);
+    expect(hosted.getState().terrainOverrides).toStrictEqual(
+      live.getState().terrainOverrides,
+    );
     expect(
       serverDecl.modifiers.some(
         (m) => m.name === 'Hull-Down' || m.name === 'Partial Cover',
@@ -625,7 +702,15 @@ describe('browser and server recovery terrain elevation parity', () => {
   });
 
   it('preserves a previous explicit elevation 2 override across a later partial TerrainChanged in browser and server recovery', async () => {
-    const { session: live } = buildCoverBattleSession({
+    const {
+      live,
+      hosted,
+      mediumLaserId,
+      localEvents,
+      hostedEvents,
+      browserRecovered,
+      serverRecovered,
+    } = await recoverCoverBattle({
       pilotWounds: 0,
       oppHullDown: false,
       terrainEvents: [
@@ -637,35 +722,26 @@ describe('browser and server recovery terrain elevation parity', () => {
         { terrain: TerrainType.Rough, reason: 'battlefield_wreckage' },
       ],
     });
-
-    const matchId = live.getSession().id;
-    const wireEvents = JSON.parse(
-      JSON.stringify(live.getSession().events),
-    ) as IGameEvent[];
-
-    const browserHydrated = await hydrateRecoverableSessionFromMatchLog(
-      matchId,
-      { getEventsForMatch: async () => wireEvents },
-    );
-    const browserRecovered =
-      await InteractiveSession.fromSessionAsync(browserHydrated);
-    const serverRecovered = await rebuildSessionFromEvents(matchId, wireEvents);
-    const replayState = deriveHexMapStateFromEvents(
-      wireEvents,
-      wireEvents[wireEvents.length - 1].sequence,
-    );
-    const replayHex = replayState.hexTerrain.find(
-      (hex) => hex.coordinate.q === 1 && hex.coordinate.r === 0,
-    );
+    const replayHex = replayHexAt10(localEvents);
+    expect(replayHexAt10(hostedEvents)).toEqual(replayHex);
 
     expect(browserRecovered.getGrid().hexes.get('1,0')).toMatchObject({
       elevation: 2,
       terrain: TerrainType.Rough,
     });
+    expect(hosted.getState().terrainOverrides).toStrictEqual(
+      live.getState().terrainOverrides,
+    );
     expect(serverRecovered.getGrid().hexes.get('1,0')).toMatchObject({
       elevation: 2,
       terrain: TerrainType.Rough,
     });
     expect(replayHex?.elevation).toBe(2);
+    for (const current of [live, hosted]) {
+      expect(current.getGrid().hexes.get('1,0')).toMatchObject({
+        elevation: 2,
+        terrain: TerrainType.Rough,
+      });
+    }
   });
 });

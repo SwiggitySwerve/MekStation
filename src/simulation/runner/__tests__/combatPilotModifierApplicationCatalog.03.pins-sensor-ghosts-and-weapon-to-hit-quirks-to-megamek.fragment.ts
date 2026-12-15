@@ -1,3 +1,4 @@
+/** @spec openspec/specs/combat-catalog-rules-parity/spec.md */
 import type {
   CombatSupportSourceRef,
   ICombatFeatureSupportEntry,
@@ -300,7 +301,7 @@ it('represents Eagle Eyes active-probe range and minefield detonation relief', (
     expect.arrayContaining([
       'MegaMek Entity.getBAPRange adds a +1 active-probe range bonus when the pilot has MISC_EAGLE_EYES.',
       'MekStation represented active-probe ECM counter range accepts eagleEyesRangeBonus and adds one hex without changing base probe ranges.',
-      'MekStation createInitialState seeds eagleEyesRangeBonus from hydrated fullUnit ability ids for represented active-probe state.',
+      'MekStation buildElectronicWarfareState, called by createInitialState, seeds eagleEyesRangeBonus from hydrated fullUnit ability ids for represented active-probe state.',
       'MekStation electronic warfare coverage proves Eagle Eyes extends represented active-probe Guardian ECM countering by one hex.',
       'MekStation GameCreated coverage proves hydrated eagle_eyes ability state is projected onto active probes as eagleEyesRangeBonus.',
     ]),

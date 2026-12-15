@@ -45,7 +45,6 @@ import {
   withoutClientFence,
 } from '@/services/campaignPersistence/campaignSourceMaterialization';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
-import { developmentBattleEnabled } from '@/types/gameplay/ReplayFidelityVersion';
 import { logger } from '@/utils/logger';
 
 import { deleteCampaignUnitConstructions } from './CampaignUnitConstructionStore';
@@ -399,11 +398,8 @@ export function listCampaignSummaries(): ICampaignListResult {
 
   const summaries: ICampaignSummary[] = [];
   const workspaces = rows.length ? soloWorkspaceIds(db) : new Set<string>();
-  const showWorkspaces = developmentBattleEnabled();
   const omitted: ICampaignListOmission[] = [];
   for (const row of rows) {
-    // Keep development saves intact when this build cannot open them.
-    if (!showWorkspaces && workspaces.has(row.id)) continue;
     let parsed: unknown;
     try {
       parsed = JSON.parse(row.payload);

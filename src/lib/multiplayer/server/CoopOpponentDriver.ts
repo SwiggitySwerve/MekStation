@@ -1,3 +1,4 @@
+/** @spec openspec/specs/multiplayer-server/spec.md */
 import { createHash } from 'node:crypto';
 
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
@@ -127,17 +128,18 @@ export async function driveCoopOpponent(input: {
           ) {
             throw new Error('opponent-command-stale');
           }
+          // The digest is public (match id, head, unit), so it seeds only the
+          // AI's choices. Dice come from the host's private source, whose
+          // capture returns a refused command's rolls like a player's.
+          // Without that source, refuse rather than roll from a seed.
+          if (deps.d6Roller == null)
+            throw new Error('opponent-dice-unavailable');
           return decideCommandBatch(
             ctx.session,
             (scratch) => {
               scratch.runAITurn(GameSide.Opponent, unitId);
             },
-            {
-              ...deps,
-              randomSeed: parseInt(digest.slice(0, 8), 16),
-              diceSeed: parseInt(digest.slice(8, 16), 16),
-              d6Roller: undefined,
-            },
+            { ...deps, randomSeed: parseInt(digest.slice(0, 8), 16) },
           );
         },
       );

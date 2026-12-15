@@ -1,5 +1,5 @@
 /**
- * State and submit for the development-only solo campaign path. The submit
+ * State and submit for the solo campaign path. The submit
  * sends one enrollment to the server and writes no browser campaign, pilot
  * or roster store.
  *
@@ -13,7 +13,6 @@ import type { HouseRulesDraft } from '@/types/gameplay/HouseRules';
 
 import { soloOperationsPath } from '@/lib/campaign/soloRoutes';
 import { createSoloWorkspace } from '@/pages-modules/gameplay/campaigns/solo/soloClient';
-import { developmentBattleEnabled } from '@/types/gameplay/ReplayFidelityVersion';
 
 import {
   DEFAULT_SOLO_BATTLE_RULES,
@@ -21,8 +20,6 @@ import {
 } from './CreateCampaignPage.soloEnrollment';
 
 export interface ISoloCampaignDraft {
-  /** Offered only where development battles are enabled. */
-  readonly available: boolean;
   readonly enabled: boolean;
   readonly setEnabled: (enabled: boolean) => void;
   readonly battleRules: HouseRulesDraft;
@@ -30,14 +27,12 @@ export interface ISoloCampaignDraft {
 }
 
 export function useSoloCampaignDraft(): ISoloCampaignDraft {
-  const [available] = useState(developmentBattleEnabled);
   const [enabled, setEnabled] = useState(false);
   const [battleRules, setBattleRules] = useState<HouseRulesDraft>(
     DEFAULT_SOLO_BATTLE_RULES,
   );
   return {
-    available,
-    enabled: available && enabled,
+    enabled,
     setEnabled,
     battleRules,
     setBattleRules,

@@ -8,6 +8,12 @@
  * `Math.random` d6) - never a fixed seed, which would give every old save
  * the same dice on every load. OPEN (D-8): resume design (b) assigns a
  * fresh persisted seed at recovery instead.
+ *
+ * The old save is a producer 2 log written through the shared historical
+ * owner and read back by the hydration reader. A current local battle comes
+ * from `GameEngine`, whose recorder stamps its dice: its reloads continue
+ * on the recorded stream, never the ambient one.
+ * @spec openspec/specs/game-session-management/spec.md
  */
 
 // The catalog adapter is mocked as in InteractiveSession.recovery.test.ts:
@@ -17,16 +23,24 @@ jest.mock('../adapters/CompendiumAdapter', () => ({
   adaptUnit: jest.fn(),
 }));
 
+import type { IGameEvent, IGameSession, IGameUnit } from '@/types/gameplay';
+
+import { LocalBattleRandomError } from '@/simulation/core/recoverLocalBattleRandom';
 import { GameEventType, GameSide } from '@/types/gameplay';
 import { Facing, LockState, MovementType } from '@/types/gameplay';
+import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
+import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 
 import type { IAdaptedUnit } from '../types';
 
 import { adaptUnit } from '../adapters/CompendiumAdapter';
+import { GameEngine } from '../GameEngine';
 import { InteractiveSession } from '../InteractiveSession';
 import {
   advanceHostToEndWithQueuedPsr,
   makePsrFixtureHost,
+  PSR_FIXTURE_OPPONENT,
+  PSR_FIXTURE_PLAYER,
 } from './InteractiveSession.psrEndFixture.test-helpers';
 
 function adaptedStub(unitRef: string, side: GameSide): IAdaptedUnit {
@@ -54,6 +68,92 @@ function adaptedStub(unitRef: string, side: GameSide): IAdaptedUnit {
   };
 }
 
+function storedCopy(events: readonly IGameEvent[]): IGameEvent[] {
+  return JSON.parse(JSON.stringify(events)) as IGameEvent[];
+}
+
+/** The same End-phase position, as an old save stored it before seeds. */
+function oldSaveAtEndWithQueuedPsr(): IGameSession {
+  const host = makePsrFixtureHost();
+  advanceHostToEndWithQueuedPsr(host);
+  const live = host.getSession();
+  return hydrateGameSessionFromEvents(
+    live.id,
+    historicalBattleEvents(storedCopy(live.events)),
+  );
+}
+
+const FIXTURE_UNITS: readonly IGameUnit[] = [
+  {
+    id: PSR_FIXTURE_PLAYER,
+    name: 'Atlas',
+    side: GameSide.Player,
+    unitRef: PSR_FIXTURE_PLAYER,
+    pilotRef: 'pilot-player',
+    gunnery: 4,
+    piloting: 5,
+  },
+  {
+    id: PSR_FIXTURE_OPPONENT,
+    name: 'Marauder',
+    side: GameSide.Opponent,
+    unitRef: PSR_FIXTURE_OPPONENT,
+    pilotRef: 'pilot-opponent',
+    gunnery: 4,
+    piloting: 5,
+  },
+];
+
+/** A current local battle from GameEngine, with its dice recorded. */
+function currentLocalBattleAtEnd(): InteractiveSession {
+  const live = new GameEngine({
+    seed: 7,
+    mapRadius: 5,
+    turnLimit: 30,
+  }).createInteractiveSession(
+    [
+      {
+        ...adaptedStub(PSR_FIXTURE_PLAYER, GameSide.Player),
+        position: { q: 0, r: 5 },
+      },
+    ],
+    [
+      {
+        ...adaptedStub(PSR_FIXTURE_OPPONENT, GameSide.Opponent),
+        position: { q: 0, r: 4 },
+        facing: Facing.South,
+      },
+    ],
+    FIXTURE_UNITS,
+  );
+  advanceHostToEndWithQueuedPsr(live);
+  return live;
+}
+
+function psrResolved(session: InteractiveSession): readonly unknown[] {
+  return session
+    .getSession()
+    .events.filter((event) => event.type === GameEventType.PSRResolved)
+    .map((event) => event.payload);
+}
+
+async function endTurnWithAmbient(
+  session: IGameSession,
+  value: number,
+): Promise<{ readonly payloads: readonly unknown[]; readonly reads: number }> {
+  const recovered = await InteractiveSession.fromSessionAsync(session);
+  const random = jest.spyOn(Math, 'random').mockReturnValue(value);
+  try {
+    recovered.advancePhase(); // End -> next turn: resolves the queued PSR
+    return {
+      payloads: psrResolved(recovered),
+      reads: random.mock.calls.length,
+    };
+  } finally {
+    random.mockRestore();
+  }
+}
+
 describe('InteractiveSession.fromSessionAsync without a persisted seed', () => {
   beforeEach(() => {
     (adaptUnit as jest.Mock).mockImplementation(
@@ -63,10 +163,12 @@ describe('InteractiveSession.fromSessionAsync without a persisted seed', () => {
   });
 
   it('loads an old save and finishes the turn, rolling the PSR as main did', async () => {
-    const host = makePsrFixtureHost();
-    advanceHostToEndWithQueuedPsr(host);
-    const snapshot = host.getSession();
+    const snapshot = oldSaveAtEndWithQueuedPsr();
+    expect(snapshot.events[0].payload).toMatchObject({
+      replayFidelityVersion: 2,
+    });
     expect(snapshot.config.seed).toBeUndefined();
+    expect(snapshot.config.houseRules).toBeUndefined();
     const recovered = await InteractiveSession.fromSessionAsync(snapshot);
     const turnBefore = recovered.getState().turn;
 
@@ -84,33 +186,56 @@ describe('InteractiveSession.fromSessionAsync without a persisted seed', () => {
     // The legacy unseeded roller: the same ambient d6 main used.
     expect(ambientReads).toBeGreaterThan(0);
     expect(recovered.getState().turn).toBe(turnBefore + 1);
-    expect(
-      recovered
-        .getSession()
-        .events.filter((event) => event.type === GameEventType.PSRResolved),
-    ).toHaveLength(1);
+    expect(psrResolved(recovered)).toHaveLength(1);
   });
 
   it('does not give two loads of the same old save fixed dice', async () => {
-    const host = makePsrFixtureHost();
-    advanceHostToEndWithQueuedPsr(host);
-    const snapshot = host.getSession();
+    const snapshot = oldSaveAtEndWithQueuedPsr();
 
-    const rollsFor = async (value: number): Promise<unknown> => {
-      const recovered = await InteractiveSession.fromSessionAsync(snapshot);
-      const random = jest.spyOn(Math, 'random').mockReturnValue(value);
-      try {
-        recovered.advancePhase();
-      } finally {
-        random.mockRestore();
-      }
-      const resolved = recovered
-        .getSession()
-        .events.filter((event) => event.type === GameEventType.PSRResolved);
-      return resolved[0]?.payload;
-    };
+    const low = await endTurnWithAmbient(snapshot, 0.0);
+    const high = await endTurnWithAmbient(snapshot, 0.99);
 
     // The dice follow the ambient source, so a fixed seed would make these equal.
-    expect(await rollsFor(0.0)).not.toEqual(await rollsFor(0.99));
+    expect(low.reads).toBeGreaterThan(0);
+    expect(high.reads).toBeGreaterThan(0);
+    expect(low.payloads).toHaveLength(1);
+    expect(high.payloads).toHaveLength(1);
+    expect(low.payloads[0]).toMatchObject({ passed: false });
+    expect(high.payloads[0]).toMatchObject({ passed: true });
+    expect(low.payloads).not.toEqual(high.payloads);
+  });
+
+  it('continues a current local battle on its recorded dice, never the ambient source', async () => {
+    const live = currentLocalBattleAtEnd();
+    const stored = live.getSession();
+    expect(stored.config.seed).toBe(7);
+    expect(stored.config.houseRules).toBeDefined();
+    const snapshot = hydrateGameSessionFromEvents(
+      stored.id,
+      storedCopy(stored.events),
+    );
+
+    const low = await endTurnWithAmbient(snapshot, 0.0);
+    const high = await endTurnWithAmbient(snapshot, 0.99);
+    live.advancePhase();
+
+    expect(low.reads).toBe(0);
+    expect(high.reads).toBe(0);
+    expect(low.payloads).toHaveLength(1);
+    expect(low.payloads).toEqual(high.payloads);
+    expect(low.payloads).toEqual(psrResolved(live));
+  });
+
+  it('refuses a current recorded-rules log whose dice were never recorded', async () => {
+    const host = makePsrFixtureHost();
+    advanceHostToEndWithQueuedPsr(host);
+    const stored = host.getSession();
+    expect(stored.config.houseRules).toBeDefined();
+
+    await expect(
+      InteractiveSession.fromSessionAsync(
+        hydrateGameSessionFromEvents(stored.id, storedCopy(stored.events)),
+      ),
+    ).rejects.toThrow(LocalBattleRandomError);
   });
 });

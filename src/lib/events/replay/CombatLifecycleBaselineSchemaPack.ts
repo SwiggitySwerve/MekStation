@@ -19,7 +19,7 @@
  * Not wired to production replay: per the change law, packs stay unwired
  * until the task-11 exhaustive-composition proof.
  *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
+ * @spec openspec/specs/event-store/spec.md
  */
 
 import { z } from 'zod';
@@ -28,7 +28,7 @@ import { ammoCapacityByBin } from '@/types/gameplay/AmmoTypes';
 import { campaignConditionSchema } from '@/types/gameplay/CampaignCondition';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import {
-  DEVELOPMENT_REPLAY_RELEASE,
+  RECORDED_BATTLE_RELEASE,
   validateReplayFidelityVersion,
 } from '@/types/gameplay/ReplayFidelityVersion';
 
@@ -38,7 +38,7 @@ import {
   c3NetworkStateSchema,
   encounterMetaSchema,
   gameConfigSchema,
-  developmentGameConfigSchema,
+  recordedGameConfigSchema,
   gamePhaseSchema,
   gameSideSchema,
   gameUnitSchema,
@@ -70,7 +70,8 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
       replayFidelityVersion: z
         .custom((value) => {
           try {
-            validateReplayFidelityVersion(value);
+            // This immutable registration predates recorded choices.
+            validateReplayFidelityVersion(value, 2);
             return true;
           } catch {
             return false;
@@ -145,7 +146,7 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
 } satisfies Record<CombatLifecycleEventType, z.ZodType>;
 
 /** Development reader. The published schema, ID and checkpoint registry stay intact. */
-const developmentGameUnitSchema = gameUnitSchema
+const recordedGameUnitSchema = gameUnitSchema
   .safeExtend({
     campaignCondition: campaignConditionSchema.optional(),
   })
@@ -207,12 +208,12 @@ const developmentGameUnitSchema = gameUnitSchema
     }
   });
 
-export const developmentGameCreatedSchema = COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS[
+export const recordedGameCreatedSchema = COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS[
   GameEventType.GameCreated
 ].extend({
-  replayFidelityVersion: z.literal(DEVELOPMENT_REPLAY_RELEASE.writer),
-  config: developmentGameConfigSchema,
-  units: z.array(developmentGameUnitSchema),
+  replayFidelityVersion: z.literal(RECORDED_BATTLE_RELEASE.writer),
+  config: recordedGameConfigSchema,
+  units: z.array(recordedGameUnitSchema),
 });
 
 /** The eight runtime discriminant values this pack registers. */

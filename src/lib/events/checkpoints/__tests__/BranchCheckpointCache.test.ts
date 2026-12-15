@@ -475,4 +475,164 @@ describe('branch checkpoint cache', () => {
       ),
     ).toThrow(BranchCheckpointError);
   });
+
+  it('offer checks exact revisions and skips parsing stale checkpoint payloads', async () => {
+    const db = database();
+    cache(db).record(PIPELINE, 1, CHAIN[1] as string, stateAt(1), RECORDED_AT);
+    for (const rev of [2, 3, 4, 5, 6]) {
+      cache(db).record(
+        PIPELINE,
+        rev,
+        sha256Sync(`stale-branch-digest-${rev}`),
+        stateAt(rev),
+        RECORDED_AT,
+      );
+    }
+
+    const parseSpy = jest.spyOn(JSON, 'parse');
+    try {
+      const offer = await cache(db).offer(PIPELINE, 6, historyReader());
+      expect(offer?.metadata.revision).toBe(1);
+      expect(offer?.expected.sourceTailDigest).toBe(CHAIN[1]);
+      // Only the single matching row at revision 1 should parse state_json.
+      expect(parseSpy).toHaveBeenCalledTimes(1);
+
+      // Even if a higher revision's live digest collides with a lower row's
+      // stored source_tail_digest, exact-revision lookup must not scan or parse
+      // the lower row while checking the higher revision.
+      parseSpy.mockClear();
+      const collisionReader: IBranchHistoryReader = {
+        chainDigestAt: async (rev) => (rev === 6 ? (CHAIN[1] as string) : null),
+        readTail: async () => [],
+      };
+      await expect(
+        cache(db).offer(PIPELINE, 6, collisionReader),
+      ).resolves.toBeNull();
+      expect(parseSpy).toHaveBeenCalledTimes(0);
+    } finally {
+      parseSpy.mockRestore();
+    }
+  });
+
+  it('offer rejects corrupt, torn, and non-canonicalizable rows with matching live digests while skipping stale payloads', async () => {
+    const db = database();
+    cache(db).record(PIPELINE, 1, CHAIN[1] as string, stateAt(1), RECORDED_AT);
+    cache(db).record(
+      PIPELINE,
+      2,
+      sha256Sync('stale-rev-2'),
+      stateAt(2),
+      RECORDED_AT,
+    );
+    const streamKey = JSON.stringify([STREAM.streamType, STREAM.streamId]);
+    const insertRaw = db.prepare(
+      `INSERT INTO replay_checkpoints (
+        checkpoint_id, stream_id, branch_id, revision,
+        schema_pipeline_fingerprint, projector_id, projector_version,
+        source_tail_digest, state_digest, state_json, recorded_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    const validStateDigest = (
+      db
+        .prepare(
+          `SELECT state_digest FROM replay_checkpoints WHERE revision = 1`,
+        )
+        .get() as { state_digest: string }
+    ).state_digest;
+    // Rev 3: matching live digest, tampered state_json (digest mismatch)
+    insertRaw.run(
+      'ckpt-corrupt-3',
+      streamKey,
+      PIPELINE.branchId,
+      3,
+      PIPELINE.schemaPipelineFingerprint,
+      PIPELINE.projectorId,
+      PIPELINE.projectorVersion,
+      CHAIN[3] as string,
+      validStateDigest,
+      '{"damage":9999,"applied":[]}',
+      RECORDED_AT,
+    );
+    // Rev 4: matching live digest, torn JSON
+    insertRaw.run(
+      'ckpt-torn-4',
+      streamKey,
+      PIPELINE.branchId,
+      4,
+      PIPELINE.schemaPipelineFingerprint,
+      PIPELINE.projectorId,
+      PIPELINE.projectorVersion,
+      CHAIN[4] as string,
+      validStateDigest,
+      '{"damage":',
+      RECORDED_AT,
+    );
+    // Rev 5: matching live digest, lone-surrogate JSON
+    insertRaw.run(
+      'ckpt-surrogate-5',
+      streamKey,
+      PIPELINE.branchId,
+      5,
+      PIPELINE.schemaPipelineFingerprint,
+      PIPELINE.projectorId,
+      PIPELINE.projectorVersion,
+      CHAIN[5] as string,
+      validStateDigest,
+      '"' + '\\ud800' + '"',
+      RECORDED_AT,
+    );
+    // Rev 6: stale digest
+    cache(db).record(
+      PIPELINE,
+      6,
+      sha256Sync('stale-rev-6'),
+      stateAt(6),
+      RECORDED_AT,
+    );
+
+    const parseSpy = jest.spyOn(JSON, 'parse');
+    try {
+      const offer = await cache(db).offer(PIPELINE, 6, historyReader());
+      expect(offer?.metadata.revision).toBe(1);
+      // Parses ONLY revs 5, 4, 3 (matching live digest, failed integrity) + rev 1 (valid).
+      // Stale revs 6 and 2 must not parse state_json.
+      expect(parseSpy).toHaveBeenCalledTimes(4);
+    } finally {
+      parseSpy.mockRestore();
+    }
+  });
+
+  it('record collision check inspects only the colliding revision without scanning earlier rows', () => {
+    const db = database();
+    for (const rev of [1, 2, 3, 4]) {
+      cache(db).record(
+        PIPELINE,
+        rev,
+        CHAIN[rev] as string,
+        stateAt(rev),
+        RECORDED_AT,
+      );
+    }
+
+    const rev2State = stateAt(2);
+    const parseSpy = jest.spyOn(JSON, 'parse');
+    try {
+      // Claiming rev 4 with rev 2's digest and state must still collide at rev 4
+      // and must not scan/parse lower revisions 3, 2, 1.
+      expect(() =>
+        cache(db).record(
+          PIPELINE,
+          4,
+          CHAIN[2] as string,
+          rev2State,
+          RECORDED_AT,
+        ),
+      ).toThrow(ReplayCheckpointError);
+      // 1 parse in repository.record() to verify the incoming stateJson before INSERT;
+      // 0 parses in identicalOccupant() because rev 4's sourceTailDigest differs from CHAIN[2].
+      expect(parseSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      parseSpy.mockRestore();
+    }
+  });
 });

@@ -1,3 +1,4 @@
+/** @spec openspec/specs/combat-catalog-rules-parity/spec.md */
 import type {
   AmmoCompatibilityGapClass,
   AmmoCompatibilitySupportId,
@@ -232,8 +233,8 @@ it('tracks runner-vs-interactive parity and marks cross-stack gaps', () => {
     sourceRefsFor('movement-validation').map(({ citation }) => citation),
   ).toEqual(
     expect.arrayContaining([
-      'MekStation GameEngine.runMovementPhase validates bot movement through validateMovement before MovementDeclared emission.',
-      'MekStation InteractiveSession movement actions use the same validateMovement, event-path, declareMovement, and lockMovement flow.',
+      'MekStation GameEngine.runMovementPhase commits bot movement through executeAuthoritativeAIMovement, which validates it with planAuthoritativeAIMovement and planMovement (the validateMovement planner) before MovementDeclared emission.',
+      'MekStation InteractiveSession calls validateCommittedMovement before declareMovement and lockMovement, using the validated path for the movement event.',
     ]),
   );
   expect(

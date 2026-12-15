@@ -1,7 +1,11 @@
 import type { IInfantry } from '@/types/unit/PersonnelInterfaces';
 
 import { VehicleLocation } from '@/types/construction/UnitLocation';
+import { RulesLevel } from '@/types/enums/RulesLevel';
+import { TechBase } from '@/types/enums/TechBase';
+import { WeightClass } from '@/types/enums/WeightClass';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
+import { Era } from '@/types/temporal/Era';
 import {
   AerospaceMotionType,
   GroundMotionType,
@@ -29,28 +33,40 @@ export function baseGameUnit(overrides: Partial<IGameUnit> = {}): IGameUnit {
   };
 }
 
+/**
+ * A complete construction record, as a recorded opening's `infantryInit`
+ * requires. Typed without a cast so the compiler rejects a partial platoon.
+ *
+ * @spec openspec/specs/infantry-unit-system/spec.md
+ * @spec openspec/specs/game-session-management/spec.md
+ */
 export function makeInfantryUnit(): IInfantry {
   return {
+    id: 'test-platoon',
+    name: 'Test Platoon TST-1',
     unitType: UnitType.INFANTRY,
     tonnage: 3,
-    weightClass: 'Light',
+    weightClass: WeightClass.LIGHT,
     metadata: {
       chassis: 'Test Platoon',
       model: 'TST-1',
-      era: 'Succession Wars',
+      era: Era.RENAISSANCE,
       year: 3025,
-      rulesLevel: 'Standard',
+      rulesLevel: RulesLevel.STANDARD,
     },
     totalWeight: 3,
     remainingTonnage: 0,
     isValid: true,
     validationErrors: [],
-    techBase: 'IS',
+    techBase: TechBase.INNER_SPHERE,
+    rulesLevel: RulesLevel.STANDARD,
     introductionYear: 3025,
+    era: Era.RENAISSANCE,
     extinctionYear: 0,
-    cBills: 0,
-    bv: 0,
-    crew: 28,
+    cost: 0,
+    battleValue: 0,
+    movement: { groundMP: 1, jumpMP: 0, umuMP: 0 },
+    armorPerTrooper: 0,
     squadSize: 7,
     numberOfSquads: 4,
     platoonStrength: 28,
@@ -64,7 +80,7 @@ export function makeInfantryUnit(): IInfantry {
     isAugmented: false,
     canSwarm: true,
     canLegAttack: true,
-  } as unknown as IInfantry;
+  };
 }
 
 export const SAMPLE_AERO_INIT = {

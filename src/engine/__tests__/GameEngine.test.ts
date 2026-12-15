@@ -1,4 +1,5 @@
 import type { IWeapon } from '@/simulation/ai/types';
+import type { IGameCreatedPayload } from '@/types/gameplay/GameSessionInterfaces';
 import type {
   IGameState,
   IGameUnit,
@@ -30,13 +31,22 @@ import {
   LockState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
+import {
+  STANDALONE_HOUSE_RULES,
+  DEFAULT_HOUSE_RULES_DRAFT,
+} from '@/types/gameplay/HouseRules';
 import { PSRTrigger } from '@/types/gameplay/PSRTriggerCodes';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { BiomeType, ScenarioObjectiveType } from '@/types/scenario';
 import { Era } from '@/types/temporal/Era';
+/** @spec openspec/specs/game-session-management/spec.md */
+import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
+import { readBattleDeployment } from '@/utils/gameplay/deployPlacement';
 import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
+import { createGameCreatedEvent } from '@/utils/gameplay/gameEvents/lifecycle';
 import { endGame } from '@/utils/gameplay/gameSession';
+import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
 import type { IAdaptedUnit } from '../types';
 
@@ -50,6 +60,16 @@ import {
   runMovementPhase,
   runPhysicalAttackPhase,
 } from '../GameEngine.phases';
+
+jest.mock('@/utils/gameplay/gameEvents/lifecycle', () => {
+  const actual = jest.requireActual<
+    typeof import('@/utils/gameplay/gameEvents/lifecycle')
+  >('@/utils/gameplay/gameEvents/lifecycle');
+  return {
+    ...actual,
+    createGameCreatedEvent: jest.fn(actual.createGameCreatedEvent),
+  };
+});
 
 jest.mock('../GameEngine.phases', () => {
   const actual = jest.requireActual<typeof import('../GameEngine.phases')>(
@@ -185,6 +205,20 @@ function runShortRangeGame(
   return { session, player };
 }
 
+/** Play the original C4 case from its pre-release opening. Only the first
+ * event factory changes. All commands, placement and rolls use the engine. */
+function runOriginalShortRangeGame(seed: number, mapRadius: number) {
+  jest.mocked(createGameCreatedEvent).mockImplementationOnce((...args) => {
+    const [input] = args;
+    if (typeof input === 'string')
+      throw new Error('Expected a structured engine opening');
+    expect(input.config).not.toHaveProperty('houseRules');
+    expect(input.config.seed).toBe(seed);
+    return historicalBattleOpening(input.gameId, input.config, input.units);
+  });
+  return runShortRangeGame(seed, mapRadius, 'center_torso');
+}
+
 function stationaryTestCombatants() {
   const attacker = {
     ...createTestUnit('player-1', GameSide.Player),
@@ -241,6 +275,48 @@ describe('GameEngine', () => {
   });
 
   describe('runToCompletion', () => {
+    it.each(['interactive', 'automated'])(
+      'carries a bound campaign selection into %s play',
+      (mode) => {
+        const rules = reviewHouseRules({
+          ...DEFAULT_HOUSE_RULES_DRAFT,
+          revision: 7,
+          overrides: { hullDownCover: 'stack', rangedPenaltyPerWound: 0 },
+        }).recorded;
+        const engine = new GameEngine({
+          seed: 13,
+          turnLimit: 1,
+          houseRules: rules,
+          optionalRules: ['terrain:clear'],
+        });
+        const args = [
+          [createTestUnit('a', GameSide.Player)],
+          [createTestUnit('b', GameSide.Opponent)],
+          [
+            createGameUnit('a', GameSide.Player),
+            createGameUnit('b', GameSide.Opponent),
+          ],
+          { campaignId: 'campaign-a', encounterId: 'encounter-a' },
+        ] as const;
+        const session =
+          mode === 'interactive'
+            ? engine.createInteractiveSession(...args).getSession()
+            : engine.runToCompletion(...args);
+        expect(session.events[0].payload).toMatchObject({
+          replayFidelityVersion: 3,
+          config: {
+            seed: 13,
+            houseRules: rules,
+            optionalRules: ['terrain:clear'],
+            campaignId: 'campaign-a',
+            encounterId: 'encounter-a',
+          },
+        });
+        expect(session.currentState.rangedRules).toEqual(rules.values);
+        expect(Object.isFrozen(session.config.houseRules?.values)).toBe(true);
+      },
+    );
+
     it('passes the same seeded dice to movement checks and physical resolution', () => {
       const movement = jest.mocked(runMovementPhase);
       const physical = jest.mocked(runPhysicalAttackPhase);
@@ -330,7 +406,11 @@ describe('GameEngine', () => {
     });
 
     it('retains ranged and physical attacks with resolved kick checks at close range', () => {
-      const { session } = runShortRangeGame(42, 6, 'center_torso');
+      const { session } = runOriginalShortRangeGame(42, 6);
+      expect(
+        readBattleDeployment(session.events[0].payload as IGameCreatedPayload)
+          .placements[1].position,
+      ).toEqual({ q: -2, r: -5 });
       expectNoMekStacking(session.events);
       for (const type of [
         GameEventType.AttackDeclared,
@@ -353,6 +433,36 @@ describe('GameEngine', () => {
       }
     });
 
+    it('fits an off-board starting hex before resolving a producer-3 close-range game', () => {
+      const { session } = runShortRangeGame(42, 6, 'center_torso');
+      expectNoMekStacking(session.events);
+      const { placements } = readBattleDeployment(
+        session.events[0].payload as IGameCreatedPayload,
+      );
+      expect(placements.map((p) => p.position)).toEqual([
+        { q: -2, r: 5 },
+        { q: -2, r: -4 },
+      ]);
+      const trace = [
+        GameEventType.AttackDeclared,
+        GameEventType.PhysicalAttackDeclared,
+        GameEventType.PSRTriggered,
+        GameEventType.PSRResolved,
+      ].map((type) =>
+        session.events.filter((e) => e.type === type).map((e) => e.turn),
+      );
+      for (const turns of trace) expect(turns).toEqual([9, 9, 14, 14]);
+      for (const event of session.events.filter(
+        (e) =>
+          e.type === GameEventType.PSRTriggered ||
+          e.type === GameEventType.PSRResolved,
+      )) {
+        expect((event.payload as IPSRTriggeredPayload).reasonCode).toBe(
+          PSRTrigger.Kicked,
+        );
+      }
+    });
+
     it('reserves both legs after an unlocated mount fires in a legacy game', () => {
       const { session } = runShortRangeGame(12345, 7, undefined);
       const declarations = session.events.filter(
@@ -369,7 +479,30 @@ describe('GameEngine', () => {
     it.each([42, 12345])(
       'preserves the C4 auto-resolve baseline for seed %i',
       (seed) => {
-        const { session, player } = runShortRangeGame(seed, 7, 'center_torso');
+        const { session, player } = runOriginalShortRangeGame(seed, 7);
+        const current = runShortRangeGame(seed, 7, 'center_torso').session;
+        const historical = session.events[0].payload as IGameCreatedPayload;
+        expect(current.events[0].payload).toEqual({
+          ...historical,
+          replayFidelityVersion: 3,
+          config: { ...historical.config, houseRules: STANDALONE_HOUSE_RULES },
+        });
+        const facts = (log: typeof session.events) =>
+          log
+            .slice(1)
+            .map(({ sequence, type, turn, phase, actorId, payload }) => ({
+              sequence,
+              type,
+              turn,
+              phase,
+              actorId,
+              payload,
+            }));
+        expect(facts(current.events)).toEqual(facts(session.events));
+        expect(current.currentState.units).toEqual(session.currentState.units);
+        expect(getGameEndedPayload(current)).toEqual(
+          getGameEndedPayload(session),
+        );
         const events = session.events.map(
           ({ type, turn, phase, actorId, payload }) => ({
             type,

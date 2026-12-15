@@ -1,3 +1,4 @@
+/** @spec openspec/specs/combat-catalog-rules-parity/spec.md */
 import { CANONICAL_SPA_COMBAT_SCOPE_SUPPORT } from './CombatCanonicalSpaSupport';
 import { combatFeatureSourceRef as pilotModifierApplicationSourceRef } from './CombatFeatureSourceReference';
 import { type ICombatFeatureSourceReference } from './CombatFeatureSupport';
@@ -26,7 +27,7 @@ export const MEGAMEK_ENV_SPECIALIST_RANGED_TO_HIT_SOURCE_REFS = [
   ),
   pilotModifierApplicationSourceRef(
     'mekstation-deviation',
-    'MekStation runAttackPhase threads attacker abilities and designatedEnvironment into existing environmental ranged to-hit modifier calculation.',
+    'MekStation runAttackPhase threads attacker abilities and designatedEnvironment into existing environmental ranged to-hit modifier calculation through buildEnvironmentalAttackModifiers.',
     'src/simulation/runner/phases/weaponAttack.ts#L1072-L1081',
     'MekStation working-tree',
   ),
@@ -53,7 +54,7 @@ export const MEGAMEK_ENV_SPECIALIST_FOG_RANGED_TO_HIT_SOURCE_REFS = [
   ),
   pilotModifierApplicationSourceRef(
     'mekstation-deviation',
-    'MekStation runAttackPhase threads weapon energy classification, attacker abilities, and designatedEnvironment into existing environmental ranged to-hit modifier calculation.',
+    'MekStation runAttackPhase threads weapon energy classification, attacker abilities, and designatedEnvironment into existing environmental ranged to-hit modifier calculation through buildEnvironmentalAttackModifiers.',
     'src/simulation/runner/phases/weaponAttack.ts#L1072-L1081',
     'MekStation working-tree',
   ),
@@ -80,7 +81,7 @@ export const MEGAMEK_ENV_SPECIALIST_RAIN_RANGED_TO_HIT_SOURCE_REFS = [
   ),
   pilotModifierApplicationSourceRef(
     'mekstation-deviation',
-    'MekStation runAttackPhase threads attacker abilities and designatedEnvironment into existing environmental ranged to-hit modifier calculation.',
+    'MekStation runAttackPhase threads attacker abilities and designatedEnvironment into existing environmental ranged to-hit modifier calculation through buildEnvironmentalAttackModifiers.',
     'src/simulation/runner/phases/weaponAttack.ts#L1072-L1081',
     'MekStation working-tree',
   ),
@@ -107,7 +108,7 @@ export const MEGAMEK_ENV_SPECIALIST_WIND_RANGED_TO_HIT_SOURCE_REFS = [
   ),
   pilotModifierApplicationSourceRef(
     'mekstation-deviation',
-    'MekStation runAttackPhase threads weapon missile classification, attacker abilities, and designatedEnvironment into existing environmental ranged to-hit modifier calculation.',
+    'MekStation runAttackPhase threads weapon missile classification, attacker abilities, and designatedEnvironment into existing environmental ranged to-hit modifier calculation through buildEnvironmentalAttackModifiers.',
     'src/simulation/runner/phases/weaponAttack.ts#L1072-L1081',
     'MekStation working-tree',
   ),
@@ -134,7 +135,7 @@ export const MEGAMEK_ENV_SPECIALIST_LIGHT_RANGED_TO_HIT_SOURCE_REFS = [
   ),
   pilotModifierApplicationSourceRef(
     'mekstation-deviation',
-    'MekStation runAttackPhase threads explicit target illumination state into the environmental ranged to-hit modifier calculation.',
+    'MekStation runAttackPhase threads explicit target illumination state into the environmental ranged to-hit modifier calculation through buildEnvironmentalAttackModifiers.',
     'src/simulation/runner/phases/weaponAttack.ts#L1072-L1082',
     'MekStation working-tree',
   ),

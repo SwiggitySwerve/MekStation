@@ -1,6 +1,9 @@
 /**
  * ServerMatchHost journal-authority path (adopt-combat-event-journal-authority
  * task 2.3). Flag OFF is the 2.1 digest lock; this file owns flag ON.
+ * A producer 3 launch reaches the lock digest through the producer 2
+ * control in `commandDigestLock.test-helpers`.
+ * @spec openspec/specs/game-session-management/spec.md
  */
 
 import type { IAdaptedUnit } from '@/engine/types';
@@ -14,7 +17,6 @@ import {
   GameEventType,
   GamePhase,
   GameSide,
-  type IGameUnit,
 } from '@/types/gameplay';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 import { withStateOutsideEventLog } from '@/utils/gameplay/__tests__/eventLogFault.test-helpers';
@@ -31,32 +33,16 @@ import * as matchJournalAuthority from '../matchJournalAuthority';
 import { COMBAT_JOURNAL_AUTHORITY_ENABLED } from '../matchJournalAuthority';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 import { digestCommandPostState } from '../ServerMatchHostDecision';
+import {
+  digestLockRoster,
+  expectOnlyApprovedLockDelta,
+  producer2LockControl,
+} from './commandDigestLock.test-helpers';
 import { createPersistedHost } from './matchHostPersistence.test-helpers';
 
 const MATCH_ID = 'match-journal-authority';
 
-function twoSidedRoster(): IGameUnit[] {
-  return [
-    {
-      id: 'lock-player',
-      name: 'lock-player',
-      side: GameSide.Player,
-      unitRef: 'lock-player',
-      pilotRef: 'lock-player-pilot',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: 'lock-opponent',
-      name: 'lock-opponent',
-      side: GameSide.Opponent,
-      unitRef: 'lock-opponent',
-      pilotRef: 'lock-opponent-pilot',
-      gunnery: 4,
-      piloting: 5,
-    },
-  ] as IGameUnit[];
-}
+const twoSidedRoster = digestLockRoster;
 
 function intent(intentId: string, matchId = MATCH_ID): IIntent {
   return {
@@ -414,17 +400,29 @@ describe('combat journal-authority path', () => {
 
   it('FLAG ON happy path: lock signature, digest, and receipt expected digest', async () => {
     const { host, store } = await makeHost({ journalAuthority: true });
+    const opening = host.getSessionForTests().events.length;
     await drive(host);
+    const launch = host.getSessionForTests();
+    const control = producer2LockControl(launch, opening, [
+      'lock-1',
+      'lock-2',
+      'lock-3',
+    ]);
 
     expect(await eventSignature(host)).toEqual(LOCK_SIGNATURE);
-    expect(postStateDigest(host)).toBe(LOCK_DIGEST);
+    expect(digestCommandPostState(control)).toBe(LOCK_DIGEST);
+    expectOnlyApprovedLockDelta(
+      await store.getEvents(host.matchId),
+      launch,
+      control,
+    );
     const receipt = await store.getCommandReceipt!(host.matchId, 'lock-1');
     expect(receipt?.expectedPostStateDigest).toEqual(expect.any(String));
     expect(receipt?.expectedPostStateDigest).toMatch(/^[0-9a-f]{64}$/);
     expect(await store.getCommandReceipt!(host.matchId, 'lock-3')).toEqual(
       expect.objectContaining({
         commandId: 'lock-3',
-        expectedPostStateDigest: LOCK_DIGEST,
+        expectedPostStateDigest: postStateDigest(host),
       }),
     );
   });

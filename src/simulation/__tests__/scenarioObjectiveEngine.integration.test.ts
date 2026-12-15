@@ -7,7 +7,7 @@
  *
  * Covers `scenario-objectives` delta-spec tasks 8.1 / 8.2 / 8.3.
  *
- * @spec openspec/changes/add-scenario-objective-engine/specs/scenario-objectives/spec.md
+ * @spec openspec/specs/scenario-objectives/spec.md
  */
 
 import type { IGameState, IUnitGameState } from '@/types/gameplay';
@@ -151,7 +151,10 @@ describe('integration — generated Breakthrough scenario won at the exit edge',
     expect(objectives).toBeDefined();
     const exitCoord = keyToCoord(Object.values(objectives!)[0].hexKey);
     // Breakthrough exits sit on the north edge (opposite the attacker).
-    expect(exitCoord.r).toBe(config.mapRadius);
+    expect(exitCoord.r).toBe(-config.mapRadius);
+    expect(
+      session.currentState.units['player-unit-1'].position.r,
+    ).toBeGreaterThan(0);
 
     // Before the unit reaches the exit → undecided.
     const beforeState = withUnits(session.currentState, [

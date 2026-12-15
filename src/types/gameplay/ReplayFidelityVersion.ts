@@ -1,30 +1,18 @@
 /**
  * Immutable producer-rules metadata, independent of schema/projector versions.
- * R11a writes 2 without adding rules or promising exact replay.
- * Absent/1 retains historical semantics; exactness requires separate evidence.
- * Published numbers never acquire new rules. Producer 3 is development-only.
+ * Absent/1 and 2 keep their historical descriptions. Producer 3 records
+ * the active battle choices and uses bounded deployment placements.
  * @spec openspec/changes/activate-replay-fidelity-writer/specs/game-state-management/spec.md
  */
 import { GameEventType } from './GameSessionCoreTypes';
 
-export const CURRENT_REPLAY_FIDELITY_VERSION = 2;
+export const CURRENT_REPLAY_FIDELITY_VERSION = 3;
 export const LEGACY_REPLAY_FIDELITY_VERSION = 1;
-export const REPLAY_FIDELITY_READER_MAX_VERSION = 2;
+export const REPLAY_FIDELITY_READER_MAX_VERSION = 3;
 
-export function developmentBattleEnabled(): boolean {
-  return (
-    process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test'
-  );
-}
-
-export function assertDevelopmentBattleEnabled(): void {
-  if (!developmentBattleEnabled())
-    throw new Error('Development battle creation is disabled');
-}
-
-/** Explicit development callers only. Public transports continue to advertise reader 2. */
-export const DEVELOPMENT_REPLAY_RELEASE = Object.freeze({
-  writer: 3,
+/** The release description is immutable, including its two rule names. */
+export const RECORDED_BATTLE_RELEASE = Object.freeze({
+  writer: CURRENT_REPLAY_FIDELITY_VERSION,
   rules: Object.freeze({
     recordedHouseRules: Object.freeze({
       introducedIn: 3,
@@ -41,7 +29,7 @@ export const DEVELOPMENT_REPLAY_RELEASE = Object.freeze({
 export type ReplayFidelityVersion =
   | 1
   | 2
-  | typeof DEVELOPMENT_REPLAY_RELEASE.writer;
+  | typeof RECORDED_BATTLE_RELEASE.writer;
 
 export const REPLAY_FIDELITY_RELOAD_REASON =
   'reload-required: Reload this tab to open this match.';
@@ -49,11 +37,18 @@ export const REPLAY_FIDELITY_RELOAD_REASON =
 export class ReplayFidelityVersionError extends Error {
   readonly name = 'ReplayFidelityVersionError';
 
-  constructor(readonly code: 'invalid-fidelity-version' | 'reload-required') {
+  constructor(
+    readonly code:
+      | 'invalid-fidelity-version'
+      | 'reload-required'
+      | 'invalid-battle-opening',
+  ) {
     super(
       code === 'reload-required'
         ? REPLAY_FIDELITY_RELOAD_REASON
-        : 'Invalid replay producer-rules version',
+        : code === 'invalid-battle-opening'
+          ? 'Invalid recorded battle opening.'
+          : 'Invalid replay producer-rules version',
     );
   }
 }
@@ -170,11 +165,12 @@ export interface IReplayFidelityRelease {
 /** Append named introductions when their semantic PR raises the writer. */
 export const REPLAY_FIDELITY_RULES: Readonly<
   Record<string, IReplayFidelityRule>
-> = Object.freeze({});
+> = RECORDED_BATTLE_RELEASE.rules;
 export const REPLAY_FIDELITY_RELEASES: readonly IReplayFidelityRelease[] =
   Object.freeze([
     Object.freeze({ writer: 1, rules: Object.freeze({}) }),
-    Object.freeze({ writer: 2, rules: REPLAY_FIDELITY_RULES }),
+    Object.freeze({ writer: 2, rules: Object.freeze({}) }),
+    RECORDED_BATTLE_RELEASE,
   ]);
 
 /** Consumers use the named registry entry instead of ad-hoc numeric guards. */

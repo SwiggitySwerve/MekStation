@@ -27,7 +27,6 @@ import { type IDeriveCombatOutcomeOptions } from '@/lib/combat/outcome/combatOut
 import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededD6Roller, SeededRandom } from '@/simulation/core';
-import { recoverBattleDice } from '@/simulation/core/recoverBattleDice';
 import {
   GameEventType,
   GameSide,
@@ -99,6 +98,7 @@ import {
   runInteractiveSessionAI,
   tryFinalizeAndPublishInteractiveSession,
 } from './InteractiveSession.lifecycle';
+import { LocalRandomRecorder } from './InteractiveSession.localRandom';
 import {
   hydrateRecoverableSessionFromMatchLog,
   hydrateSessionFromMatchLog,
@@ -111,6 +111,7 @@ import {
   deriveAdaptedUnitsFromSession,
   type ReadCustomCombatDefinition,
 } from './InteractiveSession.recovery';
+import { missingDiceRoller } from './InteractiveSession.resolvers';
 import {
   appendAndPersistInteractiveSessionEvent,
   persistNewInteractiveSessionEvents,
@@ -141,13 +142,17 @@ type InteractiveSessionConstructorArgs = [
   victoryConditions?: readonly string[],
   // Per `add-sp-combat-determinism` design D3: the resolved seed the
   // caller's `d6Roller` (and, for engine callers, `random`) was
-  // derived from. Persisted onto `IGameConfig.seed` so recovery can
-  // re-seed deterministically (D4). Omitted by every caller that
-  // predates this change (MP, most direct test constructions) —
-  // those sessions persist no seed, unchanged behavior.
+  // derived from. Hosted private dice always use the injected callback.
   seed?: number,
   environmentalConditions?: IGameConfig['environmentalConditions'],
   recoveredSession?: IGameSession,
+  opening?: {
+    readonly id?: string;
+    readonly houseRules?: IGameConfig['houseRules'];
+    readonly minefields?: IGameCreatedPayload['minefields'];
+  },
+  // Local GameEngine battles only: stamps the random each batch consumed.
+  localRandom?: LocalRandomRecorder,
 ];
 
 function recoveredLinkageFromSession(
@@ -196,16 +201,10 @@ export class InteractiveSession
    * `?seed=N` query param is set) so the server is the SOLE source of
    * randomness for game events.
    *
-   * Per `add-sp-combat-determinism` (design D2): the engine's
-   * interactive-session factory now always injects a roller too, so
-   * resolvers reading `context.d6Roller` get full stream uniformity
-   * on that SP path. Per design D4, `fromSessionAsync` re-derives this
-   * same roller at position zero for published SP sessions that carry a
-   * persisted seed. Development battles resume the recorded draws.
-   * The `?? defaultD6Roller` (`Math.random`) fallback
-   * in the resolvers remains reachable ONLY for roller-less
-   * constructions — MP-recovered sessions (which never carry a seed)
-   * and direct test constructions that omit this arg.
+   * A local GameEngine battle records its own seeded draws. Browser
+   * recovery resumes both streams from that evidence. A current
+   * projection without a dice owner refuses any attempt to roll.
+   * Legacy projections retain their original resolver defaults.
    */
   private readonly d6Roller?: D6Roller;
   private startedAt: string;
@@ -218,6 +217,7 @@ export class InteractiveSession
   private deferCommandEffects = false;
   private matchLogDiverged = false;
   private linkage: IBattleLaunchLinkage;
+  private readonly localRandom?: LocalRandomRecorder;
 
   constructor(...args: InteractiveSessionConstructorArgs) {
     const [
@@ -235,8 +235,11 @@ export class InteractiveSession
       seed,
       environmentalConditions,
       recoveredSession,
+      opening,
+      localRandom,
     ] = args;
     this.random = random;
+    this.localRandom = localRandom;
     this.grid = grid;
     this.botPlayer = new BotPlayer(random);
     this.startedAt = new Date().toISOString();
@@ -264,14 +267,15 @@ export class InteractiveSession
       return;
     }
 
-    this.gameConfig = buildInteractiveSessionGameConfig(
+    const config = buildInteractiveSessionGameConfig(
       mapRadius,
       turnLimit,
       linkage,
       optionalRules,
       victoryConditions,
-      seed,
+      seed ?? random.snapshot() >>> 0,
       environmentalConditions,
+      opening?.houseRules,
     );
     this.linkage = linkage;
 
@@ -281,15 +285,14 @@ export class InteractiveSession
       opponentUnits,
     );
 
-    this.session = createGameSession(
-      this.gameConfig,
-      gameUnitsWithCombatSeeds,
-      {
-        encounterMeta: linkage.encounterMeta,
-        quickMeta: linkage.quickMeta,
-        hexTerrain: seedHexTerrainFromGrid(this.grid),
-      },
-    );
+    this.session = createGameSession(config, gameUnitsWithCombatSeeds, {
+      id: opening?.id,
+      minefields: opening?.minefields,
+      encounterMeta: linkage.encounterMeta,
+      quickMeta: linkage.quickMeta,
+      hexTerrain: seedHexTerrainFromGrid(this.grid),
+    });
+    this.gameConfig = this.session.config;
     this.session = startGame(this.session, GameSide.Player);
     this.runtimeContext = this.createRuntimeContext();
   }
@@ -310,7 +313,13 @@ export class InteractiveSession
       getSession: () => this.session,
       setSession: (session) => {
         const previousSession = this.session;
-        this.session = session;
+        this.session = this.localRandom
+          ? this.localRandom.adopt(
+              previousSession,
+              session,
+              !this.deferCommandEffects,
+            )
+          : session;
         if (!this.suppressOutcomePublication && !this.deferCommandEffects)
           persistNewInteractiveSessionEvents(
             this.runtimeContext,
@@ -348,17 +357,25 @@ export class InteractiveSession
     const previousSession = this.session;
     const previousHexes = new Map(this.grid.hexes);
     const previousRandom = this.random.snapshot();
+    const previousLocalRandom = this.localRandom?.checkpoint();
     this.deferCommandEffects = true;
     const refuse = (error: unknown): never => {
       this.session = previousSession;
       this.grid.hexes.clear();
       for (const [key, hex] of previousHexes) this.grid.hexes.set(key, hex);
       this.random.restore(previousRandom);
+      if (previousLocalRandom) this.localRandom?.rollback(previousLocalRandom);
       this.deferCommandEffects = false;
       throw error;
     };
     const accept = (): void => {
       this.deferCommandEffects = false;
+      if (this.localRandom)
+        this.session = this.localRandom.adopt(
+          previousSession,
+          this.session,
+          true,
+        );
       if (!this.suppressOutcomePublication)
         persistNewInteractiveSessionEvents(
           this.runtimeContext,
@@ -408,12 +425,12 @@ export class InteractiveSession
     d6Roller?: D6Roller,
     playerUnits: readonly IAdaptedUnit[] = [],
     opponentUnits: readonly IAdaptedUnit[] = [],
+    localRandom?: LocalRandomRecorder,
   ): InteractiveSession {
-    const roller =
-      d6Roller ??
-      (session.config.houseRules
-        ? new SeededD6Roller(recoverBattleDice(session)).asD6Roller()
-        : undefined);
+    // Dice are always named by the caller: a local browser resume passes its
+    // verified recorded stream, hosts their capture, guests their mirror.
+    // A recorded-rules projection without an owner must never roll.
+    // Older unseeded projections retain the original resolver behavior.
     return new InteractiveSession(
       session.config.mapRadius,
       session.config.turnLimit,
@@ -423,12 +440,14 @@ export class InteractiveSession
       opponentUnits,
       session.units,
       {},
-      roller,
+      d6Roller ?? (session.config.houseRules ? missingDiceRoller : undefined),
       session.config.optionalRules,
       session.config.victoryConditions,
       session.config.seed ?? undefined,
       session.config.environmentalConditions,
       session,
+      undefined,
+      localRandom,
     );
   }
 
@@ -502,17 +521,15 @@ export class InteractiveSession
    * returned empty lists, and any action throw'd because the per-unit
    * weapon / movement capability lookup hit `undefined`).
    *
-   * Callers that need the recovered session to accept new intents
-   * (move, attack) MUST use `fromSessionAsync`. The sync `fromSession`
-   * remains for callers that only need the data-shape adoption
-   * (terminal-outcome derivation, replay streaming) — those paths
-   * don't need adapted-units maps.
+   * Browser play uses this reader. Hosted play uses the server's
+   * `recoverServerInteractiveSession` with its disk catalog and host
+   * dice. The synchronous `fromSession` supports projections that
+   * need no adapted-unit maps, such as replay streaming.
    *
    * Canonical units whose `unitRef` is not in the catalog are skipped
    * with a console.warn. Custom units never skip: a present invalid
    * snapshot refuses without live lookup, and a missing snapshot may
-   * resolve only through `readCustom` (server callers inject
-   * `readServerCustomCombatDefinition`).
+   * resolve only through `readCustom`.
    */
   static async fromSessionAsync(
     session: IGameSession,
@@ -520,38 +537,60 @@ export class InteractiveSession
     publicationStorage?: OutcomePublicationStorage,
     assignedCatalogUnits?: readonly IAssignedCatalogUnit[],
   ): Promise<InteractiveSession> {
+    // Refuse a changed identity or settings before resolving any design.
+    // The constructor checks again after the asynchronous reads.
+    assertBattleOpeningMatches(session);
     const adapted = await deriveAdaptedUnitsFromSession(
       session,
       readCustom,
       assignedCatalogUnits,
     );
+    return InteractiveSession.fromLocalSessionWithUnits(
+      session,
+      adapted,
+      publicationStorage,
+    );
+  }
+
+  /**
+   * The browser's adoption of a recovered session once its units are
+   * resolved: `fromSessionAsync` after its catalog step. A copy verifier
+   * passes its own verified offline units and gets the same streams,
+   * continued local recording and outcome journal. A recorded-rules log
+   * without verifiable local random evidence is refused.
+   */
+  static async fromLocalSessionWithUnits(
+    session: IGameSession,
+    adapted: readonly IAdaptedUnit[],
+    publicationStorage?: OutcomePublicationStorage,
+  ): Promise<InteractiveSession> {
     const playerAdapted = adapted.filter((u) => u.side === GameSide.Player);
     const opponentAdapted = adapted.filter((u) => u.side === GameSide.Opponent);
 
-    // For published producers, `add-sp-combat-determinism` D4 re-seeds from
-    // position zero, not mid-stream continuation. When the persisted
-    // config carries a finite seed (SP sessions created after this
-    // change), rebuild both the AI random stream and the dice stream
-    // from that seed so recovered-and-replayed runs are reproducible
-    // across identical recovery inputs (proof: 2.3's recover-twice
-    // jest). Sessions with no persisted seed — every pre-change session
-    // and every MP-recovered match (`buildHostSession` never stamps a
-    // seed, R1) — keep the legacy AI stream; their dice are named below.
+    // Older local saves keep the original recovery policy. A recorded
+    // seed alone starts their streams at zero. Only the local recorder
+    // supplies the draw positions needed for exact continuation.
     const recoverySeed = session.config.seed;
     const hasRecoverySeed =
       typeof recoverySeed === 'number' && Number.isFinite(recoverySeed);
-    const recoveredRandom = hasRecoverySeed
-      ? new SeededRandom(recoverySeed)
-      : new SeededRandom(0xc0ffee);
+    // A recorded-rules battle in the browser is a local GameEngine battle:
+    // both streams resume at its stamped position, and keep stamping.
+    const local = session.config.houseRules
+      ? LocalRandomRecorder.resume(session)
+      : undefined;
+    const recoveredRandom =
+      local?.random ??
+      (hasRecoverySeed
+        ? new SeededRandom(recoverySeed)
+        : new SeededRandom(0xc0ffee));
     // No persisted seed: an explicitly named legacy unseeded roller that
     // rolls as `main` did for these saves (OPEN D-8, resume design (b)).
     // Never a fixed seed: that would give every old save the same dice.
-    // A development match resumes its recorded draws in adoptRecoveredSession.
-    const recoveredD6Roller = session.config.houseRules
-      ? undefined
-      : hasRecoverySeed
+    const recoveredD6Roller =
+      local?.recorder.d6Roller ??
+      (hasRecoverySeed
         ? new SeededD6Roller(recoverySeed).asD6Roller()
-        : createLegacyUnseededRecoveryD6Roller();
+        : createLegacyUnseededRecoveryD6Roller());
 
     const instance = InteractiveSession.adoptRecoveredSession(
       session,
@@ -559,6 +598,7 @@ export class InteractiveSession
       recoveredD6Roller,
       playerAdapted,
       opponentAdapted,
+      local?.recorder,
     );
     instance.outcomePublicationStorage = publicationStorage ?? matchLogStorage;
     instance.outcomeJournal.adopt(
@@ -640,7 +680,7 @@ export class InteractiveSession
    * @returns `IIndirectFireResolution` with `permitted`, `isIndirect`, `spotterId`,
    *          `basis`, `toHitPenalty`, and optionally `reason`.
    *
-   * @spec openspec/changes/add-indirect-fire-and-spotter-network/specs/indirect-fire-system/spec.md
+   * @spec openspec/specs/indirect-fire-system/spec.md
    */
   computeIndirectFireContext = (
     attackerId: string,

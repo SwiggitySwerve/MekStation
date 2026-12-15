@@ -16,12 +16,8 @@ import {
   type IGameEvent,
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
-import {
-  DEVELOPMENT_REPLAY_RELEASE,
-  isReplayFidelityRuleEnabled,
-  readReplayFidelityVersion,
-} from '@/types/gameplay/ReplayFidelityVersion';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
+import { battleRuleEnabled } from '@/utils/gameplay/battleOpening';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import {
   cloneRecoveredGameConfig,
@@ -186,7 +182,9 @@ export class SnapshotManager {
     const snapshot = JSON.parse(content) as ISnapshot;
 
     // A new producer must never fall back to an empty review snapshot
-    // when its recorded configuration or units are malformed.
+    // when its recorded configuration or units are malformed. Hydration
+    // verifies the whole opening through readBattleOpening, including the
+    // seed, flags and rules, and restores the recorded match identity.
     const created =
       Array.isArray(snapshot.events) &&
       snapshot.events.find(
@@ -194,12 +192,9 @@ export class SnapshotManager {
       );
     if (
       created &&
-      (isReplayFidelityRuleEnabled(
-        readReplayFidelityVersion(
-          created.payload,
-          DEVELOPMENT_REPLAY_RELEASE.writer,
-        ),
-        DEVELOPMENT_REPLAY_RELEASE.rules.recordedHouseRules,
+      (battleRuleEnabled(
+        created.payload as IGameCreatedPayload,
+        'recordedHouseRules',
       ) ||
         (created.payload as IGameCreatedPayload).config?.houseRules !==
           undefined)

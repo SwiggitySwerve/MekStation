@@ -14,6 +14,7 @@
  * rows. The privacy rows pin that the push is each viewer's own
  * projection through the per-socket join path: no fog-hidden fact, no
  * authority-only field and no GM-private reason reaches a player.
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type Database from 'better-sqlite3';
@@ -36,7 +37,6 @@ import type {
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 import type { IVaultIdentity } from '@/types/vault';
 
-import { InteractiveSession } from '@/engine/InteractiveSession';
 import { connectMultiplayerSession } from '@/hooks/useMultiplayerSession.helpers';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
@@ -90,6 +90,7 @@ import {
 import { _setCombatJournalAuthorityModeForTests } from '../matchJournalAuthority';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { foldMatchSession } from '../MatchSessionProjector';
+import { recoverServerInteractiveSession } from '../matchUnitBootstrap';
 import { SeededDiceRoller } from '../RollCapture';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 
@@ -769,12 +770,17 @@ describe('ServerMatchHost rewind reaches connected players', () => {
   async function standUpCommittedRewind(log: IPlayLog): Promise<IStoodUp> {
     const meta = await writePlayLog(store, log, tacticalMeta(log));
     const events = await store.getEvents(log.matchId);
+    // Rebuilt as ServerMatchHost.recover rebuilds it: by the server
+    // recovery owner, rolling on this host's capture.
+    const recovered = await recoverServerInteractiveSession(
+      foldMatchSession(log.matchId, events),
+      undefined,
+      () => host.d6ForTests(),
+    );
     const host = new ServerMatchHost(
       log.matchId,
       store,
-      await InteractiveSession.fromSessionAsync(
-        foldMatchSession(log.matchId, events),
-      ),
+      recovered,
       new SeededDiceRoller(new SeededRandom(SEED)),
       {
         recovered: true,

@@ -1,0 +1,75 @@
+/**
+ * Shared simulation setup for generated scenarios and autonomous runs.
+ * @spec openspec/specs/simulation-system/spec.md
+ * @spec openspec/specs/scenario-objectives/spec.md
+ */
+import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
+
+import { Facing, GameSide, type IGameUnit } from '@/types/gameplay';
+import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
+import {
+  deployPlacementsFor,
+  PLAYER_DEPLOY_ROW,
+  OPPONENT_DEPLOY_ROW,
+} from '@/utils/gameplay/deployPlacement';
+import {
+  deriveObjectivePlacementConfig,
+  placeObjectives,
+} from '@/utils/gameplay/objectives';
+
+import type { ISimulationConfig } from './core/types';
+
+/** Default for low-level constructors supplied a position without a facing. */
+export function facingForPositionedUnit(side: GameSide): Facing {
+  return side === GameSide.Player ? Facing.South : Facing.North;
+}
+
+/** Place exactly the roster recorded in GameCreated, in its recorded order. */
+export function simulationDeployment(
+  config: ISimulationConfig,
+  roster: readonly IGameUnit[],
+): {
+  placements: ReturnType<typeof deployPlacementsFor>;
+  objectives: ReturnType<typeof simulationObjectives>;
+} {
+  const placements = deployPlacementsFor(roster, config.mapRadius);
+  const rows = placements.map((p) => p.position.r);
+  const playerRows = rows.filter((_, i) => roster[i].side === GameSide.Player);
+  const opponentRows = rows.filter(
+    (_, i) => roster[i].side === GameSide.Opponent,
+  );
+  // A fitted force may span several rows. Keep every occupied row clear
+  // of capture objectives, and put defenders on their back row.
+  const zone = {
+    radius: config.mapRadius,
+    playerRow: playerRows.length
+      ? Math.max(...playerRows)
+      : Math.min(PLAYER_DEPLOY_ROW, config.mapRadius),
+    opponentRow: opponentRows.length
+      ? Math.min(...opponentRows)
+      : Math.max(OPPONENT_DEPLOY_ROW, -config.mapRadius),
+    deploymentRows: new Set(rows),
+  };
+  return { placements, objectives: simulationObjectives(config, zone) };
+}
+
+function simulationObjectives(
+  config: ISimulationConfig,
+  zone: Parameters<typeof placeObjectives>[1],
+): Record<string, IObjectiveMarker> {
+  const objectiveType = config.objectiveType;
+  if (
+    objectiveType === undefined ||
+    objectiveType === ScenarioObjectiveType.Destroy
+  ) {
+    return {};
+  }
+
+  const placementConfig = deriveObjectivePlacementConfig(
+    objectiveType,
+    config.victoryConditions ?? [],
+  );
+  if (placementConfig === null) return {};
+
+  return placeObjectives(placementConfig, zone, config.seed);
+}

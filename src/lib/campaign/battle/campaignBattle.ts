@@ -1,5 +1,5 @@
 /**
- * Authoritative development campaign combat. A command is evaluated on the
+ * Authoritative campaign combat. A command is evaluated on the
  * host's scratch session. Only its accepted event batch advances the dice.
  * @spec openspec/specs/game-engine-orchestration/spec.md
  * @spec openspec/specs/game-session-management/spec.md
@@ -90,7 +90,7 @@ export interface ICampaignBattle {
   readonly diceState: number;
 }
 
-/** Development records use the accepted match clock plus one logical tick
+/** Campaign records use the accepted match clock plus one logical tick
  * per event. Scratch UUIDs and the time a retry ran never reach storage. */
 function recordedEvent(event: IGameEvent, startedAt: string): IGameEvent {
   return eventStorageCopy({
@@ -187,7 +187,6 @@ export function createCampaignBattle(
     createdAt: input.startedAt,
     encounterMeta: input.encounterMeta,
     hexTerrain: input.hexTerrain,
-    developmentBattle: true,
   });
   const events = startGame(initial, GameSide.Player).events.map((event) =>
     recordedEvent(event, input.startedAt),
@@ -311,6 +310,21 @@ export interface ICampaignBattleOutcome {
   })[];
 }
 
+/** Use the launch manifest for attribution, including on a suspended copy. */
+export function campaignRosterDeltas(
+  deployment: ICampaignDeployment,
+  deltas: readonly IUnitCombatDelta[],
+): ICampaignBattleOutcome['roster'] {
+  return deltas
+    .filter((unit) => unit.side === GameSide.Player)
+    .map((unit) => {
+      const entry = deployment.unitManifest[unit.unitId];
+      if (!entry || !('rosterUnitId' in entry))
+        throw new Error('Unattributed campaign outcome');
+      return { ...unit, rosterUnitId: entry.rosterUnitId };
+    });
+}
+
 export function campaignOutcome(
   battle: ICampaignBattle,
 ): ICampaignBattleOutcome {
@@ -328,14 +342,7 @@ export function campaignOutcome(
     scenarioId,
     capturedAt: session.updatedAt,
   });
-  const roster = combat.unitDeltas
-    .filter((unit) => unit.side === GameSide.Player)
-    .map((unit) => {
-      const entry = deployment.unitManifest[unit.unitId];
-      if (!entry || !('rosterUnitId' in entry))
-        throw new Error('Unattributed campaign outcome');
-      return { ...unit, rosterUnitId: entry.rosterUnitId };
-    });
+  const roster = campaignRosterDeltas(deployment, combat.unitDeltas);
   return {
     campaignId,
     encounterId,

@@ -1,3 +1,4 @@
+/** @spec openspec/specs/combat-catalog-rules-parity/spec.md */
 import { mekstationDeviationSourceRefWithLineAnchor as mekstationDeviationSourceRef } from './CombatFeatureSourceReference';
 import {
   integrated,
@@ -14,12 +15,12 @@ function sourceRefsFrom(
 
 const MOVEMENT_PARITY_SOURCE_REFS = [
   mekstationDeviationSourceRef(
-    'MekStation GameEngine.runMovementPhase validates bot movement through validateMovement before MovementDeclared emission.',
-    'src/engine/GameEngine.phases.ts',
-    'L103-L250',
+    'MekStation GameEngine.runMovementPhase commits bot movement through executeAuthoritativeAIMovement, which validates it with planAuthoritativeAIMovement and planMovement (the validateMovement planner) before MovementDeclared emission.',
+    'src/engine/aiMovementResolution.ts',
+    'L289-L340',
   ),
   mekstationDeviationSourceRef(
-    'MekStation InteractiveSession movement actions use the same validateMovement, event-path, declareMovement, and lockMovement flow.',
+    'MekStation InteractiveSession calls validateCommittedMovement before declareMovement and lockMovement, using the validated path for the movement event.',
     'src/engine/InteractiveSession.actions.ts',
     'L80-L132',
   ),
@@ -66,19 +67,19 @@ const WEAPON_TO_HIT_PARITY_SOURCE_REFS = [
 
 const WEAPON_INDIRECT_PARITY_SOURCE_REFS = [
   mekstationDeviationSourceRef(
-    'MekStation GameEngine.runAttackPhase precomputes computeIndirectFireContext before bot AttackDeclared emission.',
-    'src/engine/GameEngine.phases.ts',
-    'L252-L350',
+    'MekStation GameEngine.runAttackPhase declares bot attacks through declareAuthoritativeAIAttack and the shared interactive attack-group path, whose attackPreResolutionForInteractiveAttack precomputes computeIndirectFireContext through prepareAttackContext before AttackDeclared emission.',
+    'src/engine/InteractiveSession.actions.attackProjection.ts',
+    'L389-L425',
   ),
   mekstationDeviationSourceRef(
-    'MekStation InteractiveSession attack actions precompute computeIndirectFireContext before declareAttack.',
+    'MekStation declareInteractiveSessionAttackGroup passes the result of attackPreResolutionForInteractiveAttack into declareAttack.',
     'src/engine/InteractiveSession.actions.ts',
     'L192-L235',
   ),
   mekstationDeviationSourceRef(
-    'MekStation computeIndirectFireContext resolves indirect capability, direct LOS pass-through, spotter candidates, and target beacon context.',
-    'src/engine/InteractiveSession.indirectFire.ts',
-    'L60-L130',
+    'MekStation resolveRepresentedIndirectFire, which computeIndirectFireContext delegates to, resolves indirect capability, direct LOS pass-through, spotter candidates, and target beacon context.',
+    'src/utils/gameplay/indirectFireResolution.ts',
+    'L122-L287',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 
@@ -97,7 +98,7 @@ const WEAPON_DAMAGE_CRITICAL_SOURCE_REFS = [
 
 const PHYSICAL_ATTACK_PARITY_SOURCE_REFS = [
   mekstationDeviationSourceRef(
-    'MekStation GameEngine.runPhysicalAttackPhase declares physical attacks with piloting, movement, TSM, underwater, quirk, and ability context before shared resolution.',
+    'MekStation GameEngine.runPhysicalAttackPhase declares physical attacks with buildEnginePhysicalContext piloting, movement, TSM, underwater, quirk, and ability context before shared resolution.',
     'src/engine/GameEngine.phases.ts',
     'L388-L479',
   ),

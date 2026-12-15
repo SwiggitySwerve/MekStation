@@ -21,16 +21,19 @@ import {
   _resetCombatOutcomeBus,
   subscribeToCombatOutcome,
 } from '@/engine/combatOutcomeBus';
-import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { GameEngine } from '@/engine/GameEngine';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
+import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
+import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 import { defaultD6Roller } from '@/utils/gameplay/diceTypes';
 import {
   createGameSession,
   hydrateGameSessionFromEvents,
   startGame,
 } from '@/utils/gameplay/gameSessionCore';
+import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
 import type { IAdaptedUnit } from '../types';
 
@@ -151,8 +154,16 @@ const FULL_ENV: IEnvironmentalConditions = {
   temperature: 'extreme_heat',
 };
 
+/** The campaign's authorized selection, as the launch adapter binds it. */
+const CAMPAIGN_RULES = reviewHouseRules({
+  ...DEFAULT_HOUSE_RULES_DRAFT,
+  revision: 4,
+  overrides: { hullDownCover: 'stack', rangedPenaltyPerWound: 0 },
+}).recorded;
+
 function makeFullConfig(): IGameConfig {
   return {
+    houseRules: CAMPAIGN_RULES,
     mapRadius: 6,
     turnLimit: 12,
     victoryConditions: ['elimination', 'objective'],
@@ -212,8 +223,10 @@ describe('R4b InteractiveSession recovery config and linkage synchronization', (
     for (const recovered of [viaSync, viaHydrated, viaAsync]) {
       const inspected = inspectSession(recovered);
       expect(recovered.getSession().events[0].payload).toMatchObject({
-        replayFidelityVersion: 2,
+        replayFidelityVersion: 3,
+        config: { campaignId: 'camp-77', houseRules: CAMPAIGN_RULES },
       });
+      expect(recovered.getState().rangedRules).toEqual(CAMPAIGN_RULES.values);
       expect(inspected.runtimeContext.startedAt).toBe(
         '2026-12-10T01:02:03.000Z',
       );
@@ -256,11 +269,14 @@ describe('R4b InteractiveSession recovery config and linkage synchronization', (
   });
 
   it('exact resume: two seeded recoveries with optionalRules and linkage continue identically and keep full runtimeContext.gameConfig', async () => {
-    const source = new InteractiveSession(
-      6,
-      4,
-      new SeededRandom(884422),
-      createMinimalGrid(6),
+    const source = new GameEngine({
+      seed: 884422,
+      mapRadius: 6,
+      turnLimit: 4,
+      optionalRules: ['maxtech-heat-scale', 'tacops_los1'],
+      victoryConditions: ['elimination'],
+      houseRules: CAMPAIGN_RULES,
+    }).createInteractiveSession(
       [makeAdaptedUnit('unit-p1', GameSide.Player)],
       [makeAdaptedUnit('unit-o1', GameSide.Opponent)],
       makeUnits(),
@@ -270,10 +286,6 @@ describe('R4b InteractiveSession recovery config and linkage synchronization', (
         scenarioId: 'scen-exact',
         encounterId: 'enc-exact',
       },
-      () => 4,
-      ['maxtech-heat-scale', 'tacops_los1'],
-      ['elimination'],
-      884422,
     );
     source.advancePhase();
     const persisted = hydrateGameSessionFromEvents(
@@ -291,9 +303,11 @@ describe('R4b InteractiveSession recovery config and linkage synchronization', (
       encounterId: 'enc-exact',
       optionalRules: ['maxtech-heat-scale', 'tacops_los1'],
       seed: 884422,
+      houseRules: CAMPAIGN_RULES,
     });
 
-    for (const recovered of [recoveredA, recoveredB]) {
+    // The uninterrupted battle runs the same driver: each reload continues it.
+    for (const recovered of [source, recoveredA, recoveredB]) {
       let guard = 0;
       while (!recovered.isGameOver() && guard < 60) {
         recovered.runAITurn(GameSide.Player);
@@ -306,6 +320,9 @@ describe('R4b InteractiveSession recovery config and linkage synchronization', (
 
     expect(normalizeEvents(recoveredA.getSession().events)).toEqual(
       normalizeEvents(recoveredB.getSession().events),
+    );
+    expect(normalizeEvents(recoveredA.getSession().events)).toEqual(
+      normalizeEvents(source.getSession().events),
     );
     const outcomeA = recoveredA.getOutcome({
       capturedAt: '2026-12-12T00:00:00.000Z',
@@ -324,8 +341,57 @@ describe('R4b InteractiveSession recovery config and linkage synchronization', (
     expect(outcomeA.scenarioId).toBe('scen-exact');
   });
 
-  it('trust boundary: strips unknown smuggled keys from runtimeContext.gameConfig and clones mutable arrays/objects', () => {
+  it('trust boundary: refuses a current recorded opening whose adopted config was altered, and clones the accepted one', () => {
     const persisted = makePersistedFullSession();
+    const smuggled: IGameSession = {
+      ...persisted,
+      config: {
+        ...persisted.config,
+        smuggledExtraKey: 'must-not-enter-runtime',
+      } as IGameConfig,
+    };
+    expect(() =>
+      InteractiveSession.fromHydratedSession(smuggled, {
+        random: new SeededRandom(42),
+        d6Roller: defaultD6Roller,
+      }),
+    ).toThrow('Battle settings differ from the recorded opening');
+
+    const mutableRules = [...persisted.config.optionalRules];
+    const mutableVictory = [...persisted.config.victoryConditions];
+    const mutableEnv = { ...persisted.config.environmentalConditions! };
+    const recovered = InteractiveSession.fromHydratedSession(
+      {
+        ...persisted,
+        config: {
+          ...persisted.config,
+          optionalRules: mutableRules,
+          victoryConditions: mutableVictory,
+          environmentalConditions: mutableEnv,
+        },
+      },
+      { random: new SeededRandom(42), d6Roller: defaultD6Roller },
+    );
+
+    mutableRules.push('mutated-rule');
+    mutableVictory.push('mutated-victory');
+    (mutableEnv as { gravity: number }).gravity = 99;
+
+    const runtimeCfg = inspectSession(recovered).runtimeContext.gameConfig;
+    expect(runtimeCfg).toEqual(makeFullConfig());
+  });
+
+  it('trust boundary: strips unknown smuggled keys from a historical linked save and clones mutable arrays/objects', () => {
+    const current = makePersistedFullSession();
+    const persisted = hydrateGameSessionFromEvents(
+      current.id,
+      historicalBattleEvents(current.events),
+    );
+    expect(persisted.events[0].payload).toMatchObject({
+      replayFidelityVersion: 2,
+      config: { campaignId: 'camp-77' },
+    });
+    expect(persisted.config.houseRules).toBeUndefined();
     const mutableRules = ['tacops_los1'];
     const mutableVictory = ['elimination'];
     const mutableEnv = { ...FULL_ENV };
@@ -352,6 +418,8 @@ describe('R4b InteractiveSession recovery config and linkage synchronization', (
     const runtimeCfg = inspectSession(recovered).runtimeContext
       .gameConfig as unknown as Record<string, unknown>;
     expect(runtimeCfg.smuggledExtraKey).toBeUndefined();
+    expect(runtimeCfg.houseRules).toBeUndefined();
+    expect(runtimeCfg.campaignId).toBe('camp-77');
     expect(runtimeCfg.optionalRules).toEqual(['tacops_los1']);
     expect(runtimeCfg.victoryConditions).toEqual(['elimination']);
     expect(

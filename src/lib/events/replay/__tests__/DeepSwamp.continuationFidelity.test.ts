@@ -1,3 +1,4 @@
+/** @spec openspec/specs/replay-library/spec.md */
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { createHash } from 'node:crypto';
@@ -41,6 +42,15 @@ import { gateReplaySurfaceHistory } from '../ReplaySurfaceGate';
 import { replayFidelityState } from './replayFidelityTestState';
 
 jest.mock('uuid', () => ({ ...jest.requireActual('uuid'), v4: jest.fn() }));
+
+// Producer 3 adds a complete standalone selection to the new opening and
+// exposes exactly those values in folded state. Keep the old log untouched.
+const expectedRules = {
+  baseId: 'mekstation',
+  baseVersion: 1,
+  sourceRevision: 0,
+  values: { rangedPenaltyPerWound: 1, hullDownCover: 'replace' },
+} as const;
 
 const fixture = (suffix: string): Buffer =>
   readFileSync(
@@ -395,6 +405,12 @@ it('preserves all four interactive swamp draws, 38 later draws, and every later 
     expect(session.getSession().events).toHaveLength(expected.eventsAfter);
     const mapped = mapPendingDeepSwamp(oldStates[command].state);
     mapAtlasSecondLaser(mapped.state.units['player-0']);
+    expect(mapped.state).not.toHaveProperty('rangedRules');
+    Reflect.set(
+      mapped.state,
+      'rangedRules',
+      deserialize(serialize(expectedRules.values)),
+    );
     expect(mapped.count).toBe(journalPendingCount(expected.eventsAfter));
     expect(
       isDeepStrictEqual(
@@ -487,11 +503,13 @@ it('preserves all four interactive swamp draws, 38 later draws, and every later 
     })
     .join(',')}]`;
   expect(changedEvents).toBe(4);
-  // R11a stamps the new session's creation payload. Removing only that stamp
-  // must give back the expected bytes exactly; nothing else may differ.
-  expect(events[0].payload).toHaveProperty('replayFidelityVersion', 2);
+  // Only the producer stamp and its verified rule selection are new.
   const stripped = JSON.parse(JSON.stringify(events)) as typeof events;
-  Reflect.deleteProperty(stripped[0].payload, 'replayFidelityVersion');
+  const opening = stripped[0].payload as IGameCreatedPayload;
+  expect(opening.replayFidelityVersion).toBe(3);
+  expect(opening.config.houseRules).toStrictEqual(expectedRules);
+  Reflect.deleteProperty(opening, 'replayFidelityVersion');
+  Reflect.deleteProperty(opening.config, 'houseRules');
   expect(JSON.stringify(stripped)).toBe(expectedBytes);
   expect(session.getState().status).toBe(GameStatus.Completed);
 });

@@ -1,3 +1,4 @@
+/** @spec openspec/specs/multiplayer-server/spec.md */
 import type { ReadCustomCombatDefinition } from '@/engine/InteractiveSession.recovery';
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
@@ -28,7 +29,16 @@ import {
 import { SeededD6Roller, SeededRandom } from '@/simulation/core';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing } from '@/types/gameplay/HexGridInterfaces';
+import {
+  recordedHouseRulesSchema,
+  type RecordedHouseRules,
+} from '@/types/gameplay/HouseRules';
+import {
+  readLogReplayFidelityVersion,
+  RECORDED_BATTLE_RELEASE,
+} from '@/types/gameplay/ReplayFidelityVersion';
 import { seatLayoutSpec } from '@/types/multiplayer/Lobby';
+import { validateBattleFlags } from '@/utils/gameplay/houseRules';
 import { logger } from '@/utils/logger';
 
 import type { BoundAssignedDesign } from './coopMissionAssignedDesign';
@@ -213,6 +223,26 @@ function copyAuthorizedOptionalRules(
 }
 
 /**
+ * Re-validate the frozen settings bound at creation as a detached, frozen
+ * copy. Bound flags cannot shadow a typed choice. Absent stays absent.
+ */
+function parseBoundHouseRules(
+  config: IMatchMeta['config'],
+  optionalRules: readonly string[],
+): RecordedHouseRules | undefined {
+  if (config.houseRules === undefined) return undefined;
+  const parsed = recordedHouseRulesSchema.safeParse(config.houseRules);
+  if (!parsed.success) {
+    const details = parsed.error.issues
+      .map((issue) => `${issue.path.join('.') || '<root>'}: ${issue.message}`)
+      .join('; ');
+    throw new TypeError(`Invalid bootstrap houseRules: ${details}`);
+  }
+  validateBattleFlags(optionalRules);
+  return parsed.data;
+}
+
+/**
  * `pinnedCustomVersions` (unit id -> library version) and `assignedDesigns`
  * (unit id -> verified stored copy) come only from server admission; a
  * pinned unit reads that exact revision or fails, and an assigned unit
@@ -229,6 +259,8 @@ export async function buildMatchHostBootstrapFromMeta(
   const environmentalConditions = parseBootstrapEnvironmentalConditions(
     meta.config.environmentalConditions,
   );
+  const optionalRules = copyAuthorizedOptionalRules(meta.config.optionalRules);
+  const houseRules = parseBoundHouseRules(meta.config, optionalRules);
   const entries = meta.unitBootstrap ?? [];
   const adapted = await Promise.all(
     entries.map((entry) =>
@@ -255,10 +287,12 @@ export async function buildMatchHostBootstrapFromMeta(
     opponentUnits,
     gameUnits: adapted.map((entry) => entry.gameUnit),
     linkage: buildHostBootstrapLinkage(meta),
-    optionalRules: copyAuthorizedOptionalRules(meta.config.optionalRules),
+    optionalRules,
     ...(environmentalConditions !== undefined
       ? { environmentalConditions }
       : {}),
+    matchId: meta.matchId,
+    ...(houseRules !== undefined ? { houseRules } : {}),
     diceSeed: options.diceSeed,
   };
 }
@@ -282,6 +316,15 @@ export type RecoveredCoopAssignments = Pick<
 >;
 
 /**
+ * Reads one bound built-in's assigned copy. The default
+ * (`readAssignedDesign`) reads the server's campaign database; a caller
+ * holding another handle (a verified copy) passes its own reader.
+ */
+export type ReadAssignedDesign = NonNullable<
+  Parameters<typeof readRecordedCatalogDesigns>[2]
+>;
+
+/**
  * WHAT: per-unit adapted state for a recovered session, in session order,
  * with canonical units read from the bundled catalog files on disk, except
  * a built-in `mission` lists, which adapts its verified assigned copy.
@@ -294,6 +337,7 @@ export async function deriveServerAdaptedUnits(
   session: IGameSession,
   readCustom: ReadCustomCombatDefinition = readServerCustomCombatDefinition,
   mission?: RecoveredCoopAssignments,
+  readAssigned?: ReadAssignedDesign,
 ): Promise<IAdaptedUnit[]> {
   const catalogUnits = session.units.filter(
     (unit) => !isEngineRecoveredUnit(unit),
@@ -304,6 +348,7 @@ export async function deriveServerAdaptedUnits(
       : readRecordedCatalogDesigns(
           mission,
           new Map(catalogUnits.map((unit) => [unit.id, unit.unitRef])),
+          readAssigned,
         );
   const engineUnits = await deriveAdaptedUnitsFromSession(
     { ...session, units: session.units.filter(isEngineRecoveredUnit) },
@@ -343,9 +388,33 @@ export async function deriveServerAdaptedUnits(
   return adapted;
 }
 
-/** Optional RNG overrides for server session recovery without mutating config. */
+/**
+ * A producer-3 opening records its `config.seed`, which is public while
+ * hosted dice are private, so a session recovered without a roller refuses;
+ * the host rebuilds it on its own capture. Older producers keep their
+ * recorded reseed rule.
+ */
+const refuseUntrustedRecoveryRoll: D6Roller = () => {
+  throw new Error('A recovered match rolls only on its trusted host dice');
+};
+
+function defaultRecoveryRoller(session: IGameSession): D6Roller | undefined {
+  if (
+    readLogReplayFidelityVersion(session.events) >=
+    RECORDED_BATTLE_RELEASE.writer
+  )
+    return refuseUntrustedRecoveryRoll;
+  const seed = session.config.seed;
+  return typeof seed === 'number' && Number.isFinite(seed)
+    ? new SeededD6Roller(seed).asD6Roller()
+    : undefined;
+}
+
+/** Optional overrides for server session recovery without mutating config. */
 export interface IRecoverServerInteractiveSessionOptions {
   readonly randomSeed?: number;
+  /** The assigned-copy reader for `mission`'s bound built-ins. */
+  readonly readAssigned?: ReadAssignedDesign;
 }
 
 /**
@@ -353,6 +422,8 @@ export interface IRecoverServerInteractiveSessionOptions {
  * WHY: InteractiveSession.fromSessionAsync reads catalog units over HTTP;
  * this adopts the same session with disk-read units and the same reseed
  * rule (explicit randomSeed, else config.seed when finite, else legacy 0xc0ffee).
+ * An explicit `d6Roller` is used as given; without one, a producer-3
+ * session never rolls on its public seed.
  */
 export async function recoverServerInteractiveSession(
   session: IGameSession,
@@ -379,29 +450,48 @@ export async function recoverServerInteractiveSession(
     validatedSession,
     readCustom,
     mission,
+    options?.readAssigned,
   );
-  const seed = validatedSession.config.seed;
-  const seeded = typeof seed === 'number' && Number.isFinite(seed);
   return InteractiveSession.fromHydratedSession(validatedSession, {
     random: new SeededRandom(
-      resolveRecoveredRandomSeed(seed, options?.randomSeed),
+      resolveRecoveredRandomSeed(
+        validatedSession.config.seed,
+        options?.randomSeed,
+      ),
     ),
-    d6Roller:
-      d6Roller ?? (seeded ? new SeededD6Roller(seed).asD6Roller() : undefined),
+    d6Roller: d6Roller ?? defaultRecoveryRoller(validatedSession),
     playerUnits: adapted.filter((unit) => unit.side === GameSide.Player),
     opponentUnits: adapted.filter((unit) => unit.side === GameSide.Opponent),
   });
 }
 
-/** A stored match's recovery: co-op bound built-ins read their assigned copies. */
+/**
+ * The readers a stored-match recovery may take explicitly. Each absent one
+ * is the live server's: the custom library, the campaign database, and no
+ * roller (a producer-3 session then refuses to roll).
+ */
+export interface IStoredMatchRecoveryReaders {
+  readonly readCustom?: ReadCustomCombatDefinition;
+  readonly readAssigned?: ReadAssignedDesign;
+  /** Explicit trusted-host or local dice, used as given. */
+  readonly d6Roller?: D6Roller;
+}
+
+/**
+ * A stored match's recovery, the one owner for every server recovery fold:
+ * co-op bound built-ins read their assigned copies, and a producer-3 session
+ * rolls only on its trusted host's dice.
+ */
 export function recoverStoredMatchSession(
   session: IGameSession,
   meta?: Pick<IMatchMeta, 'coopMission'>,
+  readers: IStoredMatchRecoveryReaders = {},
 ): Promise<InteractiveSession> {
   return recoverServerInteractiveSession(
     session,
-    undefined,
-    undefined,
+    readers.readCustom,
+    readers.d6Roller,
     meta?.coopMission,
+    { readAssigned: readers.readAssigned },
   );
 }

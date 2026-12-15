@@ -19,16 +19,28 @@
  * the session rather than describing it and would otherwise make the
  * digest vary per run. `updatedAt` is excluded for the same reason: it
  * is a clock reading, not an outcome.
+ *
+ * The digest was measured on a producer 2 opening. A producer 3 launch
+ * records its rules and seed and seats the radius-4 roster on the board,
+ * so the literal is asserted on a producer 2 control of the same launch,
+ * and the launch must differ from it only in those approved fields.
+ * @spec openspec/specs/game-session-management/spec.md
  */
+
+import type { IGameSession } from '@/types/gameplay';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
+import {
+  digestLockRoster,
+  expectOnlyApprovedLockDelta,
+  producer2LockControl,
+} from './commandDigestLock.test-helpers';
 
 const MATCH_ID = 'match-digest-lock';
 
@@ -43,28 +55,7 @@ const MATCH_ID = 'match-digest-lock';
  * which passes while proving nothing. A two-sided roster keeps the
  * sequence meaningful.
  */
-function twoSidedRoster(): IGameUnit[] {
-  return [
-    {
-      id: 'lock-player',
-      name: 'lock-player',
-      side: GameSide.Player,
-      unitRef: 'lock-player',
-      pilotRef: 'lock-player-pilot',
-      gunnery: 4,
-      piloting: 5,
-    },
-    {
-      id: 'lock-opponent',
-      name: 'lock-opponent',
-      side: GameSide.Opponent,
-      unitRef: 'lock-opponent',
-      pilotRef: 'lock-opponent-pilot',
-      gunnery: 4,
-      piloting: 5,
-    },
-  ] as IGameUnit[];
-}
+const twoSidedRoster = digestLockRoster;
 
 async function makeHost(): Promise<ServerMatchHost> {
   const store = new InMemoryMatchStore({ quiet: true });
@@ -156,7 +147,11 @@ async function eventSignature(host: ServerMatchHost): Promise<string[]> {
  * is a claim that has to be measured before it is written down.
  */
 function postStateDigest(host: ServerMatchHost): string {
-  const state = host.getSessionForTests().currentState;
+  return stateDigest(host.getSessionForTests());
+}
+
+function stateDigest(session: IGameSession): string {
+  const state = session.currentState;
   // A JSON round-trip first, because the canonicalizer refuses
   // `undefined` ("JCS cannot represent undefined") and real unit records
   // carry optional fields that are absent. Dropping them is exactly
@@ -233,10 +228,22 @@ describe('command-to-event and post-state digest lock', () => {
 
   it('locks the post-state digest of the driven commands', async () => {
     const host = await makeHost();
+    const opening = host.getSessionForTests().events.length;
     await driveCommands(host);
+    const launch = host.getSessionForTests();
+    const control = producer2LockControl(launch, opening, [
+      'lock-1',
+      'lock-2',
+      'lock-3',
+    ]);
 
-    expect(postStateDigest(host)).toBe(
+    expect(stateDigest(control)).toBe(
       '164f29962e280bee5b09130ed0ff5b37475df5a2afe4d267aca665e76c4b5262',
+    );
+    expectOnlyApprovedLockDelta(
+      await host.getEventsFromSeq(0),
+      launch,
+      control,
     );
   });
 

@@ -1,3 +1,4 @@
+/** @spec openspec/specs/combat-catalog-rules-parity/spec.md */
 import type { ICombatFeatureSourceReference } from './CombatFeatureSourceReference';
 
 import { remappedMekStationDeviationSourceRef as mekstationDeviationSourceRef } from './CombatRemappedSourceReference';
@@ -136,7 +137,7 @@ export const BATTLEMECH_PSR_EVENT_SOURCE_REFS = [
   mekstationDeviationSourceRef(
     'MekStation unit-state status-check factories create UnitFell, UnitStuck, and UnitStood payloads.',
     'src/utils/gameplay/gameEvents/statusChecksUnitState.ts',
-    'L1-L215',
+    'L1-L213',
   ),
   mekstationDeviationSourceRef(
     'MekStation interactive PSR resolver emits PSRResolved, UnitFell, UnitStuck, PilotHit, UnitDestroyed, and UnitStood paths.',

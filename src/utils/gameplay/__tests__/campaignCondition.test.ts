@@ -61,7 +61,6 @@ function open(input: IGameUnit) {
       },
     },
     [input],
-    { developmentBattle: true },
   );
 }
 
@@ -177,11 +176,14 @@ it('detaches and seals starting units on creation and when reading a serialized 
 });
 
 it('rejects an unsupported producer, omitted locations, extra bins and conditions beyond construction limits', () => {
-  expect(() => createGameSession(config, [unit])).toThrow(/development/);
+  expect(createGameSession(config, [unit]).events[0].payload).toMatchObject({
+    replayFidelityVersion: 3,
+    units: [unit],
+  });
   const { id, events } = open(unit);
   const unversioned = { ...events[0], payload: { config, units: [unit] } };
   expect(() => deriveStateAtSequence(id, [unversioned], 0)).toThrow(
-    /development/,
+    /recorded battle opening/,
   );
   expect(() =>
     open({

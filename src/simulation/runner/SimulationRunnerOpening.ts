@@ -1,0 +1,64 @@
+/**
+ * The runner's GameCreated opening and the state it plays from.
+ *
+ * @spec openspec/specs/replay-library/spec.md
+ * @spec openspec/specs/game-session-management/spec.md
+ */
+import type {
+  IGameCreatedPayload,
+  IGameState,
+  IGameUnit,
+  IHexTerrain,
+} from '@/types/gameplay';
+
+import { CURRENT_REPLAY_FIDELITY_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
+import { readBattleOpening } from '@/utils/gameplay/battleOpening';
+
+import type { ISimulationConfig } from '../core/types';
+
+import { simulationBattleConfig } from '../simulationBattleConfig';
+
+export interface IRunnerOpeningInput {
+  readonly config: ISimulationConfig;
+  readonly units: readonly IGameUnit[];
+  readonly initialState: IGameState;
+  readonly seededHexTerrain: readonly IHexTerrain[] | undefined;
+  /** The seed of the runner's own SeededRandom. */
+  readonly producerSeed: number;
+}
+
+/** Use the producer's actual stream and the scenario seed as a cross-check. */
+export function createRunnerOpening({
+  config,
+  units,
+  initialState,
+  seededHexTerrain,
+  producerSeed,
+}: IRunnerOpeningInput): {
+  readonly opening: IGameCreatedPayload;
+  readonly state: IGameState;
+} {
+  const opening = readBattleOpening({
+    config: simulationBattleConfig(config, producerSeed),
+    units,
+    replayFidelityVersion: CURRENT_REPLAY_FIDELITY_VERSION,
+    ...(seededHexTerrain ? { hexTerrain: seededHexTerrain } : {}),
+    // Per `add-scenario-objective-engine`: stamp the placed
+    // objective markers so the event log fully replays
+    // objective state. Omitted for markerless runs.
+    ...(initialState.objectives !== undefined &&
+    Object.keys(initialState.objectives).length > 0
+      ? { objectives: initialState.objectives }
+      : {}),
+    ...(initialState.c3Network !== undefined &&
+    initialState.c3Network.networks.length > 0
+      ? { c3Network: initialState.c3Network }
+      : {}),
+  });
+  // Play on the verified recorded values, as the GameCreated fold does.
+  const state = {
+    ...initialState,
+    rangedRules: opening.config.houseRules!.values,
+  };
+  return { opening, state };
+}

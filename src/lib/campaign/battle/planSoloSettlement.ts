@@ -1,4 +1,3 @@
-import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 /**
  * Attribute only the player units present at launch. The immutable battle
  * supplies final condition. The campaign supplies prior condition and the
@@ -6,11 +5,13 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
  * @spec openspec/specs/campaign-combat-loop/spec.md
  * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type {
   SerializedCampaignBody,
   SerializedCampaignRosterState,
 } from '@/types/campaign/SerializedCampaign';
 import type { SoloSettlementReceipt } from '@/types/campaign/SoloSettlement';
+import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 import type { IPilot } from '@/types/pilot';
 
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
@@ -40,13 +41,26 @@ import { processSettlementRepairQueue } from '../processors/repairQueueBuilderPr
 import { applySalvage } from '../processors/salvageProcessor';
 import { soloUnitCondition } from './soloUnitCondition';
 
-function attribute(
+interface ISoloDeployment {
+  readonly roster: SerializedCampaignRosterState;
+  readonly unitMaxStates: Record<string, IUnitMaxState>;
+  readonly openingWounds: ReadonlyMap<string, number>;
+}
+
+/** Compare the deployed units with the roster before any settlement effects. */
+export function attributeSoloDeployment(
   body: SerializedCampaignBody,
-  roster: SerializedCampaignRosterState,
   battle: ICampaignBattle,
-  outcome: ICampaignBattleOutcome,
+  outcome: Pick<ICampaignBattleOutcome, 'campaignId' | 'roster'>,
   designDigests: ReadonlyMap<string, string>,
-) {
+): ISoloDeployment {
+  const roster = body.rosterProjection;
+  if (
+    !roster ||
+    roster.campaignId !== outcome.campaignId ||
+    body.id !== outcome.campaignId
+  )
+    throw new Error('Missing campaign roster');
   const unitMaxStates = { ...body.unitMaxStates };
   const openingWounds = new Map<string, number>();
   const units = new Map(roster.units.map((unit) => [unit.unitId, unit]));
@@ -105,7 +119,7 @@ function attribute(
       assignedCopy: { ...identity, digest },
     });
   }
-  return { unitMaxStates, openingWounds };
+  return { roster, unitMaxStates, openingWounds };
 }
 
 interface ISoloSettlementPlan {
@@ -125,16 +139,11 @@ export function planSoloSettlement(
 ): ISoloSettlementPlan {
   const { combat, encounterId, campaignId } = outcome;
   const { matchId, report } = combat;
-  const old = body.rosterProjection;
-  if (!old || old.campaignId !== campaignId || body.id !== campaignId)
-    throw new Error('Missing campaign roster');
-  const { unitMaxStates, openingWounds } = attribute(
-    body,
-    old,
-    battle,
-    outcome,
-    designDigests,
-  );
+  const {
+    roster: old,
+    unitMaxStates,
+    openingWounds,
+  } = attributeSoloDeployment(body, battle, outcome, designDigests);
   const campaign = deserializeCampaignBody(body);
   const roster = old.pilots.map(deserializeRosterEntry);
   const plan = planBattleOutcome({

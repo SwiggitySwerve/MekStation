@@ -15,6 +15,7 @@
  * 3. Custom BattleMech `weaponLocationById` enabled in `GameCreated` for
  *    authoritative server arm/leg legality and owner view, with full fog-on
  *    privacy across every viewer surface.
+ * @spec openspec/specs/fog-of-war/spec.md
  */
 
 import type { IInteractiveSessionRuntimeContext } from '@/engine/InteractiveSession.runtime';
@@ -361,7 +362,10 @@ describe('Phase 2: strict environmentalConditions admission across REST, co-op, 
       expect(host!.getSessionForTests().config.environmentalConditions).toEqual(
         VALID_ENV,
       );
-      expect(host!.getSessionForTests().config.seed).toBeUndefined();
+      expect(host!.getSessionForTests().config.seed).toEqual(
+        expect.any(Number),
+      );
+      expect(host!.getSessionForTests().config.seed).not.toBe(77);
 
       // Transition to active so cold boot recovery picks up the match.
       await fixture.store.updateMatchMeta(matchId, { status: 'active' });
@@ -482,6 +486,7 @@ describe('Phase 2: strict environmentalConditions admission across REST, co-op, 
   describe('direct recovery boundary (recoverServerInteractiveSession)', () => {
     it('validates and detaches environmentalConditions on recovery and fails closed on malformed stored config', async () => {
       const { session } = buildHostSession({
+        matchId: 'env-recovery-check',
         mapRadius: 5,
         turnLimit: 8,
         random: new (

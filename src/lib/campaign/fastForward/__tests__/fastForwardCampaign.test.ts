@@ -9,7 +9,7 @@
  * loud on a declared expectation miss instead of returning a quietly
  * empty "green" run.
  *
- * @spec openspec/changes/add-campaign-fast-forward-api/specs/campaign-fast-forward-api/spec.md
+ * @spec openspec/specs/campaign-fast-forward-api/spec.md
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
@@ -43,6 +43,7 @@ import {
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
+import { establishFastForwardCampaign } from '../fastForwardBattleRules';
 import {
   fastForwardCampaign,
   type FastForwardBattleRunner,
@@ -232,6 +233,7 @@ describe('fastForwardCampaign', () => {
       const fixture = buildFastForwardFixture({
         useRoleBasedSalaries: false,
       });
+      establishFastForwardCampaign(fixture.campaign);
       const battles: string[] = [];
       // The head read succeeds; the AUTHORITY refuses. The run must
       // stop at the first battle rather than fielding a stale one.

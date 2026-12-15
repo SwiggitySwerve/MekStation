@@ -4,6 +4,9 @@
  * Launch copies a detached strict snapshot onto GameCreated. Recovery
  * prefers that snapshot, validates identity against unitRef (not the
  * game-instance id), and never live-looks-up a present invalid payload.
+ * A producer 2 save (the shared historical owner) reaches the recovery
+ * reader as stored. A current opening is validated when it is read, so a
+ * stored current log altered afterwards is refused by that reader.
  *
  * @spec openspec/changes/enable-saved-custom-unit-combat/specs/custom-unit-combat/spec.md
  */
@@ -12,10 +15,14 @@ import { parseCustomCombatDefinition } from '@/services/units/customCombatDefini
 import {
   GameSide,
   LockState,
+  type IGameCreatedPayload,
+  type IGameEvent,
   type IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
+import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
+import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 
 import type { IAdaptedUnit } from '../types';
 
@@ -84,19 +91,36 @@ function adaptedShell(id: string, side: GameSide): IAdaptedUnit {
   };
 }
 
+const CONFIG = {
+  mapRadius: 7,
+  turnLimit: 30,
+  victoryConditions: ['elimination'],
+  optionalRules: [],
+};
+
 function sessionWith(units: readonly IGameUnit[]) {
-  return startGame(
-    createGameSession(
-      {
-        mapRadius: 7,
-        turnLimit: 30,
-        victoryConditions: ['elimination'],
-        optionalRules: [],
-      },
-      units,
-    ),
-    GameSide.Player,
-  );
+  return startGame(createGameSession(CONFIG, units), GameSide.Player);
+}
+
+/** A producer 2 save with these units, read back from storage. */
+function historicalSessionWith(units: readonly IGameUnit[]) {
+  const id = 'old-custom-recovery';
+  const stored = JSON.parse(
+    JSON.stringify([historicalBattleOpening(id, CONFIG, units, 2)]),
+  ) as IGameEvent[];
+  return startGame(hydrateGameSessionFromEvents(id, stored), GameSide.Player);
+}
+
+/** A current log whose stored opening unit was altered after it was written. */
+function alteredCurrentLog(alter: (unit: IGameUnit) => IGameUnit) {
+  const written = sessionWith([customGameUnit()]);
+  const stored = JSON.parse(JSON.stringify(written.events)) as IGameEvent[];
+  const payload = stored[0].payload as IGameCreatedPayload;
+  stored[0] = {
+    ...stored[0],
+    payload: { ...payload, units: [alter(payload.units[0])] },
+  };
+  return { id: written.id, stored };
 }
 
 describe('custom combat recorded construction', () => {
@@ -177,16 +201,41 @@ describe('custom combat recorded construction', () => {
   it('refuses a present invalid snapshot without live lookup fallback', async () => {
     const snapshot = recordedSnapshot();
     const live: ReadCustomCombatDefinition = jest.fn(() => snapshot);
-    const session = sessionWith([
+    const session = historicalSessionWith([
       customGameUnit({
         ...snapshot,
         engine: { ...snapshot.engine, extra: true },
       } as typeof snapshot),
     ]);
+    expect(session.events[0].payload).toMatchObject({
+      replayFidelityVersion: 2,
+    });
 
     await expect(
       InteractiveSession.fromSessionAsync(session, live),
     ).rejects.toThrow(/invalid/);
+    expect(live).not.toHaveBeenCalled();
+  });
+
+  it('refuses a current stored log whose recorded snapshot was altered, without live lookup fallback', async () => {
+    const snapshot = recordedSnapshot();
+    const live: ReadCustomCombatDefinition = jest.fn(() => snapshot);
+    const { id, stored } = alteredCurrentLog((unit) => ({
+      ...unit,
+      customUnitDefinition: {
+        ...snapshot,
+        engine: { ...snapshot.engine, extra: true },
+      } as typeof snapshot,
+    }));
+    expect(stored[0].payload).toMatchObject({ replayFidelityVersion: 3 });
+
+    await expect(
+      (async () =>
+        InteractiveSession.fromSessionAsync(
+          hydrateGameSessionFromEvents(id, stored),
+          live,
+        ))(),
+    ).rejects.toThrow(/Unrecognized key: .*extra/);
     expect(live).not.toHaveBeenCalled();
   });
 
@@ -196,10 +245,27 @@ describe('custom combat recorded construction', () => {
 
     await expect(
       InteractiveSession.fromSessionAsync(
-        sessionWith([customGameUnit({ ...snapshot, id: 'custom-other-id' })]),
+        historicalSessionWith([
+          customGameUnit({ ...snapshot, id: 'custom-other-id' }),
+        ]),
         live,
       ),
     ).rejects.toThrow(/identity mismatch/);
+    expect(live).not.toHaveBeenCalled();
+
+    const { id, stored } = alteredCurrentLog((unit) => ({
+      ...unit,
+      customUnitDefinition: { ...snapshot, id: 'custom-other-id' },
+    }));
+    await expect(
+      (async () =>
+        InteractiveSession.fromSessionAsync(
+          hydrateGameSessionFromEvents(id, stored),
+          live,
+        ))(),
+    ).rejects.toThrow(
+      'Recorded construction must match the custom source reference',
+    );
     expect(live).not.toHaveBeenCalled();
   });
 
@@ -212,10 +278,28 @@ describe('custom combat recorded construction', () => {
 
     await expect(
       InteractiveSession.fromSessionAsync(
-        sessionWith([customGameUnit(snapshot, { unitRef: 'atlas-as7-d' })]),
+        historicalSessionWith([
+          customGameUnit(snapshot, { unitRef: 'atlas-as7-d' }),
+        ]),
         live,
       ),
     ).rejects.toThrow(/custom unit reference/);
+    expect(live).not.toHaveBeenCalled();
+
+    const { id, stored } = alteredCurrentLog((unit) => ({
+      ...unit,
+      unitRef: 'atlas-as7-d',
+      customUnitDefinition: snapshot,
+    }));
+    await expect(
+      (async () =>
+        InteractiveSession.fromSessionAsync(
+          hydrateGameSessionFromEvents(id, stored),
+          live,
+        ))(),
+    ).rejects.toThrow(
+      'Recorded construction must match the custom source reference',
+    );
     expect(live).not.toHaveBeenCalled();
   });
 

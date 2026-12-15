@@ -4,6 +4,7 @@
  */
 import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
 
+import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
 import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 
 import { readReplayBattleRules } from '../replayBattleRules';
@@ -24,17 +25,16 @@ const houseRules = {
 
 function opening(
   payload: Partial<IGameCreatedPayload['config']>,
-  options?: Parameters<typeof createGameSession>[2],
 ): IGameEvent[] {
-  return [...createGameSession({ ...config, ...payload }, [], options).events];
+  const settings = { ...config, ...payload };
+  return payload.houseRules
+    ? [...createGameSession(settings, []).events]
+    : [historicalBattleOpening('old-replay', settings)];
 }
 
 describe('readReplayBattleRules', () => {
   it('reads the rules frozen in a recorded opening', () => {
-    const events = opening(
-      { houseRules, campaignId: 'campaign-1' },
-      { developmentBattle: true },
-    );
+    const events = opening({ houseRules, campaignId: 'campaign-1' });
     expect(readReplayBattleRules(events)).toEqual({
       kind: 'recorded',
       rules: houseRules,
@@ -47,11 +47,19 @@ describe('readReplayBattleRules', () => {
     ).toEqual({ kind: 'not-recorded' });
   });
 
-  it('shows nothing for a battle outside any campaign', () => {
+  it('shows nothing for a historical battle outside any campaign', () => {
     expect(readReplayBattleRules(opening({}))).toBeUndefined();
     expect(
       readReplayBattleRules(opening({ campaignId: null, contractId: null })),
     ).toBeUndefined();
+  });
+
+  it('shows the recorded defaults for new standalone battles', () => {
+    const session = createGameSession(config, []);
+    expect(readReplayBattleRules(session.events)).toEqual({
+      kind: 'recorded',
+      rules: session.config.houseRules,
+    });
   });
 
   it('shows nothing when the log does not start with an opening', () => {
@@ -75,10 +83,7 @@ describe('readReplayBattleRules', () => {
   });
 
   it('refuses a recorded opening whose rules were altered after sealing', () => {
-    const [first] = opening(
-      { houseRules, campaignId: 'campaign-1' },
-      { developmentBattle: true },
-    );
+    const [first] = opening({ houseRules, campaignId: 'campaign-1' });
     const altered = JSON.parse(JSON.stringify(first)) as IGameEvent;
     (
       altered.payload as {

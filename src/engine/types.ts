@@ -1,6 +1,7 @@
 /**
  * Engine Module Shared Types
  * Core type definitions for the game engine module.
+ * @spec openspec/specs/game-engine-orchestration/spec.md
  */
 
 import type { IWeapon } from '@/simulation/ai/types';
@@ -8,6 +9,7 @@ import type { CustomCombatSnapshot } from '@/types/contracts/CustomCombatSnapsho
 import type { IAmmoConstructionData } from '@/types/gameplay/AmmoTypes';
 import type {
   IGameConfig,
+  IGameCreatedPayload,
   IGameUnit,
   IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
@@ -50,6 +52,10 @@ export interface IGameEngineConfig {
   readonly grid?: IHexGrid;
   /** Optional rule flags enabled for this match. */
   readonly optionalRules?: readonly string[];
+  /** Only trusted launch adapters may bind an already-resolved campaign choice. */
+  readonly houseRules?: IGameConfig['houseRules'];
+  /** Explicit starting state from the scenario, persisted in the opening. */
+  readonly minefields?: IGameCreatedPayload['minefields'];
   /** When present, stamp the match conditions into GameCreated for replay. */
   readonly environmentalConditions?: IGameConfig['environmentalConditions'];
 }

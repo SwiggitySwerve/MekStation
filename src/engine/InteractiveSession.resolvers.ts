@@ -9,6 +9,7 @@
  *
  * Every helper is a pure function of its arguments — no class state is
  * touched. Behaviour is preserved exactly.
+ * @spec openspec/specs/game-engine-orchestration/spec.md
  */
 
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
@@ -31,16 +32,8 @@ import { buildEnginePhysicalContext } from './InteractiveSession.physicalAttackC
 
 /**
  * Resolver-shaped `D6Roller`. Returns `undefined` when no roller was
- * injected so the resolver's own `defaultD6Roller` (`Math.random`)
- * remains in effect — which since `add-sp-combat-determinism` (ladder
- * W1) only happens for roller-less DIRECT constructions (legacy
- * MP-recovered sessions, hand-built test sessions). Every engine
- * path injects: `GameEngine.createInteractiveSession` always passes
- * `new SeededD6Roller(this.seed).asD6Roller()`, and `fromSessionAsync`
- * re-seeds from `config.seed` when present. Do NOT read this fallback
- * as "SP dice are expected to be nondeterministic" — a resolver
- * reaching `Math.random` from an engine-created session is a bug the
- * same-seed determinism proofs exist to catch.
+ * injected in a direct construction or legacy projection. Current
+ * projections without a dice owner have a throwing callback.
  *
  * Per `add-authoritative-roll-arbitration` (Wave 3a): `ServerMatchHost`
  * always injects a server-authoritative `D6Roller` (crypto-backed in
@@ -79,8 +72,8 @@ export class SessionHasNoDiceRollerError extends Error {
   }
 }
 
-/** The End-phase PSR roller for a session that was given none. */
-export const missingDiceRoller: DiceRoller = () => {
+/** Reject both single-die and paired rolls before consuming any draws. */
+export const missingDiceRoller = (): never => {
   throw new SessionHasNoDiceRollerError();
 };
 

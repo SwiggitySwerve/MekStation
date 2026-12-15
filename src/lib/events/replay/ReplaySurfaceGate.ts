@@ -16,11 +16,12 @@
  * blocked gate result because accepted events are only returned on the
  * fully-accepted arm.
  *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/replay-library/spec.md
+ * @spec openspec/specs/replay-library/spec.md
  */
 
 import type { IGameEvent } from '@/types/gameplay';
 
+import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { ReplayFidelityVersionError } from '@/types/gameplay/ReplayFidelityVersion';
 
 import type { LegacySourceAttributionCode } from './ReplayLegacySourceAdapters';
@@ -30,6 +31,7 @@ import { REPLAY_BASELINE_CANONICAL_EVENT_TYPES } from './ReplayBaselineDomainReg
 import { digestReplayCheckpointState } from './ReplayCheckpointCompatibility';
 import {
   acceptAttributedReplayEvent,
+  replayRegistryForOpening,
   REPLAY_SURFACE_REGISTRY,
 } from './ReplayEventAcceptance';
 import {
@@ -139,6 +141,12 @@ export function buildReplaySurfaceReport(options: {
   readonly events: readonly IGameEvent[];
   readonly census: IReplayLibraryCensusState;
 }): IReplaySurfaceReport {
+  const opening = options.events.find(
+    (event) => event.type === GameEventType.GameCreated,
+  );
+  const registry = opening
+    ? replayRegistryForOpening(opening.payload)
+    : REPLAY_SURFACE_REGISTRY;
   const sequences = options.events.map((event) => event.sequence);
   const historicalVersions = Array.from(
     new Set(options.events.map((event) => event.type)),
@@ -156,8 +164,7 @@ export function buildReplaySurfaceReport(options: {
       lastSequence: sequences.length > 0 ? Math.max(...sequences) : null,
       eventCount: options.events.length,
     }),
-    schemaPipelineFingerprint:
-      REPLAY_SURFACE_REGISTRY.fingerprintPipeline(historicalVersions),
+    schemaPipelineFingerprint: registry.fingerprintPipeline(historicalVersions),
     projectorId: REPLAY_LIBRARY_CENSUS_PROJECTOR.projectorId,
     projectorVersion: REPLAY_LIBRARY_CENSUS_PROJECTOR.projectorVersion,
     stateDigest: digestReplayCheckpointState(options.events),

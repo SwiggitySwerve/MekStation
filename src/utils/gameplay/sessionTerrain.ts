@@ -91,6 +91,20 @@ export function copySessionGrid(grid: IHexGrid): IHexGrid {
   return { ...grid, hexes: new Map(grid.hexes) };
 }
 
+/** Keep a live board aligned with the same folded overrides as cold recovery.
+ * @spec openspec/specs/game-session-management/spec.md
+ */
+export function applyChangedSessionTerrain(
+  grid: IHexGrid | undefined,
+  before: IGameSession,
+  after: IGameSession,
+): void {
+  const overrides = after.currentState.terrainOverrides;
+  if (grid && overrides !== before.currentState.terrainOverrides) {
+    applyTerrainOverridesToGrid(grid, overrides);
+  }
+}
+
 /** Read the board as of this event, including prior hits in the same volley.
  * A supplied live board is owned by the engine until it commits the phase.
  */

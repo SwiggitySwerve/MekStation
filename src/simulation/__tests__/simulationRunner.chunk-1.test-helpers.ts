@@ -1,3 +1,4 @@
+/** @spec openspec/specs/simulation-system/spec.md */
 import { GameEventType } from '@/types/gameplay';
 
 import type { IDetectorConfig } from '../runner/types';
@@ -284,6 +285,7 @@ describe('detector integration - key moments', () => {
   it('should detect key moments across multiple turns', () => {
     const runner = new SimulationRunner(42);
     const config = createTestConfig({
+      seed: 42,
       unitCount: { player: 2, opponent: 2 },
     });
     const result = runner.run(config);

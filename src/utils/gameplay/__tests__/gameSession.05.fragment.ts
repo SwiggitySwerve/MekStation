@@ -1,9 +1,12 @@
 /**
+ * @spec openspec/specs/game-session-management/spec.md
  * Game Session Tests
  *
  * Comprehensive tests for the game session management module.
  * Tests all exported functions with full coverage of success and error cases.
  */
+
+import { ZodError } from 'zod';
 
 import {
   GamePhase,
@@ -22,6 +25,7 @@ import {
 
 import {
   createGameSession,
+  hydrateGameSessionFromEvents,
   startGame,
   endGame,
   appendEvent,
@@ -39,6 +43,7 @@ import {
   replayToTurn,
   generateGameLog,
 } from '../gameSession';
+import { historicalBattleOpening } from './historicalBattle';
 
 // =============================================================================
 // Test Fixtures
@@ -347,7 +352,14 @@ describe('rollInitiative', () => {
       commandLookingUnit,
       createTestUnit({ id: 'opponent-1', side: GameSide.Opponent }),
     ];
-    let session = createGameSession(config, units);
+    // New recordings reject unknown fields. Retained recordings can carry
+    // these fields, but initiative must ignore them.
+    expect(() => createGameSession(config, units)).toThrow(ZodError);
+    const id = 'legacy-command-metadata';
+    let session = hydrateGameSessionFromEvents(id, [
+      historicalBattleOpening(id, config, units),
+    ]);
+    expect(session.units[0]).toEqual(commandLookingUnit);
     session = startGame(session, GameSide.Player);
     const dice = [1, 1, 2, 3];
 

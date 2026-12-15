@@ -7,6 +7,7 @@
  *     drained as `event` callbacks AFTER `ready` fires)
  *   - Live events arriving during replay are queued, then flushed
  *   - Reconnect schedules with exponential backoff
+ * @spec openspec/specs/multiplayer-sync/spec.md
  */
 
 import type { IVaultIdentity } from '@/types/vault';
@@ -215,9 +216,16 @@ function seqOf(events: readonly unknown[]): number[] {
 }
 
 describe('multiplayer client', () => {
-  it.each(['replay', 'live', 'queued-live'] as const)(
-    'refuses a future %s seed before delivery, receipts or readiness',
-    (path) => {
+  it.each([
+    ['replay', 4],
+    ['live', 4],
+    ['queued-live', 4],
+    ['replay', 3],
+    ['live', 3],
+    ['queued-live', 3],
+  ] as const)(
+    'refuses an incomplete or unsupported %s producer %i before delivery, receipts or readiness',
+    (path, version) => {
       const f = makeMockSocketFactory();
       const client = connect(
         'ws://localhost/x',
@@ -239,7 +247,7 @@ describe('multiplayer client', () => {
         id: 'created',
         sequence: 0,
         type: 'game_created',
-        payload: { replayFidelityVersion: 3 },
+        payload: { replayFidelityVersion: version },
       };
       if (path === 'replay') {
         f.lastSocket().inject({
@@ -276,8 +284,10 @@ describe('multiplayer client', () => {
       expect(ready).not.toHaveBeenCalled();
       expect(errors).toHaveBeenCalledWith(
         expect.objectContaining({
-          code: 'PROTOCOL_VIOLATION',
-          reason: expect.stringContaining('reload-required:'),
+          code: version === 4 ? 'PROTOCOL_VIOLATION' : 'INVALID_HISTORY',
+          reason: expect.stringContaining(
+            version === 4 ? 'reload-required:' : 'battle opening',
+          ),
         }),
       );
       expect(deliveryAcksOn(f.lastSocket())).toEqual([]);

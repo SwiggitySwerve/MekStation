@@ -28,7 +28,7 @@
  *   store high-water, and the full-replay fallback are untouched (the
  *   contract test snapshots and proves it).
  *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
+ * @spec openspec/specs/event-store/spec.md
  */
 
 import type Database from 'better-sqlite3';
@@ -64,7 +64,7 @@ export type ReplayCheckpointRecoveryBase =
       readonly skippedCheckpointIds: readonly string[];
     };
 
-interface ICheckpointRow {
+interface ICheckpointMetadataRow {
   readonly checkpoint_id: string;
   readonly stream_id: string;
   readonly branch_id: string;
@@ -74,11 +74,15 @@ interface ICheckpointRow {
   readonly projector_version: number;
   readonly source_tail_digest: string;
   readonly state_digest: string;
-  readonly state_json: string;
 }
 
-const ROW_COLUMNS =
-  'checkpoint_id, stream_id, branch_id, revision, schema_pipeline_fingerprint, projector_id, projector_version, source_tail_digest, state_digest, state_json';
+type RevisionFilter =
+  | { readonly kind: 'all' }
+  | { readonly kind: 'through'; readonly revision: number }
+  | { readonly kind: 'exact'; readonly revision: number };
+
+const METADATA_COLUMNS =
+  'checkpoint_id, stream_id, branch_id, revision, schema_pipeline_fingerprint, projector_id, projector_version, source_tail_digest, state_digest';
 
 /** The one error a taken identity slot raises, wherever it is detected. */
 export function duplicateCheckpointError(): ReplayCheckpointError {
@@ -211,8 +215,44 @@ export class SQLiteReplayCheckpointRepository {
     },
     throughRevision?: number,
   ): ReplayCheckpointRecoveryBase {
+    return this.selectMatchingRecoveryBase(
+      expected,
+      throughRevision === undefined
+        ? { kind: 'all' }
+        : { kind: 'through', revision: throughRevision },
+    );
+  }
+
+  /**
+   * Selects the fully-written, digest-true, compatible checkpoint at
+   * exactly `revision`, or full replay. Shares the exact same metadata
+   * validation, compatibility evaluation, and state-digest verification
+   * as `selectRecoveryBase` without scanning earlier revisions.
+   */
+  public selectRecoveryBaseAtRevision(
+    expected: IReplayCheckpointExpectation & {
+      readonly sourceTailDigest: string;
+    },
+    revision: number,
+  ): ReplayCheckpointRecoveryBase {
+    return this.selectMatchingRecoveryBase(expected, {
+      kind: 'exact',
+      revision,
+    });
+  }
+
+  private selectMatchingRecoveryBase(
+    expected: IReplayCheckpointExpectation & {
+      readonly sourceTailDigest: string;
+    },
+    revisionFilter: RevisionFilter,
+  ): ReplayCheckpointRecoveryBase {
     const revisionClause =
-      throughRevision === undefined ? '' : ' AND revision <= ?';
+      revisionFilter.kind === 'all'
+        ? ''
+        : revisionFilter.kind === 'through'
+          ? ' AND revision <= ?'
+          : ' AND revision = ?';
     const parameters: unknown[] = [
       expected.streamId,
       expected.branchId,
@@ -220,31 +260,37 @@ export class SQLiteReplayCheckpointRepository {
       expected.projectorVersion,
       expected.schemaPipelineFingerprint,
     ];
-    if (throughRevision !== undefined) parameters.push(throughRevision);
+    if (revisionFilter.kind !== 'all') parameters.push(revisionFilter.revision);
     const rows = this.db
       .prepare(
-        `SELECT ${ROW_COLUMNS} FROM replay_checkpoints
+        `SELECT ${METADATA_COLUMNS} FROM replay_checkpoints
          WHERE stream_id = ? AND branch_id = ? AND projector_id = ?
            AND projector_version = ? AND schema_pipeline_fingerprint = ?${revisionClause}
          ORDER BY revision DESC`,
       )
-      .all(...parameters) as ICheckpointRow[];
+      .all(...parameters) as ICheckpointMetadataRow[];
 
     const skipped: string[] = [];
     for (const row of rows) {
-      const recorded = this.hydrate(row);
-      if (recorded === null) {
+      const metadata = this.validateMetadata(row);
+      if (metadata === null) {
         skipped.push(row.checkpoint_id);
         continue;
       }
-      // State digest: proven against the stored bytes in hydrate().
-      // Source-tail digest: the caller's journal-derived expectation -
-      // NEVER the row's own claim.
-      const verdict = evaluateReplayCheckpointCompatibility(recorded.metadata, {
+      // Check metadata & caller's journal-derived source-tail digest
+      // compatibility BEFORE loading/parsing/hashing state_json so
+      // stale rows skip payload work. State bytes are NEVER trusted
+      // until `hydrateVerifiedState` proves they hash to `stateDigest`.
+      const verdict = evaluateReplayCheckpointCompatibility(metadata, {
         ...expected,
-        stateDigest: recorded.metadata.stateDigest,
+        stateDigest: metadata.stateDigest,
       });
       if (!verdict.compatible || !verdict.digestsVerified) {
+        skipped.push(row.checkpoint_id);
+        continue;
+      }
+      const recorded = this.hydrateVerifiedState(row.checkpoint_id, metadata);
+      if (recorded === null) {
         skipped.push(row.checkpoint_id);
         continue;
       }
@@ -261,33 +307,56 @@ export class SQLiteReplayCheckpointRepository {
   }
 
   /**
-   * Rehydrates one row, returning null when the stored bytes do not
-   * hash to the stored digest (corrupt / torn record) or the metadata
-   * no longer validates.
+   * Validates stored metadata columns, returning null when the metadata
+   * fails validation so selection classifies the row as corrupt and
+   * skips it without aborting.
    */
-  private hydrate(row: ICheckpointRow): IRecordedReplayCheckpoint | null {
-    // One guard around the WHOLE body: JSON.parse, the canonicalizing
-    // digest (which throws on non-JCS values like lone surrogates), and
-    // metadata validation all classify the row as corrupt on failure -
-    // a corrupt cache row may only cost acceleration, never abort
-    // selection.
+  private validateMetadata(
+    row: ICheckpointMetadataRow,
+  ): IReplayCheckpointMetadata | null {
     try {
-      const parsedState: unknown = JSON.parse(row.state_json);
-      if (digestReplayCheckpointState(parsedState) !== row.state_digest)
+      return createReplayCheckpointMetadata({
+        streamId: row.stream_id,
+        branchId: row.branch_id,
+        revision: row.revision,
+        schemaPipelineFingerprint: row.schema_pipeline_fingerprint,
+        projectorId: row.projector_id,
+        projectorVersion: row.projector_version,
+        sourceTailDigest: row.source_tail_digest,
+        stateDigest: row.state_digest,
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Loads and verifies the cached state bytes for one metadata-compatible
+   * row, returning null when the stored bytes are missing, unparseable,
+   * non-canonicalizable, or do not hash to the stored digest.
+   */
+  private hydrateVerifiedState(
+    checkpointId: string,
+    metadata: IReplayCheckpointMetadata,
+  ): IRecordedReplayCheckpoint | null {
+    // One guard around the WHOLE body: reading the payload, JSON.parse,
+    // and the canonicalizing digest (which throws on non-JCS values like
+    // lone surrogates) all classify the row as corrupt on failure - a
+    // corrupt cache row may only cost acceleration, never abort selection.
+    try {
+      const blob = this.db
+        .prepare(
+          `SELECT state_json FROM replay_checkpoints WHERE checkpoint_id = ?`,
+        )
+        .get(checkpointId) as { readonly state_json: string } | undefined;
+      if (blob === undefined) return null;
+      const parsedState: unknown = JSON.parse(blob.state_json);
+      if (digestReplayCheckpointState(parsedState) !== metadata.stateDigest)
         return null;
       return Object.freeze({
-        checkpointId: row.checkpoint_id,
-        metadata: createReplayCheckpointMetadata({
-          streamId: row.stream_id,
-          branchId: row.branch_id,
-          revision: row.revision,
-          schemaPipelineFingerprint: row.schema_pipeline_fingerprint,
-          projectorId: row.projector_id,
-          projectorVersion: row.projector_version,
-          sourceTailDigest: row.source_tail_digest,
-          stateDigest: row.state_digest,
-        }),
-        stateJson: row.state_json,
+        checkpointId,
+        metadata,
+        stateJson: blob.state_json,
       });
     } catch {
       return null;

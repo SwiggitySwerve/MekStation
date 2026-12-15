@@ -1,3 +1,4 @@
+/** @spec openspec/specs/combat-catalog-rules-parity/spec.md */
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
 import {
@@ -209,7 +210,7 @@ const MEKSTATION_RUNNER_TERRAIN_TO_HIT_HELPER_SOURCE_REF =
   mekstationDeviationSourceRef(
     'MekStation weapon attack terrain helpers convert LOS and target hex terrain into target and intervening to-hit modifier details.',
     'src/simulation/runner/phases/weaponAttackTerrainModifiers.ts',
-    'L13-L55',
+    'L15-L37',
   );
 
 const MEKSTATION_RUNNER_TERRAIN_TO_HIT_PHASE_SOURCE_REF =

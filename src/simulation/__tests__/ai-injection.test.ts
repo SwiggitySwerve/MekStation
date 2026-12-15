@@ -10,6 +10,7 @@
  * Per `add-encounter-swarm-harness` spec scenario "Factory-injected AI controls
  * unit decisions": the runner must route ALL per-unit decisions through the
  * player returned by the factory, never falling back to a hardcoded BotPlayer.
+ * @spec openspec/specs/simulation-system/spec.md
  */
 
 import { GameEventType, MovementType } from '@/types/gameplay';
@@ -39,7 +40,8 @@ describe('AI factory injection', () => {
         payload: {
           unitId: unit.unitId,
           from: unit.position,
-          to: { q: unit.position.q + 5, r: unit.position.r },
+          // Five hexes straight ahead, still on the board at the new start.
+          to: { q: unit.position.q, r: unit.position.r - 5 },
           facing: unit.facing,
           movementType: MovementType.Walk,
           mpUsed: 1,

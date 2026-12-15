@@ -1,15 +1,17 @@
 /** @spec openspec/specs/replay-library/spec.md */
 import { GameSide, type IGameCreatedPayload } from '@/types/gameplay';
 import {
-  DEVELOPMENT_REPLAY_RELEASE,
+  RECORDED_BATTLE_RELEASE,
   REPLAY_FIDELITY_RELEASES,
   assertReplayFidelityRuleRelease,
   isReplayFidelityRuleEnabled,
 } from '@/types/gameplay/ReplayFidelityVersion';
+import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
 
 import {
   assertBattleOpeningMatches,
   readBattleOpening,
+  prepareUnlinkedBattle,
 } from '../battleOpening';
 import {
   createGameSession,
@@ -32,10 +34,11 @@ const houseRules = {
   values: { rangedPenaltyPerWound: 0, hullDownCover: 'stack' },
 } as const;
 
-it('pins the two development semantics independently of published reader negotiation', () => {
-  const prior = REPLAY_FIDELITY_RELEASES.at(-1)!;
+it('appends the two recorded battle rules without changing the original releases', () => {
+  const prior = REPLAY_FIDELITY_RELEASES.at(-2)!;
+  expect(REPLAY_FIDELITY_RELEASES.at(-1)).toBe(RECORDED_BATTLE_RELEASE);
   expect(prior.writer).toBe(2);
-  expect(DEVELOPMENT_REPLAY_RELEASE).toEqual({
+  expect(RECORDED_BATTLE_RELEASE).toEqual({
     writer: 3,
     rules: {
       recordedHouseRules: {
@@ -50,8 +53,8 @@ it('pins the two development semantics independently of published reader negotia
       },
     },
   });
-  assertReplayFidelityRuleRelease(prior, DEVELOPMENT_REPLAY_RELEASE);
-  for (const rule of Object.values(DEVELOPMENT_REPLAY_RELEASE.rules)) {
+  assertReplayFidelityRuleRelease(prior, RECORDED_BATTLE_RELEASE);
+  for (const rule of Object.values(RECORDED_BATTLE_RELEASE.rules)) {
     expect(Object.isFrozen(rule)).toBe(true);
     expect(isReplayFidelityRuleEnabled(2, rule)).toBe(false);
     expect(isReplayFidelityRuleEnabled(3, rule)).toBe(true);
@@ -60,7 +63,6 @@ it('pins the two development semantics independently of published reader negotia
 
 it('reuses only openings this reader detached and sealed', () => {
   const match = createGameSession({ ...config, houseRules }, [], {
-    developmentBattle: true,
     quickMeta: { bvTotal: 7 },
   });
   const opening = match.events[0].payload as IGameCreatedPayload;
@@ -94,9 +96,7 @@ it('reuses only openings this reader detached and sealed', () => {
 
 it('checks identity, ordering and duplicate openings even when the payload is already verified', () => {
   const match = startGame(
-    createGameSession({ ...config, houseRules }, [], {
-      developmentBattle: true,
-    }),
+    createGameSession({ ...config, houseRules }, []),
     GameSide.Player,
   );
   const [first, second] = match.events;
@@ -107,7 +107,7 @@ it('checks identity, ordering and duplicate openings even when the payload is al
     [first, { ...first, sequence: 1 }],
   ])
     expect(() => hydrateGameSessionFromEvents(match.id, bad)).toThrow();
-  const earlier = createGameSession(config, []).events[0];
+  const earlier = historicalBattleOpening(match.id, config);
   expect(() =>
     hydrateGameSessionFromEvents(match.id, [
       { ...earlier, gameId: match.id },
@@ -131,9 +131,7 @@ it('checks identity, ordering and duplicate openings even when the payload is al
 });
 
 it('guards direct event review as well as hydration against a forged producer or stripped choices', () => {
-  const { id, events } = createGameSession({ ...config, houseRules }, [], {
-    developmentBattle: true,
-  });
+  const { id, events } = createGameSession({ ...config, houseRules }, []);
   for (const patch of [
     { replayFidelityVersion: 2 },
     { config },
@@ -146,11 +144,9 @@ it('guards direct event review as well as hydration against a forged producer or
   }
 });
 
-it('requires an explicit development writer and seals a complete detached opening', () => {
+it('seals a complete detached opening', () => {
   const supplied = JSON.parse(JSON.stringify(houseRules));
-  const match = createGameSession({ ...config, houseRules: supplied }, [], {
-    developmentBattle: true,
-  });
+  const match = createGameSession({ ...config, houseRules: supplied }, []);
   supplied.values.rangedPenaltyPerWound = 1;
   expect(match.events[0].payload).toMatchObject({
     replayFidelityVersion: 3,
@@ -158,28 +154,31 @@ it('requires an explicit development writer and seals a complete detached openin
   });
   expect(match.config).toEqual({ ...config, houseRules });
   expect(Object.isFrozen(match.config.houseRules?.values)).toBe(true);
-  expect(() => createGameSession({ ...config, houseRules }, [])).toThrow(
-    /development/i,
+  const { seed: _missing, ...withoutSeed } = config;
+  expect(() => createGameSession({ ...withoutSeed, houseRules }, [])).toThrow(
+    /seed/,
   );
-  expect(() =>
-    createGameSession(config, [], { developmentBattle: true }),
-  ).toThrow(/houseRules/i);
+  expect(createGameSession(config, []).config.houseRules?.sourceRevision).toBe(
+    0,
+  );
 });
 
-it('keeps production at writer 2 even when the caller supplies the development switch', () => {
+it('uses the current producer in production for defaults and resolved choices', () => {
   const env = jest.replaceProperty(process, 'env', {
     ...process.env,
     NODE_ENV: 'production',
   });
   try {
     expect(createGameSession(config, []).events[0].payload).toMatchObject({
-      replayFidelityVersion: 2,
+      replayFidelityVersion: 3,
+      config: { seed: config.seed, houseRules: { sourceRevision: 0 } },
     });
-    expect(() =>
-      createGameSession({ ...config, houseRules }, [], {
-        developmentBattle: true,
-      }),
-    ).toThrow(/development/i);
+    expect(
+      createGameSession({ ...config, houseRules }, []).events[0].payload,
+    ).toMatchObject({
+      replayFidelityVersion: 3,
+      config: { ...config, houseRules },
+    });
   } finally {
     env.restore();
   }
@@ -224,4 +223,52 @@ it('refuses an incomplete, unversioned or duplicated battle rule at hydration', 
       ),
     ).toThrow();
   }
+});
+
+describe('unlinked battle recording', () => {
+  it('always records pinned defaults with the real seed and flags', () => {
+    expect(prepareUnlinkedBattle(config, 91)).toMatchObject({
+      ...config,
+      houseRules: { sourceRevision: 0 },
+    });
+    const unlinked = {
+      ...config,
+      optionalRules: [...config.optionalRules],
+      seed: null,
+    };
+    const staged = prepareUnlinkedBattle(unlinked, 0);
+    const expected = {
+      ...config,
+      seed: 0,
+      houseRules: {
+        baseId: 'mekstation',
+        baseVersion: 1,
+        sourceRevision: 0,
+        values: { rangedPenaltyPerWound: 1, hullDownCover: 'replace' },
+      },
+    };
+    unlinked.optionalRules.push('changed-after-launch');
+    expect(staged).toEqual(expected);
+    expect(Object.isFrozen(staged.houseRules?.values)).toBe(true);
+    const opened = createGameSession(staged, []);
+    expect(opened.config).toEqual(expected);
+    expect(opened.currentState.rangedRules).toEqual(expected.houseRules.values);
+  });
+
+  it.each([
+    { campaignId: 'campaign' },
+    { houseRules },
+    { seed: 90 },
+    { optionalRules: ['hull_down_cover=stack'] },
+  ])('refuses ambiguous or campaign-controlled inputs %j', (patch) => {
+    expect(() => prepareUnlinkedBattle({ ...config, ...patch }, 91)).toThrow();
+  });
+  it.each([-1, 2 ** 32, 0.125, Infinity, NaN])(
+    'refuses an invalid actual seed %s',
+    (seed) => {
+      expect(() =>
+        prepareUnlinkedBattle({ ...config, seed: null }, seed),
+      ).toThrow();
+    },
+  );
 });

@@ -1,8 +1,8 @@
+/** @spec openspec/specs/simulation-system/spec.md */
 import type {
   IComponentDamageState,
   IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
-import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { IUnitDamageState } from '@/utils/gameplay/damage';
 import type { IElectronicWarfareState } from '@/utils/gameplay/electronicWarfare';
 
@@ -18,18 +18,10 @@ import {
   IUnitGameState,
   MovementType,
 } from '@/types/gameplay';
-import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
 import { clearAttackLinks } from '@/utils/gameplay/attackLinks';
 import { buildConservativeC3NetworkStateFromUnits } from '@/utils/gameplay/c3Network';
-import {
-  movementStepsUseBackwardMovement,
-  movementStepsUseMechanicalJumpBooster,
-} from '@/utils/gameplay/movement/stepPredicates';
+import { declaredMovementState } from '@/utils/gameplay/movement/declaredMovementState';
 import { applyJumpUnstick } from '@/utils/gameplay/movement/stuckState';
-import {
-  deriveObjectivePlacementConfig,
-  placeObjectives,
-} from '@/utils/gameplay/objectives';
 import { evaluateObjectiveOutcome } from '@/utils/gameplay/objectives/objectiveEngine';
 import { resetPerTurnUnitFields } from '@/utils/gameplay/perTurnUnitFields';
 import { applyDestroyedLocationPhysicalEquipmentState } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
@@ -39,6 +31,7 @@ import { advanceVehicleCrewStun } from '@/utils/gameplay/vehicleCrewStun';
 
 import type { ISimulationConfig } from '../core/types';
 
+import { simulationDeployment } from '../deployment';
 import {
   nativeRunnerConstruction,
   runnerUnitId,
@@ -68,40 +61,11 @@ import {
  */
 export type UnitHydrationMap = ReadonlyMap<string, IRunnerHydratedUnitData>;
 
-function createSideUnits(
-  units: Record<string, IUnitGameState>,
+export function buildObjectivesForConfig(
   config: ISimulationConfig,
-  side: GameSide,
-  rowPosition: number,
-  hydration: UnitHydrationMap | undefined,
-): void {
-  const count =
-    side === GameSide.Player
-      ? config.unitCount.player
-      : config.unitCount.opponent;
-
-  for (let i = 0; i < count; i++) {
-    const id = runnerUnitId(side, i);
-    const position = { q: i - 1, r: rowPosition };
-    const hydrated = hydration?.get(id);
-    if (hydrated) {
-      // Hydrated path: copy the spawn position from the runner's grid layout
-      // (the runner controls placement; the hydration data carries armor /
-      // weapons / pilot skills, not position). This keeps map-radius-driven
-      // formation logic in one place — the runner — instead of forking it
-      // into the hydration-data builder.
-      const data = {
-        ...hydrated,
-        runnerUnitId: id,
-        side,
-        position,
-      };
-      units[id] =
-        nativeRunnerConstruction(data)?.state ?? createHydratedUnitState(data);
-    } else {
-      units[id] = createMinimalUnitState(id, side, position);
-    }
-  }
+): ReturnType<typeof simulationDeployment>['objectives'] {
+  return simulationDeployment(config, synthesizeGameUnits(config, undefined))
+    .objectives;
 }
 
 function buildElectronicWarfareState(
@@ -161,30 +125,19 @@ function buildElectronicWarfareState(
 export function createInitialState(
   config: ISimulationConfig,
   hydration?: UnitHydrationMap,
+  roster: readonly IGameUnit[] = synthesizeGameUnits(config, hydration),
 ): IGameState {
   const units: Record<string, IUnitGameState> = {};
-
-  createSideUnits(
-    units,
-    config,
-    GameSide.Player,
-    -config.mapRadius + 1,
-    hydration,
-  );
-  createSideUnits(
-    units,
-    config,
-    GameSide.Opponent,
-    config.mapRadius - 1,
-    hydration,
-  );
-
-  // Per `add-scenario-objective-engine` (task 2 + task 5): a runner
-  // config carrying an objective type seeds the objective map so the
-  // simulation loop can be won by holding / capturing / breaking
-  // through, not only by destruction. Markerless configs leave
-  // `objectives` undefined and behave exactly as before.
-  const objectives = buildObjectivesForConfig(config);
+  const { placements, objectives } = simulationDeployment(config, roster);
+  roster.forEach(({ id, side }, i) => {
+    const { position, facing } = placements[i];
+    const hydrated = hydration?.get(id);
+    const data = hydrated && { ...hydrated, runnerUnitId: id, side, position };
+    const unit = data
+      ? (nativeRunnerConstruction(data)?.state ?? createHydratedUnitState(data))
+      : createMinimalUnitState(id, side, position);
+    units[id] = { ...unit, facing, secondaryFacing: facing };
+  });
   const electronicWarfare = buildElectronicWarfareState(units, hydration);
   const c3Network = buildConservativeC3NetworkStateFromUnits(units);
 
@@ -203,48 +156,10 @@ export function createInitialState(
 }
 
 /**
- * Per `add-scenario-objective-engine`: derives the objective marker map
- * for a runner config. Mirrors `ScenarioGenerator`'s deployment-row
- * convention (`createSideUnits` places the player at `-mapRadius + 1`
- * and the opponent at `mapRadius - 1`). Returns `{}` for a markerless
- * (`destroy` / unset) config.
- */
-export function buildObjectivesForConfig(
-  config: ISimulationConfig,
-): Record<string, IObjectiveMarker> {
-  const objectiveType = config.objectiveType;
-  if (
-    objectiveType === undefined ||
-    objectiveType === ScenarioObjectiveType.Destroy
-  ) {
-    return {};
-  }
-
-  const placementConfig = deriveObjectivePlacementConfig(
-    objectiveType,
-    config.victoryConditions ?? [],
-  );
-  if (placementConfig === null) return {};
-
-  const radius = config.mapRadius;
-  return placeObjectives(
-    placementConfig,
-    {
-      radius,
-      playerRow: -radius + 1,
-      opponentRow: radius - 1,
-    },
-    config.seed,
-  );
-}
-
-/**
  * Per `emit-game-created-from-runner` (`simulation-system` delta — "Runner
  * Emits GameCreated as Seed Event"): synthesize the `IGameUnit[]` roster
  * from the runner's allocation walk so `SimulationRunner.run()` can emit
- * `GameCreated` as `events[0]`. The walk is intentionally identical to
- * `createSideUnits` so the per-slot ids stay in lock-step (`player-N`,
- * `opponent-N`).
+ * `GameCreated` as `events[0]`. This same roster drives live placement.
  *
  * Hydrated path: pulls `name`, `unitRef`, `pilotRef`, `gunnery`, `piloting`
  * from `IHydratedUnitData` (chassis + model joined for the display name).
@@ -377,8 +292,6 @@ export function applyMovementEvent(
   if (!unit) return state;
   const wentProne =
     payload.steps?.some((step) => step.kind === 'goProne') ?? false;
-  const isEvadeMovement = payload.movementType === MovementType.Evade;
-  const isSprintMovement = payload.movementType === MovementType.Sprint;
   // MegaMek 48fcb2f64 `MoveStep.java:888-891,2441-2446,3177-3182`:
   // going prone or committing non-stationary ground movement exits hull-down.
   const exitsHullDown =
@@ -389,17 +302,7 @@ export function applyMovementEvent(
 
   const updatedUnit: IUnitGameState = {
     ...applyJumpUnstick(unit, payload.movementType),
-    position: payload.to,
-    facing: payload.facing,
-    movementThisTurn: payload.movementType,
-    hexesMovedThisTurn: payload.hexesMoved ?? payload.mpUsed,
-    movedBackwardThisTurn: movementStepsUseBackwardMovement(payload.steps),
-    usedMechanicalJumpBoosterThisTurn: movementStepsUseMechanicalJumpBooster(
-      payload.steps,
-    ),
-    isEvading: isEvadeMovement,
-    evasionBonus: isEvadeMovement ? 1 : undefined,
-    sprintedThisTurn: isSprintMovement,
+    ...declaredMovementState(payload),
     prone: wentProne ? true : unit.prone,
     ...(exitsHullDown ? { hullDown: false } : {}),
     ...(exitsHullDown && unit.hullDownEnteredBackwards

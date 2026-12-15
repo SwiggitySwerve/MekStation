@@ -1,12 +1,18 @@
 /**
  * Focused regression suite for F4 (Phase 2 authoritative multiplayer recovery & rewind):
  * 1. Digest-divergence rebuild preserves host `d6Roller` / RollCapture and pre-divergence config.
- * 2. Live GM rewind rebuild preserves exact pre-rewind `config` (including absent `seed`),
- *    deterministic RNG from `journalRandomSeed`, and matches post-restart recovery config.
+ * 2. Live GM rewind rebuild preserves exact pre-rewind `config` (a current opening's recorded
+ *    seed, a legacy opening's absent `seed`), deterministic RNG from `journalRandomSeed`, and
+ *    matches post-restart recovery config.
  * 3. `ServerMatchHost.recover` aligns `journalRandomSeed` with finite `config.seed` when
- *    present without synthesizing `config.seed` when absent.
+ *    present without synthesizing `config.seed` when absent (legacy openings only).
  * 4. `rebuildSessionFromEvents` accepts optional `meta.coopMission` so co-op bound built-ins
  *    rebuild from their verified assigned copies and refuse tampered copies.
+ *
+ * Current openings come from the hosted producer (`buildHostSession`): the match's own
+ * ID, its bound rules and the actual seed. Legacy openings keep the same events under a
+ * producer 2 opening (`historicalBattleEvents`), as hosted matches stored them before.
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import { readFileSync } from 'node:fs';
@@ -19,6 +25,7 @@ import type {
   IGameCreatedPayload,
   IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
+import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
@@ -36,7 +43,6 @@ import {
   getNodeCanonicalUnitService,
   resetNodeCanonicalUnitService,
 } from '@/services/units/NodeCanonicalUnitService';
-import { SeededD6Roller } from '@/simulation/core';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
@@ -44,6 +50,7 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { nowIso } from '@/types/multiplayer/Protocol';
 import { withStateOutsideEventLog } from '@/utils/gameplay/__tests__/eventLogFault.test-helpers';
+import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 
 import type { IMatchMeta } from '../IMatchStore';
@@ -65,8 +72,17 @@ import {
 } from '../matchUnitBootstrap';
 import { RollCapture, SeededDiceRoller } from '../RollCapture';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { buildHostSession } from '../ServerMatchHostBootstrap';
 
 const AT = '2026-12-12T12:00:00.000Z';
+
+/** Campaign rules bound to a co-op mission at creation. */
+const BOUND_RULES: RecordedHouseRules = {
+  baseId: 'mekstation',
+  baseVersion: 1,
+  sourceRevision: 3,
+  values: { rangedPenaltyPerWound: 0, hullDownCover: 'stack' },
+};
 
 interface IInspectableSession {
   readonly runtimeContext: IInteractiveSessionRuntimeContext;
@@ -153,7 +169,7 @@ describe('F4 authoritative multiplayer recovery, divergence rebuild, and rewind 
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   });
 
-  it('F4.1: digest-divergence rebuild preserves host d6Roller/RollCapture and config without synthesizing seed', async () => {
+  it('F4.1: digest-divergence rebuild preserves host d6Roller/RollCapture and the recorded config without re-stamping seed', async () => {
     const matchId = 'f4-divergence-roller';
     const memStore = new InMemoryMatchStore({ quiet: true });
     const meta = makeMeta(matchId);
@@ -202,11 +218,18 @@ describe('F4 authoritative multiplayer recovery, divergence rebuild, and rewind 
     await host.handleIntent(intent);
     expect(host.getLastJournalRecovery()?.kind).toBe('digest-divergence');
 
+    // The hosted opening records the host's actual random seed, never the
+    // dice seed or the legacy default.
+    const opening = (await memStore.getEvents(matchId))[0]
+      .payload as IGameCreatedPayload;
+    expect(opening.config.seed).toBe(4242);
+
     const rebuilt = internalHostOf(host).session;
     const ctx = runtimeContextOf(rebuilt);
     expect(ctx.d6Roller).toBeDefined();
-    expect(rebuilt.getSession().config.seed).toBeUndefined();
-    expect(ctx.gameConfig.seed).toBeUndefined();
+    expect(rebuilt.getSession().config).toEqual(opening.config);
+    expect(rebuilt.getSession().config.seed).toBe(4242);
+    expect(ctx.gameConfig).toEqual(opening.config);
     expect(ctx.gameConfig.optionalRules).toEqual(['tacops_los1']);
 
     // Calling the rebuilt session's roller must route through host RollCapture.
@@ -217,164 +240,180 @@ describe('F4 authoritative multiplayer recovery, divergence rebuild, and rewind 
     expect(rolled).toBeLessThanOrEqual(6);
   });
 
-  it('F4.2: live rewind rebuild preserves exact pre-rewind config (absent seed), deterministic journalRandomSeed RNG, and matches post-restart recovery', async () => {
-    const matchId = 'f4-rewind-config';
-    matchJournalAuthority._setCombatJournalAuthorityModeForTests('enabled');
-    const meta = makeMeta(matchId);
-    const bootstrap = await buildMatchHostBootstrapFromMeta(meta, {
-      diceSeed: 777,
-    });
-    const initial = new InteractiveSession(
-      bootstrap.mapRadius,
-      bootstrap.turnLimit,
-      new SeededRandom(4242),
-      bootstrap.grid,
-      bootstrap.playerUnits,
-      bootstrap.opponentUnits,
-      bootstrap.gameUnits,
-      bootstrap.linkage,
-      new SeededD6Roller(777).asD6Roller(),
-      bootstrap.optionalRules,
-    );
-    for (
-      let step = 0;
-      step < 6 && initial.getState().phase !== GamePhase.Movement;
-      step += 1
-    ) {
-      initial.advancePhase();
-    }
-    expect(initial.getState().phase).toBe(GamePhase.Movement);
-    const prefix = [...initial.getSession().events];
-    const targetRevision = prefix.length;
-    initial.advancePhase();
-
-    const createdPayload = prefix.find(
-      (event) => event.type === GameEventType.GameCreated,
-    )?.payload as IGameCreatedPayload;
-    expect(createdPayload.config.seed).toBeUndefined();
-
-    await store.createMatch(meta);
-    const committedBatch = await store.appendCommandBatch(matchId, {
-      commandId: 'opening-f4',
-      actorId: 'host',
-      expectedRevision: 0,
-      events: initial.getSession().events,
-    });
-    expect(committedBatch.kind).toBe('committed');
-
-    const db = getSQLiteService().getDatabase();
-    const branches = new SQLiteEventHistoryBranchStore(db);
-    const stream = matchStreamRef(matchId);
-    const head = readEffectiveStreamHead(db, branches, stream);
-    const effective = branches.readEffectiveHead(stream)!;
-
-    const rewindResult = await commitGmCombatRewind(
-      buildGmCombatRewindCommitDeps({
-        store,
-        meta,
-        priorHeadRevision: head.revision,
-        nowIso: () => AT,
-      }),
-      {
-        actorId: 'host',
-        role: 'gm',
-        gameId: matchId,
-        ownedStateRefs: [`game:${matchId}`],
-      },
-      {
-        matchId,
-        targetRevision,
-        expectedBranchId: head.branchId,
-        expectedRevision: head.revision,
-        expectedDigest: head.digest,
-        expectedGeneration: effective.effectiveGeneration,
-        actor: 'host',
-        reason: 'f4 config preservation check',
-      },
-    );
-    expect(rewindResult.kind).toBe('committed');
-    if (rewindResult.kind !== 'committed') {
-      throw new Error('Expected committed rewind');
-    }
-
-    const host = new ServerMatchHost(
-      matchId,
-      store,
-      await recoverServerInteractiveSession(initial.getSession()),
-      new SeededDiceRoller(new SeededRandom(777)),
-      {
-        recovered: true,
-        randomSeed: 4242,
+  it.each(['current', 'legacy'] as const)(
+    'F4.2: live rewind rebuild preserves exact pre-rewind config, deterministic journalRandomSeed RNG, and matches post-restart recovery (%s producer)',
+    async (producer) => {
+      const matchId = 'f4-rewind-config';
+      matchJournalAuthority._setCombatJournalAuthorityModeForTests('enabled');
+      const meta = makeMeta(matchId);
+      const bootstrap = await buildMatchHostBootstrapFromMeta(meta, {
         diceSeed: 777,
-        playerUnits: bootstrap.playerUnits,
-        opponentUnits: bootstrap.opponentUnits,
-        rollbackReader: { kind: 'legacy-compatible' },
-      },
-    );
-    hosts.push(host);
+      });
+      const { session: initial } = buildHostSession({
+        ...bootstrap,
+        random: new SeededRandom(4242),
+        randomSeed: 4242,
+      });
+      for (
+        let step = 0;
+        step < 6 && initial.getState().phase !== GamePhase.Movement;
+        step += 1
+      ) {
+        initial.advancePhase();
+      }
+      expect(initial.getState().phase).toBe(GamePhase.Movement);
+      const played = initial.getSession().events.length;
+      initial.advancePhase();
+      // A legacy log keeps every ID and the whole suffix under a producer 2
+      // opening that recorded no seed.
+      const stored =
+        producer === 'current'
+          ? [...initial.getSession().events]
+          : historicalBattleEvents(initial.getSession().events);
+      const prefix = stored.slice(0, played);
+      const targetRevision = prefix.length;
 
-    await host.rebuildFromActivatedBranch({
-      branchId: rewindResult.activatedBranchId,
-      effectiveRevision: targetRevision,
-      effectiveGeneration: rewindResult.effectiveGeneration,
-    });
+      const createdPayload = prefix.find(
+        (event) => event.type === GameEventType.GameCreated,
+      )?.payload as IGameCreatedPayload;
+      if (producer === 'current') {
+        expect(createdPayload.config.seed).toBe(4242);
+      } else {
+        expect('seed' in createdPayload.config).toBe(false);
+      }
 
-    const liveSession = internalHostOf(host).session;
-    const liveConfig = liveSession.getSession().config;
-    const liveGameConfig = runtimeContextOf(liveSession).gameConfig;
-    const foldedPrefix = foldMatchSession(matchId, prefix);
+      await store.createMatch(meta);
+      const committedBatch = await store.appendCommandBatch(matchId, {
+        commandId: 'opening-f4',
+        actorId: 'host',
+        expectedRevision: 0,
+        events: stored,
+      });
+      expect(committedBatch.kind).toBe('committed');
 
-    // Pre-rewind config is preserved verbatim: absent seed stays absent.
-    expect(liveConfig.seed).toBeUndefined();
-    expect('seed' in liveConfig).toBe(false);
-    expect(liveGameConfig.seed).toBeUndefined();
-    expect('seed' in liveGameConfig).toBe(false);
-    expect(liveConfig).toEqual(foldedPrefix.config);
-    expect(liveConfig.optionalRules).toEqual(['tacops_los1']);
-    expect(liveConfig.contractId).toBe('contract-f4');
-    expect(liveConfig.scenarioId).toBe('scenario-f4');
-    expect(liveConfig.encounterId).toBe('encounter-f4');
+      const db = getSQLiteService().getDatabase();
+      const branches = new SQLiteEventHistoryBranchStore(db);
+      const stream = matchStreamRef(matchId);
+      const head = readEffectiveStreamHead(db, branches, stream);
+      const effective = branches.readEffectiveHead(stream)!;
 
-    // Deterministic RNG uses host.journalRandomSeed (4242), not default 0xc0ffee.
-    const liveRandomSnapshot = (
-      liveSession as unknown as { readonly random: SeededRandom }
-    ).random.snapshot();
-    expect(liveRandomSnapshot).toEqual(new SeededRandom(4242).snapshot());
-    expect(liveRandomSnapshot).not.toEqual(
-      new SeededRandom(0xc0ffee).snapshot(),
-    );
+      const rewindResult = await commitGmCombatRewind(
+        buildGmCombatRewindCommitDeps({
+          store,
+          meta,
+          priorHeadRevision: head.revision,
+          nowIso: () => AT,
+        }),
+        {
+          actorId: 'host',
+          role: 'gm',
+          gameId: matchId,
+          ownedStateRefs: [`game:${matchId}`],
+        },
+        {
+          matchId,
+          targetRevision,
+          expectedBranchId: head.branchId,
+          expectedRevision: head.revision,
+          expectedDigest: head.digest,
+          expectedGeneration: effective.effectiveGeneration,
+          actor: 'host',
+          reason: 'f4 config preservation check',
+        },
+      );
+      expect(rewindResult.kind).toBe('committed');
+      if (rewindResult.kind !== 'committed') {
+        throw new Error('Expected committed rewind');
+      }
 
-    // Post-restart recovery produces the exact same config (including absent seed).
-    const restarted = await recoverActiveMatches(store);
-    const restartedHost = restarted.hosts.get(matchId);
-    expect(restartedHost).toBeDefined();
-    hosts.push(restartedHost!);
-    expect(restartedHost!.getSessionForTests().config).toEqual(liveConfig);
-    expect(restartedHost!.getSessionForTests().config.seed).toBeUndefined();
-    expect('seed' in restartedHost!.getSessionForTests().config).toBe(false);
-  });
+      const host = new ServerMatchHost(
+        matchId,
+        store,
+        await recoverServerInteractiveSession(
+          hydrateGameSessionFromEvents(matchId, stored),
+        ),
+        new SeededDiceRoller(new SeededRandom(777)),
+        {
+          recovered: true,
+          randomSeed: 4242,
+          diceSeed: 777,
+          playerUnits: bootstrap.playerUnits,
+          opponentUnits: bootstrap.opponentUnits,
+          rollbackReader: { kind: 'legacy-compatible' },
+        },
+      );
+      hosts.push(host);
+
+      await host.rebuildFromActivatedBranch({
+        branchId: rewindResult.activatedBranchId,
+        effectiveRevision: targetRevision,
+        effectiveGeneration: rewindResult.effectiveGeneration,
+      });
+
+      const liveSession = internalHostOf(host).session;
+      const liveConfig = liveSession.getSession().config;
+      const liveGameConfig = runtimeContextOf(liveSession).gameConfig;
+      const foldedPrefix = foldMatchSession(matchId, prefix);
+
+      // Pre-rewind config is preserved verbatim: a current opening keeps its
+      // recorded seed and a legacy opening's absent seed stays absent.
+      if (producer === 'current') {
+        expect(liveConfig.seed).toBe(4242);
+        expect(liveGameConfig.seed).toBe(4242);
+      } else {
+        expect(liveConfig.seed).toBeUndefined();
+        expect('seed' in liveConfig).toBe(false);
+        expect(liveGameConfig.seed).toBeUndefined();
+        expect('seed' in liveGameConfig).toBe(false);
+      }
+      expect(liveConfig).toEqual(foldedPrefix.config);
+      expect(liveGameConfig).toEqual(foldedPrefix.config);
+      expect(liveConfig.optionalRules).toEqual(['tacops_los1']);
+      expect(liveConfig.contractId).toBe('contract-f4');
+      expect(liveConfig.scenarioId).toBe('scenario-f4');
+      expect(liveConfig.encounterId).toBe('encounter-f4');
+
+      // Deterministic RNG uses host.journalRandomSeed (4242), not default 0xc0ffee.
+      const liveRandomSnapshot = (
+        liveSession as unknown as { readonly random: SeededRandom }
+      ).random.snapshot();
+      expect(liveRandomSnapshot).toEqual(new SeededRandom(4242).snapshot());
+      expect(liveRandomSnapshot).not.toEqual(
+        new SeededRandom(0xc0ffee).snapshot(),
+      );
+
+      // Post-restart recovery produces the exact same config.
+      const restarted = await recoverActiveMatches(store);
+      const restartedHost = restarted.hosts.get(matchId);
+      expect(restartedHost).toBeDefined();
+      hosts.push(restartedHost!);
+      expect(restartedHost!.getSessionForTests().config).toEqual(liveConfig);
+      if (producer === 'current') {
+        expect(restartedHost!.getSessionForTests().config.seed).toBe(4242);
+      } else {
+        expect(restartedHost!.getSessionForTests().config.seed).toBeUndefined();
+        expect('seed' in restartedHost!.getSessionForTests().config).toBe(
+          false,
+        );
+      }
+    },
+  );
 
   it('F4.2b: ServerMatchHost.recover aligns journalRandomSeed with finite config.seed without stamping absent seed', async () => {
     const seededId = 'f4-recover-seeded';
     const metaSeeded = makeMeta(seededId);
     await store.createMatch(metaSeeded);
-    const bootstrap = await buildMatchHostBootstrapFromMeta(metaSeeded);
-    const seededBase = new InteractiveSession(
-      bootstrap.mapRadius,
-      bootstrap.turnLimit,
-      new SeededRandom(9876),
-      bootstrap.grid,
-      bootstrap.playerUnits,
-      bootstrap.opponentUnits,
-      bootstrap.gameUnits,
-      bootstrap.linkage,
-      new SeededD6Roller(9876).asD6Roller(),
-      bootstrap.optionalRules,
-    );
-    const seededState = {
-      ...seededBase.getSession(),
-      config: { ...seededBase.getSession().config, seed: 9876 },
-    };
+    const bootstrap = await buildMatchHostBootstrapFromMeta(metaSeeded, {
+      diceSeed: 9876,
+    });
+    // A current hosted opening records its actual seed.
+    const { session: seededBase } = buildHostSession({
+      ...bootstrap,
+      random: new SeededRandom(9876),
+      randomSeed: 9876,
+    });
+    const seededState = seededBase.getSession();
+    expect(seededState.config.seed).toBe(9876);
     const hydratedSeeded = await recoverServerInteractiveSession(seededState);
     const recoveredSeeded = await ServerMatchHost.recover(
       seededId,
@@ -385,12 +424,24 @@ describe('F4 authoritative multiplayer recovery, divergence rebuild, and rewind 
     expect(recoveredSeeded.getSessionForTests().config.seed).toBe(9876);
     expect(internalHostOf(recoveredSeeded).journalRandomSeed).toBe(9876);
 
+    // Only a legacy opening can lack a seed: the same match stored by a
+    // producer 2 host, which never recorded one.
     const unseededId = 'f4-recover-unseeded';
     const metaUnseeded = makeMeta(unseededId);
     await store.createMatch(metaUnseeded);
-    const hydratedUnseeded = await recoverServerInteractiveSession(
-      seededBase.getSession(),
+    const { session: unseededBase } = buildHostSession({
+      ...(await buildMatchHostBootstrapFromMeta(metaUnseeded, {
+        diceSeed: 9876,
+      })),
+      random: new SeededRandom(9876),
+      randomSeed: 9876,
+    });
+    const legacyState = hydrateGameSessionFromEvents(
+      unseededId,
+      historicalBattleEvents(unseededBase.getSession().events),
     );
+    expect('seed' in legacyState.config).toBe(false);
+    const hydratedUnseeded = await recoverServerInteractiveSession(legacyState);
     const recoveredUnseeded = await ServerMatchHost.recover(
       unseededId,
       store,
@@ -398,6 +449,7 @@ describe('F4 authoritative multiplayer recovery, divergence rebuild, and rewind 
     );
     hosts.push(recoveredUnseeded);
     expect(recoveredUnseeded.getSessionForTests().config.seed).toBeUndefined();
+    expect('seed' in recoveredUnseeded.getSessionForTests().config).toBe(false);
     expect(internalHostOf(recoveredUnseeded).journalRandomSeed).toBe(0xc0ffee);
   });
 
@@ -438,23 +490,29 @@ describe('F4 authoritative multiplayer recovery, divergence rebuild, and rewind 
         { sessionUnitId: unitId, unit, digest: bound.digest },
       ],
     };
-    const meta = makeMeta(matchId, { coopMission });
-    const bootstrap = await buildMatchHostBootstrapFromMeta(meta);
-    const initial = new InteractiveSession(
-      bootstrap.mapRadius,
-      bootstrap.turnLimit,
-      new SeededRandom(42),
-      bootstrap.grid,
-      bootstrap.playerUnits,
-      bootstrap.opponentUnits,
-      bootstrap.gameUnits,
-      bootstrap.linkage,
-      new SeededD6Roller(42).asD6Roller(),
-      bootstrap.optionalRules,
-    );
+    // As a co-op launch: the campaign's bound rules, the assigned copy,
+    // the match's own ID and the hosted dice provider.
+    const base = makeMeta(matchId);
+    const meta = makeMeta(matchId, {
+      coopMission,
+      config: { ...base.config, houseRules: BOUND_RULES },
+    });
+    const bootstrap = await buildMatchHostBootstrapFromMeta(meta, {
+      diceSeed: 42,
+      assignedDesigns: new Map([[unitId, bound]]),
+    });
+    const { session: initial } = buildHostSession({
+      ...bootstrap,
+      random: new SeededRandom(42),
+      randomSeed: 42,
+    });
     const events: readonly IGameEvent[] = JSON.parse(
       JSON.stringify(initial.getSession().events),
     );
+    const opening = events[0].payload as IGameCreatedPayload;
+    expect(opening.config.campaignId).toBe(campaignId);
+    expect(opening.config.houseRules).toEqual(BOUND_RULES);
+    expect(opening.config.seed).toBe(42);
 
     // Drop Atlas from the canonical catalog so only the assigned copy can satisfy rebuild.
     const originalGetById = catalog.getByIdSync;
@@ -468,7 +526,8 @@ describe('F4 authoritative multiplayer recovery, divergence rebuild, and rewind 
     const rebuilt = await rebuildSessionFromEvents(matchId, events, meta);
     expect(rebuilt.getMovementCapability(unitId)).not.toBeNull();
     expect(rebuilt.getUnitWeapons(unitId).length).toBeGreaterThan(0);
-    expect(rebuilt.getSession().config.seed).toBeUndefined();
+    expect(rebuilt.getSession().config).toEqual(opening.config);
+    expect(rebuilt.getSession().config.seed).toBe(42);
     expect(rebuilt.getSession().config.campaignId).toBe(campaignId);
 
     // Tampering with the assigned copy must refuse rather than silently falling back.

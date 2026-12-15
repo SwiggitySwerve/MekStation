@@ -6,6 +6,7 @@ import {
   campaignHouseRulesSchema,
   DEFAULT_HOUSE_RULES,
   houseRuleKeys,
+  validateBattleFlags,
   MEKSTATION_V1,
   type CampaignHouseRules,
   type HouseRuleValues,
@@ -104,19 +105,7 @@ export function reviewHouseRules(input: unknown): IHouseRuleReview {
   };
 }
 
-const reservedFlags = new Set(houseRuleKeys.map((key) => key.toLowerCase()));
-
-/** Opaque existing flags, including terrain IDs, have no authority over typed choices. */
-export function validateBattleFlags(flags: readonly string[]): void {
-  for (const flag of flags) {
-    const name = flag
-      .split(/[:=]/, 1)[0]
-      .replace(/[-_\s]/g, '')
-      .toLowerCase();
-    if (reservedFlags.has(name))
-      throw new Error(`optionalRules cannot set a battle choice: ${flag}`);
-  }
-}
+export { validateBattleFlags } from '@/types/gameplay/HouseRules';
 
 /** Legacy launch and encounter requests cannot redefine a typed setting. */
 export function battlePatchError(input: unknown): string | undefined {

@@ -1,3 +1,4 @@
+/** @spec openspec/specs/simulation-system/spec.md */
 import type {
   IAttackEvent,
   IPhysicalAttackEvent,
@@ -76,21 +77,20 @@ import {
 } from '../SimulationRunnerSupport';
 import {
   ScriptedGoPronePlayer,
+  ScriptedMovePlayer,
   fixedRandom,
   scriptedD6Roller,
   setTerrain,
   setElevation,
   setTerrainFeatures,
-  setOccupant,
   runScriptedMove,
   psrPayloads,
   expectMovementEnhancementPsrBeforeMovementCommit,
   expectSingleMovementInvalid,
 } from './movementPhase.behavior.test-helpers';
 
-it('blocks runner follow-up movement from another-unit occupied start hex without blocking go-prone', () => {
-  const grid = setOccupant(createMinimalGrid(3), { q: 0, r: 0 }, 'enemy-1');
-  const movement = runScriptedMove(grid, { q: 1, r: 0 });
+it('blocks leaving a large support tank at the start but allows same-hex go-prone', () => {
+  const grid = createMinimalGrid(3);
   const unit = createMinimalUnitState('player-1', GameSide.Player, {
     q: 0,
     r: 0,
@@ -103,11 +103,27 @@ it('blocks runner follow-up movement from another-unit occupied start hex withou
     activationIndex: 0,
     units: {
       'player-1': unit,
+      'enemy-1': {
+        ...createMinimalUnitState('enemy-1', GameSide.Opponent, unit.position),
+        unitType: 'LargeSupportTank',
+      },
     },
     turnEvents: [],
   };
   const events: Parameters<typeof runMovementPhase>[0]['events'] = [];
   const violations: Parameters<typeof runMovementPhase>[0]['violations'] = [];
+
+  const movementEvents: typeof events = [];
+  const moved = runMovementPhase({
+    state,
+    botPlayer: new ScriptedMovePlayer('player-1', { q: 1, r: 0 }),
+    grid,
+    invariantRunner: new InvariantRunner(),
+    violations,
+    events: movementEvents,
+    gameId: state.gameId,
+  });
+  expect(moved.units['player-1'].position).toEqual(unit.position);
 
   const prone = runMovementPhase({
     state,
@@ -119,8 +135,8 @@ it('blocks runner follow-up movement from another-unit occupied start hex withou
     gameId: state.gameId,
   });
 
-  expectSingleMovementInvalid(movement.events, 'InvalidDestination');
-  expect(movement.events[0]?.payload).toMatchObject({
+  expectSingleMovementInvalid(movementEvents, 'InvalidDestination');
+  expect(movementEvents[0]?.payload).toMatchObject({
     details:
       'Unit cannot make follow-up movement from a start hex occupied by another unit',
   });

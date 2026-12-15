@@ -7,13 +7,14 @@
  * coexist in tests (each test makes its own store, so cross-test bleed
  * is structurally impossible).
  *
- * @spec openspec/changes/add-multiplayer-server-infrastructure/specs/multiplayer-server/spec.md
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { IBranchCreationSeam } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { InMemoryStoreCapabilityPorts } from '@/lib/events/inMemoryStoreCapabilityPorts';
+import { deepFreeze, eventStorageCopy } from '@/lib/events/replay/eventValues';
 import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
 import { assertMatchCreateStatus } from '@/types/multiplayer/MatchStatus';
 
@@ -91,7 +92,7 @@ export class InMemoryMatchStore
       );
     }
     assertMatchCreateStatus(meta.status);
-    meta = lobbyMatchMeta(meta);
+    meta = deepFreeze(eventStorageCopy(lobbyMatchMeta(meta)));
     this.assertRoomCodeAvailable(meta);
     const sequences = new Set<number>();
     for (const event of initialEvents) {
@@ -132,7 +133,10 @@ export class InMemoryMatchStore
     // wrap append+sequence-mark in a single SQL transaction.
     rec.events.push(event);
     rec.sequences.add(event.sequence);
-    rec.meta = { ...rec.meta, updatedAt: new Date().toISOString() };
+    rec.meta = Object.freeze({
+      ...rec.meta,
+      updatedAt: new Date().toISOString(),
+    });
   };
 
   /**
@@ -245,7 +249,7 @@ export class InMemoryMatchStore
         publishedAt: null,
       };
     }
-    rec.meta = { ...rec.meta, updatedAt: committedAt };
+    rec.meta = Object.freeze({ ...rec.meta, updatedAt: committedAt });
     return { kind: 'committed', receipt };
   };
 
@@ -436,7 +440,7 @@ export class InMemoryMatchStore
     const before = rec.meta;
     const nextMeta = patchMatchMeta(before, patch);
     this.assertRoomCodeAvailable(nextMeta);
-    rec.meta = nextMeta;
+    rec.meta = deepFreeze(eventStorageCopy(nextMeta));
     // Wave 3b: keep the roomCode index in sync. Invite codes are valid
     // ONLY while the match is in `lobby` status (per spec 4.4).
     if (before.roomCode && before.roomCode !== rec.meta.roomCode) {

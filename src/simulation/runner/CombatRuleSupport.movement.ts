@@ -1,3 +1,4 @@
+/** @spec openspec/specs/combat-catalog-rules-parity/spec.md */
 import {
   integrated,
   type ICombatFeatureSupportEntry,
@@ -95,30 +96,40 @@ export const MOVEMENT_RULE_COMBAT_SUPPORT = {
       mekstationDeviationSourceRef(
         'MekStation applyMovementEvent marks committed go-prone movement prone and clears hullDown on go-prone steps.',
         'src/simulation/runner/SimulationRunnerState.ts',
-        'L374-L395',
+        'L293-L307',
       ),
     ],
   ),
   'go-prone-enemy-occupied-start-follow-up-block': integrated(
     'go-prone-enemy-occupied-start-follow-up-block',
-    'Represented enemy-occupied-start follow-up movement is blocked by movement validation/projection while same-hex GO_PRONE posture remains legal',
+    'Represented shared-start follow-up ground movement is blocked by movement validation/projection only when stacking forbids leaving the start hex (a large support tank or DropShip occupant the mover does not clear, or a large support tank mover sharing the hex with an overlapping non-infantry unit; infantry movers and jumps are exempt), an ordinary enemy BattleMech sharing the start does not block leaving, and same-hex GO_PRONE posture remains legal',
     [
       ...MEGAMEK_GO_PRONE_MOVEMENT_SOURCE_REFS,
       mekstationDeviationSourceRef(
-        'MekStation validateMovement rejects follow-up movement from a start hex occupied by another unit while leaving same-hex posture actions legal.',
-        'src/utils/gameplay/movement/validation.ts',
-        'L81-L102',
+        'MekStation movementStackingDecision sets canLeaveStart false only for a large support tank or DropShip occupant the mover does not clear, or a large support tank mover sharing the hex with an overlapping non-infantry unit; an enemy BattleMech occupant alone leaves canLeaveStart true and infantry movers are exempt.',
+        'src/utils/gameplay/movement/stacking.ts',
+        'L388-L449',
       ),
       mekstationDeviationSourceRef(
-        'MekStation deriveMovementRangeHexForDestination marks follow-up movement from another-unit occupied start hexes blocked in movement projection.',
-        'src/utils/gameplay/movement/reachable.ts',
-        'L447-L472',
+        'MekStation canLeaveMovementHex reads canLeaveStart for the mover origin from live movement occupancy and always allows jump movement to leave.',
+        'src/utils/gameplay/movement/movementAccess.ts',
+        'L48-L64',
+      ),
+      mekstationDeviationSourceRef(
+        'MekStation validateMovement rejects non-zero-distance follow-up movement through planMovement when canLeaveMovementHex forbids leaving the start hex, while same-hex posture actions stay legal.',
+        'src/utils/gameplay/movement/validation.ts',
+        'L229-L241',
+      ),
+      mekstationDeviationSourceRef(
+        'MekStation deriveMovementRangeHexForDestination reaches derivePrePathBlockedRangeHex, which marks other-hex destinations InvalidDestination when canLeaveMovementHex forbids leaving the start hex.',
+        'src/utils/gameplay/movement/reachablePrePath.ts',
+        'L170-L196',
       ),
     ],
   ),
   'go-prone-side-paths': integrated(
     'go-prone-side-paths',
-    'Core same-hex voluntary go-prone posture is integrated under the prone row, represented BattleMech swarmer dislodgement is integrated under go-prone-battlemech-swarmer-dislodgement, hull-down zero-MP posture transition is integrated under go-prone-hull-down-zero-mp-transition, enemy-occupied-start follow-up blocking is integrated under go-prone-enemy-occupied-start-follow-up-block, and runner plus interactive GO_PRONE reducers clear explicit BattleMech infernoBurning state instead of inferring coverage from Inferno ammo catalog rows',
+    'Core same-hex voluntary go-prone posture is integrated under the prone row, represented BattleMech swarmer dislodgement is integrated under go-prone-battlemech-swarmer-dislodgement, hull-down zero-MP posture transition is integrated under go-prone-hull-down-zero-mp-transition, shared-start follow-up blocking is integrated under go-prone-enemy-occupied-start-follow-up-block, and runner plus interactive GO_PRONE reducers clear explicit BattleMech infernoBurning state instead of inferring coverage from Inferno ammo catalog rows',
     [
       ...MEGAMEK_GO_PRONE_MOVEMENT_SOURCE_REFS,
       mekstationDeviationSourceRef(
@@ -129,7 +140,7 @@ export const MOVEMENT_RULE_COMBAT_SUPPORT = {
       mekstationDeviationSourceRef(
         'MekStation runner applyMovementEvent clears infernoBurning when a GO_PRONE movement step is committed.',
         'src/simulation/runner/SimulationRunnerState.ts',
-        'L392-L394',
+        'L293-L311',
       ),
       mekstationDeviationSourceRef(
         'MekStation interactive applyMovementDeclared clears infernoBurning for GO_PRONE movement events.',

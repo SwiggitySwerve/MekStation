@@ -20,7 +20,7 @@
  * log cannot be rebuilt (missing `GameCreated`, corrupt blob) is
  * skipped with a warning rather than crashing the whole boot.
  *
- * @spec openspec/changes/harden-multiplayer-transport/specs/multiplayer-server/spec.md
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
@@ -236,6 +236,10 @@ function assertReadableRecoveryHistory(
     });
 }
 
+/**
+ * Every recovery fold below goes through `recoverStoredMatchSession`, which
+ * owns the stored-match recovery and its producer-3 trusted-host dice guard.
+ */
 export async function rebuildSessionFromEvents(
   matchId: string,
   events: readonly IGameEvent[],

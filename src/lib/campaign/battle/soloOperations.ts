@@ -10,6 +10,7 @@ import type {
   SoloOperationStatus,
 } from '@/types/campaign/SoloOperations';
 
+import { campaignRuleNotice } from '@/services/campaignPersistence/CampaignRuleMigrationStore';
 import {
   readSoloOperation,
   settledSoloOperations,
@@ -104,6 +105,7 @@ export function soloOperationDesk(
         head,
         journalState,
       } = source;
+      const ruleMigration = campaignRuleNotice(db, source.record);
       const roster = body.rosterProjection;
       if (!roster || roster.campaignId !== campaignId)
         throw new Error('Missing campaign roster');
@@ -125,6 +127,7 @@ export function soloOperationDesk(
         balance: body.finances.balance,
         head,
         rules,
+        ...(ruleMigration && { ruleMigration }),
         forces: body.forces.map(([id, force]) => ({
           id,
           name: force.name,

@@ -2,6 +2,7 @@
  * v29 private rejection-detail once. The partial unique index and
  * INSERT trigger cover residual 9. Erase and redact stay on the
  * shipped private_record_no_rewrite path.
+ * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 import Database from 'better-sqlite3';
@@ -13,6 +14,8 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
+
+import { EXPECTED_SQLITE_TRIGGERS } from './sqliteTriggerCatalog';
 
 const CREATED_AT = '2026-09-02T19:00:00.000Z';
 const UPDATED_AT = '2026-09-02T19:05:00.000Z';
@@ -234,55 +237,6 @@ describe('private record rejection-detail once SQLite migration', () => {
         )
         .all() as { name: string }[]
     ).map((trigger) => trigger.name);
-    expect(names).toEqual([
-      'action_audit_insert_not_published',
-      'action_audit_no_delete',
-      'action_audit_no_rewrite',
-      'action_audit_no_update',
-      'campaign_grant_insert_active',
-      'campaign_grant_no_delete',
-      'campaign_grant_revoke_only',
-      'delivery_epoch_no_delete',
-      'delivery_epoch_no_update',
-      'delivery_event_mapping_no_delete',
-      'delivery_event_mapping_no_update',
-      'delivery_generation_bump_only',
-      'delivery_generation_insert_baseline',
-      'delivery_generation_no_delete',
-      'event_history_artifact_entries_no_delete',
-      'event_history_artifact_entries_no_update',
-      'event_history_artifact_manifest_sealed',
-      'event_history_artifact_manifests_no_delete',
-      'event_history_artifact_manifests_no_update',
-      'event_history_branches_ancestry_guard',
-      'event_history_branches_immutable_lineage',
-      'event_history_branches_no_delete',
-      'event_history_branches_root_genesis_digest_guard',
-      'event_history_branches_status_monotonic',
-      'event_history_correction_leases_epoch_monotonic',
-      'event_history_correction_leases_expiry_extends_only',
-      'event_history_correction_leases_immutable',
-      'event_history_correction_leases_no_delete',
-      'event_history_correction_leases_state_terminal',
-      'event_history_effective_heads_branch_must_be_effective_on_insert',
-      'event_history_effective_heads_branch_must_be_effective_on_update',
-      'event_history_supersessions_no_delete',
-      'event_history_supersessions_no_update',
-      'event_journal_batches_no_delete',
-      'event_journal_batches_no_update',
-      'event_journal_causations_no_delete',
-      'event_journal_causations_no_update',
-      'event_journal_entity_refs_no_delete',
-      'event_journal_entity_refs_no_update',
-      'event_journal_events_no_delete',
-      'event_journal_events_no_update',
-      'private_access_audit_no_delete',
-      'private_access_audit_no_update',
-      'private_record_insert_present',
-      'private_record_no_delete',
-      'private_record_no_rewrite',
-      'private_record_rejection_detail_requires_command',
-      'replay_checkpoints_no_update',
-    ]);
+    expect(names).toEqual(EXPECTED_SQLITE_TRIGGERS);
   });
 });

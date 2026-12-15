@@ -21,6 +21,7 @@
  * measurement correction, not new debt: 11 setups edited owned states in place,
  * which A6's collector could not see; Jest's folded-state freeze exposed them.
  * The may-only-shrink rule holds from there.
+ * @spec openspec/specs/game-session-management/spec.md
  */
 export type UnownedAppendCategory =
   | 'production-path'
@@ -333,74 +334,13 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
     category: 'fixture-fold-equal',
     reason: 'hand-built fixture; state equals fold(events)',
   },
-  'src/lib/multiplayer/server/__tests__/coopMissionCreate.test.ts': {
-    category: 'production-path',
-    reason:
-      'resolved by the MatchSessionProjector production follow-up (JSON-canonical fold; state equals fold(events))',
-  },
-  'src/lib/multiplayer/server/__tests__/CoopOpponentDriver.test.ts': {
-    category: 'production-path',
-    reason:
-      'resolved by the MatchSessionProjector production follow-up (JSON-canonical fold; state equals fold(events))',
-  },
-  'src/lib/multiplayer/server/__tests__/durableViewerDelivery.test.ts': {
-    category: 'production-path',
-    reason:
-      'resolved by the MatchSessionProjector production follow-up (JSON-canonical fold; state equals fold(events))',
-  },
-  'src/lib/multiplayer/server/__tests__/journalAuthorityRollbackProof.test.ts':
-    {
-      category: 'production-path',
-      reason:
-        'resolved by the MatchSessionProjector production follow-up (JSON-canonical fold; state equals fold(events))',
-    },
-  'src/lib/multiplayer/server/__tests__/MatchRecovery.canonicalUnits.test.ts': {
-    category: 'production-path',
-    reason:
-      'resolved by the MatchSessionProjector production follow-up (JSON-canonical fold; state equals fold(events))',
-  },
-  'src/lib/multiplayer/server/__tests__/reconnectPersistence.integration.test.ts':
-    {
-      category: 'production-path',
-      reason:
-        'resolved by the MatchSessionProjector production follow-up (JSON-canonical fold; state equals fold(events))',
-    },
-  'src/lib/multiplayer/server/__tests__/sealedChoiceDelivery.test.ts': {
-    category: 'production-path',
-    reason:
-      'resolved by the MatchSessionProjector production follow-up (JSON-canonical fold; state equals fold(events))',
-  },
-  'src/lib/multiplayer/server/__tests__/ServerMatchHost.rewindLiveReplay.test.ts':
-    {
-      category: 'production-path',
-      reason:
-        'resolved by the MatchSessionProjector production follow-up (JSON-canonical fold; state equals fold(events))',
-    },
-  'src/lib/multiplayer/server/__tests__/ServerMatchHost.rewindRebuild.test.ts':
-    {
-      category: 'production-path',
-      reason:
-        'resolved by the MatchSessionProjector production follow-up (JSON-canonical fold; state equals fold(events))',
-    },
-  'src/lib/multiplayer/server/__tests__/ServerMatchHostRewindRebuild.serverUnits.test.ts':
-    {
-      category: 'production-path',
-      reason:
-        'resolved by the MatchSessionProjector production follow-up (JSON-canonical fold; state equals fold(events))',
-    },
-  'src/lib/multiplayer/server/history/__tests__/matchJournalBranchSegmentReader.sqlite.test.ts':
-    {
-      category: 'production-path',
-      reason:
-        'resolved by the MatchSessionProjector production follow-up (JSON-canonical fold; state equals fold(events))',
-    },
 };
 
 /** Today's count per category; each may only go down. */
 export const UNOWNED_APPEND_CATEGORY_CEILINGS: Readonly<
   Record<UnownedAppendCategory, number>
 > = {
-  'production-path': 11,
+  'production-path': 0,
   'fixture-fold-equal': 12,
   'fixture-fold-diverges': 48,
 };

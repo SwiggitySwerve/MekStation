@@ -1,3 +1,4 @@
+/** @spec openspec/specs/simulation-system/spec.md */
 import {
   StandStillAIPlayer,
   GameEventType,
@@ -50,7 +51,7 @@ describe('SimulationRunner GameCreated seed event', () => {
         operational: true,
         entityId: 'player-1:1-clwatchdogcews:0',
         teamId: GameSide.Player,
-        position: { q: -1, r: -8 },
+        position: { q: -2, r: 5 },
       },
     ]);
     expect(state.electronicWarfare?.activeProbes).toEqual([
@@ -59,14 +60,14 @@ describe('SimulationRunner GameCreated seed event', () => {
         operational: true,
         entityId: 'player-1',
         teamId: GameSide.Player,
-        position: { q: -1, r: -8 },
+        position: { q: -2, r: 5 },
       },
       {
         type: 'watchdog-cews',
         operational: true,
         entityId: 'player-1',
         teamId: GameSide.Player,
-        position: { q: -1, r: -8 },
+        position: { q: -2, r: 5 },
       },
     ]);
   });
@@ -104,7 +105,7 @@ describe('SimulationRunner GameCreated seed event', () => {
         operational: true,
         entityId: 'player-1',
         teamId: GameSide.Player,
-        position: { q: -1, r: -8 },
+        position: { q: -2, r: 5 },
         eagleEyesRangeBonus: true,
       },
     ]);

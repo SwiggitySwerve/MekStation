@@ -10,9 +10,9 @@ import type { IWeapon } from '@/simulation/ai/types';
  * `UnitRetreated` machinery when it reaches its edge during a phase
  * advance.
  *
- * @spec openspec/changes/add-combat-morale-and-withdrawal/spec.md
+ * @spec openspec/specs/combat-morale-and-withdrawal/spec.md
  *   — Requirement: Player Withdrawal Declaration
- * @spec openspec/changes/add-combat-morale-and-withdrawal/tasks.md § 2
+ * @see openspec/changes/archive/2026-05-19-add-combat-morale-and-withdrawal/tasks.md § 2
  */
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
@@ -182,36 +182,50 @@ describe('InteractiveSession.declareWithdrawal', () => {
   });
 });
 
-// A canonical grapple event supplies replayable relationship state.
-it('C9: normal grappled units can currently withdraw; release the off-board link', () => {
-  const session = makeSession();
-  const initial = session.getSession();
-  session.appendEvent(
-    createPhysicalAttackResolvedEvent(
-      initial.id,
-      initial.events.length,
-      initial.currentState.turn,
-      'unit-player',
+// A successful grapple moves the attacker onto the target. Keep the
+// withdrawing unit on its actual deploy edge by making it the target.
+it.each(['north', 'south'] as const)(
+  'C9: release a grapple only when withdrawal reaches the declared %s edge',
+  (edge) => {
+    const session = makeSession();
+    const initial = session.getSession();
+    expect(initial.currentState.units['unit-player'].position.r).toBe(
+      MAP_RADIUS,
+    );
+    session.appendEvent(
+      createPhysicalAttackResolvedEvent(
+        initial.id,
+        initial.events.length,
+        initial.currentState.turn,
+        'unit-opponent',
+        'unit-player',
+        'grapple',
+        12,
+        2,
+        true,
+        0,
+      ),
+    );
+    expect(session.getState().units['unit-player'].grappledUnitId).toBe(
       'unit-opponent',
-      'grapple',
-      12,
-      2,
-      true,
-      0,
-    ),
-  );
-  expect(session.getState().units['unit-player'].grappledUnitId).toBe(
-    'unit-opponent',
-  );
-  session.declareWithdrawal('unit-player', 'south');
-  session.advancePhase();
-  session.advancePhase();
-  expect(session.getState().units['unit-player'].hasRetreated).toBe(true);
-  expect(
-    session.getState().units['unit-opponent'].grappledUnitId,
-  ).toBeUndefined();
-  const final = session.getSession();
-  expect(deriveState(final.id, final.events).units).toEqual(
-    final.currentState.units,
-  );
-});
+    );
+    expect(session.getState().units['unit-opponent'].position).toEqual(
+      initial.currentState.units['unit-player'].position,
+    );
+    session.declareWithdrawal('unit-player', edge);
+    session.advancePhase();
+    session.advancePhase();
+    const units = session.getState().units;
+    if (edge === 'north') {
+      expect(units['unit-player'].hasRetreated).toBe(true);
+      expect(units['unit-opponent'].grappledUnitId).toBeUndefined();
+    } else {
+      expect(units['unit-player'].hasRetreated).not.toBe(true);
+      expect(units['unit-opponent'].grappledUnitId).toBe('unit-player');
+    }
+    const final = session.getSession();
+    expect(deriveState(final.id, final.events).units).toEqual(
+      final.currentState.units,
+    );
+  },
+);

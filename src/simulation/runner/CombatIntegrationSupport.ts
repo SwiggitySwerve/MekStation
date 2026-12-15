@@ -1,3 +1,4 @@
+/** @spec openspec/specs/combat-catalog-rules-parity/spec.md */
 import { mekstationDeviationSourceRefWithLineAnchor as mekstationDeviationSourceRef } from './CombatFeatureSourceReference';
 import {
   integrated,
@@ -52,7 +53,7 @@ const OBJECTIVE_OUTCOME_SOURCE_REFS = [
   mekstationDeviationSourceRef(
     'MekStation SimulationRunnerState.isGameOver consults evaluateObjectiveOutcome before survivor-count game-over checks.',
     'src/simulation/runner/SimulationRunnerState.ts',
-    'L551-L568',
+    'L468-L485',
   ),
   mekstationDeviationSourceRef(
     'MekStation GameOutcomeCalculator consults evaluateObjectiveOutcome before elimination, mutual destruction, and turn-limit outcome branches.',
@@ -96,7 +97,7 @@ const RUNNER_TERMINAL_SOURCE_REFS = [
   mekstationDeviationSourceRef(
     'MekStation SimulationRunner derives matchTerminalState from operable survivors before appending the terminal GameEnded event.',
     'src/simulation/runner/SimulationRunner.ts',
-    'L434-L469',
+    'L437-L464',
   ),
   mekstationDeviationSourceRef(
     'MekStation appendRunnerGameEndedEvent maps runner winner/reason/turns into a terminal GameEnded replay event.',

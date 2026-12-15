@@ -57,7 +57,6 @@ import {
   houseRulesDraftSchema,
   type HouseRulesDraft,
 } from '@/types/gameplay/HouseRules';
-import { assertDevelopmentBattleEnabled } from '@/types/gameplay/ReplayFidelityVersion';
 import { hashState } from '@/utils/events/hashUtils';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
@@ -102,7 +101,8 @@ function openTestWorkspace(
   dir: string,
   playwright: boolean,
 ): IIsolatedWorkspace {
-  assertDevelopmentBattleEnabled();
+  if (process.env.NODE_ENV !== 'development' && process.env.NODE_ENV !== 'test')
+    refuse('This isolated conversion fixture is for development and test only');
   const real = realpathSync(dir);
   if (!statSync(real).isDirectory() || !inside(realpathSync(tmpdir()), real))
     refuse('The fixture workspace must be a folder in the temporary directory');

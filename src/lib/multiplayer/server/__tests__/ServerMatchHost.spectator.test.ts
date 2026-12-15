@@ -6,7 +6,7 @@
  * live events, never an event about a unit hidden from a participant,
  * and any intent from a spectator seat is rejected.
  *
- * @spec openspec/changes/add-matchmaking-and-spectator/specs/multiplayer-server/spec.md
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type {
@@ -26,6 +26,7 @@ import {
   type IGameEvent,
   type IGameUnit,
 } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats, type IMatchSeat } from '@/types/multiplayer/Lobby';
 import {
   HEARTBEAT_INTERVAL_MS,
@@ -378,7 +379,7 @@ describe('ServerMatchHost spectator connection — design D5', () => {
       undefined,
       host.matchId,
       undefined,
-      2,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
     );
 
     expect(sock.sent.some((s) => s.parsed.kind === 'ReplayStart')).toBe(true);
@@ -671,7 +672,14 @@ describe('B10 current seats govern, not a snapshot', () => {
     await store.appendEvent(matchId, declaration);
     const sock = makeSocket();
     host.attachSocket(sock, 'pid_watcher');
-    await host.handleSessionJoin(sock, 'pid_watcher', undefined, matchId, 0, 2);
+    await host.handleSessionJoin(
+      sock,
+      'pid_watcher',
+      undefined,
+      matchId,
+      0,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
     expect(sock.sent.some((row) => row.parsed.kind === 'ReplayEnd')).toBe(true);
     expect(wireOf(sock)).not.toContain(declaration.id);
     expect(wireOf(sock)).not.toContain(kind.marker);

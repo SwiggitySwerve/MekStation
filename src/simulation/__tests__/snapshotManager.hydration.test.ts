@@ -4,6 +4,7 @@
  * SimulationRunner save/load round-trips against independent replay,
  * pre-GameCreated / fragment compatibility without fabricating missing facts,
  * and ID/config trust-boundary contracts.
+ * @spec openspec/specs/simulation-system/spec.md
  */
 
 import * as fs from 'fs';
@@ -146,12 +147,12 @@ describe('SnapshotManager canonical hydration and compatibility', () => {
 
       // Independent canonical replay comparison.
       const independent = hydrateGameSessionFromEvents(
-        `snapshot-${config.seed}`,
+        `sim-${config.seed}`,
         rawSnapshot.events,
       );
 
-      expect(loaded.id).toBe(`snapshot-${config.seed}`);
-      expect(loaded.matchId).toBe(`snapshot-${config.seed}`);
+      expect(loaded.id).toBe(`sim-${config.seed}`);
+      expect(loaded.matchId).toBe(`sim-${config.seed}`);
       expect(loaded.units).toHaveLength(4);
       expect(Object.keys(loaded.currentState.units)).toHaveLength(4);
       expect(toCanonicalJson(loaded.units)).toBe(
@@ -167,7 +168,8 @@ describe('SnapshotManager canonical hydration and compatibility', () => {
       expect(loaded.updatedAt).toBe(independent.updatedAt);
       expect(isOwnedGameSession(loaded)).toBe(true);
 
-      // Config contract preserved (GameCreated config + fallback seed/environment).
+      expect(loaded.config).toEqual(independent.config);
+      // Recorded sessions take the seed and environment from the opening.
       expect(loaded.config.mapRadius).toBe(5);
       expect(loaded.config.turnLimit).toBe(4);
       expect(loaded.config.optionalRules).toEqual(['tacops_los1']);
@@ -193,12 +195,15 @@ describe('SnapshotManager canonical hydration and compatibility', () => {
 
       const loaded = manager.loadSnapshot(filepath);
       const independent = hydrateGameSessionFromEvents(
-        `snapshot-${config.seed}`,
+        `sim-${config.seed}`,
         rawSnapshot.events,
       );
 
       expect(loaded.units).toHaveLength(2);
       expect(Object.keys(loaded.currentState.units)).toHaveLength(2);
+      expect(loaded.config.victoryConditions).toEqual([
+        ScenarioObjectiveType.Capture,
+      ]);
       expect(loaded.currentState.objectives).toBeDefined();
       expect(
         Object.keys(loaded.currentState.objectives ?? {}).length,

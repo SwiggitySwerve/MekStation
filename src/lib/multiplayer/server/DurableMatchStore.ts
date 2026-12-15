@@ -36,7 +36,7 @@
  * its own file avoids WAL contention and lets a deploy nuke the match
  * store without touching campaign data.
  *
- * @spec openspec/changes/harden-multiplayer-transport/specs/multiplayer-server/spec.md
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import Database from 'better-sqlite3';
@@ -82,6 +82,11 @@ import type {
 } from './matchJournalAuthority';
 
 import { bindDurableCapabilityPorts } from './durableCapabilityPorts';
+import {
+  readCommandReceipt,
+  readLastCommandReceipt,
+  readCommandReceipts,
+} from './DurableMatchStore.commandReceipts';
 import {
   insertJournalAuthorityBaselineRow,
   JOURNAL_AUTHORITY_BASELINE_SCHEMA_SQL,
@@ -262,33 +267,6 @@ const SCHEMA_SQL = `
 // =============================================================================
 // Row shapes
 // =============================================================================
-
-interface ICommandReceiptRow {
-  readonly match_id: string;
-  readonly command_id: string;
-  readonly actor_id: string;
-  readonly first_revision: number;
-  readonly last_revision: number;
-  readonly event_count: number;
-  readonly fingerprint: string;
-  readonly post_digest: string | null;
-  readonly committed_at: string;
-}
-
-/** Row -> receipt. Kept next to the row shape so they change together. */
-function receiptFrom(row: ICommandReceiptRow): IMatchCommandReceipt {
-  return {
-    commandId: row.command_id,
-    actorId: row.actor_id,
-    matchId: row.match_id,
-    firstRevision: row.first_revision,
-    lastRevision: row.last_revision,
-    eventCount: row.event_count,
-    fingerprint: row.fingerprint,
-    expectedPostStateDigest: row.post_digest,
-    committedAt: row.committed_at,
-  };
-}
 
 interface IJournalAuthorityStartedRow {
   readonly match_id: string;
@@ -886,14 +864,8 @@ export class DurableMatchStore
     let duplicateEvents: readonly IGameEvent[] | null = null;
 
     const tx = this.db.transaction((): MatchBatchAppendResult => {
-      const prior = this.db
-        .prepare(
-          `SELECT * FROM mp_command_receipts
-           WHERE match_id = ? AND command_id = ?`,
-        )
-        .get(matchId, batch.commandId) as ICommandReceiptRow | undefined;
-      if (prior) {
-        const receipt = receiptFrom(prior);
+      const receipt = readCommandReceipt(this.db, matchId, batch.commandId);
+      if (receipt) {
         const stored = this.db
           .prepare(
             `SELECT event_json AS eventJson FROM mp_match_events
@@ -921,7 +893,7 @@ export class DurableMatchStore
         // Keep the persisted fingerprint format stable, but close over
         // fields the journal identity also consumes (full events + digest).
         if (
-          matchesCommandFingerprint(prior.fingerprint, batch) &&
+          matchesCommandFingerprint(receipt.fingerprint, batch) &&
           sameJournalIdentity
         ) {
           duplicateEvents = storedEvents;
@@ -1262,16 +1234,10 @@ export class DurableMatchStore
 
     const committedAt = new Date().toISOString();
     this.db.transaction(() => {
-      const existing = this.db
-        .prepare(
-          `SELECT * FROM mp_command_receipts
-           WHERE match_id = ? AND command_id = ?`,
-        )
-        .get(matchId, batch.commandId) as ICommandReceiptRow | undefined;
-      if (existing) {
-        const receipt = receiptFrom(existing);
+      const receipt = readCommandReceipt(this.db, matchId, batch.commandId);
+      if (receipt) {
         if (
-          !matchesCommandFingerprint(existing.fingerprint, batch) ||
+          !matchesCommandFingerprint(receipt.fingerprint, batch) ||
           receipt.expectedPostStateDigest !== batch.expectedPostStateDigest
         ) {
           throw new Error('journal-seed:command-identity-conflict');
@@ -1340,21 +1306,14 @@ export class DurableMatchStore
     // preserves pre-U43 streams whose opening batch predates create receipts.
     if (head.revision === events.length) return { kind: 'unchanged' };
 
-    const rows = this.db
-      .prepare(
-        `SELECT * FROM mp_command_receipts
-         WHERE match_id = ? AND last_revision >= ?
-         ORDER BY first_revision, last_revision`,
-      )
-      .all(matchId, head.revision) as ICommandReceiptRow[];
+    const receipts = readCommandReceipts(this.db, matchId, head.revision);
     const batches: IMatchCommandBatch[] = [];
     let nextRevision = head.revision;
     let reconstructed =
       head.revision === 0
         ? undefined
         : foldMatchSession(matchId, events.slice(0, head.revision));
-    for (const row of rows) {
-      const receipt = receiptFrom(row);
+    for (const receipt of receipts) {
       const batchEvents = events.slice(
         receipt.firstRevision,
         receipt.lastRevision + 1,
@@ -1370,7 +1329,7 @@ export class DurableMatchStore
       const valid =
         receipt.commandId.trim().length > 0 &&
         receipt.actorId.trim().length > 0 &&
-        matchesCommandFingerprint(row.fingerprint, batch) &&
+        matchesCommandFingerprint(receipt.fingerprint, batch) &&
         receipt.firstRevision === nextRevision &&
         receipt.eventCount === batchEvents.length &&
         receipt.lastRevision ===
@@ -1440,27 +1399,13 @@ export class DurableMatchStore
     matchId: string,
     commandId: string,
   ): Promise<IMatchCommandReceipt | null> => {
-    const row = this.db
-      .prepare(
-        `SELECT * FROM mp_command_receipts
-         WHERE match_id = ? AND command_id = ?`,
-      )
-      .get(matchId, commandId) as ICommandReceiptRow | undefined;
-    return row ? receiptFrom(row) : null;
+    return readCommandReceipt(this.db, matchId, commandId);
   };
 
   getLastCommandReceipt = async (
     matchId: string,
   ): Promise<IMatchCommandReceipt | null> => {
-    const row = this.db
-      .prepare(
-        `SELECT * FROM mp_command_receipts
-         WHERE match_id = ?
-         ORDER BY last_revision DESC
-         LIMIT 1`,
-      )
-      .get(matchId) as ICommandReceiptRow | undefined;
-    return row ? receiptFrom(row) : null;
+    return readLastCommandReceipt(this.db, matchId);
   };
 
   /**

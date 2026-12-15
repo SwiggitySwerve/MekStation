@@ -1,3 +1,4 @@
+/** @spec openspec/specs/simulation-system/spec.md */
 import type { IGameCreatedPayload, IHex, IHexGrid } from '@/types/gameplay';
 import type { IMapPreset } from '@/types/scenario/ScenarioInterfaces';
 
@@ -35,7 +36,10 @@ import {
   scenarioBiomeToTerrainBiome,
 } from '../../presetTerrain';
 import { SimulationRunner } from '../SimulationRunner';
-import { createMinimalGrid } from '../SimulationRunnerSupport';
+import {
+  createMinimalGrid,
+  createRunnerBoard,
+} from '../SimulationRunnerSupport';
 
 function snapshotGridTerrain(grid: IHexGrid): {
   readonly radius: number;
@@ -297,25 +301,29 @@ describe('SimulationRunner opt-in mapPreset terrain and GameCreated.hexTerrain',
     expect(preset.firstRandomDraw).toBe(flat.firstRandomDraw);
   });
 
-  it('records non-zero elevation even on an empty-feature open plains preset at radius 0', () => {
+  it('preserves a radius-zero terrain tile and records non-zero elevations on a playable empty-feature preset', () => {
     const emptyPreset: IMapPreset = {
       ...OPEN_PLAINS,
       id: 'test_empty_plains',
       biome: BiomeType.Plains,
       features: [],
     };
-    const { result, initialMoveGrid } = runWithGridObserver(
-      makeConfig({
-        seed: 42,
-        mapRadius: 0,
-        mapPreset: emptyPreset,
-      }),
-    );
+    const single = makeConfig({
+      seed: 42,
+      mapRadius: 0,
+      mapPreset: emptyPreset,
+    });
+    const { seededHexTerrain } = createRunnerBoard(single);
+    expect(seededHexTerrain).toHaveLength(1);
+    expect(seededHexTerrain![0].coordinate).toEqual({ q: 0, r: 0 });
+    expect(seededHexTerrain![0].elevation).toBeGreaterThan(0);
+    expect(() => new SimulationRunner(single.seed).run(single)).toThrow();
+    const { result, initialMoveGrid } = runWithGridObserver({
+      ...single,
+      mapRadius: 1,
+    });
     const payload = result.events[0].payload as IGameCreatedPayload;
-    expect(payload.hexTerrain).toBeDefined();
-    expect(payload.hexTerrain).toHaveLength(1);
-    expect(payload.hexTerrain![0].coordinate).toEqual({ q: 0, r: 0 });
-    expect(payload.hexTerrain![0].elevation).toBeGreaterThan(0);
+    expect(payload.hexTerrain?.some((tile) => tile.elevation > 0)).toBe(true);
 
     const recovered = createRecoveredGridFromSession(
       hydrateGameSessionFromEvents(result.events[0].gameId, [result.events[0]]),

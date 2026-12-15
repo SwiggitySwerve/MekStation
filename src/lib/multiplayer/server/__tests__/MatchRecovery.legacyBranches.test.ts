@@ -1,6 +1,6 @@
 /**
  * MP-RECOVERY-UNITS-2: real activated-branch boot and legacy custom definitions.
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/specs/multiplayer-server/spec.md
+ * @spec openspec/specs/multiplayer-server/spec.md
  * @spec openspec/changes/enable-saved-custom-unit-combat/specs/custom-unit-combat/spec.md
  */
 import { readFileSync } from 'node:fs';
@@ -31,6 +31,7 @@ import {
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing } from '@/types/gameplay/HexGridInterfaces';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
+import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 import { logger } from '@/utils/logger';
 
 import type { IMatchMeta } from '../IMatchStore';
@@ -49,6 +50,7 @@ import {
   buildMatchHostBootstrapFromMeta,
 } from '../matchUnitBootstrap';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { buildHostSession } from '../ServerMatchHostBootstrap';
 
 const AT = '2026-10-18T00:00:00.000Z';
 let dir: string, store: DurableMatchStore;
@@ -79,8 +81,21 @@ function meta(id: string, unitRef?: string): IMatchMeta {
   };
 }
 
-async function engineFor(m: IMatchMeta): Promise<InteractiveSession> {
+/**
+ * `current`: launched as the host does, with the match's own ID on a
+ * producer 3 opening and hosted (seeded) dice. `legacy`: the original bare
+ * construction, kept as a retained recording through `logOf`.
+ */
+type Producer = 'current' | 'legacy';
+const PRODUCERS: readonly Producer[] = ['current', 'legacy'];
+
+async function engineFor(
+  m: IMatchMeta,
+  producer: Producer = 'current',
+): Promise<InteractiveSession> {
   const boot = await buildMatchHostBootstrapFromMeta(m);
+  if (producer === 'current')
+    return buildHostSession({ ...boot, diceSeed: 6611 }).session;
   let roll = 0;
   return new InteractiveSession(
     4,
@@ -93,6 +108,15 @@ async function engineFor(m: IMatchMeta): Promise<InteractiveSession> {
     {},
     () => [6, 6, 1, 1][roll++ % 4],
   );
+}
+
+/** The stored log: a retained recording keeps its IDs and placements. */
+function logOf(
+  engine: InteractiveSession,
+  producer: Producer,
+): readonly IGameEvent[] {
+  const events = engine.getSession().events;
+  return producer === 'current' ? events : historicalBattleEvents(events);
 }
 
 async function writeLegacy(
@@ -161,155 +185,179 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-it('repairs only committed terminal histories, logs once, and keeps unfinished recovery working', async () => {
-  const finished = meta('historical-finished');
-  const ended = await engineFor(finished);
-  ended.concede(GameSide.Opponent);
-  await writeLegacy(finished, ended.getSession().events);
-  const live = meta('unfinished-control');
-  const unfinished = await engineFor(live);
-  await writeLegacy(live, unfinished.getSession().events);
-  const completed = meta('already-completed');
-  await writeLegacy(completed, ended.getSession().events);
-  await store.closeMatch(completed.matchId);
-  const construct = jest.spyOn(ServerMatchHost, 'recover');
-  const repaired = jest.spyOn(logger, 'info').mockImplementation(() => {});
-  const publish = jest.fn();
-  const stop = subscribeToCombatOutcome(publish);
-  try {
-    for (let restart = 0; restart < 2; restart++) {
-      const recovered = await recoverActiveMatches(store);
-      expect(recovered.failed).toEqual([]);
-      expect([...recovered.hosts.keys()]).toEqual([live.matchId]);
-      expect((await store.getMatchMeta(finished.matchId)).status).toBe(
-        'completed',
-      );
-      expect((await store.getMatchMeta(live.matchId)).status).toBe('active');
-    }
-    expect(construct.mock.calls.map(([matchId]) => matchId)).toEqual([
-      live.matchId,
-      live.matchId,
-    ]);
-    expect(repaired).toHaveBeenCalledTimes(1);
-    expect(repaired).toHaveBeenCalledWith(
-      `[MatchRecovery] repaired completed match ${finished.matchId}`,
+it.each(PRODUCERS)(
+  'repairs only committed terminal histories, logs once, and keeps unfinished recovery working (%s opening)',
+  async (producer) => {
+    const finished = meta('historical-finished');
+    const ended = await engineFor(finished, producer);
+    ended.concede(GameSide.Opponent);
+    await writeLegacy(finished, logOf(ended, producer));
+    const live = meta('unfinished-control');
+    const unfinished = await engineFor(live, producer);
+    await writeLegacy(live, logOf(unfinished, producer));
+    // A copy of the finished log stored under another match: its own ID.
+    const completed = meta('already-completed');
+    await writeLegacy(
+      completed,
+      producer === 'current'
+        ? logOf(await concededFor(completed), producer)
+        : logOf(ended, producer),
     );
-    expect(publish).not.toHaveBeenCalled();
-  } finally {
-    stop();
-    construct.mockRestore();
-    repaired.mockRestore();
-  }
-});
+    await store.closeMatch(completed.matchId);
+    const construct = jest.spyOn(ServerMatchHost, 'recover');
+    const repaired = jest.spyOn(logger, 'info').mockImplementation(() => {});
+    const publish = jest.fn();
+    const stop = subscribeToCombatOutcome(publish);
+    try {
+      for (let restart = 0; restart < 2; restart++) {
+        const recovered = await recoverActiveMatches(store);
+        expect(recovered.failed).toEqual([]);
+        expect([...recovered.hosts.keys()]).toEqual([live.matchId]);
+        expect((await store.getMatchMeta(finished.matchId)).status).toBe(
+          'completed',
+        );
+        expect((await store.getMatchMeta(live.matchId)).status).toBe('active');
+      }
+      expect(construct.mock.calls.map(([matchId]) => matchId)).toEqual([
+        live.matchId,
+        live.matchId,
+      ]);
+      expect(repaired).toHaveBeenCalledTimes(1);
+      expect(repaired).toHaveBeenCalledWith(
+        `[MatchRecovery] repaired completed match ${finished.matchId}`,
+      );
+      expect(publish).not.toHaveBeenCalled();
+    } finally {
+      stop();
+      construct.mockRestore();
+      repaired.mockRestore();
+    }
+  },
+);
 
-it('boots the real activated prefix with unit capabilities and preserves the missing-receipt fence', async () => {
-  const m = meta('recovery2-rewound-boot'),
-    engine = await engineFor(m);
-  for (let i = 0; i < 6 && engine.getState().phase !== GamePhase.Movement; i++)
+async function concededFor(m: IMatchMeta): Promise<InteractiveSession> {
+  const engine = await engineFor(m, 'current');
+  engine.concede(GameSide.Opponent);
+  return engine;
+}
+
+it.each(PRODUCERS)(
+  'boots the real activated prefix with unit capabilities and preserves the missing-receipt fence (%s opening)',
+  async (producer) => {
+    const m = meta('recovery2-rewound-boot'),
+      engine = await engineFor(m, producer);
+    for (
+      let i = 0;
+      i < 6 && engine.getState().phase !== GamePhase.Movement;
+      i++
+    )
+      engine.advancePhase();
+    expect(engine.getState().phase).toBe(GamePhase.Movement);
+    const prefix = [...logOf(engine, producer)],
+      targetRevision = prefix.length;
     engine.advancePhase();
-  expect(engine.getState().phase).toBe(GamePhase.Movement);
-  const prefix = [...engine.getSession().events],
-    targetRevision = prefix.length;
-  engine.advancePhase();
-  _setCombatJournalAuthorityModeForTests('enabled');
-  await store.createMatch(m);
-  expect(
-    await store.appendCommandBatch(m.matchId, {
-      commandId: 'opening-log',
-      actorId: 'host',
-      expectedRevision: 0,
-      events: engine.getSession().events,
-    }),
-  ).toMatchObject({ kind: 'committed' });
-  const db = getSQLiteService().getDatabase(),
-    branches = new SQLiteEventHistoryBranchStore(db),
-    stream = matchStreamRef(m.matchId);
-  const head = readEffectiveStreamHead(db, branches, stream),
-    effective = branches.readEffectiveHead(stream)!;
-  const result = await commitGmCombatRewind(
-    buildGmCombatRewindCommitDeps({
-      store,
-      meta: m,
-      priorHeadRevision: head.revision,
-      nowIso: () => AT,
-    }),
-    {
-      actorId: 'host',
-      role: 'gm',
-      gameId: m.matchId,
-      ownedStateRefs: [`game:${m.matchId}`],
-    },
-    {
+    _setCombatJournalAuthorityModeForTests('enabled');
+    await store.createMatch(m);
+    expect(
+      await store.appendCommandBatch(m.matchId, {
+        commandId: 'opening-log',
+        actorId: 'host',
+        expectedRevision: 0,
+        events: logOf(engine, producer),
+      }),
+    ).toMatchObject({ kind: 'committed' });
+    const db = getSQLiteService().getDatabase(),
+      branches = new SQLiteEventHistoryBranchStore(db),
+      stream = matchStreamRef(m.matchId);
+    const head = readEffectiveStreamHead(db, branches, stream),
+      effective = branches.readEffectiveHead(stream)!;
+    const result = await commitGmCombatRewind(
+      buildGmCombatRewindCommitDeps({
+        store,
+        meta: m,
+        priorHeadRevision: head.revision,
+        nowIso: () => AT,
+      }),
+      {
+        actorId: 'host',
+        role: 'gm',
+        gameId: m.matchId,
+        ownedStateRefs: [`game:${m.matchId}`],
+      },
+      {
+        matchId: m.matchId,
+        targetRevision,
+        expectedBranchId: head.branchId,
+        expectedRevision: head.revision,
+        expectedDigest: head.digest,
+        expectedGeneration: effective.effectiveGeneration,
+        actor: 'host',
+        reason: 'boot fixture',
+      },
+    );
+    expect(result.kind).toBe('committed');
+    if (result.kind !== 'committed') throw new Error('Rewind fixture failed');
+    store.close();
+    resetUnitRepository();
+    resetSQLiteService();
+    getSQLiteService({ path: path.join(dir, 'journal.db') }).initialize();
+    store = new DurableMatchStore({ path: path.join(dir, 'matches.db') });
+    _setCombatJournalAuthorityModeForTests('off');
+    const fetch = refuseHttp(),
+      boot = await recoverActiveMatches(store);
+    expect(boot.failed).toEqual([]);
+    const host = boot.hosts.get(m.matchId)!;
+    expect(host).toBeDefined();
+    expect(host.servedBranchId()).toBe(result.activatedBranchId);
+    expect(host.getSessionForTests().events.map((e) => e.id)).toEqual(
+      prefix.map((e) => e.id),
+    );
+    expect(host.getSessionForTests().currentState.phase).toBe(
+      GamePhase.Movement,
+    );
+    const unitId = 'player-1-atlas-as7-d',
+      from = host.getSessionForTests().currentState.units[unitId].position;
+    const recoveredEngine = (host as unknown as { session: InteractiveSession })
+      .session;
+    expect(recoveredEngine.getMovementCapability(unitId)).not.toBeNull();
+    expect(recoveredEngine.getUnitWeapons(unitId).length).toBeGreaterThan(0);
+    // A crash immediately after branch activation has no matching command receipt.
+    // Unit hydration must not bypass that separate, pre-existing rollback fence.
+    const refused = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+    const messages = await host.handleIntent({
+      kind: 'Intent',
       matchId: m.matchId,
-      targetRevision,
-      expectedBranchId: head.branchId,
-      expectedRevision: head.revision,
-      expectedDigest: head.digest,
-      expectedGeneration: effective.effectiveGeneration,
-      actor: 'host',
-      reason: 'boot fixture',
-    },
-  );
-  expect(result.kind).toBe('committed');
-  if (result.kind !== 'committed') throw new Error('Rewind fixture failed');
-  store.close();
-  resetUnitRepository();
-  resetSQLiteService();
-  getSQLiteService({ path: path.join(dir, 'journal.db') }).initialize();
-  store = new DurableMatchStore({ path: path.join(dir, 'matches.db') });
-  _setCombatJournalAuthorityModeForTests('off');
-  const fetch = refuseHttp(),
-    boot = await recoverActiveMatches(store);
-  expect(boot.failed).toEqual([]);
-  const host = boot.hosts.get(m.matchId)!;
-  expect(host).toBeDefined();
-  expect(host.servedBranchId()).toBe(result.activatedBranchId);
-  expect(host.getSessionForTests().events.map((e) => e.id)).toEqual(
-    prefix.map((e) => e.id),
-  );
-  expect(host.getSessionForTests().currentState.phase).toBe(GamePhase.Movement);
-  const unitId = 'player-1-atlas-as7-d',
-    from = host.getSessionForTests().currentState.units[unitId].position;
-  const recoveredEngine = (host as unknown as { session: InteractiveSession })
-    .session;
-  expect(recoveredEngine.getMovementCapability(unitId)).not.toBeNull();
-  expect(recoveredEngine.getUnitWeapons(unitId).length).toBeGreaterThan(0);
-  // A crash immediately after branch activation has no matching command receipt.
-  // Unit hydration must not bypass that separate, pre-existing rollback fence.
-  const refused = jest.spyOn(logger, 'warn').mockImplementation(() => {});
-  const messages = await host.handleIntent({
-    kind: 'Intent',
-    matchId: m.matchId,
-    playerId: 'host',
-    ts: AT,
-    intent: {
-      kind: 'Move',
-      unitId,
-      to: { q: from.q, r: from.r - 1 },
-      facing: Facing.North,
-      movementType: 'walk',
-    },
-  });
-  expect(messages).toEqual([
-    expect.objectContaining({
-      kind: 'Error',
-      code: 'INTERNAL_ERROR',
-      reason: 'Unable to process the command.',
-    }),
-  ]);
-  expect(host.getSessionForTests().events.map((e) => e.id)).toEqual(
-    prefix.map((e) => e.id),
-  );
-  expect(refused).toHaveBeenCalledWith(
-    '[multiplayer] intent refused',
-    expect.objectContaining({
-      matchId: m.matchId,
-      code: 'INTERNAL_ERROR',
-      diagnostic: 'rollback-reader-blocked:missing-journal-head',
-    }),
-  );
-  expect(fetch).not.toHaveBeenCalled();
-});
+      playerId: 'host',
+      ts: AT,
+      intent: {
+        kind: 'Move',
+        unitId,
+        to: { q: from.q, r: from.r - 1 },
+        facing: Facing.North,
+        movementType: 'walk',
+      },
+    });
+    expect(messages).toEqual([
+      expect.objectContaining({
+        kind: 'Error',
+        code: 'INTERNAL_ERROR',
+        reason: 'Unable to process the command.',
+      }),
+    ]);
+    expect(host.getSessionForTests().events.map((e) => e.id)).toEqual(
+      prefix.map((e) => e.id),
+    );
+    expect(refused).toHaveBeenCalledWith(
+      '[multiplayer] intent refused',
+      expect.objectContaining({
+        matchId: m.matchId,
+        code: 'INTERNAL_ERROR',
+        diagnostic: 'rollback-reader-blocked:missing-journal-head',
+      }),
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  },
+);
 
 it('recovers a custom-ref without a recorded snapshot through the stored definition', async () => {
   const created = getUnitRepository().create({
@@ -320,9 +368,10 @@ it('recovers a custom-ref without a recorded snapshot through the stored definit
   expect(created.success).toBe(true);
   if (!created.success || !created.data)
     throw new Error('Custom fixture failed');
+  // Historical only: a producer 3 opening always records the snapshot.
   const m = meta('recovery2-custom-present', created.data.id),
-    engine = await engineFor(m);
-  const events = withoutSnapshot(engine.getSession().events);
+    engine = await engineFor(m, 'legacy');
+  const events = withoutSnapshot(logOf(engine, 'legacy'));
   await writeLegacy(m, events);
   const fetch = refuseHttp(),
     boot = await recoverActiveMatches(store);
@@ -336,26 +385,30 @@ it('recovers a custom-ref without a recorded snapshot through the stored definit
   expect(fetch).not.toHaveBeenCalled();
 });
 
-it('fails only the missing-definition custom match instead of silently skipping it', async () => {
-  const created = getUnitRepository().create({
-    chassis: 'Atlas',
-    variant: 'Recovery2Missing',
-    data: { ...atlas, variant: 'Recovery2Missing' },
-  });
-  if (!created.success || !created.data)
-    throw new Error('Custom fixture failed');
-  const bad = meta('recovery2-custom-missing', created.data.id),
-    good = meta('recovery2-healthy');
-  await writeLegacy(
-    bad,
-    withoutSnapshot((await engineFor(bad)).getSession().events),
-  );
-  await writeLegacy(good, (await engineFor(good)).getSession().events);
-  expect(getUnitRepository().delete(created.data.id).success).toBe(true);
-  const fetch = refuseHttp(),
-    boot = await recoverActiveMatches(store);
-  expect(boot.failed).toEqual([bad.matchId]);
-  expect(boot.hosts.has(bad.matchId)).toBe(false);
-  expect(boot.hosts.has(good.matchId)).toBe(true);
-  expect(fetch).not.toHaveBeenCalled();
-});
+it.each(PRODUCERS)(
+  'fails only the missing-definition custom match instead of silently skipping it (%s healthy control)',
+  async (producer) => {
+    const created = getUnitRepository().create({
+      chassis: 'Atlas',
+      variant: 'Recovery2Missing',
+      data: { ...atlas, variant: 'Recovery2Missing' },
+    });
+    if (!created.success || !created.data)
+      throw new Error('Custom fixture failed');
+    const bad = meta('recovery2-custom-missing', created.data.id),
+      good = meta('recovery2-healthy');
+    // The missing-definition match is historical: no recorded snapshot.
+    await writeLegacy(
+      bad,
+      withoutSnapshot(logOf(await engineFor(bad, 'legacy'), 'legacy')),
+    );
+    await writeLegacy(good, logOf(await engineFor(good, producer), producer));
+    expect(getUnitRepository().delete(created.data.id).success).toBe(true);
+    const fetch = refuseHttp(),
+      boot = await recoverActiveMatches(store);
+    expect(boot.failed).toEqual([bad.matchId]);
+    expect(boot.hosts.has(bad.matchId)).toBe(false);
+    expect(boot.hosts.has(good.matchId)).toBe(true);
+    expect(fetch).not.toHaveBeenCalled();
+  },
+);

@@ -1,3 +1,4 @@
+/** @spec openspec/specs/coop-campaign-sync/spec.md */
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 
@@ -41,7 +42,9 @@ export const nextFrame = (
   once(socket, kind, { signal: AbortSignal.timeout(2000) });
 
 type RouteFixture = Awaited<ReturnType<typeof openRouteFixture>>;
-export async function openAnnouncementFixture(): Promise<
+export async function openAnnouncementFixture(
+  options: Parameters<typeof openRouteFixture>[0] = {},
+): Promise<
   Omit<RouteFixture, 'census'> & {
     join: (
       registry?: ReturnType<typeof getCampaignHostRegistry>,
@@ -51,7 +54,7 @@ export async function openAnnouncementFixture(): Promise<
     census: (matchId: string) => Promise<ReturnType<RouteFixture['census']>>;
   }
 > {
-  const fixture = await openRouteFixture();
+  const fixture = await openRouteFixture(options);
   const sockets: ObservedSocket[] = [];
   async function join(
     registry = getCampaignHostRegistry(),

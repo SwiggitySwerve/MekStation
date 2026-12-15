@@ -1,3 +1,4 @@
+/** @spec openspec/specs/game-session-management/spec.md */
 import {
   InteractiveSession,
   recoverInteractiveSession,
@@ -10,7 +11,8 @@ import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
 import { rebuildSessionFromEvents } from '@/lib/multiplayer/server/MatchRecovery';
 import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
 import { recoverServerInteractiveSession } from '@/lib/multiplayer/server/matchUnitBootstrap';
-import { createGameSession } from '@/utils/gameplay/gameSession';
+import { GameSide } from '@/types/gameplay';
+import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
 import {
   appendEvent,
   GameEventIdCollisionError,
@@ -25,7 +27,12 @@ jest.mock('@/utils/gameplay/gameSessionEvents', () => {
 });
 
 describe('external replay paths hydrate history without gameplay append admission', () => {
-  afterEach(() => jest.mocked(appendEvent).mockReset());
+  const actual = jest.requireActual<
+    typeof import('@/utils/gameplay/gameSessionEvents')
+  >('@/utils/gameplay/gameSessionEvents');
+  afterEach(() => {
+    jest.mocked(appendEvent).mockImplementation(actual.appendEvent);
+  });
 
   it.each([
     new GameEventIdCollisionError('injected-wire-event'),
@@ -33,20 +40,20 @@ describe('external replay paths hydrate history without gameplay append admissio
   ])(
     'never submits stored or hosted mirror events to a boundary throwing $name',
     async (error) => {
-      const original = createGameSession(
-        {
-          mapRadius: 4,
-          turnLimit: 5,
-          victoryConditions: ['elimination'],
-          optionalRules: [],
-        },
-        [],
-        { id: 'stored-match' },
+      const original = startGame(
+        createGameSession(
+          {
+            mapRadius: 4,
+            turnLimit: 5,
+            victoryConditions: ['elimination'],
+            optionalRules: [],
+          },
+          [],
+          { id: 'stored-match' },
+        ),
+        GameSide.Player,
       );
       const inboundIds = new Set(original.events.map((event) => event.id));
-      const actual = jest.requireActual<
-        typeof import('@/utils/gameplay/gameSessionEvents')
-      >('@/utils/gameplay/gameSessionEvents');
       const receivedAppend = jest.fn();
       jest.mocked(appendEvent).mockImplementation((session, event) => {
         if (inboundIds.has(event.id)) {
