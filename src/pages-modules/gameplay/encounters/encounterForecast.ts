@@ -16,12 +16,6 @@ import type { IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
 
 import { useEncounterBattleRules } from '@/components/gameplay/pages/preBattle/EncounterBattleRules';
-import {
-  buildPreBattleLaunchLinkage,
-  resolveLaunchCampaign,
-  type IResolvedLaunchCampaign,
-} from '@/components/gameplay/pages/preBattle/preBattleLaunchLinkage';
-import { prepareEncounterBattle } from '@/components/gameplay/pages/preBattle/prepareEncounterBattle';
 import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import {
   reviewedEncounterRules,
@@ -29,6 +23,13 @@ import {
 } from '@/services/encounter/encounterRulePreview';
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+
+import {
+  buildPreBattleLaunchLinkage,
+  resolveLaunchCampaign,
+  type IResolvedLaunchCampaign,
+} from './preBattleLaunchLinkage';
+import { prepareEncounterBattle } from './prepareEncounterBattle';
 
 /** A forecast that cannot match the battle the launch would fight. */
 export class EncounterForecastRefused extends Error {

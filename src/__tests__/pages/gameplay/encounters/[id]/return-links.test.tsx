@@ -92,7 +92,7 @@ jest.mock('@/components/gameplay/pages/preBattle/EncounterBattleRules', () => ({
   EncounterBattleRules: () => null,
 }));
 
-jest.mock('@/components/gameplay/pages/preBattle/usePreBattleLaunch', () => ({
+jest.mock('@/pages-modules/gameplay/encounters/usePreBattleLaunch', () => ({
   usePreBattleLaunch: () => jest.fn(),
 }));
 

@@ -10,8 +10,8 @@ import type { NextRouter } from 'next/router';
 
 import { act, renderHook } from '@testing-library/react';
 
-import type { CampaignRosterBinding } from '@/components/gameplay/pages/preBattleSessionBuilder';
 import type { InteractiveSession } from '@/engine/InteractiveSession';
+import type { CampaignRosterBinding } from '@/lib/gameplay/preBattleSessionBuilder';
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IEncounter } from '@/types/encounter';
@@ -19,12 +19,12 @@ import type { IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
 import type { ISkirmishLaunchConfig } from '@/utils/gameplay/preBattleSessionBuilder';
 
-import { usePreBattleLaunch } from '@/components/gameplay/pages/preBattle/usePreBattleLaunch';
 import { usePreBattleSkirmish } from '@/components/gameplay/pages/preBattle/usePreBattleSkirmish';
-import { buildPreparedBattleData } from '@/components/gameplay/pages/preBattleSessionBuilder';
 import { GameEngine } from '@/engine/GameEngine';
 import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recovery';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
+import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
+import { usePreBattleLaunch } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
 import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
 import { buildGameUnitsFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';

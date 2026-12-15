@@ -19,6 +19,9 @@ export const EVADE_HEAT_BONUS = 2;
 export const SPRINT_HEAT = 3;
 export const JUMP_HEAT = 3;
 
+/** Legacy session default when the unit has no recorded sink count. */
+export const BASE_HEAT_SINKS = 10;
+
 /**
  * Heat thresholds that trigger negative effects on a BattleMech.
  * Values represent cumulative heat points.

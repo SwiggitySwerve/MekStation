@@ -15,6 +15,7 @@ import type {
   IGameState,
 } from '@/types/gameplay';
 
+import { soloReplaySource } from '@/hooks/replay/soloReplayOpening';
 import { deriveReplayState } from '@/hooks/replay/useSharedReplayPlayer.helpers';
 import {
   open,
@@ -27,7 +28,6 @@ import { deriveState } from '@/utils/gameplay/gameState';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 import { SoloBattleReview } from '../SoloBattleReview';
-import { soloReplaySource } from '../soloReplayOpening';
 
 const battle = playCampaignBattle(open());
 const finished = soloPlayerView(battle).session;

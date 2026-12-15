@@ -51,7 +51,6 @@ import type { IEncounter } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 
-import { buildPreparedBattleData } from '@/components/gameplay/pages/preBattleSessionBuilder';
 import { publishCombatOutcome } from '@/engine/combatOutcomeBus';
 import { GameEngine } from '@/engine/GameEngine';
 import { readOrdinaryCampaignRules } from '@/lib/campaign/authority/ordinaryCampaignRules';
@@ -60,6 +59,7 @@ import { assertSessionInflictedDamage } from '@/lib/campaign/fastForward/assertS
 import { deriveBattleSeed } from '@/lib/campaign/fastForward/deriveBattleSeed';
 import { resolveCampaignSeed } from '@/lib/campaign/utils/campaignRng';
 import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
+import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { recordCampaignBattleUnitManifest } from '@/stores/campaign/campaignBattleUnitManifests';

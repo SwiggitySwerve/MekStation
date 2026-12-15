@@ -4,16 +4,13 @@ import type {
   IPhysicalAttackPlan,
 } from '@/stores/useGameplayStore.combatFlows';
 
+import { selectPhysicalWeaponUsage } from '@/stores/selectPhysicalWeaponUsage';
 import {
   MovementType,
   type IGameSession,
   type IHexGrid,
   type IUnitGameState,
 } from '@/types/gameplay';
-import {
-  resolveRuntimePhysicalWeaponUsage,
-  type IWeaponLocationSource,
-} from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 
 import type { MeleeTarget } from './PhysicalAttackPanel.renderers';
 
@@ -32,7 +29,7 @@ interface PhysicalAttackCommitArgs {
   physicalAttackPlan: IPhysicalAttackPlan;
   interactiveSession: ICommitPhysicalAttackArgs['interactiveSession'] | null;
   attackerTonnage: number;
-  attackerWeapons?: readonly IWeaponLocationSource[];
+  attackerWeapons?: ICommitPhysicalAttackArgs['attackerWeapons'];
   commitPhysicalAttack: (
     args: ICommitPhysicalAttackArgs,
   ) => IGameSession | null;
@@ -101,14 +98,11 @@ function buildCommitArgs({
   const targetUnit = findSessionUnit(session, physicalAttackPlan.targetUnitId);
   const resolvedWeapons =
     attackerWeapons ?? interactiveSession.getUnitWeapons?.(selected.id);
-  const attackerWeaponUsage = resolveRuntimePhysicalWeaponUsage({
-    unit: selected.state,
-    unitId: selected.id,
-    gameState: session?.currentState,
-    events: session?.events,
-    turn: session?.currentState.turn,
-    weapons: resolvedWeapons,
-  });
+  const { eligibility: attackerWeaponUsage } = selectPhysicalWeaponUsage(
+    selected,
+    session,
+    resolvedWeapons,
+  );
   return {
     interactiveSession,
     attackerId: selected.id,

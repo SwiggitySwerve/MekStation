@@ -10,10 +10,12 @@
  */
 import React, { useCallback, useId, useMemo, useState } from 'react';
 
-import type { IAdaptedUnit } from '@/engine/types';
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
+import type { ISoloPlayerView } from '@/lib/campaign/battle/soloPlayerView';
 import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
 
+import { weaponOptions } from '@/lib/gameplay/soloBattleWeaponForecast';
+import { projectSoloRoster } from '@/lib/gameplay/soloRoster';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
 import { hexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
 
@@ -26,7 +28,6 @@ import {
   hexKey,
   legalPhysicalOptions,
   physicalOptionsByTarget,
-  playerUnitIds,
   publicEvents,
   reachableDestinations,
   recentCombat,
@@ -50,14 +51,13 @@ import {
   UnitInspector,
   UnitRoster,
 } from './SoloBattlePanels';
-import { weaponOptions } from './soloBattleWeaponForecast';
 import { useSoloBattlePlan } from './useSoloBattlePlan';
 
 export interface ISoloBattleBoardProps {
   /** Server-authoritative session. Only an active battle renders. */
   readonly session: IGameSession;
   /** The player's adapted units: weapons and movement for the planners. */
-  readonly playerAdapted: readonly IAdaptedUnit[];
+  readonly playerAdapted: ISoloPlayerView['playerAdapted'];
   /** Unit whose activation is pending, or null between activations. */
   readonly activeUnitId: string | null;
   /** True while the parent waits for the server. Disables proposals. */
@@ -88,13 +88,14 @@ export function SoloBattleBoard({
   const controlsHeadingId = useId();
   const { phase, units, status } = session.currentState;
   const isActive = status === GameStatus.Active;
-  const playerIds = useMemo(
-    () => playerUnitIds(playerAdapted),
-    [playerAdapted],
+  const { playerIds, movementByUnit, tonnageByUnit, weaponNames } = useMemo(
+    () => projectSoloRoster(playerAdapted, session.units),
+    [playerAdapted, session.units],
   );
   const owner = activationOwner(session, playerIds, activeUnitId);
   const playerUnitId = owner === 'player' ? activeUnitId : null;
   const adapted = playerAdapted.find((unit) => unit.id === playerUnitId);
+  const movement = playerUnitId ? movementByUnit.get(playerUnitId) : undefined;
   const attacker = playerUnitId ? units[playerUnitId] : undefined;
   const [plan, updatePlan] = useSoloBattlePlan(
     `${session.id}:${session.events.length}:${phase}:${activeUnitId ?? '-'}`,
@@ -109,8 +110,8 @@ export function SoloBattleBoard({
     [session, playerIds],
   );
   const feed = useMemo(
-    () => recentCombat(visibleEvents, names, playerAdapted),
-    [visibleEvents, names, playerAdapted],
+    () => recentCombat(visibleEvents, names, weaponNames),
+    [visibleEvents, names, weaponNames],
   );
 
   const destinations = useMemo(
@@ -118,7 +119,7 @@ export function SoloBattleBoard({
       isActive && playerUnitId && phase === GamePhase.Movement
         ? reachableDestinations(
             session,
-            playerAdapted,
+            movementByUnit,
             playerUnitId,
             plan.movementType,
             grid,
@@ -129,7 +130,7 @@ export function SoloBattleBoard({
       playerUnitId,
       phase,
       session,
-      playerAdapted,
+      movementByUnit,
       plan.movementType,
       grid,
     ],
@@ -144,9 +145,9 @@ export function SoloBattleBoard({
   const physicalByTarget = useMemo(
     () =>
       isActive && playerUnitId && phase === GamePhase.PhysicalAttack
-        ? physicalOptionsByTarget(session, playerAdapted, playerUnitId, grid)
+        ? physicalOptionsByTarget(session, tonnageByUnit, playerUnitId, grid)
         : {},
-    [isActive, playerUnitId, phase, session, playerAdapted, grid],
+    [isActive, playerUnitId, phase, session, tonnageByUnit, grid],
   );
   const physicalTargets = targets.filter(
     (target) => legalPhysicalOptions(physicalByTarget[target.unitId]).length,
@@ -234,10 +235,10 @@ export function SoloBattleBoard({
           onAction={onAction}
         />
       );
-    if (phase === GamePhase.Movement && adapted && attacker)
+    if (phase === GamePhase.Movement && movement && attacker)
       return (
         <MovementControls
-          adapted={adapted}
+          movement={movement}
           unit={attacker}
           movementType={plan.movementType}
           destinations={destinations}
@@ -358,7 +359,7 @@ export function SoloBattleBoard({
             session={session}
             unitId={inspectedUnitId}
             mine={playerIds.has(inspectedUnitId)}
-            adapted={playerAdapted.find((unit) => unit.id === inspectedUnitId)}
+            movement={movementByUnit.get(inspectedUnitId)}
           />
         )}
         <RecentCombat entries={feed} />

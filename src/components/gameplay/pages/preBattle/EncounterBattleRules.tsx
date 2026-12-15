@@ -1,6 +1,8 @@
 /** @spec openspec/specs/encounter-system/spec.md */
 import { useCallback, useEffect, useState } from 'react';
 
+import type { IResolvedLaunchCampaign } from '@/pages-modules/gameplay/encounters/preBattleLaunchLinkage';
+
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 import {
   fetchEncounterPreview,
@@ -8,8 +10,6 @@ import {
 } from '@/services/encounter/encounterRulePreview';
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
-
-import type { IResolvedLaunchCampaign } from './preBattleLaunchLinkage';
 
 interface IPreviewResult {
   readonly key: string;

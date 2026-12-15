@@ -3,7 +3,7 @@
  * stamps on a declared attack, shown before the player proposes it.
  * @spec openspec/specs/game-engine-orchestration/spec.md
  */
-import type { IAdaptedUnit } from '@/engine/types';
+import type { ISoloPlayerView } from '@/lib/campaign/battle/soloPlayerView';
 import type {
   ICombatWeaponRangeOption,
   IGameSession,
@@ -63,7 +63,7 @@ function readyNote(option: ICombatWeaponRangeOption, toHit: number): string {
 export function weaponOptions(
   session: IGameSession,
   grid: IHexGrid,
-  adapted: IAdaptedUnit,
+  adapted: Pick<ISoloPlayerView['playerAdapted'][number], 'id' | 'weapons'>,
   targetId: string | null,
 ): readonly IWeaponOption[] {
   const { units } = sessionCombatState(session);

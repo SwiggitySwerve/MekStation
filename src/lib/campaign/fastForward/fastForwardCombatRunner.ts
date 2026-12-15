@@ -52,7 +52,6 @@ import type { IGameSession } from '@/types/gameplay';
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 import type { IPilot } from '@/types/pilot';
 
-import { buildPreparedBattleData } from '@/components/gameplay/pages/preBattleSessionBuilder';
 import { publishCombatOutcome } from '@/engine/combatOutcomeBus';
 import { GameEngine } from '@/engine/GameEngine';
 import { readCampaignJournalState } from '@/lib/campaign/authority/campaignRecordJournalState';
@@ -74,6 +73,7 @@ import {
 import { resolveCampaignSeed } from '@/lib/campaign/utils/campaignRng';
 import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
+import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { encounterPath } from '@/services/encounter/encounterApiPath';
 import {

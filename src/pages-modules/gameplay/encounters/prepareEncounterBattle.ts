@@ -11,14 +11,14 @@ import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import type { IPilot } from '@/types/pilot';
 
 import { createGridFromTerrainPreset } from '@/engine/GameEngine.helpers';
+import {
+  buildPreparedBattleData,
+  getAssignedUnitIds,
+} from '@/lib/gameplay/preBattleSessionBuilder';
 import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
 
 import type { IResolvedLaunchCampaign } from './preBattleLaunchLinkage';
 
-import {
-  buildPreparedBattleData,
-  getAssignedUnitIds,
-} from '../preBattleSessionBuilder';
 import { linkedCampaignRoster } from './linkedCampaignRoster';
 
 export type EncounterBattleConfig = Pick<

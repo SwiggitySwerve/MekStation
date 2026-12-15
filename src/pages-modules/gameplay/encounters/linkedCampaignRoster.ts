@@ -1,5 +1,5 @@
 /** @spec openspec/specs/encounter-system/spec.md */
-import type { CampaignRosterBinding } from '@/components/gameplay/pages/preBattleSessionBuilder';
+import type { CampaignRosterBinding } from '@/lib/gameplay/preBattleSessionBuilder';
 import type { IForce } from '@/types/force';
 
 import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';

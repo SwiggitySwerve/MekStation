@@ -7,6 +7,8 @@
  * - RoundWeight.java:56,119-121
  * @spec openspec/changes/establish-all-unit-data-parity/specs/aerospace-unit-system/spec.md
  */
+
+import { JAVA_PRIMITIVE_FIGHTER_ARMOR_CODE } from '@/types/construction/ArmorIntroduction';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { TechBase } from '@/types/enums/TechBase';
 import { isClanTechLevel } from '@/types/formats/ArmorTechSide';
@@ -41,7 +43,7 @@ export interface IAerospaceArmorInput {
 }
 
 export const isPrimitiveAerospaceArmor = (code: number): boolean =>
-  [39, 40].includes(code);
+  [JAVA_PRIMITIVE_FIGHTER_ARMOR_CODE, 40].includes(code);
 
 const BASE_FIGHTER_POINTS_PER_TON = 16;
 const PRIMITIVE_LARGE_CRAFT_FACTOR = 0.66;
@@ -62,7 +64,7 @@ const FIGHTER_ARMOR_MULTIPLIERS: Readonly<
   23: [0.75, 0.75], // T_ARMOR_ANTI_PENETRATIVE_ABLATION (:1130-1131, IS-only)
   26: [0.75, 0.75], // T_ARMOR_BALLISTIC_REINFORCED (:1162-1163, IS-only)
   27: [1.12, 1.12], // T_ARMOR_FERRO_ALUM_PROTO (:662-663, IS-only)
-  39: [0.67, 0.67], // T_ARMOR_PRIMITIVE_FIGHTER (:783-784, IS-only)
+  [JAVA_PRIMITIVE_FIGHTER_ARMOR_CODE]: [0.67, 0.67], // T_ARMOR_PRIMITIVE_FIGHTER (:783-784, IS-only)
 };
 
 const SMALL_CRAFT_SPHEROID_THRESHOLDS = [12500, 20000, 35000, 50000, 65000];
@@ -298,7 +300,12 @@ export interface IAerospaceArmorResult {
 export function aerospaceArmor(
   input: IAerospaceArmorInput,
 ): IAerospaceArmorResult | undefined {
-  if (![0, 19, 39, 40, 41].includes(input.armorCode)) return undefined;
+  if (
+    ![0, 19, JAVA_PRIMITIVE_FIGHTER_ARMOR_CODE, 40, 41].includes(
+      input.armorCode,
+    )
+  )
+    return undefined;
   if (input.advanced && input.armorCode !== 41) return undefined;
   const profile = aerospaceArmorProfile(input);
   if (!profile) return undefined;

@@ -21,6 +21,11 @@ import {
   type IMatchMetadataRecord,
 } from '@/lib/p2p/matchLogStorage';
 import {
+  buildGameSessionRoute,
+  publishAutoResolvedCampaignOutcome,
+  usePreBattleLaunch,
+} from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
+import {
   GameEventType,
   GameSide,
   GameStatus,
@@ -36,12 +41,6 @@ import {
   startGame,
 } from '@/utils/gameplay/gameSession';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
-
-import {
-  buildGameSessionRoute,
-  publishAutoResolvedCampaignOutcome,
-  usePreBattleLaunch,
-} from '../usePreBattleLaunch';
 
 const mockRunToCompletion = jest.fn();
 const mockLinkEncounterSession = jest.fn();
@@ -63,7 +62,7 @@ jest.mock('@/engine/GameEngine', () => ({
     runToCompletion: mockRunToCompletion,
   })),
 }));
-jest.mock('@/components/gameplay/pages/preBattleSessionBuilder', () => ({
+jest.mock('@/lib/gameplay/preBattleSessionBuilder', () => ({
   getAssignedUnitIds: () => ['unit'],
   buildPreparedBattleData: async () => ({
     playerAdapted: [{ id: 'player' }],

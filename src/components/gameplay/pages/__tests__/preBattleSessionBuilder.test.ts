@@ -5,13 +5,12 @@ import type { IPilot } from '@/types/pilot';
 import type { IC3EquipmentMountState } from '@/utils/gameplay/c3Network';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
+import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
 import { ForcePosition, ForceStatus, ForceType } from '@/types/force';
 import { GameSide, LockState, MovementType } from '@/types/gameplay';
 import { Facing } from '@/types/gameplay/HexGridInterfaces';
 import { PilotStatus, PilotType } from '@/types/pilot';
 import { createGameSession } from '@/utils/gameplay/gameSession';
-
-import { buildPreparedBattleData } from '../preBattleSessionBuilder';
 
 jest.mock('@/engine/adapters/CompendiumAdapter', () => ({
   adaptUnit: jest.fn(),

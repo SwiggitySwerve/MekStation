@@ -373,6 +373,8 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
       physicalGrid: null,
       emptyDamage: EMPTY_DAMAGE,
     });
+    expect(laLeftForecast?.arm).toBe('left');
+    expect(laRightForecast?.arm).toBe('right');
     expect(laLeftForecast?.weaponsFiredFromArm).toEqual(['la-ml-1']);
     expect(laRightForecast?.weaponsFiredFromArm).toEqual([]);
   });
@@ -422,6 +424,7 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
     const [, , attackType, limb, options] = applyPhysicalAttack.mock.calls[0]!;
     expect(attackType).toBe('punch');
     expect(limb).toBe('leftArm');
+    expect(options.arm).toBe('left');
     expect(options.weaponsFiredFromArm).toEqual([]);
 
     // Push commit when CT fired must also receive [] (not raw ['ct-ml-1'])

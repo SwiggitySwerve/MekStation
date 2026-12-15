@@ -8,9 +8,9 @@
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IForce } from '@/types/force';
 
-import { buildPreparedBattleData } from '@/components/gameplay/pages/preBattleSessionBuilder';
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { postBattleProcessor } from '@/lib/campaign/processors/postBattleProcessor';
+import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { Money } from '@/types/campaign/Money';

@@ -11,10 +11,10 @@ export const MAX_TURNS = 100;
 export const DEFAULT_TONNAGE = 65;
 export const DEFAULT_PILOTING = 5;
 export const DEFAULT_GUNNERY = 4;
-export const BASE_HEAT_SINKS = 10;
 export const ENGINE_HEAT_PER_CRITICAL = ENGINE_HIT_HEAT;
 export const LETHAL_PILOT_WOUNDS = 6;
 export {
+  BASE_HEAT_SINKS,
   WALK_HEAT,
   RUN_HEAT,
   EVADE_HEAT_BONUS,

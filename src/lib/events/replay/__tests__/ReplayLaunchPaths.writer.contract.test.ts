@@ -11,8 +11,6 @@ import { deserialize, serialize } from 'node:v8';
 
 import { buildEncounterPersistBody } from '@/components/encounter/persistEncounterFromSession';
 import { persistEncounterGame } from '@/components/encounter/persistEncounterGame';
-import { buildPreBattleLaunchLinkage } from '@/components/gameplay/pages/preBattle/preBattleLaunchLinkage';
-import { usePreBattleLaunch } from '@/components/gameplay/pages/preBattle/usePreBattleLaunch';
 import { persistQuickGame } from '@/components/quickgame/persistQuickGame';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
@@ -32,6 +30,8 @@ import {
 } from '@/lib/multiplayer/server/matchUnitBootstrap';
 import { ServerMatchHost } from '@/lib/multiplayer/server/ServerMatchHost';
 import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
+import { buildPreBattleLaunchLinkage } from '@/pages-modules/gameplay/encounters/preBattleLaunchLinkage';
+import { usePreBattleLaunch } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
 import {
   getSQLiteService,
   resetSQLiteService,

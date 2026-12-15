@@ -1,4 +1,4 @@
-import { getEngineCriticalHeat } from '@/constants/heat';
+import { BASE_HEAT_SINKS, getEngineCriticalHeat } from '@/constants/heat';
 import {
   GamePhase,
   IAttackDeclaredPayload,
@@ -238,7 +238,7 @@ function calculateHeatDissipation(
   context: HeatPhaseUnitContext,
 ): HeatDissipationBreakdown {
   const baseDissipation = workingHeatSinkCapacity(
-    context.unit.heatSinks ?? 10,
+    context.unit.heatSinks ?? BASE_HEAT_SINKS,
     context.unit.heatSinkType,
     context.unitState.componentDamage?.heatSinksDestroyed,
   );

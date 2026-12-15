@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { buildPreparedBattleData } from '@/components/gameplay/pages/preBattleSessionBuilder';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { GameEngine } from '@/engine/GameEngine';
+import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
 import { deriveServerAdaptedUnits } from '@/lib/multiplayer/server/matchUnitBootstrap';
 import { ForceRepository } from '@/services/forces/ForceRepository';
 import { resolveNodeCanonicalUnitStats } from '@/services/forces/ForceRepository.helpers.server';

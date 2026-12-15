@@ -4,7 +4,7 @@
  * server's campaign command path decides whether it is legal.
  * @spec openspec/specs/game-engine-orchestration/spec.md
  */
-import type { IAdaptedUnit } from '@/engine/types';
+
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
 import type {
   IFormattedEvent,
@@ -15,10 +15,9 @@ import type {
   IMovementRangeHex,
   IUnitToken,
 } from '@/types/gameplay';
+import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
-import { toMovementCapability } from '@/engine/GameEngine.helpers';
-import { buildInteractiveSessionUnitMaps } from '@/engine/InteractiveSession.setup';
 import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
 import {
   GameEventType,
@@ -49,12 +48,6 @@ export const SOLO_MOVEMENT_TYPES = [
   MovementType.Jump,
 ] as const;
 export type SoloMovementType = (typeof SOLO_MOVEMENT_TYPES)[number];
-
-export function playerUnitIds(
-  playerAdapted: readonly IAdaptedUnit[],
-): ReadonlySet<string> {
-  return new Set(playerAdapted.map((unit) => unit.id));
-}
 
 export function activationOwner(
   session: IGameSession,
@@ -112,12 +105,12 @@ export interface IMovementModeOption {
 }
 
 export function movementModeOptions(
-  adapted: IAdaptedUnit,
+  movement: IMovementCapability,
 ): readonly IMovementModeOption[] {
   const mp: Record<SoloMovementType, number> = {
-    [MovementType.Walk]: adapted.walkMP,
-    [MovementType.Run]: adapted.runMP,
-    [MovementType.Jump]: adapted.jumpMP,
+    [MovementType.Walk]: movement.walkMP,
+    [MovementType.Run]: movement.runMP,
+    [MovementType.Jump]: movement.jumpMP,
   };
   const label: Record<SoloMovementType, string> = {
     [MovementType.Walk]: 'Walk',
@@ -134,20 +127,14 @@ export function movementModeOptions(
 /** Reachable destinations from the shared movement projection. */
 export function reachableDestinations(
   session: IGameSession,
-  playerAdapted: readonly IAdaptedUnit[],
+  capabilities: ReadonlyMap<string, IMovementCapability>,
   unitId: string,
   movementType: SoloMovementType,
   grid: IHexGrid,
 ): readonly IMovementRangeHex[] {
   const unit = session.currentState.units[unitId];
-  const adapted = playerAdapted.find((candidate) => candidate.id === unitId);
-  if (!unit || !adapted) return [];
-  const capabilities = new Map(
-    playerAdapted.map((candidate) => [
-      candidate.id,
-      toMovementCapability(candidate),
-    ]),
-  );
+  const movement = capabilities.get(unitId);
+  if (!unit || !movement) return [];
   const occupied = gridWithUnitOccupants(
     grid,
     session.currentState.units,
@@ -158,7 +145,7 @@ export function reachableDestinations(
     unit,
     movementType,
     occupied,
-    toMovementCapability(adapted),
+    movement,
     'normal',
     {
       environmentalConditions: session.config.environmentalConditions,
@@ -204,7 +191,7 @@ export function enemyTargets(
  * tonnage. */
 export function physicalOptionsByTarget(
   session: IGameSession,
-  playerAdapted: readonly IAdaptedUnit[],
+  tonnageByUnitId: ReadonlyMap<string, number>,
   attackerId: string,
   grid: IHexGrid,
 ): Readonly<Record<string, readonly IPhysicalAttackOption[]>> {
@@ -215,11 +202,7 @@ export function physicalOptionsByTarget(
     optionalRules: session.config.optionalRules,
     combatGrid: grid,
     events: session.events,
-    tonnageByUnitId: buildInteractiveSessionUnitMaps(
-      playerAdapted,
-      [],
-      session.units,
-    ).tonnageByUnit,
+    tonnageByUnitId,
   });
 }
 
@@ -246,14 +229,9 @@ export interface ICombatFeedEntry extends IFormattedEvent {
 export function recentCombat(
   events: readonly IGameEvent[],
   names: Readonly<Record<string, string>>,
-  playerAdapted: readonly IAdaptedUnit[],
+  weaponNames: Readonly<Record<string, string>>,
   limit = 8,
 ): readonly ICombatFeedEntry[] {
-  const weaponNames = Object.fromEntries(
-    playerAdapted.flatMap((unit) =>
-      unit.weapons.map((weapon) => [weapon.id, weapon.name]),
-    ),
-  );
   return events
     .filter(
       (event) =>

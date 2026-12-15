@@ -17,7 +17,7 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
-import { BASE_HEAT_SINKS } from '@/simulation/runner/SimulationRunnerConstants';
+import { BASE_HEAT_SINKS } from '@/constants/heat';
 import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
 import { workingHeatSinkCapacity } from '@/utils/gameplay/heat';
 import {
@@ -46,7 +46,7 @@ export function projectRecordSheetWeapons(
 /**
  * Heat-sink count the heat phase uses: the unit's own count, or the
  * `BASE_HEAT_SINKS` default when the session carries none
- * (`gameSessionHeat.sources.ts` `heatSinks ?? 10`).
+ * (`gameSessionHeat.sources.ts` `heatSinks ?? BASE_HEAT_SINKS`).
  */
 export function recordSheetHeatSinkCount(
   heatSinkCount: number | undefined,

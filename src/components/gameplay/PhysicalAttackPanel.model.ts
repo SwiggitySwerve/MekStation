@@ -1,5 +1,8 @@
 import type { ISelectedUnitProjection } from '@/stores/useGameplayStore';
-import type { IPhysicalAttackPlan } from '@/stores/useGameplayStore.combatFlows';
+import type {
+  ICommitPhysicalAttackArgs,
+  IPhysicalAttackPlan,
+} from '@/stores/useGameplayStore.combatFlows';
 import type {
   IPhysicalAttackInput,
   IPhysicalAttackOption,
@@ -7,6 +10,7 @@ import type {
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
+import { selectPhysicalWeaponUsage } from '@/stores/selectPhysicalWeaponUsage';
 import {
   MovementType,
   type IGameSession,
@@ -14,13 +18,6 @@ import {
   type IINarcPodState,
   type IUnitGameState,
 } from '@/types/gameplay';
-import {
-  armSideForPhysicalLimb,
-  resolveRuntimePhysicalWeaponUsage,
-  resolveWeaponsFiredForPhysicalAttack,
-  toPhysicalEligibilityWeaponUsage,
-  type IWeaponLocationSource,
-} from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { buildPhysicalElevationContext } from '@/utils/gameplay/physicalAttacks/elevation';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks/eligibility';
@@ -141,22 +138,7 @@ interface BuildPhysicalAttackOptionsArgs {
   attackerTonnage: number;
   meleeWeaponsEquipped?: readonly PhysicalAttackType[];
   physicalGrid: PhysicalGrid | null;
-  attackerWeapons?: readonly IWeaponLocationSource[];
-}
-
-function attackerWeaponUsageForSelection(
-  selected: ISelectedUnitProjection,
-  session: IGameSession | null,
-  attackerWeapons?: readonly IWeaponLocationSource[],
-) {
-  return resolveRuntimePhysicalWeaponUsage({
-    unit: selected.state,
-    unitId: selected.id,
-    gameState: session?.currentState,
-    events: session?.events,
-    turn: session?.currentState.turn,
-    weapons: attackerWeapons,
-  });
+  attackerWeapons?: ICommitPhysicalAttackArgs['attackerWeapons'];
 }
 
 export function buildPhysicalAttackOptions({
@@ -173,7 +155,7 @@ export function buildPhysicalAttackOptions({
   if (!selected || !targetState) return [];
 
   const targetUnit = findSessionUnit(session, physicalAttackPlan.targetUnitId);
-  const attackerWeaponUsage = attackerWeaponUsageForSelection(
+  const attackerWeaponUsage = selectPhysicalWeaponUsage(
     selected,
     session,
     attackerWeapons,
@@ -188,7 +170,7 @@ export function buildPhysicalAttackOptions({
     optionalRules: session?.config.optionalRules,
     targetUnitType: targetUnit?.unitType,
     targetIsINarcPod: selectedTargetIsINarcPod,
-    ...toPhysicalEligibilityWeaponUsage(attackerWeaponUsage),
+    ...attackerWeaponUsage.eligibility,
     limbsUsedThisTurn: undefined,
     attackerRanThisTurn: selected.state.movementThisTurn === MovementType.Run,
     attackerJumpedThisTurn:
@@ -222,7 +204,7 @@ export function buildPhysicalAttackForecastInput({
   const twoHandedZweihander =
     isZweihanderPhysicalAttackType(physicalAttackPlan.attackType) &&
     physicalAttackPlan.twoHandedZweihander;
-  const attackerWeaponUsage = attackerWeaponUsageForSelection(
+  const attackerWeaponUsage = selectPhysicalWeaponUsage(
     selected,
     session,
     attackerWeapons,
@@ -234,7 +216,6 @@ export function buildPhysicalAttackForecastInput({
     componentDamage: selected.state.componentDamage ?? emptyDamage,
     attackType: physicalAttackPlan.attackType,
     limb: physicalAttackPlan.limb ?? undefined,
-    arm: armSideForPhysicalLimb(physicalAttackPlan.limb),
     twoHandedZweihander,
     heat: selected.state.heat,
     attackerProne: selected.state.prone,
@@ -250,17 +231,15 @@ export function buildPhysicalAttackForecastInput({
     targetUnitType: targetUnit?.unitType,
     targetProne: targetState?.prone,
     hexesMoved: selected.state.hexesMovedThisTurn,
-    weaponsFiredFromArm: resolveWeaponsFiredForPhysicalAttack(
-      attackerWeaponUsage,
-      {
-        attackType: physicalAttackPlan.attackType,
-        limb: physicalAttackPlan.limb,
-        twoHandedZweihander,
-      },
-    ),
-    leftLegWeaponFiredThisTurn: attackerWeaponUsage.leftLegWeaponFiredThisTurn,
+    ...attackerWeaponUsage.forAttack({
+      attackType: physicalAttackPlan.attackType,
+      limb: physicalAttackPlan.limb,
+      twoHandedZweihander,
+    }),
+    leftLegWeaponFiredThisTurn:
+      attackerWeaponUsage.eligibility.leftLegWeaponFiredThisTurn,
     rightLegWeaponFiredThisTurn:
-      attackerWeaponUsage.rightLegWeaponFiredThisTurn,
+      attackerWeaponUsage.eligibility.rightLegWeaponFiredThisTurn,
     attackerRanThisTurn: selected.state.movementThisTurn === MovementType.Run,
     attackerJumpedThisTurn:
       selected.state.movementThisTurn === MovementType.Jump,

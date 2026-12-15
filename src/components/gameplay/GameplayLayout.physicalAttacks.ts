@@ -6,11 +6,8 @@ import type {
 } from '@/types/gameplay';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
+import { selectPhysicalWeaponUsage } from '@/stores/selectPhysicalWeaponUsage';
 import { GamePhase, MovementType } from '@/types/gameplay';
-import {
-  resolveRuntimePhysicalWeaponUsage,
-  toPhysicalEligibilityWeaponUsage,
-} from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import { buildPhysicalElevationContext } from '@/utils/gameplay/physicalAttacks/elevation';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks/eligibility';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
@@ -52,16 +49,11 @@ export function buildPhysicalAttackOptionsByTargetId({
     (unit) => unit.id === selectedUnitId,
   );
   if (!attackerState) return {};
-  const attackerWeaponUsage = resolveRuntimePhysicalWeaponUsage({
-    unit: attackerState,
-    unitId: selectedUnitId,
-    gameState: currentState,
-    events,
-    turn: currentState.turn,
-    weapons: unitWeapons?.[selectedUnitId],
-  });
-  const eligibilityWeaponUsage =
-    toPhysicalEligibilityWeaponUsage(attackerWeaponUsage);
+  const { eligibility: eligibilityWeaponUsage } = selectPhysicalWeaponUsage(
+    { id: selectedUnitId, state: attackerState },
+    { currentState, events },
+    unitWeapons?.[selectedUnitId],
+  );
 
   return Object.entries(currentState.units)
     .filter(([, targetState]) => targetState.side !== attackerState.side)

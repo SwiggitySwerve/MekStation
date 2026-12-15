@@ -2,7 +2,7 @@
  * Quad leg placement for presentation: the in-game record sheet labels and
  * the replay armor pips.
  *
- * A quad's legs occupy the runner's arm and leg slots. The runner's
+ * A quad's legs occupy the runner's arm and leg slots. The shared
  * `CATALOG_TO_RUNNER_LOC` owns that placement (front legs in the arm slots,
  * rear legs in the leg slots; MegaMek 48fcb2f64 QuadMek.java:66-70,88-96 and
  * 570-578), so this lookup is derived from it rather than restated.
@@ -13,7 +13,7 @@
 
 import type { QuadPipLocation } from '@/types/gameplay';
 
-import { CATALOG_TO_RUNNER_LOC } from '@/simulation/runner/UnitHydrationLocations';
+import { CATALOG_TO_RUNNER_LOC } from '@/types/gameplay/CatalogCombatLocations';
 import { normalizeWeaponMountLocation } from '@/utils/gameplay/hullDownRestrictions';
 
 export type QuadLegLocation = Exclude<QuadPipLocation, 'head' | 'centerTorso'>;
