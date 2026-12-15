@@ -169,9 +169,8 @@ const tracker: SeamMaterializedRowIds = createSeamMaterializedRowTracker();
 // are unavailable in `afterAll` on Playwright 1.57, so cleanup goes
 // through a standalone `APIRequestContext` — same discipline as
 // `e2e/campaign-flow.spec.ts:637-658` / `e2e/seam-roster-materialization-handoff.spec.ts`.
-// Materializing ONCE and launching twice (design D3) means exactly one
-// campaign, one encounter, and two forces need teardown here — the two
-// same-seed launches create no additional server-persisted rows.
+// Both launches use the same encounter and forces. Their recorded openings
+// and the completed replay stay in the isolated run's history.
 test.afterAll(async ({}, testInfo) => {
   const baseURL = testInfo.project.use.baseURL ?? 'http://localhost:3600';
   await deleteSeamMaterializedRows(tracker, baseURL);
@@ -430,6 +429,24 @@ test.describe('Fresh Construction No-Instant-Defeat Trust Anchor', () => {
 
     // Run-to-run equality only — never a pinned literal value (design D5).
     expect(secondRunMarkers).toEqual(firstRunMarkers);
+
+    // Complete the linked session before teardown. A launched encounter
+    // remains protected even when its original forces have been removed.
+    await page.getByTestId('concede-button').click();
+    await page.getByTestId('concede-confirm').click();
+    await page.waitForURL(/\/gameplay\/games\/[^/?]+\/victory/);
+    await expect
+      .poll(
+        async () => {
+          const response = await page.request.get(
+            `/api/encounters/${encodeURIComponent(launch.encounterId)}`,
+          );
+          expect(response.ok()).toBeTruthy();
+          return (await response.json()).encounter.status;
+        },
+        { timeout: 20_000 },
+      )
+      .toBe('completed');
   });
   test('a refused manual launch shows a visible error and enables retry', async ({
     page,

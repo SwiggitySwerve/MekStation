@@ -324,56 +324,36 @@ export function createSeamMaterializedRowTracker(): SeamMaterializedRowIds {
 }
 
 /**
- * Delete every tracked row through a standalone `APIRequestContext`
- * (page/context fixtures are rejected in `afterAll` on Playwright 1.57 —
- * `e2e/campaign-flow.spec.ts:637-658` precedent). Unlike that precedent's
- * best-effort catch-and-continue, every delete here asserts 2xx: a seam
- * anchor's rows are always ones this run just created, so a failed delete
- * is a real regression (auth/route/handler) that must surface as a test
- * error, never be swallowed as "already gone" — extending the pattern to
- * the two new row types (forces, encounters) design D2 introduces.
- *
- * Deletion order is leaves-before-parent (forces, then the encounter that
- * references them, then the campaign) — not load-bearing for correctness
- * (no enforced FK constraints among these rows; `ForceRepository`'s
- * encounter-cascade hook only nulls out a still-live encounter's force
- * reference, it never blocks the delete), but it keeps the teardown from
- * momentarily leaving a dangling reference on rows that still exist.
+ * A standalone context outlives the page fixtures in afterAll. Remove the
+ * source forces first, then encounters and campaigns. A launched encounter
+ * with a stored battle keeps its session link until the battle finishes.
+ * Report all failures after attempting every tracked row.
  */
 export async function deleteSeamMaterializedRows(
   tracker: SeamMaterializedRowIds,
   baseURL: string,
 ): Promise<void> {
   const ctx = await request.newContext({ baseURL });
+  const failures: string[] = [];
   try {
-    for (const forceId of Array.from(tracker.forceIds)) {
-      const response = await ctx.delete(
-        `/api/forces/${encodeURIComponent(forceId)}`,
-      );
-      expect(
-        response.ok(),
-        `DELETE /api/forces/${forceId} returned ${response.status()}`,
-      ).toBeTruthy();
-    }
-    for (const encounterId of Array.from(tracker.encounterIds)) {
-      const response = await ctx.delete(
-        `/api/encounters/${encodeURIComponent(encounterId)}`,
-      );
-      expect(
-        response.ok(),
-        `DELETE /api/encounters/${encounterId} returned ${response.status()}`,
-      ).toBeTruthy();
-    }
-    for (const campaignId of Array.from(tracker.campaignIds)) {
-      const response = await ctx.delete(
-        `/api/campaigns/${encodeURIComponent(campaignId)}`,
-      );
-      expect(
-        response.ok(),
-        `DELETE /api/campaigns/${campaignId} returned ${response.status()}`,
-      ).toBeTruthy();
+    for (const [resource, ids] of [
+      ['forces', tracker.forceIds],
+      ['encounters', tracker.encounterIds],
+      ['campaigns', tracker.campaignIds],
+    ] as const) {
+      for (const id of ids) {
+        const path = `/api/${resource}/${encodeURIComponent(id)}`;
+        try {
+          const response = await ctx.delete(path);
+          if (!response.ok())
+            failures.push(`DELETE ${path} returned ${response.status()}`);
+        } catch (error) {
+          failures.push(`DELETE ${path} failed with ${String(error)}`);
+        }
+      }
     }
   } finally {
     await ctx.dispose();
   }
+  if (failures.length) throw new Error(failures.join('\n'));
 }

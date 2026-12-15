@@ -69,6 +69,58 @@ test('solo campaign changes select the real operation and converted-copy journey
   );
 });
 
+// @spec openspec/specs/campaign-combat-loop/spec.md
+test('solo modules moved out of the solo folders select the journey from either path, and their neighbours do not', () => {
+  const spec = 'e2e/campaign-solo-operations.spec.ts';
+  // Detect Changes diffs with --no-renames: an edit or deletion lists one
+  // path and a move lists both, so each old and new path must select alone.
+  for (const file of [
+    'src/components/gameplay/soloBattle/soloBattleWeaponForecast.ts',
+    'src/lib/gameplay/soloBattleWeaponForecast.ts',
+    'src/components/gameplay/soloReview/soloReplayOpening.ts',
+    'src/hooks/replay/soloReplayOpening.ts',
+    'src/components/gameplay/soloBattle/soloBattleBoard.model.ts',
+    'src/lib/gameplay/soloRoster.ts',
+  ]) {
+    assert.deepEqual(
+      flowSpecsForChanges(map, [file]),
+      {
+        flows: [{ id: 'campaign-solo-operations', file }],
+        specs: [spec],
+        dropped: [],
+      },
+      file,
+    );
+  }
+  for (const file of [
+    'src/lib/gameplay/preBattleSessionBuilder.ts',
+    'src/hooks/replay/useSharedReplayPlayer.ts',
+  ])
+    assert.ok(!flowSpecsForChanges(map, [file]).specs.includes(spec), file);
+});
+
+// @spec openspec/specs/campaign-combat-loop/spec.md
+test('the shared roster and attack projections select the solo and interactive journeys', () => {
+  const ids = ['campaign-solo-operations', 'gm-intervention-tactical-command'];
+  for (const file of [
+    'src/utils/gameplay/adaptedUnitProjection.ts',
+    'src/utils/gameplay/combatProjection.committedAttack.ts',
+  ]) {
+    assert.deepEqual(
+      flowSpecsForChanges(map, [file]),
+      {
+        flows: ids.map((id) => ({ id, file })),
+        specs: specsOf(...ids),
+        dropped: [],
+      },
+      file,
+    );
+  }
+  const neighbour = 'src/utils/gameplay/combatProjection.state.ts';
+  const { flows } = flowSpecsForChanges(map, [neighbour]);
+  assert.ok(!flows.some(({ id }) => ids.includes(id)), neighbour);
+});
+
 test('a save-dialog change selects the save, open and editor flows and nothing else', () => {
   const { flows, specs, dropped } = flowSpecsForChanges(map, [
     'src/components/customizer/dialogs/SaveUnitDialog.tsx',

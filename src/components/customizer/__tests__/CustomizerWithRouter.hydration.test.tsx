@@ -103,17 +103,14 @@ describe('CustomizerWithRouter hydration recovery', () => {
 
     render(<CustomizerWithRouter />);
 
-    const addUnit = await screen.findByRole('button', {
-      name: 'Add Unit',
+    const createUnit = await screen.findByRole('button', {
+      name: 'Create Unit',
     });
     expect(useTabManagerStore.getState().isLoading).toBe(false);
     expect(
       screen.queryByRole('status', { name: 'Loading customizer' }),
     ).not.toBeInTheDocument();
-    fireEvent.click(addUnit);
-    fireEvent.click(
-      await screen.findByRole('button', { name: /New Blank Unit/ }),
-    );
+    fireEvent.click(createUnit);
 
     expect(await screen.findByText(/^Editing /)).toBeInTheDocument();
     const { tabs, activeTabId } = useTabManagerStore.getState();
@@ -131,7 +128,7 @@ describe('CustomizerWithRouter hydration recovery', () => {
     render(<CustomizerWithRouter />);
 
     expect(
-      await screen.findByRole('button', { name: 'Add Unit' }),
+      await screen.findByRole('button', { name: 'Create Unit' }),
     ).toBeEnabled();
     expect(
       screen.queryByRole('status', { name: 'Loading customizer' }),

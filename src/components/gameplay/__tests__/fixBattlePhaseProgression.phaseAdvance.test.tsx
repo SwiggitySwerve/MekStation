@@ -23,17 +23,17 @@ jest.mock('@/engine/adapters/CompendiumAdapter', () => {
   };
 });
 
+import type { InteractiveSession } from '@/engine/InteractiveSession';
+
 import { ConcedeButton } from '@/components/gameplay/ConcedeButton';
 import { GameplayLayout } from '@/components/gameplay/GameplayLayout';
-import { createMinimalGrid } from '@/engine/GameEngine.helpers';
-import { InteractiveSession } from '@/engine/InteractiveSession';
+import { GameEngine } from '@/engine/GameEngine';
 import {
   flushMatchLogWrites,
   matchLogStorage,
 } from '@/lib/p2p/matchLogStorage';
 import { useGameSessionCallbacks } from '@/pages-modules/gameplay/games/gameSessionPage.helpers';
 import { useGmTacticalInterventionSurface } from '@/pages-modules/gameplay/games/gmTacticalInterventionSurface';
-import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   useGameplaySelector,
   useGameplayStore,
@@ -137,11 +137,12 @@ function makeGameUnits(): readonly IGameUnit[] {
 }
 
 function makeInteractiveSession(): InteractiveSession {
-  return new InteractiveSession(
-    MAP_RADIUS,
-    30,
-    new SeededRandom(42),
-    createMinimalGrid(MAP_RADIUS),
+  // A recoverable local battle records initiative dice as the player advances.
+  return new GameEngine({
+    mapRadius: MAP_RADIUS,
+    turnLimit: 30,
+    seed: 42,
+  }).createInteractiveSession(
     [makeAdaptedUnit('atlas-as7-d', GameSide.Player)],
     [makeAdaptedUnit('marauder-mad-3r', GameSide.Opponent)],
     makeGameUnits(),

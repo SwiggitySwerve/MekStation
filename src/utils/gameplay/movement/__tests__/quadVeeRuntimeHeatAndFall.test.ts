@@ -70,6 +70,9 @@ const AC2_CARRIER_PATH = 'vehicles/AC-2 Carrier.json';
 const ORIGIN: IHexCoordinate = { q: 0, r: 0 };
 const NORTH_1: IHexCoordinate = { q: 0, r: -1 };
 const NORTH_2: IHexCoordinate = { q: 0, r: -2 };
+// Keep the opening and terrain on the same board so the normal deployment
+// fits and moving one hex north actually enters the rubble.
+const MAP_RADIUS = 6;
 const DEPLOY_START: IHexCoordinate = { q: -2, r: 5 };
 const DEPLOY_NORTH_1: IHexCoordinate = { q: -2, r: 4 };
 const WATER_1 = JSON.stringify([{ type: TerrainType.Water, level: 1 }]);
@@ -81,7 +84,7 @@ function loadCatalogUnit(relativePath: string): IFullUnit {
 }
 
 function makeGrid(terrain: Readonly<Record<string, string>> = {}): IHexGrid {
-  const base = createHexGrid({ radius: 6 });
+  const base = createHexGrid({ radius: MAP_RADIUS });
   for (const [key, tag] of Object.entries(terrain)) {
     const hex = base.hexes.get(key);
     if (hex) base.hexes.set(key, { ...hex, terrain: tag });
@@ -153,7 +156,7 @@ function makeInteractiveSession(
   let session = createGameSession(
     {
       seed: 42,
-      mapRadius: 4,
+      mapRadius: MAP_RADIUS,
       turnLimit: 0,
       victoryConditions: [],
       optionalRules: [],

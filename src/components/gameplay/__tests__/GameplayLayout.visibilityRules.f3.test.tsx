@@ -60,6 +60,7 @@ import {
   TokenUnitType,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
 import { createAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 import {
   createHeatGeneratedEvent,
@@ -69,6 +70,7 @@ import {
 import {
   advancePhase,
   createGameSession,
+  hydrateGameSessionFromEvents,
   rollInitiative,
   startGame,
 } from '@/utils/gameplay/gameSessionCore';
@@ -154,9 +156,13 @@ function buildWeaponAttackSession(options: {
   // exact serialized shape on the historical branch only.
   if (options.optionalRules === undefined)
     Reflect.deleteProperty(config, 'optionalRules');
-  let session = createGameSession(config, baseUnits, {
-    id: 'session-ui-vis-f3',
-  });
+  const id = 'session-ui-vis-f3';
+  let session =
+    options.optionalRules === undefined
+      ? hydrateGameSessionFromEvents(id, [
+          historicalBattleOpening(id, config, baseUnits, 'absent'),
+        ])
+      : createGameSession(config, baseUnits, { id });
   session = {
     ...session,
     sideOwners: {

@@ -203,7 +203,7 @@ export const MEKSTATION_ZWEIHANDER_PUNCH_SOURCE_REFS = [
   pilotModifierApplicationSourceRef(
     'mekstation-deviation',
     'MekStation physical attack plan state stores explicit two-handed Zweihander declarations for represented physical attack types and resets the flag for unsupported physical attack types.',
-    'src/stores/useGameplayStore.physicalAttackPlan.ts#L56-L111',
+    'src/stores/useGameplayStore.physicalAttackPlan.ts#L64-L144',
     'MekStation working-tree',
   ),
   pilotModifierApplicationSourceRef(

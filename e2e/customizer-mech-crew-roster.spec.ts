@@ -224,6 +224,10 @@ test.describe('Tripod and QuadVee crew seats', () => {
           await page
             .getByLabel('Armor Type', { exact: true })
             .selectOption('Standard');
+          // Keep the purchased mass and allocate only what Standard buys.
+          await page
+            .getByRole('button', { name: /^Auto Allocate \(-\d+ pts\)$/ })
+            .click();
           await section(page, 'Structure');
           await page
             .getByRole('combobox', { name: 'Structure', exact: true })
@@ -268,12 +272,13 @@ test.describe('Tripod and QuadVee crew seats', () => {
         const model = `Roster ${unit.model}`;
         await save.getByLabel('Chassis Name').fill(chassis);
         await save.getByLabel('Variant Designation').fill(model);
+        const submit = save.getByRole('button', { name: 'Save', exact: true });
         const posted = page.waitForResponse(
           (r) =>
             r.url().endsWith('/api/units/custom') &&
             r.request().method() === 'POST',
         );
-        await save.getByRole('button', { name: 'Save', exact: true }).click();
+        await submit.click();
         await expect(
           page.getByRole('dialog', {
             name: 'Save with missing critical-slot entries?',

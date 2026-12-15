@@ -3395,9 +3395,11 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       'data-weapons-available',
       'medium-laser',
     );
+    // The preview uses the effective bracket. The actual distance stays
+    // four hexes (MegaMek 48fcb2f64, Compute.java:1570-1597).
     await expect(targetHex).toHaveAttribute(
       'data-combat-weapon-option-ranges',
-      'medium-laser:medium',
+      'medium-laser:short',
     );
     await expect(targetHex).toHaveAttribute('data-combat-c3-benefit', 'true');
     await expect(targetHex).toHaveAttribute(
@@ -3439,6 +3441,10 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     await expect(combatBadge).toHaveAttribute(
       'data-combat-badge-range',
       'short',
+    );
+    await expect(combatBadge).toHaveAttribute(
+      'data-combat-badge-weapon-option-ranges',
+      'medium-laser:short',
     );
     await expect(combatBadge).toHaveAttribute('data-combat-badge-label', 'S4');
   });

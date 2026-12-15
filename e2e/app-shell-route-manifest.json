@@ -92,6 +92,13 @@
       "reason": "Campaign subroutes require generated campaign IDs, roster state, contracts, economy state, or GM ledger projections."
     },
     {
+      "label": "solo campaign operations route",
+      "patterns": ["/gameplay/campaigns/[id]/operations"],
+      "proofCommand": "node scripts/playwright/run-playwright.mjs test --project=chromium e2e/campaign-solo-operations.spec.ts --workers=1",
+      "proofTests": ["e2e/campaign-solo-operations.spec.ts"],
+      "reason": "The operations desk renders only for a server-held solo campaign created through the campaign wizard, in the browser holding the path-scoped HttpOnly owner cookie issued at creation. No scenario pack seeds that campaign or credential, so the solo journeys prove the desk, deployment review, battle, result review and settlement states."
+    },
+    {
       "label": "encounter generated detail and launch routes",
       "patterns": [
         "/gameplay/encounters/[id]",

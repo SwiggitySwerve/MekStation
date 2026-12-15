@@ -13,12 +13,14 @@ import {
   type IGameConfig,
   type IGameUnit,
 } from '@/types/gameplay';
+import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 
 import {
   createGameSession,
   hydrateGameSessionFromEvents,
 } from '../gameSessionCore';
 import { resolvePendingPSRs } from '../gameSessionPSRResolution';
+import { identitySeed } from '../identitySeed';
 import { createDamagePSR } from '../pilotingSkillRolls';
 import * as modifiers from '../pilotingSkillRolls/modifierResolution';
 
@@ -85,7 +87,12 @@ it.each([
       hasDNICockpitMod: true,
       neuralInterfaceActive: false,
     });
-    expect(replay.config).toEqual(supplied);
+    expect(session.config).toEqual({
+      ...supplied,
+      seed: identitySeed(session.id),
+      houseRules: STANDALONE_HOUSE_RULES,
+    });
+    expect(replay.config).toEqual(session.config);
   },
 );
 

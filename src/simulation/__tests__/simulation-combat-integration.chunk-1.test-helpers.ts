@@ -11,6 +11,7 @@ import { ISimulationConfig } from '../core/types';
 import { LIGHT_SKIRMISH, STANDARD_LANCE } from '../generator/presets';
 import { checkArmorBounds, checkHeatNonNegative } from '../invariants/checkers';
 import { InvariantRunner } from '../invariants/InvariantRunner';
+import { runReplayCorpusSample } from '../runner/__tests__/SimulationRunner.replayScope.test-helpers';
 import { BatchRunner } from '../runner/BatchRunner';
 import { SimulationRunner } from '../runner/SimulationRunner';
 
@@ -178,37 +179,50 @@ describe('CombatResolver Pipeline', () => {
 });
 
 describe('Physical Attack Phase', () => {
+  // The default bot needs recorded mount locations to distinguish shots
+  // fired from a leg from those fired elsewhere. The replay corpus provides
+  // real unit data for the positive cases below.
   it('should include PhysicalAttackDeclared events in simulation', () => {
-    const config: ISimulationConfig = {
-      ...LIGHT_SKIRMISH,
-      seed: 41001,
-      turnLimit: 10,
-    };
-    const runner = new SimulationRunner(41001, createInvariantRunner());
-    const result = runner.run(config);
+    const { result } = runReplayCorpusSample(41001);
 
     const physicalEvents = result.events.filter(
-      (e) =>
-        e.type === GameEventType.PhysicalAttackDeclared ||
-        e.type === GameEventType.PhysicalAttackResolved,
+      (event) => event.type === GameEventType.PhysicalAttackDeclared,
     );
-
-    // Physical attacks only happen at distance 1, so may or may not occur
-    // but we verify no errors were thrown processing them
+    expect(physicalEvents.length).toBeGreaterThan(0);
     expect(result.turns).toBeGreaterThan(0);
   });
 
-  it('should include PhysicalAttackResolved events with resolution data', () => {
-    // Use small map to force adjacency. Seed 41000 exercises rolled
-    // physical resolutions even with movement-triggered PSRs in the turn loop.
-    const config: ISimulationConfig = {
-      seed: 41000,
+  // @spec openspec/specs/simulation-system/spec.md
+  it('records a refusal when a synthetic unit fired from an unknown mount', () => {
+    const seed = 41000;
+    const result = new SimulationRunner(seed, createInvariantRunner()).run({
+      seed,
       turnLimit: 10,
       unitCount: { player: 2, opponent: 2 },
       mapRadius: 3,
-    };
-    const runner = new SimulationRunner(41000, createInvariantRunner());
-    const result = runner.run(config);
+    });
+    const refusals = result.events.filter(
+      (event) => event.type === GameEventType.PhysicalAttackResolved,
+    );
+    expect(refusals.length).toBeGreaterThan(0);
+    for (const refusal of refusals) {
+      expect(refusal.payload).toMatchObject({
+        attackType: 'kick',
+        location: 'LegWeaponFiredThisTurn',
+        roll: 0,
+        hit: false,
+        toHitNumber: Infinity,
+      });
+    }
+    expect(
+      result.events.some(
+        (event) => event.type === GameEventType.PhysicalAttackDeclared,
+      ),
+    ).toBe(false);
+  });
+
+  it('should include PhysicalAttackResolved events with resolution data', () => {
+    const { result } = runReplayCorpusSample(41000);
 
     const resolvedEvents = result.events.filter(
       (e) => e.type === GameEventType.PhysicalAttackResolved,
@@ -247,19 +261,13 @@ describe('Physical Attack Phase', () => {
   });
 
   it('should only attempt runtime-supported physical attack types in simulation', () => {
-    const config: ISimulationConfig = {
-      seed: 41003,
-      turnLimit: 10,
-      unitCount: { player: 2, opponent: 2 },
-      mapRadius: 3,
-    };
-    const runner = new SimulationRunner(41003);
-    const result = runner.run(config);
+    const { result } = runReplayCorpusSample(41003);
 
     const declaredEvents = result.events.filter(
       (e) => e.type === GameEventType.PhysicalAttackDeclared,
     );
 
+    expect(declaredEvents.length).toBeGreaterThan(0);
     for (const evt of declaredEvents) {
       const payload = evt.payload as { attackType: string };
       expect(SUPPORTED_PHYSICAL_ATTACK_TYPES as readonly string[]).toContain(
@@ -269,21 +277,14 @@ describe('Physical Attack Phase', () => {
   });
 
   it('should apply physical attack damage through full pipeline', () => {
-    const config: ISimulationConfig = {
-      seed: 41004,
-      turnLimit: 10,
-      unitCount: { player: 2, opponent: 2 },
-      mapRadius: 3,
-    };
-    const runner = new SimulationRunner(41004, createInvariantRunner());
-    const result = runner.run(config);
+    const { result } = runReplayCorpusSample(41004);
 
     const physicalDamage = result.events.filter(
       (e) =>
         e.type === GameEventType.DamageApplied && e.phase === 'physical_attack',
     );
 
-    // Verify damage events from physical attacks follow the pipeline
+    expect(physicalDamage.length).toBeGreaterThan(0);
     for (const evt of physicalDamage) {
       const payload = evt.payload as {
         damage: number;

@@ -1,7 +1,7 @@
 /**
  * Unit tests for BattleMech-Specific Validation Rules
  *
- * Tests VAL-BM-001 through VAL-BM-012 for BattleMech and OmniMech units.
+ * Tests VAL-BM-001 through VAL-BM-013 for BattleMech and OmniMech units.
  */
 
 import {
@@ -58,8 +58,13 @@ describe('BattleMechRules', () => {
   });
 
   describe('BATTLEMECH_RULES array', () => {
-    it('should contain all 12 BattleMech-specific rules', () => {
-      expect(BATTLEMECH_RULES).toHaveLength(12);
+    it('registers every BattleMech rule from VAL-BM-001 through VAL-BM-013 once', () => {
+      expect(BATTLEMECH_RULES.map((rule) => rule.id).sort()).toEqual(
+        Array.from(
+          { length: 13 },
+          (_, index) => `VAL-BM-${String(index + 1).padStart(3, '0')}`,
+        ),
+      );
     });
 
     it('should have rules in priority order', () => {
