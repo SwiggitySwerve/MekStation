@@ -1,12 +1,12 @@
 /**
  * Quick Game Results Sub-Components
+ * @spec openspec/specs/quick-game-ui/spec.md (Results Verdict Explanation)
  * Extracted sections: ResultBanner, BattleSummary, UnitStatusRow, TimelineEventRow.
  */
 
 import type React from 'react';
 
 import type { ICombatStats, IGameOutcome } from '@/services/game-resolution';
-import type { IDamageAssessment } from '@/services/game-resolution/DamageCalculator';
 import type { IQuickGameUnit } from '@/types/quickgame/QuickGameInterfaces';
 import type { IKeyMoment } from '@/types/simulation-viewer/IKeyMoment';
 
@@ -16,12 +16,15 @@ import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 import { GamePhase } from '@/types/gameplay';
 import { projectUnitPerformance } from '@/utils/gameplay/combatStatistics';
 
+import type { IQuickGameUnitCondition } from './quickGameResults.derived';
+
 import { KeyMomentsCard } from './QuickGameKeyMoments';
 import {
   buildKeyMomentFallback,
   buildResultExplanation,
   ResultExplanationCard,
 } from './QuickGameResultExplanation';
+import { isWreckedCondition } from './quickGameResults.derived';
 import { EVENT_LABELS, PHASE_LABELS } from './quickGameResults.helpers';
 
 // =============================================================================
@@ -264,39 +267,70 @@ export function BattleSummary({
 // Unit Status Row
 // =============================================================================
 
+interface UnitStatusLabel {
+  readonly text: string;
+  readonly color: string;
+}
+
+/**
+ * Leaving the battle and destruction come from the unit's lifecycle, never
+ * from the damage bucket, so a retreated unit cannot read as operational.
+ * Without a recorded condition the Quick Game wrapper flags remain the
+ * fallback.
+ */
+function unitStatusLabel(
+  unit: IQuickGameUnit,
+  condition: IQuickGameUnitCondition | undefined,
+): UnitStatusLabel {
+  if (!condition) {
+    if (unit.isDestroyed) return { text: 'Destroyed', color: 'text-red-400' };
+    if (unit.isWithdrawn) return { text: 'Withdrawn', color: 'text-amber-400' };
+    return { text: 'Survived', color: 'text-emerald-400' };
+  }
+
+  const { standing, damage } = condition;
+  if (standing.kind === 'destroyed') {
+    return { text: 'Destroyed', color: 'text-red-400' };
+  }
+  if (standing.kind === 'exited') {
+    const exit = standing.reason === 'ejected' ? 'Ejected' : 'Retreated';
+    return standing.destroyed
+      ? { text: `${exit}, destroyed`, color: 'text-red-400' }
+      : { text: exit, color: 'text-amber-400' };
+  }
+  if (!damage) return { text: 'Survived', color: 'text-emerald-400' };
+  return {
+    text: damage.status.replace(/_/g, ' '),
+    color:
+      damage.status === 'crippled' || damage.status === 'critical'
+        ? 'text-amber-400'
+        : 'text-emerald-400',
+  };
+}
+
 export function UnitStatusRow({
   unit,
   forceType,
   events,
-  damageAssessment,
+  condition,
 }: {
   unit: IQuickGameUnit;
   forceType: 'player' | 'opponent';
   events: readonly { type: string; turn: number; phase: GamePhase }[];
-  damageAssessment?: IDamageAssessment;
+  condition?: IQuickGameUnitCondition;
 }): React.ReactElement {
   const performance = projectUnitPerformance(
     events as Parameters<typeof projectUnitPerformance>[0],
     unit.instanceId,
   );
 
-  const statusText = damageAssessment
-    ? damageAssessment.status.replace(/_/g, ' ')
-    : unit.isDestroyed
-      ? 'Destroyed'
-      : unit.isWithdrawn
-        ? 'Withdrawn'
-        : 'Survived';
-
-  const statusColor =
-    damageAssessment?.status === 'destroyed' || unit.isDestroyed
-      ? 'text-red-400'
-      : damageAssessment?.status === 'crippled' ||
-          damageAssessment?.status === 'critical'
-        ? 'text-amber-400'
-        : unit.isWithdrawn
-          ? 'text-amber-400'
-          : 'text-emerald-400';
+  const { text: statusText, color: statusColor } = unitStatusLabel(
+    unit,
+    condition,
+  );
+  const intact = condition !== undefined && !isWreckedCondition(condition);
+  const damage = intact ? condition.damage : null;
+  const conditionUnknown = intact && !condition.damage;
 
   return (
     <div className="border-border-theme/50 hover:bg-surface-base/30 border-b px-4 py-3 transition-colors last:border-b-0">
@@ -329,42 +363,53 @@ export function UnitStatusRow({
         </div>
       </div>
 
-      {damageAssessment && !unit.isDestroyed && (
+      {conditionUnknown && (
+        <p className="text-text-theme-muted mt-2 text-xs">
+          Armor and structure unavailable for this unit.
+        </p>
+      )}
+
+      {damage && (
         <div className="mt-2 flex gap-4">
-          <div className="flex-1">
-            <div className="mb-1 flex items-center justify-between text-xs">
-              <span className="text-text-theme-muted">Armor</span>
-              <span className="text-text-theme-muted">
-                {Math.round(100 - damageAssessment.armorDamagePercent)}%
-              </span>
-            </div>
-            <div className="bg-surface-raised h-1.5 overflow-hidden rounded-full">
-              <div
-                className="h-full rounded-full bg-cyan-500 transition-all"
-                style={{
-                  width: `${100 - damageAssessment.armorDamagePercent}%`,
-                }}
-              />
-            </div>
-          </div>
-          <div className="flex-1">
-            <div className="mb-1 flex items-center justify-between text-xs">
-              <span className="text-text-theme-muted">Structure</span>
-              <span className="text-text-theme-muted">
-                {Math.round(100 - damageAssessment.structureDamagePercent)}%
-              </span>
-            </div>
-            <div className="bg-surface-raised h-1.5 overflow-hidden rounded-full">
-              <div
-                className="h-full rounded-full bg-amber-500 transition-all"
-                style={{
-                  width: `${100 - damageAssessment.structureDamagePercent}%`,
-                }}
-              />
-            </div>
-          </div>
+          <ConditionBar
+            label="Armor"
+            remainingPercent={100 - damage.armorDamagePercent}
+            barColor="bg-cyan-500"
+          />
+          <ConditionBar
+            label="Structure"
+            remainingPercent={100 - damage.structureDamagePercent}
+            barColor="bg-amber-500"
+          />
         </div>
       )}
+    </div>
+  );
+}
+
+function ConditionBar({
+  label,
+  remainingPercent,
+  barColor,
+}: {
+  readonly label: string;
+  readonly remainingPercent: number;
+  readonly barColor: string;
+}): React.ReactElement {
+  return (
+    <div className="flex-1">
+      <div className="mb-1 flex items-center justify-between text-xs">
+        <span className="text-text-theme-muted">{label}</span>
+        <span className="text-text-theme-muted">
+          {Math.round(remainingPercent)}%
+        </span>
+      </div>
+      <div className="bg-surface-raised h-1.5 overflow-hidden rounded-full">
+        <div
+          className={`h-full rounded-full ${barColor} transition-all`}
+          style={{ width: `${remainingPercent}%` }}
+        />
+      </div>
     </div>
   );
 }

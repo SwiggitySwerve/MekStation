@@ -82,7 +82,7 @@ const mockQuickGameState = {
       totalBV: 1041,
       totalTonnage: 50,
     },
-    scenarioConfig: { enemyFaction: 'pirates' },
+    scenarioConfig: {} as { enemyFaction?: string },
     scenario: {
       template: {
         name: 'Training Skirmish',
@@ -151,6 +151,13 @@ describe('QuickGameReview play options', () => {
     expect(
       screen.queryByRole('button', { name: /^start battle$/i }),
     ).not.toBeInTheDocument();
+  });
+
+  it('names the default enemy faction when the config has none', () => {
+    render(<QuickGameReview />);
+
+    const label = screen.getByText('Enemy Faction');
+    expect(label.nextElementSibling).toHaveTextContent(/^Pirates$/);
   });
 
   it('starts auto-resolve only from the explicit user action', () => {

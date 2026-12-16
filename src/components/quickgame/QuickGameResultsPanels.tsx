@@ -1,8 +1,8 @@
-import type { IDamageAssessment } from '@/services/game-resolution/DamageCalculator';
 import type { IGameEvent } from '@/types/gameplay';
 import type { IKeyMoment } from '@/types/simulation-viewer/IKeyMoment';
 
 import type {
+  IQuickGameUnitCondition,
   QuickGameResultsViewModel,
   QuickGameUnitRow,
 } from './quickGameResults.derived';
@@ -49,7 +49,7 @@ export function ResultsTabPanels({
         activeTab={activeTab}
         units={viewModel.allUnits}
         events={events}
-        damageAssessments={viewModel.unitDamageMap}
+        conditions={viewModel.unitConditions}
       />
       <DamagePanel
         activeTab={activeTab}
@@ -125,12 +125,12 @@ function UnitsPanel({
   activeTab,
   units,
   events,
-  damageAssessments,
+  conditions,
 }: {
   readonly activeTab: ResultsTab;
   readonly units: readonly QuickGameUnitRow[];
   readonly events: readonly IGameEvent[];
-  readonly damageAssessments: ReadonlyMap<string, IDamageAssessment>;
+  readonly conditions: ReadonlyMap<string, IQuickGameUnitCondition>;
 }): React.ReactElement {
   return (
     <div
@@ -151,7 +151,7 @@ function UnitsPanel({
               unit={unit}
               forceType={forceType}
               events={events}
-              damageAssessment={damageAssessments.get(unit.instanceId)}
+              condition={conditions.get(unit.instanceId)}
             />
           ))}
         </div>

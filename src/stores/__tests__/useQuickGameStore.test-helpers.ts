@@ -7,7 +7,10 @@
 
 import { act, renderHook, waitFor } from '@testing-library/react';
 
+import type { IAdaptedUnit } from '@/engine/types';
+
 import { Faction } from '@/constants/scenario/rats';
+import * as compendiumAdapter from '@/engine/adapters/CompendiumAdapter';
 import { GameEngine } from '@/engine/GameEngine';
 import * as recovery from '@/engine/InteractiveSession.persistence';
 import { scenarioGenerator } from '@/services/generators';
@@ -46,6 +49,18 @@ jest.mock('../useQuickGameStore.helpers', () => {
     ...actual,
     adaptUnits: (...args: Parameters<typeof actual.adaptUnits>) =>
       actual.adaptUnits(...args),
+  };
+});
+
+jest.mock('@/engine/adapters/CompendiumAdapter', () => {
+  const actual = jest.requireActual<
+    typeof import('@/engine/adapters/CompendiumAdapter')
+  >('@/engine/adapters/CompendiumAdapter');
+  return {
+    __esModule: true,
+    ...actual,
+    adaptUnit: (...args: Parameters<typeof actual.adaptUnit>) =>
+      actual.adaptUnit(...args),
   };
 });
 
@@ -252,6 +267,105 @@ describe('Quick Game force admission', () => {
       expect(persist).toHaveBeenCalledTimes(mode === 'startBattle' ? 0 : 1);
       expect(useQuickGameStore.getState().error).toBeNull();
     });
+
+    // @spec openspec/specs/quick-session/spec.md (Requirement: Shared
+    // Infrastructure — combat uses the same resolution with consistent results)
+    // Generated enemies cannot be edited in Quick Game setup, so the opponent
+    // advice points at generating the scenario again instead.
+    it.each([
+      ['player', 'your force', 'Remove or replace it, then try again.'],
+      [
+        'opponent',
+        'the opposing force',
+        'Generate the scenario again to draw a different enemy force, then try again.',
+      ],
+    ] as const)(
+      'rejects a %s unit that fails to load before building the game, then retries',
+      async (missingSide, sideLabel, advice) => {
+        const game = readyGame();
+        const missing = {
+          ...createQuickGameUnit({
+            ...sampleUnit,
+            sourceUnitId: 'missing-unit-id',
+            name: 'Ghost GH-0',
+          }),
+        };
+        if (missingSide === 'player')
+          game.playerForce = {
+            ...game.playerForce,
+            units: [...game.playerForce.units, missing],
+          };
+        else
+          game.opponentForce = {
+            ...game.opponentForce!,
+            units: [...game.opponentForce!.units, missing],
+          };
+        useQuickGameStore.setState({ game, error: null, isLoading: false });
+        const before = useQuickGameStore.getState().game;
+        let catalogHasUnit = false;
+        const lookup = jest
+          .spyOn(compendiumAdapter, 'adaptUnit')
+          .mockImplementation(async (unitId, options) =>
+            unitId === 'missing-unit-id' && !catalogHasUnit
+              ? null
+              : ({ id: unitId, side: options?.side } as IAdaptedUnit),
+          );
+        const engine = new GameEngine({
+          seed: 54321,
+          mapRadius: 7,
+          turnLimit: 1,
+        });
+        const session = engine.createInteractiveSession([], [], []);
+        const run = jest
+          .spyOn(GameEngine.prototype, 'runToCompletion')
+          .mockReturnValue(session.getSession());
+        const interactive = jest
+          .spyOn(GameEngine.prototype, 'createInteractiveSession')
+          .mockReturnValue(session);
+        const persist = jest
+          .spyOn(recovery, 'persistInteractiveLaunchRecoveryLog')
+          .mockResolvedValue(undefined);
+        jest
+          .spyOn(useGameplayStore.getState(), 'setSession')
+          .mockImplementation(() => {});
+        jest
+          .spyOn(useGameplayStore.getState(), 'setInteractiveSession')
+          .mockImplementation(() => {});
+        jest
+          .spyOn(useGameplayStore.getState(), 'setSpectatorMode')
+          .mockImplementation(() => {});
+
+        await useQuickGameStore.getState()[mode]();
+
+        expect(lookup).toHaveBeenCalledWith(
+          'missing-unit-id',
+          expect.anything(),
+        );
+        expect(run).not.toHaveBeenCalled();
+        expect(interactive).not.toHaveBeenCalled();
+        expect(persist).not.toHaveBeenCalled();
+        const failed = useQuickGameStore.getState();
+        expect(failed.game).toBe(before);
+        expect(failed.isLoading).toBe(false);
+        expect(failed.error).toBe(
+          `Couldn't load 1 unit from ${sideLabel}: Ghost GH-0. ${advice}`,
+        );
+
+        catalogHasUnit = true;
+        await useQuickGameStore.getState()[mode]();
+
+        expect(run.mock.calls.length + interactive.mock.calls.length).toBe(1);
+        const launched = run.mock.calls[0] ?? interactive.mock.calls[0];
+        const adaptedIds = [...launched[0], ...launched[1]].map(
+          (unit) => unit.id,
+        );
+        expect(adaptedIds).toEqual([
+          ...game.playerForce.units.map((unit) => unit.instanceId),
+          ...game.opponentForce!.units.map((unit) => unit.instanceId),
+        ]);
+        expect(useQuickGameStore.getState().error).toBeNull();
+      },
+    );
   });
 });
 

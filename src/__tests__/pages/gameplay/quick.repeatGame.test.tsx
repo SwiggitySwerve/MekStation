@@ -480,6 +480,49 @@ describe('Quick Game entry after a genuine tactical completion', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('restores detailed auto-resolve Results after reload from the recorded events', async () => {
+    const { game } = installLinkedBattle();
+    jest
+      .mocked(compendiumAdapter.adaptUnit)
+      .mockResolvedValueOnce(adaptedUnit('player', GameSide.Player, true))
+      .mockResolvedValueOnce(adaptedUnit('opponent', GameSide.Opponent));
+    useQuickGameStore.setState({
+      game: { ...game, activeTacticalSession: null },
+      seedOverride: 42,
+    });
+    await useQuickGameStore.getState().startBattle();
+    const first = render(<QuickGamePage />);
+    expect(
+      await screen.findByTestId('play-again-same-btn'),
+    ).toBeInTheDocument();
+    const before = screen.getByRole('tabpanel', {
+      name: 'Summary',
+    }).textContent;
+    const persisted = sessionStorage.getItem(QUICK_GAME_STORAGE_KEY)!;
+    first.unmount();
+    useQuickGameStore.getState().clearGame();
+    sessionStorage.setItem(QUICK_GAME_STORAGE_KEY, persisted);
+    await useQuickGameStore.persist.rehydrate();
+    useGameplayStore.setState({
+      session: null,
+      interactiveSession: null,
+      spectatorMode: null,
+    });
+    render(<QuickGamePage />);
+    expect(
+      await screen.findByTestId('play-again-same-btn'),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('status')).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText('Damage Dealt')).toBeInTheDocument();
+    expect(screen.getByRole('tabpanel', { name: 'Summary' }).textContent).toBe(
+      before,
+    );
+    expect(useGameplayStore.getState().session).toBeNull();
+  });
+
   it('keeps restart and exit usable when recorded details cannot be recovered', async () => {
     const { game, terminal } = finishBattle(GameSide.Player);
     useQuickGameStore.getState().reconcileTacticalCompletion(game.id, terminal);

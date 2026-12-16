@@ -73,6 +73,30 @@ function createNonDamageEvent(): IGameEvent {
   };
 }
 
+function createAttackResolvedEvent(
+  attackerId: string,
+  targetId: string,
+  hit: boolean,
+): IGameEvent {
+  return {
+    id: `attack-${attackerId}-${targetId}`,
+    gameId: 'test-game',
+    sequence: 1,
+    timestamp: '2025-01-01T00:00:00Z',
+    type: GameEventType.AttackResolved,
+    turn: 1,
+    phase: GamePhase.WeaponAttack,
+    payload: {
+      attackerId,
+      targetId,
+      weaponId: 'medium-laser',
+      roll: hit ? 9 : 3,
+      toHitNumber: 7,
+      hit,
+    },
+  };
+}
+
 describe('DamageMatrix', () => {
   describe('Empty State', () => {
     it('renders empty state when no damage events', () => {
@@ -250,6 +274,56 @@ describe('DamageMatrix', () => {
 
       const cells = screen.getAllByText('25');
       expect(cells.length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('Damage Credit', () => {
+    it('credits sourceless damage to the directly preceding hit and notes it', () => {
+      const unit1 = createMockUnit({ instanceId: 'unit-1', name: 'Unit A' });
+      const unit2 = createMockUnit({ instanceId: 'unit-2', name: 'Unit B' });
+      const events = [
+        createAttackResolvedEvent('unit-1', 'unit-2', true),
+        createDamageEvent(undefined, 'unit-2', 7, 'dmg-1'),
+      ];
+
+      render(<DamageMatrix events={events} units={[unit1, unit2]} />);
+
+      expect(screen.queryByTitle('Self/Environment')).not.toBeInTheDocument();
+      expect(screen.queryByText('Unattributed')).not.toBeInTheDocument();
+      expect(screen.getByText('Unit A')).toBeInTheDocument();
+      expect(
+        screen.getByTestId('damage-matrix-inferred-note'),
+      ).toHaveTextContent(
+        '7 damage credited from the recorded hit that immediately preceded it; the damage events did not name a source.',
+      );
+    });
+
+    it('labels sourceless damage without a reliable hit as Unattributed', () => {
+      const unit2 = createMockUnit({ instanceId: 'unit-2', name: 'Unit B' });
+      const events = [
+        createAttackResolvedEvent('unit-1', 'unit-2', false),
+        createDamageEvent(undefined, 'unit-2', 7, 'dmg-1'),
+      ];
+
+      render(<DamageMatrix events={events} units={[unit2]} />);
+
+      expect(screen.getByText('Unattributed')).toBeInTheDocument();
+      expect(screen.queryByTitle('Self/Environment')).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId('damage-matrix-inferred-note'),
+      ).not.toBeInTheDocument();
+    });
+
+    it('shows no inferred note when every source is explicit', () => {
+      const unit1 = createMockUnit({ instanceId: 'unit-1', name: 'Unit A' });
+      const unit2 = createMockUnit({ instanceId: 'unit-2', name: 'Unit B' });
+      const events = [createDamageEvent('unit-1', 'unit-2', 10, 'dmg-1')];
+
+      render(<DamageMatrix events={events} units={[unit1, unit2]} />);
+
+      expect(
+        screen.queryByTestId('damage-matrix-inferred-note'),
+      ).not.toBeInTheDocument();
     });
   });
 

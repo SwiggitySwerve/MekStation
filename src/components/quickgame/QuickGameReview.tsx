@@ -7,7 +7,8 @@
 
 import { Button, Card } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
-import { FACTION_NAMES, Faction } from '@/constants/scenario/rats';
+import { FACTION_NAMES } from '@/constants/scenario/rats';
+import { resolveQuickGameEnemyFaction } from '@/stores/quickGameEnemyFaction';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 
 // =============================================================================
@@ -233,7 +234,7 @@ export function QuickGameReview(): React.ReactElement {
   }
 
   const scenario = game.scenario;
-  const faction = game.scenarioConfig.enemyFaction as Faction;
+  const faction = resolveQuickGameEnemyFaction(game.scenarioConfig);
 
   return (
     <div className="mx-auto max-w-4xl p-4">

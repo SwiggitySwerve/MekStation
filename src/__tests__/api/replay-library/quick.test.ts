@@ -35,7 +35,9 @@ import type {
   IQuickReplayManifestEntry,
   IReplayManifestEntry,
 } from '@/replay-library/types';
+import type { IQuickGameInstance } from '@/types/quickgame/QuickGameInterfaces';
 
+import { buildReplayLibraryPayload } from '@/components/quickgame/quickGameResults.derived';
 import {
   GameEventType,
   GamePhase,
@@ -43,6 +45,7 @@ import {
   ReplaySource,
   type IGameEvent,
 } from '@/types/gameplay';
+import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 import { enableTestMode } from '@/utils/logger';
 
 // =============================================================================
@@ -241,6 +244,46 @@ describe('POST /api/replay-library/quick', () => {
       expect(mockedPersistQuickGame).not.toHaveBeenCalled();
     },
   );
+
+  it('admits the Quick Game request for a modern opening under its battle id', async () => {
+    const session = createGameSession(
+      {
+        mapRadius: 10,
+        turnLimit: 10,
+        victoryConditions: ['destruction'],
+        optionalRules: [],
+      },
+      [],
+      { id: 'battle-route-1', createdAt: '2026-05-08T00:00:00.000Z' },
+    );
+    const game = {
+      id: 'quick-wrapper-1',
+      events: session.events,
+      winner: 'player',
+      scenarioConfig: { enemyFaction: 'aggressive-v2' },
+      playerForce: { units: [] },
+      opponentForce: null,
+    } as unknown as IQuickGameInstance;
+    const body = JSON.parse(buildReplayLibraryPayload(game)) as {
+      gameId: string;
+    };
+    const stale = createMockResponse();
+    await handler(
+      createMockRequest({ body: { ...body, gameId: game.id } }),
+      stale,
+    );
+    expect(stale.status).toHaveBeenCalledWith(409);
+    expect(mockedPersistQuickGame).not.toHaveBeenCalled();
+
+    expect(body.gameId).toBe('battle-route-1');
+    mockedPersistQuickGame.mockResolvedValueOnce(
+      makeWriteSuccess('battle-route-1'),
+    );
+    const res = createMockResponse();
+    await handler(createMockRequest({ body }), res);
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(mockedPersistQuickGame).toHaveBeenCalledTimes(1);
+  });
 
   it('calls persistQuickGame once with parsed body and forwards the result', async () => {
     const result = makeWriteSuccess('quick-happy-1');
