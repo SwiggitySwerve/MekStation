@@ -79,7 +79,7 @@ Tab content layouts SHALL adapt to available horizontal space.
 - **OR** viewport width is below 768px without sidebar
 - **THEN** two-column content layouts stack to single column
 - **AND** all content remains accessible via scrolling
-- **AND** below 640px the workspace scroll area SHALL end where the collapsed Loadout bar begins (bar height plus the safe-area inset) and keep a 16px gap under scrolling content, so the final summary legend or control can scroll fully clear of the bar
+- **AND** below 640px the workspace scroll area SHALL end where the collapsed Loadout bar begins (bar height plus the safe-area inset) and keep a 16px gap under scrolling content, so the final summary legend or control can scroll fully clear of the bar; the Preview tab is the exception (see Phone Preview Reading Layout), and unit families that render the `familyPanel` shell have no Loadout bar, so their page keeps only the safe-area inset as bottom padding
 - **AND** the full-height Equipment tab SHALL extend through that gap so its list and pager reach the Loadout bar with no dead band
 - **AND** below 640px the Critical Slots location list SHALL grow with the page instead of scrolling in a nested box, so every slot of the selected location (Left Arm slots 11 and 12 included) is reached by scrolling the workspace; the tab still extends at least through the gap
 - **AND** only while content remains below, Equipment SHALL show "More below" in an opaque footer/pager beside "Page N of M" (the hint appears only when the current page itself overflows), and Critical Slots between 640px and 1023px SHALL show "Scroll for more locations" in its toolbar; neither cue SHALL overlay or dim any row
@@ -110,6 +110,12 @@ non-compact workbench layouts.
 - **AND** stat values use smaller font sizes
 - **AND** stats wrap to multiple lines if needed
 
+#### Scenario: Personnel statistics on a phone
+
+- **WHEN** a player opens an Infantry or Battle Armor editing section
+- **THEN** the five statistics SHALL share a row when space permits and reflow into groups of three and two at narrow widths
+- **AND** at 320 and 390 px the words in the per-trooper labels and the unavailable BV value SHALL remain intact
+
 #### Scenario: Full stats outside compact mode
 
 - **WHEN** the unit information banner is rendered outside compact mode
@@ -121,6 +127,40 @@ non-compact workbench layouts.
 `compact` from `src/components/customizer/UnitEditorWithRouting.tsx`.
 
 ---
+
+### Requirement: Phone Preview Reading Layout
+
+Below 640px the Preview tab SHALL give the sheet the screen instead of the editing chrome. This is a chosen UI policy, not a rule from MegaMek or MegaMekLab.
+
+#### Scenario: Preview chrome on a phone
+
+- **WHEN** the Preview tab is active and the viewport is below 640px
+- **THEN** the unit statistics banner SHALL NOT render and the collapsed Loadout bar SHALL be hidden, while the loadout tray stays mounted so a correction can still open it on its target tab
+- **AND** the workspace SHALL pad only by the bottom safe-area inset, with no Loadout-bar allowance and no scroll gap
+- **AND** the section bar's edit-status slot SHALL be hidden and the build status SHALL be one 44px chip in the section bar that opens the same status sheet as elsewhere
+- **AND** while the build is not ready that chip's accessible name SHALL lead with "Review issues." and the first issue's heading, then the panel heading and the unit name, and the inline preview issue banner SHALL NOT also render, so one control carries the correction path
+- **AND** a non-mech family editor (it renders `familyPanel`, with no Loadout dock) SHALL, below 640px on Preview, hide its static readout bar and drop its panel padding, so the sheet fills the panel (`editorStatsClass`, `nonMechPanelProps`)
+- **AND** from 640px (including 640px to 767px) the banner, Loadout dock and issue banner remain as on other tabs
+
+#### Scenario: Quick Sheet is the phone default
+
+- **WHEN** the Preview tab opens below 640px
+- **THEN** the Quick Sheet SHALL be the visible view and the paper canvas SHALL mount only after the user chooses the Paper view or the Draw Dots action, which switches to it
+- **AND** what the Quick Sheet lists, and how it names equipment, is owned by `openspec/specs/record-sheet-export/spec.md`
+
+**Source**: `src/components/customizer/UnitEditorWithRouting.tsx` (`phonePreview`, `data-preview`, `mobileStatus`); `src/components/customizer/CustomizerWorkbench.module.css` (`.workbench[data-preview]` rules inside the 639px media block, and the `main:has(.familyPanel)` padding); `src/components/customizer/shared/ValidationSummary.tsx` (`preview` name); `src/components/customizer/preview/PreviewTabFrame.tsx` (phone `quick`/`paper` state).
+
+### Requirement: Native Page Magnification
+
+The page viewport SHALL let a user magnify the page, so reading text and controls on a phone does not depend on the app's own zoom.
+
+#### Scenario: Viewport declaration
+
+- **WHEN** the shared layout renders its viewport meta tag
+- **THEN** its content SHALL be `width=device-width, initial-scale=1, viewport-fit=cover`
+- **AND** it SHALL NOT set `maximum-scale` or `user-scalable=no`, while `viewport-fit=cover` keeps the safe-area insets available
+
+**Source**: `src/components/common/Layout.tsx`; pinned by `src/__tests__/components/common/Layout.test.tsx` ("allows native page magnification while preserving the safe-area viewport").
 
 ### Requirement: Touch-Friendly Interactions
 

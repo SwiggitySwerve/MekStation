@@ -16,34 +16,51 @@ the biped armor and structure pips, and any pip directories required
 by the registered templates.
 
 **Rationale**: Centralized asset loading enables consistent access to
-MegaMek visual assets across components, and the same three-source
-fallback chain that serves mech and Wave-1 templates serves the
-infantry and battle-armor families.
+MegaMek visual assets across components, and the same fallback chain
+that serves mech and Wave-1 templates serves the infantry and
+battle-armor families and the biped pip patterns.
 
 **Priority**: Critical
 
+#### Scenario: Source order and the browser same-origin rule
+
+- **WHEN** `MmDataAssetService` resolves any asset path
+- **THEN** the source order is the local `/record-sheets/<path>` URL, the configured jsDelivr `cdnBase` URL, then the GitHub raw `rawBase` URL
+- **AND** in a browser (`window` defined) a source whose resolved origin differs from the page origin is skipped, so by default only the local URL is requested and a same-origin `cdnBase` or `rawBase` mirror from `config/mm-data-assets.json` is the only fallback
+- **AND** a non-browser consumer still tries all three sources
+- **AND** when every attempted source fails an `AssetLoadError` lists the attempted sources and each source's error
+- **AND** the defaults (`v0.3.1`, `MegaMek/mm-data`) apply when no manifest is available; real offline behavior depends on artwork already available locally and is not guaranteed by this requirement
+
+#### Scenario: Validated caching of parsed assets
+
+- **GIVEN** `loadParsedSVG(path, parse)`
+- **WHEN** content is fetched or read from cache
+- **THEN** it is cached only after the caller's `parse` accepts it, so a truncated, non-SVG or wrong-count response is never cached
+- **AND** cached text that a caller's `parse` rejects is evicted, so a preload or another caller's unverified text cannot poison the next read
+- **AND** `loadSVG` is `loadParsedSVG` with an identity parse
+
 #### Scenario: Armor pip loading
 
-- **GIVEN** a MechLocation and armor count
-- **WHEN** `MmDataAssetService.getArmorPipSvg(location, count)` is called
-- **THEN** return the SVG content for that armor pip configuration
-- **AND** file is loaded from `/record-sheets/biped_pips/Armor_{Location}_{Count}_Humanoid.svg`
-- **AND** result is cached for subsequent calls
+- **GIVEN** a MechLocation and armor count whose file is listed in `patterns.biped_pips`
+- **WHEN** `MmDataAssetService.getArmorPipPath(location, count)` is called
+- **THEN** return `/record-sheets/biped_pips/Armor_{Location}_{Count}_Humanoid.svg`, where `{Location}` is `Head`, `CT`, `LT`, `RT`, `LArm`, `RArm`, `LLeg` or `RLeg`
+- **AND** `loadArmorPipSVG` loads it through the source chain and caches it
+- **AND** a count outside the listed range is unlisted (`hasBipedPipAsset` is false), so callers draw those marks instead of requesting a missing file
 
 #### Scenario: Rear armor pip loading
 
 - **GIVEN** a torso location (CT, LT, RT) with rear armor
-- **WHEN** `MmDataAssetService.getArmorPipSvg(location, count, true)` is called
-- **THEN** return the SVG content for rear armor pips
-- **AND** file is loaded from `/record-sheets/biped_pips/Armor_{Location}_R_{Count}_Humanoid.svg`
+- **WHEN** `MmDataAssetService.getArmorPipPath(location, count, true)` is called
+- **THEN** return `/record-sheets/biped_pips/Armor_{Location}_R_{Count}_Humanoid.svg`
+- **AND** the listed rear ranges are CT 1–21 and LT/RT 1–15; each facing is listed or unlisted independently of the other
 
 #### Scenario: Internal structure pip loading
 
 - **GIVEN** a tonnage and MechLocation
-- **WHEN** `MmDataAssetService.getStructurePipSvg(tonnage, location)` is called
-- **THEN** return the SVG content for that structure pip configuration
-- **AND** file is loaded from `/record-sheets/biped_pips/BipedIS{Tonnage}_{Location}.svg`
-- **AND** tonnage is rounded to nearest standard (20, 25, 30, ..., 100)
+- **WHEN** `MmDataAssetService.getStructurePipPath(tonnage, location)` is called
+- **THEN** return `/record-sheets/biped_pips/BipedIS{Tonnage}_{Location}.svg` using the exact tonnage and the location abbreviation (`HD`, `CT`, `LT`, `RT`, `LA`, `RA`, `LL`, `RL`); the tonnage is not rounded
+- **AND** only 10 to 100 t in 5 t steps is listed; any other tonnage is unlisted
+- **AND** `preloadConfiguration` preloads structure patterns for BIPED only, and only for listed paths
 
 #### Scenario: Record sheet template loading
 
@@ -61,13 +78,13 @@ infantry and battle-armor families.
 - **WHEN** `TemplateRecordSheetRenderer.loadTemplate(path)` requests
   that template
 - **THEN** `MmDataAssetService.loadSVG` SHALL resolve it through the
-  three-source fallback chain and the result SHALL be cached
+  source chain (subject to the browser same-origin rule) and the result SHALL be cached
 
 #### Scenario: Location code mapping
 
-- **WHEN** loading mm-data assets
-- **THEN** MechLocation enum values SHALL be mapped to mm-data codes:
-  - HEAD → "HD"
+- **WHEN** loading mm-data armor pip assets
+- **THEN** MechLocation enum values and editor abbreviations SHALL be mapped to the mm-data armor file codes below (structure files use the editor abbreviation, such as `HD`, `LA`, `LL`):
+  - HEAD → "Head"
   - CENTER_TORSO → "CT"
   - LEFT_TORSO → "LT"
   - RIGHT_TORSO → "RT"
@@ -118,8 +135,15 @@ The sync SHALL run before each browser development or build entrypoint:
 The browser copy SHALL remain byte-identical to the tracked source so that
 `MmDataAssetService` can load the registered templates from `/config/mm-data-assets.json`
 and retain its existing URL fallback chain: local `/record-sheets/<path>`, then
-jsDelivr CDN, then GitHub raw when an asset is absent locally. Synchronizing the
-manifest SHALL not change that asset URL or fallback behavior.
+jsDelivr CDN, then GitHub raw when an asset is absent locally, where a browser
+requests only same-origin URLs (see Source order and the browser same-origin rule).
+Synchronizing the manifest SHALL not change that asset URL or fallback behavior.
+
+The manifest's `patterns.biped_pips` list is the single owner of which biped pip
+patterns exist. The browser (`bipedPipAssets.ts`), the asset-sync script
+(`scripts/mm-data/asset-list.mjs`) and the postinstall check share one pattern
+expander (`src/services/assets/mmDataPatterns.cjs`), so a pattern is listed
+identically everywhere. No requirement here claims any pattern outside that list.
 
 The sync command SHALL support a check mode that exits non-zero when the source
 or browser copy is missing or their bytes differ. A normal sync SHALL create a
@@ -183,8 +207,9 @@ The system SHALL define click target bounds for each armor location.
 
 The system SHALL register the Wave-1 non-mech canonical record-sheet
 templates in `config/mm-data-assets.json` so that `MmDataAssetService`
-can resolve them through its existing three-source fallback chain
-(local `/record-sheets/<path>` → jsDelivr CDN → GitHub raw).
+can resolve them through its existing fallback chain
+(local `/record-sheets/<path>` → jsDelivr CDN → GitHub raw; a browser
+requests only same-origin URLs).
 
 The registered Wave-1 templates SHALL be:
 `vehicle_noturret_standard.svg`, `vehicle_turret_standard.svg`,
@@ -213,13 +238,15 @@ templates.
 - **THEN** it SHALL return the canonical template SVG content from the
   local path
 
-#### Scenario: Wave-1 template falls back to CDN
+#### Scenario: Wave-1 template falls back to the next permitted source
 
 - **GIVEN** a registered Wave-1 template absent from the local
   `public/record-sheets` directory
 - **WHEN** `MmDataAssetService.loadSVG` resolves that template
 - **THEN** it SHALL fall back to the jsDelivr CDN source, then the
-  GitHub raw source, before failing
+  GitHub raw source, before failing; in a browser a source is attempted
+  only if it is same-origin (for example a configured mirror), and a
+  non-browser consumer attempts all of them
 
 #### Scenario: Both paper sizes are registered
 
@@ -279,8 +306,8 @@ IDs present in this catalog.
 The system SHALL register the Wave-2 Infantry and Battle Armor
 canonical record-sheet templates in `config/mm-data-assets.json` so
 that `MmDataAssetService` can resolve them through its existing
-three-source fallback chain (local `/record-sheets/<path>` → jsDelivr
-CDN → GitHub raw).
+fallback chain (local `/record-sheets/<path>` → jsDelivr CDN → GitHub
+raw; a browser requests only same-origin URLs).
 
 The registered Wave-2 templates SHALL be:
 `conventional_infantry_default.svg`,
@@ -307,13 +334,14 @@ The asset-sync script SHALL copy the registered Wave-2 templates into
 - **THEN** it SHALL return the canonical template SVG content from the
   local path
 
-#### Scenario: Wave-2 template falls back to CDN
+#### Scenario: Wave-2 template falls back to the next permitted source
 
 - **GIVEN** a registered Wave-2 template absent from the local
   `public/record-sheets` directory
 - **WHEN** `MmDataAssetService.loadSVG` resolves that template
 - **THEN** it SHALL fall back to the jsDelivr CDN source, then the
-  GitHub raw source, before failing
+  GitHub raw source, before failing, under the same browser
+  same-origin rule as Wave-1
 
 #### Scenario: Both paper sizes are registered
 

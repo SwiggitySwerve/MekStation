@@ -38,8 +38,8 @@ Infantry units SHALL be organized as platoons composed of multiple squads. The s
 #### Scenario: Default platoon configuration
 
 - **WHEN** creating a new Infantry platoon with no options
-- **THEN** `squadSize` SHALL default to `7` soldiers per squad
-- **AND** `numberOfSquads` SHALL default to `4`
+- **THEN** `infantryMotive` SHALL default to Foot and `platoonComposition` SHALL be that motive's default, 7 squads of 4 troopers
+- **AND** `squadSize` (troopers per squad) and `numberOfSquads` SHALL mirror `platoonComposition.troopersPerSquad` and `.squads`, so `squadSize` is `4` and `numberOfSquads` is `7`
 - **AND** `platoonStrength` SHALL equal `squadSize * numberOfSquads` (28 soldiers)
 
 #### Scenario: Squad size constraints
@@ -216,7 +216,7 @@ Infantry platoons SHALL support optional secondary weapons in addition to the pr
 - **WHEN** configuring a secondary weapon
 - **THEN** `secondaryWeapon` SHALL store the weapon name (string or undefined)
 - **AND** `secondaryWeaponId` MAY store the equipment database ID
-- **AND** `secondaryWeaponCount` SHALL specify the number of secondary weapons per squad
+- **AND** `secondaryWeaponCount` SHALL specify the number of secondary weapons per squad, the unit the source files use (`secondn`: MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587, `BLKInfantryFile.java:114-116`, `ConvInfantry.java:1523-1552`)
 
 #### Scenario: Default secondary weapon state
 
@@ -231,9 +231,33 @@ Infantry platoons SHALL support optional secondary weapons in addition to the pr
 
 #### Scenario: Secondary weapon ratio
 
-- **GIVEN** a 28-trooper platoon with secondary SRM Launcher at ratio 1-per-4
-- **WHEN** secondary count is computed
-- **THEN** 7 troopers SHALL carry the secondary (28 / 4)
+- **GIVEN** a squad of 8 troopers and a secondary weapon whose editor ratio is 1-per-4
+- **WHEN** the player selects that secondary weapon in the editor
+- **THEN** `secondaryWeaponCount` SHALL be set to `floor(troopersPerSquad / ratio)`, here 2 per squad, and a ratio of 0 or less gives 0
+- **AND** the count is a default for a new selection: a count already stored or imported SHALL be kept when the unit is opened, and selecting None SHALL clear the weapon and set the count to 0
+- **AND** the count is not multiplied by the number of squads when it is stored or shown
+
+#### Scenario: Secondary count is shown, not edited
+
+- **WHEN** a secondary weapon is selected in the editor
+- **THEN** the Secondary Weapons tab shows the stored count as "<n> per squad"
+- **AND** the editor provides no separate field to change that count, so a different count can come only from an imported unit; this is a stated limit of the editor, not a rule of the game
+
+#### Scenario: Secondary count stays savable when the squad changes
+
+- **GIVEN** a secondary weapon whose editor default would be 0 per squad for the current Troopers / Squad (for example SRM Launcher, 1-per-4, with 3 troopers)
+- **WHEN** the player selects it
+- **THEN** the editor SHALL refuse the selection, keep the stored weapon and count, and show the reason linked to the control, because a 0 count is not saved and the weapon would be lost on reopen
+- **AND** when Troopers / Squad changes, the stored count SHALL be kept unchanged, including an imported count, and for an editor table weapon the editor SHALL state its default for the new size when that differs
+- **AND** a Troopers / Squad value smaller than the stored secondary count SHALL be refused with its reason, since each secondary weapon needs at least one trooper (MegaMek 48fcb2f64 `TestInfantry.java:191-210`)
+
+#### Scenario: New secondary pick respects the secondary weapon maximum
+
+- **GIVEN** the validator's secondary weapons per squad maximum for the platoon's effective motive, specialization and augmentations (MegaMek 48fcb2f64 `TestInfantry.java:185-189,365-394`), for example 2 for a foot platoon with no specialization
+- **WHEN** the player selects a secondary weapon whose ratio default exceeds it (for example Support Heavy MG, 1-per-2, with 7 troopers per squad)
+- **THEN** the stored count SHALL be the maximum, here 2 per squad, and the editor default stated for a stored count SHALL use the same cap
+- **AND** when the maximum is 0 the selection SHALL be refused with its reason linked to the control
+- **AND** a stored or imported count SHALL NOT be changed by the cap
 
 ### Requirement: Field Guns
 
@@ -385,12 +409,19 @@ The Infantry state SHALL be defined by `InfantryState` and managed via Zustand s
 - **THEN** `InfantryState` SHALL include:
   - **Identity**: `id` (readonly string), `name`, `chassis`, `model`, `mulId`, `year`, `rulesLevel`
   - **Classification**: `techBase` (Inner Sphere or Clan), `unitType` (always `UnitType.INFANTRY`)
-  - **Platoon Configuration**: `squadSize`, `numberOfSquads`, `motionType`, `groundMP`, `jumpMP`
+  - **Platoon Configuration**: `infantryMotive`, `platoonComposition` (`squads`, `troopersPerSquad`, the editable source), the mirrored `squadSize` and `numberOfSquads`, `motionType`, `groundMP`, `jumpMP`
+  - **Battle Value**: optional `bvBreakdown`, or `bvUnavailableReason` (and `bvUnavailableWeapon` when a weapon field caused it) when no value can be stated
   - **Weapons**: `primaryWeapon`, `primaryWeaponId?`, `secondaryWeapon?`, `secondaryWeaponId?`, `secondaryWeaponCount`
   - **Protection**: `armorKit`, `damageDivisor`
   - **Specialization**: `specialization`, `hasAntiMechTraining`, `isAugmented`, `augmentationType?`
   - **Field Guns**: `fieldGuns: IInfantryFieldGun[]`
   - **Metadata**: `isModified`, `createdAt`, `lastModifiedAt`
+
+#### Scenario: Display name from chassis and model
+
+- **WHEN** the store creates an Infantry unit, or its chassis or model is set (`setChassis`, `setModel` from the shared identity actions, used by the Platoon and Overview tabs)
+- **THEN** `name` SHALL be the chassis and the model joined by one space, and exactly the chassis when the model is empty, so a complete multi-word chassis never gains a trailing space (`composeUnitName`, `src/utils/unit/composeUnitName.ts`)
+- **AND** the chassis and model fields keep their own values, so showing the combined name changes no saved field
 
 #### Scenario: Store persistence
 
@@ -603,25 +634,59 @@ The system SHALL use the [infantry BV rules](../battle-value-system/spec.md#requ
 - **WHEN** calculating total BV
 - **THEN** the displayed value SHALL match the final platoon breakdown
 
+#### Scenario: Unsupported BV stays unavailable
+
+- **WHEN** the platoon's BV cannot be computed, for example because a weapon reference resolves to no priced weapon (`UnresolvedInfantryWeaponError`, see `src/utils/construction/infantry/RULES.md`)
+- **THEN** the store SHALL hold no `bvBreakdown` and SHALL hold the cause in `bvUnavailableReason` (naming the weapon field in `bvUnavailableWeapon` when a weapon caused it), and the editor SHALL NOT fail or substitute an estimate or 0
+- **AND** the status bar BV SHALL read "Unavailable" in the warning state with the reason as its tooltip, and the record sheet SHALL print "BV unavailable"
+- **AND** Transport Wt SHALL likewise read "Unavailable" with its reason when the carrying weight cannot be read
+
+#### Scenario: Choose a weapon with a known BV
+
+- **GIVEN** a platoon that uses catalog weapon prices
+- **WHEN** a primary or secondary choice has no entry in the source BV table
+- **THEN** the dropdown SHALL identify the choice with "(no BV)" while keeping the stored name and ID unchanged
+- **AND** a selected weapon that prevents calculation SHALL be identified beside its control and linked to the explanation for screen readers
+- **AND** after correcting a selection, the editor SHALL show the next unresolved field if one remains or the computed BV when available
+- **AND** platoons priced with editor weapon data SHALL keep their regular weapon labels
+
 ### Requirement: Customizer UI
 
-The Infantry customizer SHALL provide a simplified single-tab interface.
+The Infantry customizer SHALL present the focused tabs of the infantry tab set, each editing its own part of the platoon through real controls, and SHALL say plainly what a tab cannot edit. The tab names and their order are owned by `openspec/specs/multi-unit-tabs/spec.md`.
 
 #### Scenario: Customizer component structure
 
 - **WHEN** rendering the Infantry customizer
 - **THEN** `InfantryCustomizer` SHALL wrap content in `InfantryStoreContext.Provider`
-- **AND** SHALL display a header: "Infantry Platoon Configuration"
-- **AND** SHALL render a single `InfantryBuildTab` component
+- **AND** SHALL render a status bar of Troopers, Transport Wt, Protection, Movement and BV above the tab bar, and the tab bar and panel from the `INFANTRY_TABS` registry, opening on Platoon unless told otherwise
+- **AND** SHALL hide the status bar below 640px while the Preview tab is active
 
-#### Scenario: Build tab sections
+#### Scenario: Platoon tab
 
-- **WHEN** rendering the `InfantryBuildTab`
-- **THEN** the tab SHALL display four sections:
-  1. **Identity** — Unit Name (chassis), Variant (model), Tech Base (IS/Clan select)
-  2. **Platoon Configuration** — Squad Size (1-10), Number of Squads (1-10), Platoon Strength (computed display), Motion Type (Foot/Motorized/Mechanized/Jump), Ground MP (0-5), Jump MP (0-5)
-  3. **Weapons** — Primary Weapon (text input), Secondary Weapon (text input, placeholder "None"), Secondary Count (number input)
-  4. **Protection & Specialization** — Armor Kit (select from all `InfantryArmorKit` values), Specialization (select from all `InfantrySpecialization` values), Anti-Mech Training (checkbox)
+- **WHEN** rendering the Platoon tab
+- **THEN** it SHALL show Identity (Unit Name from `chassis`, Variant from `model`, Tech Base as an Inner Sphere or Clan select)
+- **AND** Platoon Configuration with a Motive Type select over every `InfantryMotive`, Squads (1-10), Troopers / Squad (1-10) and Platoon Strength as a computed display ("<n> soldiers")
+- **AND** Ground MP and Jump MP SHALL be read-only displays set by the chosen motive; the editor has no separate MP control, which is a stated limit of the editor
+
+#### Scenario: Weapon tabs
+
+- **WHEN** rendering the Primary Weapon or Secondary Weapons tab
+- **THEN** each SHALL be a select over the weapon table, with heavy primary weapons offered only for the motives in `HEAVY_WEAPON_MOTIVES`, and Secondary offering "None"
+- **AND** choosing a weapon SHALL store both its name and its table id
+- **AND** a stored weapon missing from the table SHALL remain visible as a disabled option labelled with its projected display name (`smallUnitEquipmentName` expands a known catalog token to the catalog name and leaves a custom label as it is), without rewriting the stored name or id
+- **AND** the Secondary Weapons tab SHALL show the per-squad count as described under Secondary Weapons
+
+#### Scenario: Field Guns tab
+
+- **WHEN** the motive is Foot or Motorized
+- **THEN** the Field Guns tab SHALL list each assigned gun with its crew and an editable ammo count, a Remove button, and an Add Field Gun select that disables a gun already added
+- **AND** for any other motive the tab SHALL NOT appear, and if it is reached anyway it SHALL say "Field guns require Foot or Motorized motive." and disable the add control
+
+#### Scenario: Specialization tab
+
+- **WHEN** rendering the Specialization tab
+- **THEN** it SHALL show Armor Kit, Specialization (every `InfantrySpecialization`) and an Anti-Mech Training checkbox
+- **AND** the sneak kits SHALL be offered only for motives in `SNEAK_ELIGIBLE_MOTIVES` (Foot); a stored kit the motive cannot use SHALL stay shown as a disabled option with an alert, "Sneak suits require Foot movement. Choose another armor kit or change Motive Type on the Platoon tab."
 
 #### Scenario: Read-only mode
 
@@ -631,8 +696,10 @@ The Infantry customizer SHALL provide a simplified single-tab interface.
 
 #### Scenario: Computed platoon strength display
 
-- **WHEN** squad size or number of squads changes
-- **THEN** the Platoon Strength display SHALL update to `squadSize * numberOfSquads` with suffix " soldiers"
+- **WHEN** squads or troopers per squad changes
+- **THEN** the Platoon Strength display SHALL update to `squads * troopersPerSquad` with suffix " soldiers"
+
+**Source**: `src/components/customizer/infantry/InfantryCustomizer.tsx`, `InfantryBuildTab.sections.tsx`, `InfantryBuildTab.logic.ts`, `InfantryFieldGunsTab.tsx`, `InfantrySpecializationTab.tsx`, `InfantryProtectionSection.tsx`; `src/components/customizer/tabs/customizerTabPanel.ts` (`editorStatsClass`). The tab layout and the limits above are chosen editor policy, not MegaMek rules.
 
 ### Requirement: Handler Registration
 

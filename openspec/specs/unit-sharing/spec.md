@@ -116,7 +116,7 @@ The system SHALL display all share links in a table with 7 columns and action bu
 - **WHEN** they navigate to `/share`
 - **THEN** an empty state is displayed with a link icon
 - **AND** the message "No share links yet" is shown
-- **AND** a description "Share links you create will appear here. Use the Share button on any vault item to get started." is shown
+- **AND** a description "Share links you create will appear here." is shown
 
 #### Scenario: Display summary footer
 
@@ -219,7 +219,7 @@ The system SHALL display shared items in a dual view mode with toggle buttons an
 - **WHEN** viewing "My Shared Items" with zero items
 - **THEN** an empty state is displayed with a share icon
 - **AND** the message "You haven't shared anything yet" is shown
-- **AND** a description "Share units, pilots, or forces with your contacts from their detail pages." is shown
+- **AND** a description "Items you share with contacts will appear here." is shown
 
 #### Scenario: Display stats summary
 
@@ -284,13 +284,14 @@ The system SHALL validate and redeem share link tokens via the `/share/[token]` 
 - **AND** a loading state is displayed with message "Validating share link..."
 - **WHEN** the redemption succeeds
 - **THEN** a success card is displayed with a green checkmark icon
-- **AND** the card shows "Access Granted" as the title
+- **AND** the card shows "Link Validated" as the title
 - **AND** the card shows the link scope via `formatScope()`
 - **AND** the card shows the permission level via `formatLevel()` with colored badge
 - **AND** the card shows the link label (if present)
 - **AND** the card shows the use count and max uses (if present)
 - **AND** the card shows the expiration date (if present)
-- **AND** a "Go to Vault" button is displayed
+- **AND** the card explains that validation recorded one use without adding content to the vault
+- **AND** a "Go Home" button links to the dashboard
 
 #### Scenario: Handle share link not found
 
@@ -1097,7 +1098,7 @@ This specification depends on:
 <Card variant="dark" className="mx-auto max-w-md p-6">
   <div className="mb-6 text-center">
     <div className="mb-2 text-4xl">✅</div>
-    <h2 className="text-xl font-bold text-green-400">Access Granted</h2>
+    <h2 className="text-xl font-bold text-green-400">Link Validated</h2>
   </div>
 
   <div className="space-y-4">
@@ -1133,16 +1134,14 @@ This specification depends on:
 
   <div className="mt-6 rounded-lg bg-gray-900 p-4">
     <p className="text-center text-sm text-gray-400">
-      You now have{' '}
-      <span className="font-medium text-white">{formatLevel(link.level)}</span>{' '}
-      access to the shared content. The content should be available in your
-      vault.
+      This link was validated and one use was recorded. No content has been
+      added to your vault.
     </p>
   </div>
 
   <div className="mt-6">
     <Button variant="primary" className="w-full" onClick={handleGoHome}>
-      Go to Vault
+      Go Home
     </Button>
   </div>
 </Card>

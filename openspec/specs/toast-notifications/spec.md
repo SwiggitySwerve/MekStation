@@ -15,7 +15,7 @@ The toast system SHALL use a React context provider pattern for app-wide availab
 - **WHEN** ToastProvider wraps the application
 - **THEN** useToast hook is available in all child components
 - **AND** toast container renders at the top right of the viewport, below the top bar
-- **AND** in the unit customizer workbench it docks at the bottom right, inside the foot of the 240px Loadout rail (8px insets, at most 224px wide, sized to its message), so toasts never cover the armor diagram, a table or a card in the content column; on phones it sits at the right above the bottom Loadout bar
+- **AND** in the unit customizer workbench it docks at the bottom right, inside the foot of the 240px Loadout rail (8px insets, at most 224px wide, sized to its message), so toasts never cover the armor diagram, a table or a card in the content column; below 768px it sits 12px from the right edge above the bottom Loadout bar (3.5rem plus the safe-area inset below 640px, 9rem plus the inset from 640px to 767px), at most 320px wide
 
 #### Scenario: Hook usage
 
@@ -127,6 +127,32 @@ Multiple toasts SHALL stack vertically.
 - **WHEN** showToast is called with the same message and variant as a toast still on screen
 - **THEN** that toast is replaced in place and its auto-dismiss timer restarts
 - **AND** the message is never shown twice at once
+
+### Requirement: Unit Load Confirmation
+
+Opening a unit from the library or catalog SHALL confirm with at most one success toast, and that toast SHALL NOT stay over a sheet the player has gone to read. This is a chosen UI policy.
+
+#### Scenario: One confirmation at a time
+
+- **WHEN** a unit finishes loading
+- **THEN** the toast reads `Unit "<name>" loaded` with the success variant
+- **AND** a later successful load SHALL dismiss the earlier confirmation before showing its own, even when the names differ, so confirmations do not stack
+- **AND** a load failure inside Add Unit SHALL appear in the dialog, as specified in [Multi-Unit Tabs](../multi-unit-tabs/spec.md)
+- **AND** the confirmation SHALL leave other failure and warning notifications intact
+
+#### Scenario: Opening the phone section menu clears the stats
+
+- **WHEN** the player opens the phone section menu after loading a unit
+- **THEN** the editor SHALL dismiss the load confirmation so the unit figures are visible while choosing and editing a section
+- **AND** the editor SHALL preserve unrelated warnings and errors
+
+#### Scenario: Preview withdraws the confirmation
+
+- **WHEN** a load confirmation is on screen and the active unit's section changes to Preview
+- **THEN** the shared Preview frame SHALL dismiss that confirmation on entry for every unit family, including editors that keep the active section locally
+- **AND** other toasts SHALL remain visible, and later visits to Preview dismiss nothing once the confirmation has gone
+
+`useUnitLoadFeedback.ts` owns the confirmation ID. `CustomizerTabs.tsx` and `PreviewTabFrame.tsx` dismiss it through `MultiUnitTabs.tsx`. The controller, selector and frame tests cover replacement and dismissal. `e2e/customizer-library-open.spec.ts` checks the phone editor and Preview immediately after navigation.
 
 ### Requirement: Accessibility
 

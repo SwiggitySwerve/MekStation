@@ -22,10 +22,24 @@ The system SHALL display persistent toast notifications for offline/online statu
 - **AND** toast auto-dismisses after default duration (3 seconds)
 - **AND** offline warning toast is automatically dismissed
 
+#### Scenario: Offline cold start
+
+- **WHEN** useOfflineIndicator mounts while `navigator.onLine` is false
+- **THEN** the persistent "No internet connection" warning displays without waiting for an offline event
+- **AND** a later reconnect dismisses it and displays "Back online"
+
+#### Scenario: Online mount and duplicate events
+
+- **WHEN** useOfflineIndicator mounts while online, or an online event arrives with no offline warning showing
+- **THEN** no "Back online" toast displays
+- **AND** repeated offline events keep a single warning, and repeated online events announce recovery once
+- **AND** other toasts are left in place
+
 #### Scenario: Event listener cleanup
 
 - **WHEN** component using useOfflineIndicator unmounts
 - **THEN** online and offline event listeners are removed
+- **AND** an offline warning it is showing is dismissed, so a React strict-mode remount leaves one warning
 - **AND** no memory leaks occur
 
 ### Requirement: Service Worker Registration

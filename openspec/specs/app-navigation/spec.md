@@ -496,6 +496,28 @@ The gameplay hub SHALL present its player-facing navigation cards (Quick Game, P
 - **THEN** the first content section below the page title SHALL be the player navigation cards
 - **AND** no npm command text or QC matrix SHALL appear above them
 
+### Requirement: Route Document Titles
+
+The app shell SHALL give every routed page a browser title naming its route, formatted as `<Route Label> | MekStation`, so tabs, history and assistive technology identify the current journey. A page that sets its own more specific title SHALL keep it, and a route without a known label SHALL fall back to `MekStation`.
+
+#### Scenario: Major journeys name their route
+
+- **GIVEN** a user opens the dashboard, onboarding, gameplay, campaigns, the customizer or the compendium
+- **WHEN** the page renders
+- **THEN** the browser title SHALL be the route label followed by ` | MekStation`
+
+#### Scenario: Detail routes inherit their section title
+
+- **GIVEN** a user opens a nested route without its own label, such as a campaign sub-page
+- **WHEN** the page renders without setting its own title
+- **THEN** the browser title SHALL use the nearest labelled parent route
+
+#### Scenario: Unknown routes fall back
+
+- **GIVEN** a route with no labelled path segment
+- **WHEN** the page renders without setting its own title
+- **THEN** the browser title SHALL be `MekStation`
+
 ## Navigation State Management
 
 ---

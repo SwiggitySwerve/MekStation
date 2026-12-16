@@ -14,7 +14,11 @@ Source and test references describe code contracts only. They do not prove brows
 
 Record-sheet markup requests `Eurostile` (with Century Gothic, Trebuchet MS, and Arial fallbacks) and `Times New Roman, Times, serif`. Rasterization and print await `document.fonts.ready` when available. Full-font MegaMekLab visual matching remains desired rather than proven.
 
-Templates resolve through `MmDataAssetService.loadSVG` in local, jsDelivr CDN, then GitHub raw order. The mech renderer wraps the shared template renderer; both use that chain. Biped premade armor and structure pips instead fetch `/record-sheets/biped_pips/` directly and do not use the fallback chain.
+Templates and biped premade pip patterns resolve through `MmDataAssetService` (`loadSVG` for templates, `loadParsedSVG` for patterns) in local, jsDelivr CDN, then GitHub raw order. In a browser only same-origin sources are requested: the local `/record-sheets/<path>` URL, plus a configured `cdnBase` or `rawBase` mirror when that mirror is same-origin. The default cross-origin jsDelivr and GitHub raw hosts are skipped. Non-browser consumers still try all three sources. The mech renderer wraps the shared template renderer; both use this chain.
+
+Offline behavior depends on artwork that is already available locally (for example a service-worker-cached base template). This specification does not claim that any pattern or template is available offline. The parent change's browser test, not this document, is the evidence for that conditional behavior.
+
+Only the pattern files named by `config/mm-data-assets.json` `patterns.biped_pips` are listed. A path that expands from none of those patterns is unlisted and is drawn from the template instead of fetched; this document does not claim any pattern outside that manifest exists.
 
 ## Requirements
 ### Requirement: Record Sheet Data Model
@@ -44,14 +48,14 @@ The system SHALL define data structures for record sheet generation.
 
 The system SHALL use configuration-specific SVG templates from mm-data assets for all mech types.
 
-Templates SHALL resolve through `MmDataAssetService.loadSVG` (local bundled path, then jsDelivr CDN, then GitHub raw). For a supported non-mech templated family, a template-path failure is first caught by `renderTemplated` and returned through that family's skeleton renderer; a rendering failure that escapes any applicable fallback is surfaced to the preview canvas rather than crashing the customizer.
+Templates SHALL resolve through `MmDataAssetService.loadSVG` (local bundled path, then jsDelivr CDN, then GitHub raw, subject to the browser same-origin rule above). For a supported non-mech templated family, a template-path failure is first caught by `renderTemplated` and returned through that family's skeleton renderer; a failure that escapes any applicable fallback is shown as a compact inline error beside the preview rather than crashing the customizer.
 
 #### Scenario: Template loading from bundled path with CDN fallback
 
 - **WHEN** a record sheet template loads for a unit
 - **THEN** request `/record-sheets/templates_us/` (or `templates_iso/` for A4) through `MmDataAssetService.loadSVG`
-- **AND** the local public path is attempted first; CDN and GitHub raw are fallbacks, not the only source
-- **AND** a failure that escapes any applicable renderer fallback is logged with `logger` (not `console`) and drawn as the preview render-error sheet
+- **AND** the local public path is attempted first; in a browser a cross-origin CDN or GitHub raw URL is skipped and only a same-origin configured mirror is tried next, while a non-browser consumer tries CDN and GitHub raw
+- **AND** a failure that escapes any applicable renderer fallback is logged with `logger` (not `console`) and reported through the inline action error (see Compact inline action errors)
 - **AND** a supported non-mech template failure is first caught by `renderTemplated` and returns that family's skeleton output before preview error handling
 
 #### Scenario: Configuration-specific template loading
@@ -184,9 +188,9 @@ The system SHALL render a live preview of the record sheet in the browser from t
 #### Scenario: Async busy and error recovery
 
 - **WHEN** a preview render fails
-- **THEN** the canvas draws an explicit render-error sheet
-- **AND** selecting a unit or paper again retries by rendering that request
-- **AND** the preview does not provide a dedicated Retry control and SHALL NOT automatically suppress the error placeholder
+- **THEN** a compact inline alert replaces the sheet (see Compact inline action errors), with a Retry button only when the failure is retryable
+- **AND** selecting a unit or paper again also renders that request
+- **AND** an error is never silently suppressed, and the sheet is not drawn from a failed render
 - **WHEN** a later preview request supersedes an in-flight render
 - **THEN** the stale request SHALL NOT overwrite the current canvas
 - **AND** unmount does not commit into a disposed canvas
@@ -223,7 +227,7 @@ The BattleMech editor SHALL use one current validation result for its workbench 
 
 ### Requirement: Zoom Controls
 
-The system SHALL provide zoom controls in the preview toolbar, beside the paper size and the Print and Download PDF actions, with Current zoom output, Zoom in, Zoom out, and one zoom control arranged as Zoom out / Zoom options / Zoom in; Zoom options opens a Fit page / Fit width / 100% menu.
+The system SHALL provide zoom controls in the preview toolbar, with Current zoom output, Zoom in, Zoom out, and one zoom control arranged as Zoom out / Zoom options / Zoom in; Zoom options opens a Fit page / Fit width / 100% menu. From 640px they sit beside the paper size and the Print and Download PDF actions. Below 640px they sit on their own row and exist only while the Paper view is shown.
 
 **Rationale**: Users need durable manual zoom and explicit fit modes that do not fight each other on resize.
 
@@ -237,13 +241,23 @@ The system SHALL provide zoom controls in the preview toolbar, beside the paper 
 - **AND** the menu uses radio menu items with `aria-checked="true"` on the active fit or actual-size choice, and none checked after manual zoom; opening focuses the active item (or first item), arrow keys and Home/End move focus, Escape closes and restores focus, and choosing an item closes the menu and restores focus
 - **AND** the paper size select, the zoom controls, Print and Download PDF share one 44px control height and baseline
 - **AND** Zoom out, the zoom menu button and Zoom in are joined in one bordered segmented control with dividers between the parts, not three separate boxes
-- **AND** on 640px and wider the paper select's visible label is "Paper", with no colon; below 640px the control shows the paper name alone with its chevron ("Letter"), so it never truncates; its accessible name stays "Paper Size" on every width
+- **AND** the paper selector is named "Paper Size" for assistive technology. Its visible label is "Paper" from 640px and "Size" below 640px, where the choices read "Letter" and "A4" to keep the selected value clear of the arrow
 - **AND** Download PDF is the tab's main action drawn as a strong secondary (strong border, raised fill, semibold primary text), so the header's amber "Save to Library" stays the only amber primary on the screen; Print is the quieter secondary
-- **AND** the page count ("1 page") is shown once, without repeating the paper name the selector already shows: in the toolbar after the zoom controls from 640px, and in a phone-only footer in the toolbar's panel tone below 640px; wider screens have no footer under the sheet
+- **AND** the toolbar shows the page count after the zoom controls from 640px. On a phone it shows the count only for a multi-page document. The "Local dots" indicator remains visible on a single page when active. There is no footer, scroll cue or zoom hint
 - **AND** Current zoom remains an accessible output containing only the displayed percentage inside the middle button; the middle button has accessible name "Zoom options"
-- **AND** below 640px the toolbar is exactly one row of controls at least 44px tall: Zoom out, the percentage menu button and Zoom in, then the "Letter" select (a labelled control over the native select, still named Paper Size), then Print as a 44px icon button and Download PDF as its icon plus a short visible "PDF" label, each keeping its full text as its accessible name and tooltip; from 640px Print and Download PDF show icon plus text
-- **AND** the phone sheet starts no lower than about 340px from the top of a 390x844 screen, and the viewer keeps a 24px gutter on every side of the sheet (12px above it on phones), including on its right edge when the sheet is zoomed past the viewer width
-- **AND** on phones, while the zoom is below 90%, the footer's hint reads "Zoom in or pinch to read details" and a "Zoom In" button (accessible name "Zoom in to 100%") sits in that footer beside the hint, off the sheet so it covers nothing, as a standard bordered 44px secondary button with the zoom-in magnifier icon and the label "Zoom In", and opens the sheet at 100%; desktop never shows either
+- **AND** from 640px Print and Download PDF show icon plus text and every control is at least 44px tall; the sheet viewer keeps a 24px gutter on every side of the sheet, including on its right edge when the sheet is zoomed past the viewer width
+
+#### Scenario: Phone toolbar and Quick Sheet default
+
+- **GIVEN** a viewport narrower than 640px (the `sm` breakpoint)
+- **WHEN** a Preview tab opens
+- **THEN** the Quick Sheet is the default view: a read-only reading surface with no canvas, no zoom controls and no form controls inside it
+- **AND** the toolbar offers a "Preview mode" radio group (Quick Sheet / Paper), Download PDF as its icon plus a short visible "PDF" label (accessible name "Download PDF"), and a "Print and paper options" disclosure button
+- **AND** Print and the Paper Size select appear only after that disclosure opens; Escape closes it and returns focus to its button
+- **AND** choosing Paper mounts the canvas, zoom controls and any page count. Choosing Quick Sheet unmounts them
+- **AND** Download PDF and the print options remain beside each other when the toolbar wraps. At large text sizes the Quick Sheet places BV under the unit name and each location above its armor and structure values so column names remain legible
+- **AND** at 640px and wider the Quick Sheet and mode group are absent and the paper sheet is always shown
+- **AND** the phone viewer keeps an 8px gutter on each side, so Fit Width at 390px is (390 - 16) / 612, about 61%
 
 #### Scenario: Zoom in/out
 
@@ -276,17 +290,17 @@ The system SHALL provide zoom controls in the preview toolbar, beside the paper 
 #### Scenario: Preview opens fit to width
 
 - **WHEN** preview first opens, on any screen size
-- **THEN** the mode is Fit Width, so the whole sheet fits the available width (on phones, e.g. 56% at 390px, with the "Zoom in or pinch to read details" hint)
+- **THEN** the mode is Fit Width, so the whole sheet fits the available width (on a phone's Paper view, about 61% at 390px; the standalone viewer outside the frame keeps the 48px padding, 56%)
 - **AND** the 100% option is prominent and retains horizontal scrolling for reading at actual size
 - **AND** on very wide viewers the sheet is drawn no wider than 920 CSS pixels
-- **AND** on phones the same control is shown, so 100% is one tap away and the sheet then scrolls horizontally
+- **AND** on phones the same control is shown once Paper is chosen, so 100% is one tap away and the sheet then scrolls horizontally
 
 #### Scenario: Sheet edge
 
 - **WHEN** the sheet is displayed in the viewer
 - **THEN** it carries a hairline edge and a drop shadow that lift it off the dark viewer
-- **AND** while the sheet continues below the viewer, the bottom of the viewer fades into the viewer background and a "Scroll for the rest of the sheet" cue sits over the fade, so the cut-off reads as scrolling rather than clipped; once the end of the sheet is in view both are gone
-- **AND** the toolbar above the sheet is a rounded strip inset from the tab edges (8px on phones, at least 16px on wider screens), like the summary strips that open the other tabs; from 640px it is centred on the sheet's axis at the sheet's drawn width (at least 48rem), so the toolbar panel and the sheet share their left and right edges
+- **AND** a sheet that continues below the viewer scrolls without a fade or scroll cue
+- **AND** below 640px the toolbar is a full-width strip with a bottom border; from 640px it is a rounded strip inset at least 16px from the tab edges, centred on the sheet's axis at the sheet's drawn width (at least 48rem), so the toolbar panel and the sheet share their left and right edges
 
 #### Scenario: 100%
 
@@ -336,18 +350,36 @@ The system SHALL support browser print of the record sheet from the same filled 
 
 ### Requirement: Armor Pip Visualization
 
-The system SHALL render armor pips using local mm-data pip SVGs for biped mechs, and `ArmorPipLayout` (via `layoutPipsInGroup`) for other configurations.
+The system SHALL render armor pips for biped mechs from the listed premade pip SVGs when a pattern exists for that exact location, facing and count, and otherwise from the template's pip regions via `ArmorPipLayout` (`layoutPipsInGroup`). Other configurations always use `ArmorPipLayout`.
 
-Biped premade pip files are fetched from `/record-sheets/biped_pips/`. That path is not the `MmDataAssetService` three-source chain. Full pip-asset presence is not proven by this specification.
+A pattern is listed only if it expands from `config/mm-data-assets.json` `patterns.biped_pips` (`hasBipedPipAsset`). Pattern fetches go through `MmDataAssetService.loadParsedSVG`, with the same source rules as templates. Only an unlisted path selects generation; a listed pattern that fails to load is an error, never a silent substitute.
 
-#### Scenario: Biped armor pip loading from local pip assets
+#### Scenario: Biped armor pip loading from listed patterns
 
-- **WHEN** armor diagram renders for BIPED configuration
-- **THEN** fetch pip SVGs from `/record-sheets/biped_pips/Armor_<Location>_<Count>_Humanoid.svg`
-- **AND** extract `path` elements from the pip SVG
-- **AND** insert paths into the template's `canonArmorPips` group (falling back to `armorPips`)
-- **AND** parent group transform handles positioning (no extra location-group transform)
-- **AND** a missing pip file is logged with `logger.warn` and does not block other locations
+- **WHEN** armor diagram renders for BIPED configuration in the published mode
+- **THEN** for each location and each facing (front, and rear on CT, LT and RT) independently, a listed `/record-sheets/biped_pips/Armor_<Location>[_R]_<Count>_Humanoid.svg` is fetched and its static `path` geometry and paint are copied into the template's `canonArmorPips` group (falling back to `armorPips`) as a `pips_<Location>[_R]` group
+- **AND** an unlisted facing (for example a 52-point CT front or a 22-point CT rear) is generated into that region's template rects, even when the other facing of the same location is a pattern
+- **AND** the pattern's path count MUST equal the armor count, and the parent group's transform positions it (no extra location-group transform)
+- **AND** only `d`, stroke, fill, `stroke-width`, `stroke-miterlimit` and even-odd rules are copied; ids, metadata, children and external references never enter the print document
+
+#### Scenario: Superheavy and unlisted generated marks
+
+- **GIVEN** a superheavy mech (tonnage above the construction limit, `isSuperHeavy`)
+- **WHEN** armor renders
+- **THEN** every facing is generated, even where a listed pattern would exist, and the head uses the template's `armorPipsHD_SH` region
+- **AND** generated marks are `circle.pip.armor` (rear marks also carry `rear`) in the template's own regions and their count MUST equal the armor value, or a `DIAGRAM_INVALID` error is raised
+- **AND** this follows MegaMekLab 62bf19360382049e2e6a1e8f24e859e27bdc5878, PrintMek.java:544-562,615-631
+
+#### Scenario: Geometric limb patterns for generated biped armor
+
+- **GIVEN** the default Letter or A4 biped template and a limb whose armor marks are drawn locally
+- **WHEN** the renderer positions the marks
+- **THEN** leg marks follow straight, evenly spaced columns along the leg, staggered by half a step through the wider calf. A 41-point leg has 14, 13 and 14 marks in its columns. A 42-point leg has 14 in each.
+- **AND** a multi-column arm follows one diamond lattice through the elbow. Adjacent columns are offset by half a step. Only the shoulder and wrist can have partial rows, with outer marks omitted first to round the ends.
+- **AND** a 34-point arm has 8, 9, 9 and 8 marks in four columns. A 61-point arm has 12, 12, 13, 12 and 12 marks in five columns. Both patterns taper at opposite corners.
+- **AND** a 29-point arm keeps 7, 7, 8 and 7 marks. When a five-column arm divides evenly, the renderer starts with the shorter staggered row and trims one spare position at each end. With 60 marks, each column has 12.
+- **AND** equal left and right counts mirror each other. Each supported count retains separate rings inside the printed outlines.
+- **AND** this local print policy leaves published paths and internal structure placement unchanged
 
 #### Scenario: Non-biped armor pip generation
 
@@ -358,15 +390,25 @@ Biped premade pip files are fetched from `/record-sheets/biped_pips/`. That path
 
 ### Requirement: Structure Pip Visualization
 
-The system SHALL render internal structure pips using local mm-data pip SVGs for biped mechs, and `ArmorPipLayout` for other configurations.
+The system SHALL render internal structure pips for biped mechs from the listed premade pip SVGs when a pattern exists for that exact tonnage and location, and otherwise from the template, using `ArmorPipLayout` for other configurations.
 
-#### Scenario: Biped structure pip loading from local pip assets
+A listed structure pattern and the template's own marks MUST never both be visible for a location (MegaMekLab 62bf19360382049e2e6a1e8f24e859e27bdc5878, PrintMek.java:397-425,575-604,636-639).
 
-- **GIVEN** a BIPED mech with specific tonnage
-- **WHEN** structure section renders
-- **THEN** fetch pip SVGs from `/record-sheets/biped_pips/BipedIS<Tonnage>_<Location>.svg`
-- **AND** insert paths into the template's structure pip group
-- **AND** a missing pip file is logged with `logger.warn` and does not block other locations
+#### Scenario: Biped structure pip loading from listed patterns
+
+- **GIVEN** a BIPED mech whose exact tonnage and location is listed (`BipedIS<Tonnage>_<Location>.svg`, 10 to 100 t in 5 t steps)
+- **WHEN** structure section renders in the published mode
+- **THEN** the pattern is fetched and its path geometry inserted as an `is_pips_<Location>` group in the template's structure pip group, with a path count equal to the structure points
+- **AND** the template's marks for that location are hidden; for the head both `isPipsHD` and `isPipsHD_SH` are hidden
+
+#### Scenario: Embedded head groups for unlisted structure
+
+- **GIVEN** a biped location whose tonnage is unlisted (not a 5 t step, below 10 t, or superheavy above 100 t)
+- **WHEN** structure renders
+- **THEN** non-head locations are generated into that location's template regions
+- **AND** the head uses the template's embedded marks: both paper sizes carry separate normal (`isPipsHD`) and superheavy (`isPipsHD_SH`) head groups; `_SH` is used when the unit is superheavy or has more than 3 head points, and only the chosen group is made visible
+- **AND** the chosen group's path count MUST equal the head points, otherwise a `DIAGRAM_INVALID` error without a pattern path is raised; this is a template error, not retryable, and offers no Draw dots
+- **AND** the mm-data v0.3.1 A4 head marks that lack a class or stroke are repaired in the parsed document only
 
 ### Requirement: Equipment Table Rendering
 
@@ -635,18 +677,63 @@ The system SHALL handle missing or failed asset loads gracefully with user feedb
 
 #### Scenario: Template fetch failure
 
-- **WHEN** template SVG fails to load from local, CDN, and raw sources
+- **WHEN** template SVG fails to load from every source the environment allows
 - **THEN** a supported non-mech templated family first catches the failure in `renderTemplated` and returns its family skeleton output
-- **AND** if no applicable fallback handles the failure, display the render-error sheet on the preview canvas
+- **AND** if no applicable fallback handles the failure, show the inline action error "Could not load the record sheet template." with Retry
 - **AND** log the failure with `logger` including path and status
 - **AND** do not crash the application
 
 #### Scenario: Pip SVG fetch failure
 
-- **WHEN** a biped premade pip SVG fails to load
-- **THEN** log a warning with `logger.warn`
-- **AND** continue rendering without that location's pips
-- **AND** do not block other pip loading
+- **WHEN** a listed biped premade pip SVG fails to load (all permitted sources fail, or the response is not a complete SVG document)
+- **THEN** log a warning with `logger.warn` and raise a `DIAGRAM_UNAVAILABLE` error naming the armor or structure diagram
+- **AND** that location draws no pips and is not replaced by a different pattern
+- **AND** a later request may succeed: a failed or non-SVG response is never cached, and a cached copy that fails a caller's expected-count check is dropped
+- **WHEN** a listed pattern loads as a complete SVG whose path count differs from the unit's value
+- **THEN** raise a `DIAGRAM_INVALID` error carrying the pattern path; this is not retryable (a retry rereads the same file) and offers Draw dots
+
+### Requirement: Compact inline action errors
+
+A failed Quick Sheet read, paper render, PDF export or Print SHALL be reported as one compact inline alert next to the failed action, outside the scaled artwork. Diagnostic detail goes to `logger`, not the page.
+
+#### Scenario: Message, remedy and Retry by failure
+
+- **WHEN** an action fails
+- **THEN** a single `role="alert"` row shows a warning icon, a short message, then only the remedies that apply
+- **AND** an armor value that is not a finite number reads "Check the armor points for <location>." and is not retryable
+- **AND** an unsupported unit type reads "This unit type has no supported record sheet." without naming the internal type, and is not retryable
+- **AND** an unreachable or non-SVG listed pattern (`DIAGRAM_UNAVAILABLE`) reads "Could not load the armor diagram." (or structure) with Retry and, in a BattleMech editor, Draw dots
+- **AND** a pattern whose path count differs from the unit (`DIAGRAM_INVALID` with a pattern path) reads "The armor diagram is incomplete." with Draw dots and no Retry
+- **AND** a drawing region whose mark count differs (`DIAGRAM_INVALID` with no pattern path) reads "…is incomplete. Report the unit name and paper size." with neither
+- **AND** a template load failure, an unavailable unit and a blocked print popup are retryable ("Could not load the record sheet template.", "Could not load this unit. Reopen it from the library.", "Could not open print window. Allow pop-ups for MekStation."); any other failure is retryable with a generic "Could not read the Quick Sheet." / "Could not draw the record sheet." / "Could not create the PDF." / "Could not print the record sheet."
+- **AND** Retry's accessible name is "Retry Quick Sheet", "Retry paper preview", "Retry PDF export" or "Retry print" for its action
+
+#### Scenario: Shared source problems block export
+
+- **GIVEN** an issue that blocks export (bad armor value, unsupported type, `DIAGRAM_*`, template or unit unavailable)
+- **WHEN** the active reading surface (Quick Sheet or paper canvas) reports it
+- **THEN** Print and Download PDF are disabled until it clears, and the toolbar does not repeat its own alert
+- **AND** a blocked print popup or generic failure does not disable them, and a late failure from an older unit, paper size or view is not shown
+
+### Requirement: Draw dots is scoped to the open BattleMech editor
+
+The BattleMech Preview tab SHALL let the user draw every biped armor and structure dot locally when a listed pattern is unavailable or unusable, and SHALL return to the published patterns only when the user asks.
+
+#### Scenario: Draw dots
+
+- **WHEN** the user chooses Draw dots from the inline error
+- **THEN** that editor's preview, Print and Download PDF use a `RecordSheetService('drawn')`, which draws all biped armor and structure dots from the template's regions without fetching patterns
+- **AND** the head structure is drawn only for 3 or 4 points, otherwise a `DIAGRAM_INVALID` error without a pattern path is raised
+- **AND** on a phone the view switches to Paper so the result is visible
+- **AND** non-BattleMech previews do not offer Draw dots
+
+#### Scenario: Scope and explicit return
+
+- **GIVEN** Draw dots was chosen for an open editor
+- **THEN** it stays on across tab switches and across all edits to that editor, including edits that change the sheet projection
+- **AND** it ends only when the user chooses "Use published dots" (in the toolbar; inside "Print and paper options" on a phone) or the editor is closed
+- **AND** while it is on the toolbar's page text includes "Local dots"
+- **AND** the choice is held in memory per open editor, is never persisted, and does not affect other editors
 
 ### Requirement: Record Sheet Includes Special Abilities Block
 
@@ -820,7 +907,7 @@ renderers SHALL remain available as the runtime fallback.
 #### Scenario: Infantry and battle-armor asset failure degrades to skeleton
 
 - **GIVEN** an infantry or battle-armor unit whose canonical template
-  asset fails to load from local, CDN, and raw sources
+  asset fails to load from every source the environment allows
 - **WHEN** `renderTemplated` runs for that unit
 - **THEN** it SHALL catch the failure and return the output of the
   existing `infantryRenderer` / `battleArmorRenderer` skeleton renderer
@@ -1014,9 +1101,13 @@ The system SHALL provide one adapter folder per Wave-1 family
 pure modules: `selectTemplate.ts` and `bindings.ts`.
 
 `selectTemplate.ts` SHALL be a pure function mapping a unit to a
-`templateKey` string. Wave-1 vehicle keys follow `{subtype}_{turret}_standard`
-for Tracked / Wheeled / Hover / VTOL only; Naval / Submarine / WiGE / Rail
-throw and are out of templated scope. `bindings.ts` SHALL be a pure function mapping
+`templateKey` string. Vehicle keys follow `{subtype}_{turret}_{weight}`
+(MegaMekLab 62bf19360382049e2e6a1e8f24e859e27bdc5878 `PrintTank.getSVGFileName`):
+Naval and Hydrofoil select `naval`, Submarine selects `submarine`, standard WiGE
+selects `wige`, and Tracked / Wheeled / Hover / Rail / superheavy WiGE select
+`vehicle`; VTOL selects `vtol` (noturret or turret, standard weight only). The weight
+tier is the construction owner's `isSuperheavy` flag, never recomputed while printing.
+A dual-turret VTOL has no canonical template and is refused. `bindings.ts` SHALL be a pure function mapping
 the unit's `IRecordSheetData` variant to a `{ texts, pips }` structure
 keyed against the template's real element IDs, including a typed
 per-family `PipCounts` contract computed from unit stats.
@@ -1095,7 +1186,7 @@ The skeleton renderers SHALL remain available as the runtime fallback.
 #### Scenario: Asset failure degrades to skeleton renderer
 
 - **GIVEN** a vehicle unit and a template asset that fails to load
-  from local, CDN, and raw sources
+  from every source the environment allows
 - **WHEN** `renderTemplated` runs for that unit
 - **THEN** it SHALL catch the failure and return the output of the
   existing `vehicleRenderer` skeleton renderer
@@ -1445,6 +1536,39 @@ providers and incorrectly rendered construction data.
 - **WHEN** the record-sheet preview canvas renders
 - **THEN** it SHALL render the BattleMech preview from its BattleMech store
 - **AND** SHALL apply the shared paper, zoom, current-request, and rendering contracts
+
+### Requirement: Cross-family inventory, movement, turret and unsupported-input facts
+
+Every non-mech family SHALL print current editor facts through its extractor and shared sheet model, and the Quick Sheet SHALL read the same extracted data as the paper sheet. Parity values cite MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 and MegaMekLab 62bf19360382049e2e6a1e8f24e859e27bdc5878 (pins from `goalPins` in `config/reference-policy/derivation.json`).
+
+#### Scenario: Inventory across families
+
+- **WHEN** a Battle Armor squad, ProtoMech, infantry platoon, vehicle, aerospace unit or capital ship is extracted
+- **THEN** equipment rows use readable catalog names and each family's native location abbreviations (ProtoMech: `T`, `MG`), with explicit zero ammunition preserved and unknown figures shown as dashes
+- **AND** identical Battle Armor mounts combine into one row with the total and who carries it (for example "Troopers 1–6 · Body · 2 each"), differing assignments, ammunition counts, variable sizes and support versus standard mounts are never pooled, and the rows are fitted inside the squad template and kept in the skeleton fallback (InventoryWriter.java:153-170,309-374 at MegaMekLab 62bf1936)
+- **AND** the Quick Sheet shows an Equipment/Location table for every family except infantry (a Platoon section: squads, armor kit, primary, secondary, field guns) and capital ships (Bays and Transport sections); Battle Armor adds a Squad section of enabled capabilities and manipulators
+- **AND** a ProtoMech keeps its quad hull, its absent main gun and its named variable-weight systems through schema validation and a library reopen
+
+#### Scenario: Movement
+
+- **WHEN** movement is printed
+- **THEN** a vehicle omits the entire Jumping line at zero Jump MP (PrintTank.java:175-180)
+- **AND** a ProtoMech prints Run as the unboosted value, with the boosted value in brackets only when a Myomer Booster raises it (for example "8 [10]"), prints Ground 1 for a glider, and labels the secondary line "Underwater:" with the mounted UMU count instead of "Jump:" when it has UMUs (PrintProtoMek.java:91-102,181-188; PrintEntity.java:907-928)
+- **AND** an infantry sheet prints its current declared motion as one or two lines from the editor's current Ground, Jump and UMU values (PrintInfantry.java:130-202,516-523): Ground shows `0*` at zero; Jump and VTOL (Microlite or Micro-copter) show their MP; SCUBA, Motorized SCUBA and Mechanized SCUBA show the UMU MP; Mechanized and Motorized modes show ground MP; beast mounts append `[beast: <name>]`
+- **AND** a missing infantry MP prints `-` and an undeclared motion prints `Unavailable`
+
+#### Scenario: Dual turrets
+
+- **GIVEN** a dual-turret combat vehicle, standard or superheavy
+- **WHEN** it is extracted, bound and listed
+- **THEN** the rear turret is `RT` and the front turret is `FT` in armor, structure pips, text and the inventory location abbreviation, never `TU` (MegaMek Tank.java:174-177,206-210; SuperHeavyTank.java:79-85,95-98); a single turret remains `TU`
+- **AND** the renderer renames legacy `TU` text, armor and structure ids to `RT` in the parsed copy when the template has no `RT` ids, including when the armor value is zero
+- **AND** the mm-data pin 50f7efef0c9f775b0258f8283525ed4f906e1985 names the rear turret `RT` at `templates_us/vehicle_dualturret_superheavy.svg:2657,3155` and `templates_iso/vehicle_dualturret_superheavy.svg:540,633`, while the shipped v0.3.1 (3f022d38) uses `TU` at `templates_us/vehicle_dualturret_superheavy.svg:2640,3138` and `templates_iso/vehicle_dualturret_superheavy.svg:2639,3137`
+
+#### Scenario: Unsupported inputs
+
+- **WHEN** a unit type has no record sheet, an armor value is not a finite number, or a vehicle has a layout with no canonical template (a dual-turret VTOL)
+- **THEN** a typed error (`UnsupportedUnitTypeError`, `RecordSheetArmorValueError` or a template-selection error) is raised before any template is drawn, and the Quick Sheet, paper view, Print and Download PDF show the same inline message (see Compact inline action errors)
 
 ### Requirement: Distinguish equipment identity and current condition
 
