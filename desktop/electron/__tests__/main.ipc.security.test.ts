@@ -43,7 +43,6 @@ function setupHandlers(userDataPath: string, backupDirectory: string): void {
     checkForUpdates: jest.fn(),
     createBackup: jest.fn(async () => true),
     developmentMode: false,
-    getLocalStorage: jest.fn(() => null),
     getMainWindow: jest.fn(() => null),
     getMenuManager: jest.fn(() => null),
     getRecentFilesService: jest.fn(() => null),
