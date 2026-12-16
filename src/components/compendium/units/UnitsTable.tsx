@@ -205,14 +205,19 @@ function SortableHeader({
 }: SortableHeaderProps) {
   const isActive = column === currentColumn;
   const isRightAligned = className.includes('text-right');
+  const ariaSort = isActive
+    ? direction === 'asc'
+      ? 'ascending'
+      : 'descending'
+    : 'none';
 
   return (
-    <th
-      className={`hover:text-text-theme-primary cursor-pointer px-3 py-2 font-medium transition-colors select-none ${className}`}
-      onClick={() => onSort(column)}
-    >
-      <span
-        className={`flex items-center gap-1 ${isRightAligned ? 'justify-end' : ''}`}
+    <th aria-sort={ariaSort} className={`px-3 py-2 font-medium ${className}`}>
+      <button
+        type="button"
+        onClick={() => onSort(column)}
+        aria-label={`Sort by ${label}`}
+        className={`hover:text-text-theme-primary focus-visible:ring-accent flex w-full cursor-pointer items-center gap-1 rounded-sm tracking-wide uppercase transition-colors select-none focus-visible:ring-2 focus-visible:outline-none ${isRightAligned ? 'justify-end' : ''}`}
       >
         {label}
         {isActive && (
@@ -224,7 +229,7 @@ function SortableHeader({
             )}
           </span>
         )}
-      </span>
+      </button>
     </th>
   );
 }

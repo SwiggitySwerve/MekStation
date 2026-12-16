@@ -134,7 +134,7 @@ export default function ManageShareLinksPage(): React.ReactElement {
               <LinkIcon size="hero" className="text-text-theme-muted mx-auto" />
             }
             title="No share links yet"
-            message="Share links you create will appear here. Use the Share button on any vault item to get started."
+            message="Share links you create will appear here."
           />
         ) : (
           <Card variant="dark" className="overflow-hidden">

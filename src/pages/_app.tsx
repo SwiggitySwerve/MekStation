@@ -95,7 +95,7 @@ function AppContent({
 
   return (
     <ErrorBoundary key={pageKey} componentName={`App:${pageKey}`}>
-      <Layout topBarComponent={<TopBar />}>
+      <Layout pathname={router.pathname} topBarComponent={<TopBar />}>
         <Component
           key={pageKey}
           {...(pageProps as AppProps['pageProps'])}

@@ -40,6 +40,60 @@ describe('Layout', () => {
       expect(document.title).toBeDefined();
     });
 
+    /** @spec openspec/specs/app-navigation/spec.md */
+    describe('Route document titles', () => {
+      // React hoists <title> into document.head, outside the container.
+      const titleOf = (): string => document.title;
+
+      it.each([
+        ['/', 'Dashboard | MekStation'],
+        ['/onboarding', 'Onboarding | MekStation'],
+        ['/gameplay', 'Gameplay | MekStation'],
+        ['/gameplay/campaigns', 'Campaigns | MekStation'],
+        ['/customizer/[[...slug]]', 'Customizer | MekStation'],
+        ['/compendium', 'Compendium | MekStation'],
+        ['/compendium/units/[id]', 'Unit | MekStation'],
+      ])('names the %s route', (pathname, expected) => {
+        render(
+          <Layout pathname={pathname}>
+            <div>Content</div>
+          </Layout>,
+        );
+
+        expect(titleOf()).toBe(expected);
+      });
+
+      it('inherits the nearest labelled parent for nested routes', () => {
+        render(
+          <Layout pathname="/gameplay/campaigns/[id]/missions/[missionId]/launch">
+            <div>Content</div>
+          </Layout>,
+        );
+
+        expect(titleOf()).toBe('Campaign | MekStation');
+      });
+
+      it('falls back to the app name for unlabelled routes', () => {
+        render(
+          <Layout pathname="/e2e/tactical-map">
+            <div>Content</div>
+          </Layout>,
+        );
+
+        expect(titleOf()).toBe('MekStation');
+      });
+
+      it('keeps an explicit title over the route label', () => {
+        render(
+          <Layout pathname="/gameplay" title="Custom | MekStation">
+            <div>Content</div>
+          </Layout>,
+        );
+
+        expect(titleOf()).toBe('Custom | MekStation');
+      });
+    });
+
     it('should have main element', () => {
       render(
         <Layout>
@@ -172,6 +226,22 @@ describe('Layout', () => {
   });
 
   describe('Responsive behavior', () => {
+    /** @spec openspec/specs/customizer-responsive-layout/spec.md */
+    it('allows native page magnification while preserving the safe-area viewport', () => {
+      const { container } = render(
+        <Layout>
+          <div>Reader</div>
+        </Layout>,
+      );
+      const viewport =
+        container.querySelector('meta[name="viewport"]') ??
+        document.querySelector('meta[name="viewport"]');
+      expect(viewport).toHaveAttribute(
+        'content',
+        'width=device-width, initial-scale=1, viewport-fit=cover',
+      );
+    });
+
     it('should reserve mobile scroll space for focused content above the bottom navigation', () => {
       render(
         <Layout>

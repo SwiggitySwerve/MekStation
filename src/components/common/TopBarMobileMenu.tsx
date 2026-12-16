@@ -1,8 +1,10 @@
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import React, { ReactElement, useEffect } from 'react';
+import React, { ReactElement, useEffect, useRef } from 'react';
 
 import { APP_VERSION_LABEL } from '@/constants/appVersion';
+import { PROJECT_REPOSITORY_URL } from '@/constants/projectLinks';
+import { trapFocus } from '@/utils/accessibility';
 
 import type { NavItemConfig } from './TopBarMenu';
 
@@ -13,6 +15,8 @@ import {
   GithubIcon,
   CloseIcon,
 } from './icons/NavigationIcons';
+
+export { PROJECT_REPOSITORY_URL };
 
 export function MobileMenu({
   isOpen,
@@ -31,6 +35,8 @@ export function MobileMenu({
   isPathActive: (href: string) => boolean;
 }): ReactElement | null {
   const router = useRouter();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const handleRouteChange = () => onClose();
@@ -46,6 +52,33 @@ export function MobileMenu({
       };
     }
   }, [isOpen]);
+
+  // Modal keyboard contract: focus enters on open, Tab stays inside, Escape
+  // closes, and focus returns to the opener (the hamburger) on close.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!isOpen || !dialog) return;
+
+    const opener =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    closeButtonRef.current?.focus();
+    const releaseTrap = trapFocus(dialog);
+
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      onClose();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      releaseTrap();
+      if (opener?.isConnected) opener.focus();
+    };
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -88,7 +121,9 @@ export function MobileMenu({
         // The old `locator('aside')` selector matched the now-removed desktop
         // secondary-sidebar element; this menu is a `<div><nav>` overlay.
         data-testid="mobile-menu"
-        role="region"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
         aria-label="Mobile menu"
         className="bg-surface-deep fixed inset-0 z-50 flex flex-col md:hidden"
       >
@@ -102,6 +137,7 @@ export function MobileMenu({
             </span>
           </div>
           <button
+            ref={closeButtonRef}
             onClick={onClose}
             className="text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised/50 rounded-lg p-2 transition-colors"
             aria-label="Close menu"
@@ -162,7 +198,7 @@ export function MobileMenu({
           <div className="text-text-theme-muted flex items-center justify-between text-xs">
             <span>{APP_VERSION_LABEL}</span>
             <a
-              href="https://github.com"
+              href={PROJECT_REPOSITORY_URL}
               aria-label="GitHub"
               target="_blank"
               rel="noopener noreferrer"
