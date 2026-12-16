@@ -563,25 +563,54 @@ describe('ValidationSummary readout warnings', () => {
         );
       });
 
-      it('keeps a request made while validation is still checking', () => {
+      const checking = { ...valid, isValidating: true };
+      function requestDuringValidation() {
         setWidth(320);
-        const checking = { ...valid, isValidating: true };
         const { rerender } = render(
           <ValidationSummary validation={checking} openRequest={0} />,
         );
-        rerender(<ValidationSummary validation={checking} openRequest={1} />);
+        const update = (validation: UnitValidationState) =>
+          rerender(
+            <ValidationSummary validation={validation} openRequest={1} />,
+          );
+        update(checking);
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        return update;
+      }
 
-        rerender(
-          <ValidationSummary validation={withOneError()} openRequest={1} />,
-        );
+      it('keeps a request made while validation is still checking', () => {
+        const update = requestDuringValidation();
+        update(withOneError());
         expect(firstLayouts[0]).toBe('sheet');
         fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-        rerender(
-          <ValidationSummary validation={withOneError()} openRequest={1} />,
-        );
+        update(withOneError());
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       });
+
+      it('expires a checking request if validation settles without issues', () => {
+        const update = requestDuringValidation();
+        update(valid);
+        expect(screen.getByRole('status')).toHaveTextContent('Ready');
+
+        // A later edit must not steal focus for the previous request.
+        update(checking);
+        update(withOneError());
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(firstLayouts).toEqual([]);
+      });
+
+      it.each(['Escape', 'outside press'])(
+        'cancels a checking request on %s',
+        (action) => {
+          const update = requestDuringValidation();
+          if (action === 'Escape')
+            fireEvent.keyDown(document, { key: 'Escape' });
+          else fireEvent.pointerDown(document.body);
+          update(withOneError());
+          expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+          expect(firstLayouts).toEqual([]);
+        },
+      );
 
       it('opens straight into the sheet from an external request', () => {
         setWidth(320);

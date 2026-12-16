@@ -130,7 +130,7 @@ export function ValidationSummary({
       !validation.isValid ||
       (notes.length === 0 && details === undefined));
   const { open, root, trigger, toggle, close, showAll, panelProps } =
-    useBuildStatusPanel(openRequest, !staticStatus);
+    useBuildStatusPanel(openRequest, staticStatus && busy);
   if (staticStatus) {
     // The same chip frame as the status button: green with its check when
     // Ready, neutral while checking.

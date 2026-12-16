@@ -39,7 +39,7 @@ const CLOSED_LAYOUT: StatusPanelLayout = { mode: 'sheet' };
 /** Shared positioning, dismissal and focus return for Build Status triggers. */
 export function useBuildStatusPanel(
   openRequest = 0,
-  hasTrigger = true,
+  deferRequest = false,
 ): IBuildStatusPanel {
   const [showAll, setShowAll] = useState(false);
   // Open while there is a layout: the panel is measured before it first
@@ -59,21 +59,17 @@ export function useBuildStatusPanel(
   };
   const handledOpenRequest = useRef(openRequest);
   useEffect(() => {
-    // A request can arrive while the static "Checking" label replaces the
-    // button. Consume it only once the button is back and can be measured.
-    if (
-      !hasTrigger ||
-      openRequest === handledOpenRequest.current ||
-      !trigger.current
-    )
-      return;
+    // Wait through "Checking". If validation settles without a button,
+    // retire the request so it cannot steal focus on a later edit.
+    if (deferRequest || openRequest === handledOpenRequest.current) return;
     handledOpenRequest.current = openRequest;
+    if (!trigger.current) return;
     const opener = document.activeElement;
     returnFocus.current =
       opener instanceof HTMLElement && opener !== document.body ? opener : null;
     setShowAll(true);
     setLayout(measureStatusPanelLayout(trigger.current));
-  }, [openRequest, hasTrigger]);
+  }, [openRequest, deferRequest]);
 
   useEffect(() => {
     if (!open) return;
@@ -90,32 +86,46 @@ export function useBuildStatusPanel(
       ) ??
       panel.current?.querySelector<HTMLButtonElement>('[data-validation-close]')
     )?.focus({ preventScroll: true });
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    // The same dismissal cancels a pending request during validation.
+    const pending = deferRequest && openRequest !== handledOpenRequest.current;
+    if (!open && !pending) return;
+    const dismiss = (): void => {
+      handledOpenRequest.current = openRequest;
+      setLayout(null);
+    };
     const outside = (event: PointerEvent): void => {
       const target = event.target as Node;
       if (
         !(root.current ?? trigger.current)?.contains(target) &&
         !panel.current?.contains(target)
       )
-        setLayout(null);
+        dismiss();
     };
     const escape = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
-        event.preventDefault();
-        setLayout(null);
-        restoreFocus();
+        dismiss();
+        if (open) {
+          event.preventDefault();
+          restoreFocus();
+        }
       }
     };
-    window.addEventListener('resize', updatePosition);
-    window.addEventListener('scroll', updatePosition, true);
     document.addEventListener('pointerdown', outside);
     document.addEventListener('keydown', escape);
     return () => {
-      window.removeEventListener('resize', updatePosition);
-      window.removeEventListener('scroll', updatePosition, true);
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('keydown', escape);
     };
-  }, [open]);
+  }, [open, openRequest, deferRequest]);
 
   const close = (): void => setLayout(null);
   const closeAndRestore = (): void => {
