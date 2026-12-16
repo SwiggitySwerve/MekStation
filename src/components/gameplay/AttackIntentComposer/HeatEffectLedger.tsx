@@ -11,6 +11,9 @@
  * here — heat is a strategic resource (Live Feasibility Gating Never
  * Blocks Heat).
  *
+ * Projected heat leads the panel and carries the worst threshold
+ * consequence, so the cost of the volley reads before the detail.
+ *
  * All numbers arrive via the pure ledger model (`buildLedgerModel`) —
  * heat SSOT (`src/constants/heat.ts`) + phase-1 totals.
  *
@@ -24,14 +27,20 @@ import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 import type { ILedgerModel } from './AttackIntentComposer.model';
 import type { IThresholdChip } from './composer.types';
 
+import {
+  CONSEQUENCE_TEXT,
+  SECTION_LABEL,
+  worstChipState,
+} from './composer.theme';
+
 export interface HeatEffectLedgerProps {
   readonly model: ILedgerModel;
 }
 
 const CHIP_STATE_CLASSES: Record<IThresholdChip['state'], string> = {
-  safe: 'border-border-theme bg-surface-raised text-text-theme-secondary',
-  risk: 'border-amber-400 bg-amber-950/60 text-amber-200',
-  auto: 'border-red-500 bg-red-950/70 text-red-200',
+  safe: 'border-tactical-border text-tactical-text-secondary',
+  risk: 'border-tactical-allied/60 bg-tactical-allied/12 text-tactical-allied',
+  auto: 'border-tactical-opposing/70 bg-tactical-opposing/12 text-tactical-opposing',
 };
 
 /** Non-color-only state glyphs so chip states survive CVD / grayscale. */
@@ -48,7 +57,7 @@ function ThresholdChip({
 }): React.ReactElement {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs font-medium ${CHIP_STATE_CLASSES[chip.state]}`}
+      className={`flex min-w-0 items-center gap-1.5 rounded border px-1.5 py-0.5 text-[11px] leading-4 ${CHIP_STATE_CLASSES[chip.state]}`}
       data-testid={`ledger-chip-${chip.id}`}
       data-chip-state={chip.state}
       role="status"
@@ -60,8 +69,43 @@ function ThresholdChip({
         size="inline"
         aria-hidden="true"
       />
-      {chip.label}
-      <span className="opacity-80">{chip.detail}</span>
+      <span className="font-semibold">{chip.label}</span>
+      <span className="min-w-0 opacity-90">{chip.detail}</span>
+    </span>
+  );
+}
+
+/** One label-over-value stat; the space keeps "Label value" as text. */
+function Stat({
+  testId,
+  label,
+  children,
+  emphasis = false,
+  className = '',
+  ...rest
+}: {
+  readonly testId: string;
+  readonly label: string;
+  readonly children: React.ReactNode;
+  readonly emphasis?: boolean;
+  readonly className?: string;
+} & React.HTMLAttributes<HTMLSpanElement>): React.ReactElement {
+  return (
+    <span
+      className={`flex min-w-0 flex-col leading-tight ${className}`}
+      data-testid={testId}
+      {...rest}
+    >
+      <span className="text-tactical-text-muted truncate text-[10px] tracking-wide uppercase">
+        {label}
+      </span>{' '}
+      <span
+        className={`font-semibold tabular-nums ${
+          emphasis ? 'text-lg leading-6' : 'text-sm'
+        }`}
+      >
+        {children}
+      </span>
     </span>
   );
 }
@@ -70,51 +114,48 @@ export function HeatEffectLedger({
   model,
 }: HeatEffectLedgerProps): React.ReactElement {
   const { totals, projectedHeat, chips } = model;
+  const heatState = worstChipState(chips);
   return (
     <div
-      className="flex flex-col gap-1"
+      className="flex min-w-0 flex-col gap-1.5"
       data-testid="attack-heat-ledger"
       role="group"
       aria-label="Heat and effect ledger"
     >
-      <span className="text-text-theme-secondary text-xs font-semibold uppercase">
-        Heat &amp; Effect
-      </span>
-      <div className="text-text-theme-primary flex flex-wrap items-center gap-x-4 gap-y-1 text-sm tabular-nums">
-        <span data-testid="ledger-weapon-heat">
-          Volley heat <span className="font-semibold">{totals.weaponHeat}</span>
-        </span>
-        <span data-testid="ledger-total-heat">
-          Total generated{' '}
-          <span className="font-semibold">{totals.totalHeat}</span>
-        </span>
-        <span data-testid="ledger-net-heat">
-          net{' '}
-          <span
-            className={`font-semibold ${
-              totals.netHeat > 0 ? 'text-amber-300' : ''
-            }`}
-          >
+      <span className={SECTION_LABEL}>Heat &amp; Effect</span>
+      <div className="text-tactical-text grid grid-cols-3 gap-x-3 gap-y-1">
+        <Stat
+          testId="ledger-projected-heat"
+          label="projected"
+          emphasis
+          data-heat-state={heatState}
+          className={CONSEQUENCE_TEXT[heatState]}
+        >
+          {projectedHeat}
+        </Stat>
+        <Stat testId="ledger-net-heat" label="net" emphasis>
+          <span className={totals.netHeat > 0 ? 'text-tactical-primary' : ''}>
             {totals.netHeat > 0 ? `+${totals.netHeat}` : totals.netHeat}
           </span>
-        </span>
-        <span data-testid="ledger-projected-heat">
-          projected <span className="font-semibold">{projectedHeat}</span>
-        </span>
-        <span data-testid="ledger-expected-damage">
-          exp. dmg{' '}
-          <span className="font-semibold">
-            {totals.expectedDamage.toFixed(1)}
-          </span>
-        </span>
-        <span data-testid="ledger-volley-probability">
-          volley{' '}
-          <span className="font-semibold">
-            {Math.round(totals.volleyHitProbability)}%
-          </span>
-        </span>
+        </Stat>
+        <Stat testId="ledger-volley-probability" label="volley" emphasis>
+          {Math.round(totals.volleyHitProbability)}%
+        </Stat>
+        <Stat testId="ledger-weapon-heat" label="Volley heat">
+          {totals.weaponHeat}
+        </Stat>
+        <Stat
+          testId="ledger-total-heat"
+          label="Generated"
+          title="Total generated heat"
+        >
+          {totals.totalHeat}
+        </Stat>
+        <Stat testId="ledger-expected-damage" label="exp. dmg">
+          {totals.expectedDamage.toFixed(1)}
+        </Stat>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-col gap-1">
         {chips.map((chip) => (
           <ThresholdChip key={chip.id} chip={chip} />
         ))}

@@ -74,9 +74,9 @@ describe('movementCommands', () => {
     ).toEqual({ available: true });
   });
 
-  it('evade keeps its E hotkey and movement category (Posture Palette source)', () => {
+  it('evade uses the shared V posture key and movement category (Posture Palette source)', () => {
     const evade = commands.find((c) => c.id === 'movement.evade')!;
-    expect(evade.hotkey).toBe('E');
+    expect(evade.hotkey).toBe('V');
     expect(evade.category).toBe('movement');
   });
 

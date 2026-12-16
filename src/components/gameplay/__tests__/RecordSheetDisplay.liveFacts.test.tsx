@@ -6,6 +6,7 @@
  * shared owners (`getLiveWeaponLegality`, `workingHeatSinkCapacity`).
  *
  * @spec openspec/specs/critical-hit-resolution/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  * @spec openspec/specs/heat-management-system/spec.md
  */
 import '@testing-library/jest-dom';
@@ -52,6 +53,19 @@ function renderSheet(
     />,
   );
 }
+
+it.each([
+  [1, '1 hex'],
+  [2, '2 hexes'],
+] as const)(
+  'reports a distance of %s on the live sheet',
+  (hexesMovedThisTurn, label) => {
+    renderSheet({ hexesMovedThisTurn });
+    expect(screen.getByTestId('movement-info')).toHaveTextContent(
+      '(' + label + ')',
+    );
+  },
+);
 
 describe('record sheet weapons follow live critical damage', () => {
   it('marks a weapon destroyed by a critical hit during play', () => {

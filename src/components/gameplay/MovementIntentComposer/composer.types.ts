@@ -15,6 +15,7 @@
 
 import type {
   Facing,
+  IBudgetOption,
   IEnvironmentalConditions,
   IGameSession,
   IHexCoordinate,
@@ -33,6 +34,8 @@ import type {
  * selected unit; the container renders nothing in that case.
  */
 export interface IMovementComposerContext {
+  /** Includes blocked modes so the ledger can explain the map's verdict. */
+  readonly budgetOptions?: readonly IBudgetOption[];
   /** `true` when the composer owns movement composition for the selected unit. */
   readonly active: boolean;
   /** Runtime (damage-adjusted) movement capability of the selected unit. */

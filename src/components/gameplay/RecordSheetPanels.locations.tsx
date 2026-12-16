@@ -3,6 +3,12 @@ import React from 'react';
 
 import { ArmorPipRail } from './ArmorPipRail';
 import { LOCATION_NAMES, getStatusColor } from './recordSheet.helpers';
+import {
+  LOCATION_GRID,
+  SHEET_DAMAGE_CHIP,
+  SHEET_NUMBER,
+  SHEET_TONE,
+} from './RecordSheetPanels.styles';
 
 // =============================================================================
 // Location Status Row
@@ -57,81 +63,68 @@ export function LocationStatusRow({
 
   return (
     <div
-      className={`px-3 py-2 md:px-2 md:py-1 ${destroyed ? 'line-through opacity-50' : ''}`}
+      role="row"
+      className={`px-2.5 py-1.5 ${destroyed ? 'bg-[#ff7a66]/[0.06]' : ''}`}
       data-testid={`location-row-${location}`}
     >
-      <div className="md:flex md:items-center">
-        <div className="mb-1 flex items-center justify-between md:mb-0 md:w-28">
-          <span className="text-text-theme-primary text-base font-medium md:text-sm">
-            {displayName}
-          </span>
+      <div
+        className={`${LOCATION_GRID} ${destroyed ? 'line-through opacity-60' : ''}`}
+      >
+        <span
+          role="rowheader"
+          className={`flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-[13px] font-medium ${SHEET_TONE.text}`}
+        >
+          <span className="min-w-0 break-words">{displayName}</span>
           {destroyed && (
             <span
-              className="text-xs font-bold text-red-600 md:hidden"
-              data-testid={`location-destroyed-${location}-mobile`}
+              className={`${SHEET_DAMAGE_CHIP} no-underline`}
+              data-testid={`location-destroyed-${location}`}
             >
               DESTROYED
             </span>
           )}
-        </div>
-
-        <div className="grid grid-cols-3 gap-2 md:flex md:flex-1 md:items-center md:gap-4">
-          <div className="flex items-center gap-1">
-            <span className="text-text-theme-secondary text-sm md:w-6 md:text-xs">
-              AR:
-            </span>
-            <span
-              className={`font-mono text-base md:w-8 md:text-right md:text-sm ${armorColor}`}
-              data-testid={`location-armor-${location}`}
-            >
-              {armor}/{maxArmor}
-            </span>
-          </div>
-          {rearArmor !== undefined && maxRearArmor !== undefined ? (
-            <div className="flex items-center gap-1">
-              <span className="text-text-theme-secondary text-sm md:w-6 md:text-xs">
-                RR:
-              </span>
-              <span
-                className={`font-mono text-base md:w-8 md:text-right md:text-sm ${rearArmorColor}`}
-                data-testid={`location-armor-${location}_rear`}
-              >
-                {rearArmor}/{maxRearArmor}
-              </span>
-            </div>
-          ) : (
-            <div className="md:hidden" />
-          )}
-          <div className="flex items-center gap-1">
-            <span className="text-text-theme-secondary text-sm md:w-6 md:text-xs">
-              IS:
-            </span>
-            <span
-              className={`font-mono text-base md:w-8 md:text-right md:text-sm ${structureColor}`}
-              data-testid={`location-structure-${location}`}
-            >
-              {structure}/{maxStructure}
-            </span>
-          </div>
-        </div>
-
-        {destroyed && (
+        </span>
+        <span
+          role="cell"
+          className={`text-right text-[13px] ${SHEET_NUMBER} ${armorColor}`}
+          data-testid={`location-armor-${location}`}
+        >
+          {armor}/{maxArmor}
+        </span>
+        {rearArmor !== undefined && maxRearArmor !== undefined ? (
           <span
-            className="ml-2 hidden text-xs font-bold text-red-600 md:inline"
-            data-testid={`location-destroyed-${location}`}
+            role="cell"
+            className={`text-right text-[13px] ${SHEET_NUMBER} ${rearArmorColor}`}
+            data-testid={`location-armor-${location}_rear`}
           >
-            DESTROYED
+            {rearArmor}/{maxRearArmor}
+          </span>
+        ) : (
+          <span
+            role="cell"
+            aria-label="No rear armor"
+            className={`text-right text-[13px] ${SHEET_TONE.muted}`}
+          >
+            –
           </span>
         )}
+        <span
+          role="cell"
+          className={`text-right text-[13px] ${SHEET_NUMBER} ${structureColor}`}
+          data-testid={`location-structure-${location}`}
+        >
+          {structure}/{maxStructure}
+        </span>
       </div>
 
       {/*
         Per § 5.1 the panel renders armor pips for every location so
         players can see remaining protection at a glance without
-        parsing numbers. The numeric row above is preserved because
-        many players (and existing tests) key on it directly.
+        parsing numbers. The pips repeat the row's cells, so they are
+        hidden from assistive technology and the cells carry the data.
       */}
       <div
+        aria-hidden="true"
         className="mt-1 flex flex-col gap-0.5"
         data-testid={`location-pips-${location}`}
       >

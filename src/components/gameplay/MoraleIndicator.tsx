@@ -25,6 +25,15 @@ export interface MoraleIndicatorProps {
   readonly battleMorale: Record<GameSide, MoraleLevel>;
   /** Optional className for layout overrides. */
   readonly className?: string;
+  /**
+   * `panel` is the standalone card; `compact` is the dense two-row readout
+   * the battle header's turn rail mounts beside its force groups.
+   */
+  readonly variant?: 'panel' | 'compact';
+  /** Row labels per side (viewer-relative "Allied"/"Opposing" in combat). */
+  readonly sideLabels?: Readonly<Record<GameSide, string>>;
+  /** Row order; the battle header lists the viewer's force first. */
+  readonly sideOrder?: readonly GameSide[];
 }
 
 // =============================================================================
@@ -52,9 +61,83 @@ function moraleLabel(level: MoraleLevel): string {
   return level.charAt(0) + level.slice(1).toLowerCase();
 }
 
-/** Display name for a side. */
-function sideLabel(side: GameSide): string {
-  return side === GameSide.Player ? 'Player' : 'Opponent';
+const DEFAULT_SIDE_LABELS: Readonly<Record<GameSide, string>> = {
+  [GameSide.Player]: 'Player',
+  [GameSide.Opponent]: 'Opponent',
+};
+const DEFAULT_SIDE_ORDER: readonly GameSide[] = [
+  GameSide.Player,
+  GameSide.Opponent,
+];
+
+/** Tactical HUD status tokens for the battle header's compact readout. */
+function compactMoraleColorClass(level: MoraleLevel): string {
+  const ordinal = MORALE_LEVELS.indexOf(level);
+  const steady = MORALE_LEVELS.indexOf('STEADY');
+  if (ordinal <= MORALE_LEVELS.indexOf('BROKEN')) return 'text-tactical-danger';
+  if (ordinal < steady) return 'text-tactical-warning';
+  if (ordinal === steady) return 'text-tactical-text';
+  return 'text-tactical-success';
+}
+
+function CompactMoraleRows({
+  battleMorale,
+  sideLabels,
+  sideOrder,
+  className,
+}: Required<
+  Pick<MoraleIndicatorProps, 'battleMorale' | 'sideLabels' | 'sideOrder'>
+> & { readonly className: string }): React.ReactElement {
+  return (
+    <div
+      className={`grid min-w-0 grid-cols-2 gap-x-4 gap-y-0.5 lg:grid-cols-1 ${className}`}
+      data-testid="morale-indicator"
+      data-variant="compact"
+      aria-label="Per-side combat morale"
+      role="group"
+    >
+      {sideOrder.map((side) => {
+        const level = battleMorale[side];
+        const label = sideLabels[side];
+        const ordinal = MORALE_LEVELS.indexOf(level) + 1;
+        return (
+          <div
+            key={side}
+            className="flex min-w-0 items-baseline justify-between gap-3"
+            data-testid={`morale-row-${side}`}
+          >
+            <span className="text-tactical-text-muted text-[10px] font-semibold tracking-[0.12em] uppercase">
+              {label}
+            </span>
+            <span
+              role="meter"
+              aria-valuemin={1}
+              aria-valuemax={MORALE_LEVELS.length}
+              aria-valuenow={ordinal}
+              aria-label={`${label} morale: ${moraleLabel(level)}, ${ordinal} of ${MORALE_LEVELS.length}`}
+              className={`flex items-center gap-1.5 text-xs font-semibold ${compactMoraleColorClass(level)}`}
+              data-testid={`morale-level-${side}`}
+            >
+              {moraleLabel(level)}
+              <span className="flex items-end gap-px" aria-hidden="true">
+                {MORALE_LEVELS.map((step, index) => (
+                  <span
+                    key={step}
+                    className={`w-[3px] rounded-[1px] ${
+                      index < ordinal
+                        ? 'bg-current'
+                        : 'bg-tactical-border-strong/40'
+                    }`}
+                    style={{ height: `${4 + index}px` }}
+                  />
+                ))}
+              </span>
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 // =============================================================================
@@ -69,7 +152,20 @@ function sideLabel(side: GameSide): string {
 export function MoraleIndicator({
   battleMorale,
   className = '',
+  variant = 'panel',
+  sideLabels = DEFAULT_SIDE_LABELS,
+  sideOrder = DEFAULT_SIDE_ORDER,
 }: MoraleIndicatorProps): React.ReactElement {
+  if (variant === 'compact') {
+    return (
+      <CompactMoraleRows
+        battleMorale={battleMorale}
+        sideLabels={sideLabels}
+        sideOrder={sideOrder}
+        className={className}
+      />
+    );
+  }
   return (
     <div
       className={`bg-surface-raised grid grid-cols-2 gap-x-2 rounded px-2 py-1 lg:flex lg:flex-col lg:gap-1 lg:px-3 lg:py-2 ${className}`}
@@ -79,7 +175,7 @@ export function MoraleIndicator({
       <span className="text-text-theme-secondary sr-only text-xs font-medium uppercase lg:not-sr-only">
         Morale
       </span>
-      {[GameSide.Player, GameSide.Opponent].map((side) => {
+      {sideOrder.map((side) => {
         const level = battleMorale[side];
         return (
           <div
@@ -87,7 +183,9 @@ export function MoraleIndicator({
             className="flex min-w-0 items-center justify-between gap-2 text-xs lg:gap-3 lg:text-sm"
             data-testid={`morale-row-${side}`}
           >
-            <span className="text-text-theme-secondary">{sideLabel(side)}</span>
+            <span className="text-text-theme-secondary">
+              {sideLabels[side]}
+            </span>
             <span
               className={`font-semibold ${moraleColorClass(level)}`}
               data-testid={`morale-level-${side}`}

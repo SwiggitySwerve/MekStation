@@ -6,7 +6,8 @@
  * Composer is now the sole surface for movement composition and mode selection.
  * Evade REMAINS a dock command because the movement composer design models Evade as
  * a Posture Action (no destination) — it is a posture toggle, not a locomotion
- * mode, and it keeps its `E` hotkey (hotkey doctrine: E = Evade posture) and its
+ * mode. Its hotkey comes from the tactical shortcut owner (`V`: `E` rotates the
+ * focused tabletop/isometric map) and it keeps its
  * `movement` category so the composer's Posture Palette can reuse this command's
  * legality predicate as the single source of truth for Evade legality.
  *
@@ -21,6 +22,7 @@ import {
 } from '@/types/gameplay';
 import { getMaxMP } from '@/utils/gameplay/movement';
 
+import { postureShortcutFor } from '../../help/tacticalShortcuts';
 import { movementActiveTurnUnavailableReason } from './movementCommandAvailability';
 
 /**
@@ -32,7 +34,7 @@ const MovementEvadeCommand: ITacticalCommand = {
   id: 'movement.evade',
   category: 'movement',
   label: 'Evade',
-  hotkey: 'E',
+  hotkey: postureShortcutFor('EVADE').key,
   phaseConstraints: [GamePhase.Movement],
   requiresConfirmation: false,
   undoable: true,

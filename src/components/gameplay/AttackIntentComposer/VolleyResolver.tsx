@@ -6,7 +6,8 @@
  *  - Fire — commits the whole volley atomically (composed twist first,
  *    then one declaration group per target, primary first, locked once).
  *    Disabled with a player-facing hint until at least one LEGAL
- *    assignment exists. The composer never auto-fires.
+ *    assignment exists. The composer never auto-fires. It is the band's
+ *    primary action and comes first in reading and tab order.
  *  - Hold Fire — the explicit decline-to-attack action (never a silent
  *    timeout): locks the activation with zero declarations.
  *
@@ -16,6 +17,8 @@
 import React from 'react';
 
 import type { IResolverGroupLine } from './composer.types';
+
+import { FOCUS_RING, SECTION_LABEL } from './composer.theme';
 
 export interface VolleyResolverProps {
   readonly groups: readonly IResolverGroupLine[];
@@ -35,18 +38,16 @@ export function VolleyResolver({
 }: VolleyResolverProps): React.ReactElement {
   return (
     <div
-      className="flex flex-col gap-1"
+      className="flex min-w-0 flex-col gap-1.5"
       data-testid="attack-volley-resolver"
       role="group"
       aria-label="Volley resolver"
     >
-      <span className="text-text-theme-secondary text-xs font-semibold uppercase">
-        Volley
-      </span>
-      <div className="flex flex-col gap-0.5">
+      <span className={SECTION_LABEL}>Volley</span>
+      <div className="flex min-w-0 flex-col gap-0.5 overflow-y-auto lg:max-h-[3.25rem]">
         {groups.length === 0 && (
           <span
-            className="text-text-theme-secondary text-xs"
+            className="text-tactical-text-muted text-xs"
             data-testid="volley-resolver-empty"
           >
             No weapons assigned.
@@ -55,26 +56,30 @@ export function VolleyResolver({
         {groups.map((group) => (
           <span
             key={group.targetId}
-            className="text-text-theme-primary text-sm"
+            className="text-tactical-text-strong flex min-w-0 items-baseline gap-1.5 text-[13px] leading-5"
             data-testid={`volley-group-${group.targetId}`}
             data-volley-primary={group.isPrimary ? 'true' : undefined}
           >
-            {group.weaponCount} weapon{group.weaponCount === 1 ? '' : 's'}
-            {' → '}
-            {group.targetName}
+            <span className="flex-none tabular-nums">
+              {group.weaponCount} weapon{group.weaponCount === 1 ? '' : 's'}
+            </span>
+            <span className="min-w-0 truncate" title={group.targetName}>
+              {' → '}
+              {group.targetName}
+            </span>
             {group.isPrimary ? (
-              <span className="text-text-theme-secondary ml-1 text-xs uppercase">
+              <span className="text-tactical-primary flex-none text-[10px] font-semibold tracking-wide uppercase">
                 primary
               </span>
             ) : (
-              <span className="ml-1 text-xs text-amber-300 uppercase">
+              <span className="text-tactical-allied flex-none text-[10px] font-semibold tracking-wide uppercase">
                 secondary
               </span>
             )}
           </span>
         ))}
       </div>
-      <div className="mt-1 flex items-center gap-2">
+      <div className="mt-auto flex items-stretch gap-1.5">
         <button
           type="button"
           disabled={!fireEnabled}
@@ -82,12 +87,13 @@ export function VolleyResolver({
             if (fireEnabled) onFire();
           }}
           data-testid="volley-fire-button"
+          data-primary-action="true"
           aria-disabled={!fireEnabled}
           aria-describedby={!fireEnabled ? 'volley-fire-hint' : undefined}
-          className={`focus:ring-border-theme min-h-[40px] rounded px-4 py-2 text-sm font-semibold transition-colors focus:ring-2 focus:ring-offset-2 focus:outline-none ${
+          className={`min-h-11 flex-1 rounded px-4 text-sm font-bold tracking-wide uppercase transition-colors lg:pointer-fine:min-h-10 ${FOCUS_RING} ${
             fireEnabled
-              ? 'cursor-pointer border border-red-500 bg-red-950/80 text-red-50 hover:bg-red-900'
-              : 'bg-surface-base text-text-theme-secondary cursor-not-allowed opacity-50'
+              ? 'bg-tactical-primary text-tactical-surface hover:bg-tactical-primary-hover cursor-pointer shadow-[0_0_0_1px_var(--tactical-primary),0_0_14px_-4px_var(--tactical-primary)]'
+              : 'border-tactical-border-strong/60 text-tactical-text-muted cursor-not-allowed border border-dashed bg-transparent'
           }`}
         >
           Fire
@@ -96,20 +102,20 @@ export function VolleyResolver({
           type="button"
           onClick={onHoldFire}
           data-testid="volley-hold-fire-button"
-          className="bg-surface-raised hover:bg-surface-deep text-text-theme-primary focus:ring-border-theme min-h-[40px] cursor-pointer rounded px-3 py-2 text-sm font-medium transition-colors focus:ring-2 focus:ring-offset-2 focus:outline-none"
+          className={`border-tactical-border-strong bg-tactical-surface-raised text-tactical-text hover:border-tactical-text-muted hover:bg-tactical-surface-hover min-h-11 flex-none cursor-pointer rounded border px-3 text-sm font-medium transition-colors lg:pointer-fine:min-h-10 ${FOCUS_RING}`}
         >
           Hold Fire
         </button>
-        {!fireEnabled && fireHint && (
-          <span
-            id="volley-fire-hint"
-            className="text-text-theme-secondary text-xs"
-            data-testid="volley-fire-hint"
-          >
-            {fireHint}
-          </span>
-        )}
       </div>
+      {!fireEnabled && fireHint && (
+        <span
+          id="volley-fire-hint"
+          className="text-tactical-text-secondary text-[11px] leading-4"
+          data-testid="volley-fire-hint"
+        >
+          {fireHint}
+        </span>
+      )}
     </div>
   );
 }

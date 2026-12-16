@@ -9,10 +9,13 @@
  *   "Phase Progression Controls" ADDED requirement
  */
 
+import type { ReactNode } from 'react';
+
 import type { IPhaseQueueProjection, IPhaseBlocker } from '@/hooks/gameplay';
 import type {
   GamePhase,
   GameSide,
+  MoraleLevel,
 } from '@/types/gameplay/GameSessionCoreTypes';
 import type { IUnitGameState } from '@/types/gameplay/GameSessionStateTypes';
 import type { IGameUnit } from '@/types/gameplay/GameSessionUnitTypes';
@@ -27,8 +30,9 @@ export type { IPhaseQueueProjection, IPhaseBlocker };
  */
 export type UnitRailStatus =
   | 'active' // it is this unit's turn RIGHT NOW
-  | 'upcoming' // waiting to act in this phase
-  | 'completed' // has acted this phase (lockState Resolved)
+  | 'upcoming' // the phase queue still waits on it (Pending)
+  | 'completed' // the phase queue no longer waits on it (Moved / Done)
+  | 'standby' // phase has no per-unit activations, or progress is unknown
   | 'skipped' // shutdown/ejected/unconscious — cannot act this phase
   | 'destroyed' // unit is dead
   | 'withdrawn'; // retreated or withdrawing
@@ -54,6 +58,12 @@ export interface PhaseAdvanceControlProps {
   readonly disabledReason?: string;
   readonly blockerReasons: readonly string[];
   readonly requiresConfirmation?: boolean;
+  /**
+   * Keyboard shortcut that already triggers this command (e.g. `Enter`).
+   * Shown as a hint and exposed as `aria-keyshortcuts` only when supplied,
+   * so the rail never advertises a key nothing listens for.
+   */
+  readonly hotkey?: string;
   readonly onAdvance: () => void;
 }
 
@@ -95,5 +105,12 @@ export interface TacticalTurnRailProps {
     readonly onToggleDrawer: () => void;
   };
   readonly phaseAdvanceControl?: PhaseAdvanceControlProps;
+  /** In-battle morale per side; rendered compactly beside the force groups. */
+  readonly battleMorale?: Readonly<Record<GameSide, MoraleLevel>>;
+  /**
+   * Host wrapper for the morale readout, used to mount it in the named
+   * `morale-band` ShellSlot while it renders inside the rail.
+   */
+  readonly wrapMorale?: (morale: ReactNode) => ReactNode;
   readonly className?: string;
 }

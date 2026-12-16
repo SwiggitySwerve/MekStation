@@ -17,6 +17,9 @@ import React from 'react';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { Facing } from '@/types/gameplay';
 
+import { FacingDial } from './FacingPicker.dial';
+import { FACING_ARROW_PATHS, FACING_LABELS } from './FacingPicker.model';
+
 export interface FacingPickerProps {
   /** Currently selected facing (highlighted) */
   selected: Facing | null;
@@ -24,6 +27,12 @@ export interface FacingPickerProps {
   onSelect: (facing: Facing) => void;
   /** Optional className */
   className?: string;
+  /**
+   * Screen heading (degrees clockwise from screen up) of each facing in the
+   * current view. When given, the picker becomes a dial whose arrows point
+   * where the miniature will face; the six choices stay canonical.
+   */
+  headingFor?: (facing: Facing) => number;
 }
 
 interface FacingButtonProps {
@@ -39,15 +48,6 @@ interface FacingButtonProps {
   selected: boolean;
   onClick: () => void;
 }
-
-const FACING_ARROW_PATHS = {
-  north: 'M12 19V5m-5 5 5-5 5 5',
-  northwest: 'M18 18 6 6m0 6V6h6',
-  northeast: 'M6 18 18 6M12 6h6v6',
-  southwest: 'M18 6 6 18m6 0H6v-6',
-  southeast: 'M6 6 18 18h-6m6 0v-6',
-  south: 'M12 5v14m5-5-5 5-5-5',
-} as const;
 
 function FacingButton({
   facing,
@@ -83,7 +83,18 @@ export function FacingPicker({
   selected,
   onSelect,
   className = '',
+  headingFor,
 }: FacingPickerProps): React.ReactElement {
+  if (headingFor) {
+    return (
+      <FacingDial
+        selected={selected}
+        onSelect={onSelect}
+        headingFor={headingFor}
+        className={className}
+      />
+    );
+  }
   // Layout reasoning: 3-column grid lets us anchor N at top-center,
   // S at bottom-center, with NE/SE/NW/SW on the diagonal corners. This
   // mirrors a hex's actual six-edge geometry (flat-top hexes used by
@@ -94,11 +105,12 @@ export function FacingPicker({
       role="group"
       aria-label="Facing direction"
       data-testid="facing-picker"
+      data-layout="grid"
     >
       <div />
       <FacingButton
         facing={Facing.North}
-        label="N"
+        label={FACING_LABELS[Facing.North]}
         arrow="north"
         selected={selected === Facing.North}
         onClick={() => onSelect(Facing.North)}
@@ -106,7 +118,7 @@ export function FacingPicker({
       <div />
       <FacingButton
         facing={Facing.Northwest}
-        label="NW"
+        label={FACING_LABELS[Facing.Northwest]}
         arrow="northwest"
         selected={selected === Facing.Northwest}
         onClick={() => onSelect(Facing.Northwest)}
@@ -114,14 +126,14 @@ export function FacingPicker({
       <div />
       <FacingButton
         facing={Facing.Northeast}
-        label="NE"
+        label={FACING_LABELS[Facing.Northeast]}
         arrow="northeast"
         selected={selected === Facing.Northeast}
         onClick={() => onSelect(Facing.Northeast)}
       />
       <FacingButton
         facing={Facing.Southwest}
-        label="SW"
+        label={FACING_LABELS[Facing.Southwest]}
         arrow="southwest"
         selected={selected === Facing.Southwest}
         onClick={() => onSelect(Facing.Southwest)}
@@ -129,7 +141,7 @@ export function FacingPicker({
       <div />
       <FacingButton
         facing={Facing.Southeast}
-        label="SE"
+        label={FACING_LABELS[Facing.Southeast]}
         arrow="southeast"
         selected={selected === Facing.Southeast}
         onClick={() => onSelect(Facing.Southeast)}
@@ -137,7 +149,7 @@ export function FacingPicker({
       <div />
       <FacingButton
         facing={Facing.South}
-        label="S"
+        label={FACING_LABELS[Facing.South]}
         arrow="south"
         selected={selected === Facing.South}
         onClick={() => onSelect(Facing.South)}

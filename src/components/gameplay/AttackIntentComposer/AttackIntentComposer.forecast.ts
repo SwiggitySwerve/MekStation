@@ -122,15 +122,72 @@ export function forecastByWeaponId(
   return projectComposerAssignments(intent, context).forecasts;
 }
 
+type VolleyGroup = ReturnType<typeof selectVolleyGroups>[number];
+
+interface IComposerProjection {
+  readonly forecasts: ForecastRows;
+  readonly blockedReasons: ReadonlyMap<string, string>;
+  readonly indirect: ReadonlySet<string>;
+}
+
 /** The palette, ledger and Fire button consume one projection per target. */
 export function projectComposerAssignments(
   intent: IAttackIntentState,
   context: IAttackComposerContext,
-): {
-  readonly forecasts: ForecastRows;
-  readonly blockedReasons: ReadonlyMap<string, string>;
-  readonly indirect: ReadonlySet<string>;
-} {
+): IComposerProjection {
+  return projectVolleyGroups(
+    selectVolleyGroups(intent),
+    selectPrimaryTargetId(intent) ?? undefined,
+    intent,
+    context,
+  );
+}
+
+/**
+ * Ready-card readings: what each UNASSIGNED weapon would show once
+ * assigned to the focused target. It runs the same projection over the
+ * group that toggling would build (the focused target's assigned weapons
+ * plus the candidates, primary unchanged or the focused target when the
+ * volley is empty), so a reading equals the forecast assignment then shows.
+ * Never writes intent.
+ */
+export function projectFocusedTargetPreview(
+  intent: IAttackIntentState,
+  context: IAttackComposerContext,
+): ForecastRows {
+  const focusedTargetId = intent.focusedTargetId;
+  if (focusedTargetId === null) return new Map();
+  const assigned = new Set(intent.assignments.map((a) => a.weaponId));
+  const candidates = context.weapons
+    .filter((weapon) => !assigned.has(weapon.id))
+    .map((weapon) => weapon.id);
+  if (candidates.length === 0) return new Map();
+  const focusedGroup = selectVolleyGroups(intent).find(
+    (group) => group.targetId === focusedTargetId,
+  );
+  const previewGroup: VolleyGroup = {
+    targetId: focusedTargetId,
+    weaponIds: [...(focusedGroup?.weaponIds ?? []), ...candidates],
+    modesByWeaponId: focusedGroup?.modesByWeaponId ?? {},
+  };
+  const { forecasts } = projectVolleyGroups(
+    [previewGroup],
+    selectPrimaryTargetId(intent) ?? focusedTargetId,
+    intent,
+    context,
+  );
+  const candidateIds = new Set(candidates);
+  return new Map(
+    [...forecasts].filter(([weaponId]) => candidateIds.has(weaponId)),
+  );
+}
+
+function projectVolleyGroups(
+  groups: readonly VolleyGroup[],
+  primaryTargetId: string | undefined,
+  intent: IAttackIntentState,
+  context: IAttackComposerContext,
+): IComposerProjection {
   const forecasts: ForecastRows = new Map();
   const blockedReasons = new Map<string, string>();
   const indirect = new Set<string>();
@@ -141,7 +198,6 @@ export function projectComposerAssignments(
   if (!session.currentState.units[attackerId]) return result;
   const grid = context.grid ?? recordedSessionGrid(session);
   const weaponsById = new Map(context.weapons.map((w) => [w.id, w]));
-  const primaryTargetId = selectPrimaryTargetId(intent) ?? undefined;
   const attackingUnitIds = attackingUnitIdsForState(
     session.currentState,
     session.events,
@@ -153,9 +209,7 @@ export function projectComposerAssignments(
     : session.currentState;
   if (!viewState.units[attackerId]) return result;
 
-  for (const { targetId, weaponIds, modesByWeaponId } of selectVolleyGroups(
-    intent,
-  )) {
+  for (const { targetId, weaponIds, modesByWeaponId } of groups) {
     const targetUnit = viewState.units[targetId];
     if (!targetUnit) continue;
     const weapons = weaponIds

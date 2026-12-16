@@ -7,7 +7,13 @@
  * @spec openspec/changes/add-gameplay-ui/specs/gameplay-ui/spec.md
  */
 
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, {
+  useState,
+  useMemo,
+  useCallback,
+  useEffect,
+  useRef,
+} from 'react';
 
 import type { IEventLogFilter, IGameEvent } from '@/types/gameplay';
 
@@ -65,6 +71,8 @@ export interface EventLogDisplayProps {
    *   "Feed row focuses event participants" scenario
    */
   onRowFocus?: (eventId: string, unitId?: string) => void;
+  /** Compact control and floating history for the desktop battlefield. */
+  floating?: boolean;
   /** Optional className for styling */
   className?: string;
 }
@@ -92,6 +100,7 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
   actorLookup,
   weaponLookup,
   onRowFocus,
+  floating = false,
   className = '',
 }: EventLogDisplayProps): React.ReactElement {
   const [localCollapsed, setLocalCollapsed] = useState(collapsed);
@@ -104,6 +113,17 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
       setLocalCollapsed(!isCollapsed);
     }
   }, [isCollapsed, onCollapsedChange]);
+
+  // The floating history is a disclosure: Escape inside it closes it and
+  // returns focus to its toggle. The search box spends Escape on a query first.
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const closeFloatingPanel = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    event.preventDefault();
+    event.stopPropagation();
+    toggleCollapse();
+    toggleRef.current?.focus();
+  };
 
   // Filter and format events. We annotate BEFORE reversing so the
   // grouping walk sees events oldest-first, then reverse for display.
@@ -158,16 +178,26 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
 
   return (
     <div
-      className={`border-border-theme-subtle bg-surface-base border-t ${className}`}
+      className={`${floating ? '' : 'border-border-theme-subtle bg-surface-base shrink-0 border-t'} ${className}`}
       data-testid="event-log"
     >
       <button
+        ref={toggleRef}
         type="button"
         onClick={toggleCollapse}
-        className="bg-surface-base hover:bg-surface-base flex w-full items-center justify-between px-4 py-2 transition-colors"
+        aria-expanded={!isCollapsed}
+        className={`focus-visible:outline-accent flex min-h-11 items-center justify-between gap-2 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 ${
+          floating
+            ? 'hover:bg-surface-raised cursor-pointer px-3 text-xs font-medium'
+            : 'bg-surface-base hover:bg-surface-raised w-full px-4 py-2 text-sm'
+        }`}
         data-testid="event-log-toggle"
       >
-        <span className="text-sm font-medium" data-testid="event-log-count">
+        {floating && <AppIcon name="list" size="inline" aria-hidden="true" />}
+        <span
+          className="font-medium tabular-nums"
+          data-testid="event-log-count"
+        >
           Event Log ({events.length})
         </span>
         <AppIcon
@@ -178,72 +208,78 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
       </button>
 
       {!isCollapsed && (
-        <EventLogSearchBar
-          query={search.query}
-          onQueryChange={onQueryChange}
-          matchCount={search.matches.length}
-          activePosition={search.activePosition}
-          onStep={onSearchStep}
-        />
-      )}
-
-      {!isCollapsed && (
         <div
-          ref={logWindow.scrollRef}
-          onScroll={logWindow.onScroll}
-          className={`border-border-theme-subtle overflow-y-auto border-t ${LIST_FOCUS_RING_ON_VIEWPORT}`}
-          // The window anchors the rows being read itself (useEventLogWindow).
-          style={{ maxHeight, overflowAnchor: 'none' }}
-          data-testid="event-log-content"
+          className={
+            floating
+              ? 'bg-surface-base border-border-theme absolute top-full left-0 mt-2 w-[min(27rem,52vw)] overflow-hidden rounded-lg border shadow-2xl'
+              : undefined
+          }
+          onKeyDown={floating ? closeFloatingPanel : undefined}
         >
-          {formattedEvents.length === 0 ? (
-            <div
-              className="text-text-theme-muted p-4 text-center text-sm"
-              data-testid="event-log-empty"
-            >
-              No events yet
-            </div>
-          ) : (
-            <div
-              ref={logWindow.listRef}
-              role="list"
-              aria-label="Event Log"
-              tabIndex={0}
-              onKeyDown={onListKeyDown}
-              className="focus:outline-none"
-              style={{ paddingTop: padTop, paddingBottom: padBottom }}
-              data-testid="event-log-list"
-            >
-              {formattedEvents
-                .slice(range.start, range.end)
-                .map((event, offset) => {
-                  const index = range.start + offset;
-                  const isActiveMatch = index === search.activeIndex;
-                  return (
-                    <div
-                      key={event.id}
-                      role="listitem"
-                      aria-posinset={index + 1}
-                      aria-setsize={rowCount}
-                      aria-current={isActiveMatch ? 'true' : undefined}
-                      className={
-                        isActiveMatch
-                          ? 'ring-accent bg-surface-raised ring-1 ring-inset'
-                          : undefined
-                      }
-                      data-row-id={event.id}
-                      data-row-index={index}
-                    >
-                      <EventRow
-                        event={event}
-                        actorLookup={actorLookup}
-                        onRowFocus={onRowFocus}
-                      />
-                    </div>
-                  );
-                })}
-            </div>
-          )}
+          <EventLogSearchBar
+            query={search.query}
+            onQueryChange={onQueryChange}
+            matchCount={search.matches.length}
+            activePosition={search.activePosition}
+            onStep={onSearchStep}
+          />
+          <div
+            ref={logWindow.scrollRef}
+            onScroll={logWindow.onScroll}
+            className={`border-border-theme-subtle overflow-y-auto border-t ${LIST_FOCUS_RING_ON_VIEWPORT}`}
+            // The window anchors the rows being read itself (useEventLogWindow).
+            style={{ maxHeight, overflowAnchor: 'none' }}
+            data-testid="event-log-content"
+          >
+            {formattedEvents.length === 0 ? (
+              <div
+                className="text-text-theme-muted p-4 text-center text-sm"
+                data-testid="event-log-empty"
+              >
+                No events yet
+              </div>
+            ) : (
+              <div
+                ref={logWindow.listRef}
+                role="list"
+                aria-label="Event Log"
+                tabIndex={0}
+                onKeyDown={onListKeyDown}
+                className="focus:outline-none"
+                style={{ paddingTop: padTop, paddingBottom: padBottom }}
+                data-testid="event-log-list"
+              >
+                {formattedEvents
+                  .slice(range.start, range.end)
+                  .map((event, offset) => {
+                    const index = range.start + offset;
+                    const isActiveMatch = index === search.activeIndex;
+                    return (
+                      <div
+                        key={event.id}
+                        role="listitem"
+                        aria-posinset={index + 1}
+                        aria-setsize={rowCount}
+                        aria-current={isActiveMatch ? 'true' : undefined}
+                        className={
+                          isActiveMatch
+                            ? 'ring-accent bg-surface-raised ring-1 ring-inset'
+                            : undefined
+                        }
+                        data-row-id={event.id}
+                        data-row-index={index}
+                      >
+                        <EventRow
+                          event={event}
+                          actorLookup={actorLookup}
+                          onRowFocus={onRowFocus}
+                        />
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

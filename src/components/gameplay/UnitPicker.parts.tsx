@@ -112,6 +112,15 @@ export function toSelection(entry: IUnitIndexEntry): ISkirmishUnitSelection {
   };
 }
 
+/** Most catalog matches the picker lists at once. */
+export const CATALOG_RESULT_LIMIT = 50;
+
+/** The first {@link CATALOG_RESULT_LIMIT} matches, plus how many matched. */
+export interface ICatalogFilterResult {
+  readonly entries: readonly IUnitIndexEntry[];
+  readonly total: number;
+}
+
 export function filterCatalog({
   catalog,
   selectedUnits,
@@ -122,18 +131,21 @@ export function filterCatalog({
   readonly selectedUnits: readonly ISkirmishUnitSelection[];
   readonly searchQuery: string;
   readonly tonnageFilter: TonnageFilter;
-}): readonly IUnitIndexEntry[] {
+}): ICatalogFilterResult {
   const selectedIds = new Set(selectedUnits.map((unit) => unit.unitId));
   const query = searchQuery.trim().toLowerCase();
 
-  return catalog
+  const matches = catalog
     .filter((entry) => isSkirmishFamily(entry.family))
     .filter(
       (entry) => !selectedIds.has(formatUnitReference(entry.id, entry.family)),
     )
     .filter((entry) => matchesSearch(entry, query))
-    .filter((entry) => matchesTonnageFilter(entry, tonnageFilter))
-    .slice(0, 50);
+    .filter((entry) => matchesTonnageFilter(entry, tonnageFilter));
+  return {
+    entries: matches.slice(0, CATALOG_RESULT_LIMIT),
+    total: matches.length,
+  };
 }
 
 export function CatalogPicker({
@@ -161,7 +173,7 @@ export function CatalogPicker({
   readonly tonnageFilter: TonnageFilter;
   readonly isLoading: boolean;
   readonly loadError: string | null;
-  readonly filteredCatalog: readonly IUnitIndexEntry[];
+  readonly filteredCatalog: ICatalogFilterResult;
   readonly remainingSlots: number;
   readonly isFull: boolean;
   readonly maxUnits: number;
@@ -288,7 +300,7 @@ function CatalogResults({
   readonly title: string;
   readonly isLoading: boolean;
   readonly loadError: string | null;
-  readonly filteredCatalog: readonly IUnitIndexEntry[];
+  readonly filteredCatalog: ICatalogFilterResult;
   readonly remainingSlots: number;
   readonly onAdd: (selection: ISkirmishUnitSelection) => void;
 }): React.ReactElement {
@@ -307,7 +319,8 @@ function CatalogResults({
     );
   }
 
-  if (filteredCatalog.length === 0) {
+  const { entries, total } = filteredCatalog;
+  if (entries.length === 0) {
     return (
       <p
         className="text-text-theme-muted text-sm"
@@ -319,20 +332,31 @@ function CatalogResults({
   }
 
   return (
-    <ul
-      className="max-h-64 space-y-1 overflow-y-auto"
-      data-testid={`${side}-catalog-list`}
-      aria-label={`${title} available units (${remainingSlots} slot(s) open)`}
-    >
-      {filteredCatalog.map((entry) => (
-        <CatalogUnitRow
-          key={formatUnitReference(entry.id, entry.family)}
-          side={side}
-          entry={entry}
-          onAdd={onAdd}
-        />
-      ))}
-    </ul>
+    <>
+      {total > entries.length && (
+        <p
+          className="text-text-theme-muted mb-2 text-xs"
+          data-testid={`${side}-catalog-truncated`}
+        >
+          Showing first {entries.length} of {total} matching units. Refine the
+          search or weight filter to see the rest.
+        </p>
+      )}
+      <ul
+        className="max-h-64 space-y-1 overflow-y-auto"
+        data-testid={`${side}-catalog-list`}
+        aria-label={`${title} available units (${remainingSlots} slot(s) open)`}
+      >
+        {entries.map((entry) => (
+          <CatalogUnitRow
+            key={formatUnitReference(entry.id, entry.family)}
+            side={side}
+            entry={entry}
+            onAdd={onAdd}
+          />
+        ))}
+      </ul>
+    </>
   );
 }
 

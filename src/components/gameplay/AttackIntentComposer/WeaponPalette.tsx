@@ -1,13 +1,16 @@
 /**
  * WeaponPalette (change `attack-phase-intent-composer`, phase 2, task 2.2).
  *
- * One row per weapon: name/location, Direct/Indirect mode selector for
+ * One compact cell per weapon: name/location, Direct/Indirect mode selector for
  * indirect-capable weapons, forecast columns (final TN + hit%) against the
  * weapon's ASSIGNED target, the assigned-target badge with the inline
  * secondary penalty (D5/D6), and block-at-source rendering: a weapon that
  * cannot legally assign to the focused working target renders its toggle
  * disabled with the rules-backed reason and a NON-COLOR-ONLY blocked glyph
  * (same a11y encoding as the movement PosturePalette).
+ *
+ * Cells flow into as many columns as fit; on desktop the list is capped in
+ * height and is the only part of the band that scrolls.
  *
  * Toggling calls `onToggleWeapon(weaponId)` — assignment routing (against
  * the focused target) lives in the store reducer, never here.
@@ -21,119 +24,316 @@ import type { WeaponFireMode } from '@/types/gameplay';
 
 import type { IWeaponPaletteRow } from './composer.types';
 
+import { recordSheetWeaponLocationLabels } from '../recordSheetLiveFacts';
+import { FOCUS_RING } from './composer.theme';
+
 export interface WeaponPaletteProps {
   readonly rows: readonly IWeaponPaletteRow[];
   readonly onToggleWeapon: (weaponId: string) => void;
   readonly onSetMode: (weaponId: string, mode: WeaponFireMode) => void;
+  /** Quad legs sit in the arm and leg slots, so they label as legs. */
+  readonly isQuad?: boolean;
+}
+
+function cellTone(row: IWeaponPaletteRow, assigned: boolean): string {
+  if (assigned) return 'border-tactical-primary/70 bg-tactical-primary/10';
+  if (row.toggleDisabled)
+    return 'border-tactical-border/60 bg-tactical-surface';
+  return 'border-tactical-border bg-tactical-surface-raised';
+}
+
+/** Assignment marker: filled check when assigned, ⊘ when blocked. */
+function ToggleMarker({
+  row,
+  assigned,
+}: {
+  readonly row: IWeaponPaletteRow;
+  readonly assigned: boolean;
+}): React.ReactElement {
+  if (row.toggleDisabled && !assigned) {
+    // Non-color-only blocked encoding (mirrors PosturePalette).
+    return (
+      <span
+        aria-hidden="true"
+        data-weapon-blocked-glyph="true"
+        className="text-tactical-opposing w-3.5 flex-none text-center"
+      >
+        {'⊘'}
+      </span>
+    );
+  }
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex h-3.5 w-3.5 flex-none items-center justify-center rounded-[3px] border text-[10px] leading-none font-bold ${
+        assigned
+          ? 'border-tactical-primary bg-tactical-primary text-tactical-surface'
+          : 'border-tactical-border-strong'
+      }`}
+    >
+      {assigned ? '✓' : ''}
+    </span>
+  );
+}
+
+const STAT_CAPTION =
+  'text-tactical-text-muted text-[10px] font-medium tracking-wide uppercase';
+
+/**
+ * The weapon's own record facts (heat, damage, S/M/L hexes), on one line
+ * under the name. Captioned and unbolded so it never reads as the bold
+ * projected TN and odds. Shown on roomy desktop only: narrow layouts keep
+ * their height, and the desktop list keeps its fixed scroll cap.
+ */
+function ListedWeaponStats({
+  row,
+}: {
+  readonly row: IWeaponPaletteRow;
+}): React.ReactElement | null {
+  const stats = row.listedStats;
+  if (!stats) return null;
+  const { heat, damage, ranges } = stats;
+  const spoken = [
+    heat !== null ? `heat ${heat}` : null,
+    damage !== null ? `damage ${damage}` : null,
+    ranges !== null
+      ? `range ${ranges.short}/${ranges.medium}/${ranges.long} hexes (short/medium/long)`
+      : null,
+  ].filter(Boolean);
+  return (
+    <div
+      className="text-tactical-text-secondary hidden min-w-0 items-baseline gap-x-2.5 overflow-hidden pl-5 text-[11px] leading-4 whitespace-nowrap tabular-nums lg:flex"
+      data-testid={`weapon-stats-${row.weaponId}`}
+      data-stat-kind="listed"
+    >
+      <span className="sr-only">{`Listed stats: ${spoken.join(', ')}`}</span>
+      {heat !== null && (
+        <span
+          aria-hidden="true"
+          className="flex-none"
+          title="Heat generated per shot"
+          data-testid={`weapon-stat-heat-${row.weaponId}`}
+        >
+          <span className={STAT_CAPTION}>Heat</span> {heat}
+        </span>
+      )}
+      {damage !== null && (
+        <span
+          aria-hidden="true"
+          className="min-w-0 truncate"
+          title={`Damage ${damage}`}
+          data-testid={`weapon-stat-damage-${row.weaponId}`}
+        >
+          <span className={STAT_CAPTION}>Dmg</span> {damage}
+        </span>
+      )}
+      {ranges !== null && (
+        <span
+          aria-hidden="true"
+          className="flex-none"
+          title={`Range in hexes: short ${ranges.short}, medium ${ranges.medium}, long ${ranges.long}`}
+          data-testid={`weapon-stat-range-${row.weaponId}`}
+        >
+          <span className={STAT_CAPTION}>Rng</span> {ranges.short}/
+          {ranges.medium}/{ranges.long}
+          <span className="text-tactical-text-muted text-[10px]"> hex</span>
+        </span>
+      )}
+    </div>
+  );
 }
 
 function WeaponRow({
   row,
+  isQuad,
   onToggleWeapon,
   onSetMode,
 }: {
   readonly row: IWeaponPaletteRow;
+  readonly isQuad: boolean;
   readonly onToggleWeapon: (weaponId: string) => void;
   readonly onSetMode: (weaponId: string, mode: WeaponFireMode) => void;
 }): React.ReactElement {
+  // Same labels as the record sheet's weapon rows; `data-location` keeps
+  // the source id.
+  const location = recordSheetWeaponLocationLabels(row.location, isQuad);
   const assigned = row.assignedTargetId !== null;
-  const reason = row.toggleDisabledReason ?? row.assignmentBlockedReason;
+  // An assigned row whose toggle is blocked is blocked from MOVING to the
+  // focused target; its existing shot is judged only by its own reason.
+  const reassignText =
+    assigned &&
+    row.toggleDisabled &&
+    row.blockedDestinationName !== undefined &&
+    row.toggleDisabledReason !== undefined
+      ? `Can't move to ${row.blockedDestinationName}: ${row.toggleDisabledReason}`
+      : undefined;
+  const reassignId = reassignText
+    ? `weapon-reassign-blocked-${row.weaponId}`
+    : undefined;
+  const reason = reassignText
+    ? row.assignmentBlockedReason
+    : (row.toggleDisabledReason ?? row.assignmentBlockedReason);
   const reasonId = reason ? `weapon-blocked-reason-${row.weaponId}` : undefined;
+  const reasonTitle =
+    !assigned && row.toggleDisabled && row.blockedDestinationName !== undefined
+      ? `Can't assign to ${row.blockedDestinationName}: ${reason ?? ''}`
+      : undefined;
+  const reassignTitle = reassignText
+    ? `Can't reassign to ${row.blockedDestinationName}: ${row.toggleDisabledReason}.${
+        row.assignmentBlockedReason
+          ? ''
+          : ` The shot on ${row.assignedTargetName} stays valid.`
+      }`
+    : undefined;
+  const toggleDescribedBy =
+    [reassignId, reasonId].filter(Boolean).join(' ') || undefined;
+  const hasDetail =
+    assigned || row.supportsIndirectMode || Boolean(reason ?? reassignText);
 
   return (
     <div
-      className="flex min-w-0 flex-wrap items-center gap-2"
+      className={`flex min-w-0 flex-col gap-0.5 rounded border px-2 py-1 ${cellTone(row, assigned)}`}
       data-testid={`weapon-palette-row-${row.weaponId}`}
       data-weapon-assigned={assigned ? 'true' : undefined}
       data-weapon-secondary={row.isSecondaryAssignment ? 'true' : undefined}
     >
-      <button
-        type="button"
-        disabled={row.toggleDisabled}
-        onClick={() => {
-          if (!row.toggleDisabled) onToggleWeapon(row.weaponId);
-        }}
-        data-testid={`weapon-toggle-${row.weaponId}`}
-        data-weapon-blocked={row.toggleDisabled ? 'true' : undefined}
-        aria-pressed={assigned}
-        aria-disabled={row.toggleDisabled}
-        aria-describedby={reasonId}
-        aria-label={`${row.weaponName} (${row.location})${
-          assigned ? `, assigned to ${row.assignedTargetName}` : ''
-        }${
-          row.toggleDisabled
-            ? ` (blocked: ${row.toggleDisabledReason ?? ''})`
-            : ''
-        }`}
-        className={`focus:ring-border-theme flex min-h-[36px] items-center gap-2 rounded px-2 py-1 text-sm font-medium transition-colors focus:ring-2 focus:ring-offset-2 focus:outline-none ${
-          row.toggleDisabled
-            ? 'bg-surface-base text-text-theme-secondary cursor-not-allowed opacity-50'
-            : assigned
-              ? 'bg-surface-deep text-text-theme-primary ring-border-theme cursor-pointer ring-1'
-              : 'bg-surface-raised hover:bg-surface-deep text-text-theme-primary cursor-pointer'
-        }`}
-      >
-        {row.toggleDisabled && (
-          // Non-color-only blocked encoding (mirrors PosturePalette).
-          <span aria-hidden="true" data-weapon-blocked-glyph="true">
-            {'⊘'}
+      <div className="flex min-w-0 items-center gap-2">
+        <button
+          type="button"
+          disabled={row.toggleDisabled}
+          onClick={() => {
+            if (!row.toggleDisabled) onToggleWeapon(row.weaponId);
+          }}
+          data-testid={`weapon-toggle-${row.weaponId}`}
+          data-weapon-blocked={row.toggleDisabled ? 'true' : undefined}
+          aria-pressed={assigned}
+          aria-disabled={row.toggleDisabled}
+          aria-describedby={toggleDescribedBy}
+          aria-label={`${row.weaponName} (${location.full})${
+            assigned ? `, assigned to ${row.assignedTargetName}` : ''
+          }${
+            reassignText
+              ? `, ${reassignText.charAt(0).toLowerCase()}${reassignText.slice(1)}`
+              : row.toggleDisabled
+                ? ` (blocked: ${row.toggleDisabledReason ?? ''})`
+                : ''
+          }`}
+          title={row.weaponName}
+          className={`-mx-1 flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded px-1 text-left text-[13px] font-medium transition-colors lg:pointer-fine:min-h-6 ${FOCUS_RING} ${
+            row.toggleDisabled
+              ? 'text-tactical-text-muted cursor-not-allowed'
+              : 'text-tactical-text-strong hover:bg-tactical-surface-hover cursor-pointer'
+          }`}
+        >
+          <ToggleMarker row={row} assigned={assigned} />
+          <span className="min-w-0 truncate">{row.weaponName}</span>
+          <span
+            aria-hidden="true"
+            className="text-tactical-text-muted flex-none text-[11px]"
+            title={location.full}
+            data-location={row.location}
+            data-testid={`weapon-location-${row.weaponId}`}
+          >
+            {location.short}
+          </span>
+        </button>
+        {row.finalToHit !== null && row.hitProbability !== null && (
+          <span
+            className="text-tactical-text-secondary flex-none text-xs tabular-nums"
+            data-testid={`weapon-forecast-${row.weaponId}`}
+          >
+            TN{' '}
+            <span className="text-tactical-text-strong font-semibold">
+              {row.finalToHit}
+            </span>
+            {' · '}
+            <span className="text-tactical-text-strong font-semibold">
+              {row.hitProbability}%
+            </span>
           </span>
         )}
-        <span>{row.weaponName}</span>
-        <span className="text-text-theme-secondary text-xs">
-          {row.location}
-        </span>
-      </button>
-      {row.supportsIndirectMode && (
-        <select
-          value={row.mode}
-          aria-describedby={reasonId}
-          onChange={(event) =>
-            onSetMode(row.weaponId, event.target.value as WeaponFireMode)
-          }
-          data-testid={`weapon-mode-${row.weaponId}`}
-          aria-label={`${row.weaponName} fire mode`}
-          className="bg-surface-raised text-text-theme-primary border-border-theme rounded border px-1 py-0.5 text-xs"
-        >
-          <option value="Direct">Direct</option>
-          <option value="Indirect">Indirect</option>
-        </select>
-      )}
-      {assigned && (
-        <span
-          className="text-text-theme-secondary text-xs"
-          data-testid={`weapon-assignment-${row.weaponId}`}
-        >
-          {'→ '}
-          {row.assignedTargetName}
-          {row.isSecondaryAssignment && row.secondaryPenalty !== null && (
-            // Inline secondary penalty at assignment time (D5/D6): visible
-            // before any commit, sourced from secondary-target-tracking.
-            <span
-              className="ml-1 font-semibold text-amber-300"
-              data-testid={`weapon-secondary-penalty-${row.weaponId}`}
+        {row.preview && (
+          // Reading before assignment: same projection, dimmed so it never
+          // reads as an assigned shot.
+          <span
+            className="text-tactical-text-muted flex-none text-xs tabular-nums"
+            data-testid={`weapon-preview-${row.weaponId}`}
+            data-forecast-kind="preview"
+            title={`If assigned to ${row.preview.targetName}`}
+          >
+            <span className="sr-only">If assigned: </span>
+            TN{' '}
+            <span className="text-tactical-text-secondary font-semibold">
+              {row.preview.finalToHit}
+            </span>
+            {' · '}
+            <span className="text-tactical-text-secondary font-semibold">
+              {row.preview.hitProbability}%
+            </span>
+          </span>
+        )}
+      </div>
+      <ListedWeaponStats row={row} />
+      {hasDetail && (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 pl-5 text-[11px] leading-4">
+          {row.supportsIndirectMode && (
+            <select
+              value={row.mode}
+              aria-describedby={reasonId}
+              onChange={(event) =>
+                onSetMode(row.weaponId, event.target.value as WeaponFireMode)
+              }
+              data-testid={`weapon-mode-${row.weaponId}`}
+              aria-label={`${row.weaponName} fire mode`}
+              className={`border-tactical-border bg-tactical-surface text-tactical-text min-h-11 rounded border px-1 py-0 text-[11px] lg:pointer-fine:min-h-0 ${FOCUS_RING}`}
             >
-              secondary +{row.secondaryPenalty}
+              <option value="Direct">Direct</option>
+              <option value="Indirect">Indirect</option>
+            </select>
+          )}
+          {assigned && (
+            <span
+              className="text-tactical-text-secondary min-w-0"
+              data-testid={`weapon-assignment-${row.weaponId}`}
+            >
+              {'→ '}
+              {row.assignedTargetName}
+              {row.isSecondaryAssignment &&
+                row.secondaryPenalty !== null &&
+                ' '}
+              {row.isSecondaryAssignment && row.secondaryPenalty !== null && (
+                // Inline secondary penalty at assignment time (D5/D6): visible
+                // before any commit, sourced from secondary-target-tracking.
+                <span
+                  className="text-tactical-allied font-semibold"
+                  data-testid={`weapon-secondary-penalty-${row.weaponId}`}
+                >
+                  secondary +{row.secondaryPenalty}
+                </span>
+              )}
             </span>
           )}
-        </span>
-      )}
-      {row.finalToHit !== null && row.hitProbability !== null && (
-        <span
-          className="text-text-theme-secondary ml-auto text-xs tabular-nums"
-          data-testid={`weapon-forecast-${row.weaponId}`}
-        >
-          TN {row.finalToHit} · {row.hitProbability}%
-        </span>
-      )}
-      {reason && (
-        <span
-          id={reasonId}
-          className="text-text-theme-secondary text-xs italic"
-          data-testid={`weapon-blocked-reason-${row.weaponId}`}
-        >
-          {reason}
-        </span>
+          {reason && (
+            <span
+              id={reasonId}
+              className="text-tactical-opposing min-w-0"
+              data-testid={`weapon-blocked-reason-${row.weaponId}`}
+              title={reasonTitle}
+            >
+              {reason}
+            </span>
+          )}
+          {reassignText && (
+            <span
+              id={reassignId}
+              className="text-tactical-text-muted min-w-0"
+              data-testid={`weapon-reassign-blocked-${row.weaponId}`}
+              title={reassignTitle}
+            >
+              {reassignText}
+            </span>
+          )}
+        </div>
       )}
     </div>
   );
@@ -143,21 +343,22 @@ export function WeaponPalette({
   rows,
   onToggleWeapon,
   onSetMode,
+  isQuad = false,
 }: WeaponPaletteProps): React.ReactElement {
   return (
     <div
-      className="flex flex-col gap-1"
+      className="min-w-0"
       data-testid="attack-weapon-palette"
       role="group"
       aria-label="Weapon palette"
     >
-      <span className="text-text-theme-secondary text-xs font-semibold uppercase">
-        Weapons
-      </span>
-      <div className="flex flex-col gap-1">
+      <div
+        className="grid [scrollbar-width:thin] [scrollbar-color:var(--tactical-border-strong)_transparent] grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))] gap-1 overflow-y-auto lg:max-h-[7.25rem] lg:pr-1"
+        data-testid="attack-weapon-palette-list"
+      >
         {rows.length === 0 && (
           <span
-            className="text-text-theme-secondary text-xs"
+            className="text-tactical-text-muted text-xs"
             data-testid="attack-weapon-palette-empty"
           >
             No weapons available.
@@ -167,6 +368,7 @@ export function WeaponPalette({
           <WeaponRow
             key={row.weaponId}
             row={row}
+            isQuad={isQuad}
             onToggleWeapon={onToggleWeapon}
             onSetMode={onSetMode}
           />

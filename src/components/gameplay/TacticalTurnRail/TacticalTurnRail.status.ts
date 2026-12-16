@@ -2,6 +2,11 @@
  * TacticalTurnRail status derivation — which compact state a rail token
  * shows and the text that names it.
  *
+ * Phase progress has one owner: the phase queue projection. A unit is
+ * pending exactly when the projection lists it in `unresolvedUnits` (the
+ * same list behind the pending badge and the End Phase gate). The rail never
+ * re-derives completion from lock states or selection.
+ *
  * V211-03: only units that cannot act this phase are skipped (shut down,
  * ejected, or unconscious pilot, the engine's `isPhaseActivationEligible` gate). A
  * prone unit still owes its activation (it may attempt to stand), so it
@@ -12,60 +17,101 @@
  *   skipped, destroyed, or withdrawn units use distinct compact states)
  */
 
-import { LockState } from '@/types/gameplay/GameSessionCoreTypes';
+import { GamePhase, LockState } from '@/types/gameplay/GameSessionCoreTypes';
 
 import type {
+  IPhaseQueueProjection,
   IRailUnit,
   TacticalTurnRailProps,
   UnitRailStatus,
 } from './TacticalTurnRail.types';
 
-const STATUS_LABEL: Record<UnitRailStatus, string> = {
+/**
+ * Token text for a unit that has finished its activation, per phase. Only
+ * phases with per-unit activations have an entry; in every other phase live
+ * units show the neutral `standby` state.
+ */
+const PHASE_DONE_LABEL: Partial<Record<GamePhase, string>> = {
+  [GamePhase.Movement]: 'Moved',
+  [GamePhase.WeaponAttack]: 'Done',
+  [GamePhase.PhysicalAttack]: 'Done',
+};
+
+const STATUS_LABEL: Record<Exclude<UnitRailStatus, 'completed'>, string> = {
   active: 'Active',
-  upcoming: 'Ready',
-  completed: 'Acted',
+  upcoming: 'Pending',
+  standby: 'Standby',
   skipped: 'Skipped',
   destroyed: 'Eliminated',
   withdrawn: 'Withdrawn',
 };
 
+type QueueView = Pick<
+  IPhaseQueueProjection,
+  'phase' | 'activeUnitId' | 'unresolvedUnits'
+>;
+
+/** Activation progress read from the queue; null outside activation phases. */
+function queueStatus(
+  unitId: string,
+  queue: QueueView,
+): Extract<UnitRailStatus, 'active' | 'upcoming'> | 'not-pending' | null {
+  if (PHASE_DONE_LABEL[queue.phase] === undefined) return null;
+  if (unitId === queue.activeUnitId) return 'active';
+  if (queue.unresolvedUnits.includes(unitId)) return 'upcoming';
+  return 'not-pending';
+}
+
 export function deriveUnitStatus(
   unitId: string,
-  activeUnitId: string | null,
+  queue: QueueView,
   unitStates: TacticalTurnRailProps['unitStates'],
 ): UnitRailStatus {
   const state = unitStates[unitId];
-  if (!state) return 'upcoming';
-
-  if (state.destroyed) return 'destroyed';
-  if (state.hasRetreated || state.isWithdrawing) return 'withdrawn';
-  if (state.shutdown || state.hasEjected || state.pilotConscious === false)
+  if (state?.destroyed) return 'destroyed';
+  if (state?.hasRetreated || state?.isWithdrawing) return 'withdrawn';
+  if (state?.shutdown || state?.hasEjected || state?.pilotConscious === false)
     return 'skipped';
-  if (state.lockState === LockState.Resolved) return 'completed';
-  if (unitId === activeUnitId) return 'active';
-  return 'upcoming';
+
+  const progress = queueStatus(unitId, queue);
+  if (progress === null) return 'standby';
+  if (progress !== 'not-pending') return progress;
+  // Side-less units never join the queue, so absence proves nothing.
+  return state?.side ? 'completed' : 'standby';
 }
 
 /**
- * Status of a unit fog hides from the viewer: turn order only. Activation
- * progress is public (the queue waits on the unit); posture and condition
- * (destroyed, withdrawn, shut down, ejected, unconscious) are live state.
+ * Status of a unit fog hides from the viewer: turn order only. Its committed
+ * activation is public (the lock is how the queue moves on). Leaving the
+ * queue without acting is not: that happens when the unit is destroyed, shut
+ * down or ejected out of sight, so such a unit keeps reading as Pending, the
+ * same as a live unit that has not acted.
  */
 export function deriveHiddenUnitStatus(
   unitId: string,
-  activeUnitId: string | null,
+  queue: QueueView,
   unitStates: TacticalTurnRailProps['unitStates'],
 ): UnitRailStatus {
-  if (unitStates[unitId]?.lockState === LockState.Resolved) return 'completed';
-  if (unitId === activeUnitId) return 'active';
-  return 'upcoming';
+  const progress = queueStatus(unitId, queue);
+  if (progress === null) return 'standby';
+  if (progress !== 'not-pending') return progress;
+  const lock = unitStates[unitId]?.lockState;
+  return lock === undefined ||
+    lock === LockState.Pending ||
+    lock === LockState.Planning
+    ? 'upcoming'
+    : 'completed';
 }
 
 /** Token text; a prone unit that still owes its turn is flagged Prone. */
 export function railStatusLabel(
   unit: Pick<IRailUnit, 'status' | 'prone'>,
+  phase: GamePhase,
 ): string {
-  const label = STATUS_LABEL[unit.status];
+  const label =
+    unit.status === 'completed'
+      ? (PHASE_DONE_LABEL[phase] ?? 'Done')
+      : STATUS_LABEL[unit.status];
   const owesTurn = unit.status === 'active' || unit.status === 'upcoming';
   return unit.prone && owesTurn ? `${label} · Prone` : label;
 }

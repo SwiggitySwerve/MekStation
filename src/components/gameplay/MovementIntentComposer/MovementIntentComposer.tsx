@@ -13,39 +13,80 @@
  *  - a BudgetResolver (affordable modes with heat + to-hit consequence lines,
  *    Forced Mode, explicit Lock-In that never auto-picks).
  *
- * It reads the `movementIntent` store slice + the phase-1 derived selectors
- * (`selectLedgerTotalMp`, `selectBudgetOptions`, `selectAffordableBudgets`) and
- * the phase-2 remaining-MP helper — EVERY MP / heat / to-hit value comes from
- * `movement-system` code paths. Lock-In records the explicit mode via `lockIn`
- * then commits the whole composed sequence atomically via `commitComposedMovement`
- * (which resets the composition). Posture hotkeys + Backspace pop live here
- * (task 4.5); waypoint placement + Backspace on the MAP is owned by phase 3.
+ * The map supplies the checked options for this draft. Lock In commits the
+ * chosen mode, clearing the draft only when the session accepts the order.
+ * This panel owns posture shortcuts. The map owns waypoints and Backspace.
  *
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-movement-intent/spec.md
+ * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { PostureActionType } from '@/types/gameplay';
+import type { IMovementIntentState, PostureActionType } from '@/types/gameplay';
 
-import { useGameplaySelector } from '@/stores/useGameplayStore';
+import {
+  useGameplaySelector,
+  useGameplayStore,
+} from '@/stores/useGameplayStore';
 import {
   selectBudgetOptions,
   selectLedgerTotalMp,
   selectLedgerTotalMpForMode,
-  type IBudgetProjectionContext,
+  selectSameHexTurn,
 } from '@/stores/useGameplayStore.movementIntent';
 import { MovementType } from '@/types/gameplay';
 
 import type { IMovementComposerContext } from './composer.types';
 
+import {
+  isOneShotShortcutBlocked,
+  postureActionForKey,
+} from '../help/tacticalShortcuts';
 import { BudgetResolver } from './BudgetResolver';
 import { buildCostLedgerRows, CostLedger } from './CostLedger';
 import { PosturePalette } from './PosturePalette';
 import { buildPosturePaletteEntries } from './posturePaletteSource';
 
+/** The next decision the compact row is waiting on. */
+type ComposerNextStep =
+  | 'plot-or-stay'
+  | 'choose-mode'
+  | 'lock-in'
+  | 'recompose';
+
+function lockInHint(
+  step: ComposerNextStep,
+  turningInPlace: boolean,
+): string | null {
+  switch (step) {
+    case 'recompose':
+      return 'Change the route or remove an order to continue.';
+    case 'plot-or-stay':
+      return 'Hold position to stay stationary with no movement heat, or choose a path, facing or posture.';
+    case 'choose-mode':
+      return turningInPlace
+        ? 'Choose a ground mode. A destination replaces this turn.'
+        : 'Choose a budget, then lock in.';
+    case 'lock-in':
+      return turningInPlace
+        ? 'Lock in to turn here. A destination replaces this turn.'
+        : null;
+  }
+}
+
 export interface MovementIntentComposerProps {
   readonly context: IMovementComposerContext;
+}
+
+// The draft lives in memory only, so it is "kept", not "saved". No engine
+// detail or coordinates: under fog the reason itself can leak hidden units.
+const DECLINED_LOCK_IN_FEEDBACK =
+  'Move declined. Your draft is kept. Adjust the route and try again.';
+
+/** The draft (by `items` identity) and unit a declined Lock-In left behind. */
+interface IDeclinedLockIn {
+  readonly items: IMovementIntentState['items'];
+  readonly unitId: string | undefined;
 }
 
 const IMPLICIT_HULL_DOWN_EXIT_ROW = {
@@ -57,15 +98,6 @@ const IMPLICIT_STAND_UP_ROW = {
   id: 'implicit-stand-up',
   label: 'Stand Up',
 } as const;
-
-/** Posture hotkeys — must not collide with facing (D = Rotate Right) etc. */
-const POSTURE_HOTKEYS: Readonly<Record<string, PostureActionType>> = {
-  e: 'EVADE',
-  s: 'STAND_UP',
-  c: 'CAREFUL_STAND',
-  p: 'GO_PRONE',
-  h: 'HULL_DOWN',
-};
 
 export function MovementIntentComposer({
   context,
@@ -83,6 +115,9 @@ export function MovementIntentComposer({
   );
 
   const [pendingMode, setPendingMode] = useState<MovementType | null>(null);
+  const [declinedLockIn, setDeclinedLockIn] = useState<IDeclinedLockIn | null>(
+    null,
+  );
 
   const {
     active,
@@ -94,9 +129,12 @@ export function MovementIntentComposer({
     hasJustStood,
   } = context;
 
-  const budgetContext = useMemo<IBudgetProjectionContext | null>(() => {
-    if (!capability || !unit) return null;
-    return {
+  // In a game, use the exact same verdict the map computed for this draft.
+  // Standalone previews without a board can only compare costs against MP.
+  const budgetOptions = useMemo(() => {
+    if (context.budgetOptions) return context.budgetOptions;
+    if (!capability || !unit) return [];
+    return selectBudgetOptions(movementIntent, {
       capability,
       currentHeat: unit.heat,
       movementHeatProfile,
@@ -105,8 +143,10 @@ export function MovementIntentComposer({
       unitId: unit.id,
       session,
       hasJustStood,
-    };
+    });
   }, [
+    context.budgetOptions,
+    movementIntent,
     capability,
     unit,
     movementHeatProfile,
@@ -115,32 +155,42 @@ export function MovementIntentComposer({
     hasJustStood,
   ]);
 
-  const budgetOptions = useMemo(
-    () =>
-      budgetContext ? selectBudgetOptions(movementIntent, budgetContext) : [],
-    [movementIntent, budgetContext],
-  );
-
-  // Retained standing MP paid earlier in this Movement phase (sourced from the
-  // single `selectBudgetOptions` owner so CostLedger total, rows, and chips
-  // never drift or double-charge).
-  const walkBudget = budgetOptions.find(
-    (budget) => budget.mode === MovementType.Walk,
-  );
-  const retainedStandingCost = walkBudget
-    ? Math.max(
-        0,
-        walkBudget.ledgerMp -
-          selectLedgerTotalMpForMode(movementIntent, MovementType.Walk),
-      )
-    : 0;
-  const ledgerTotalMp =
-    selectLedgerTotalMp(movementIntent) + retainedStandingCost;
-
   const affordableBudgets = useMemo(
     () => budgetOptions.filter((budget) => budget.affordable),
     [budgetOptions],
   );
+
+  // Synchronous validity projection: even before the cleanup effect runs after
+  // a world change, a no-longer-affordable pending mode cannot enable Lock-In.
+  const effectivePendingMode =
+    pendingMode !== null &&
+    affordableBudgets.some((budget) => budget.mode === pendingMode)
+      ? pendingMode
+      : null;
+
+  // The ledger prices the budget being composed for: the picked mode, else a
+  // Forced Mode, else ground (Walk). Totals and rows come from the budget
+  // owner (`ledgerMp`, `selectLedgerTotalMpForMode`), never local pricing.
+  const ledgerMode =
+    effectivePendingMode ??
+    (affordableBudgets.length === 1
+      ? affordableBudgets[0].mode
+      : MovementType.Walk);
+  const ledgerBudget =
+    budgetOptions.find((budget) => budget.mode === ledgerMode) ??
+    budgetOptions.find((budget) => budget.mode === MovementType.Walk);
+  const ledgerModeTotal = ledgerBudget
+    ? selectLedgerTotalMpForMode(movementIntent, ledgerBudget.mode)
+    : selectLedgerTotalMp(movementIntent);
+
+  // Retained standing MP paid earlier in this Movement phase: the part of
+  // the budget's total not composed here, so total, rows, and chips never
+  // drift or double-charge.
+  const retainedStandingCost = ledgerBudget
+    ? Math.max(0, ledgerBudget.ledgerMp - ledgerModeTotal)
+    : 0;
+  const ledgerTotalMp = ledgerModeTotal + retainedStandingCost;
+  const jumpLedger = ledgerBudget?.mode === MovementType.Jump;
 
   // Live Intersection: the highest remaining MP across still-affordable budgets
   // gates the posture palette (an action costing more than this fits nowhere).
@@ -176,12 +226,12 @@ export function MovementIntentComposer({
         movementIntent,
         retainedStandingCost,
         implicitStandingRow,
+        ledgerMode,
       ),
-    [movementIntent, retainedStandingCost, implicitStandingRow],
+    [movementIntent, retainedStandingCost, implicitStandingRow, ledgerMode],
   );
 
-  // World-change recompose state: the composed total exceeds every budget. The
-  // ledger flags it and Lock-In is blocked until the player removes items.
+  // World changes or an invalid route can rule out every budget.
   const overEveryBudget =
     movementIntent.items.length > 0 && affordableBudgets.length === 0;
 
@@ -190,13 +240,14 @@ export function MovementIntentComposer({
   // @spec openspec/specs/movement-system/spec.md (Stationary unit generates no movement heat)
   const stationaryLockIn = movementIntent.items.length === 0;
 
-  // Synchronous validity projection: even before the cleanup effect runs after
-  // a world change, a no-longer-affordable pending mode cannot enable Lock-In.
-  const effectivePendingMode =
-    pendingMode !== null &&
-    affordableBudgets.some((budget) => budget.mode === pendingMode)
-      ? pendingMode
-      : null;
+  // The single next choice the row foregrounds (mirrors the Lock In hint).
+  const nextStep: ComposerNextStep = overEveryBudget
+    ? 'recompose'
+    : stationaryLockIn
+      ? 'plot-or-stay'
+      : effectivePendingMode === null
+        ? 'choose-mode'
+        : 'lock-in';
 
   // Keep the pending mode valid: if a world change makes it unaffordable, clear
   // it so Lock-In cannot fire against a stale choice (never re-pick for them).
@@ -226,6 +277,14 @@ export function MovementIntentComposer({
       lockIn(committedMode);
       commitComposedMovement(movementIntent, committedMode);
       setPendingMode(null);
+      // The commit is synchronous. Acceptance resets the draft; a decline
+      // keeps its items and drops the lock; a commit that never reached the
+      // engine leaves the lock in place (no outcome to report).
+      const after = useGameplayStore.getState().movementIntent;
+      const declined = after.items.length > 0 && after.lockedMode === null;
+      setDeclinedLockIn(
+        declined ? { items: after.items, unitId: unit?.id } : null,
+      );
     },
     [
       overEveryBudget,
@@ -234,26 +293,32 @@ export function MovementIntentComposer({
       lockIn,
       commitComposedMovement,
       movementIntent,
+      unit?.id,
     ],
   );
 
-  // Posture hotkeys (task 4.5). Ignored while typing in a field; only the LEGAL,
+  const handlePickMode = useCallback((mode: MovementType) => {
+    setDeclinedLockIn(null);
+    setPendingMode(mode);
+  }, []);
+
+  // Any edit replaces `items`, and a unit, phase or session change resets the
+  // draft, so the notice only shows for the exact draft that was declined.
+  const showDeclinedFeedback =
+    declinedLockIn !== null &&
+    declinedLockIn.items === movementIntent.items &&
+    declinedLockIn.unitId === unit?.id;
+
+  // Posture hotkeys (task 4.5), owned by `tacticalShortcuts` and disjoint from
+  // the board's camera keys. Form fields, dialogs, chords, held keys and
+  // already-handled events are ignored; only the LEGAL,
   // ENABLED posture bound to the key fires — a disabled/absent posture is a
   // no-op so a hotkey can never smuggle in an unaffordable action.
   useEffect(() => {
     if (!active) return;
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      const target = event.target as HTMLElement | null;
-      const tag = target?.tagName;
-      if (
-        tag === 'INPUT' ||
-        tag === 'TEXTAREA' ||
-        target?.isContentEditable === true
-      ) {
-        return;
-      }
-      const action = POSTURE_HOTKEYS[event.key.toLowerCase()];
+      if (isOneShotShortcutBlocked(event)) return;
+      const action = postureActionForKey(event.key);
       if (!action) return;
       const entry = postureEntries.find(
         (candidate) => candidate.action === action,
@@ -269,54 +334,49 @@ export function MovementIntentComposer({
   if (!active) return null;
 
   return (
-    // Horizontal 3-panel band: the dock is PRIMARY-ACTION chrome, not FOCUS —
-    // stacking the panels vertically tripled the dock height and squeezed the
-    // hex map (FOCUS) to a sliver. Side-by-side panels use the dock's spare
-    // width and keep the band compact; flex-wrap degrades to stacking only
-    // when the viewport is genuinely too narrow.
-    // `w-full` makes the band claim the dock's full row so the three columns
-    // actually flex into the available width (without it the root sizes to
-    // content and strands the right half of the band as dead space —
-    // re-audit VD-03).
+    // Compact dock row: posture | cost | mode + Lock In. The dock is
+    // PRIMARY-ACTION chrome, not FOCUS, so the row targets ~120-155px at
+    // 1280-1920 wide; the posture list and ledger rows are bounded scroll
+    // regions so they can never push the resolver or the board offscreen.
+    // Below `lg` the sections stack (posture and cost side by side from `sm`,
+    // the resolver spanning full width) in the same DOM / tab order.
     <div
-      className="flex w-full min-w-0 flex-wrap items-start gap-x-6 gap-y-3"
+      className="text-tactical-text lg:divide-tactical-border grid w-full min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1.35fr)] lg:gap-0 lg:divide-x"
       data-testid="movement-intent-composer"
+      data-composer-layout="compact-row"
+      data-composer-next-step={nextStep}
       role="group"
       aria-label="Movement intent composer"
     >
-      <div className="min-w-52 flex-1">
+      <div className="min-w-0 lg:pr-4">
         <PosturePalette
           entries={postureEntries}
           onAddPosture={handleAddPosture}
         />
       </div>
-      <div className="min-w-64 flex-[2]">
+      <div className="min-w-0 lg:px-4">
         <CostLedger
           rows={ledgerRows}
           ledgerTotalMp={ledgerTotalMp}
+          totalLabel={jumpLedger ? 'Jump total' : undefined}
+          jumpLandingMp={ledgerBudget?.jumpLandingMp}
           budgetOptions={budgetOptions}
           overEveryBudget={overEveryBudget}
           onRemoveRow={removeIntentItem}
         />
       </div>
-      <div className="min-w-56 flex-1">
+      <div className="min-w-0 sm:col-span-2 lg:col-span-1 lg:pl-4">
         <BudgetResolver
           affordableBudgets={affordableBudgets}
           pendingMode={effectivePendingMode}
           lockBlocked={overEveryBudget}
           stationaryLockIn={stationaryLockIn}
-          // The enablement hint lives NEXT TO Lock In (re-audit VD-03/UXF-03:
-          // it previously floated ~450px away in the dock's trailing region).
-          hint={
-            overEveryBudget
-              ? 'Over budget — remove items.'
-              : stationaryLockIn
-                ? 'Lock In to stay stationary (no movement heat), or pick a path or posture.'
-                : effectivePendingMode === null
-                  ? 'Choose a budget, then lock in.'
-                  : null
-          }
-          onPickMode={setPendingMode}
+          hint={lockInHint(
+            nextStep,
+            Boolean(selectSameHexTurn(movementIntent)),
+          )}
+          feedback={showDeclinedFeedback ? DECLINED_LOCK_IN_FEEDBACK : null}
+          onPickMode={handlePickMode}
           onLockIn={handleLockIn}
         />
       </div>

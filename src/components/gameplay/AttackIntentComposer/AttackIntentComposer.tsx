@@ -33,14 +33,20 @@ import { Facing } from '@/types/gameplay';
 
 import type { IAttackComposerContext } from './composer.types';
 
-import { projectComposerAssignments } from './AttackIntentComposer.forecast';
+import {
+  projectComposerAssignments,
+  projectFocusedTargetPreview,
+} from './AttackIntentComposer.forecast';
 import {
   anyLegalAssignment,
   buildLedgerModel,
+  buildFocusedTargetReadout,
   buildResolverGroupLines,
   buildTwistOptions,
   buildWeaponPaletteRows,
+  type IFocusedTargetReadout,
 } from './AttackIntentComposer.model';
+import { SECTION_LABEL } from './composer.theme';
 import { HeatEffectLedger } from './HeatEffectLedger';
 import { TwistControl } from './TwistControl';
 import { VolleyResolver } from './VolleyResolver';
@@ -74,9 +80,13 @@ export function AttackIntentComposer({
     () => projectComposerAssignments(attackIntent, context),
     [attackIntent, context],
   );
+  const preview = useMemo(
+    () => projectFocusedTargetPreview(attackIntent, context),
+    [attackIntent, context],
+  );
   const paletteRows = useMemo(
-    () => buildWeaponPaletteRows(attackIntent, context, projection),
-    [attackIntent, context, projection],
+    () => buildWeaponPaletteRows(attackIntent, context, projection, preview),
+    [attackIntent, context, projection, preview],
   );
   const ledgerModel = useMemo(
     () => buildLedgerModel(attackIntent, context, projection),
@@ -84,6 +94,10 @@ export function AttackIntentComposer({
   );
   const resolverGroups = useMemo(
     () => buildResolverGroupLines(attackIntent, context),
+    [attackIntent, context],
+  );
+  const focusedTarget = useMemo(
+    () => buildFocusedTargetReadout(attackIntent, context),
     [attackIntent, context],
   );
   const fireEnabled = anyLegalAssignment(attackIntent, context, projection);
@@ -110,29 +124,42 @@ export function AttackIntentComposer({
         : 'No legal assignment in the volley — adjust targets, fire mode or twist.';
 
   return (
-    // Horizontal band mirroring the movement composer: the dock is
-    // PRIMARY-ACTION chrome, not FOCUS — side-by-side panels keep the band
-    // compact; flex-wrap degrades to stacking only when genuinely narrow.
+    // One horizontal planning band on desktop: weapons (with target and
+    // twist in its header) | heat & effect | volley resolution. Only the
+    // weapon and target lists scroll; below `lg` the panels stack and the
+    // dock's own scroll keeps every control reachable.
     <div
-      className="flex w-full min-w-0 flex-wrap items-start gap-x-6 gap-y-3"
+      className="border-tactical-border bg-tactical-surface text-tactical-text grid w-full min-w-0 grid-cols-1 gap-3 rounded-md border p-2.5 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,18rem)_minmax(14rem,16.5rem)] lg:gap-0 lg:p-0"
       data-testid="attack-intent-composer"
       role="group"
       aria-label="Attack intent composer"
     >
-      <div className="min-w-64 flex-[2]">
+      <section
+        className="flex min-w-0 flex-col gap-1.5 lg:px-3 lg:py-2"
+        data-testid="attack-weapons-section"
+        aria-label="Weapons and target"
+      >
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 xl:flex-nowrap">
+          <span className={SECTION_LABEL}>Weapons</span>
+          <FocusedTarget readout={focusedTarget} />
+          <div className="ml-auto">
+            <TwistControl
+              options={twistOptions}
+              onSetTwist={setComposedTwist}
+            />
+          </div>
+        </div>
         <WeaponPalette
           rows={paletteRows}
+          isQuad={unit?.isQuad ?? false}
           onToggleWeapon={toggleWeaponAssignment}
           onSetMode={setAssignmentMode}
         />
-      </div>
-      <div className="min-w-40 flex-none">
-        <TwistControl options={twistOptions} onSetTwist={setComposedTwist} />
-      </div>
-      <div className="min-w-64 flex-1">
+      </section>
+      <section className="border-tactical-border min-w-0 border-t pt-2.5 lg:border-t-0 lg:border-l lg:px-3 lg:py-2">
         <HeatEffectLedger model={ledgerModel} />
-      </div>
-      <div className="min-w-56 flex-1">
+      </section>
+      <section className="border-tactical-border bg-tactical-surface-raised flex min-w-0 flex-col border-t pt-2.5 lg:rounded-r-md lg:border-t-0 lg:border-l lg:px-3 lg:py-2">
         <VolleyResolver
           groups={resolverGroups}
           fireEnabled={fireEnabled}
@@ -140,8 +167,38 @@ export function AttackIntentComposer({
           onFire={handleFire}
           onHoldFire={holdFire}
         />
-      </div>
+      </section>
     </div>
+  );
+}
+
+/** Target readout: who new assignments go to, or how to pick one. */
+function FocusedTarget({
+  readout,
+}: {
+  readonly readout: IFocusedTargetReadout | null;
+}): React.ReactElement {
+  return (
+    <span
+      className="flex min-w-0 items-baseline gap-1.5 text-[13px]"
+      data-testid="attack-focused-target"
+      data-target-id={readout?.targetId}
+      aria-live="polite"
+    >
+      <span className="text-tactical-text-muted flex-none">Target</span>
+      {readout ? (
+        <span
+          className="text-tactical-text-strong min-w-0 truncate font-semibold"
+          title={readout.targetName}
+        >
+          {readout.targetName}
+        </span>
+      ) : (
+        <span className="text-tactical-text-secondary min-w-0 truncate italic">
+          No target - select an enemy on the map
+        </span>
+      )}
+    </span>
   );
 }
 

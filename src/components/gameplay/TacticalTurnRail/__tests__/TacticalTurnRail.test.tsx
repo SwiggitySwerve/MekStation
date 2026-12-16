@@ -40,13 +40,15 @@ const UNIT_STATES = {
 const projection = (
   activeUnitId: string | null,
   gameUnits: readonly IGameUnit[],
+  phase: GamePhase = GamePhase.Movement,
+  unresolvedUnits: readonly string[] = ['allied-live', 'opposing-live'],
 ): IPhaseQueueProjection => ({
   round: 2,
-  phase: GamePhase.Movement,
+  phase,
   activeSide: GameSide.Player,
   activeUnitId,
   initiativeOrder: gameUnits.map((gameUnit) => gameUnit.id),
-  unresolvedUnits: ['allied-live', 'opposing-live'],
+  unresolvedUnits,
   blockers: [],
 });
 
@@ -56,6 +58,9 @@ interface RailFixtureOptions {
   readonly playerSide?: GameSide;
   readonly gameUnits?: readonly IGameUnit[];
   readonly unitStates?: Record<string, IUnitGameState>;
+  readonly phase?: GamePhase;
+  readonly unresolvedUnits?: readonly string[];
+  readonly isHiddenFromViewer?: (unitId: string) => boolean;
 }
 
 function renderRail({
@@ -64,17 +69,20 @@ function renderRail({
   playerSide = GameSide.Player,
   gameUnits = GAME_UNITS,
   unitStates = UNIT_STATES,
+  phase = GamePhase.Movement,
+  unresolvedUnits,
+  isHiddenFromViewer = () => false,
 }: RailFixtureOptions = {}): void {
   render(
     <TacticalTurnRail
-      projection={projection(activeUnitId, gameUnits)}
+      projection={projection(activeUnitId, gameUnits, phase, unresolvedUnits)}
       gameUnits={gameUnits}
       unitStates={unitStates}
       shellMode={shellMode}
       playerSide={playerSide}
       turn={2}
-      phase={GamePhase.Movement}
-      isHiddenFromViewer={() => false}
+      phase={phase}
+      isHiddenFromViewer={isHiddenFromViewer}
       selectedUnitId={null}
       onUnitSelect={jest.fn()}
     />,
@@ -253,6 +261,116 @@ describe('TacticalTurnRail activation-eligible prone units (V211-03)', () => {
     expect(byId('rail-unit-allied-live')).toHaveAttribute(
       'data-status',
       'skipped',
+    );
+  });
+});
+
+// Live solo: a committed move leaves the unit Locked (not Resolved). The
+// phase queue already counts it done (0 pending, End Phase open), so the
+// rail must read the same queue rather than its own lock-state guess.
+describe('TacticalTurnRail per-unit phase progress', () => {
+  const locked = {
+    'allied-live': state('allied-live', GameSide.Player, {
+      lockState: LockState.Locked,
+    }),
+    'opposing-live': state('opposing-live', GameSide.Opponent, {
+      lockState: LockState.Locked,
+    }),
+  };
+
+  it('shows committed movers as Moved once the queue has no pending units', () => {
+    renderRail({
+      activeUnitId: null,
+      unitStates: { ...UNIT_STATES, ...locked },
+      unresolvedUnits: [],
+    });
+    const atlas = byId('rail-unit-allied-live');
+    expect(atlas).toHaveAttribute('data-status', 'completed');
+    expect(atlas).toHaveAccessibleName('Atlas — Moved');
+    expect(byId('rail-unit-opposing-live')).toHaveAccessibleName(
+      'Marauder — Moved',
+    );
+    expect(byId('rail-unit-allied-destroyed')).toHaveTextContent('Eliminated');
+    expect(byId('rail-unit-opposing-withdrawn')).toHaveTextContent('Withdrawn');
+  });
+
+  it('labels units the queue still waits on as Pending', () => {
+    renderRail({ activeUnitId: 'allied-live' });
+    expect(byId('rail-unit-allied-live')).toHaveAccessibleName(
+      'Atlas — Active',
+    );
+    const waiting = byId('rail-unit-opposing-live');
+    expect(waiting).toHaveAttribute('data-status', 'upcoming');
+    expect(waiting).toHaveAccessibleName('Marauder — Pending');
+  });
+
+  it.each([GamePhase.WeaponAttack, GamePhase.PhysicalAttack])(
+    'shows finished units as Done in %s',
+    (phase) => {
+      renderRail({
+        phase,
+        activeUnitId: 'opposing-live',
+        unresolvedUnits: ['opposing-live'],
+        unitStates: { ...UNIT_STATES, ...locked },
+      });
+      expect(byId('rail-unit-allied-live')).toHaveAccessibleName(
+        'Atlas — Done',
+      );
+    },
+  );
+
+  it.each([GamePhase.Initiative, GamePhase.Heat, GamePhase.End])(
+    'uses a neutral label outside activation phases (%s)',
+    (phase) => {
+      renderRail({
+        phase,
+        activeUnitId: null,
+        unresolvedUnits: [],
+        unitStates: {
+          ...UNIT_STATES,
+          'allied-live': state('allied-live', GameSide.Player, {
+            lockState: LockState.Resolved,
+          }),
+        },
+      });
+      for (const id of ['allied-live', 'opposing-live']) {
+        expect(byId(`rail-unit-${id}`)).toHaveAttribute(
+          'data-status',
+          'standby',
+        );
+        expect(byId(`rail-unit-${id}`)).toHaveTextContent('Standby');
+      }
+      expect(byId('rail-unit-allied-destroyed')).toHaveTextContent(
+        'Eliminated',
+      );
+    },
+  );
+
+  it('shows a hidden committed mover as Moved but conceals a hidden exit', () => {
+    renderRail({
+      activeUnitId: null,
+      unresolvedUnits: [],
+      unitStates: { ...UNIT_STATES, ...locked },
+      isHiddenFromViewer: (id) =>
+        id === 'opposing-live' || id === 'opposing-withdrawn',
+    });
+    expect(byId('rail-unit-opposing-live')).toHaveAccessibleName(
+      'Marauder — Moved',
+    );
+    // Left the queue without acting: reads like any unit yet to act, so fog
+    // still hides the withdrawal itself.
+    const exited = byId('rail-unit-opposing-withdrawn');
+    expect(exited).toHaveAttribute('data-status', 'upcoming');
+    expect(exited).toHaveAccessibleName('Locust — Pending');
+  });
+
+  it('keeps a hidden unit the queue waits on visibly pending', () => {
+    renderRail({
+      activeUnitId: 'allied-live',
+      isHiddenFromViewer: (id) => id === 'opposing-live',
+    });
+    expect(byId('rail-unit-opposing-live')).toHaveAccessibleName(
+      'Marauder — Pending',
     );
   });
 });

@@ -104,6 +104,9 @@ export function useTacticalCommandDispatch(
         </>
       }
     >
+      {pending.command.confirmationDetail && (
+        <p>{pending.command.confirmationDetail}</p>
+      )}
       <p>Confirm {pending.command.label.toLowerCase()}?</p>
     </DialogTemplate>
   ) : null;

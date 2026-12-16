@@ -1,0 +1,110 @@
+/**
+ * The friendly right-rail record sheet reads as one accessible instrument:
+ * a named region, a heat meter, an aligned armor/structure table with a
+ * rear column, and a numeric wound readout. Values come from the same
+ * props and live projection as before; only their presentation changed.
+ *
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ */
+import '@testing-library/jest-dom';
+import { render, screen, within } from '@testing-library/react';
+
+import {
+  createDemoMaxArmor,
+  createDemoMaxStructure,
+  createDemoSession,
+} from '@/__fixtures__/gameplay';
+import { MAX_HEAT } from '@/constants/heat';
+import { GameSide } from '@/types/gameplay';
+
+import { RecordSheetDisplay } from '../RecordSheetDisplay';
+
+const OWN = 'unit-player-1';
+
+function renderSheet() {
+  const session = createDemoSession();
+  const base = session.currentState.units[OWN];
+  const state = {
+    ...base,
+    heat: 9,
+    pilotWounds: 2,
+    armor: { ...base.armor, center_torso: 11, center_torso_rear: 4 },
+    structure: { ...base.structure, center_torso: 7 },
+  };
+  const maxArmor = createDemoMaxArmor()[OWN];
+  const maxStructure = createDemoMaxStructure()[OWN];
+  render(
+    <RecordSheetDisplay
+      unitName="Atlas"
+      designation="AS7-D"
+      state={state}
+      maxArmor={maxArmor}
+      maxStructure={maxStructure}
+      weapons={[]}
+      pilotName="Regular"
+      gunnery={4}
+      piloting={5}
+      heatSinks={20}
+      side={GameSide.Player}
+      tonnage={100}
+    />,
+  );
+  return { maxArmor, maxStructure };
+}
+
+describe('friendly record sheet instrument', () => {
+  it('is a named region keyed to the selected unit', () => {
+    renderSheet();
+    const region = screen.getByRole('region', { name: 'Atlas record sheet' });
+    expect(region).toHaveAttribute('data-testid', 'record-sheet');
+  });
+
+  it('exposes live heat as a meter against the heat scale', () => {
+    renderSheet();
+    const meter = screen.getByRole('meter', { name: 'Heat' });
+    expect(meter).toHaveAttribute('aria-valuenow', '9');
+    expect(meter).toHaveAttribute('aria-valuemin', '0');
+    expect(meter).toHaveAttribute('aria-valuemax', String(MAX_HEAT));
+    expect(meter).toHaveAttribute('aria-valuetext', `9 of ${MAX_HEAT}`);
+  });
+
+  it('lays armor, rear armor and structure out as one aligned table', () => {
+    const { maxArmor, maxStructure } = renderSheet();
+    const table = screen.getByRole('table', {
+      name: 'Armor and structure by location',
+    });
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent),
+    ).toEqual(['Location', 'Armor', 'Rear', 'Structure']);
+
+    const ct = within(table).getByTestId('location-row-center_torso');
+    expect(ct).toHaveAttribute('role', 'row');
+    expect(within(ct).getByRole('rowheader')).toHaveTextContent('Center Torso');
+    expect(
+      within(ct)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    ).toEqual([
+      `11/${maxArmor.center_torso}`,
+      `4/${maxArmor.center_torso_rear}`,
+      `7/${maxStructure.center_torso}`,
+    ]);
+
+    // A location without rear armor keeps its column with an explicit
+    // "no rear armor" cell rather than shifting structure left.
+    const head = within(table).getByTestId('location-row-head');
+    const headCells = within(head).getAllByRole('cell');
+    expect(headCells).toHaveLength(3);
+    expect(headCells[1]).toHaveAccessibleName('No rear armor');
+    expect(headCells[2]).toHaveTextContent(`/${maxStructure.head}`);
+  });
+
+  it('reads pilot wounds as a number as well as pips', () => {
+    renderSheet();
+    const wounds = screen.getByRole('group', { name: 'Wounds: 2 of 6' });
+    expect(wounds).toHaveAttribute('data-testid', 'pilot-wounds');
+    expect(wounds).toHaveTextContent('2/6');
+  });
+});

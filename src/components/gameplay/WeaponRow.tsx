@@ -2,10 +2,53 @@ import React from 'react';
 
 import { IWeaponStatus } from '@/types/gameplay';
 
+import { recordSheetWeaponLocationLabels } from './recordSheetLiveFacts';
+
 interface WeaponRowProps {
   weapon: IWeaponStatus;
   isSelected: boolean;
   onToggle?: () => void;
+  /** Quad legs sit in the arm and leg slots, so they label as legs. */
+  isQuad?: boolean;
+}
+
+/**
+ * Loc cell: a record-sheet code with the full name for assistive tech and
+ * hover. `data-location` keeps the exact source id. An unknown location
+ * shows its source string, truncated only visually.
+ */
+function WeaponLocation({
+  weapon,
+  isQuad,
+  className,
+  testIdSuffix,
+}: {
+  weapon: IWeaponStatus;
+  isQuad: boolean;
+  className: string;
+  testIdSuffix: string;
+}): React.ReactElement {
+  const { short, full } = recordSheetWeaponLocationLabels(
+    weapon.location,
+    isQuad,
+  );
+  return (
+    <span
+      className={`text-text-theme-secondary truncate ${className}`}
+      title={full}
+      data-location={weapon.location}
+      data-testid={`weapon-location-${weapon.id}${testIdSuffix}`}
+    >
+      {short === full ? (
+        full
+      ) : (
+        <>
+          <span aria-hidden="true">{short}</span>
+          <span className="sr-only">{full}</span>
+        </>
+      )}
+    </span>
+  );
 }
 
 /**
@@ -29,9 +72,9 @@ function InlineAmmoCounter({
     max !== undefined && max > 0 && weapon.ammoRemaining / max <= 0.25;
   const empty = weapon.ammoRemaining === 0;
   const color = empty
-    ? 'text-red-600'
+    ? 'text-tactical-danger'
     : low
-      ? 'text-amber-600'
+      ? 'text-tactical-primary'
       : 'text-text-theme-secondary';
   return (
     <span
@@ -64,7 +107,7 @@ function WeaponStatusBadges({
     <span className="flex items-center gap-1">
       {weapon.destroyed && (
         <span
-          className="rounded bg-red-600/15 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-red-600 uppercase"
+          className="border-tactical-danger/50 bg-tactical-danger/15 text-tactical-danger rounded-sm border px-1.5 py-px text-[10px] font-semibold tracking-wide uppercase"
           data-testid={`weapon-destroyed-${weapon.id}`}
         >
           Destroyed
@@ -72,7 +115,7 @@ function WeaponStatusBadges({
       )}
       {weapon.jammed && !weapon.destroyed && (
         <span
-          className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-amber-600 uppercase"
+          className="border-tactical-primary/50 bg-tactical-primary/15 text-tactical-primary rounded-sm border px-1.5 py-px text-[10px] font-semibold tracking-wide uppercase"
           data-testid={`weapon-jammed-${weapon.id}`}
         >
           Jammed
@@ -86,6 +129,7 @@ export function WeaponRow({
   weapon,
   isSelected,
   onToggle,
+  isQuad = false,
 }: WeaponRowProps): React.ReactElement {
   // Per `add-interactive-combat-core-ui` § 7.3: jammed weapons are
   // disabled for the turn just like destroyed ones, but they stay
@@ -97,12 +141,12 @@ export function WeaponRow({
     : weapon.jammed
       ? 'opacity-70'
       : weapon.firedThisTurn
-        ? 'bg-yellow-50'
+        ? 'bg-tactical-primary/[0.08]'
         : '';
 
   return (
     <div
-      className={`hover:bg-surface-deep px-3 py-3 md:flex md:items-center md:px-2 md:py-1 ${rowClasses}`}
+      className={`hover:bg-tactical-text/[0.03] px-3 py-3 tabular-nums md:flex md:items-center md:px-2.5 md:py-1.5 ${rowClasses}`}
       onClick={isAvailable && onToggle ? onToggle : undefined}
       style={{ cursor: isAvailable && onToggle ? 'pointer' : 'default' }}
       data-testid={`weapon-row-${weapon.id}`}
@@ -128,9 +172,12 @@ export function WeaponRow({
             {weapon.name}
           </span>
           <WeaponStatusBadges weapon={weapon} />
-          <span className="text-text-theme-secondary text-sm">
-            {weapon.location}
-          </span>
+          <WeaponLocation
+            weapon={weapon}
+            isQuad={isQuad}
+            className="max-w-[40%] text-sm"
+            testIdSuffix="-mobile"
+          />
         </div>
         <div className="text-text-theme-secondary flex items-center gap-4 pl-8 text-sm">
           <span data-testid={`weapon-heat-${weapon.id}-mobile`}>
@@ -165,9 +212,12 @@ export function WeaponRow({
           {weapon.name}
         </span>
         <WeaponStatusBadges weapon={weapon} />
-        <span className="text-text-theme-secondary w-16 text-xs">
-          {weapon.location}
-        </span>
+        <WeaponLocation
+          weapon={weapon}
+          isQuad={isQuad}
+          className="w-16 text-xs"
+          testIdSuffix=""
+        />
         <span
           className="text-text-theme-secondary w-8 text-center text-xs"
           data-testid={`weapon-heat-${weapon.id}`}

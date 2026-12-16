@@ -49,7 +49,7 @@ function ids(catalog: typeof VEHICLES, tonnageFilter: TonnageFilter): string[] {
     selectedUnits: [],
     searchQuery: '',
     tonnageFilter,
-  }).map((entry) => entry.id);
+  }).entries.map((entry) => entry.id);
 }
 
 describe('UnitPicker weight filter', () => {

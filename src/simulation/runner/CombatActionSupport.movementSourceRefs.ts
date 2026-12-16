@@ -87,25 +87,25 @@ export const MEGAMEK_TAC_OPS_SPRINT_SOURCE_REFS = [
 
 export const MEKSTATION_FACING_ROTATE_LEFT_COMMAND_SOURCE_REFS = [
   mekstationDeviationSourceRef(
-    'MekStation buildFacingCommands exposes facing.rotate-left as a Movement-phase facing command that commits the local facing-left action id.',
+    'Outside movement composition, MekStation offers facing.rotate-left during movement. Confirmation commits facing-left and ends the unit’s movement.',
     'src/components/gameplay/TacticalActionDock/commands/facingCommands.ts',
-    'L28-L38',
+    'L48-L58',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 
 export const MEKSTATION_FACING_ROTATE_RIGHT_COMMAND_SOURCE_REFS = [
   mekstationDeviationSourceRef(
-    'MekStation buildFacingCommands exposes facing.rotate-right as a Movement-phase facing command that commits the local facing-right action id.',
+    'Outside movement composition, MekStation offers facing.rotate-right during movement. Confirmation commits facing-right and ends the unit’s movement.',
     'src/components/gameplay/TacticalActionDock/commands/facingCommands.ts',
-    'L40-L50',
+    'L60-L70',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 
 export const MEKSTATION_FACING_TORSO_TWIST_COMMAND_SOURCE_REFS = [
   mekstationDeviationSourceRef(
-    'MekStation buildFacingCommands exposes facing.torso-twist as a WeaponAttack-phase torso twist command that commits the local torso-twist action id with a direction payload.',
+    'Outside attack composition, MekStation buildFacingCommands exposes facing.torso-twist as a WeaponAttack-phase torso twist command that commits the local torso-twist action id with a direction payload.',
     'src/components/gameplay/TacticalActionDock/commands/facingCommands.ts',
-    'L52-L66',
+    'L72-L85',
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 

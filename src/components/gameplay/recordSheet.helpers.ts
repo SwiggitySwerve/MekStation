@@ -1,3 +1,5 @@
+import { SHEET_TONE } from './RecordSheetPanels.styles';
+
 export const LOCATION_ORDER = [
   'head',
   'center_torso',
@@ -34,11 +36,15 @@ export function _getDamagePercent(current: number, max: number): number {
   return Math.round((1 - current / max) * 100);
 }
 
+/**
+ * Tone for a remaining/max readout on the dark tactical record sheet:
+ * intact values stay pale, and damage warms through amber and orange to
+ * coral as the location is stripped.
+ */
 export function getStatusColor(remaining: number, max: number): string {
   const percent = max > 0 ? (remaining / max) * 100 : 0;
-  if (percent === 0) return 'text-text-theme-secondary';
-  if (percent <= 25) return 'text-red-600';
-  if (percent <= 50) return 'text-orange-500';
-  if (percent <= 75) return 'text-yellow-600';
-  return 'text-green-600';
+  if (percent <= 25) return SHEET_TONE.coral;
+  if (percent <= 50) return SHEET_TONE.orange;
+  if (percent <= 75) return SHEET_TONE.amber;
+  return SHEET_TONE.text;
 }

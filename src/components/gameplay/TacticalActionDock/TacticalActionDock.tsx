@@ -32,7 +32,6 @@ import React, {
 
 import type {
   CommandAvailability,
-  ITacticalCommand,
   ITacticalCommandContext,
   TacticalActionHandler,
 } from '@/types/gameplay';
@@ -48,27 +47,25 @@ import {
   MovementIntentComposer,
   type IMovementComposerContext,
 } from '../MovementIntentComposer';
-import {
-  CommandButton,
-  isDangerCommand,
-  resolveAvailability,
-} from './TacticalActionDock.commandButton';
+import { CommandDeck } from './TacticalActionDock.deck';
 import {
   GmInterventionConfirmationPanel,
   GmInterventionPlayerLog,
   type IGmPreviewState,
   type IGmTacticalInterventionSurface,
 } from './TacticalActionDock.gmIntervention';
+import {
+  describeDockInstruction,
+  planDockCommands,
+} from './TacticalActionDock.model';
 import { CommandPreviewPanel } from './TacticalActionDock.preview';
 import { previewCommandForContext } from './TacticalActionDock.previewSelect';
+import { DOCK_SURFACE } from './TacticalActionDock.theme';
 import {
   useCommandPreview,
   type ICommandPreviewInputs,
 } from './useCommandPreview';
-import {
-  groupCommandsByCategory,
-  useCommandRegistry,
-} from './useCommandRegistry';
+import { useCommandRegistry } from './useCommandRegistry';
 import { useTacticalCommandDispatch } from './useTacticalCommandDispatch';
 
 export interface TacticalActionDockProps {
@@ -86,8 +83,17 @@ export interface TacticalActionDockProps {
   readonly trailingActions?: React.ReactNode;
   /** Optional command ids hidden because a host slot provides that action. */
   readonly suppressCommandIds?: readonly string[];
-  /** Optional informational text shown in the trailing region. */
+  /**
+   * The instruction line. When omitted the dock derives one from `ctx`.
+   * A refusing `commandGate` replaces it with the gate's reason.
+   */
   readonly infoText?: string;
+  /**
+   * True when the host renders the phase advance (Begin Round, Continue,
+   * End Phase, Next Turn) elsewhere, such as the top rail. The dock then
+   * leaves out its own copy. Omitted or false keeps the advance in the dock.
+   */
+  readonly hidePhaseAdvance?: boolean;
   /** Rules-backed projection inputs for the active command preview. */
   readonly previewInputs?: ICommandPreviewInputs;
   /** Optional GM intervention service for command previews and approval. */
@@ -127,92 +133,6 @@ export interface TacticalActionDockProps {
   readonly className?: string;
 }
 
-const CATEGORY_LABELS: Record<ITacticalCommand['category'], string> = {
-  movement: 'Movement',
-  facing: 'Facing',
-  weapon: 'Weapons',
-  physical: 'Physical',
-  'heat-end': 'Phase',
-  utility: 'Utility',
-  gm: 'GM',
-};
-
-interface CommandGroupProps {
-  readonly category: ITacticalCommand['category'];
-  readonly commands: readonly ITacticalCommand[];
-  readonly ctx: ITacticalCommandContext;
-  readonly onDispatch: (
-    command: ITacticalCommand,
-    trigger?: HTMLButtonElement,
-  ) => void;
-  readonly commandGate?: CommandAvailability;
-}
-
-function CommandGroup({
-  category,
-  commands,
-  commandGate,
-  ctx,
-  onDispatch,
-}: CommandGroupProps): React.ReactElement {
-  const regularCommands = commands.filter(
-    (command) => !isDangerCommand(command),
-  );
-  const dangerCommands = commands.filter(isDangerCommand);
-
-  return (
-    <div
-      data-testid={`command-group-${category}`}
-      data-command-category={category}
-      className="flex min-w-0 flex-wrap items-center gap-2"
-    >
-      <span className="text-text-theme-secondary text-xs font-semibold uppercase">
-        {CATEGORY_LABELS[category]}
-      </span>
-      {regularCommands.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          {regularCommands.map((command) => (
-            <CommandButton
-              key={command.id}
-              command={command}
-              availability={resolveAvailability(command, ctx, commandGate)}
-              onActivate={(trigger) => onDispatch(command, trigger)}
-            />
-          ))}
-        </div>
-      )}
-      {dangerCommands.length > 0 && (
-        // Wider break + heavier rule than the intra-group gap: the
-        // irreversible cluster (Eject / Withdraw / Concede) must not read
-        // as just-another-neighbor of routine commands (re-audit IS-04).
-        <div
-          className="ml-6 flex flex-wrap items-center gap-2 border-l-2 border-red-500/60 pl-4"
-          data-testid={`command-group-${category}-danger`}
-        >
-          <span className="text-xs font-semibold text-red-200 uppercase">
-            Critical
-          </span>
-          <div className="flex flex-wrap items-center gap-2">
-            {dangerCommands.map((command) => (
-              <CommandButton
-                key={command.id}
-                command={command}
-                availability={resolveAvailability(command, ctx, commandGate)}
-                onActivate={(trigger) => onDispatch(command, trigger)}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-      {category === 'gm' && (
-        <p className="text-text-theme-secondary w-full text-xs">
-          {GM_TACTICAL_CORRECTIONS_UNAVAILABLE_REASON}
-        </p>
-      )}
-    </div>
-  );
-}
-
 /**
  * The tactical action dock — primary command surface.
  *
@@ -227,6 +147,7 @@ export function TacticalActionDock({
   trailingActions,
   suppressCommandIds,
   infoText,
+  hidePhaseAdvance = false,
   previewInputs,
   gmIntervention,
   intentComposer,
@@ -315,17 +236,40 @@ export function TacticalActionDock({
     const suppressed = new Set(suppressCommandIds);
     return commands.filter((command) => !suppressed.has(command.id));
   }, [commands, suppressCommandIds]);
-  const groups = groupCommandsByCategory(visibleCommands);
+  const plan = planDockCommands(visibleCommands, effectiveCtx, commandGate, {
+    hidePhaseAdvance,
+  });
+  const hasAnyCommand =
+    plan.orders.length + plan.locked.length + plan.risky.length > 0;
+  const instruction =
+    plan.gateRefusal ??
+    (composerActive
+      ? undefined
+      : (infoText ??
+        describeDockInstruction({
+          phase: effectiveCtx.phase,
+          canAct: effectiveCtx.canAct,
+          activeUnitId: effectiveCtx.activeUnitId,
+          targetUnitId: effectiveCtx.targetUnitId,
+          shellMode,
+        })));
   const previewCommand = previewCommandForContext({
     commands: visibleCommands,
     ctx: effectiveCtx,
     previewInputs,
   });
-  const commandPreview = useCommandPreview(
+  const projectedPreview = useCommandPreview(
     previewCommand,
     effectiveCtx,
     previewInputs ?? {},
   );
+  // Per-hex hover and the composer already show movement costs and reasons.
+  // A dock copy would appear and vanish with hover, resizing the dock under
+  // the pointer, so it is left out while the composer is active.
+  const commandPreview =
+    composerActive && projectedPreview?.kind === 'movement'
+      ? null
+      : projectedPreview;
 
   // The dispatcher is built by a module-level factory rather than
   // inlined here so its refusal has a caller a test can reach: a
@@ -374,48 +318,58 @@ export function TacticalActionDock({
     setGmPreviewState(null);
   }, [gmIntervention, gmPreviewState]);
 
+  const anyComposer = composerActive || attackComposerIsActive;
   return (
     <div
-      className={`bg-surface-base border-border-theme flex max-h-60 min-h-[80px] flex-shrink-0 flex-wrap items-center justify-between gap-3 overflow-y-auto border-t px-4 py-2 lg:max-h-none lg:overflow-visible ${className}`}
+      className={`${DOCK_SURFACE} flex flex-shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-1.5 ${
+        anyComposer
+          ? 'max-h-60 overflow-y-auto lg:max-h-none lg:overflow-visible'
+          : ''
+      } ${className}`}
       role="toolbar"
       aria-label="Tactical action dock"
       data-testid="tactical-action-dock"
     >
       {confirmationDialog}
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
-        {intentComposer?.active && (
-          // Single Movement Authority: the composer is the sole movement-
-          // composition surface, hosted here in the PRIMARY-ACTION zone. The
-          // dock's movement-verb buttons are removed; facing/phase/utility (and
-          // the Evade posture) still render as command groups below.
-          <MovementIntentComposer context={intentComposer} />
-        )}
-        {attackComposer?.active && (
-          // Single Attack Authority (D9): the composer is the sole weapon-
-          // attack declaration surface, hosted here in the PRIMARY-ACTION
-          // zone during the weapon-attack phase.
-          <AttackIntentComposer context={attackComposer} />
-        )}
-        {groups.length === 0 && (
+      {intentComposer?.active && (
+        // Single Movement Authority: the composer is the sole movement-
+        // composition surface, hosted in the primary-action zone. The dock
+        // keeps facing/phase/utility (and the Evade posture) as orders.
+        <MovementIntentComposer context={intentComposer} />
+      )}
+      {attackComposer?.active && (
+        // Single Attack Authority (D9): the composer is the sole weapon-
+        // attack declaration surface during the weapon-attack phase.
+        <AttackIntentComposer context={attackComposer} />
+      )}
+      {instruction && (
+        // While the movement composer is active its Lock-In hint carries the
+        // guidance inline (re-audit VD-03/UXF-03); a gate refusal still shows.
+        <p
+          role="status"
+          aria-live="polite"
+          className={`flex min-w-[10rem] flex-1 basis-48 items-center gap-2 text-[13px] leading-5 ${
+            plan.gateRefusal ? 'text-tactical-primary' : 'text-tactical-allied'
+          }`}
+          data-testid="tactical-action-dock-instruction"
+          data-instruction-tone={plan.gateRefusal ? 'refusal' : 'info'}
+        >
           <span
-            className="text-text-theme-secondary text-sm"
-            data-testid="tactical-action-dock-empty"
-          >
-            No commands available in this phase.
-          </span>
-        )}
-        {groups.map((g) => (
-          <CommandGroup
-            key={g.category}
-            category={g.category}
-            commands={g.commands}
-            ctx={effectiveCtx}
-            onDispatch={dispatchCommand}
-            commandGate={commandGate}
+            aria-hidden="true"
+            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+              plan.gateRefusal ? 'bg-tactical-primary' : 'bg-tactical-allied'
+            }`}
           />
-        ))}
-      </div>
-      <div className="flex shrink-0 items-center gap-3">
+          <span className="min-w-0">{instruction}</span>
+        </p>
+      )}
+      {!hasAnyCommand && (
+        <span className="sr-only" data-testid="tactical-action-dock-empty">
+          No commands available in this phase.
+        </span>
+      )}
+      <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2">
+        <CommandDeck plan={plan} onDispatch={dispatchCommand} />
         {commandPreview && <CommandPreviewPanel preview={commandPreview} />}
         {gmPreviewState && (
           <GmInterventionConfirmationPanel
@@ -430,21 +384,20 @@ export function TacticalActionDock({
         {gmIntervention?.playerLog && (
           <GmInterventionPlayerLog records={gmIntervention.playerLog} />
         )}
-        {/* While the composer is active its Lock-In hint carries the guidance
-            inline — the trailing copy would duplicate it from ~450px away
-            (re-audit VD-03/UXF-03). */}
-        {infoText && !composerActive && (
-          <div className="text-text-theme-secondary text-sm">{infoText}</div>
-        )}
         {trailingActions && (
           <div
-            className="flex items-center gap-2"
+            className="border-tactical-border flex items-center gap-1.5 border-l pl-3"
             data-testid="tactical-action-dock-trailing"
           >
             {trailingActions}
           </div>
         )}
       </div>
+      {shellMode === 'gm' && (
+        <p className="text-tactical-allied w-full text-xs">
+          {GM_TACTICAL_CORRECTIONS_UNAVAILABLE_REASON}
+        </p>
+      )}
     </div>
   );
 }

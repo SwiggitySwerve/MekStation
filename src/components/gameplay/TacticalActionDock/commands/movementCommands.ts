@@ -122,7 +122,6 @@ const MovementCancelCommand: ITacticalCommand = {
   ...movementSupportCommandBase(false),
   id: 'movement.cancel',
   label: 'Cancel',
-  hotkey: 'Esc',
   availability(ctx) {
     // Cancel is ALWAYS available during Movement - its job is to
     // clear a partial preview. No disabled-reason branch.

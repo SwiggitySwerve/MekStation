@@ -93,7 +93,7 @@ describe('TacticalActionDock', () => {
     expect(screen.queryByTestId('command-btn-weapon.fire-volley')).toBeNull();
   });
 
-  it('keeps movement and facing hotkeys unique in the visible command set', () => {
+  it('labels Evade (V) and leaves in-place rotation without a camera key', () => {
     const onAction = jest.fn();
     render(
       <TacticalActionDock
@@ -104,11 +104,11 @@ describe('TacticalActionDock', () => {
     );
 
     expect(screen.getByTestId('command-btn-movement.evade')).toHaveTextContent(
-      '(E)',
+      '(V)',
     );
     expect(
       screen.getByTestId('command-btn-facing.rotate-right'),
-    ).toHaveTextContent('(D)');
+    ).not.toHaveTextContent('(D)');
   });
 
   it('separates dangerous utility actions with a danger contract', () => {

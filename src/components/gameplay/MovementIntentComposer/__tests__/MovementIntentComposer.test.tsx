@@ -30,6 +30,7 @@ import {
 
 import type { IMovementComposerContext } from '../composer.types';
 
+import { POSTURE_SHORTCUTS } from '../../help/tacticalShortcuts';
 import { MovementIntentComposer } from '../MovementIntentComposer';
 
 // Engine-crit capability: Walk 2 / Run 3 (2 engine hits) per the spec ledger
@@ -93,6 +94,40 @@ describe('MovementIntentComposer', () => {
       <MovementIntentComposer context={context({ active: false })} />,
     );
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('explains why reachable destinations can still replace a ground turn', () => {
+    const unit = { ...proneUnit, prone: false };
+    const walking = { ...capability, jumpMP: 2 };
+    useGameplayStore
+      .getState()
+      .setFinalFacing(Facing.Northeast, 1, unit.facing);
+    render(
+      <MovementIntentComposer
+        context={context({
+          unit,
+          capability: walking,
+          commandContext: commandContext({
+            activeUnitProne: false,
+            movementCapability: walking,
+          }),
+        })}
+      />,
+    );
+    const lock = screen.getByTestId('movement-lock-in-btn');
+    expect(screen.queryByTestId('budget-option-jump')).toBeNull();
+    expect(lock).toHaveAccessibleDescription(
+      /ground mode.*destination replaces.*turn/i,
+    );
+    fireEvent.click(screen.getByTestId('budget-option-walk'));
+    expect(lock).toHaveAccessibleDescription(
+      /turn here.*destination replaces.*turn/i,
+    );
+    fireEvent.click(
+      screen.getByTestId('ledger-row-turn-in-place').querySelector('button')!,
+    );
+    expect(lock).toHaveTextContent('Hold position');
+    expect(lock).not.toHaveAccessibleDescription(/destination replaces/i);
   });
 
   it('composes Careful Stand and totals it against the damaged budgets', () => {
@@ -167,7 +202,9 @@ describe('MovementIntentComposer', () => {
     expect(screen.getByTestId('budget-option-walk')).toHaveTextContent('0 MP');
     const lockIn = screen.getByTestId('movement-lock-in-btn');
     expect(lockIn).toBeEnabled();
-    expect(lockIn).toHaveAccessibleName('Lock in movement as Stationary');
+    expect(lockIn).toHaveAccessibleName(
+      'Hold position (lock in as Stationary)',
+    );
     expect(screen.getByTestId('movement-lock-in-hint')).toHaveTextContent(
       /stationary/i,
     );
@@ -184,8 +221,8 @@ describe('MovementIntentComposer', () => {
 
   it('adds a posture via its hotkey and removes it from the ledger', () => {
     render(<MovementIntentComposer context={context()} />);
-    // "s" is the Stand Up hotkey (task 4.5). Fire a global keydown.
-    fireEvent.keyDown(window, { key: 's' });
+    // "u" is the Stand Up hotkey (task 4.5). Fire a global keydown.
+    fireEvent.keyDown(window, { key: 'u' });
     expect(screen.getByTestId('movement-cost-ledger-total')).toHaveTextContent(
       '2 MP',
     );
@@ -194,5 +231,54 @@ describe('MovementIntentComposer', () => {
     expect(screen.getByTestId('movement-cost-ledger-total')).toHaveTextContent(
       '0 MP',
     );
+  });
+
+  it('leaves camera keys to the board: S and E never add a posture', () => {
+    render(<MovementIntentComposer context={context()} />);
+
+    // S pans the camera and E rotates the focused tabletop/isometric map.
+    for (const key of ['s', 'S', 'e', 'E', 'w', 'a', 'd', 'q']) {
+      fireEvent.keyDown(document.body, { key });
+    }
+
+    expect(useGameplayStore.getState().movementIntent.items).toHaveLength(0);
+    for (const { action, key } of POSTURE_SHORTCUTS) {
+      const chip = screen.queryByTestId(`posture-action-${action}`);
+      if (chip) expect(chip).toHaveTextContent(key);
+    }
+  });
+
+  it('adds one posture per press and ignores chords, held keys, dialogs and handled events', () => {
+    render(<MovementIntentComposer context={context()} />);
+    const items = () => useGameplayStore.getState().movementIntent.items;
+
+    fireEvent.keyDown(document.body, { key: 'u', ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: 'u', altKey: true });
+    fireEvent.keyDown(document.body, { key: 'u', metaKey: true });
+    fireEvent.keyDown(document.body, { key: 'u', repeat: true });
+    expect(items()).toHaveLength(0);
+
+    const select = document.createElement('select');
+    document.body.appendChild(select);
+    fireEvent.keyDown(select, { key: 'u' });
+    select.remove();
+    expect(items()).toHaveLength(0);
+
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    document.body.appendChild(dialog);
+    fireEvent.keyDown(document.body, { key: 'u' });
+    dialog.remove();
+    expect(items()).toHaveLength(0);
+
+    const claim = (event: KeyboardEvent) => event.preventDefault();
+    window.addEventListener('keydown', claim, { capture: true });
+    fireEvent.keyDown(document.body, { key: 'u' });
+    window.removeEventListener('keydown', claim, { capture: true });
+    expect(items()).toHaveLength(0);
+
+    fireEvent.keyDown(document.body, { key: 'U' });
+    expect(items()).toHaveLength(1);
   });
 });

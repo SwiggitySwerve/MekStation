@@ -40,7 +40,7 @@ function PostureButton({
     : undefined;
 
   return (
-    <div className="relative flex flex-col">
+    <div className="relative flex">
       <button
         type="button"
         disabled={disabled}
@@ -53,13 +53,18 @@ function PostureButton({
         data-posture-disabled={disabled ? 'true' : undefined}
         aria-disabled={disabled}
         aria-describedby={reasonId}
+        // Pointer users get the real reason too (keyboard/AT get aria-label
+        // and the described-by reason).
+        title={disabled ? entry.disabledReason : undefined}
         aria-label={`${entry.label}, ${entry.mpCost} MP${
           disabled ? ` (unavailable: ${entry.disabledReason ?? ''})` : ''
         }`}
-        className={`focus:ring-border-theme flex min-h-[40px] items-center gap-2 rounded px-3 py-2 text-sm font-medium transition-colors focus:ring-2 focus:ring-offset-2 focus:outline-none ${
+        // Compact 32px chip for fine pointers: the dock row budgets ~120-155px
+        // in total. Coarse pointers keep the 44px touch target.
+        className={`focus-visible:ring-tactical-primary flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none pointer-fine:min-h-8 ${
           disabled
-            ? 'bg-surface-base text-text-theme-secondary cursor-not-allowed opacity-50'
-            : 'bg-surface-raised hover:bg-surface-deep text-text-theme-primary cursor-pointer'
+            ? 'border-tactical-border/60 text-tactical-text-muted decoration-tactical-text-muted/50 cursor-not-allowed bg-transparent line-through'
+            : 'border-tactical-border bg-tactical-surface-raised text-tactical-text hover:border-tactical-primary/60 hover:bg-tactical-surface-hover cursor-pointer'
         }`}
       >
         {disabled && (
@@ -70,13 +75,13 @@ function PostureButton({
           </span>
         )}
         <span>{entry.label}</span>
-        <span className="text-text-theme-secondary text-xs">
+        <span className="text-tactical-text-muted tabular-nums">
           {entry.mpCost} MP
         </span>
         {entry.hotkey && (
-          <span className="text-text-theme-secondary text-xs opacity-75">
-            ({entry.hotkey})
-          </span>
+          <kbd className="border-tactical-border-strong/60 text-tactical-text-secondary rounded border px-1 font-mono text-[10px] leading-4">
+            {entry.hotkey}
+          </kbd>
         )}
       </button>
       {disabled && entry.disabledReason && (
@@ -94,18 +99,23 @@ export function PosturePalette({
 }: PosturePaletteProps): React.ReactElement {
   return (
     <div
-      className="flex flex-col gap-1"
+      className="flex min-w-0 flex-col gap-1"
       data-testid="movement-posture-palette"
       role="group"
       aria-label="Posture actions"
     >
-      <span className="text-text-theme-secondary text-xs font-semibold uppercase">
+      <span className="text-tactical-text-muted text-[10px] font-semibold tracking-wider uppercase">
         Posture
       </span>
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Bounded to two chip rows: a unit with every posture legal scrolls
+          here instead of growing the dock and pushing the board offscreen. */}
+      <div
+        className="flex max-h-[5.875rem] flex-wrap content-start items-center gap-1.5 overflow-y-auto pointer-fine:max-h-[4.5rem]"
+        data-testid="movement-posture-palette-list"
+      >
         {entries.length === 0 && (
           <span
-            className="text-text-theme-secondary text-xs"
+            className="text-tactical-text-muted text-xs"
             data-testid="movement-posture-palette-empty"
           >
             No posture actions available.

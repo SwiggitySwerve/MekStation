@@ -18,6 +18,7 @@ import type { IBudgetOption } from '@/types/gameplay';
 import { MovementType } from '@/types/gameplay';
 
 import { BudgetResolver } from '../BudgetResolver';
+import { expectCoarseTouchTarget } from './touchTarget.test-helpers';
 
 function budget(
   mode: MovementType,
@@ -136,5 +137,21 @@ describe('BudgetResolver', () => {
     expect(lockIn).toBeDisabled();
     fireEvent.click(lockIn);
     expect(onLockIn).not.toHaveBeenCalled();
+  });
+
+  it('keeps budget options and Lock In at 44px for coarse pointers', () => {
+    render(
+      <BudgetResolver
+        affordableBudgets={[budget(MovementType.Walk, 4, 1, 1)]}
+        pendingMode={MovementType.Walk}
+        lockBlocked={false}
+        onPickMode={() => {}}
+        onLockIn={() => {}}
+      />,
+    );
+    expectCoarseTouchTarget(
+      screen.getByTestId(`budget-option-${MovementType.Walk}`),
+    );
+    expectCoarseTouchTarget(screen.getByTestId('movement-lock-in-btn'));
   });
 });

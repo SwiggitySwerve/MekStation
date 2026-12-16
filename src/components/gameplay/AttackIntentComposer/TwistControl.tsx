@@ -10,6 +10,9 @@
  * (the palette and map read `composedTwist` live), and clearing restores
  * prior gating by construction.
  *
+ * Rendered as an inline segmented control in the weapons header so twist
+ * sits next to the weapons it re-gates.
+ *
  * @spec openspec/changes/attack-phase-intent-composer/specs/tactical-attack-intent/spec.md
  */
 
@@ -18,6 +21,8 @@ import React from 'react';
 import type { Facing } from '@/types/gameplay';
 
 import type { ITwistOption } from './AttackIntentComposer.model';
+
+import { FOCUS_RING, SECTION_LABEL } from './composer.theme';
 
 export interface TwistControlProps {
   readonly options: readonly ITwistOption[];
@@ -30,16 +35,16 @@ export function TwistControl({
 }: TwistControlProps): React.ReactElement {
   return (
     <div
-      className="flex flex-col gap-1"
+      className="flex flex-none items-center gap-2"
       data-testid="attack-twist-control"
       role="radiogroup"
       aria-label="Torso twist"
     >
-      <span className="text-text-theme-secondary text-xs font-semibold uppercase">
+      <span className={SECTION_LABEL} aria-hidden="true">
         Torso Twist
       </span>
-      <div className="flex items-center gap-1">
-        {options.map((option) => (
+      <div className="border-tactical-border flex items-stretch overflow-hidden rounded border">
+        {options.map((option, index) => (
           <button
             key={option.key}
             type="button"
@@ -48,10 +53,12 @@ export function TwistControl({
             onClick={() => onSetTwist(option.facing)}
             data-testid={`twist-option-${option.key}`}
             data-twist-active={option.active ? 'true' : undefined}
-            className={`focus:ring-border-theme min-h-[36px] rounded px-3 py-1 text-sm font-medium transition-colors focus:ring-2 focus:ring-offset-2 focus:outline-none ${
+            className={`min-h-11 px-2.5 text-xs font-medium whitespace-nowrap transition-colors lg:pointer-fine:min-h-7 ${FOCUS_RING} ${
+              index > 0 ? 'border-tactical-border border-l' : ''
+            } ${
               option.active
-                ? 'bg-surface-deep text-text-theme-primary ring-border-theme ring-1'
-                : 'bg-surface-raised hover:bg-surface-deep text-text-theme-secondary cursor-pointer'
+                ? 'bg-tactical-text/12 text-tactical-text-strong shadow-[inset_0_-2px_0_var(--tactical-text)]'
+                : 'text-tactical-text-secondary hover:bg-tactical-surface-hover hover:text-tactical-text cursor-pointer bg-transparent'
             }`}
           >
             {option.label}

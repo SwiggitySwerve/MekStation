@@ -18,6 +18,7 @@ import {
   type IPilotHitPayload,
   type IUnitDestroyedPayload,
 } from '@/types/gameplay';
+import { plural } from '@/utils/formatting/plural';
 
 interface IEventFormatContext {
   readonly weaponLookup: Record<string, string>;
@@ -139,7 +140,7 @@ function formatAttackDeclared(event: IGameEvent): IEventFormatParts {
   };
   return {
     unitId: payload.attackerId,
-    text: `Attack declared: ${payload.weapons.length} weapon(s), TN ${payload.toHitNumber}`,
+    text: `Attack declared: ${plural(payload.weapons.length, 'weapon')}, TN ${payload.toHitNumber}`,
   };
 }
 
@@ -184,9 +185,24 @@ function formatPhysicalAttackResolved(event: IGameEvent): IEventFormatParts {
   const payload = event.payload as IPhysicalAttackResolvedPayload;
   const text = payload.hit
     ? formatPhysicalAttackHit(payload)
-    : `Physical ${payload.attackType} MISSED (${payload.roll} vs ${payload.toHitNumber})`;
+    : isDeclinedWithoutRoll(payload)
+      ? `Physical ${payload.attackType} declined (no roll)`
+      : `Physical ${payload.attackType} MISSED (${payload.roll} vs ${payload.toHitNumber})`;
 
   return { unitId: payload.attackerId, text };
+}
+
+/**
+ * An attack refused before any roll carries no finite to-hit number: live
+ * events hold `Infinity`, persisted copies hold `null` (JSON cannot store
+ * `Infinity`). The wording stays generic so the refusal reason and any
+ * limb or location detail in the payload are never shown.
+ */
+function isDeclinedWithoutRoll(
+  payload: IPhysicalAttackResolvedPayload,
+): boolean {
+  const toHitNumber: unknown = payload.toHitNumber;
+  return typeof toHitNumber !== 'number' || !Number.isFinite(toHitNumber);
 }
 
 function formatPhysicalAttackHit(

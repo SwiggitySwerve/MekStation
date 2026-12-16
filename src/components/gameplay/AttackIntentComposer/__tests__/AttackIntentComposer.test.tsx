@@ -19,7 +19,7 @@
  */
 
 import '@testing-library/jest-dom';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import type { IHex } from '@/types/gameplay/HexGridInterfaces';
@@ -271,9 +271,97 @@ describe('AttackIntentComposer', () => {
     expect(
       screen.getByTestId('weapon-secondary-penalty-laser-2'),
     ).toHaveTextContent('secondary +1');
+    // Assistive tech reads the target and the badge as separate words.
+    expect(screen.getByTestId('weapon-assignment-laser-2').textContent).toBe(
+      '→ Enemy Two secondary +1',
+    );
     expect(screen.getByTestId('volley-group-t2')).not.toHaveAttribute(
       'data-volley-primary',
     );
+  });
+
+  describe('blocked reassignment versus invalid assignment', () => {
+    /** t2 sits beyond every laser's long range (distance 10 > 9). */
+    function farSecondContext(): IAttackComposerContext {
+      const session = makeSession();
+      (session.currentState.units as Record<string, IUnitGameState>).t2 =
+        enemyState(0, -10);
+      return context({ session });
+    }
+
+    it('names the blocked destination and keeps the valid assigned shot clean', () => {
+      render(<AttackIntentComposer context={farSecondContext()} />);
+      act(() => useGameplayStore.getState().focusAttackTarget('t1'));
+      fireEvent.click(screen.getByTestId('weapon-toggle-laser-1'));
+      const forecastBefore = screen.getByTestId(
+        'weapon-forecast-laser-1',
+      ).textContent;
+
+      act(() => useGameplayStore.getState().focusAttackTarget('t2'));
+
+      // The assignment line names only the assigned target — no reason glued on.
+      const assignment = screen.getByTestId('weapon-assignment-laser-1');
+      expect(assignment.textContent).toBe('→ Enemy One');
+      expect(screen.getByTestId('weapon-forecast-laser-1').textContent).toBe(
+        forecastBefore,
+      );
+      expect(screen.queryByTestId('weapon-blocked-reason-laser-1')).toBeNull();
+
+      // The blocked move is labelled with its destination.
+      const reassign = screen.getByTestId('weapon-reassign-blocked-laser-1');
+      expect(reassign).toHaveTextContent(
+        "Can't move to Enemy Two: out of range",
+      );
+      expect(reassign).toHaveAttribute(
+        'title',
+        "Can't reassign to Enemy Two: out of range. The shot on Enemy One stays valid.",
+      );
+      const toggle = screen.getByTestId('weapon-toggle-laser-1');
+      expect(toggle).toBeDisabled();
+      expect(toggle).toHaveAccessibleName(
+        "laser-1 (RA), assigned to Enemy One, can't move to Enemy Two: out of range",
+      );
+      expect(toggle).toHaveAccessibleDescription(
+        "Can't move to Enemy Two: out of range",
+      );
+      // Semantics unchanged: still assigned to t1.
+      expect(useGameplayStore.getState().attackIntent.assignments).toEqual([
+        expect.objectContaining({ weaponId: 'laser-1', targetId: 't1' }),
+      ]);
+    });
+
+    it('still reports a genuinely blocked assigned shot as the assignment problem', () => {
+      const launcher = weapon('lrm-5');
+      render(
+        <AttackIntentComposer context={context({ weapons: [launcher] })} />,
+      );
+      act(() => useGameplayStore.getState().focusAttackTarget('t1'));
+      fireEvent.click(screen.getByTestId('weapon-toggle-lrm-5'));
+      fireEvent.change(screen.getByTestId('weapon-mode-lrm-5'), {
+        target: { value: 'Indirect' },
+      });
+
+      expect(
+        screen.getByTestId('weapon-blocked-reason-lrm-5'),
+      ).toHaveTextContent('Indirect fire impossible with direct LOS.');
+      expect(screen.queryByTestId('weapon-reassign-blocked-lrm-5')).toBeNull();
+      expect(screen.getByTestId('weapon-toggle-lrm-5')).toBeEnabled();
+    });
+
+    it('keeps the plain reason for an ordinary unassigned blocked weapon', () => {
+      render(<AttackIntentComposer context={farSecondContext()} />);
+      act(() => useGameplayStore.getState().focusAttackTarget('t2'));
+
+      expect(
+        screen.getByTestId('weapon-blocked-reason-laser-1').textContent,
+      ).toBe('out of range');
+      expect(
+        screen.queryByTestId('weapon-reassign-blocked-laser-1'),
+      ).toBeNull();
+      expect(screen.getByTestId('weapon-toggle-laser-1')).toHaveAccessibleName(
+        'laser-1 (RA) (blocked: out of range)',
+      );
+    });
   });
 
   it('BLOCK AT SOURCE: destroyed and out-of-range weapons render disabled with reasons', () => {
@@ -450,7 +538,270 @@ describe('AttackIntentComposer', () => {
       'projected 3',
     );
     expect(screen.getByTestId('ledger-total-heat')).toHaveTextContent(
-      'Total generated 21',
+      /^Generated 21$/,
     );
+    expect(screen.getByTestId('ledger-total-heat')).toHaveAttribute(
+      'title',
+      'Total generated heat',
+    );
+  });
+
+  describe('ready-card readings before assignment', () => {
+    it('previews the authoritative TN and hit chance against the focused target without assigning', () => {
+      render(<AttackIntentComposer context={reportedShotContext()} />);
+      act(() => useGameplayStore.getState().focusAttackTarget('t1'));
+
+      const preview = screen.getByTestId('weapon-preview-ppc-left');
+      expect(preview).toHaveTextContent(/TN 11.*8%/);
+      expect(preview).toHaveAttribute('title', 'If assigned to Enemy One');
+      expect(preview).toHaveAttribute('data-forecast-kind', 'preview');
+      expect(screen.queryByTestId('weapon-forecast-ppc-left')).toBeNull();
+      // Reading a preview never composes intent.
+      expect(useGameplayStore.getState().attackIntent.assignments).toEqual([]);
+
+      fireEvent.click(screen.getByTestId('weapon-toggle-ppc-left'));
+      expect(screen.queryByTestId('weapon-preview-ppc-left')).toBeNull();
+      expect(screen.getByTestId('weapon-forecast-ppc-left')).toHaveTextContent(
+        /TN 11.*8%/,
+      );
+      expect(screen.getByTestId('weapon-preview-ppc-right')).toHaveTextContent(
+        /TN 11.*8%/,
+      );
+    });
+
+    it('previews a second target with the same secondary penalty the assignment shows', () => {
+      render(<AttackIntentComposer context={context()} />);
+      act(() => useGameplayStore.getState().focusAttackTarget('t1'));
+      fireEvent.click(screen.getByTestId('weapon-toggle-laser-1'));
+      act(() => useGameplayStore.getState().focusAttackTarget('t2'));
+
+      const previewText = screen.getByTestId(
+        'weapon-preview-laser-2',
+      ).textContent;
+      fireEvent.click(screen.getByTestId('weapon-toggle-laser-2'));
+      const assignedText = screen.getByTestId(
+        'weapon-forecast-laser-2',
+      ).textContent;
+      expect(previewText?.replace(/^If assigned: /, '')).toBe(assignedText);
+    });
+
+    it('shows no reading without a target or for blocked weapons', () => {
+      render(
+        <AttackIntentComposer
+          context={context({
+            weapons: [
+              weapon('operable'),
+              weapon('broken', { destroyed: true }),
+              weapon('short-reach', {
+                ranges: { short: 1, medium: 1, long: 1 },
+              }),
+            ],
+          })}
+        />,
+      );
+      expect(screen.queryByTestId('weapon-preview-operable')).toBeNull();
+
+      act(() => useGameplayStore.getState().focusAttackTarget('t1'));
+      expect(screen.getByTestId('weapon-preview-operable')).toHaveTextContent(
+        /TN \d+/,
+      );
+      expect(screen.queryByTestId('weapon-preview-broken')).toBeNull();
+      expect(screen.queryByTestId('weapon-preview-short-reach')).toBeNull();
+      expect(
+        screen.getByTestId('weapon-blocked-reason-short-reach'),
+      ).toBeInTheDocument();
+    });
+  });
+
+  describe('listed weapon stats', () => {
+    it('shows the record heat, damage and short/medium/long range on one desktop line apart from the odds', () => {
+      render(<AttackIntentComposer context={reportedShotContext()} />);
+      act(() => useGameplayStore.getState().focusAttackTarget('t1'));
+
+      const stats = screen.getByTestId('weapon-stats-ppc-left');
+      expect(stats).toHaveAttribute('data-stat-kind', 'listed');
+      expect(stats.className).toMatch(/(^|\s)hidden(\s|$)/);
+      expect(stats.className).toMatch(/lg:flex/);
+      expect(stats.className).toMatch(/whitespace-nowrap/);
+      expect(stats.className).not.toMatch(/flex-wrap/);
+      expect(
+        within(stats).getByTestId('weapon-stat-heat-ppc-left'),
+      ).toHaveTextContent(/^Heat\s*10$/);
+      expect(
+        within(stats).getByTestId('weapon-stat-damage-ppc-left'),
+      ).toHaveTextContent(/^Dmg\s*10$/);
+      expect(
+        within(stats).getByTestId('weapon-stat-range-ppc-left'),
+      ).toHaveTextContent(/^Rng\s*6\/12\/18\s*hex$/);
+      expect(stats).toHaveTextContent(
+        'Listed stats: heat 10, damage 10, range 6/12/18 hexes (short/medium/long)',
+      );
+      // Listed stats stay a separate element from the projected odds.
+      const preview = screen.getByTestId('weapon-preview-ppc-left');
+      expect(stats.contains(preview)).toBe(false);
+      expect(preview.contains(stats)).toBe(false);
+      expect(stats).not.toHaveTextContent(/TN|%/);
+    });
+
+    it('omits any stat the weapon record does not carry honestly', () => {
+      render(
+        <AttackIntentComposer
+          context={context({
+            weapons: [
+              weapon('no-range', {
+                damage: '',
+                ranges: { short: 0, medium: 0, long: 0 },
+              }),
+              weapon('no-facts', {
+                heat: Number.NaN,
+                damage: Number.NaN,
+                ranges: { short: 0, medium: 0, long: 0 },
+              }),
+              weapon('cluster', { damage: '2/msl' }),
+            ],
+          })}
+        />,
+      );
+      const noRange = screen.getByTestId('weapon-stats-no-range');
+      expect(within(noRange).getByTestId('weapon-stat-heat-no-range'));
+      expect(screen.queryByTestId('weapon-stat-damage-no-range')).toBeNull();
+      expect(screen.queryByTestId('weapon-stat-range-no-range')).toBeNull();
+      expect(noRange).toHaveTextContent('Listed stats: heat 4');
+      expect(screen.queryByTestId('weapon-stats-no-facts')).toBeNull();
+      expect(
+        screen.getByTestId('weapon-stat-damage-cluster'),
+      ).toHaveTextContent(/^Dmg\s*2\/msl$/);
+    });
+  });
+
+  describe('compact planning band', () => {
+    it('draws from the shared tactical theme tokens, not an inline palette', () => {
+      const { container } = render(
+        <AttackIntentComposer context={context()} />,
+      );
+      expect(
+        screen.getByTestId('attack-intent-composer').getAttribute('style'),
+      ).toBeNull();
+      expect(container.innerHTML).not.toMatch(/--aic-|#[0-9a-f]{6}/i);
+      expect(screen.getByTestId('attack-intent-composer').className).toMatch(
+        /(^|\s)bg-tactical-surface(\s|$)/,
+      );
+    });
+
+    it('lays out one desktop row with the weapon list as the only scroll region', () => {
+      render(<AttackIntentComposer context={context()} />);
+      const root = screen.getByTestId('attack-intent-composer');
+      expect(root.className).toMatch(/lg:grid-cols-/);
+      expect(root.className).not.toMatch(/(^|\s)flex-wrap(\s|$)/);
+      const list = screen.getByTestId('attack-weapon-palette-list');
+      expect(list.className).toMatch(/overflow-y-auto/);
+      expect(list.className).toMatch(/lg:max-h-/);
+      // Twist sits in the weapons header instead of taking its own column.
+      expect(
+        within(screen.getByTestId('attack-weapons-section')).getByTestId(
+          'attack-twist-control',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('names the focused working target beside the weapons', () => {
+      render(<AttackIntentComposer context={context()} />);
+      const readout = screen.getByTestId('attack-focused-target');
+      expect(readout).toHaveTextContent(/no target/i);
+      expect(readout).not.toHaveAttribute('data-target-id');
+      act(() => useGameplayStore.getState().focusAttackTarget('t1'));
+      expect(readout).toHaveTextContent('Enemy One');
+      expect(readout).toHaveAttribute('data-target-id', 't1');
+    });
+
+    it('makes Fire the primary resolution, ahead of Hold Fire', () => {
+      render(<AttackIntentComposer context={context()} />);
+      const fire = screen.getByTestId('volley-fire-button');
+      const hold = screen.getByTestId('volley-hold-fire-button');
+      expect(fire).toHaveAttribute('data-primary-action', 'true');
+      expect(fire).toHaveAccessibleName('Fire');
+      expect(hold).toHaveAccessibleName('Hold Fire');
+      expect(
+        fire.compareDocumentPosition(hold) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('marks projected heat with the worst threshold consequence', () => {
+      render(
+        <AttackIntentComposer
+          context={context({
+            weapons: [weapon('hot-gun', { heat: 25 })],
+            heatDissipation: 0,
+          })}
+        />,
+      );
+      const projected = screen.getByTestId('ledger-projected-heat');
+      expect(projected).toHaveAttribute('data-heat-state', 'safe');
+      act(() => useGameplayStore.getState().focusAttackTarget('t1'));
+      fireEvent.click(screen.getByTestId('weapon-toggle-hot-gun'));
+      expect(projected).toHaveAttribute('data-heat-state', 'risk');
+    });
+  });
+
+  describe('weapon mount locations', () => {
+    it('shows the record-sheet code, names the full location and keeps the source id', () => {
+      render(
+        <AttackIntentComposer
+          context={context({
+            weapons: [
+              weapon('arm-laser', { location: 'right_arm' }),
+              weapon('torso-srm', { location: 'left_torso' }),
+            ],
+          })}
+        />,
+      );
+      const arm = screen.getByTestId('weapon-location-arm-laser');
+      expect(arm).toHaveTextContent('RA');
+      expect(arm).not.toHaveTextContent('right_arm');
+      expect(arm).toHaveAttribute('title', 'Right Arm');
+      expect(arm).toHaveAttribute('data-location', 'right_arm');
+      expect(
+        screen.getByTestId('weapon-toggle-arm-laser'),
+      ).toHaveAccessibleName(/^arm-laser \(Right Arm\)/);
+      expect(screen.getByTestId('weapon-location-torso-srm')).toHaveTextContent(
+        'LT',
+      );
+      expect(
+        screen.getByTestId('weapon-toggle-torso-srm'),
+      ).toHaveAccessibleName(/^torso-srm \(Left Torso\)/);
+    });
+
+    it("labels a quad attacker's arm slots as legs", () => {
+      render(
+        <AttackIntentComposer
+          context={context({
+            unit: { ...ATTACKER_STATE, isQuad: true } as IUnitGameState,
+            weapons: [weapon('leg-laser', { location: 'right_arm' })],
+          })}
+        />,
+      );
+      const leg = screen.getByTestId('weapon-location-leg-laser');
+      expect(leg).toHaveTextContent('FRL');
+      expect(leg).toHaveAttribute('data-location', 'right_arm');
+      expect(
+        screen.getByTestId('weapon-toggle-leg-laser'),
+      ).toHaveAccessibleName(/^leg-laser \(Front Right Leg\)/);
+    });
+
+    it('keeps an unknown location as its source string', () => {
+      render(
+        <AttackIntentComposer
+          context={context({
+            weapons: [weapon('turret-gun', { location: 'Turret' })],
+          })}
+        />,
+      );
+      expect(
+        screen.getByTestId('weapon-location-turret-gun'),
+      ).toHaveTextContent('Turret');
+      expect(
+        screen.getByTestId('weapon-toggle-turret-gun'),
+      ).toHaveAccessibleName(/^turret-gun \(Turret\)/);
+    });
   });
 });

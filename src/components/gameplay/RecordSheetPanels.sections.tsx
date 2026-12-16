@@ -1,0 +1,158 @@
+/**
+ * Section pieces of the friendly gameplay record sheet: the accent
+ * section heading, the armor/structure location table and the Special
+ * Pilot Abilities list.
+ *
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ */
+import React from 'react';
+
+import type { IPilotSpaSummary } from '@/types/gameplay';
+
+import type { RecordSheetLocationProjection } from './recordSheetLiveFacts';
+
+import { LocationStatusRow } from './RecordSheetPanels.locations';
+import {
+  LOCATION_GRID,
+  SHEET_LABEL,
+  SHEET_NUMBER,
+  SHEET_TONE,
+} from './RecordSheetPanels.styles';
+
+/**
+ * Small-caps section label with the amber accent tick. An optional
+ * `aside` sits on the right edge (e.g. the heat-sink count) outside the
+ * heading text so the heading's accessible name stays the section name.
+ */
+export function SheetHeading({
+  children,
+  aside,
+  className = '',
+}: {
+  readonly children: React.ReactNode;
+  readonly aside?: React.ReactNode;
+  readonly className?: string;
+}): React.ReactElement {
+  return (
+    <div className={`mb-1.5 flex items-center gap-2 ${className}`}>
+      <span
+        aria-hidden="true"
+        className="bg-tactical-primary h-2.5 w-[3px] shrink-0 rounded-full"
+      />
+      <h3 className={SHEET_LABEL}>{children}</h3>
+      {aside && (
+        <span
+          className={`ml-auto text-[11px] ${SHEET_NUMBER} ${SHEET_TONE.muted}`}
+        >
+          {aside}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function LocationRows({
+  locations,
+  damageHitsByLocation,
+}: {
+  readonly locations: RecordSheetLocationProjection;
+  readonly damageHitsByLocation: Record<string, number>;
+}): React.ReactElement {
+  if (locations.status === 'unavailable') {
+    return (
+      <p
+        className={`text-xs italic ${SHEET_TONE.muted}`}
+        data-testid="armor-structure-unavailable"
+        data-reason={locations.reason}
+        data-family={
+          locations.reason === 'family' ? locations.family : undefined
+        }
+      >
+        {locations.reason === 'family'
+          ? 'Location armor is not shown on this sheet for this unit type.'
+          : 'Armor and structure maximums are not available for this unit.'}
+      </p>
+    );
+  }
+  return (
+    <div
+      role="table"
+      aria-label="Armor and structure by location"
+      className={`overflow-hidden rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card}`}
+    >
+      <div role="rowgroup">
+        <div
+          role="row"
+          className={`${LOCATION_GRID} border-b px-2.5 py-1.5 ${SHEET_TONE.border} ${SHEET_LABEL}`}
+        >
+          <span role="columnheader">Location</span>
+          <span role="columnheader" className="text-right">
+            Armor
+          </span>
+          <span role="columnheader" className="text-right">
+            Rear
+          </span>
+          <span role="columnheader" className="text-right">
+            Structure
+          </span>
+        </div>
+      </div>
+      <div role="rowgroup" className={`divide-y ${SHEET_TONE.rowDivider}`}>
+        {locations.rows.map((loc) => (
+          <LocationStatusRow
+            key={loc.location}
+            {...loc}
+            damageHitCount={damageHitsByLocation[loc.location] ?? 0}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function SpecialPilotAbilitiesSection({
+  spas,
+}: {
+  readonly spas: readonly IPilotSpaSummary[] | undefined;
+}): React.ReactElement {
+  return (
+    <div className="mt-3" data-testid="spa-section">
+      <SheetHeading>Special Pilot Abilities</SheetHeading>
+      {spas && spas.length > 0 ? (
+        <ul
+          className={`overflow-hidden rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card} divide-y ${SHEET_TONE.rowDivider}`}
+          data-testid="spa-list"
+        >
+          {spas.map((spa) => (
+            <li
+              key={spa.id}
+              className="px-2.5 py-1.5"
+              data-testid={`spa-row-${spa.id}`}
+              title={spa.description}
+            >
+              <span
+                className={`block text-[13px] font-medium ${SHEET_TONE.textStrong}`}
+                data-testid={`spa-label-${spa.id}`}
+              >
+                {spa.displayLabel}
+              </span>
+              <span
+                className={`mt-0.5 block text-xs leading-snug ${SHEET_TONE.muted}`}
+                data-testid={`spa-description-${spa.id}`}
+              >
+                {spa.description}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p
+          className={`text-xs italic ${SHEET_TONE.muted}`}
+          data-testid="spa-empty"
+        >
+          No SPAs
+        </p>
+      )}
+    </div>
+  );
+}

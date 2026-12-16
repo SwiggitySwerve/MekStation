@@ -20,6 +20,8 @@ export interface ActionBarProps {
   canUndo: boolean;
   /** Is player currently able to act? */
   canAct: boolean;
+  /** GameplayLayout routes Enter through the visible, gated phase button. */
+  enterOwnedByRail?: boolean;
   /** Callback when an action is triggered */
   onAction: (actionId: string) => void;
   /** Optional additional info to display */
@@ -96,6 +98,7 @@ export function ActionBar({
   phase,
   canUndo,
   canAct,
+  enterOwnedByRail = false,
   onAction,
   infoText,
   trailingActions,
@@ -115,7 +118,12 @@ export function ActionBar({
   // Handle keyboard shortcuts
   React.useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (!canAct || event.defaultPrevented) return;
+      if (
+        !canAct ||
+        event.defaultPrevented ||
+        (enterOwnedByRail && event.key === 'Enter')
+      )
+        return;
       const target = event.target;
       if (
         target instanceof Element &&
@@ -152,7 +160,7 @@ export function ActionBar({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [actions, canAct, onAction]);
+  }, [actions, canAct, enterOwnedByRail, onAction]);
 
   return (
     <div
