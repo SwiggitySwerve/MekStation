@@ -33,6 +33,9 @@ export interface PrintCapture {
 interface PrintHarness {
   /** Make the next `window.open` behave like a blocked popup. */
   blockNextOpen: boolean;
+  holdNextPrint: boolean;
+  waitingForFonts: boolean;
+  releaseFonts: () => void;
   /** Make the next canvas export throw the way a tainted canvas does. */
   failNextCanvasExport: boolean;
   prints: PrintCapture[];
@@ -78,6 +81,9 @@ export async function installPrintHarness(page: Page): Promise<void> {
     const nativeOpen = window.open.bind(window) as unknown as OpenWindow;
     const state: PrintHarness & { printWindow: PrintPopup | null } = {
       blockNextOpen: false,
+      holdNextPrint: false,
+      waitingForFonts: false,
+      releaseFonts: () => undefined,
       failNextCanvasExport: false,
       prints: [],
       printWindow: null,
@@ -103,6 +109,23 @@ export async function installPrintHarness(page: Page): Promise<void> {
       const opened = nativeOpen(url, target, features);
       state.printWindow = opened;
       if (opened) {
+        if (state.holdNextPrint) {
+          state.holdNextPrint = false;
+          // Hold only the in-flight drawing. A second draft must still be
+          // able to draw even when all of its assets are already cached.
+          const fonts = document.fonts;
+          const ready = fonts.ready;
+          const held = new Promise<void>((resolve) => {
+            state.releaseFonts = resolve;
+          });
+          Object.defineProperty(fonts, 'ready', {
+            configurable: true,
+            get() {
+              state.waitingForFonts = true;
+              return held.then(() => ready);
+            },
+          });
+        }
         opened.print = () => {
           const doc = opened.document;
           const sheets = doc.querySelectorAll('body > svg');
@@ -153,6 +176,37 @@ export async function printCount(page: Page): Promise<number> {
   return page.evaluate(
     () => (window as unknown as HarnessWindow).__printHarness.prints.length,
   );
+}
+
+/** Keep the reserved print async independently of asset caching or pip strategy. */
+export async function holdNextPrint(page: Page) {
+  await page.evaluate(() => {
+    (window as unknown as HarnessWindow).__printHarness.holdNextPrint = true;
+  });
+  return {
+    async waitForDrawing() {
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () =>
+              (window as unknown as HarnessWindow).__printHarness
+                .waitingForFonts,
+          ),
+        )
+        .toBe(true);
+      await page.evaluate(() =>
+        Reflect.deleteProperty(document.fonts, 'ready'),
+      );
+    },
+    async release() {
+      await page.evaluate(() => {
+        Reflect.deleteProperty(document.fonts, 'ready');
+        const state = (window as unknown as HarnessWindow).__printHarness;
+        state.waitingForFonts = false;
+        state.releaseFonts();
+      });
+    },
+  };
 }
 
 /** Refuse exactly one `window.open`, the way a popup blocker does. */

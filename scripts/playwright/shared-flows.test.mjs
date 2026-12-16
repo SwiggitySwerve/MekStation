@@ -237,6 +237,180 @@ test('display details, other movement domains and non-app files skip movement-ru
   }
 });
 
+// The Tabletop board is the default play view: tactical-command-journey picks
+// its raised tops, walls, models and fogged contacts, battle-view-3d clicks
+// every map control (minimap included) in Tabletop and returns from Orbit to
+// it, and combat-turn-rail-regression opens a real game on it.
+const TABLETOP_SPECS = [
+  'e2e/battle-view-3d.spec.ts',
+  'e2e/combat-turn-rail-regression.spec.ts',
+  'e2e/tactical-command-journey.spec.ts',
+];
+
+test('tabletop board, miniature, minimap, terrain art and viewer fog owners select the tabletop journeys', () => {
+  for (const file of [
+    'src/components/gameplay/tabletop/TabletopTile.tsx',
+    'src/components/gameplay/tabletop/sceneryPopulate.ts',
+    'src/components/gameplay/tabletop/TabletopLabels.tsx',
+    'src/components/gameplay/sprites/MechMiniature.tsx',
+    'src/components/gameplay/sprites/mechMiniatureProfiles.ts',
+    'src/components/gameplay/minimap/MinimapTabletopBoard.tsx',
+    'src/components/gameplay/minimap/useMinimapInteractions.ts',
+    'src/components/gameplay/terrain/TerrainCartography.model.ts',
+    'src/components/gameplay/terrain/TerrainArtLayer.tsx',
+    'src/components/gameplay/HexMapDisplay/HexMapDisplay.tabletop.tsx',
+    'src/components/gameplay/HexMapDisplay/TabletopContext.tsx',
+    'src/components/gameplay/HexMapDisplay/tabletopProjection.ts',
+    'src/components/gameplay/HexMapDisplay/useTabletopCursor.tsx',
+    'src/components/gameplay/HexMapDisplay/HexMapDisplay.boardSurroundTabletopLayer.tsx',
+    'src/components/gameplay/HexMapDisplay/Overlays.tabletopAnchor.tsx',
+    // Shared board files that branch on Tabletop mode: tile picks, the
+    // camera turns and the Tabletop projection.
+    'src/components/gameplay/HexMapDisplay/HexCell.tsx',
+    'src/components/gameplay/HexMapDisplay/HexCell.terrainBadges.tsx',
+    'src/components/gameplay/HexMapDisplay/HexMapDisplay.layers.tsx',
+    'src/components/gameplay/HexMapDisplay/HexMapDisplay.boardSurroundLayer.tsx',
+    'src/components/gameplay/HexMapDisplay/Overlays.tsx',
+    'src/components/gameplay/HexMapDisplay/projection.ts',
+    'src/components/gameplay/HexMapDisplay/useMapInteraction.ts',
+    'src/components/gameplay/HexMapDisplay/useMapInteraction.camera.ts',
+    'src/components/gameplay/HexMapDisplay/useMapLayerState.ts',
+    'src/components/gameplay/UnitToken/UnknownContact.tsx',
+    'src/components/gameplay/fogVisibility.ts',
+    'src/utils/gameplay/viewerVisibility.ts',
+    'src/utils/gameplay/visibility.ts',
+    // The token fog rules fogVisibility and projection read: which contacts
+    // the journey's camera turns may draw or pick, and where.
+    'src/utils/gameplay/viewerTokenVisibility.ts',
+    'e2e/helpers/tabletopPickGeometry.ts',
+  ]) {
+    assert.deepEqual(
+      flowSpecsForChanges(map, [file]),
+      {
+        flows: [{ id: 'tabletop-board', file }],
+        specs: TABLETOP_SPECS,
+        dropped: [],
+      },
+      file,
+    );
+  }
+  // Already a battle-view-3d input; it now selects both rows.
+  const symbols = 'src/components/gameplay/terrain/TerrainSymbolBodies.tsx';
+  assert.deepEqual(
+    flowSpecsForChanges(map, [symbols]).flows.map(({ id }) => id),
+    ['battle-view-3d', 'tabletop-board'],
+  );
+  for (const file of [
+    'src/components/gameplay/tabletop/__tests__/sceneryPopulate.test.ts',
+    'src/components/gameplay/HexMapDisplay/HexCell.badgeStack.tsx',
+    'src/components/gameplay/HexMapDisplay/HexCell.movementOptionSummaries.ts',
+    'src/components/gameplay/HexMapDisplay/HexMapDisplay.isometricSceneLayer.tsx',
+    'src/components/gameplay/HexMapDisplay/useMapInteraction.refs.ts',
+    'src/utils/gameplay/fogEventProjection.ts',
+    'src/components/gameplay/UnitToken/UnitTokenForType.tsx',
+  ]) {
+    const { flows } = flowSpecsForChanges(map, [file]);
+    assert.ok(!flows.some(({ id }) => id === 'tabletop-board'), file);
+  }
+  // Only the fixed tactical-map-visual-smoke asserts these: fogged-contact
+  // target hexes (data-combat-target-visibility) and the manual zoom cap,
+  // which no PR journey reaches (the default fit stops at its own cap).
+  for (const file of [
+    'src/utils/gameplay/combatProjection.targeting.ts',
+    'src/components/gameplay/HexMapDisplay/useMapInteraction.constants.ts',
+  ]) {
+    assert.deepEqual(flowSpecsForChanges(map, [file]).flows, [], file);
+  }
+});
+
+test('the tactical map harness frame and scenario switch select only the journey that loads it', () => {
+  // tactical-command-journey loads the default /e2e/tactical-map scenario for
+  // its Tabletop picks; the fixed smoke covers the harness's other scenarios.
+  for (const file of [
+    'src/testing/TacticalMapE2EHarness.tsx',
+    'src/testing/tactical-map.e2e-harness-config.ts',
+    'src/testing/tactical-map.tabletop-urban-scenario.ts',
+  ]) {
+    assert.deepEqual(
+      flowSpecsForChanges(map, [file]),
+      {
+        flows: [{ id: 'tactical-map-harness', file }],
+        specs: ['e2e/tactical-command-journey.spec.ts'],
+        dropped: [],
+      },
+      file,
+    );
+  }
+  for (const file of [
+    'src/testing/__tests__/TacticalMapE2EHarness.layout.test.tsx',
+    'src/testing/__tests__/tactical-map.tabletop-urban-scenario.test.ts',
+    'src/testing/__tests__/tactical-map.combat-scenarios.07-arcs.cases.ts',
+  ]) {
+    assert.deepEqual(flowSpecsForChanges(map, [file]).flows, [], file);
+  }
+});
+
+test('map controls split out of HexMapDisplay.controls and the map tools tray select battle-view-3d', () => {
+  for (const file of [
+    'src/components/gameplay/HexMapDisplay/HexMapDisplay.viewControls.tsx',
+    'src/components/gameplay/HexMapDisplay/HexMapDisplay.controlParts.tsx',
+    'src/components/gameplay/HexMapDisplay/HexMapDisplay.layerToggles.tsx',
+    'src/components/gameplay/HexMapDisplay/HexMapDisplay.controlIcons.tsx',
+    'src/components/gameplay/HexMapDisplay/HexMapDisplay.projectionControls.ts',
+    'src/components/gameplay/GameplayLayout.mapTools.tsx',
+  ]) {
+    assert.deepEqual(
+      flowSpecsForChanges(map, [file]),
+      {
+        flows: [{ id: 'battle-view-3d', file }],
+        specs: ['e2e/battle-view-3d.spec.ts'],
+        dropped: [],
+      },
+      file,
+    );
+  }
+});
+
+test('record-sheet view helpers select their PR-tier sheet journeys', () => {
+  assert.deepEqual(
+    flowSpecsForChanges(map, ['e2e/helpers/recordSheetViews.ts']),
+    {
+      flows: ['print-record-sheet', 'record-sheet-offline'].map((id) => ({
+        id,
+        file: 'e2e/helpers/recordSheetViews.ts',
+      })),
+      specs: specsOf('print-record-sheet', 'record-sheet-offline'),
+      dropped: [],
+    },
+  );
+  const { flows, specs } = flowSpecsForChanges(map, [
+    'e2e/helpers/keyboardNavigation.ts',
+  ]);
+  assert.deepEqual(
+    flows.map(({ id }) => id),
+    ['print-record-sheet'],
+  );
+  assert.ok(specs.includes('e2e/customizer-sheet-accessibility.spec.ts'));
+});
+
+test('turn rail changes select only the turn rail regression', () => {
+  for (const file of [
+    'src/components/gameplay/TacticalTurnRail/TacticalTurnRail.tsx',
+    'src/components/gameplay/TacticalTurnRail/TacticalTurnRail.advance.tsx',
+    'src/components/gameplay/TacticalTurnRail/TacticalTurnRail.tokens.ts',
+  ]) {
+    assert.deepEqual(
+      flowSpecsForChanges(map, [file]),
+      {
+        flows: [{ id: 'tactical-turn-rail', file }],
+        specs: ['e2e/combat-turn-rail-regression.spec.ts'],
+        dropped: [],
+      },
+      file,
+    );
+  }
+});
+
 test('unmapped, test-only and docs-only changes select nothing', () => {
   for (const changed of [
     ['docs/audits/README.md'],
@@ -304,6 +478,7 @@ test('server and service-worker paths select only their PR-sized subsets', () =>
     [
       'e2e/campaign-lifecycle-sw-vary.spec.ts',
       'e2e/campaign-pending-write-adoption.spec.ts',
+      'e2e/customizer-record-sheet-offline.spec.ts',
     ],
   );
 });

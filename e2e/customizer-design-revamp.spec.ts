@@ -1,5 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
 
+import {
+  expectQuickSheet,
+  expectPreviewControlsFit,
+  openPaperView,
+  openPrintOptions,
+} from './helpers/recordSheetViews';
+
 async function loadAtlas(page: Page) {
   await page.goto('/customizer');
   await page.getByRole('button', { name: 'Load from Library' }).click();
@@ -15,12 +22,23 @@ async function loadAtlas(page: Page) {
 }
 
 async function expectFittedPreview(page: Page) {
+  const phone = page.viewportSize()!.width < 640;
+  if (phone) {
+    const quick = await expectQuickSheet(page);
+    await expect(quick.getByRole('heading', { level: 2 })).toHaveText(
+      'Atlas AS7-D',
+    );
+    await expect(quick).toContainText('304');
+    await expect(quick).toContainText('152');
+    await openPaperView(page);
+  }
   await expect(
     page.getByRole('button', { name: 'Download PDF', exact: true }),
   ).toBeInViewport({ ratio: 1 });
-  await expect(
-    page.getByRole('button', { name: 'Print', exact: true }),
-  ).toBeInViewport({ ratio: 1 });
+  if (!phone)
+    await expect(
+      page.getByRole('button', { name: 'Print', exact: true }),
+    ).toBeInViewport({ ratio: 1 });
   const canvas = page.locator('.record-sheet-preview canvas');
   await expect
     .poll(
@@ -49,27 +67,23 @@ async function expectFittedPreview(page: Page) {
     name: 'Record sheet zoom controls',
   });
   await expect(controls).toBeInViewport({ ratio: 1 });
-  // Every width opens at Fit Width. The zoom button shows the percentage as
-  // its value, led by a muted "Fit ·" tag while Fit Width is active; the mode
-  // is also a checked menu choice and part of its description.
+  // Paper opens fitted to the available width, with the mode announced at all sizes.
   const zoomButton = controls.getByRole('button', {
     name: 'Zoom options',
     exact: true,
   });
   await expect(zoomButton).toHaveAccessibleDescription(/^Fit Width, \d+%$/);
-  await expect(zoomButton.getByTestId('zoom-mode-tag')).toHaveText('Fit ·');
+  if (phone) await expect(zoomButton.getByTestId('zoom-mode-tag')).toBeHidden();
+  else
+    await expect(zoomButton.getByTestId('zoom-mode-tag')).toHaveText('Fit ·');
   await expect(page.getByLabel('Current zoom', { exact: true })).toHaveText(
     /^\d+%$/,
   );
-  // The page count does not repeat the paper name; the zoom lives in the
-  // toolbar. Wide screens show it in the toolbar, phones in the footer.
-  await expect(
-    page.getByTestId(
-      (page.viewportSize()?.width ?? 0) < 640
-        ? 'preview-sheet-caption-phone'
-        : 'preview-sheet-caption',
-    ),
-  ).toHaveText('1 page');
+  const pageCount = page
+    .locator('.preview-toolbar')
+    .getByText('1 page', { exact: true });
+  if (phone) await expect(pageCount).toBeHidden();
+  else await expect(pageCount).toBeVisible();
   const paper = (await canvas.boundingBox())!;
   const toolbar = (await controls.boundingBox())!;
   const viewport = page.viewportSize()!;
@@ -81,61 +95,34 @@ async function expectFittedPreview(page: Page) {
   expect(paper.width).toBeLessThanOrEqual(921);
   expect(paper.y).toBeGreaterThanOrEqual(toolbar.y + toolbar.height);
   if (viewport.width < 640) {
-    const statusRegion = page.getByRole('region', { name: 'Unit status' });
-    const capacity = (await statusRegion
-      .getByRole('group', { name: 'Capacity', exact: true })
+    await expect(
+      page.getByRole('region', { name: 'Unit status' }),
+    ).toBeHidden();
+    const statusRegion = page.getByTestId('customizer-section-bar');
+    const selector = (await statusRegion
+      .getByRole('button', { name: /^Section:/ })
       .boundingBox())!;
     const buildStatus = statusRegion.locator('[data-build-status]');
     const statusBox = (await buildStatus.boundingBox())!;
-    // The status is a 44px chip in the stat strip, beside the key readouts,
-    // so the header stays one 48px row.
-    expect(statusBox.x).toBeGreaterThanOrEqual(capacity.x + capacity.width - 1);
+    expect(statusBox.x).toBeGreaterThanOrEqual(selector.x + selector.width - 1);
     expect(statusBox.height).toBe(44);
-    expect(statusBox.width).toBeLessThanOrEqual(140);
+    expect(statusBox.x + statusBox.width).toBeLessThanOrEqual(viewport.width);
     expect((await statusRegion.boundingBox())!.height).toBe(48);
     await expect(buildStatus).toHaveCSS('font-size', '13px');
-    // Phones: one toolbar row, every control 44px tall with a visible text
-    // label or (the steppers, Print and Download PDF) an accessible name,
-    // the sheet starting high, a readability hint and a Zoom In button.
-    // Hidden button text is only the sr-only name, so read the name.
-    const rows = await page
-      .locator('.preview-toolbar')
-      .locator('button, [data-testid="paper-size-phone-label"]')
-      .evaluateAll((nodes) =>
-        nodes
-          .filter((node) => (node as HTMLElement).offsetParent !== null)
-          .map((node) => {
-            const box = node.getBoundingClientRect();
-            return {
-              top: Math.round(box.top),
-              height: Math.round(box.height),
-              // Icon buttons are named by aria-label or sr-only text.
-              text:
-                (node.textContent ?? '').trim() ||
-                (node.getAttribute('aria-label') ?? ''),
-            };
-          }),
-      );
-    expect(new Set(rows.map((row) => row.top)).size).toBe(1);
-    for (const row of rows) {
-      expect(row.height).toBeGreaterThanOrEqual(44);
-      expect(row.text.length).toBeGreaterThan(0);
-    }
-    expect(paper.y).toBeLessThanOrEqual(340);
-    await expect(page.getByTestId('preview-sheet-hint')).toHaveText(
-      'Zoom in or pinch to read details',
-    );
-    // Zoom In sits in the footer beside the hint, off the sheet, as a
-    // bordered 44px button.
-    const zoomIn = page
-      .getByTestId('preview-sheet-footer')
-      .getByRole('button', { name: 'Zoom in to 100%', exact: true });
-    await expect(zoomIn).toBeVisible();
-    await expect(zoomIn).toHaveText('Zoom In');
-    await expect(zoomIn).toHaveCSS('border-top-width', '1px');
-    const zoomBox = (await zoomIn.boundingBox())!;
-    expect(zoomBox.height).toBe(44);
-    expect(zoomBox.y).toBeGreaterThanOrEqual(paper.y + paper.height);
+    expect(paper.width).toBeGreaterThanOrEqual(viewport.width - 24);
+    await expect(page.getByTestId('preview-sheet-footer')).toHaveCount(0);
+    await expect(
+      page.getByText('Scroll for the rest of the sheet'),
+    ).toHaveCount(0);
+    await openPrintOptions(page);
+    await expect(
+      page.getByRole('button', { name: 'Print', exact: true }),
+    ).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Escape');
+    await expect(
+      page.getByRole('button', { name: 'Print and paper options' }),
+    ).toBeFocused();
+    await expectPreviewControlsFit(page);
     // Download keeps a short visible "PDF" beside its icon.
     await expect(
       page
@@ -245,12 +232,11 @@ test('mobile keeps identity and tab navigation available across all surfaces @cu
     );
     await expect(selector).toHaveAttribute('aria-expanded', 'false');
     await expect(selector).toBeFocused();
-    await expect(
+    for (const readout of [
       page.getByRole('region', { name: 'Unit status', exact: true }),
-    ).toBeVisible();
-    await expect(
       page.getByRole('group', { name: 'Capacity', exact: true }),
-    ).toBeVisible();
+    ])
+      await expect(readout).toBeVisible({ visible: label !== 'Preview' });
     await expect(
       page.getByRole('button', {
         name: 'Save active unit to library',

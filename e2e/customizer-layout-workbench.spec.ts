@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { expectQuickSheet } from './helpers/recordSheetViews';
+
 async function loadUnit(page: Page, name = 'Atlas AS7-D', variant = 'AS7-D') {
   const open = page.getByRole('button', {
     name: 'Add Unit (Ctrl+O)',
@@ -460,15 +462,22 @@ test('preview uses the latest build and the same keyboard fixes on desktop and p
     { width: 390, height: 844 },
   ]) {
     await page.setViewportSize(viewport);
-    // The status button moves between the section bar and the phone stat strip.
-    const host =
-      viewport.width < 768
-        ? page.getByRole('region', { name: 'Unit status' })
-        : page.getByTestId('customizer-section-bar');
+    const host = page.getByTestId('customizer-section-bar');
     await expect(
       host.getByRole('group', { name: 'Unit validation' }),
     ).toBeVisible();
-    await expect(canvas).toBeVisible();
+    if (viewport.width < 640) {
+      await expectQuickSheet(page);
+      await expect(
+        host.getByRole('button', { name: /Review issues/ }),
+      ).toHaveCount(1);
+      await expect(
+        page.getByRole('region', { name: 'Unit status' }),
+      ).toBeHidden();
+      await expect(
+        page.getByRole('button', { name: /Review issues|show issues/ }),
+      ).toHaveCount(1);
+    } else await expect(canvas).toBeVisible();
     await expect(review).toBeVisible();
     await expect(page.getByText(/Review \d+ validation issues/)).toHaveCount(0);
     await review.focus();
