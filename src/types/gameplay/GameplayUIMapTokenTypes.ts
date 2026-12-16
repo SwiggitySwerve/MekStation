@@ -44,7 +44,11 @@ export const DEFAULT_LAYOUT_CONFIG: ILayoutConfig = {
  * anchored to axial hex coordinates; projection mode only changes how the SVG
  * layer is presented to the player.
  */
-export type MapProjectionMode = 'topDown' | 'isometric2d' | 'isometricPreview';
+export type MapProjectionMode =
+  | 'topDown'
+  | 'tabletop'
+  | 'isometric2d'
+  | 'isometricPreview';
 
 export type MapIsometricRotationStep = 0 | 1 | 2 | 3 | 4 | 5;
 
@@ -119,6 +123,16 @@ export function setMapLayerVisibility(
     ...layers,
     [id]: { ...layer, visible },
   };
+}
+
+/** Relief already shows the steps on the tabletop. Keep exact levels
+ * available through the terrain lens and the individual layer control. */
+export function defaultMapLayers(
+  projection: MapProjectionMode,
+): IMapLayerStateById {
+  return projection === 'tabletop'
+    ? setMapLayerVisibility(DEFAULT_MAP_LAYER_STATE, 'elevation', false)
+    : DEFAULT_MAP_LAYER_STATE;
 }
 
 /**

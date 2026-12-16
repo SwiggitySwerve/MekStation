@@ -283,6 +283,17 @@ const JAVA_ENGINE_NAMES: Readonly<Record<string, string>> = {
   EXTERNAL: ' External',
 };
 
+/** MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587, Engine.java:518-528.
+ * Support designs use supportEngineInfo with no rating prefix.
+ */
+export function javaShortEngineName(
+  blkName: string,
+  rating: number,
+): string | undefined {
+  const typeName = JAVA_ENGINE_NAMES[blkName];
+  return typeName ? `${rating}${typeName}` : undefined;
+}
+
 /**
  * The Java intro date and short name ("10 Fusion", Engine.getShortEngineName
  * :518-528) of a BLK engine, or undefined when it has no date for the unit's
@@ -296,8 +307,8 @@ export function javaEngineIntroduction(
   mixed: boolean,
 ): { readonly name: string; readonly year: number } | undefined {
   const dates = javaEngineDates(blkName, clanEngine, rating > 400);
-  const typeName = JAVA_ENGINE_NAMES[blkName];
-  if (!dates || !typeName) return undefined;
+  const name = javaShortEngineName(blkName, rating);
+  if (!dates || !name) return undefined;
   const sides = [dates.is, dates.clan].filter(
     (year): year is number => year !== undefined,
   );
@@ -308,7 +319,5 @@ export function javaEngineIntroduction(
     : clanUnit
       ? dates.clan
       : dates.is;
-  return year === undefined
-    ? undefined
-    : { name: `${rating}${typeName}`, year };
+  return year === undefined ? undefined : { name, year };
 }

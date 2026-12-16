@@ -1,3 +1,5 @@
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+
 /** Vehicle armor locations in canonical record-sheet rendering order. */
 export const RECORD_SHEET_VEHICLE_ARMOR_LOCATIONS = [
   'Front',
@@ -18,21 +20,10 @@ export const RECORD_SHEET_VEHICLE_ARMOR_LOCATIONS = [
 export type RecordSheetVehicleArmorLocation =
   (typeof RECORD_SHEET_VEHICLE_ARMOR_LOCATIONS)[number];
 
-/** Shared by the compile-time contract and the renderer boundary schema. */
-export const RECORD_SHEET_VEHICLE_MOTION_TYPES = [
-  'Tracked',
-  'Wheeled',
-  'Hover',
-  'VTOL',
-  'WiGE',
-  'Naval',
-  'Hydrofoil',
-  'Submarine',
-  'Rail',
-] as const;
-
-export type RecordSheetVehicleMotionType =
-  (typeof RECORD_SHEET_VEHICLE_MOTION_TYPES)[number];
+/** Preserve the string-literal API while sharing the editor's motion vocabulary. */
+export type RecordSheetVehicleMotionType = `${GroundMotionType}`;
+export const RECORD_SHEET_VEHICLE_MOTION_TYPES: readonly RecordSheetVehicleMotionType[] =
+  Object.values(GroundMotionType);
 
 export type RecordSheetVehicleTurretConfig =
   | 'None'
