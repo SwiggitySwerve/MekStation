@@ -1,4 +1,7 @@
-import { getAerospaceArcs } from '@/types/construction/aerospaceArcLabels';
+import {
+  getAerospaceArcs,
+  getAerospaceMountLabel,
+} from '@/types/construction/aerospaceArcLabels';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 
@@ -10,10 +13,15 @@ import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 export const AEROSPACE_ARMOR_ARCS: { arc: AerospaceLocation; label: string }[] =
   getAerospaceArcs(false).map(({ arc, label }) => ({ arc, label }));
 
-export const AEROSPACE_ARC_OPTIONS = [
-  ...AEROSPACE_ARMOR_ARCS.map(({ arc, label }) => ({ value: arc, label })),
-  { value: AerospaceLocation.FUSELAGE, label: AerospaceLocation.FUSELAGE },
-];
+function mountOptions(smallCraft: boolean) {
+  return Object.values(AerospaceLocation).map((value) => ({
+    value,
+    label: getAerospaceMountLabel(value, smallCraft),
+  }));
+}
+
+export const AEROSPACE_ARC_OPTIONS = mountOptions(false);
+export const SMALL_CRAFT_ARC_OPTIONS = mountOptions(true);
 
 /** MegaMek 48fcb2f64 SmallCraft.java LOCATION_NAMES; keep the store's arc keys. */
 export function getAerospaceArmorArcs(

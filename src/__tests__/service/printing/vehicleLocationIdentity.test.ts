@@ -225,8 +225,8 @@ describe('Vehicle catalog location identity acceptance', () => {
   });
 
   it('rejects swapped dual-turret pip bindings', () => {
-    mutatePips((counts) => swap(counts, 'TU', 'FT'));
-    expect(fields('athena-combat-vehicle-xr')).toEqual(['pips.FT', 'pips.TU']);
+    mutatePips((counts) => swap(counts, 'RT', 'FT'));
+    expect(fields('athena-combat-vehicle-xr')).toEqual(['pips.FT', 'pips.RT']);
   });
 
   it('rejects a superheavy dual turret printed as TU instead of RT', () => {

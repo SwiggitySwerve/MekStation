@@ -7,6 +7,7 @@
 import React, { useMemo, useRef } from 'react';
 
 import type { IUnitConfig } from '@/services/printing/recordsheet/types';
+import type { RecordSheetService } from '@/services/printing/RecordSheetService';
 
 import { useEquipmentRegistry } from '@/hooks/useEquipmentRegistry';
 import { PaperSize, PAPER_DIMENSIONS } from '@/types/printing';
@@ -25,6 +26,7 @@ interface RecordSheetPreviewProps {
   className?: string;
   /** Prebuilt projection shared with PDF and print actions. */
   unitConfig?: IUnitConfig;
+  service?: RecordSheetService;
 }
 
 export function RecordSheetPreview({
@@ -32,6 +34,7 @@ export function RecordSheetPreview({
   scale = 0.8,
   className = '',
   unitConfig,
+  service,
 }: RecordSheetPreviewProps): React.ReactElement {
   const {
     isReady: equipmentRegistryReady,
@@ -51,8 +54,9 @@ export function RecordSheetPreview({
     [unitConfig, previewState, equipmentRegistryReady],
   );
 
-  const canvasRef = useRecordSheetCanvasRenderer({
+  const drawing = useRecordSheetCanvasRenderer({
     unitObject: resolvedUnitConfig,
+    service,
     paperSize,
     errorMessage: 'Error rendering BattleMech record sheet preview:',
   });
@@ -71,7 +75,7 @@ export function RecordSheetPreview({
   return (
     <RecordSheetCanvasPreview
       className={className}
-      canvasRef={canvasRef}
+      {...drawing}
       testId="battlemech-record-sheet-canvas"
       width={width}
       height={height}

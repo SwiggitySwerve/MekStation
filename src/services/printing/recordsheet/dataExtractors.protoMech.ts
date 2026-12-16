@@ -4,12 +4,16 @@
  * Produces `IProtoMechRecordSheetData` from a ProtoMech point unit configuration.
  */
 
+import { readBlkProtoEquipmentEntry } from '@/services/conversion/BlkProtoEquipmentEntry';
 import {
   IProtoMechRecordSheetData,
   IProtoMechUnit,
   IRecordSheetPilot,
   IRecordSheetSPAEntry,
 } from '@/types/printing';
+import { computeRunMP } from '@/utils/construction/protomech';
+import { getNativeProtoLocation } from '@/utils/construction/protomech/nativeLocation';
+import { getProtoAmmo } from '@/utils/construction/protomech/protoMechAmmo';
 
 import type { IBaseRecordSheetUnitConfig } from './types';
 
@@ -30,7 +34,6 @@ type ProtoLoc =
 
 /** ProtoMech-specific unit config fields. */
 export interface IProtoMechUnitConfig extends IBaseRecordSheetUnitConfig {
-  /** Tonnage per individual ProtoMech (2–9t). */
   /** Number of ProtoMechs in this point (1–5). */
   pointSize?: number;
   /** Per-proto armor data. Missing entries get synthetic defaults. */
@@ -48,6 +51,8 @@ export interface IProtoMechUnitConfig extends IBaseRecordSheetUnitConfig {
   /** Remaining main gun ammo shots. */
   mainGunAmmo?: number;
   hasUMU?: boolean;
+  umuMP?: number;
+  hasMyomerBooster?: boolean;
   isGlider?: boolean;
   walkMP?: number;
   jumpMP?: number;
@@ -88,8 +93,37 @@ function buildArmorMap(
 }
 
 /**
- * Extract ProtoMech record sheet data from a point configuration.
+ * MegaMek 48fcb2f64, BLKProtoMekFile.java:198-231. Use the current mount,
+ * since blkSource describes the import and whole-ton bins do not apply.
  */
+function protoInventory(mounts: readonly ISimpleEquipmentInput[] = []) {
+  return mapSimpleRecordSheetEquipment(
+    mounts.map((mount) => {
+      const { lookupName, shots } = readBlkProtoEquipmentEntry(
+        mount.equipmentId ?? mount.name,
+      );
+      const ammo = lookupName && getProtoAmmo(lookupName);
+      return {
+        ...mount,
+        locationAbbr:
+          mount.locationAbbr ??
+          getNativeProtoLocation(mount.location)?.abbreviation,
+        ...(ammo
+          ? {
+              equipmentId: lookupName,
+              name: mount.name === mount.equipmentId ? lookupName : mount.name,
+              isAmmo: true,
+              isWeapon: false,
+              ammoCount: mount.ammoCount ?? shots,
+            }
+          : {}),
+      };
+    }),
+    'small-unit',
+  );
+}
+
+/** Extract ProtoMech record sheet data from a point configuration. */
 export function extractProtoMechData(
   unit: IProtoMechUnitConfig,
   specialAbilities?: readonly IRecordSheetSPAEntry[],
@@ -115,11 +149,17 @@ export function extractProtoMechData(
     hasMainGun: unit.hasMainGun,
     isQuad: unit.isQuad ?? false,
     mainGunAmmo: unit.mainGunAmmo,
-    hasUMU: unit.hasUMU ?? false,
+    hasUMU: unit.umuMP !== undefined ? unit.umuMP > 0 : (unit.hasUMU ?? false),
     isGlider: unit.isGlider ?? false,
     walkMP: unit.walkMP ?? 0,
+    runMP: unit.walkMP === undefined ? undefined : computeRunMP(unit.walkMP),
+    boostedRunMP:
+      unit.walkMP !== undefined && unit.hasMyomerBooster
+        ? computeRunMP(unit.walkMP, true)
+        : undefined,
+    umuMP: unit.umuMP,
     jumpMP: unit.jumpMP ?? 0,
-    equipment: mapSimpleRecordSheetEquipment(unit.equipment),
+    equipment: protoInventory(unit.equipment),
     pilot: unit.pilot,
     specialAbilities,
   };

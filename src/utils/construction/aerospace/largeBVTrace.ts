@@ -43,6 +43,17 @@ const DROPSHIP_ARC_NAME: Readonly<Partial<Record<CapitalArc, string>>> = {
   [CapitalArc.FRONT_RIGHT]: 'Right Side',
 };
 
+/** The record sheet and BV trace use the same arc, including rear DropShip mounts. */
+export function largeAerospaceArcName(
+  arc: string,
+  isDropShip: boolean,
+): string | undefined {
+  const names: Readonly<Partial<Record<string, string>>> = isDropShip
+    ? DROPSHIP_ARC_NAME
+    : SHIP_ARC_NAME;
+  return Object.hasOwn(names, arc) ? names[arc] : undefined;
+}
+
 export interface ILargeAerospaceTraceFacts {
   readonly isDropShip: boolean;
   readonly arcs: readonly ILargeAerospaceArcBV[];
@@ -94,7 +105,6 @@ function ammoPoolTerms(
   b: Extract<ILargeAerospaceBVBreakdown, { calculationScope: 'complete' }>,
   facts: ILargeAerospaceTraceFacts,
 ): AmmoTerms {
-  const names = facts.isDropShip ? DROPSHIP_ARC_NAME : SHIP_ARC_NAME;
   const terms: AmmoTerms = {};
   facts.arcs.forEach((arc, index) => {
     for (const [group, bv] of Object.entries({
@@ -106,7 +116,7 @@ function ammoPoolTerms(
       terms[`ammo.available.${index}:${group}`] = bv;
   });
   for (const contribution of b.arcContributions) {
-    const name = names[contribution.arc];
+    const name = largeAerospaceArcName(contribution.arc, facts.isDropShip);
     if (name === undefined)
       throw new Error(`Large aerospace arc ${contribution.arc} has no name`);
     terms[`ammo.arc.${name}`] = contribution.ammoBV;

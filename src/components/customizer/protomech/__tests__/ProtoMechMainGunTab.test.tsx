@@ -69,8 +69,12 @@ describe('ProtoMechMainGunTab', () => {
       '1 / 1',
     );
     expect(screen.getByTestId('protomech-main-gun-contents')).toHaveTextContent(
-      'CLERMicroLaser',
+      'ER Micro Laser (Clan)',
     );
+    expect(mountsAt(store, L.MAIN_GUN)[0]).toMatchObject({
+      equipmentId: 'CLERMicroLaser',
+      name: 'CLERMicroLaser',
+    });
   });
 
   it('shows an unchecked mount with no slots in use for a unit without one', () => {
@@ -103,7 +107,7 @@ describe('ProtoMechMainGunTab', () => {
     renderWith(store);
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Remove CLERMicroLaser from Main Gun',
+        name: 'Remove ER Micro Laser (Clan) from Main Gun',
       }),
     );
     expect(mountsAt(store, L.MAIN_GUN)).toHaveLength(0);
@@ -116,7 +120,9 @@ describe('ProtoMechMainGunTab', () => {
 
   it('keeps the next weapon as the label when one of two is removed', () => {
     const store = unit('Boggart Ultraheavy ProtoMech.json');
-    const before = mountsAt(store, L.MAIN_GUN).map((m) => m.equipmentId);
+    expect(mountsAt(store, L.MAIN_GUN).map((m) => m.equipmentId)).toEqual([
+      'CLPlasmaCannon',
+    ]);
     act(() =>
       store
         .getState()
@@ -127,7 +133,9 @@ describe('ProtoMechMainGunTab', () => {
     );
     renderWith(store);
     fireEvent.click(
-      screen.getByRole('button', { name: `Remove ${before[0]} from Main Gun` }),
+      screen.getByRole('button', {
+        name: 'Remove Plasma Cannon (Clan) from Main Gun',
+      }),
     );
     expect(store.getState().mainGunWeaponId).toBe('CLERSmallLaser');
   });
@@ -164,7 +172,7 @@ describe('ProtoMechMainGunTab', () => {
     expect(screen.getByLabelText('Main Gun mount')).toBeDisabled();
     expect(
       screen.getByRole('button', {
-        name: 'Remove CLERMicroLaser from Main Gun',
+        name: 'Remove ER Micro Laser (Clan) from Main Gun',
       }),
     ).toBeDisabled();
   });

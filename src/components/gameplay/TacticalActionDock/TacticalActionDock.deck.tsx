@@ -1,0 +1,114 @@
+/**
+ * The command deck's row: available orders by category, then the phase
+ * advance when the dock hosts it, then the locked-orders disclosure and the
+ * irreversible cluster.
+ *
+ * Categories are labelled groups for assistive technology. On screen,
+ * hairline dividers separate them; text headings would take up the row.
+ */
+
+import React from 'react';
+
+import type { ITacticalCommand } from '@/types/gameplay';
+
+import type {
+  IDockCommandEntry,
+  IDockCommandPlan,
+} from './TacticalActionDock.model';
+
+import { CommandButton } from './TacticalActionDock.commandButton';
+import {
+  DOCK_CATEGORY_LABELS,
+  LockedOrdersDisclosure,
+} from './TacticalActionDock.lockedOrders';
+import { isPhaseAdvanceCommand } from './TacticalActionDock.model';
+import { DIVIDER } from './TacticalActionDock.theme';
+import { groupCommandsByCategory } from './useCommandRegistry';
+
+type Dispatch = (
+  command: ITacticalCommand,
+  trigger?: HTMLButtonElement,
+) => void;
+
+function entryGroups(entries: readonly IDockCommandEntry[]) {
+  const byId = new Map(entries.map((entry) => [entry.command.id, entry]));
+  const groups = groupCommandsByCategory(entries.map((e) => e.command)).map(
+    (group) => ({
+      category: group.category,
+      entries: group.commands
+        .map((command) => byId.get(command.id))
+        .filter((entry): entry is IDockCommandEntry => Boolean(entry)),
+    }),
+  );
+  // The advance is the row's closing action, so it renders last.
+  return [
+    ...groups.filter((group) => group.category !== 'heat-end'),
+    ...groups.filter((group) => group.category === 'heat-end'),
+  ];
+}
+
+export function CommandDeck({
+  plan,
+  onDispatch,
+}: {
+  readonly plan: IDockCommandPlan;
+  readonly onDispatch: Dispatch;
+}): React.ReactElement {
+  const groups = entryGroups(plan.orders);
+  return (
+    <>
+      {groups.length > 0 && (
+        <div
+          role="group"
+          aria-label="Available orders"
+          className="flex min-w-0 flex-wrap items-center gap-1.5"
+          data-testid="tactical-action-dock-orders"
+        >
+          {groups.map((group, index) => (
+            <React.Fragment key={group.category}>
+              {index > 0 && <span aria-hidden="true" className={DIVIDER} />}
+              <div
+                role="group"
+                aria-label={`${DOCK_CATEGORY_LABELS[group.category]} orders`}
+                data-testid={`command-group-${group.category}`}
+                data-command-category={group.category}
+                className="flex flex-wrap items-center gap-1.5"
+              >
+                {group.entries.map((entry) => (
+                  <CommandButton
+                    key={entry.command.id}
+                    command={entry.command}
+                    availability={entry.availability}
+                    variant={
+                      isPhaseAdvanceCommand(entry.command) ? 'advance' : 'order'
+                    }
+                    onActivate={(trigger) => onDispatch(entry.command, trigger)}
+                  />
+                ))}
+              </div>
+            </React.Fragment>
+          ))}
+        </div>
+      )}
+      <LockedOrdersDisclosure entries={plan.locked} />
+      {plan.risky.length > 0 && (
+        <div
+          role="group"
+          aria-label="Irreversible orders, each asks for confirmation"
+          className="border-tactical-border flex items-center gap-1.5 border-l pl-3"
+          data-testid="command-group-utility-danger"
+        >
+          {plan.risky.map((entry) => (
+            <CommandButton
+              key={entry.command.id}
+              command={entry.command}
+              availability={entry.availability}
+              variant="risky"
+              onActivate={(trigger) => onDispatch(entry.command, trigger)}
+            />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}

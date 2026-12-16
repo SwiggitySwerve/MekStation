@@ -18,6 +18,7 @@ import {
   deriveMovementRangeHexForDestination,
   deriveReachableHexes,
 } from '@/utils/gameplay/movement/reachable';
+import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 
 import {
   buildMovementModeSeedPlan,
@@ -83,6 +84,8 @@ export function resolveMovementCapability(
   );
 }
 
+export { viewerKnownSessionUnits as viewerKnownMovementUnits } from '@/utils/gameplay/viewerVisibility';
+
 export function buildMovementGrid(
   interactiveSession: IGameplaySessionPort | null,
   session: IGameSession | null,
@@ -93,7 +96,7 @@ export function buildMovementGrid(
   return session
     ? gridWithUnitOccupants(
         baseGrid,
-        session.currentState.units,
+        viewerKnownSessionUnits(session, baseGrid),
         selectedUnitState ?? undefined,
         (id) => interactiveSession.getMovementCapability(id),
       )

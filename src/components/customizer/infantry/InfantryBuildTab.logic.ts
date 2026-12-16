@@ -1,4 +1,6 @@
-import { useCallback, useMemo, type ChangeEvent } from 'react';
+import { useCallback, useMemo, useState, type ChangeEvent } from 'react';
+
+import type { InfantryBVWeaponField } from '@/stores/infantryState';
 
 import { useInfantryStore } from '@/stores/useInfantryStore';
 import { TechBase } from '@/types/enums/TechBase';
@@ -12,12 +14,14 @@ import {
   InfantryArmorKit,
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
+import { hasExplicitInfantryCatalogFacts } from '@/utils/construction/infantry/infantryMotionFacts';
 import {
   HEAVY_WEAPON_MOTIVES,
   totalTroopers,
 } from '@/utils/construction/infantry/platoonComposition';
 import {
   INFANTRY_WEAPON_TABLE,
+  findInfantryBVWeapon,
   getPrimaryWeaponOptions,
 } from '@/utils/construction/infantry/weaponTable';
 
@@ -25,6 +29,21 @@ export {
   useInfantryFieldGunControls,
   type InfantryFieldGunControls,
 } from './infantryFieldGuns.helpers';
+import {
+  editorSecondaryDefault,
+  editorSecondaryWeaponLimit,
+  secondaryCountNote,
+  secondaryPickRefusal,
+  troopersPerSquadRefusal,
+} from './infantrySecondaryCount.helpers';
+
+export {
+  editorSecondaryDefault,
+  editorSecondaryWeaponLimit,
+  secondaryCountNote,
+  secondaryPickRefusal,
+  troopersPerSquadRefusal,
+} from './infantrySecondaryCount.helpers';
 
 export const MOTIVE_OPTIONS = Object.values(InfantryMotive);
 export const SPECIALIZATION_OPTIONS = Object.values(InfantrySpecialization);
@@ -54,10 +73,11 @@ export interface InfantryPlatoonControls {
   platoonStrength: number;
   groundMP: number;
   jumpMP: number;
-  allowHeavyPrimary: boolean;
   handleMotiveChange: (event: ChangeEvent<HTMLSelectElement>) => void;
   handleSquadsChange: (event: ChangeEvent<HTMLInputElement>) => void;
   handleTroopersPerSquadChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  /** Why the last Troopers / Squad entry was refused, if it was. */
+  troopersPerSquadRefusal: string | undefined;
 }
 
 export interface InfantryWeaponControls {
@@ -68,8 +88,15 @@ export interface InfantryWeaponControls {
   secondaryWeaponId: string | undefined;
   secondaryWeaponCount: number;
   secondaryWeaponOptions: readonly IInfantryWeaponEntry[];
+  canPriceOption: (weapon: IInfantryWeaponEntry) => boolean;
+  /** The selected weapon field BV cannot price, if any. */
+  bvUnavailableField: InfantryBVWeaponField | undefined;
   handlePrimaryWeaponChange: (event: ChangeEvent<HTMLSelectElement>) => void;
   handleSecondaryWeaponChange: (event: ChangeEvent<HTMLSelectElement>) => void;
+  /** Why the last secondary pick was refused, if it was. */
+  secondaryPickRefusal: string | undefined;
+  /** Says when the stored count differs from the editor default for this squad. */
+  secondaryCountNote: string | undefined;
 }
 
 export interface InfantryProtectionControls {
@@ -95,17 +122,6 @@ function getArmorKitOptions(
   return ALL_ARMOR_KIT_OPTIONS.filter(
     (kit) => isSneakEligible || !SNEAK_KIT_VALUES.has(kit),
   );
-}
-
-function getSecondaryWeaponCount(
-  platoonStrength: number,
-  secondaryRatio: number,
-): number {
-  if (secondaryRatio <= 0) {
-    return 0;
-  }
-
-  return Math.floor(platoonStrength / secondaryRatio);
 }
 
 export function useInfantryIdentityControls(
@@ -160,6 +176,9 @@ export function useInfantryPlatoonControls(
 ): InfantryPlatoonControls {
   const infantryMotive = useInfantryStore((s) => s.infantryMotive);
   const platoonComposition = useInfantryStore((s) => s.platoonComposition);
+  const secondaryWeapon = useInfantryStore((s) => s.secondaryWeapon);
+  const secondaryWeaponCount = useInfantryStore((s) => s.secondaryWeaponCount);
+  const [troopersRefusal, setTroopersRefusal] = useState<string>();
   const groundMP = useInfantryStore((s) => s.groundMP);
   const jumpMP = useInfantryStore((s) => s.jumpMP);
   const setInfantryMotive = useInfantryStore((s) => s.setInfantryMotive);
@@ -171,7 +190,6 @@ export function useInfantryPlatoonControls(
     () => totalTroopers(platoonComposition),
     [platoonComposition],
   );
-  const allowHeavyPrimary = HEAVY_WEAPON_MOTIVES.has(infantryMotive);
 
   const handleMotiveChange = useCallback(
     (event: ChangeEvent<HTMLSelectElement>) => {
@@ -196,14 +214,30 @@ export function useInfantryPlatoonControls(
 
   const handleTroopersPerSquadChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
-      if (!readOnly) {
+      if (readOnly) {
+        return;
+      }
+      const troopersPerSquad = clampPlatoonCount(Number(event.target.value));
+      const refusal = troopersPerSquadRefusal(
+        troopersPerSquad,
+        secondaryWeapon,
+        secondaryWeaponCount,
+      );
+      setTroopersRefusal(refusal);
+      if (!refusal) {
         setPlatoonComposition({
           squads: platoonComposition.squads,
-          troopersPerSquad: clampPlatoonCount(Number(event.target.value)),
+          troopersPerSquad,
         });
       }
     },
-    [platoonComposition, readOnly, setPlatoonComposition],
+    [
+      platoonComposition,
+      readOnly,
+      secondaryWeapon,
+      secondaryWeaponCount,
+      setPlatoonComposition,
+    ],
   );
 
   return {
@@ -212,23 +246,33 @@ export function useInfantryPlatoonControls(
     platoonStrength,
     groundMP,
     jumpMP,
-    allowHeavyPrimary,
     handleMotiveChange,
     handleSquadsChange,
     handleTroopersPerSquadChange,
+    troopersPerSquadRefusal: troopersRefusal,
   };
 }
 
 export function useInfantryWeaponControls(
   readOnly: boolean,
-  platoonStrength: number,
-  allowHeavyPrimary: boolean,
 ): InfantryWeaponControls {
+  const troopersPerSquad = useInfantryStore(
+    (s) => s.platoonComposition.troopersPerSquad,
+  );
+  const allowHeavyPrimary = useInfantryStore((s) =>
+    HEAVY_WEAPON_MOTIVES.has(s.infantryMotive),
+  );
   const primaryWeapon = useInfantryStore((s) => s.primaryWeapon);
   const primaryWeaponId = useInfantryStore((s) => s.primaryWeaponId);
   const secondaryWeapon = useInfantryStore((s) => s.secondaryWeapon);
   const secondaryWeaponId = useInfantryStore((s) => s.secondaryWeaponId);
   const secondaryWeaponCount = useInfantryStore((s) => s.secondaryWeaponCount);
+  const usesSourceBV = useInfantryStore(hasExplicitInfantryCatalogFacts);
+  const bvUnavailableField = useInfantryStore(
+    (s) => s.bvUnavailableWeapon?.field,
+  );
+  const secondaryLimit = useInfantryStore(editorSecondaryWeaponLimit);
+  const [pickRefusal, setPickRefusal] = useState<string>();
   const setPrimaryWeapon = useInfantryStore((s) => s.setPrimaryWeapon);
   const setSecondaryWeapon = useInfantryStore((s) => s.setSecondaryWeapon);
   const setSecondaryWeaponCount = useInfantryStore(
@@ -263,6 +307,7 @@ export function useInfantryWeaponControls(
       }
 
       const selectedId = event.target.value;
+      setPickRefusal(undefined);
       if (!selectedId) {
         setSecondaryWeapon(undefined, undefined);
         setSecondaryWeaponCount(0);
@@ -272,14 +317,28 @@ export function useInfantryWeaponControls(
       const entry = INFANTRY_WEAPON_TABLE.find(
         (weapon) => weapon.id === selectedId,
       );
-      if (entry) {
+      const refusal =
+        entry && secondaryPickRefusal(entry, troopersPerSquad, secondaryLimit);
+      if (refusal) {
+        setPickRefusal(refusal);
+      } else if (entry) {
         setSecondaryWeapon(entry.name, entry.id);
         setSecondaryWeaponCount(
-          getSecondaryWeaponCount(platoonStrength, entry.secondaryRatio),
+          editorSecondaryDefault(
+            troopersPerSquad,
+            entry.secondaryRatio,
+            secondaryLimit,
+          ),
         );
       }
     },
-    [platoonStrength, readOnly, setSecondaryWeapon, setSecondaryWeaponCount],
+    [
+      troopersPerSquad,
+      secondaryLimit,
+      readOnly,
+      setSecondaryWeapon,
+      setSecondaryWeaponCount,
+    ],
   );
 
   return {
@@ -290,8 +349,18 @@ export function useInfantryWeaponControls(
     secondaryWeaponId,
     secondaryWeaponCount,
     secondaryWeaponOptions: INFANTRY_WEAPON_TABLE,
+    canPriceOption: (weapon) =>
+      !usesSourceBV || findInfantryBVWeapon(weapon.name) !== undefined,
+    bvUnavailableField,
     handlePrimaryWeaponChange,
     handleSecondaryWeaponChange,
+    secondaryPickRefusal: pickRefusal,
+    secondaryCountNote: secondaryCountNote(
+      secondaryWeaponId,
+      secondaryWeaponCount,
+      troopersPerSquad,
+      secondaryLimit,
+    ),
   };
 }
 
@@ -309,9 +378,7 @@ export function useInfantryProtectionControls(
     () => getArmorKitOptions(infantryMotive),
     [infantryMotive],
   );
-  const showSneakSuitError =
-    SNEAK_KIT_VALUES.has(armorKit) &&
-    !SNEAK_ELIGIBLE_MOTIVES.has(infantryMotive);
+  const showSneakSuitError = !armorKitOptions.includes(armorKit);
 
   return {
     armorKit,

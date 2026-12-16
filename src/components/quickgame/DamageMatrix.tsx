@@ -4,6 +4,7 @@
  * Rows represent attackers, columns represent targets.
  *
  * @spec openspec/changes/add-quick-session-mode/proposal.md
+ * @spec openspec/specs/combat-analytics/spec.md (Damage Matrix Projection)
  */
 
 import { useMemo } from 'react';
@@ -12,17 +13,24 @@ import type { IGameEvent } from '@/types/gameplay';
 import type { IQuickGameUnit } from '@/types/quickgame/QuickGameInterfaces';
 
 import { SvgIcon } from '@/components/ui/SvgIcon';
-import { projectDamageMatrix } from '@/utils/gameplay/combatStatistics';
+import {
+  projectDamageMatrix,
+  UNATTRIBUTED_DAMAGE_SOURCE,
+} from '@/utils/gameplay/combatStatistics';
 
 export interface DamageMatrixProps {
   readonly events: readonly IGameEvent[];
   readonly units: readonly IQuickGameUnit[];
 }
 
+const UNATTRIBUTED_LABEL = 'Unattributed';
+const UNATTRIBUTED_TITLE = 'Damage with no recorded source';
+
 function getUnitName(
   unitId: string,
   unitMap: ReadonlyMap<string, IQuickGameUnit>,
 ): string {
+  if (unitId === UNATTRIBUTED_DAMAGE_SOURCE) return UNATTRIBUTED_LABEL;
   const unit = unitMap.get(unitId);
   return unit?.name ?? unitId;
 }
@@ -44,7 +52,7 @@ export function DamageMatrix({
     return map;
   }, [units]);
 
-  const { matrix, totalDealt, totalReceived } = useMemo(
+  const { matrix, totalDealt, totalReceived, inferredTotal } = useMemo(
     () => projectDamageMatrix(events),
     [events],
   );
@@ -124,7 +132,11 @@ export function DamageMatrix({
               <tr key={attackerId}>
                 <th
                   className="border-border-theme bg-surface-base text-text-theme-secondary sticky left-0 z-10 border p-2 text-left font-semibold"
-                  title={getUnitName(attackerId, unitMap)}
+                  title={
+                    attackerId === UNATTRIBUTED_DAMAGE_SOURCE
+                      ? UNATTRIBUTED_TITLE
+                      : getUnitName(attackerId, unitMap)
+                  }
                 >
                   {truncateName(getUnitName(attackerId, unitMap))}
                 </th>
@@ -179,6 +191,15 @@ export function DamageMatrix({
           </tr>
         </tfoot>
       </table>
+      {inferredTotal > 0 && (
+        <p
+          className="text-text-theme-muted mt-2 text-xs"
+          data-testid="damage-matrix-inferred-note"
+        >
+          {inferredTotal} damage credited from the recorded hit that immediately
+          preceded it; the damage events did not name a source.
+        </p>
+      )}
     </div>
   );
 }

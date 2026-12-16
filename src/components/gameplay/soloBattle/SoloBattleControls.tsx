@@ -6,14 +6,20 @@ import React, { useId } from 'react';
 
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
 import type { IWeaponOption } from '@/lib/gameplay/soloBattleWeaponForecast';
-import type { IMovementRangeHex, IUnitGameState } from '@/types/gameplay';
+import type {
+  IHexCoordinate,
+  IMovementRangeHex,
+  IUnitGameState,
+} from '@/types/gameplay';
 import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
 import { Button } from '@/components/ui/Button';
 import { Facing } from '@/types/gameplay';
+import { plural } from '@/utils/formatting/plural';
 
 import { FacingPicker } from '../FacingPicker';
+import { FACING_LABELS } from '../FacingPicker.model';
 import { attackTypeLabel } from '../PhysicalAttackPanel.helpers';
 import {
   ADVANCE_PHASE_ACTION,
@@ -23,6 +29,7 @@ import {
   movementModeOptions,
   physicalAction,
   type ITargetOption,
+  type MoveOrderPreview,
   type SoloMovementType,
 } from './soloBattleBoard.model';
 import {
@@ -46,6 +53,11 @@ export interface IMovementControlsProps {
   readonly onDestination: (key: string | null) => void;
   readonly onFacing: (facing: Facing) => void;
   readonly onAction: (action: CampaignAction) => void;
+  /** The whole order, final facing included, as the commit check prices it. */
+  readonly previewOrder: (
+    to: IHexCoordinate,
+    facing: Facing,
+  ) => MoveOrderPreview;
 }
 
 export function MovementControls(
@@ -55,6 +67,11 @@ export function MovementControls(
   const { movement, unit, destinations, destination, busy } = props;
   const chosen = destinations.find((hex) => hexKey(hex.hex) === destination);
   const facing = props.facing ?? unit.facing;
+  const mode = movementModeOptions(movement).find(
+    (option) => option.type === props.movementType,
+  );
+  const order = chosen ? props.previewOrder(chosen.hex, facing) : null;
+  const facingLabel = FACING_LABELS[facing];
   return (
     <div className="flex flex-col gap-4">
       <RadioGroup
@@ -97,12 +114,12 @@ export function MovementControls(
         </select>
         {chosen && (
           <p className="text-text-theme-secondary text-xs">
-            {chosen.path ? `${chosen.path.length - 1} hexes along path · ` : ''}
-            {chosen.mpCost} of{' '}
-            {movementModeOptions(movement).find(
-              (mode) => mode.type === props.movementType,
-            )?.mp ?? 0}{' '}
-            MP
+            {chosen.path
+              ? `${plural(chosen.path.length - 1, 'hex', 'hexes')} along path · `
+              : ''}
+            {order && order.kind !== 'refused'
+              ? `${order.mpCost} of ${mode?.mp ?? 0} MP with final facing ${facingLabel}`
+              : `${chosen.mpCost} of ${mode?.mp ?? 0} MP`}
           </p>
         )}
       </div>
@@ -110,11 +127,20 @@ export function MovementControls(
         <span className={legendClass}>Final Facing</span>
         <FacingPicker selected={facing} onSelect={props.onFacing} />
       </div>
+      {order && order.kind !== 'accepted' && (
+        <p role="status" className="text-text-theme-secondary text-sm">
+          {order.kind === 'insufficientMp'
+            ? `With final facing ${facingLabel} this order costs ${order.mpCost} MP, more than ${mode?.label ?? 'this mode'} allows. Choose another facing or a closer hex.`
+            : 'This order is not legal from your view of the board. Choose another hex or facing.'}
+        </p>
+      )}
       <div className={actionRowClass}>
         <Button
           variant="primary"
           size="sm"
-          disabled={busy || !chosen}
+          disabled={
+            busy || !chosen || (order !== null && order.kind !== 'accepted')
+          }
           onClick={() =>
             chosen &&
             props.onAction(
@@ -165,7 +191,7 @@ export function WeaponControls(
               <span className="flex w-full justify-between gap-2">
                 <span>{target.name}</span>
                 <span className="text-text-theme-secondary">
-                  {target.distance} hexes
+                  {plural(target.distance, 'hex', 'hexes')}
                 </span>
               </span>
             ),
@@ -199,7 +225,7 @@ export function WeaponControls(
       </fieldset>
       {legal.length > 0 && (
         <p className="text-text-theme-secondary text-xs" aria-live="polite">
-          {legal.length} weapon{legal.length === 1 ? '' : 's'} · +{heat} heat
+          {plural(legal.length, 'weapon')} · +{heat} heat
         </p>
       )}
       <div className={actionRowClass}>
@@ -320,8 +346,9 @@ export function OpponentControls({
   return (
     <div className="flex flex-col gap-3">
       <p className="text-text-theme-secondary text-sm">
-        The enemy commander decides this activation. Its choice appears on the
-        map and in Recent Combat once the server accepts it.
+        The enemy commander decides this activation. Moves and physical attacks
+        stay sealed until their phase ends; weapon attacks stay sealed until all
+        attacks are revealed.
       </p>
       <div className={actionRowClass}>
         <Button

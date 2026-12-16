@@ -125,7 +125,7 @@ export const VEHICLE_TEMPLATE_IDS = {
   armorPipsRS: 'armorPipsRS',
   /** Rear armor pip group. */
   armorPipsRR: 'armorPipsRR',
-  /** Turret armor pip group (turret + dualturret templates). */
+  /** Single turret group. Legacy dual sheets also use it for the rear turret. */
   armorPipsTU: 'armorPipsTU',
   /** Front-turret armor pip group (dualturret template only). */
   armorPipsFT: 'armorPipsFT',
@@ -148,6 +148,11 @@ export const VEHICLE_TEMPLATE_IDS = {
   structurePipsTU: 'structurePipsTU',
   structurePipsFT: 'structurePipsFT',
   structurePipsRO: 'structurePipsRO',
+  structurePipsFRLS: 'structurePipsFRLS',
+  structurePipsFRRS: 'structurePipsFRRS',
+  structurePipsRRLS: 'structurePipsRRLS',
+  structurePipsRRRS: 'structurePipsRRRS',
+  structurePipsRT: 'structurePipsRT',
 
   // --- Armor value text labels (IdConstants.TEXT_ARMOR prefix) ---
   textArmor_FR: 'textArmor_FR',

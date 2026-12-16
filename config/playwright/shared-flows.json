@@ -87,20 +87,38 @@
       "owner": "C3",
       "paths": [
         "src/services/printing/**",
+        "src/services/assets/**",
         "src/components/customizer/preview/**",
         "src/components/**/*RecordSheet*.tsx",
         "public/record-sheets/**",
         "src/utils/construction/**",
         "src/services/construction/**",
-        "src/types/unit/**"
+        "src/types/unit/**",
+        "e2e/helpers/recordSheetViews.ts",
+        "e2e/helpers/keyboardNavigation.ts"
       ],
       "specs": [
         "e2e/armor-design-consistency.spec.ts",
         "e2e/customizer-mech-crew-roster.spec.ts",
-        "e2e/customizer-record-sheet-rendering.spec.ts"
+        "e2e/customizer-record-sheet-rendering.spec.ts",
+        "e2e/customizer-sheet-accessibility.spec.ts"
       ],
       "tier": "pr",
-      "notes": "C3 print row includes the existing fixed PR record-sheet rendering spec and shared construction/type inputs. The draft recordSheet*/** directory glob matched nothing; the live RecordSheet component glob covers family previews."
+      "notes": "Cover family previews, mobile reading and correction controls."
+    },
+    {
+      "id": "record-sheet-offline",
+      "owner": "C3",
+      "paths": [
+        "public/service-worker.js",
+        "src/services/assets/**",
+        "src/services/printing/**",
+        "src/components/customizer/preview/**",
+        "e2e/helpers/recordSheetViews.ts"
+      ],
+      "specs": ["e2e/customizer-record-sheet-offline.spec.ts"],
+      "tier": "pr",
+      "notes": "Exercise the installed worker and the cached base sheet during disconnection and recovery."
     },
     {
       "id": "campaign-day-advance",
@@ -205,10 +223,16 @@
         "src/components/gameplay/**/BattleView3D*",
         "src/components/gameplay/HexMapDisplay/HexMapDisplay.view3dControls.tsx",
         "src/components/gameplay/HexMapDisplay/HexMapDisplay.controls.tsx",
+        "src/components/gameplay/HexMapDisplay/HexMapDisplay.viewControls.tsx",
+        "src/components/gameplay/HexMapDisplay/HexMapDisplay.controlParts.tsx",
+        "src/components/gameplay/HexMapDisplay/HexMapDisplay.layerToggles.tsx",
+        "src/components/gameplay/HexMapDisplay/HexMapDisplay.controlIcons.tsx",
+        "src/components/gameplay/HexMapDisplay/HexMapDisplay.projectionControls.ts",
         "src/components/gameplay/HexMapDisplay/HexMapDisplay.tsx",
         "src/components/gameplay/HexMapDisplay/HexMapDisplay.types.ts",
         "src/components/gameplay/GameplayLayout.controls.ts",
         "src/components/gameplay/GameplayLayout.mapPanel.tsx",
+        "src/components/gameplay/GameplayLayout.mapTools.tsx",
         "src/components/gameplay/UnitToken/MechToken.tsx",
         "src/components/gameplay/UnitToken/tokenVisuals.tsx",
         "src/components/gameplay/terrain/TerrainSymbolBodies.tsx",
@@ -220,7 +244,60 @@
       ],
       "specs": ["e2e/battle-view-3d.spec.ts"],
       "tier": "pr",
-      "notes": "Opt-in 3D battle view (roadmap 2.7.3): the WebGL board, its 3D View toggle and fallback, and the shared token-ring and terrain-art colours it reads. The spec runs Chromium with SwiftShader WebGL (file-local launch options), which hosted runners support."
+      "notes": "Opt-in 3D battle view (roadmap 2.7.3): the WebGL board, its 3D View toggle and fallback, and the shared token-ring and terrain-art colours it reads. The map control parts split out of HexMapDisplay.controls and the map tools tray are the controls the spec clicks at laptop and phone sizes. The spec runs Chromium with SwiftShader WebGL (file-local launch options), which hosted runners support."
+    },
+    {
+      "id": "tabletop-board",
+      "owner": "C4",
+      "paths": [
+        "src/components/gameplay/tabletop/**",
+        "src/components/gameplay/sprites/**",
+        "src/components/gameplay/minimap/**",
+        "src/components/gameplay/terrain/**",
+        "src/components/gameplay/HexMapDisplay/*abletop*",
+        "src/components/gameplay/HexMapDisplay/HexCell.tsx",
+        "src/components/gameplay/HexMapDisplay/HexCell.terrainBadges.tsx",
+        "src/components/gameplay/HexMapDisplay/HexMapDisplay.layers.tsx",
+        "src/components/gameplay/HexMapDisplay/HexMapDisplay.boardSurroundLayer.tsx",
+        "src/components/gameplay/HexMapDisplay/Overlays.tsx",
+        "src/components/gameplay/HexMapDisplay/projection.ts",
+        "src/components/gameplay/HexMapDisplay/useMapInteraction.ts",
+        "src/components/gameplay/HexMapDisplay/useMapInteraction.camera.ts",
+        "src/components/gameplay/HexMapDisplay/useMapLayerState.ts",
+        "src/components/gameplay/UnitToken/UnknownContact.tsx",
+        "src/components/gameplay/fogVisibility.ts",
+        "src/utils/gameplay/viewerVisibility.ts",
+        "src/utils/gameplay/visibility.ts",
+        "src/utils/gameplay/viewerTokenVisibility.ts",
+        "e2e/helpers/tabletopPickGeometry.ts"
+      ],
+      "specs": [
+        "e2e/battle-view-3d.spec.ts",
+        "e2e/combat-turn-rail-regression.spec.ts",
+        "e2e/tactical-command-journey.spec.ts"
+      ],
+      "tier": "pr",
+      "notes": "The SVG Tabletop board is the default play view. tactical-command-journey picks its raised tops, walls, miniatures and fogged contacts through camera turns; battle-view-3d clicks every map control, the minimap included, in Tabletop and returns from Orbit to it; combat-turn-rail-regression opens a real game on it. tactical-map-visual-smoke covers the same owners from the fixed library-smoke suite."
+    },
+    {
+      "id": "tactical-turn-rail",
+      "owner": "C4",
+      "paths": ["src/components/gameplay/TacticalTurnRail/**"],
+      "specs": ["e2e/combat-turn-rail-regression.spec.ts"],
+      "tier": "pr",
+      "notes": "The turn rail's phase advance, force groups and tokens drive the regression's phase commands."
+    },
+    {
+      "id": "tactical-map-harness",
+      "owner": "C4",
+      "paths": [
+        "src/testing/TacticalMapE2EHarness.tsx",
+        "src/testing/tactical-map.e2e-harness-config.ts",
+        "src/testing/tactical-map.tabletop-urban-scenario.ts"
+      ],
+      "specs": ["e2e/tactical-command-journey.spec.ts"],
+      "tier": "pr",
+      "notes": "The /e2e/tactical-map harness frame, layout and per-scenario view props. tactical-command-journey picks Tabletop owners on its default scenario; the fixed tactical-map-visual-smoke loads every other scenario."
     },
     {
       "id": "movement-rules",

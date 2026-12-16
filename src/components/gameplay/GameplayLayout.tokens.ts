@@ -7,16 +7,12 @@ import type {
   IUnitToken,
   IWeaponStatus,
 } from '@/types/gameplay';
+import type { GameplayVisibilityState } from '@/utils/gameplay/viewerVisibility';
 
 import { GamePhase } from '@/types/gameplay';
 import { deriveValidWeaponTargetIds } from '@/utils/gameplay/combatTargetIds';
-import {
-  buildSessionVisibilityState,
-  buildVisibilityState,
-  resolveVisibilityStateWithOptionalRules,
-  type VisibilitySessionSource,
-  type VisibilityState,
-} from '@/utils/gameplay/visibility';
+import { viewerKnownCombatState } from '@/utils/gameplay/viewerTokenVisibility';
+import { resolveVisibilityStateWithOptionalRules } from '@/utils/gameplay/visibility';
 
 import {
   buildGameplayTokens,
@@ -28,9 +24,11 @@ export interface GameplayFogContactMemory {
   readonly memory: Map<string, IFogContactObservation>;
 }
 
-export type GameplayVisibilityState = VisibilityState & {
-  readonly sideOwners: IGameSession['sideOwners'] | null;
-};
+export {
+  buildGameplayVisibilityState,
+  resolveLocalFogPlayerId,
+  type GameplayVisibilityState,
+} from '@/utils/gameplay/viewerVisibility';
 
 interface BuildGameplayTokenProjectionParams {
   readonly currentState: IGameSession['currentState'];
@@ -59,51 +57,8 @@ interface BuildGameplayTokenProjectionParams {
   readonly hasInteractiveSession: boolean;
   /** Unit whose activation it is (phase queue projection). */
   readonly activeUnitId?: string | null;
-}
-
-function isVisibilitySessionSource(
-  value: IGameSession['currentState'] | VisibilitySessionSource,
-): value is VisibilitySessionSource {
-  return 'currentState' in value && 'config' in value;
-}
-
-export function buildGameplayVisibilityState(
-  session: VisibilitySessionSource,
-  combatGrid: IHexGrid | null,
-): GameplayVisibilityState;
-export function buildGameplayVisibilityState(
-  currentState: IGameSession['currentState'],
-  sideOwners: IGameSession['sideOwners'] | null | undefined,
-  combatGrid: IHexGrid | null,
-  optionalRules?: readonly string[],
-): GameplayVisibilityState;
-export function buildGameplayVisibilityState(
-  sessionOrState: IGameSession['currentState'] | VisibilitySessionSource,
-  sideOwnersOrGrid: IGameSession['sideOwners'] | IHexGrid | null | undefined,
-  combatGrid?: IHexGrid | null,
-  optionalRules?: readonly string[],
-): GameplayVisibilityState {
-  if (isVisibilitySessionSource(sessionOrState)) {
-    return buildSessionVisibilityState(
-      sessionOrState,
-      (sideOwnersOrGrid as IHexGrid | null | undefined) ?? null,
-    ) as GameplayVisibilityState;
-  }
-
-  return buildVisibilityState(sessionOrState, {
-    sideOwners:
-      (sideOwnersOrGrid as IGameSession['sideOwners'] | null | undefined) ??
-      null,
-    ...(combatGrid ? { grid: combatGrid } : {}),
-    ...(optionalRules !== undefined ? { optionalRules } : {}),
-  }) as GameplayVisibilityState;
-}
-
-export function resolveLocalFogPlayerId(
-  sideOwners: IGameSession['sideOwners'] | null | undefined,
-  playerSide: GameSide,
-): string {
-  return sideOwners?.[playerSide] ?? playerSide.toString();
+  /** Display-only tonnage for session units that omit it (map miniatures). */
+  readonly tonnageFallbackByUnitId?: Readonly<Record<string, number>>;
 }
 
 export function resolveFogContactMemory(
@@ -137,6 +92,7 @@ export function buildGameplayTokenProjection({
   selectedWeaponIds,
   hasInteractiveSession,
   activeUnitId,
+  tonnageFallbackByUnitId,
 }: BuildGameplayTokenProjectionParams): readonly IUnitToken[] {
   const effectiveVisibilityState = resolveVisibilityStateWithOptionalRules(
     visibilityState,
@@ -161,7 +117,9 @@ export function buildGameplayTokenProjection({
   });
 
   const weaponTargetIds = deriveValidWeaponTargetIds({
-    currentState,
+    // View-only: LOS blockers come from the units the viewer can see, the
+    // same units as the map's weapon-range projection.
+    currentState: viewerKnownCombatState(currentState, baseTokens),
     selectedUnitId,
     tokens: baseTokens,
     mapRadius: config.mapRadius,
@@ -194,6 +152,7 @@ export function buildGameplayTokenProjection({
     visibilityState: effectiveVisibilityState,
     fogContactMemory,
     activeUnitId,
+    tonnageFallbackByUnitId,
   });
 }
 

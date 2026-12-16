@@ -7,8 +7,10 @@ import type {
 
 import { Button, Card, Select } from '@/components/ui';
 import { Faction, FACTION_NAMES } from '@/constants/scenario/rats';
+import { resolveQuickGameEnemyFaction } from '@/stores/quickGameEnemyFaction';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 import { BiomeType } from '@/types/scenario';
+import { plural } from '@/utils/formatting/plural';
 
 type ScenarioConfigUpdate = Partial<IQuickGameScenarioConfig>;
 type SetScenarioConfig = (config: ScenarioConfigUpdate) => void;
@@ -63,11 +65,15 @@ function DifficultyControl({
 
   return (
     <div>
-      <label className="text-text-theme-secondary mb-2 block text-sm font-medium">
+      <label
+        className="text-text-theme-secondary mb-2 block text-sm font-medium"
+        htmlFor="quick-game-difficulty"
+      >
         Difficulty
       </label>
       <div className="space-y-2">
         <input
+          id="quick-game-difficulty"
           type="range"
           min="0.5"
           max="2"
@@ -97,11 +103,15 @@ function FactionControl({
 }: ScenarioControlProps): React.ReactElement {
   return (
     <div>
-      <label className="text-text-theme-secondary mb-2 block text-sm font-medium">
+      <label
+        className="text-text-theme-secondary mb-2 block text-sm font-medium"
+        htmlFor="quick-game-enemy-faction"
+      >
         Enemy Faction
       </label>
       <Select
-        value={config?.enemyFaction ?? Faction.PIRATES}
+        id="quick-game-enemy-faction"
+        value={resolveQuickGameEnemyFaction(config)}
         onChange={(e) => setScenarioConfig({ enemyFaction: e.target.value })}
         options={FACTION_OPTIONS}
       />
@@ -115,10 +125,14 @@ function BiomeControl({
 }: ScenarioControlProps): React.ReactElement {
   return (
     <div>
-      <label className="text-text-theme-secondary mb-2 block text-sm font-medium">
+      <label
+        className="text-text-theme-secondary mb-2 block text-sm font-medium"
+        htmlFor="quick-game-biome"
+      >
         Biome (optional)
       </label>
       <Select
+        id="quick-game-biome"
         value={config?.biome ?? ''}
         onChange={(e) =>
           setScenarioConfig({ biome: e.target.value || undefined })
@@ -190,11 +204,15 @@ function BattleModifiersControl({
 }: ScenarioControlProps): React.ReactElement {
   return (
     <div>
-      <label className="text-text-theme-secondary mb-2 block text-sm font-medium">
+      <label
+        className="text-text-theme-secondary mb-2 block text-sm font-medium"
+        htmlFor="quick-game-modifier-count"
+      >
         Battle Modifiers
       </label>
       <div className="flex items-center gap-4">
         <input
+          id="quick-game-modifier-count"
           type="range"
           min="0"
           max="4"
@@ -222,7 +240,10 @@ function NegativeModifiersToggle({
   return (
     <div className="flex items-center justify-between">
       <div>
-        <label className="text-text-theme-secondary text-sm font-medium">
+        <label
+          className="text-text-theme-secondary text-sm font-medium"
+          htmlFor="quick-game-negative-modifiers"
+        >
           Allow Negative Modifiers
         </label>
         <p className="text-text-theme-muted mt-0.5 text-xs">
@@ -230,6 +251,8 @@ function NegativeModifiersToggle({
         </p>
       </div>
       <button
+        id="quick-game-negative-modifiers"
+        type="button"
         role="switch"
         aria-checked={allowNegativeModifiers}
         onClick={() =>
@@ -299,7 +322,7 @@ function ForceSummaryCard({
           <div>
             <p className="text-text-theme-muted">Your Force</p>
             <p className="text-text-theme-primary">
-              {game?.playerForce.units.length} units,{' '}
+              {plural(game?.playerForce.units.length ?? 0, 'unit')},{' '}
               {game?.playerForce.totalBV.toLocaleString()} BV
             </p>
           </div>

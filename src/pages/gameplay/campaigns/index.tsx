@@ -15,6 +15,7 @@ import type {
 } from '@/lib/campaign/persistence';
 import type { ICampaignSummary } from '@/types/campaign/SerializedCampaign';
 
+import { plural } from '@/components/gameplay/soloDesk/roster/soloRosterModel';
 import { PageLayout, Card, Button, EmptyState } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { readCampaignListOmissionsFromResponse } from '@/lib/campaign/persistence';
@@ -105,8 +106,8 @@ function CampaignCard({
 
       <div className="text-text-theme-secondary flex flex-wrap gap-4 text-sm">
         <span>{personnelCount} Personnel</span>
-        <span>{campaign.forcesCount ?? 0} Forces</span>
-        <span>{campaign.missionsCount ?? 0} Missions</span>
+        <span>{plural(campaign.forcesCount ?? 0, 'Force')}</span>
+        <span>{plural(campaign.missionsCount ?? 0, 'Mission')}</span>
         {typeof campaign.balance === 'number' && (
           <span>{campaign.balance.toLocaleString()} C-bills</span>
         )}

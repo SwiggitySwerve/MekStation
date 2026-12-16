@@ -7,6 +7,11 @@
  * @spec openspec/changes/add-aerospace-construction/specs/aerospace-unit-system/spec.md
  */
 
+import {
+  AEROSPACE_TONNAGE,
+  CONVENTIONAL_FIGHTER_TONNAGE,
+  SMALL_CRAFT_TONNAGE,
+} from '@/services/construction/constructionConstants';
 import { EngineType } from '@/types/construction/EngineType';
 import {
   AerospaceCockpitType,
@@ -14,14 +19,43 @@ import {
   AerospaceSubType,
 } from '@/types/unit/AerospaceInterfaces';
 
-export const TONNAGE_OPTIONS = [
-  5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95,
-  100,
-];
+function tonnages({
+  min,
+  max,
+  step,
+}: {
+  min: number;
+  max: number;
+  step: number;
+}): number[] {
+  return Array.from(
+    { length: Math.floor((max - min) / step) + 1 },
+    (_, index) => min + index * step,
+  );
+}
 
-export const SMALL_CRAFT_TONNAGE_OPTIONS = [
-  100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200,
-];
+export const TONNAGE_OPTIONS = tonnages(AEROSPACE_TONNAGE);
+const CONVENTIONAL_TONNAGE_OPTIONS = tonnages(CONVENTIONAL_FIGHTER_TONNAGE);
+// Retain the editor's existing ten-ton choices for ordinary small craft.
+export const SMALL_CRAFT_TONNAGE_OPTIONS = tonnages({
+  ...SMALL_CRAFT_TONNAGE,
+  step: 10,
+});
+
+const TONNAGES_BY_TYPE = {
+  [AerospaceSubType.AEROSPACE_FIGHTER]: TONNAGE_OPTIONS,
+  [AerospaceSubType.CONVENTIONAL_FIGHTER]: CONVENTIONAL_TONNAGE_OPTIONS,
+  [AerospaceSubType.SMALL_CRAFT]: SMALL_CRAFT_TONNAGE_OPTIONS,
+};
+
+/** Imported craft can be outside the editor presets, including the 5 t Life Boat. */
+export function getAerospaceTonnageOptions(
+  subType: AerospaceSubType,
+  current: number,
+): number[] {
+  const choices = TONNAGES_BY_TYPE[subType];
+  return choices.includes(current) ? choices : [current, ...choices];
+}
 
 export const SUBTYPE_OPTIONS: { value: AerospaceSubType; label: string }[] = [
   {

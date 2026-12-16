@@ -7,6 +7,7 @@
  *
  * @spec openspec/specs/customizer-tabs/spec.md
  * @spec openspec/specs/customizer-responsive-layout/spec.md
+ * @spec openspec/specs/toast-notifications/spec.md
  */
 
 import React, { useState, useRef, useEffect, useId } from 'react';
@@ -20,12 +21,14 @@ import { useTabKeyboardNavigation } from '@/hooks/useKeyboardNavigation';
 import { ValidationCountsByTab } from '@/utils/validation/validationNavigation';
 
 import workbenchStyles from '../CustomizerWorkbench.module.css';
+import { DismissUnitLoadConfirmation } from '../shared/useUnitLoadFeedback';
 import {
   DirtyTabMarker,
   ErrorTabMarker,
   SectionValidationBadge,
 } from './CustomizerTabBadges';
 import { CUSTOMIZER_TAB_ICONS as TabIcons } from './CustomizerTabIcons';
+import { customizerPanelId, customizerTabId } from './customizerTabPanel';
 import {
   hasKeyboardFocus,
   TabIssueTooltip,
@@ -120,6 +123,7 @@ export function CustomizerTabs({
   const [showLeftFade, setShowLeftFade] = useState(false);
   const [showRightFade, setShowRightFade] = useState(false);
   const [sectionsOpen, setSectionsOpen] = useState(false);
+  const dismissLoadConfirmation = React.useContext(DismissUnitLoadConfirmation);
   const [badgeTooltip, setBadgeTooltip] = useState<BadgeTooltip | null>(null);
   const tooltipId = useId();
   const selectorRef = useRef<HTMLButtonElement>(null);
@@ -246,7 +250,10 @@ export function CustomizerTabs({
         aria-controls={sectionsId}
         aria-describedby={hasCurrentIssues ? currentIssuesId : undefined}
         disabled={readOnly}
-        onClick={() => setSectionsOpen((open) => !open)}
+        onClick={() => {
+          if (!sectionsOpen) dismissLoadConfirmation?.();
+          setSectionsOpen(!sectionsOpen);
+        }}
       >
         <span>{tabs[currentIndex]?.label ?? 'Choose section'}</span>
         <span className="text-text-theme-secondary">
@@ -334,10 +341,10 @@ export function CustomizerTabs({
               className={compact ? 'flex shrink-0 items-center' : 'contents'}
             >
               <button
-                id={`customizer-tab-${tab.id}`}
+                id={customizerTabId(tab.id)}
                 role="tab"
                 aria-selected={tab.id === activeTab}
-                aria-controls={`tabpanel-${tab.id}`}
+                aria-controls={customizerPanelId(tab.id)}
                 aria-label={tab.label}
                 aria-describedby={
                   counts?.errors || counts?.warnings ? validationId : undefined

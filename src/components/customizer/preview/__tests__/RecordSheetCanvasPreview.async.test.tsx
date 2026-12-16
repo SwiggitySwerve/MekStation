@@ -4,8 +4,10 @@ import React from 'react';
 
 import type { IRecordSheetUnitInput } from '@/services/printing/recordsheet/dispatchTarget';
 
+import { ServiceError } from '@/services/common/errors';
 import { PaperSize } from '@/types/printing';
 
+import { PreviewTabFrame } from '../PreviewTabFrame';
 import {
   printUnitRecordSheet,
   RecordSheetCanvasPreview,
@@ -16,6 +18,7 @@ type PendingRender = {
   canvas: HTMLCanvasElement;
   id: string;
   resolve: () => void;
+  reject: (error: Error) => void;
 };
 
 const pendingRenders: PendingRender[] = [];
@@ -26,10 +29,11 @@ const mockExtractData = jest.fn((unit: { id: string }) => ({
 }));
 const mockRenderPreview = jest.fn(
   (canvas: HTMLCanvasElement, data: { id: string }) =>
-    new Promise<void>((resolve) => {
+    new Promise<void>((resolve, reject) => {
       pendingRenders.push({
         canvas,
         id: data.id,
+        reject,
         resolve: () => {
           canvas.width = data.id === 'old' ? 111 : 222;
           canvas.height = 50;
@@ -61,13 +65,13 @@ function RendererHarness({
 }: {
   unitObject: IRecordSheetUnitInput;
 }): React.ReactElement {
-  const canvasRef = useRecordSheetCanvasRenderer({
+  const drawing = useRecordSheetCanvasRenderer({
     unitObject,
     paperSize: PaperSize.LETTER,
     errorMessage: 'Error rendering test record sheet preview:',
   });
 
-  return <canvas ref={canvasRef} data-testid="preview-canvas" />;
+  return <canvas ref={drawing.canvasRef} data-testid="preview-canvas" />;
 }
 
 function PreviewWithRenderer({
@@ -75,7 +79,7 @@ function PreviewWithRenderer({
 }: {
   unitObject: IRecordSheetUnitInput;
 }): React.ReactElement {
-  const canvasRef = useRecordSheetCanvasRenderer({
+  const drawing = useRecordSheetCanvasRenderer({
     unitObject,
     paperSize: PaperSize.LETTER,
     errorMessage: 'Error rendering test record sheet preview:',
@@ -83,7 +87,7 @@ function PreviewWithRenderer({
 
   return (
     <RecordSheetCanvasPreview
-      canvasRef={canvasRef}
+      {...drawing}
       testId="sheet-canvas"
       width={612}
       height={792}
@@ -117,6 +121,122 @@ describe('record sheet preview async rendering and print', () => {
     });
 
     expect(screen.getByTestId('preview-canvas')).toHaveProperty('width', 222);
+  });
+
+  /** @spec openspec/specs/record-sheet-export/spec.md */
+  it('explains a failed drawing and retries the same draft without a page reload', async () => {
+    const user = userEvent.setup();
+    render(<PreviewWithRenderer unitObject={unit('draft')} />);
+    await act(async () =>
+      pendingRenders[0].reject(
+        new ServiceError('HTTP 503', 'DIAGRAM_UNAVAILABLE', {
+          diagram: 'armor',
+        }),
+      ),
+    );
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Could not load the armor diagram',
+    );
+    expect(
+      screen.getByTestId('sheet-canvas').closest('[aria-hidden="true"]'),
+    ).not.toBeNull();
+    await user.click(
+      screen.getByRole('button', { name: 'Retry paper preview' }),
+    );
+    expect(pendingRenders.map((r) => r.id)).toEqual(['draft', 'draft']);
+    await act(async () => pendingRenders[1].resolve());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(
+      screen.getByTestId('sheet-canvas').closest('[aria-hidden="true"]'),
+    ).toBeNull();
+    expect(screen.getByTestId('sheet-canvas')).toHaveProperty('width', 222);
+  });
+
+  it.each([
+    [
+      new ServiceError(
+        'Failed to fetch /record-sheets/templates_us',
+        'ASSET_LOAD_ERROR',
+      ),
+      'Paper template unavailable. Check your connection and retry.',
+      true,
+      true,
+    ],
+    [
+      new ServiceError('HTTP 503', 'DIAGRAM_UNAVAILABLE', { diagram: 'armor' }),
+      'Could not load the armor diagram.',
+      true,
+      true,
+    ],
+    [
+      new ServiceError('Expected 32 paths', 'DIAGRAM_INVALID', {
+        diagram: 'structure',
+      }),
+      'The structure diagram is incomplete.',
+      true,
+      false,
+    ],
+    [
+      new Error('Unexpected biped transform isPipsHD'),
+      'Could not draw the record sheet.',
+      false,
+      true,
+    ],
+  ] as const)(
+    'contains failures in one row and distinguishes a failed canvas from a shared diagram (%s)',
+    async (error, summary, blocked, retryable) => {
+      const user = userEvent.setup();
+      const unitObject = unit('draft');
+      render(
+        <PreviewTabFrame
+          toolbarActions={{
+            readSheet: () => null,
+            onExportPDF: mockExportPDF,
+            onPrint: mockPrintRecordSheet,
+            paperSize: PaperSize.LETTER,
+            onPaperSizeChange: jest.fn(),
+          }}
+        >
+          <PreviewWithRenderer unitObject={unitObject} />
+        </PreviewTabFrame>,
+      );
+      await act(async () => pendingRenders[0].reject(error));
+      expect(screen.getByRole('alert').textContent).toContain(summary);
+      expect(screen.getByRole('alert').textContent).not.toContain(
+        error.message,
+      );
+      const pdf = screen.getByRole('button', { name: 'Download PDF' });
+      const print = screen.getByRole('button', { name: 'Print' });
+      expect(pdf).toHaveProperty('disabled', blocked);
+      expect(print).toHaveProperty('disabled', blocked);
+      expect(
+        screen.getByRole('combobox', { name: 'Paper Size' }),
+      ).toHaveProperty('disabled', false);
+      await user.click(pdf);
+      expect(mockExportPDF).toHaveBeenCalledTimes(blocked ? 0 : 1);
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+      const retry = screen.queryByRole('button', {
+        name: 'Retry paper preview',
+      });
+      expect(Boolean(retry)).toBe(retryable);
+      if (retry) {
+        await user.click(retry);
+        await act(async () => pendingRenders[1].resolve());
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(pdf).toHaveProperty('disabled', false);
+      }
+    },
+  );
+
+  it('does not report an obsolete failure on the new sheet', async () => {
+    const { rerender } = render(
+      <PreviewWithRenderer unitObject={unit('old')} />,
+    );
+    rerender(<PreviewWithRenderer unitObject={unit('new')} />);
+    await act(async () => pendingRenders[1].resolve());
+    await act(async () => pendingRenders[0].reject(new Error('Old failure')));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByTestId('sheet-canvas')).toHaveProperty('width', 222);
   });
 
   it('does not commit a render after unmount', async () => {

@@ -147,6 +147,20 @@ export function catalog(family: Family): { id: string; path: string }[] {
   ).units;
 }
 
+export function infantrySourceState() {
+  const entry = catalog('infantry')[0];
+  const source = UnitContract.parse(
+    JSON.parse(
+      fs.readFileSync(
+        path.join(process.cwd(), 'public/data/units/infantry', entry.path),
+        'utf8',
+      ),
+    ),
+  );
+  const mapped = mapInfantryDefinition(source);
+  return { ...createDefaultInfantryState(mapped), ...mapped };
+}
+
 export function verifyCatalogUnit(
   family: Family,
   entry: { id: string; path: string },
@@ -211,10 +225,9 @@ export function verifyCatalogUnit(
         if (key !== 'BODY') {
           check(`armor.${key}`, armor[label[key] ?? key], value);
           expectedLabels.push(label[key] ?? key);
-          // Superheavy dual-turret sheets print the primary turret as RT.
+          // Tank.java:174-177,206-210 and SuperHeavyTank.java:79-85,95-98 at MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587.
           const code =
             key === 'TURRET' &&
-            state.isSuperheavy &&
             state.motionType !== 'VTOL' &&
             source.armor?.byLocation?.TURRET_2 !== undefined
               ? 'RT'
@@ -350,7 +363,17 @@ export function verifyCatalogUnit(
           ? source.armor.barRating
           : undefined;
       check('barRating', data.barRating, expectedBar);
-      checkEquipment(data.equipment, state.equipment, check);
+      const mounts = smallCraft
+        ? state.equipment.map((mount, index) => {
+            const key = source.equipment?.[index]?.location;
+            const location =
+              key === 'HULL' || key === 'FUSELAGE'
+                ? 'Hull'
+                : (key && AERO_ARC[key]?.smallCraft) || mount.location;
+            return { ...mount, location };
+          })
+        : state.equipment;
+      checkEquipment(data.equipment, mounts, check);
       const bindings = bindAerospace(data);
       for (const code of ['NOS', 'LWG', 'RWG', 'AFT']) {
         const points = expectedPips[code] ?? 0;

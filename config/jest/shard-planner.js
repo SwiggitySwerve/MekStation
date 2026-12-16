@@ -61,14 +61,41 @@ const SHARD_PRELOAD_MS = { 'unit/4': [191000, 249000, 312000, 499000] };
  * order that can differ between shard processes, and a plan that depended on it
  * could run a file twice or never.
  */
-function preloadFor(displayNames, shardCount) {
+function projectKey(displayNames, shardCount) {
   const names = new Set(
     displayNames.map((d) => (d && typeof d === 'object' ? d.name : d)),
   );
-  if (names.size !== 1) return undefined;
-  const preload = SHARD_PRELOAD_MS[`${[...names][0]}/${shardCount}`];
+  return names.size === 1 ? `${[...names][0]}/${shardCount}` : undefined;
+}
+
+function preloadFor(displayNames, shardCount) {
+  const preload = SHARD_PRELOAD_MS[projectKey(displayNames, shardCount)];
   return Array.isArray(preload) && preload.length === shardCount
     ? preload
+    : undefined;
+}
+
+// Only the third unit job in pr-checks.yml installs pinned mm-data. Reserve
+// these suites there before distributing the rest of the load. Other project
+// layouts (including a mixed local run) keep the normal duration-based plan.
+const PAPER_SUITES = new Map([
+  ...[
+    'bipedPipFidelity',
+    'bipedPipGeometry',
+    'capitalTemplated',
+    'recordSheetPart3',
+    'smallUnitInventory',
+  ].map((name) => [`src/__tests__/service/printing/${name}.test.ts`, 2]),
+  ['src/__tests__/service/printing/recordSheetCrafts.test.tsx', 2],
+  [
+    'src/services/printing/svgRecordSheetRenderer/vehicle/__tests__/vehicleAdapter.test.ts',
+    2,
+  ],
+]);
+
+function fixedShardsFor(displayNames, shardCount) {
+  return projectKey(displayNames, shardCount) === 'unit/4'
+    ? PAPER_SUITES
     : undefined;
 }
 
@@ -87,7 +114,7 @@ function weightOf(file, durations) {
  *
  * @returns {{ shardOf: Map<string, number>, loads: number[] }} zero-based
  */
-function planShards(files, durations, shardCount, preload) {
+function planShards(files, durations, shardCount, preload, fixed) {
   if (!Number.isInteger(shardCount) || shardCount < 1) {
     throw new Error(`shardCount must be a positive integer, got ${shardCount}`);
   }
@@ -102,7 +129,16 @@ function planShards(files, durations, shardCount, preload) {
       ? [...preload]
       : new Array(shardCount).fill(0);
   const shardOf = new Map();
+  if (fixed) {
+    for (const { file, weight } of items) {
+      const target = fixed.get(file);
+      if (target === undefined) continue;
+      shardOf.set(file, target);
+      loads[target] += weight;
+    }
+  }
   for (const { file, weight } of items) {
+    if (shardOf.has(file)) continue;
     let target = 0;
     for (let i = 1; i < shardCount; i += 1) {
       if (loads[i] < loads[target]) target = i;
@@ -114,6 +150,7 @@ function planShards(files, durations, shardCount, preload) {
 }
 
 module.exports = {
+  fixedShardsFor,
   UNKNOWN_FILE_MS,
   DEFAULT_DURATIONS_FILE,
   toRepoPath,

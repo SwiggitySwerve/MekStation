@@ -386,7 +386,7 @@ export function UnitSaveDetails({
         state={state}
         layout="panel"
       />
-      <span className="text-text-theme-secondary text-[13px] leading-[18px]">
+      <span className="text-text-theme-secondary text-[0.8125rem] leading-[1.125rem]">
         {SAVE_STATE_EXPLANATION}
       </span>
     </div>

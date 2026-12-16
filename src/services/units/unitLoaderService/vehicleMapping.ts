@@ -4,7 +4,6 @@ import {
   blkEngineCode,
   decodeBlkVehicleEngine,
 } from '@/services/conversion/blkEngineIdentity';
-import { isSuperHeavyTank } from '@/services/conversion/blkVehicleArmorLayout';
 import { resolveVehicleContractLocation } from '@/services/conversion/vehicleContractLocations';
 import { mapVehicleTurretContext } from '@/services/conversion/vehicleTurretContext';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
@@ -35,7 +34,6 @@ import {
 import {
   computeFlankMP,
   computeStoredVehicleEngineRating,
-  isLargeSupportVehicle,
   isSmallSupportVehicle,
 } from '@/utils/construction/vehicle/engine';
 import {
@@ -320,11 +318,6 @@ export function normalizeVehicleConfiguration(
       unitType === UnitType.SUPPORT_VEHICLE ? armorTechRating : undefined,
     turret: configuredTurret,
     secondaryTurret,
-    isSuperheavy:
-      unitType === UnitType.SUPPORT_VEHICLE
-        ? isLargeSupportVehicle(tonnage, motionType)
-        : unitType === UnitType.VEHICLE &&
-          isSuperHeavyTank(motionType, tonnage),
     isTrailer: definition.isTrailer ?? false,
     // BLKTankFile.java:268-270, BLKLargeSupportTankFile.java:188-190,
     // BLKSupportVTOLFile.java:189-191 (MegaMek 48fcb2f64a1b); BLKVTOLFile never
@@ -368,8 +361,13 @@ export function mapToVehicleState(input: unknown): VehicleState {
     configuration.equipment.length,
   );
   if (savedEditor) {
-    // The class is derived (3.2.7); a saved weightClass is never read back.
-    const { mounts, weightClass: _derived, ...editor } = savedEditor;
+    // Defaults already carry the hull derived from the canonical chassis.
+    const {
+      mounts,
+      weightClass: _weightClass,
+      isSuperheavy: _hull,
+      ...editor
+    } = savedEditor;
     if (configuration.unitType === UnitType.VTOL) {
       delete editor.hasNoControlSystems;
     }

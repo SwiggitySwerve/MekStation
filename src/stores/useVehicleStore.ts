@@ -31,6 +31,7 @@ import {
 import { IEquipmentItem } from '@/types/equipment';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { getSupportArmorBarRating } from '@/utils/construction/vehicle/armor';
+import { getVehicleArmorProfile } from '@/utils/construction/vehicle/armorLimits';
 import { computeFlankMP } from '@/utils/construction/vehicle/engine';
 import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
 
@@ -87,7 +88,8 @@ export function createVehicleStore(
       withCrewDerivedOnSet((set, _get) => ({
         // Spread initial state, with its crew derived from the same owner
         ...withDerivedVehicleCrew(initialState),
-        // Registry hydration and duplication supply cruise; flank is derived.
+        // Older drafts can carry stale results after a tonnage or motion edit.
+        isSuperheavy: getVehicleArmorProfile(initialState).isSuperheavy,
         flankMP: computeFlankMP(initialState.cruiseMP),
 
         // =================================================================

@@ -2,28 +2,37 @@ import Head from 'next/head';
 import React, { ReactNode } from 'react';
 
 import { MobileBottomNav } from './MobileBottomNav';
+import { resolveRouteDocumentTitle } from './routeDocumentTitle';
 
 interface LayoutProps {
   children: ReactNode;
+  /** Explicit browser title; overrides the route-derived fallback. */
   title?: string;
+  /** Route pattern (`router.pathname`) used to derive the fallback title. */
+  pathname?: string;
   topBarComponent?: ReactNode; // Global top bar navigation component
   secondarySidebar?: ReactNode; // Optional page-specific sidebar
 }
 
 const Layout: React.FC<LayoutProps> = ({
   children,
-  title = 'MekStation',
+  title,
+  pathname,
   topBarComponent,
   secondarySidebar,
 }) => {
+  // This Head renders before the page subtree, so a page's own
+  // <Head><title> registers later and keeps its more specific title.
+  const documentTitle = title ?? resolveRouteDocumentTitle(pathname);
+
   return (
     <>
       <Head>
-        <title>{title}</title>
+        <title>{documentTitle}</title>
         <meta charSet="utf-8" />
         <meta
           name="viewport"
-          content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+          content="width=device-width, initial-scale=1, viewport-fit=cover"
         />
       </Head>
 

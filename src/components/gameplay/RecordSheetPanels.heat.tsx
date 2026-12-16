@@ -7,6 +7,8 @@ import {
   getActiveHeatEffects,
 } from '@/constants/heat';
 
+import { SHEET_NUMBER, SHEET_TONE } from './RecordSheetPanels.styles';
+
 /**
  * Per `add-interactive-combat-core-ui` § 6.2: the heat bar labels the
  * four canonical to-hit threshold breakpoints (8 = +1, 13 = +2, 17 =
@@ -41,19 +43,24 @@ export function SimpleHeatDisplay({
   const effects = getActiveHeatEffects(heat);
 
   return (
-    <div className="bg-surface-raised rounded p-2" data-testid="heat-display">
-      <div className="mb-2 flex items-center gap-4">
-        <div className="flex-1">
+    <div className="px-3 pt-1 pb-2.5" data-testid="heat-display">
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
           {/*
             Relative wrapper so the § 6.2 threshold tick marks can be
             absolute-positioned on top of the bar without disturbing
-            the existing fill layout. Tick marks render as thin
-            vertical lines at 8/13/17/24 with a label strip below so
-            they are legible at the default 16px bar height.
+            the fill layout. The track is the accessible meter; the
+            tick marks and labels below it are decorative scale.
           */}
           <div className="relative">
             <div
-              className="bg-surface-deep relative h-4 overflow-hidden rounded"
+              role="meter"
+              aria-label="Heat"
+              aria-valuenow={heat}
+              aria-valuemin={0}
+              aria-valuemax={MAX_HEAT}
+              aria-valuetext={`${heat} of ${MAX_HEAT}`}
+              className={`relative h-2.5 overflow-hidden rounded-sm ring-1 ring-white/[0.08] ring-inset ${SHEET_TONE.well}`}
               data-testid="heat-bar-track"
             >
               <div
@@ -67,7 +74,7 @@ export function SimpleHeatDisplay({
                   <span
                     key={tick.value}
                     aria-hidden="true"
-                    className="bg-surface-raised/70 pointer-events-none absolute inset-y-0 w-px"
+                    className="pointer-events-none absolute inset-y-0 w-px bg-[#10191f]/80"
                     style={{ left: `${left}%` }}
                     data-testid={`heat-tick-${tick.value}`}
                   />
@@ -77,11 +84,11 @@ export function SimpleHeatDisplay({
             {/*
               Threshold label strip — each tick's numeric breakpoint
               and to-hit modifier is rendered inline so the player can
-              read the scale without hovering. Absolute-positioned so
-              the strip never disturbs the main flex layout.
+              read the scale without hovering.
             */}
             <div
-              className="text-text-theme-secondary pointer-events-none relative h-4 text-[9px] leading-none"
+              aria-hidden="true"
+              className={`pointer-events-none relative h-3.5 text-[9px] leading-none ${SHEET_TONE.muted}`}
               data-testid="heat-threshold-labels"
             >
               {HEAT_TICK_THRESHOLDS.map((tick) => {
@@ -89,8 +96,8 @@ export function SimpleHeatDisplay({
                 return (
                   <span
                     key={tick.value}
-                    className="absolute -translate-x-1/2 font-mono whitespace-nowrap"
-                    style={{ left: `${left}%`, top: 2 }}
+                    className={`absolute -translate-x-1/2 whitespace-nowrap ${SHEET_NUMBER}`}
+                    style={{ left: `${left}%`, top: 3 }}
                     data-testid={`heat-tick-label-${tick.value}`}
                     data-threshold={tick.value}
                   >
@@ -102,24 +109,32 @@ export function SimpleHeatDisplay({
             </div>
           </div>
         </div>
-        <div className="font-mono text-sm">
-          <span className="font-bold" data-testid="heat-value">
+        <div className={`shrink-0 text-right leading-none ${SHEET_NUMBER}`}>
+          <span
+            className={`text-lg font-semibold ${
+              effects.length > 0 ? SHEET_TONE.amber : SHEET_TONE.textStrong
+            }`}
+            data-testid="heat-value"
+          >
             {heat}
           </span>
-          <span className="text-text-theme-secondary">/{MAX_HEAT}</span>
+          <span className={`text-xs ${SHEET_TONE.muted}`}>/{MAX_HEAT}</span>
         </div>
       </div>
+      <div
+        className={`text-[11px] ${SHEET_TONE.muted}`}
+        data-testid="heat-dissipation"
+      >
+        Dissipation: <span className={SHEET_NUMBER}>{heatSinks}</span> heat/turn
+      </div>
       {effects.length > 0 && (
-        <div className="text-xs text-red-600" data-testid="heat-effects">
+        <div
+          className={`mt-0.5 text-[11px] leading-snug ${SHEET_TONE.coral}`}
+          data-testid="heat-effects"
+        >
           {effects.join(' • ')}
         </div>
       )}
-      <div
-        className="text-text-theme-secondary mt-1 text-xs"
-        data-testid="heat-dissipation"
-      >
-        Dissipation: {heatSinks} heat/turn
-      </div>
     </div>
   );
 }

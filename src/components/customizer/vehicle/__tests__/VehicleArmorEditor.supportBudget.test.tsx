@@ -37,6 +37,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { VehicleArmorDiagram } from '../VehicleArmorDiagram';
 import { VehicleArmorTab } from '../VehicleArmorTab';
 import { VehicleStatusBar } from '../VehicleStatusBar';
+import { VehicleStructureTab } from '../VehicleStructureTab';
 
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
   useEquipmentRegistry: () => ({
@@ -164,7 +165,40 @@ function makeSupportBarStore(patch: BarMaterialStatePatch = {}) {
 }
 
 describe('Canonical non-BAR support vehicles agree between editor tab and status bar', () => {
-  it('renders Air Car with 31 available points, -1 unallocated, 3.0 t max, and over-allocation verdict intact', () => {
+  /** @spec openspec/specs/vehicle-unit-system/spec.md */
+  it('lets the player correct the Air Car fuel error without losing the other reasons', () => {
+    const store = createVehicleStore(loadCanonicalVehicle('Air Car.json'));
+    const onNavigate = jest.fn();
+    renderWithStore(
+      store,
+      <>
+        <VehicleStatusBar onNavigate={onNavigate} />
+        <VehicleStructureTab />
+      </>,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: /Review vehicle checks.*4 errors/i }),
+    );
+    const fuel = screen
+      .getByText(/must allocate some weight for fuel/)
+      .closest('li');
+    if (!fuel) throw new Error('Missing fuel diagnostic');
+    fireEvent.click(
+      within(fuel).getByRole('button', { name: 'Go to Structure' }),
+    );
+    expect(onNavigate).toHaveBeenCalledWith('structure');
+    const input = screen.getByRole('spinbutton', { name: 'Fuel mass (t)' });
+    expect(input).toHaveValue(0);
+    fireEvent.change(input, { target: { value: '0.125' } });
+    expect(store.getState().fuelTonnage).toBe(0.125);
+    fireEvent.click(
+      screen.getByRole('button', { name: /Review vehicle checks.*3 errors/i }),
+    );
+    expect(screen.queryByText(/must allocate some weight for fuel/)).toBeNull();
+    expect(screen.getByText(/Armor allocated \(32\)/)).toBeVisible();
+  });
+
+  it('renders Air Car with 31 available points, 1 overated, 3.0 t max, and over-allocation verdict intact', () => {
     const store = createVehicleStore(loadCanonicalVehicle('Air Car.json'));
     renderWithStore(
       store,
@@ -188,15 +222,15 @@ describe('Canonical non-BAR support vehicles agree between editor tab and status
       'max',
       '3',
     );
-    expect(statusItem('Armor')).toEqual(['32', '-1 unalloc']);
+    expect(statusItem('Armor')).toEqual(['32', '1 over']);
     // Pinned MegaMek 48fcb2f64: Air Car (40 t ICE Hover, non-BAR Standard, fuel 0) has 4 real errors:
     // ICE fuel (TestSupportVehicle.java:1020-1025), armor over-allocation (32 > 31), Advanced armor
     // requires Armored Chassis Mod (TestSupportVehicle.java:1291-1297; heavy-armor > 50kg/pt does NOT
     // fire on non-BAR per ArmorType.java:347-349), and overweight (42.00t > 40t).
-    expect(statusItem('Valid')).toEqual(['4 err', 'VAL-VEHICLE-SOURCE']);
+    expect(statusItem('Checks')).toEqual(['4 errors', 'Review']);
   });
 
-  it('renders Brunel Dump Truck (LRM) with 150 available points, -2 unallocated, 19.5 t max, and verdict intact', () => {
+  it('renders Brunel Dump Truck (LRM) with 150 available points, 2 overated, 19.5 t max, and verdict intact', () => {
     const store = createVehicleStore(
       loadCanonicalVehicle('Brunel Dump Truck (LRM).json'),
     );
@@ -222,8 +256,8 @@ describe('Canonical non-BAR support vehicles agree between editor tab and status
       'max',
       '19.5',
     );
-    expect(statusItem('Armor')).toEqual(['152', '-2 unalloc']);
-    expect(statusItem('Valid')).toEqual(['3 err', 'VAL-VEHICLE-SOURCE']);
+    expect(statusItem('Armor')).toEqual(['152', '2 over']);
+    expect(statusItem('Checks')).toEqual(['3 errors', 'Review']);
 
     // Clicking Maximize applies pinned MML UnitUtil.getMaximumArmorTonnage (19.5 t, not 19.0 t)
     fireEvent.click(screen.getByRole('button', { name: 'Maximize' }));
@@ -318,11 +352,11 @@ describe('BAR material separation across tab labels, figures, status bar, diagra
     act(() =>
       store.setState({ barMaterialRating: 8 } as BarMaterialStatePatch),
     );
-    expect(statusItem('Armor')).toEqual(['19', '+4 unalloc']);
+    expect(statusItem('Armor')).toEqual(['19', '4 left']);
 
     // Mutating ONLY protection barRating (5 -> 4) keeps BAR 8 material budget intact
     act(() => store.setState({ barRating: 4 }));
-    expect(statusItem('Armor')).toEqual(['19', '+4 unalloc']);
+    expect(statusItem('Armor')).toEqual(['19', '4 left']);
   });
 
   it('subscribes VehicleArmorDiagram to barMaterialRating and guards stale auto-allocate confirmations on material change', () => {

@@ -1,6 +1,7 @@
 ﻿import React, { useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 
+import { trapFocus } from '../dialogs/ModalOverlay';
 import { type BuildStatusSummary } from './buildStatusSummary';
 import { type StatusPanelLayout } from './statusPanelLayout';
 import {
@@ -32,6 +33,8 @@ interface ValidationSummaryPanelProps {
   /** Issues currently listed (all of them, or the first `maxItems`). */
   shown: readonly ValidationIssue[];
   validationUnavailable: boolean;
+  /** A pending mass calculation cannot establish a legal design. */
+  incomplete?: boolean;
   totalIssues: number;
   showAll: boolean;
   details?: React.ReactNode;
@@ -82,6 +85,7 @@ export function ValidationSummaryPanel({
   notes,
   shown,
   validationUnavailable,
+  incomplete,
   totalIssues,
   showAll,
   details,
@@ -114,11 +118,17 @@ export function ValidationSummaryPanel({
         ref={panelRef}
         id={id}
         role="dialog"
+        aria-modal={layout.mode !== 'drawer' || undefined}
+        onKeyDown={
+          layout.mode === 'drawer'
+            ? undefined
+            : (event) => trapFocus(event, false)
+        }
         aria-labelledby={`${id}-title ${id}-summary`}
         data-panel-layout={layout.mode}
-        className={`bg-surface-base border-border-theme text-text-theme-primary fixed z-[70] flex flex-col overflow-hidden border ${
+        className={`bg-surface-base border-border-theme text-text-theme-primary fixed z-[70] flex flex-col overflow-hidden border text-left [overflow-wrap:anywhere] ${
           layout.mode === 'sheet'
-            ? 'inset-x-0 bottom-0 max-h-[80dvh] rounded-t-xl border-x-0 border-b-0 pb-[calc(16px+env(safe-area-inset-bottom,0px))] shadow-xl'
+            ? 'inset-x-0 bottom-0 max-h-[80dvh] rounded-t-xl border-x-0 border-b-0 pb-[max(8px,env(safe-area-inset-bottom,0px))] shadow-xl'
             : layout.mode === 'drawer'
               ? 'border-y-0 border-r-0 shadow-[-12px_0_24px_rgb(0_0_0/0.45)]'
               : 'rounded-lg shadow-xl'
@@ -146,9 +156,20 @@ export function ValidationSummaryPanel({
           titleId={`${id}-title`}
           unitName={unitName}
           onClose={onCloseButton}
-        />
+        >
+          {incomplete && summary.legal ? (
+            <p
+              id={`${id}-summary`}
+              className="text-warning text-sm font-semibold"
+            >
+              Checks incomplete
+              {summary.parts.length ? ` · ${summary.headline}` : ''}
+            </p>
+          ) : (
+            <ValidationSummaryLine id={`${id}-summary`} summary={summary} />
+          )}
+        </ValidationPanelHeader>
         <div className="min-h-0 overflow-y-auto overscroll-contain">
-          <ValidationSummaryLine id={`${id}-summary`} summary={summary} />
           {validationUnavailable && (
             <p
               role="alert"
@@ -211,7 +232,7 @@ export function ValidationSummaryPanel({
             </section>
           )}
           {details !== undefined && (
-            <div className="border-border-theme bg-surface-deep/40 border-t px-4 py-2">
+            <div className="border-border-theme-subtle bg-surface-deep/40 border-t px-4">
               {details}
             </div>
           )}

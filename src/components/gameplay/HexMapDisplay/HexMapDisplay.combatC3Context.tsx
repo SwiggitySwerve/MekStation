@@ -2,6 +2,8 @@ import React from 'react';
 
 import type { ICombatRangeHex } from '@/types/gameplay';
 
+import { plural } from '@/utils/formatting/plural';
+
 import {
   TacticalProjectionContextRow,
   type CombatContextRowsProps,
@@ -10,7 +12,7 @@ import { combatProjectionSourceMetadata } from './HexMapDisplay.tacticalProjecti
 
 function formatSpotterRange(range: number | null | undefined): string {
   if (range === null || range === undefined) return 'unknown range';
-  return `${range} ${range === 1 ? 'hex' : 'hexes'}`;
+  return plural(range, 'hex', 'hexes');
 }
 
 export function formatCombatC3Label(

@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 
+import type { ITabletopOverlayProjection } from '@/components/gameplay/HexMapDisplay/Overlays.tabletopAnchor';
 import type { ICombatRangeHex } from '@/types/gameplay';
 import type { IUnitGameState } from '@/types/gameplay/GameSessionInterfaces';
 import type {
@@ -8,17 +9,22 @@ import type {
 } from '@/types/gameplay/HexGridInterfaces';
 import type { IOccupiedLineOfSightContext } from '@/utils/gameplay/lineOfSight.occupied';
 import type {
-  LOSBlockerMetadata,
   LOSClassification,
   LOSOverlayState,
 } from '@/utils/overlays/losClassifier';
 
-import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
+import {
+  OverlayUpright,
+  overlayHexCenter,
+  overlayMidpoint,
+  useOverlayTabletopProjection,
+} from '@/components/gameplay/HexMapDisplay/Overlays.tabletopAnchor';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { hexEquals } from '@/utils/gameplay/hexMath';
 import { losOptionsForEndpoints } from '@/utils/gameplay/lineOfSight.occupied';
 import { classifyLOS } from '@/utils/overlays/losClassifier';
 
+import { BlockerAnnotation } from './LineOfSightOverlay.annotations';
 import {
   combatProjectionDataAttributes,
   combatProjectionSummary,
@@ -126,102 +132,22 @@ function losStateLabel(state: LOSOverlayState): string {
   }
 }
 
-function CoverIcon({
-  annotation,
-}: {
-  readonly annotation: LOSBlockerMetadata;
-}): React.ReactElement {
-  const { x, y } = hexToPixel(annotation.coord);
-  const key = `${annotation.coord.q},${annotation.coord.r}`;
-
-  return (
-    <g
-      data-testid={`los-annotation-cover-${key}`}
-      data-icon="cover"
-      aria-label={annotation.title}
-    >
-      <title>{annotation.title}</title>
-      <path
-        d={`M ${x} ${y - 12} L ${x - 10} ${y - 5} L ${x - 8} ${y + 8} Q ${x} ${y + 14} ${x + 8} ${y + 8} L ${x + 10} ${y - 5} Z`}
-        fill="#fef3c7"
-        stroke="#92400e"
-        strokeWidth={1.5}
-      />
-      <line
-        x1={x - 6}
-        y1={y}
-        x2={x + 6}
-        y2={y}
-        stroke="#92400e"
-        strokeWidth={2}
-        strokeLinecap="round"
-      />
-    </g>
-  );
-}
-
-function WallIcon({
-  annotation,
-}: {
-  readonly annotation: LOSBlockerMetadata;
-}): React.ReactElement {
-  const { x, y } = hexToPixel(annotation.coord);
-  const key = `${annotation.coord.q},${annotation.coord.r}`;
-
-  return (
-    <g
-      data-testid={`los-annotation-wall-${key}`}
-      data-icon="wall"
-      aria-label={annotation.title}
-    >
-      <title>{annotation.title}</title>
-      <rect
-        x={x - 11}
-        y={y - 10}
-        width={22}
-        height={20}
-        rx={2}
-        fill="#fee2e2"
-        stroke="#991b1b"
-        strokeWidth={1.5}
-      />
-      <line x1={x - 11} y1={y - 3} x2={x + 11} y2={y - 3} stroke="#991b1b" />
-      <line x1={x - 11} y1={y + 4} x2={x + 11} y2={y + 4} stroke="#991b1b" />
-      <line x1={x - 3} y1={y - 10} x2={x - 3} y2={y - 3} stroke="#991b1b" />
-      <line x1={x + 5} y1={y - 3} x2={x + 5} y2={y + 4} stroke="#991b1b" />
-      <line x1={x - 4} y1={y + 4} x2={x - 4} y2={y + 10} stroke="#991b1b" />
-    </g>
-  );
-}
-
-function BlockerAnnotation({
-  annotation,
-}: {
-  readonly annotation: LOSBlockerMetadata;
-}): React.ReactElement {
-  if (annotation.icon === 'wall') {
-    return <WallIcon annotation={annotation} />;
-  }
-
-  return <CoverIcon annotation={annotation} />;
-}
-
 function LOSStateBadge({
   classification,
   start,
   end,
   announcement,
   combatProjection,
+  projection,
 }: {
   readonly classification: LOSClassification;
   readonly start: { readonly x: number; readonly y: number };
   readonly end: { readonly x: number; readonly y: number };
   readonly announcement: string;
   readonly combatProjection?: ICombatRangeHex;
+  readonly projection: ITabletopOverlayProjection | null;
 }): React.ReactElement {
   const label = losStateLabel(classification.state);
-  const x = (start.x + end.x) / 2;
-  const y = (start.y + end.y) / 2 - 12;
   const width = label.length * 6 + 12;
   const combatProjectionAttributes =
     combatProjectionDataAttributes(combatProjection);
@@ -234,27 +160,41 @@ function LOSStateBadge({
       {...combatProjectionAttributes}
     >
       <title>{announcement}</title>
-      <rect
-        x={x - width / 2}
-        y={y - 8}
-        width={width}
-        height={14}
-        rx={3}
-        fill="#0f172a"
-        fillOpacity={0.88}
-        stroke={LOS_STYLES[classification.state].stroke}
-        strokeWidth={1}
-      />
-      <text
-        x={x}
-        y={y + 2}
-        textAnchor="middle"
-        fontSize={8}
-        fontWeight="bold"
-        fill="#f8fafc"
+      <OverlayUpright
+        projection={projection}
+        anchor={overlayMidpoint(start, end)}
       >
-        {label}
-      </text>
+        {(mid) => {
+          // The badge floats 12 units above the line midpoint on screen.
+          const x = mid.x;
+          const y = mid.y - 12;
+          return (
+            <>
+              <rect
+                x={x - width / 2}
+                y={y - 8}
+                width={width}
+                height={14}
+                rx={3}
+                fill="#0f172a"
+                fillOpacity={0.88}
+                stroke={LOS_STYLES[classification.state].stroke}
+                strokeWidth={1}
+              />
+              <text
+                x={x}
+                y={y + 2}
+                textAnchor="middle"
+                fontSize={8}
+                fontWeight="bold"
+                fill="#f8fafc"
+              >
+                {label}
+              </text>
+            </>
+          );
+        }}
+      </OverlayUpright>
     </g>
   );
 }
@@ -275,6 +215,7 @@ function LineOfSightOverlayComponent({
   testId = 'line-of-sight-overlay',
 }: LineOfSightOverlayProps): React.ReactElement {
   const prefersReducedMotion = usePrefersReducedMotion();
+  const projection = useOverlayTabletopProjection();
   const classification = useMemo(() => {
     if (!enabled || !origin || !target) return null;
     if (losContext) {
@@ -321,8 +262,11 @@ function LineOfSightOverlayComponent({
   }
 
   const style = LOS_STYLES[classification.state];
-  const start = hexToPixel(classification.engineResult.lineOrigin ?? origin);
-  const end = hexToPixel(classification.lineEnd);
+  const start = overlayHexCenter(
+    projection,
+    classification.engineResult.lineOrigin ?? origin,
+  );
+  const end = overlayHexCenter(projection, classification.lineEnd);
   const projectionSummary = combatProjectionSummary(combatProjection);
   const announcement = projectionSummary
     ? `${announcementFor(classification)}; ${projectionSummary}`
@@ -369,11 +313,13 @@ function LineOfSightOverlayComponent({
         end={end}
         announcement={announcement}
         combatProjection={combatProjection}
+        projection={projection}
       />
       {classification.blockerAnnotations.map((annotation) => (
         <BlockerAnnotation
           key={`${annotation.icon}-${annotation.coord.q},${annotation.coord.r}`}
           annotation={annotation}
+          projection={projection}
         />
       ))}
     </g>

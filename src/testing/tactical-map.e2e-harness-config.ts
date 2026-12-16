@@ -37,6 +37,7 @@ import {
 import { tacticalMapIndirectFireHarnessScenarios as indirectFireHarnessScenarios } from './tactical-map.indirect-fire-harness';
 import * as mixedVehicle from './tactical-map.mixed-vehicle-volley-scenario';
 import * as movement from './tactical-map.movement-scenarios';
+import * as tabletopUrban from './tactical-map.tabletop-urban-scenario';
 
 type IndirectFireHarnessScenario =
   (typeof indirectFireHarnessScenarios)[keyof typeof indirectFireHarnessScenarios];
@@ -46,7 +47,14 @@ type TacticalMapHarnessScenario =
   | IndirectFireHarnessScenario
   | MixedVehicleHarnessScenario;
 
+/** How the harness frames the map: the 680px card, or the whole viewport. */
+export enum TacticalMapHarnessLayout {
+  Standard = 'standard',
+  FullViewport = 'full-viewport',
+}
+
 interface TacticalMapE2EHarnessConfig {
+  readonly layout: TacticalMapHarnessLayout;
   readonly mapRadius: number;
   readonly tokens: readonly IUnitToken[];
   readonly selectedHex: IHexCoordinate;
@@ -145,15 +153,41 @@ function highlightPathFor(
     : tacticalMapHighlightPath;
 }
 
+/**
+ * The street-scale Tabletop benchmark board: a whole-viewport frame and no
+ * movement or attack overlays, so pan/zoom evidence measures the board.
+ */
+function tabletopUrbanConfig(scenario: string): TacticalMapE2EHarnessConfig {
+  return {
+    layout: TacticalMapHarnessLayout.FullViewport,
+    mapRadius: tabletopUrban.tacticalMapTabletopUrbanRadius,
+    tokens: tabletopUrban.tacticalMapTabletopUrbanTokens,
+    selectedHex: tabletopUrban.tacticalMapTabletopUrbanSelectedHex,
+    targetUnitId: null,
+    hexTerrain: tabletopUrban.tacticalMapTabletopUrbanHexTerrain,
+    unitWeapons: tacticalMapUnitWeaponsForE2EScenario(scenario),
+    combatState: tabletopUrban.tacticalMapTabletopUrbanCombatState,
+    selectedWeaponIds: [],
+    movementRange: undefined,
+    highlightPath: undefined,
+    mpLegend: undefined,
+  };
+}
+
 export function resolveTacticalMapE2EHarnessConfig(
   scenario: string,
   legendMode: MapMovementKind,
 ): TacticalMapE2EHarnessConfig {
+  if (scenario === tabletopUrban.TACTICAL_MAP_TABLETOP_URBAN_SCENARIO) {
+    return tabletopUrbanConfig(scenario);
+  }
+
   const harnessScenario = tacticalMapHarnessScenario(scenario);
   const isCombatOnlyScenario = combatOnlyScenarios.has(scenario);
   const isMovementFixtureScenario = movementFixtureScenarios.has(scenario);
 
   return {
+    layout: TacticalMapHarnessLayout.Standard,
     mapRadius: scenarioValue(scenario, mapRadiusByScenario, 3),
     tokens:
       harnessScenario?.tokens ??

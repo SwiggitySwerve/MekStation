@@ -9,7 +9,12 @@
  */
 
 import { IBattleArmorRecordSheetData } from '@/types/printing';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
 
+import {
+  battleArmorMovementLine,
+  squadCapabilityText,
+} from './battlearmor/bindings';
 import { formatSheetBattleValue } from './battleValueText';
 import { buildSPASectionString } from './spaSection';
 import {
@@ -17,6 +22,7 @@ import {
   MARGIN,
   SVG_W,
   esc,
+  renderEquipmentSection,
   renderFooter,
   renderSvgDocument,
   renderTitleBlock,
@@ -100,16 +106,23 @@ export function renderBattleArmorSVG(
   // ── Title block ──────────────────────────────────────────────────────────
   let body = renderTitleBlock(
     '#2e1a1a',
-    `${header.chassis} ${header.model}`,
+    composeUnitName(header.chassis, header.model),
     `BattleArmor · Squad Size: ${esc(squadSize)} · ${esc(header.techBase)} · BV ${esc(formatSheetBattleValue(header.battleValue))}`,
   );
 
   // ── Movement block ───────────────────────────────────────────────────────
   const moveY = MARGIN + 46;
+  const line = battleArmorMovementLine(data);
+  const movement = data.movementMode
+    ? `Ground: ${esc(walkMP)}${line ? '  ' + esc(line.label) + ' ' + esc(line.mp) : ''}`
+    : `Walk: ${esc(walkMP)}  Jump: ${esc(jumpMP)}  UMU: ${esc(umuMP)}  VTOL: ${esc(vtolMP)}`;
+  const checks = squadCapabilityText(data);
   body += `
   <!-- Movement -->
   <text x="${MARGIN}" y="${moveY}" font-family="${FONT}" font-size="8" font-weight="bold" fill="#000">MOVEMENT</text>
-  <text x="${MARGIN + 4}" y="${moveY + 12}" font-family="${FONT}" font-size="7" fill="#000">Walk: ${esc(walkMP)}  Jump: ${esc(jumpMP)}  UMU: ${esc(umuMP)}  VTOL: ${esc(vtolMP)}</text>`;
+  <text x="${MARGIN + 4}" y="${moveY + 12}" font-family="${FONT}" font-size="7" fill="#000">${movement}</text>`;
+  if (checks)
+    body += `<text x="${MARGIN + 200}" y="${moveY + 12}" font-family="${FONT}" font-size="7" fill="#000">Capabilities: ${esc(checks)}</text>`;
 
   // ── Manipulators block ───────────────────────────────────────────────────
   const manipY = moveY + 26;
@@ -122,7 +135,7 @@ export function renderBattleArmorSVG(
   const trooperStartY = manipY + 28;
   body += `
   <!-- Per-trooper armor pips -->
-  <text x="${MARGIN}" y="${trooperStartY}" font-family="${FONT}" font-size="8" font-weight="bold" fill="#000">ARMOR PIPS (per trooper)</text>`;
+  <text x="${MARGIN}" y="${trooperStartY}" font-family="${FONT}" font-size="8" font-weight="bold" fill="#000">ARMOR PIPS (per trooper)${data.armorType ? ' · Armor: ' + esc(data.armorType) : ''}</text>`;
 
   const colW = Math.floor((SVG_W - MARGIN * 2) / Math.max(squadSize, 1));
   troopers.forEach((t, i) => {
@@ -146,13 +159,19 @@ export function renderBattleArmorSVG(
   const trooperColH = 18 + Math.ceil(maxPips / COLS_PER_ROW) * 11 + 20;
   const afterTroopers = trooperStartY + 14 + trooperColH + 10;
 
+  const inventory = data.equipment ?? [];
+  if (inventory.length)
+    body += renderEquipmentSection(inventory, afterTroopers, 'suits');
+  const afterInventory =
+    afterTroopers + (inventory.length ? 30 + inventory.length * 9 : 0);
+
   // ── Special Abilities block ─────────────────────────────────────────────
   // Phase 5 Wave 3 — anchored just below the trooper armor columns so it
   // flows with the squad readout instead of being orphaned at the footer.
   if (data.specialAbilities && data.specialAbilities.length > 0) {
     body += buildSPASectionString(
       { entries: data.specialAbilities, hasContent: true },
-      { x: MARGIN, y: afterTroopers, width: SVG_W - MARGIN * 2 },
+      { x: MARGIN, y: afterInventory, width: SVG_W - MARGIN * 2 },
     );
   }
 

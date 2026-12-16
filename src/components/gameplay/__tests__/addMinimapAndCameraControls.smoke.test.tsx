@@ -168,7 +168,7 @@ describe('zoomTo cursor anchor (task 10.1)', () => {
     expect(after.zoom).toBeGreaterThan(before.zoom);
   });
 
-  it('clamps zoom to [0.3, 2.0]', () => {
+  it('clamps manual zoom to [0.3, 3.0]', () => {
     const { result } = setupInteraction(7);
     act(() => {
       result.current.zoomTo(0.05);
@@ -177,7 +177,7 @@ describe('zoomTo cursor anchor (task 10.1)', () => {
     act(() => {
       result.current.zoomTo(5);
     });
-    expect(result.current.zoom).toBeCloseTo(2.0, 5);
+    expect(result.current.zoom).toBeCloseTo(3.0, 5);
   });
 });
 

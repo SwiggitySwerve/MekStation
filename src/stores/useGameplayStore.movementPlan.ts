@@ -38,13 +38,19 @@ export function clearPlannedMovementLogic(set: SetFn): void {
  * Apply the planned move to the interactive session (emits
  * `MovementDeclared` + `MovementLocked` events) and clear the plan.
  * No-op when session / plan / selected unit are missing.
+ *
+ * Returns true only when this call appended a `MovementDeclared` for the
+ * selected unit; a rejection (`MovementInvalid`) or a skipped commit returns
+ * false and leaves the plan and selection for the caller to settle.
  */
-export function commitPlannedMovementLogic(get: GetFn, set: SetFn): void {
+export function commitPlannedMovementLogic(get: GetFn, set: SetFn): boolean {
   const { interactiveSession, plannedMovement, session, ui } = get();
-  if (!interactiveSession || !plannedMovement || !ui.selectedUnitId) return;
+  if (!interactiveSession || !plannedMovement || !ui.selectedUnitId) {
+    return false;
+  }
   if (plannedMovement.unitId && plannedMovement.unitId !== ui.selectedUnitId) {
     set({ plannedMovement: null });
-    return;
+    return false;
   }
   const currentPhase =
     session?.currentState.phase ?? interactiveSession.getState().phase;
@@ -55,7 +61,7 @@ export function commitPlannedMovementLogic(get: GetFn, set: SetFn): void {
       intent: 'movement',
     })
   ) {
-    return;
+    return false;
   }
   const unitId = ui.selectedUnitId;
   const beforeSession = interactiveSession.getSession();
@@ -73,7 +79,7 @@ export function commitPlannedMovementLogic(get: GetFn, set: SetFn): void {
   const nextSession = interactiveSession.getSession();
   if (!hasNewMovementDeclaredEvent(nextSession, unitId, beforeEventCount)) {
     set({ session: nextSession });
-    return;
+    return false;
   }
 
   enqueueCommittedMovementAnimation({
@@ -91,6 +97,7 @@ export function commitPlannedMovementLogic(get: GetFn, set: SetFn): void {
     validMovementHexes: [],
     ui: { ...get().ui, selectedUnitId: null },
   });
+  return true;
 }
 
 function hasNewMovementDeclaredEvent(

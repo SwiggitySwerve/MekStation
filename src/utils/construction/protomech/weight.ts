@@ -31,6 +31,7 @@ import { getProtoAmmo } from './protoMechAmmo';
 import {
   isProtoMagneticClampMount,
   isProtoMyomerBoosterMount,
+  isProtoQuadMeleeKey,
   isProtoStandardJumpJet,
 } from './systemEquipment';
 import { PROTO_MAX_STANDARD_TONNAGE } from './weightClass';
@@ -163,7 +164,7 @@ function resolveProtoMount(
   if (id === 'eiinterface') {
     return { lookupName, entry, ammo, weight: 0, category: 'miscEquipment' };
   }
-  if (id === 'protoquadmeleesystem' || id === 'protomechquadmeleesystem') {
+  if (isProtoQuadMeleeKey(id)) {
     return { lookupName, entry, ammo, weight: 1, category: 'miscEquipment' };
   }
   if (isProtoMyomerBoosterMount(candidateId)) {

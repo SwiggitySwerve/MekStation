@@ -1,18 +1,24 @@
 import type { IHexCoordinate, IUnitToken } from '@/types/gameplay';
 import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProjection';
 
-import { isTokenVisibleToViewer } from '@/components/gameplay/fogVisibility';
+import {
+  fogContactFromToken,
+  isTokenVisibleToViewer,
+} from '@/components/gameplay/fogVisibility';
 import { TokenUnitType } from '@/types/gameplay';
 
 import type { IsometricTerrainOcclusionInfo } from './projection';
 
+/**
+ * The hex the scene wrapper may name for a token: the live hex of a unit the
+ * viewer can see, the recorded hex of a last-known contact, or null when fog
+ * leaves the viewer no known hex (the wrapper is then not drawn at all).
+ */
 export function displayPositionForSceneToken(
   token: IUnitToken,
-): IHexCoordinate {
-  if (token.fogStatus === 'lastKnown' && token.lastKnownPosition) {
-    return token.lastKnownPosition;
-  }
-  return token.position;
+): IHexCoordinate | null {
+  if (isTokenVisibleToViewer(token)) return token.position;
+  return fogContactFromToken(token).lastKnown?.position ?? null;
 }
 
 export function joinNonEmpty(
@@ -55,16 +61,18 @@ export function formatIsometricSceneTokenLabel({
 }): string {
   const occlusionLabel =
     formatIsometricSceneTokenOcclusionLabel(occlusionInfos);
-  // An unseen contact's live hex and facing are not the viewer's to know.
+  // An unseen contact's name, id (which can embed its design), type, live
+  // hex, facing and per-type state are not the viewer's to know; only the
+  // hex it is drawn at is.
   const visibleToViewer = isTokenVisibleToViewer(token);
   const parts = [
-    `Isometric token ${formatSceneTokenName(token)}`,
-    `id ${token.unitId}`,
-    `type ${token.unitType}`,
+    `Isometric token ${visibleToViewer ? token.name : 'Unknown contact'}`,
+    visibleToViewer ? `id ${token.unitId}` : '',
+    visibleToViewer ? `type ${token.unitType}` : '',
     `map position ${formatHexKey(displayPosition)}`,
     visibleToViewer ? `source position ${formatHexKey(token.position)}` : '',
     visibleToViewer ? `facing ${token.facing}` : '',
-    ...formatIsometricSceneTokenTypeParts(token),
+    ...(visibleToViewer ? formatIsometricSceneTokenTypeParts(token) : []),
     token.fogStatus && token.fogStatus !== 'visible'
       ? `visibility ${token.fogStatus}`
       : '',
@@ -88,10 +96,6 @@ function formatIsometricSceneTokenOcclusionLabel(
   return `terrain occlusions ${occlusionInfos.length} blockers: ${occlusionInfos
     .map((info) => `${info.reason}; camera step ${info.rotationStep}`)
     .join('; ')}`;
-}
-
-function formatSceneTokenName(token: IUnitToken): string {
-  return token.fogStatus === 'hidden' ? 'Hidden contact' : token.name;
 }
 
 function formatHexKey(hex: IHexCoordinate): string {

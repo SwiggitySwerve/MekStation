@@ -87,7 +87,6 @@ const THRESHOLD_STYLES: Record<
  *  - Large "current / max" trooper counter with threshold color
  *  - Horizontal strength bar
  *  - "No per-location armor" notice (TM reference)
- *  - Platoon XP / morale placeholder (add-infantry-construction will populate)
  */
 export function InfantryPlatoonCounter({
   currentTroopers,
@@ -179,12 +178,6 @@ export function InfantryPlatoonCounter({
           Infantry damage reduces trooper count directly (TechManual §infantry
           damage). Armor kits apply a damage divisor, not ablative points.
         </p>
-      </div>
-
-      {/* XP / Morale placeholder */}
-      <div className="text-text-theme-secondary text-[10px] italic">
-        XP / Morale tracking — add-infantry-construction will populate these
-        fields.
       </div>
     </div>
   );

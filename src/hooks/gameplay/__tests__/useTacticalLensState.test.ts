@@ -118,6 +118,18 @@ describe('useTacticalLensState', () => {
     }
   });
 
+  it('clears the terrain lens back to quiet tabletop relief', () => {
+    const { result } = renderHook(() => useTacticalLensState());
+    const { record, setter } = captureLayerVisibility();
+    act(() => result.current.setActiveLens('terrain'));
+    result.current.applyLensLayers(setter, 'tabletop');
+    expect(record.elevation).toBe(true);
+    act(() => result.current.setActiveLens(null));
+    result.current.applyLensLayers(setter, 'tabletop');
+    expect(record.elevation).toBe(false);
+    expect(record.firingArcs).toBe(true);
+  });
+
   it('applyLensLayers with null restores default unlocked visibility', () => {
     const { result } = renderHook(() => useTacticalLensState());
     // Start with a lens active then clear it

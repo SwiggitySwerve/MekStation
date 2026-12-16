@@ -1,8 +1,8 @@
 ﻿/**
  * Native inventory location abbreviations from MegaMek 48fcb2f6
  * Tank, SuperHeavyTank, Aero and SmallCraft.getLocationAbbreviations().
- * Inventory labels and SVG anchor suffixes are distinct contracts: a standard
- * dual tank prints RT in its inventory but its rear armor template uses TU.
+ * Tank.java:174-177,206-210,1607-1615 and SmallCraft.java:75-78.
+ * Dual turrets use RT and FT. Older TU anchors are normalized in the renderer.
  */
 const VEHICLE_LOCATIONS: Readonly<Record<string, string>> = {
   Front: 'FR',

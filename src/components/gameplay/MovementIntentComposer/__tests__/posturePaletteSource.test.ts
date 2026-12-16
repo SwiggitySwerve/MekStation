@@ -20,6 +20,7 @@ import {
   type ITacticalCommandContext,
 } from '@/types/gameplay';
 
+import { postureShortcutFor } from '../../help/tacticalShortcuts';
 import { buildPosturePaletteEntries } from '../posturePaletteSource';
 
 const capability: IMovementCapability = {
@@ -105,7 +106,29 @@ describe('buildPosturePaletteEntries', () => {
     expect(evade?.mpCost).toBe(0);
     // 0-cost Evade is affordable even at 0 remaining MP.
     expect(evade?.disabled).toBe(false);
-    expect(evade?.hotkey).toBe('E');
+    // E rotates the focused tabletop/isometric map, so Evade uses V.
+    expect(evade?.hotkey).toBe('V');
+  });
+
+  it('labels every offered posture with its single-owner shortcut key', () => {
+    const entries = [
+      ...buildPosturePaletteEntries({
+        capability,
+        commandContext: makeContext({ activeUnitProne: true }),
+        bestRemainingMp: 6,
+      }),
+      ...buildPosturePaletteEntries({
+        capability,
+        commandContext: makeContext({ activeUnitProne: false }),
+        bestRemainingMp: 6,
+      }),
+    ];
+    expect(entries.length).toBeGreaterThan(2);
+    for (const entry of entries) {
+      const shortcut = postureShortcutFor(entry.action);
+      expect(entry.hotkey).toBe(shortcut.key);
+      expect(entry.label).toBe(shortcut.label);
+    }
   });
 
   it('does not offer any posture when it is not the active unit turn', () => {

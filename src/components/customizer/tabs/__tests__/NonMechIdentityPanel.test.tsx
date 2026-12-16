@@ -103,18 +103,18 @@ describe('NonMechIdentityPanel', () => {
     expect(onRulesLevelChange).toHaveBeenCalledWith(RulesLevel.ADVANCED);
   });
 
-  it('renders the tonnage field only when onTonnageChange is supplied', () => {
+  it('renders the optional family tonnage control alongside read-only tech base', () => {
     const { rerender } = render(<NonMechIdentityPanel {...makeProps()} />);
     expect(screen.queryByLabelText('Tonnage')).not.toBeInTheDocument();
 
-    const onTonnageChange = jest.fn();
-    rerender(
-      <NonMechIdentityPanel {...makeProps({ tonnage: 50, onTonnageChange })} />,
+    const tonnageField = (
+      <input aria-label="Tonnage" type="number" defaultValue={50} />
     );
-    const tonnageInput = screen.getByLabelText('Tonnage');
-    expect(tonnageInput).toHaveValue(50);
-    fireEvent.change(tonnageInput, { target: { value: '65' } });
-    expect(onTonnageChange).toHaveBeenCalledWith(65);
+    rerender(<NonMechIdentityPanel {...makeProps({ tonnageField })} />);
+    expect(screen.getByLabelText('Tonnage')).toHaveValue(50);
+    expect(screen.getByTestId('non-mech-tech-base')).toHaveTextContent(
+      TechBase.INNER_SPHERE,
+    );
   });
 
   it('disables every input and shows a notice in read-only mode', () => {

@@ -1,3 +1,4 @@
+/** @spec openspec/specs/record-sheet-export/spec.md */
 export interface RecordSheetUnitIdentityInput {
   id: string;
   name: string;
@@ -15,9 +16,13 @@ export interface RecordSheetUnitIdentityWithTonnageInput extends RecordSheetUnit
 export function buildRecordSheetNameParts(
   input: Pick<RecordSheetUnitIdentityInput, 'name' | 'chassis' | 'model'>,
 ): { chassis: string; model: string } {
+  // Only legacy name-only inputs need splitting. A supplied chassis can
+  // contain spaces and an empty model is a legitimate design identity.
+  if (input.chassis) return { chassis: input.chassis, model: input.model };
+  const [chassis, ...model] = input.name.split(' ');
   return {
-    chassis: input.chassis || input.name.split(' ')[0] || 'Unknown',
-    model: input.model || input.name.split(' ').slice(1).join(' ') || 'Custom',
+    chassis: chassis || 'Unknown',
+    model: input.model || model.join(' ') || 'Custom',
   };
 }
 

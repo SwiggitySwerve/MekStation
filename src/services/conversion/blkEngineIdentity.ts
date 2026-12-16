@@ -41,10 +41,16 @@ const constructionNames: Readonly<Record<VehicleEngineType, string>> = {
   [VehicleOnlyEngineType.BATTERY]: 'BATTERY',
 };
 
-export function encodeBlkEngine(engineType: VehicleEngineType): string {
+export function blkConstructionEngineName(
+  engineType: VehicleEngineType,
+): string {
   const name = constructionNames[engineType];
   if (!name) throw new Error(`Unsupported BLK engine identity: ${engineType}`);
-  return String(blkEngineCode(name));
+  return name;
+}
+
+export function encodeBlkEngine(engineType: VehicleEngineType): string {
+  return String(blkEngineCode(blkConstructionEngineName(engineType)));
 }
 
 // Engine side of a BLK unit without a clan_engine tag, by UnitType (loader).

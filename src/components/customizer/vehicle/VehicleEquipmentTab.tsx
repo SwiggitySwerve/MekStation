@@ -22,6 +22,7 @@ import { IVehicleMountedEquipment } from '@/types/unit/VehicleInterfaces';
 
 import { EquipmentBrowser } from '../equipment/EquipmentBrowser';
 import { customizerStyles as cs } from '../styles';
+import { useVehicleWeightHeading } from './vehicleCheckFeedback';
 
 // =============================================================================
 // Constants
@@ -139,6 +140,7 @@ export function VehicleEquipmentTab({
     [setEquipmentRearMounted, readOnly],
   );
 
+  const weightProblem = useVehicleWeightHeading('equipment');
   const handleClearAll = useCallback(() => {
     if (readOnly) return;
     clearAllEquipment();
@@ -149,6 +151,11 @@ export function VehicleEquipmentTab({
       className={`flex h-full flex-col gap-4 ${className}`}
       data-testid="vehicle-equipment-tab"
     >
+      {weightProblem && (
+        <p className={`${cs.text.valueNegative} text-[0.8125rem]`}>
+          {weightProblem}
+        </p>
+      )}
       {/* Equipment Browser Section */}
       <div className="min-h-0 flex-1" data-testid="vehicle-equipment-browser">
         <EquipmentBrowser

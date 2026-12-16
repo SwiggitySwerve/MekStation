@@ -98,14 +98,14 @@ it('shows Loading then Unknown, and recovers to known zero after a real equipmen
   const store = make({ equipment: [mount('source-instance')] });
   const view = render(tree(store));
   expect(value('Weight Free')).toBe('Loading');
-  expect(value('Valid')).toBe('Loading');
+  expect(value('Checks')).toBe('Loading');
   expect(
     screen.getByText('Weight Free').parentElement?.textContent,
   ).not.toContain('%');
   mockReady = true;
   view.rerender(tree(store));
   expect(value('Weight Free')).toBe('Unknown');
-  expect(value('Valid')).toBe('Incomplete');
+  expect(value('Checks')).toBe('Incomplete');
   catalog.set('zero', item('zero', 0));
   act(() =>
     store.setState({
@@ -113,7 +113,7 @@ it('shows Loading then Unknown, and recovers to known zero after a real equipmen
     }),
   );
   expect(value('Weight Free')).toBe('29.5 t');
-  expect(value('Valid')).toBe('OK');
+  expect(value('Checks')).toBe('OK');
 });
 it('keeps an empty load numeric before readiness', () => {
   mockReady = false;
@@ -164,19 +164,19 @@ it('shows independent secondary overload and removes the synthetic denominator',
   });
   render(tree(store));
   expect(value('Weight Free')).toBe('23.0 t');
-  expect(value('Valid')).toBe('1 err');
+  expect(value('Checks')).toBe('1 error');
   expect(value('Turret')).toBe('2.5 t');
   expect(screen.getByText('Turret').parentElement?.textContent).not.toContain(
     '/',
   );
   act(() => store.setState({ baseChassisSecondaryTurretWeight: 0.5 }));
   expect(value('Weight Free')).toBe('23.0 t');
-  expect(value('Valid')).toBe('OK');
+  expect(value('Checks')).toBe('OK');
   act(() => store.setState({ baseChassisSecondaryTurretWeight: 1.5 }));
   expect(value('Weight Free')).toBe('22.0 t');
   act(() => store.setState({ baseChassisSecondaryTurretWeight: 0 }));
   expect(value('Weight Free')).toBe('23.5 t');
-  expect(value('Valid')).toBe('1 err');
+  expect(value('Checks')).toBe('1 error');
 });
 it('keeps compact unavailable weight warning-coloured', () => {
   render(tree(make({ equipment: [mount('unresolved')] }), true));
@@ -184,7 +184,7 @@ it('keeps compact unavailable weight warning-coloured', () => {
 });
 it('retains compact overweight error colour', () => {
   render(tree(make({ armorTonnage: 100 }), true));
-  expect(screen.getByText('-70.5 t free')).toHaveClass('text-red-400');
+  expect(screen.getByText('70.5 t over')).toHaveClass('text-red-400');
 });
 
 it('keeps balanced free weight known zero and success-coloured', () => {
@@ -199,8 +199,8 @@ it('keeps a pending-mass design loading, never VALID, with no crew rule', () => 
   mockReady = false;
   render(tree(make({ crewSize: 0, equipment: [mount('pending')] })));
   expect(value('Weight Free')).toBe('Loading');
-  expect(value('Valid')).toBe('Loading');
-  expect(screen.getByText('Valid').parentElement?.textContent).not.toContain(
+  expect(value('Checks')).toBe('Loading');
+  expect(screen.getByText('Checks').parentElement?.textContent).not.toContain(
     'VAL-VEHICLE-CREW',
   );
 });
@@ -213,8 +213,8 @@ it('retains independent known errors while mass is still loading', () => {
   };
   render(tree(make({ armorAllocation, equipment: [mount('pending')] })));
   expect(value('Weight Free')).toBe('Loading');
-  expect(value('Valid')).toBe('1 err');
-  expect(screen.getByText('Valid').parentElement?.children[1]).toHaveClass(
+  expect(value('Checks')).toBe('1 error');
+  expect(screen.getByText('Checks').parentElement?.children[1]).toHaveClass(
     'text-red-400',
   );
 });
@@ -244,7 +244,7 @@ it('shows Unavailable for weight, validation, and BV when catalog load fails', (
   const store = make({ equipment: [mount('source-instance')] });
   render(tree(store));
   expect(value('Weight Free')).toBe('Unavailable');
-  expect(value('Valid')).toBe('Unavailable');
+  expect(value('Checks')).toBe('Unavailable');
   expect(value('BV')).toBe('Unavailable');
 });
 

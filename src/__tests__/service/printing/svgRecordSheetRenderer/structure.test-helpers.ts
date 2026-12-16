@@ -1,12 +1,13 @@
 /**
  * Tests for structure.ts - Structure Pip Rendering Utilities
  *
- * @spec openspec/changes/integrate-mm-data-assets/specs/record-sheet-export/spec.md
+ * @spec openspec/specs/record-sheet-export/spec.md
  *
  * Tests the structure pip rendering functions which handle loading pre-made
  * structure pip SVGs for bipeds and generating dynamic pips for non-biped mechs.
  */
 
+import { getMmDataAssetService } from '@/services/assets/MmDataAssetService';
 import {
   STRUCTURE_TEXT_IDS,
   BIPED_STRUCTURE_PIP_GROUP_IDS,
@@ -19,7 +20,7 @@ import {
   fillStructurePips,
   generateStructurePipsForLocationFallback,
 } from '@/services/printing/svgRecordSheetRenderer/structure';
-import { IMechRecordSheetData, ILocationStructure } from '@/types/printing';
+import { IMechRecordSheetData } from '@/types/printing';
 import { logger } from '@/utils/logger';
 
 jest.mock('@/utils/logger', () => ({
@@ -156,6 +157,16 @@ const createQuadStructure = (): IMechRecordSheetData['structure'] => {
 /**
  * Creates a mock pip SVG file content
  */
+function structureResponse(structure: IMechRecordSheetData['structure']) {
+  return (url: string) => {
+    const location = structure.locations.find((loc) =>
+      url.endsWith(`_${loc.abbreviation}.svg`),
+    );
+    if (!location) throw new Error(`Unexpected structure request: ${url}`);
+    return createMockSVGResponse(createMockPipSVG(location.points));
+  };
+}
+
 const createMockPipSVG = (pipCount: number): string => {
   const paths = Array.from(
     { length: pipCount },
@@ -172,10 +183,14 @@ describe('structure.ts', () => {
   let mockFetch: jest.Mock;
   const consoleWarnSpy = logger.warn as jest.Mock;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.clearAllMocks();
-    mockFetch = jest.fn();
+    mockFetch = jest.fn().mockResolvedValue({ ok: false, status: 404 });
     global.fetch = mockFetch;
+    const assets = getMmDataAssetService();
+    assets.clearCache();
+    await assets.loadConfig();
+    mockFetch.mockReset();
   });
 
   describe('fillStructurePips', () => {
@@ -186,9 +201,7 @@ describe('structure.ts', () => {
         const structure = createBipedStructure(50);
 
         // Mock fetch to return valid pip SVGs
-        mockFetch.mockImplementation(() =>
-          createMockSVGResponse(createMockPipSVG(5)),
-        );
+        mockFetch.mockImplementation(structureResponse(structure));
 
         await fillStructurePips(svgDoc, svgRoot, structure, 50, 'biped');
 
@@ -212,9 +225,7 @@ describe('structure.ts', () => {
           { abbreviation: 'CT', points: 31 },
         ]);
 
-        mockFetch.mockImplementation(() =>
-          createMockSVGResponse(createMockPipSVG(5)),
-        );
+        mockFetch.mockImplementation(structureResponse(structure));
 
         await fillStructurePips(svgDoc, svgRoot, structure, 100, 'biped');
 
@@ -233,9 +244,7 @@ describe('structure.ts', () => {
           { abbreviation: 'HD', points: 3 },
         ]);
 
-        mockFetch.mockImplementation(() =>
-          createMockSVGResponse(createMockPipSVG(3)),
-        );
+        mockFetch.mockImplementation(structureResponse(structure));
 
         await fillStructurePips(svgDoc, svgRoot, structure, 50, 'biped');
 
@@ -254,9 +263,7 @@ describe('structure.ts', () => {
         const svgRoot = getSvgRoot(svgDoc);
         const structure = createBipedStructure(50);
 
-        mockFetch.mockImplementation(() =>
-          createMockSVGResponse(createMockPipSVG(5)),
-        );
+        mockFetch.mockImplementation(structureResponse(structure));
 
         await fillStructurePips(svgDoc, svgRoot, structure, 50, 'biped');
 
@@ -273,9 +280,7 @@ describe('structure.ts', () => {
           { abbreviation: 'CT', points: 25 },
         ]);
 
-        mockFetch.mockImplementation(() =>
-          createMockSVGResponse(createMockPipSVG(5)),
-        );
+        mockFetch.mockImplementation(structureResponse(structure));
 
         await fillStructurePips(svgDoc, svgRoot, structure, 50, undefined);
 
@@ -291,9 +296,7 @@ describe('structure.ts', () => {
           { abbreviation: 'CT', points: 10 },
         ]);
 
-        mockFetch.mockImplementation(() =>
-          createMockSVGResponse(createMockPipSVG(3)),
-        );
+        mockFetch.mockImplementation(structureResponse(structure));
 
         await fillStructurePips(svgDoc, svgRoot, structure, 50, 'biped');
 
@@ -316,9 +319,7 @@ describe('structure.ts', () => {
           { abbreviation: 'CT', points: 10 },
         ]);
 
-        mockFetch.mockImplementation(() =>
-          createMockSVGResponse(createMockPipSVG(3)),
-        );
+        mockFetch.mockImplementation(structureResponse(structure));
 
         await fillStructurePips(svgDoc, svgRoot, structure, 50, 'biped');
 
@@ -335,9 +336,7 @@ describe('structure.ts', () => {
           { abbreviation: 'HD', points: 3 },
         ]);
 
-        mockFetch.mockImplementation(() =>
-          createMockSVGResponse(createMockPipSVG(5)),
-        );
+        mockFetch.mockImplementation(structureResponse(structure));
 
         await fillStructurePips(svgDoc, svgRoot, structure, 50, 'biped');
 
@@ -356,9 +355,7 @@ describe('structure.ts', () => {
           { abbreviation: 'LT', points: 15 },
         ]);
 
-        mockFetch.mockImplementation(() =>
-          createMockSVGResponse(createMockPipSVG(3)),
-        );
+        mockFetch.mockImplementation(structureResponse(structure));
 
         await fillStructurePips(svgDoc, svgRoot, structure, 50, 'biped');
 
@@ -372,7 +369,7 @@ describe('structure.ts', () => {
         const svgDoc = createMockSVGDocument();
         const svgRoot = getSvgRoot(svgDoc);
         const structure = createMockStructure([
-          { abbreviation: 'RA', points: 10 },
+          { abbreviation: 'RA', points: 2 },
         ]);
 
         // Pip SVG with paths that need styling
@@ -388,80 +385,56 @@ describe('structure.ts', () => {
         const locationGroup = svgDoc.getElementById('is_pips_RA');
         const paths = locationGroup?.getElementsByTagName('path');
 
-        if (paths && paths.length > 0) {
-          // First path had fill="none", should get white fill
-          expect(paths[0].getAttribute('fill')).toBe('#FFFFFF');
-          expect(paths[0].getAttribute('stroke')).toBe('#000000');
-        }
+        expect(paths).toHaveLength(2);
+        expect(paths?.[0].getAttribute('fill')).toBe('#FFFFFF');
+        expect(paths?.[0].getAttribute('stroke')).toBe('#000000');
       });
 
-      it('should handle missing pip file gracefully', async () => {
-        const svgDoc = createMockSVGDocument();
-        const svgRoot = getSvgRoot(svgDoc);
-        const structure = createMockStructure([
-          { abbreviation: 'CT', points: 25 },
-        ]);
-
-        mockFetch.mockImplementation(() =>
-          Promise.resolve({
-            ok: false,
-            text: () => Promise.resolve(''),
-          } as Response),
-        );
-
-        // Should not throw
-        await fillStructurePips(svgDoc, svgRoot, structure, 50, 'biped');
-
-        expect(consoleWarnSpy).toHaveBeenCalledWith(
-          expect.stringContaining('Structure pip file not found'),
-        );
-      });
-
-      it('should handle fetch error gracefully', async () => {
-        const svgDoc = createMockSVGDocument();
-        const svgRoot = getSvgRoot(svgDoc);
-        const structure = createMockStructure([
-          { abbreviation: 'CT', points: 25 },
-        ]);
-
-        mockFetch.mockImplementation(() =>
-          Promise.reject(new Error('Network error')),
-        );
-
-        // Should not throw
-        await fillStructurePips(svgDoc, svgRoot, structure, 50, 'biped');
-
-        expect(consoleWarnSpy).toHaveBeenCalledWith(
-          expect.stringContaining('Failed to load structure pip SVG'),
-          expect.any(Error),
-        );
-      });
-
-      it('should skip pip file with no paths', async () => {
-        const svgDoc = createMockSVGDocument();
-        const svgRoot = getSvgRoot(svgDoc);
-        const structure = createMockStructure([
-          { abbreviation: 'HD', points: 3 },
-        ]);
-
-        const emptyPipSvg = `<svg xmlns="${SVG_NS}"></svg>`;
-        mockFetch.mockImplementation(() => createMockSVGResponse(emptyPipSvg));
-
-        await fillStructurePips(svgDoc, svgRoot, structure, 50, 'biped');
-
-        // Should not create location group if no paths
-        const locationGroup = svgDoc.getElementById('is_pips_HD');
-        expect(locationGroup).toBeNull();
-      });
+      it.each(['missing', 'offline', 'empty', 'partial'])(
+        'rejects a %s listed file without publishing an incomplete diagram',
+        async (failure) => {
+          const svgDoc = createMockSVGDocument();
+          const structure = createMockStructure([
+            { abbreviation: 'HD', points: 3 },
+          ]);
+          mockFetch.mockImplementation(() =>
+            failure === 'offline'
+              ? Promise.reject(new Error('Network error'))
+              : createMockSVGResponse(
+                  createMockPipSVG(failure === 'partial' ? 2 : 0),
+                  failure !== 'missing',
+                ),
+          );
+          await expect(
+            fillStructurePips(
+              svgDoc,
+              getSvgRoot(svgDoc),
+              structure,
+              50,
+              'biped',
+            ),
+          ).rejects.toMatchObject({
+            code:
+              failure === 'missing' || failure === 'offline'
+                ? 'DIAGRAM_UNAVAILABLE'
+                : 'DIAGRAM_INVALID',
+            details: { diagram: 'structure' },
+          });
+          expect(svgDoc.getElementById('is_pips_HD')).toBeNull();
+          expect(ArmorPipLayout.addPips).not.toHaveBeenCalled();
+          expect(consoleWarnSpy).toHaveBeenCalledWith(
+            expect.stringContaining('BipedIS50_HD.svg'),
+            expect.any(Error),
+          );
+        },
+      );
 
       it('should load pips for all locations in parallel', async () => {
         const svgDoc = createMockSVGDocument();
         const svgRoot = getSvgRoot(svgDoc);
         const structure = createBipedStructure(50);
 
-        mockFetch.mockImplementation(() =>
-          createMockSVGResponse(createMockPipSVG(5)),
-        );
+        mockFetch.mockImplementation(structureResponse(structure));
 
         await fillStructurePips(svgDoc, svgRoot, structure, 50, 'biped');
 
@@ -618,9 +591,7 @@ describe('structure.ts', () => {
           { abbreviation: 'CT', points: 62 },
         ]);
 
-        mockFetch.mockImplementation(() =>
-          createMockSVGResponse(createMockPipSVG(10)),
-        );
+        mockFetch.mockImplementation(structureResponse(structure));
 
         await fillStructurePips(svgDoc, svgRoot, structure, 100, 'biped');
 
@@ -636,9 +607,7 @@ describe('structure.ts', () => {
           { abbreviation: 'CT', points: 8 },
         ]);
 
-        mockFetch.mockImplementation(() =>
-          createMockSVGResponse(createMockPipSVG(3)),
-        );
+        mockFetch.mockImplementation(structureResponse(structure));
 
         await fillStructurePips(svgDoc, svgRoot, structure, 20, 'biped');
 
@@ -650,252 +619,59 @@ describe('structure.ts', () => {
   });
 
   describe('generateStructurePipsForLocationFallback', () => {
-    it('should return early if location has no pip group ID', () => {
-      const svgDoc = createMockSVGDocument();
-      const parentGroup = svgDoc.createElementNS(SVG_NS, 'g');
-      const location: ILocationStructure = {
-        location: 'Unknown',
-        abbreviation: 'UNK',
-        points: 10,
-      };
+    it.each(['UNK', 'CT', 'HD'])(
+      'rejects an unresolved %s region rather than inventing a grid at the origin',
+      (abbreviation) => {
+        const doc = createMockSVGDocument();
+        expect(() =>
+          generateStructurePipsForLocationFallback(doc, getSvgRoot(doc), {
+            location: abbreviation,
+            abbreviation,
+            points: 3,
+          }),
+        ).toThrow(/structure/i);
+        expect(doc.querySelector('circle')).toBeNull();
+      },
+    );
 
-      // Should not throw
-      generateStructurePipsForLocationFallback(svgDoc, parentGroup, location);
-
-      expect(parentGroup.children.length).toBe(0);
-    });
-
-    it('should warn when existing pip group not found', () => {
-      const svgDoc = createMockSVGDocument();
-      const parentGroup = svgDoc.createElementNS(SVG_NS, 'g');
-      const location: ILocationStructure = {
+    it.each([0, -1])('leaves a %i point region empty', (points) => {
+      const doc = createMockSVGDocument('<g id="isPipsCT"/>');
+      generateStructurePipsForLocationFallback(doc, getSvgRoot(doc), {
         location: 'Center Torso',
         abbreviation: 'CT',
-        points: 25,
-      };
+        points,
+      });
+      expect(ArmorPipLayout.addPips).not.toHaveBeenCalled();
+      expect(doc.querySelector('circle')).toBeNull();
+    });
 
-      generateStructurePipsForLocationFallback(svgDoc, parentGroup, location);
-
-      expect(consoleWarnSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Structure pip group not found'),
+    it('uses the measured region and shared engine, preserving the original transform', () => {
+      const doc = createMockSVGDocument(
+        '<g id="isPipsCT" transform="translate(12,34)"><rect width="32" height="14" x="0" y="0"/></g>',
       );
-    });
-
-    describe('With Existing Pips', () => {
-      it('should show correct number of pips and hide excess', () => {
-        // Create document with pip group containing existing pips
-        const svgDoc = createMockSVGDocument(`
-          <g id="isPipsCT">
-            <path class="pip structure" fill="#FFFFFF" visibility="visible"/>
-            <path class="pip structure" fill="#FFFFFF" visibility="visible"/>
-            <path class="pip structure" fill="#FFFFFF" visibility="visible"/>
-            <path class="pip structure" fill="#FFFFFF" visibility="visible"/>
-            <path class="pip structure" fill="#FFFFFF" visibility="visible"/>
-          </g>
-        `);
-        const parentGroup = svgDoc.createElementNS(SVG_NS, 'g');
-        const location: ILocationStructure = {
-          location: 'Center Torso',
-          abbreviation: 'CT',
-          points: 3, // Only need 3 of 5
-        };
-
-        generateStructurePipsForLocationFallback(svgDoc, parentGroup, location);
-
-        const pipGroup = svgDoc.getElementById('isPipsCT');
-        const pips = pipGroup?.querySelectorAll('path.pip.structure');
-
-        if (pips) {
-          // First 3 should be visible
-          expect((pips[0] as SVGElement).getAttribute('visibility')).toBe(
-            'visible',
-          );
-          expect((pips[1] as SVGElement).getAttribute('visibility')).toBe(
-            'visible',
-          );
-          expect((pips[2] as SVGElement).getAttribute('visibility')).toBe(
-            'visible',
-          );
-          // Last 2 should be hidden
-          expect((pips[3] as SVGElement).getAttribute('visibility')).toBe(
-            'hidden',
-          );
-          expect((pips[4] as SVGElement).getAttribute('visibility')).toBe(
-            'hidden',
-          );
-        }
+      const actual = jest.requireActual<
+        typeof import('@/services/printing/ArmorPipLayout')
+      >('@/services/printing/ArmorPipLayout');
+      jest
+        .mocked(ArmorPipLayout.addPips)
+        .mockImplementationOnce(actual.ArmorPipLayout.addPips);
+      generateStructurePipsForLocationFallback(doc, getSvgRoot(doc), {
+        location: 'Center Torso',
+        abbreviation: 'CT',
+        points: 7,
       });
-
-      it('should apply white fill to visible pips', () => {
-        const svgDoc = createMockSVGDocument(`
-          <g id="isPipsLA">
-            <circle class="pip structure" cx="0" cy="0" r="2"/>
-            <circle class="pip structure" cx="5" cy="0" r="2"/>
-          </g>
-        `);
-        const parentGroup = svgDoc.createElementNS(SVG_NS, 'g');
-        const location: ILocationStructure = {
-          location: 'Left Arm',
-          abbreviation: 'LA',
-          points: 2,
-        };
-
-        generateStructurePipsForLocationFallback(svgDoc, parentGroup, location);
-
-        const pipGroup = svgDoc.getElementById('isPipsLA');
-        const pips = pipGroup?.querySelectorAll('circle.pip.structure');
-
-        if (pips) {
-          expect((pips[0] as SVGElement).getAttribute('fill')).toBe('#FFFFFF');
-          expect((pips[1] as SVGElement).getAttribute('fill')).toBe('#FFFFFF');
-        }
-      });
-
-      it('should generate additional pips when needed', () => {
-        // Create with nested structure similar to MegaMek templates
-        const svgDoc = createMockSVGDocument(`
-          <g id="isPipsLL">
-            <g transform="translate(10,20)">
-              <path class="pip structure"/>
-            </g>
-          </g>
-        `);
-        const parentGroup = svgDoc.createElementNS(SVG_NS, 'g');
-        const location: ILocationStructure = {
-          location: 'Left Leg',
-          abbreviation: 'LL',
-          points: 5, // Need more than exists
-        };
-
-        generateStructurePipsForLocationFallback(svgDoc, parentGroup, location);
-
-        // Additional pips should be created (4 more)
-        const pipGroup = svgDoc.getElementById('isPipsLL');
-        const allPips = pipGroup?.querySelectorAll(
-          'circle.pip.structure, path.pip.structure',
-        );
-
-        // Should have generated additional pips
-        expect(allPips?.length).toBeGreaterThanOrEqual(1);
-      });
-    });
-
-    describe('Without Existing Pips (Grid Generation)', () => {
-      it('should generate pip grid when no template pips exist', () => {
-        const svgDoc = createMockSVGDocument(`<g id="isPipsRT"></g>`);
-        const parentGroup = svgDoc.createElementNS(SVG_NS, 'g');
-        const location: ILocationStructure = {
-          location: 'Right Torso',
-          abbreviation: 'RT',
-          points: 8,
-        };
-
-        generateStructurePipsForLocationFallback(svgDoc, parentGroup, location);
-
-        const pipGroup = svgDoc.getElementById('isPipsRT');
-        const generatedGroup = pipGroup?.querySelector('g[id^="gen_is_pips_"]');
-
-        expect(generatedGroup).not.toBeNull();
-        expect(generatedGroup?.getAttribute('class')).toBe(
-          'structure-pips-generated',
-        );
-      });
-
-      it('should create circles with correct attributes in grid', () => {
-        const svgDoc = createMockSVGDocument(`<g id="isPipsHD"></g>`);
-        const parentGroup = svgDoc.createElementNS(SVG_NS, 'g');
-        const location: ILocationStructure = {
-          location: 'Head',
-          abbreviation: 'HD',
-          points: 3,
-        };
-
-        generateStructurePipsForLocationFallback(svgDoc, parentGroup, location);
-
-        const pipGroup = svgDoc.getElementById('isPipsHD');
-        const circles = pipGroup?.getElementsByTagName('circle');
-
-        expect(circles?.length).toBe(3);
-
-        if (circles && circles.length > 0) {
-          const firstCircle = circles[0];
-          expect(firstCircle.getAttribute('fill')).toBe('#FFFFFF');
-          expect(firstCircle.getAttribute('stroke')).toBe('#000000');
-          expect(firstCircle.getAttribute('stroke-width')).toBe('0.5');
-          expect(firstCircle.getAttribute('class')).toBe('pip structure');
-          expect(firstCircle.getAttribute('r')).toBe('1.75');
-        }
-      });
-
-      it('should arrange pips in rows based on location-specific column count', () => {
-        const svgDoc = createMockSVGDocument(`<g id="isPipsCT"></g>`);
-        const parentGroup = svgDoc.createElementNS(SVG_NS, 'g');
-        const location: ILocationStructure = {
-          location: 'Center Torso',
-          abbreviation: 'CT',
-          points: 12, // Should be 5 cols (CT layout), so 3 rows
-        };
-
-        generateStructurePipsForLocationFallback(svgDoc, parentGroup, location);
-
-        const pipGroup = svgDoc.getElementById('isPipsCT');
-        const circles = pipGroup?.getElementsByTagName('circle');
-
-        expect(circles?.length).toBe(12);
-
-        // Check that circles have varying y values (multiple rows)
-        if (circles) {
-          const yValues = Array.from(circles).map((c) =>
-            parseFloat(c.getAttribute('cy') || '0'),
-          );
-          const uniqueY = new Set(yValues);
-          expect(uniqueY.size).toBeGreaterThan(1);
-        }
-      });
-
-      it('should use location-specific column layout for known locations', () => {
-        // HD has cols: 3 in the layout config
-        const svgDoc = createMockSVGDocument(`<g id="isPipsHD"></g>`);
-        const parentGroup = svgDoc.createElementNS(SVG_NS, 'g');
-        const location: ILocationStructure = {
-          location: 'Head',
-          abbreviation: 'HD',
-          points: 6, // 6 pips with 3 cols = 2 rows
-        };
-
-        generateStructurePipsForLocationFallback(svgDoc, parentGroup, location);
-
-        const pipGroup = svgDoc.getElementById('isPipsHD');
-        const circles = pipGroup?.getElementsByTagName('circle');
-
-        expect(circles?.length).toBe(6);
-
-        // Verify row distribution - with 3 cols, should have y values at 0 and 4.5
-        if (circles) {
-          const yValues = Array.from(circles).map((c) =>
-            parseFloat(c.getAttribute('cy') || '0'),
-          );
-          const uniqueY = new Set(yValues.map((y) => Math.round(y * 10) / 10)); // Round to 1 decimal
-          expect(uniqueY.size).toBe(2); // 2 rows
-        }
-      });
-
-      it('should not generate pips for zero or negative count', () => {
-        const svgDoc = createMockSVGDocument(`<g id="isPipsRA"></g>`);
-        const parentGroup = svgDoc.createElementNS(SVG_NS, 'g');
-        const location: ILocationStructure = {
-          location: 'Right Arm',
-          abbreviation: 'RA',
-          points: 0,
-        };
-
-        generateStructurePipsForLocationFallback(svgDoc, parentGroup, location);
-
-        const pipGroup = svgDoc.getElementById('isPipsRA');
-        const circles = pipGroup?.getElementsByTagName('circle');
-
-        expect(circles?.length).toBe(0);
-      });
+      expect(ArmorPipLayout.addPips).toHaveBeenCalledWith(
+        doc,
+        doc.getElementById('isPipsCT'),
+        7,
+        expect.objectContaining({ className: 'pip structure' }),
+      );
+      expect(
+        doc.querySelectorAll('#isPipsCT circle.pip.structure'),
+      ).toHaveLength(7);
+      expect(doc.getElementById('isPipsCT')?.getAttribute('transform')).toBe(
+        'translate(12,34)',
+      );
     });
   });
 

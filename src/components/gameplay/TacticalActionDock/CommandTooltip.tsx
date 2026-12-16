@@ -44,17 +44,17 @@ export function CommandTooltip({
     <div
       role="tooltip"
       data-testid={`command-tooltip-${command.id}`}
-      className="bg-surface-deep text-text-theme-primary border-border-theme pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 rounded border px-2 py-1 text-xs whitespace-nowrap shadow"
+      className="border-tactical-border bg-tactical-surface text-tactical-text pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 -translate-x-1/2 rounded-md border px-2 py-1 text-xs whitespace-nowrap shadow-lg shadow-black/40"
     >
       <div className="font-medium">{tooltip.label}</div>
       {hasHotkey && (
-        <div className="text-text-theme-secondary text-xs">
+        <div className="text-tactical-text-muted text-xs">
           Hotkey: <kbd className="font-mono">{tooltip.hotkey}</kbd>
         </div>
       )}
       {hasReason && (
         <div
-          className="text-warning mt-1 text-xs"
+          className="text-tactical-primary mt-1 text-xs"
           data-testid={`command-disabled-reason-${command.id}`}
         >
           {tooltip.disabledReason}

@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
 
@@ -56,15 +55,17 @@ function UnitHeaderActions({ unit }: { readonly unit: UnitData }) {
     family: unit.parsedData.family,
     unitType: unit.unitType,
   });
-  const openReadOnly = () => {
+  // Edit and Open read-only share the library load; the entry must still be
+  // the family this page offered, so Edit never opens a read-only record.
+  const openFromLibrary = () => {
     setOpenError(null);
     setOpening(true);
     void customUnitApiService
       .list()
       .then(async (entries) => {
         const entry = entries.find((entry) => entry.id === unit.id);
-        if (!entry || !isReadOnlyUnitDefinition(entry))
-          throw new Error('The capital record is no longer in the library.');
+        if (!entry || isReadOnlyUnitDefinition(entry) !== readOnly)
+          throw new Error('The saved unit is no longer in the library.');
         const [{ loadUnitIntoTab }, { useTabManagerStore }] = await Promise.all(
           [
             import('@/components/customizer/tabs/useMultiUnitTabsController.helpers'),
@@ -104,25 +105,25 @@ function UnitHeaderActions({ unit }: { readonly unit: UnitData }) {
         <WeightClassBadge weightClass={resolveWeightClass(unit)} />
         <Badge variant="muted">{unit.rulesLevel.replace(/_/g, ' ')}</Badge>
       </div>
-      {readOnly ? (
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          disabled={opening}
-          aria-busy={opening}
-          onClick={openReadOnly}
-        >
-          {opening ? 'Opening…' : 'Open read-only'}
-        </Button>
-      ) : (
-        <Link href={`/customizer?id=${encodeURIComponent(unit.id)}`}>
-          <Button variant="secondary" size="sm">
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        disabled={opening}
+        aria-busy={opening}
+        onClick={openFromLibrary}
+      >
+        {opening ? (
+          'Opening…'
+        ) : readOnly ? (
+          'Open read-only'
+        ) : (
+          <>
             <EditIcon className="mr-1 h-4 w-4" />
             Edit
-          </Button>
-        </Link>
-      )}
+          </>
+        )}
+      </Button>
       {openError && (
         <p role="alert" className="text-warning w-full">
           {openError}

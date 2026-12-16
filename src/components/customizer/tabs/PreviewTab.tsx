@@ -6,8 +6,11 @@
  */
 
 import React, { useMemo, useState } from 'react';
+import { createStore, useStore, type StoreApi } from 'zustand';
 
 import { useEquipmentRegistry } from '@/hooks/useEquipmentRegistry';
+import { RecordSheetService } from '@/services/printing/RecordSheetService';
+import { useUnitStoreApi } from '@/stores/useUnitStore';
 import { PaperSize } from '@/types/printing';
 
 import { PreviewTabFrame } from '../preview/PreviewTabFrame';
@@ -16,6 +19,17 @@ import { RecordSheetPreview } from '../preview/RecordSheetPreview';
 import { buildBattleMechPreviewProjection } from '../preview/recordSheetPreview.logic';
 import { RecordSheetPreviewUnavailable } from '../preview/RecordSheetPreviewUnavailable';
 import { usePreviewUnitState } from '../preview/usePreviewUnitState';
+
+// Keep the choice across editor tabs, including an edit that changes the
+// sheet projection. Closing the unit releases it. No player data is written.
+const drawingChoices = new WeakMap<object, StoreApi<boolean>>();
+function drawingFor(owner: object): StoreApi<boolean> {
+  const saved = drawingChoices.get(owner);
+  if (saved) return saved;
+  const choice = createStore<boolean>(() => false);
+  drawingChoices.set(owner, choice);
+  return choice;
+}
 
 interface PreviewTabProps {
   /** Read-only mode (ignored for preview) */
@@ -47,10 +61,17 @@ export function PreviewTab({
     [previewState, equipmentRegistryReady],
   );
 
+  const choice = drawingFor(useUnitStoreApi());
+  const drawn = useStore(choice);
+  const service = useMemo(
+    () => (drawn ? new RecordSheetService('drawn') : undefined),
+    [drawn],
+  );
   const toolbarActions = useRecordSheetToolbarActions(
     projection.unitConfig,
     paperSize,
     setPaperSize,
+    service,
   );
 
   if (equipmentRegistryStatus === 'failed') {
@@ -64,11 +85,17 @@ export function PreviewTab({
   }
 
   return (
-    <PreviewTabFrame className={className} toolbarActions={toolbarActions}>
+    <PreviewTabFrame
+      className={className}
+      toolbarActions={toolbarActions}
+      onDrawDots={drawn ? undefined : () => choice.setState(true)}
+      onUsePublished={drawn ? () => choice.setState(false) : undefined}
+    >
       <RecordSheetPreview
         paperSize={paperSize}
         scale={0.75}
         unitConfig={projection.unitConfig}
+        service={service}
       />
     </PreviewTabFrame>
   );

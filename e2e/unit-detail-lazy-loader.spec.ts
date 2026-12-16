@@ -54,28 +54,23 @@ for (const family of ['mech', 'capital'] as const) {
         }),
       ).toBeVisible({ timeout: 60_000 });
       if (family === 'mech') {
-        const edit = page.getByRole('link', { name: 'Edit', exact: true });
-        await expect(edit).toHaveAttribute('href', `/customizer?id=${id}`);
-        await edit.click();
-        await expect(page).toHaveURL(new RegExp(`/customizer\\?id=${id}$`));
-        await page
-          .getByRole('button', { name: 'Load from Library', exact: true })
-          .click();
-        const dialog = page.getByRole('dialog', {
-          name: 'Add Unit',
-          exact: true,
-        });
-        await expect(dialog.getByText('Loading units...')).toBeHidden({
+        await expect(
+          page.getByRole('link', { name: 'Edit', exact: true }),
+        ).toHaveCount(0);
+        await page.getByRole('button', { name: 'Edit', exact: true }).click();
+        // Edit opens the saved design itself: no library search or dialog.
+        await expect(page).toHaveURL(/\/customizer\/[^/?#]+\/overview$/, {
           timeout: 60_000,
         });
-        await dialog.getByRole('combobox').first().selectOption('custom');
-        await dialog
-          .getByPlaceholder('Search by chassis or variant...')
-          .fill(variant);
-        await dialog.getByRole('row').filter({ hasText: variant }).click();
-        await dialog
-          .getByRole('button', { name: 'Load Unit', exact: true })
-          .click();
+        await expect(
+          page.getByRole('tab', {
+            name: new RegExp(variant.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+            selected: true,
+          }),
+        ).toBeVisible({ timeout: 60_000 });
+        await expect(
+          page.getByRole('dialog', { name: 'Add Unit', exact: true }),
+        ).toHaveCount(0);
       } else {
         await page
           .getByRole('button', { name: 'Open read-only', exact: true })

@@ -1,9 +1,10 @@
 import React, { useMemo } from 'react';
 
-import type { IGameEvent, IUnitToken } from '@/types/gameplay';
+import type { IGameEvent, IHexCoordinate, IUnitToken } from '@/types/gameplay';
 
 import { isTokenVisibleToViewer } from '@/components/gameplay/fogVisibility';
 import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
+import { useTabletopProjection } from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { TokenUnitType } from '@/types/gameplay';
 
@@ -46,9 +47,11 @@ export function PersistentEffectsLayer({
 }: PersistentEffectsLayerProps): React.ReactElement | null {
   const systemPrefersReducedMotion = usePrefersReducedMotion();
   const reducedMotion = prefersReducedMotion ?? systemPrefersReducedMotion;
+  // Tabletop effects sit on the lifted centre; legacy modes keep hexToPixel.
+  const hexCenter = useTabletopProjection()?.center;
   const effectStates = useMemo(
-    () => projectPersistentEffects(tokens, events),
-    [events, tokens],
+    () => projectPersistentEffects(tokens, events, hexCenter),
+    [events, hexCenter, tokens],
   );
 
   if (effectStates.length === 0) return null;
@@ -112,6 +115,7 @@ export function PersistentEffectsLayer({
 export function projectPersistentEffects(
   tokens: readonly IUnitToken[],
   events: readonly IGameEvent[],
+  hexCenter: (hex: IHexCoordinate) => { x: number; y: number } = hexToPixel,
 ): readonly UnitPersistentEffectState[] {
   const destroyedUnitIds = new Set<string>();
   const smokeLocationsByUnit = new Map<string, EffectLocation[]>();
@@ -145,7 +149,7 @@ export function projectPersistentEffects(
   return tokens
     .filter(isTokenVisibleToViewer)
     .map((token) => {
-      const { x, y } = hexToPixel(token.position);
+      const { x, y } = hexCenter(token.position);
       const destroyed = token.isDestroyed || destroyedUnitIds.has(token.unitId);
       // armorPipState lives on the Mech variant only — narrow before
       // accessing so the discriminated union stays sound. Non-mech tokens

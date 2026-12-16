@@ -99,15 +99,38 @@ describe('CreateCampaignPage RosterStep', () => {
 
     expect(screen.getByText('Light - Locust LCT-1V')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByTestId('add-unit-light-mech'));
-
-    expect(onAddTemplateUnit).toHaveBeenCalledWith(
-      'Locust LCT-1V',
-      25,
-      'locust-lct-1v',
-      'canonical',
-      1,
-    );
+    // Each stock card shows and enrolls its canonical design's own facts.
+    const expected = [
+      ['light-mech', 'Locust LCT-1V', 'locust-lct-1v', 20, 'Walk 8 / Jump 0'],
+      [
+        'medium-mech',
+        'Hunchback HBK-4G',
+        'hunchback-hbk-4g',
+        50,
+        'Walk 4 / Jump 0',
+      ],
+      [
+        'heavy-mech',
+        'Marauder MAD-3R',
+        'marauder-mad-3r',
+        75,
+        'Walk 4 / Jump 0',
+      ],
+      ['assault-mech', 'Atlas AS7-D', 'atlas-as7-d', 100, 'Walk 3 / Jump 0'],
+    ] as const;
+    for (const [testId, name, unitRef, tonnage, movement] of expected) {
+      const card = screen.getByTestId(`add-unit-${testId}`);
+      expect(card).toHaveTextContent(`${tonnage}t`);
+      expect(card).toHaveTextContent(movement);
+      fireEvent.click(card);
+      expect(onAddTemplateUnit).toHaveBeenLastCalledWith(
+        name,
+        tonnage,
+        unitRef,
+        'canonical',
+        1,
+      );
+    }
     await screen.findByRole('status');
   });
 
@@ -153,7 +176,7 @@ describe('CreateCampaignPage RosterStep', () => {
     expect(onAddTemplateUnit).toHaveBeenNthCalledWith(
       1,
       'Locust LCT-1V',
-      25,
+      20,
       'locust-lct-1v',
       'canonical',
       1,

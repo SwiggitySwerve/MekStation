@@ -17,6 +17,7 @@ import type { IProtoMechArmorAllocation } from '@/stores/protoMechState';
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
+import { summarizeProtoJumpEquipment } from '@/utils/construction/protomech';
 
 import {
   buildRecordSheetUnitIdentity,
@@ -114,6 +115,8 @@ export function buildProtoMechUnitObject(
     mainGun: input.mainGunWeaponId,
     walkMP: input.walkMP,
     jumpMP: input.jumpMP,
+    hasMyomerBooster: source?.hasMyomerBooster,
+    umuMP: source && summarizeProtoJumpEquipment(source.equipment).umu,
     isGlider: source
       ? source.chassisType === ProtoChassis.GLIDER
       : input.glidingWings,

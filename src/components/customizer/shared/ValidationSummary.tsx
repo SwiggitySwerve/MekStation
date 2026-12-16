@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+﻿import React, { useMemo } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { CustomizerTabId } from '@/hooks/useCustomizerRouter';
@@ -10,19 +10,18 @@ import {
 } from '@/utils/validation/validationNavigation';
 
 import styles from '../CustomizerWorkbench.module.css';
+import { focusTabPanel } from '../tabs/customizerTabPanel';
 import { BUILD_STATE_TINT_CLASS, BuildStatusLabel } from './BuildStatusLabel';
 import {
   getBuildStatusSummary,
   noteText,
   type BuildState,
 } from './buildStatusSummary';
-import {
-  measureStatusPanelLayout,
-  type StatusPanelLayout,
-} from './statusPanelLayout';
+import { useBuildStatusPanel } from './useBuildStatusPanel';
 import { ValidationSummaryPanel } from './ValidationSummaryPanel';
 import {
   flattenErrors,
+  previewIssueHeading,
   type FixDestination,
   type ValidationIssue,
   type ValidationNote,
@@ -53,6 +52,8 @@ interface ValidationSummaryProps {
    * accessible name and tooltip keep the full words.
    */
   compact?: boolean;
+  /** On a phone this is also the sheet's only issue-review trigger. */
+  preview?: boolean;
   /**
    * Raise to open the panel from elsewhere (the tab issue notice's "Show all
    * issues"); the panel opens on every change, never on first render.
@@ -63,32 +64,28 @@ interface ValidationSummaryProps {
 const NO_NOTES: readonly ValidationNote[] = [];
 
 const buttonClass =
-  'focus-visible:outline-text-theme-primary hover:bg-surface-raised flex min-h-11 min-w-0 shrink-0 items-center justify-center gap-1.5 rounded-md border font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-[-2px]';
-const sizeClass = 'px-3 text-[13px]';
+  'focus-visible:outline-text-theme-primary hover:bg-surface-raised flex min-h-[44px] min-w-0 shrink-0 items-center justify-center gap-1.5 rounded-md border font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-[-2px]';
+/** 13px at the default text size; rem so a larger browser text size scales it. */
+const sizeClass = 'px-3 text-[0.8125rem]';
 /**
- * Phone: a 44px chip filling its stat-strip column, 13px text. Important
- * overrides beat the global unlayered `button` padding and size.
+ * Phone: a 44px chip filling its stat-strip column, 13px text at the default
+ * size. Important overrides beat the global unlayered `button` padding and
+ * size. The height stays 44px in px so larger text never pushes the chip out
+ * of its 48px band; the text scales and the label truncates (the accessible
+ * name and tooltip keep the full words) instead of spilling over its
+ * neighbours.
  */
 // Tight 2px gaps and 5px sides let "Runs Hot +11" fit beside its icon and
 // chevron at 390px.
-const compactSizeClass = 'h-11 w-full !gap-0.5 !px-[5px] !py-0 !text-[13px]';
-
+const compactSizeClass =
+  'h-[44px] w-full overflow-hidden !gap-0.5 !px-[5px] !py-0 !text-[0.8125rem]';
 /**
- * Focus the section a fix button opened once it renders, so keyboard users
- * land where the fix is (issue-aware navigation does this itself).
+ * Preview: the chip shares the section bar with the section switch, so at
+ * large text it may shrink (label first) but never takes more than about
+ * half the bar. Its natural width is well under the cap at the default size.
  */
-function focusTabPanel(tabId: CustomizerTabId): void {
-  let tries = 0;
-  const attempt = (): void => {
-    const panel = document.getElementById(`tabpanel-${tabId}`);
-    if (panel && panel.getClientRects().length > 0) {
-      panel.focus({ preventScroll: true });
-      return;
-    }
-    if (++tries < 30) window.requestAnimationFrame(attempt);
-  };
-  window.requestAnimationFrame(attempt);
-}
+const previewGroupClass = 'max-w-[55%] shrink';
+const previewChipClass = '!shrink';
 
 export function ValidationSummary({
   validation,
@@ -100,22 +97,9 @@ export function ValidationSummary({
   notes = NO_NOTES,
   details,
   compact = false,
+  preview = false,
   openRequest = 0,
 }: ValidationSummaryProps): React.ReactElement | null {
-  const [open, setOpen] = useState(false);
-  const [showAll, setShowAll] = useState(false);
-  const [layout, setLayout] = useState<StatusPanelLayout>({
-    mode: 'popover',
-    left: 0,
-    top: 0,
-    width: 384,
-    maxHeight: 400,
-  });
-  const root = useRef<HTMLDivElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const returnFocus = useRef<HTMLElement | null>(null);
-  const id = useId();
   const issues = useMemo(
     () => flattenErrors(validation.result),
     [validation.result],
@@ -137,77 +121,30 @@ export function ValidationSummary({
       notes,
     ],
   );
-  const shown = showAll ? issues : issues.slice(0, maxItems);
-  const restoreFocus = (): void => {
-    const opener = returnFocus.current;
-    (opener?.isConnected ? opener : trigger.current)?.focus({
-      preventScroll: true,
-    });
-  };
-  const handledOpenRequest = useRef(openRequest);
-  useEffect(() => {
-    if (openRequest === handledOpenRequest.current) return;
-    handledOpenRequest.current = openRequest;
-    const opener = document.activeElement;
-    returnFocus.current =
-      opener instanceof HTMLElement && opener !== document.body ? opener : null;
-    setShowAll(true);
-    setOpen(true);
-  }, [openRequest]);
-
-  useEffect(() => {
-    if (!open) return;
-    const updatePosition = (): void => {
-      if (trigger.current) setLayout(measureStatusPanelLayout(trigger.current));
-    };
-    updatePosition();
-    // First fix action, else the close button (nothing to fix).
-    (
-      panel.current?.querySelector<HTMLButtonElement>(
-        '[data-validation-fix]',
-      ) ??
-      panel.current?.querySelector<HTMLButtonElement>('[data-validation-close]')
-    )?.focus({ preventScroll: true });
-    const outside = (event: PointerEvent): void => {
-      const target = event.target as Node;
-      if (!root.current?.contains(target) && !panel.current?.contains(target))
-        setOpen(false);
-    };
-    const escape = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setOpen(false);
-        restoreFocus();
-      }
-    };
-    window.addEventListener('resize', updatePosition);
-    window.addEventListener('scroll', updatePosition, true);
-    document.addEventListener('pointerdown', outside);
-    document.addEventListener('keydown', escape);
-    return () => {
-      window.removeEventListener('resize', updatePosition);
-      window.removeEventListener('scroll', updatePosition, true);
-      document.removeEventListener('pointerdown', outside);
-      document.removeEventListener('keydown', escape);
-    };
-  }, [open]);
-
   const hasIssues =
     validation.errorCount + validation.warningCount + validation.infoCount > 0;
   const busy = validation.isLoading || validation.isValidating;
-  if (
+  const staticStatus =
     !hasIssues &&
     (busy ||
       !validation.isValid ||
-      (notes.length === 0 && details === undefined))
-  ) {
+      (notes.length === 0 && details === undefined));
+  const { open, root, trigger, toggle, close, showAll, panelProps } =
+    useBuildStatusPanel(openRequest, staticStatus && busy);
+  if (staticStatus) {
     // The same chip frame as the status button: green with its check when
     // Ready, neutral while checking.
     const ready = !busy && validation.isValid;
+    // In the preview section bar it shares the issue button's cap, never the
+    // whole bar; elsewhere on phone it fills its stat-strip column.
+    const sizing =
+      preview && compact
+        ? `${previewGroupClass} min-w-0`
+        : `shrink-0 ${compact ? 'w-full' : ''}`;
     return (
       <span
         data-build-status={ready ? 'ready' : undefined}
-        className={`${styles.buildStatusStatic} inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border px-3 text-[13px] font-semibold whitespace-nowrap ${ready ? BUILD_STATE_TINT_CLASS.ready : 'border-border-theme bg-surface-base'} ${compact ? 'w-full justify-center !px-1 !text-[13px]' : ''} ${ready ? 'text-text-theme-primary' : 'text-text-theme-secondary'} ${className}`}
+        className={`${styles.buildStatusStatic} inline-flex min-h-[44px] ${sizing} items-center gap-1.5 rounded-md border px-3 text-[0.8125rem] font-semibold whitespace-nowrap ${ready ? BUILD_STATE_TINT_CLASS.ready : 'border-border-theme bg-surface-base'} ${compact ? 'justify-center !px-1 !text-[0.8125rem]' : ''} ${ready ? 'text-text-theme-primary' : 'text-text-theme-secondary'} ${className}`}
         role="status"
       >
         {busy ? (
@@ -229,15 +166,21 @@ export function ValidationSummary({
     );
   }
 
+  const shown = showAll ? issues : issues.slice(0, maxItems);
   const state: BuildState = summary.state;
   const noteNames = notes.map(noteText).join(', ');
   // The full summary, the readout warnings by name when the headline only
   // counts them, and what the button opens.
-  const ariaLabel = `${unitName}: ${summary.panelHeading}${
-    noteNames && !summary.headlineNote ? ` (${noteNames})` : ''
-  }, ${summary.state === 'error' || summary.state === 'warning' ? 'show issues' : 'show checks'}`;
+  const previewHeading =
+    preview && state !== 'ready'
+      ? previewIssueHeading(summary, issues[0], notes)
+      : undefined;
+  const ariaLabel = previewHeading
+    ? `Review issues. ${previewHeading}. ${summary.panelHeading}. ${unitName}`
+    : `${unitName}: ${summary.panelHeading}${
+        noteNames && !summary.headlineNote ? ` (${noteNames})` : ''
+      }, ${summary.state === 'error' || summary.state === 'warning' ? 'show issues' : 'show checks'}`;
 
-  const close = (): void => setOpen(false);
   // One "Go to" link per issue, the tab that fixes it first: the same link
   // the Overview readiness row offers for it, so the two lists match.
   const issueDestinations = (issue: ValidationIssue): FixDestination[] => {
@@ -277,7 +220,7 @@ export function ValidationSummary({
     <div
       ref={root}
       role="group"
-      className={`flex min-w-0 shrink-0 items-center ${className}`}
+      className={`flex min-w-0 items-center ${preview && compact ? previewGroupClass : 'shrink-0'} ${className}`}
       aria-label="Unit validation"
       aria-busy={validation.isValidating}
     >
@@ -287,21 +230,18 @@ export function ValidationSummary({
         data-build-status={state}
         aria-label={ariaLabel}
         title={
-          summary.headlineNote
+          previewHeading ??
+          (summary.headlineNote
             ? noteNames
             : compact
               ? summary.headline
-              : undefined
+              : undefined)
         }
         aria-expanded={open}
         aria-haspopup="dialog"
-        aria-controls={open ? id : undefined}
-        onClick={() => {
-          returnFocus.current = null;
-          setShowAll(false);
-          setOpen((value) => !value);
-        }}
-        className={`${buttonClass} ${BUILD_STATE_TINT_CLASS[state]} ${styles.buildStatusChip} ${compact ? compactSizeClass : sizeClass}`}
+        aria-controls={open ? panelProps.id : undefined}
+        onClick={toggle}
+        className={`${buttonClass} ${BUILD_STATE_TINT_CLASS[state]} ${styles.buildStatusChip} ${compact ? compactSizeClass : sizeClass} ${preview && compact ? previewChipClass : ''}`}
       >
         <BuildStatusLabel summary={summary} compact={compact} />
         {/* Phone: the chip ends in its own › (see BuildStatusLabel). */}
@@ -316,9 +256,7 @@ export function ValidationSummary({
       </button>
       {open && (
         <ValidationSummaryPanel
-          id={id}
-          panelRef={panel}
-          layout={layout}
+          {...panelProps}
           summary={summary}
           unitName={unitName}
           notes={notes}
@@ -327,14 +265,7 @@ export function ValidationSummary({
             !validation.result && !validation.isValid && !busy
           }
           totalIssues={issues.length}
-          showAll={showAll}
           details={details}
-          onShowAll={() => setShowAll(true)}
-          onDismiss={close}
-          onCloseButton={() => {
-            close();
-            restoreFocus();
-          }}
           issueDestinations={issueDestinations}
           noteDestinations={noteDestinations}
         />

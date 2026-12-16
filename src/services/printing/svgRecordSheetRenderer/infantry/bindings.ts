@@ -23,6 +23,9 @@
 
 import type { IInfantryRecordSheetData } from '@/types/printing';
 
+import { secondaryWeaponCount } from '@/utils/construction/infantry/platoonComposition';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
+
 import type { TextBindings } from '../templateRecordSheetRenderer';
 
 import { formatSheetBattleValue } from '../battleValueText';
@@ -31,6 +34,7 @@ import {
   INFANTRY_TEMPLATE_IDS,
 } from '../templateElementIds';
 import { generateDamageRow, getDamagePerTrooper } from './infantryDamage';
+import { infantryMovementLines } from './movement';
 
 /**
  * Platoon pip counts for a conventional infantry platoon — the typed
@@ -66,6 +70,8 @@ export interface InfantryBindings {
   readonly damageRow: readonly number[] | undefined;
   /** Notes-block lines: one per unresolved weapon, naming it. */
   readonly notes: readonly string[];
+  /** The second line and both its labels start hidden on the template. */
+  readonly visibleIds: readonly string[];
 }
 
 /** What a damage slot prints when the damage per trooper is unknown. */
@@ -124,7 +130,7 @@ export function computeDamagePerTrooper(
     secondaryWeaponsPerSquad =
       firstSecondary.count ??
       (firstSecondary.perTrooperRatio > 0
-        ? Math.floor(squadSize / firstSecondary.perTrooperRatio)
+        ? secondaryWeaponCount(squadSize, firstSecondary.perTrooperRatio)
         : 0);
   }
   return getDamagePerTrooper({
@@ -146,24 +152,34 @@ export function computeDamagePerTrooper(
 export function bindInfantry(data: IInfantryRecordSheetData): InfantryBindings {
   const { header } = data;
   const pipCounts = computeInfantryPipCounts(data);
+  const [primary, secondary] = infantryMovementLines(data);
   const perTrooper = computeDamagePerTrooper(data);
   const damageRow =
     perTrooper === undefined ? undefined : generateDamageRow(perTrooper);
 
   // --- Text bindings (catalogued IDs only) ---
   const texts: Record<string, string> = {
-    [INFANTRY_TEMPLATE_IDS.type]: `${header.chassis} ${header.model}`,
+    [INFANTRY_TEMPLATE_IDS.type]: composeUnitName(header.chassis, header.model),
     [INFANTRY_TEMPLATE_IDS.role]: header.role ?? '',
     [INFANTRY_TEMPLATE_IDS.bv]: formatSheetBattleValue(header.battleValue),
     [INFANTRY_TEMPLATE_IDS.armorKit]: data.armorKit,
     [INFANTRY_TEMPLATE_IDS.transportWt]: formatInfantrySheetTransportWeight(
       header.tonnage,
     ),
-    [INFANTRY_TEMPLATE_IDS.mp1]: data.motiveType,
-    [INFANTRY_TEMPLATE_IDS.movementMode1]: data.motiveType,
+    [INFANTRY_TEMPLATE_IDS.mp1]: primary.mp,
+    [INFANTRY_TEMPLATE_IDS.movementMode1]: primary.mode,
     [INFANTRY_TEMPLATE_IDS.gunnerySkill0]: String(data.gunnery),
     [INFANTRY_TEMPLATE_IDS.pilotingSkill0]: String(data.antiMech),
   };
+
+  const visibleIds: string[] = [];
+  if (secondary) {
+    const { mp2, movementMode2, mp2Label, movementMode2Label } =
+      INFANTRY_TEMPLATE_IDS;
+    texts[mp2] = secondary.mp;
+    texts[movementMode2] = secondary.mode;
+    visibleIds.push(mp2, movementMode2, mp2Label, movementMode2Label);
+  }
 
   // Damage row — `damage_1`..`damage_30` = round(perTrooper * j).
   for (let slot = 1; slot <= INFANTRY_MAX_TROOPERS; slot++) {
@@ -193,5 +209,5 @@ export function bindInfantry(data: IInfantryRecordSheetData): InfantryBindings {
     (weapon) => (weapon.unresolved ? [weapon.unresolved] : []),
   );
 
-  return { texts, pips: pipCounts, pipCounts, damageRow, notes };
+  return { texts, pips: pipCounts, pipCounts, damageRow, notes, visibleIds };
 }

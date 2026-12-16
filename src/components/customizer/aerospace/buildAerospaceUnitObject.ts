@@ -18,13 +18,19 @@ import type {
 } from '@/stores/aerospaceState';
 import type { IAerospaceMountedEquipment } from '@/types/unit/AerospaceInterfaces';
 
+import { recordSheetEngineDescription } from '@/services/printing/recordsheet/engineDescription';
 import { getAerospaceEquipmentLocationAbbr } from '@/services/printing/recordsheet/equipmentLocations';
 import { aerospaceContractArc } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
-import { getAerospaceArcs } from '@/types/construction/aerospaceArcLabels';
+import {
+  getAerospaceArcs,
+  getAerospaceMountLabel,
+} from '@/types/construction/aerospaceArcLabels';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
+import { TechBase } from '@/types/enums/TechBase';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { aerospaceBVUnitFromState } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
+import { resolveAerospaceActiveEngineType } from '@/utils/construction/aerospace/engineRating';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 
 import {
@@ -42,6 +48,9 @@ export interface AerospaceUnitObjectInput extends RecordSheetUnitIdentityWithTon
   barRating?: number;
   motionType?: AerospaceMotionType;
   structuralIntegrity: number;
+  engineType?: AerospaceState['engineType'];
+  aerospaceEngineType?: AerospaceState['aerospaceEngineType'];
+  engineRating?: number;
   fuelPoints: number;
   safeThrust: number;
   maxThrust: number;
@@ -87,8 +96,24 @@ export function buildAerospaceUnitObject(
   const bv = calculateBattleValueForUnit(aerospaceBVUnitFromState(input));
   if (!bv || bv.kind !== 'aerospace')
     throw new TypeError('Expected aerospace BV');
+  const { engineType, aerospaceEngineType } = input;
+  const engine =
+    engineType !== undefined && aerospaceEngineType !== undefined
+      ? resolveAerospaceActiveEngineType(
+          { engineType, aerospaceEngineType },
+          input.techBase === TechBase.CLAN,
+        )
+      : engineType;
   return {
     ...buildRecordSheetUnitIdentity(input),
+    engineDescription:
+      input.unitType === UnitType.SMALL_CRAFT
+        ? undefined
+        : recordSheetEngineDescription(
+            engine,
+            input.engineRating,
+            input.isFixedWingSupport === true,
+          ),
     battleValue: bv.breakdown.final,
     isConventional: input.unitType === UnitType.CONVENTIONAL_FIGHTER,
     isFixedWingSupport:
@@ -123,7 +148,10 @@ export function buildAerospaceUnitObject(
       id: eq.id,
       equipmentId: eq.equipmentId,
       name: eq.name,
-      location: String(eq.location),
+      location: getAerospaceMountLabel(
+        eq.location,
+        input.unitType === UnitType.SMALL_CRAFT,
+      ),
       locationAbbr: getAerospaceEquipmentLocationAbbr(
         aerospaceContractArc(
           eq.location,

@@ -19,11 +19,18 @@ import type {
 } from '@/types/printing';
 import type { RecordSheetVehicleArmorLocation } from '@/types/printing/RecordSheetVehicleTypes';
 
+import { computeVehicleLocationStructurePoints } from '@/utils/construction/vehicle/structure';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
+
 import type { PipFill, TextBindings } from '../templateRecordSheetRenderer';
 
 import { formatSheetBattleValue } from '../battleValueText';
-import { formatRecordSheetTonnageText } from '../recordSheetMassText';
+import {
+  formatRecordSheetTonnageText,
+  recordSheetMassContext,
+} from '../recordSheetMassText';
 import { VEHICLE_TEMPLATE_IDS } from '../templateElementIds';
+import { vehicleJumpMP } from './movement';
 
 /**
  * Per-location armor pip counts for a vehicle / VTOL.
@@ -89,37 +96,15 @@ const LOCATION_TO_CODE: Record<
   Body: null,
 };
 
-/** Template armor pip-group element ID per location code. */
-const ARMOR_PIP_GROUP: Record<keyof VehiclePipCounts, string> = {
-  FR: VEHICLE_TEMPLATE_IDS.armorPipsFR,
-  LS: VEHICLE_TEMPLATE_IDS.armorPipsLS,
-  RS: VEHICLE_TEMPLATE_IDS.armorPipsRS,
-  RR: VEHICLE_TEMPLATE_IDS.armorPipsRR,
-  TU: VEHICLE_TEMPLATE_IDS.armorPipsTU,
-  FT: VEHICLE_TEMPLATE_IDS.armorPipsFT,
-  RO: VEHICLE_TEMPLATE_IDS.armorPipsRO,
-  FRLS: VEHICLE_TEMPLATE_IDS.armorPipsFRLS,
-  FRRS: VEHICLE_TEMPLATE_IDS.armorPipsFRRS,
-  RRLS: VEHICLE_TEMPLATE_IDS.armorPipsRRLS,
-  RRRS: VEHICLE_TEMPLATE_IDS.armorPipsRRRS,
-  RT: VEHICLE_TEMPLATE_IDS.armorPipsRT,
-};
-
-/** Template armor value-text element ID per location code. */
-const ARMOR_TEXT: Record<keyof VehiclePipCounts, string> = {
-  FR: VEHICLE_TEMPLATE_IDS.textArmor_FR,
-  LS: VEHICLE_TEMPLATE_IDS.textArmor_LS,
-  RS: VEHICLE_TEMPLATE_IDS.textArmor_RS,
-  RR: VEHICLE_TEMPLATE_IDS.textArmor_RR,
-  TU: VEHICLE_TEMPLATE_IDS.textArmor_TU,
-  FT: VEHICLE_TEMPLATE_IDS.textArmor_FT,
-  RO: VEHICLE_TEMPLATE_IDS.textArmor_RO,
-  FRLS: VEHICLE_TEMPLATE_IDS.textArmor_FRLS,
-  FRRS: VEHICLE_TEMPLATE_IDS.textArmor_FRRS,
-  RRLS: VEHICLE_TEMPLATE_IDS.textArmor_RRLS,
-  RRRS: VEHICLE_TEMPLATE_IDS.textArmor_RRRS,
-  RT: VEHICLE_TEMPLATE_IDS.textArmor_RT,
-};
+/** Locations without a diagram (Body) have no separate structure track. */
+export function vehicleLocationStructure(
+  tonnage: number,
+  location: RecordSheetVehicleArmorLocation,
+): number | undefined {
+  return LOCATION_TO_CODE[location] === null
+    ? undefined
+    : computeVehicleLocationStructurePoints(tonnage);
+}
 
 /**
  * Compute the per-location armor pip counts for a vehicle.
@@ -134,16 +119,10 @@ export function computeVehiclePipCounts(
   const counts: Partial<Record<keyof VehiclePipCounts, number>> = {};
   for (const loc of data.armorLocations) {
     let code = LOCATION_TO_CODE[loc.location];
-    if (
-      code === 'TU' &&
-      data.isSuperheavy &&
-      data.motionType !== 'VTOL' &&
-      data.turretConfig === 'Dual'
-    )
-      code = 'RT';
+    // MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587, Tank.java:174-177,206-210
+    // and SuperHeavyTank.java:79-85,95-98. Both dual layouts use rear RT, front FT.
+    if (code === 'TU' && data.turretConfig === 'Dual') code = 'RT';
     if (code && loc.current >= 0) {
-      // On dual-turret sheets TU is the primary/rear turret and FT is
-      // the secondary/front turret; identity never depends on array order.
       counts[code] = (counts[code] ?? 0) + loc.current;
     }
   }
@@ -159,14 +138,14 @@ export function computeVehiclePipCounts(
 export function bindVehicle(data: IVehicleRecordSheetData): VehicleBindings {
   const { header } = data;
   const pipCounts = computeVehiclePipCounts(data);
+  const jump = vehicleJumpMP(data);
 
   // --- Text bindings (catalogued IDs only) ---
   const texts: Record<string, string> = {
-    [VEHICLE_TEMPLATE_IDS.type]: `${header.chassis} ${header.model}`,
-    [VEHICLE_TEMPLATE_IDS.tonnage]: formatRecordSheetTonnageText({
-      tonnage: header.tonnage,
-      isSupportVehicle: data.isSupportVehicle,
-    }),
+    [VEHICLE_TEMPLATE_IDS.type]: composeUnitName(header.chassis, header.model),
+    [VEHICLE_TEMPLATE_IDS.tonnage]: formatRecordSheetTonnageText(
+      recordSheetMassContext(data),
+    ),
     [VEHICLE_TEMPLATE_IDS.techBase]: header.techBase,
     [VEHICLE_TEMPLATE_IDS.rulesLevel]: header.rulesLevel,
     [VEHICLE_TEMPLATE_IDS.role]: header.role ?? '',
@@ -177,11 +156,15 @@ export function bindVehicle(data: IVehicleRecordSheetData): VehicleBindings {
     [VEHICLE_TEMPLATE_IDS.movementType]: data.motionType,
     [VEHICLE_TEMPLATE_IDS.mpWalk]: String(data.cruiseMP),
     [VEHICLE_TEMPLATE_IDS.mpRun]: String(data.flankMP),
+    [VEHICLE_TEMPLATE_IDS.engineType]: header.engineDescription ?? '',
+    [VEHICLE_TEMPLATE_IDS.mpJump]: jump === undefined ? '' : String(jump),
+    ...(jump === undefined ? { [VEHICLE_TEMPLATE_IDS.lblJump]: '' } : {}),
   };
 
   // Crew skills — bind the first driver/gunner found.
   const gunner = data.crew.find((c) => c.role === 'gunner') ?? data.crew[0];
   const driver = data.crew.find((c) => c.role === 'driver') ?? data.crew[0];
+  texts[VEHICLE_TEMPLATE_IDS.pilotName0] = driver?.name ?? '';
   if (gunner) {
     texts[VEHICLE_TEMPLATE_IDS.gunnerySkill0] = String(gunner.gunnery);
   }
@@ -189,20 +172,27 @@ export function bindVehicle(data: IVehicleRecordSheetData): VehicleBindings {
     texts[VEHICLE_TEMPLATE_IDS.pilotingSkill0] = String(driver.piloting);
   }
 
-  // Armor value-text labels per location.
-  for (const [code, count] of Object.entries(pipCounts)) {
-    const textId = ARMOR_TEXT[code as keyof VehiclePipCounts];
-    if (textId) {
-      texts[textId] = String(count);
-    }
-  }
-
-  // --- Pip fills — one per armed location ---
+  // MegaMekLab 62bf19360382049e2e6a1e8f24e859e27bdc5878, PrintEntity.java:666-714.
+  // Every installed facing has structure, including ones with no armor.
+  const structure = computeVehicleLocationStructurePoints(header.tonnage);
   const pips: PipFill[] = [];
-  for (const [code, count] of Object.entries(pipCounts)) {
-    const groupId = ARMOR_PIP_GROUP[code as keyof VehiclePipCounts];
-    if (groupId && count > 0) {
-      pips.push({ groupId, count, className: 'pip armor' });
+  for (const code of Object.keys(pipCounts) as (keyof VehiclePipCounts)[]) {
+    const count = pipCounts[code];
+    if (count === undefined) continue;
+    texts[VEHICLE_TEMPLATE_IDS[`textArmor_${code}`]] = String(count);
+    if (count > 0) {
+      pips.push({
+        groupId: VEHICLE_TEMPLATE_IDS[`armorPips${code}`],
+        count,
+        className: 'pip armor',
+      });
+    }
+    if (structure > 0) {
+      pips.push({
+        groupId: VEHICLE_TEMPLATE_IDS[`structurePips${code}`],
+        count: structure,
+        className: 'pip structure',
+      });
     }
   }
 

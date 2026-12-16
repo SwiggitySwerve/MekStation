@@ -12,7 +12,7 @@ import type {
 } from '@/types/campaign/SoloOperations';
 
 import { soloDeploymentCapacityError } from '@/lib/campaign/battle/soloDeploymentCapacity';
-import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
+import { representativeUnitByRef } from '@/lib/campaign/wizard/representativeUnits';
 import { TerrainPreset } from '@/types/encounter';
 import {
   battleRadiusSchema,
@@ -78,10 +78,7 @@ export function defaultSelection(units: readonly ISoloRosterUnit[]): string[] {
 
 export function opponentLabel(opponentRef: string | undefined): string {
   if (opponentRef === undefined) return MATCHED_OPPONENT_LABEL;
-  return (
-    WIZARD_REPRESENTATIVE_UNITS.find((unit) => unit.unitRef === opponentRef)
-      ?.unitName ?? opponentRef
-  );
+  return representativeUnitByRef(opponentRef)?.unitName ?? opponentRef;
 }
 
 export interface ISoloDeploymentDraft {

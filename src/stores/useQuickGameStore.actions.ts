@@ -1,4 +1,3 @@
-import { Faction } from '@/constants/scenario/rats';
 import { GameEngine } from '@/engine/GameEngine';
 import { createGridFromGeneratedMap } from '@/engine/GameEngine.helpers';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
@@ -31,6 +30,7 @@ import {
   computeQuickGameForceTotals,
   createQuickGameUnitRecord,
 } from './quickGameBV';
+import { resolveQuickGameEnemyFaction } from './quickGameEnemyFaction';
 import {
   adaptUnits,
   completeQuickGame,
@@ -152,8 +152,7 @@ export function createScenarioActions(
 
       setTimeout(() => {
         try {
-          const faction =
-            (game.scenarioConfig.enemyFaction as Faction) || Faction.PIRATES;
+          const faction = resolveQuickGameEnemyFaction(game.scenarioConfig);
           const biome = (game.scenarioConfig.biome as BiomeType) || undefined;
 
           const scenario = scenarioGenerator.generate({

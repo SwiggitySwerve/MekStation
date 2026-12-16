@@ -3,9 +3,12 @@ import { useCallback, useEffect, useState } from 'react';
 import type { IGameSession } from '@/types/gameplay';
 import type { IQuickGameInstance } from '@/types/quickgame';
 
-import { hydrateRecoverableSessionFromMatchLog } from '@/engine/InteractiveSession.persistence';
+import {
+  hydrateRecoverableSessionFromMatchLog,
+  hydrateRecoverableSessionWithReport,
+} from '@/engine/InteractiveSession.persistence';
 import { matchesQuickGameSession } from '@/stores/useQuickGameStore.helpers';
-import { GameStatus } from '@/types/gameplay';
+import { GameEventType, GameStatus } from '@/types/gameplay';
 
 interface RecoveredQuickGameSession {
   readonly gameId: string;
@@ -13,6 +16,32 @@ interface RecoveredQuickGameSession {
   readonly attempt: number;
   readonly session: IGameSession | null;
   readonly error: string | null;
+}
+
+/**
+ * A completed auto-resolve game has no tactical link; its only record is the
+ * event list persisted with the Quick Game. Read it back, read-only, through
+ * the same replay gate and hydration used for match-log recovery.
+ */
+function recordedAutoResolveMatchId(
+  game: IQuickGameInstance | null,
+): string | undefined {
+  if (!game || game.activeTacticalSession) return undefined;
+  if (game.status !== GameStatus.Completed) return undefined;
+  return game.events.find((event) => event.type === GameEventType.GameCreated)
+    ?.gameId;
+}
+
+function hydrateQuickGameRecord(
+  game: IQuickGameInstance,
+  matchId: string,
+): Promise<IGameSession> {
+  if (game.activeTacticalSession)
+    return hydrateRecoverableSessionFromMatchLog(matchId);
+  const events = game.events;
+  return hydrateRecoverableSessionWithReport(matchId, {
+    getEventsForMatch: async () => events,
+  }).then(({ session }) => session);
 }
 
 export function useQuickGameSession(
@@ -29,7 +58,8 @@ export function useQuickGameSession(
     null,
   );
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
-  const matchId = game?.activeTacticalSession?.id;
+  const matchId =
+    game?.activeTacticalSession?.id ?? recordedAutoResolveMatchId(game);
   const matchingLive =
     matchesQuickGameSession(game, liveSession) &&
     (game?.status !== GameStatus.Completed ||
@@ -42,7 +72,7 @@ export function useQuickGameSession(
     let cancelled = false;
     const identity = { gameId: game.id, matchId, attempt };
     setRecovered(null);
-    void hydrateRecoverableSessionFromMatchLog(matchId).then(
+    void hydrateQuickGameRecord(game, matchId).then(
       (session) => {
         if (cancelled) return;
         if (!matchesQuickGameSession(game, session)) {

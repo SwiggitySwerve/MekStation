@@ -18,16 +18,24 @@
  * pure-SVG layer stays presentational.
  *
  * The component is pure SVG and mounts inside the HexMapDisplay `<svg>` via the
- * `svgOverlayChildren` slot, inheriting the projection transform.
+ * `svgOverlayChildren` slot, inheriting the projection transform. In the
+ * tabletop camera every anchor is the lifted cell centre and labels stay
+ * upright.
  *
  * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-map-interface/spec.md
  */
 
 import React from 'react';
 
+import type { ITabletopOverlayProjection } from '@/components/gameplay/HexMapDisplay/Overlays.tabletopAnchor';
 import type { ILocomotionLeg } from '@/types/gameplay';
 
-import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
+import {
+  OverlayUpright,
+  overlayHexCenter,
+  overlayMidpoint,
+  useOverlayTabletopProjection,
+} from '@/components/gameplay/HexMapDisplay/Overlays.tabletopAnchor';
 
 /** Below this zoom the per-leg cost chips are hidden (design LOD gate). */
 const COST_CHIP_MIN_ZOOM = 0.75;
@@ -48,22 +56,28 @@ export interface WaypointLayerProps {
  * stack on the waypoint markers. Falls back to the destination when the leg has
  * a single-hex path.
  */
-function legMidpointPixel(leg: ILocomotionLeg): { x: number; y: number } {
-  const from = hexToPixel(leg.from.hex);
-  const to = hexToPixel(leg.to.hex);
-  return { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+function legMidpointPixel(
+  leg: ILocomotionLeg,
+  projection: ITabletopOverlayProjection | null,
+): { x: number; y: number } {
+  return overlayMidpoint(
+    overlayHexCenter(projection, leg.from.hex),
+    overlayHexCenter(projection, leg.to.hex),
+  );
 }
 
 function WaypointMarker({
   leg,
   isLast,
   onPopLastWaypoint,
+  projection,
 }: {
   readonly leg: ILocomotionLeg;
   readonly isLast: boolean;
   readonly onPopLastWaypoint?: () => void;
+  readonly projection: ITabletopOverlayProjection | null;
 }): React.ReactElement {
-  const { x, y } = hexToPixel(leg.to.hex);
+  const { x, y } = overlayHexCenter(projection, leg.to.hex);
   const interactive = isLast && Boolean(onPopLastWaypoint);
   return (
     <g
@@ -91,17 +105,21 @@ function WaypointMarker({
       {isLast && (
         // A small "×" glyph on the last waypoint signals the pop affordance
         // (non-color encoding for the interactive marker).
-        <text
-          x={x}
-          y={y + 4}
-          textAnchor="middle"
-          fontSize={12}
-          fontWeight={700}
-          fill="#f8fafc"
-          pointerEvents="none"
-        >
-          {'×'}
-        </text>
+        <OverlayUpright projection={projection} anchor={{ x, y }}>
+          {(origin) => (
+            <text
+              x={origin.x}
+              y={origin.y + 4}
+              textAnchor="middle"
+              fontSize={12}
+              fontWeight={700}
+              fill="#f8fafc"
+              pointerEvents="none"
+            >
+              {'×'}
+            </text>
+          )}
+        </OverlayUpright>
       )}
     </g>
   );
@@ -109,12 +127,14 @@ function WaypointMarker({
 
 function PivotIndicator({
   leg,
+  projection,
 }: {
   readonly leg: ILocomotionLeg;
+  readonly projection: ITabletopOverlayProjection | null;
 }): React.ReactElement | null {
   const facingChange = leg.to.facingChange;
   if (!facingChange || facingChange <= 0) return null;
-  const { x, y } = hexToPixel(leg.to.hex);
+  const anchor = overlayHexCenter(projection, leg.to.hex);
   return (
     <g
       data-testid={`pivot-indicator-${leg.to.hex.q}-${leg.to.hex.r}`}
@@ -122,29 +142,35 @@ function PivotIndicator({
       pointerEvents="none"
     >
       {/* Rotation glyph + facing-change MP, offset above the waypoint marker. */}
-      <text
-        x={x}
-        y={y - 16}
-        textAnchor="middle"
-        fontSize={11}
-        fontWeight={600}
-        fill="#0f172a"
-        stroke="#f8fafc"
-        strokeWidth={0.6}
-        paintOrder="stroke"
-      >
-        {`↻ ${facingChange} MP`}
-      </text>
+      <OverlayUpright projection={projection} anchor={anchor}>
+        {({ x, y }) => (
+          <text
+            x={x}
+            y={y - 16}
+            textAnchor="middle"
+            fontSize={11}
+            fontWeight={600}
+            fill="#0f172a"
+            stroke="#f8fafc"
+            strokeWidth={0.6}
+            paintOrder="stroke"
+          >
+            {`↻ ${facingChange} MP`}
+          </text>
+        )}
+      </OverlayUpright>
     </g>
   );
 }
 
 function LegCostChip({
   leg,
+  projection,
 }: {
   readonly leg: ILocomotionLeg;
+  readonly projection: ITabletopOverlayProjection | null;
 }): React.ReactElement {
-  const { x, y } = legMidpointPixel(leg);
+  const anchor = legMidpointPixel(leg, projection);
   const label = `${leg.mpCost} MP`;
   const width = Math.max(30, label.length * 8);
   return (
@@ -153,25 +179,31 @@ function LegCostChip({
       data-leg-mp={leg.mpCost}
       pointerEvents="none"
     >
-      <rect
-        x={x - width / 2}
-        y={y - 10}
-        width={width}
-        height={18}
-        rx={9}
-        fill="#0f172a"
-        fillOpacity={0.85}
-      />
-      <text
-        x={x}
-        y={y + 3}
-        textAnchor="middle"
-        fontSize={11}
-        fontWeight={600}
-        fill="#f8fafc"
-      >
-        {label}
-      </text>
+      <OverlayUpright projection={projection} anchor={anchor}>
+        {({ x, y }) => (
+          <>
+            <rect
+              x={x - width / 2}
+              y={y - 10}
+              width={width}
+              height={18}
+              rx={9}
+              fill="#0f172a"
+              fillOpacity={0.85}
+            />
+            <text
+              x={x}
+              y={y + 3}
+              textAnchor="middle"
+              fontSize={11}
+              fontWeight={600}
+              fill="#f8fafc"
+            >
+              {label}
+            </text>
+          </>
+        )}
+      </OverlayUpright>
     </g>
   );
 }
@@ -182,6 +214,7 @@ export function WaypointLayer({
   onPopLastWaypoint,
   testId = 'waypoint-layer',
 }: WaypointLayerProps): React.ReactElement | null {
+  const projection = useOverlayTabletopProjection();
   if (legs.length === 0) return null;
   const showCostChips = zoom >= COST_CHIP_MIN_ZOOM;
   const lastIndex = legs.length - 1;
@@ -190,8 +223,8 @@ export function WaypointLayer({
     <g data-testid={testId} data-waypoint-count={legs.length}>
       {/* Anchored leg polylines (composed path spine). */}
       {legs.map((leg, index) => {
-        const from = hexToPixel(leg.from.hex);
-        const to = hexToPixel(leg.to.hex);
+        const from = overlayHexCenter(projection, leg.from.hex);
+        const to = overlayHexCenter(projection, leg.to.hex);
         return (
           <line
             key={`waypoint-leg-${index}`}
@@ -209,10 +242,18 @@ export function WaypointLayer({
       })}
       {showCostChips &&
         legs.map((leg, index) => (
-          <LegCostChip key={`leg-chip-${index}`} leg={leg} />
+          <LegCostChip
+            key={`leg-chip-${index}`}
+            leg={leg}
+            projection={projection}
+          />
         ))}
       {legs.map((leg, index) => (
-        <PivotIndicator key={`leg-pivot-${index}`} leg={leg} />
+        <PivotIndicator
+          key={`leg-pivot-${index}`}
+          leg={leg}
+          projection={projection}
+        />
       ))}
       {legs.map((leg, index) => (
         <WaypointMarker
@@ -220,6 +261,7 @@ export function WaypointLayer({
           leg={leg}
           isLast={index === lastIndex}
           onPopLastWaypoint={onPopLastWaypoint}
+          projection={projection}
         />
       ))}
     </g>

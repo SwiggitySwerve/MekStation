@@ -66,6 +66,10 @@ import {
   nextRosterUnitSelection,
 } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
 import {
+  participationRefusalMessage,
+  participationRefusalReason,
+} from '@/pages-modules/gameplay/campaigns/missionLaunchPage.participationRefusal';
+import {
   CoopMissionLaunchSurface,
   SinglePlayerMissionLaunchSurface,
 } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.surfaces';
@@ -155,10 +159,32 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   // A replacement transport re-sends the choice current when it is seated.
   const localChoiceRef = useRef(localChoice);
   localChoiceRef.current = localChoice;
+  // The pick the server last accepted for this seat's verified player id.
+  // Null until an acceptance arrives, so a refusal never guesses a pick.
+  const [confirmedChoice, setConfirmedChoice] =
+    useState<CoopParticipationChoice | null>(null);
+  const confirmedChoiceRef = useRef(confirmedChoice);
+  confirmedChoiceRef.current = confirmedChoice;
+  const [participationRefusal, setParticipationRefusal] = useState<
+    string | null
+  >(null);
+  const handleLocalChoiceChange = useCallback(
+    (choice: CoopParticipationChoice) => {
+      setParticipationRefusal(null);
+      setLocalChoice(choice);
+    },
+    [],
+  );
 
   useEffect(() => {
     setSelectedRosterUnitIds(null);
   }, [campaignKey, missionKey]);
+
+  useEffect(() => {
+    confirmedChoiceRef.current = null;
+    setConfirmedChoice(null);
+    setParticipationRefusal(null);
+  }, [matchId, missionKey]);
 
   const handleToggleRosterUnit = useCallback(
     (unitId: string) => {
@@ -234,6 +260,31 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
             });
           }
           return transport.onFrame((message) => {
+            const refused =
+              message.kind === 'Error'
+                ? participationRefusalReason(message, matchId)
+                : null;
+            if (refused) {
+              // Only a pick the server accepted for this seat is restored.
+              const confirmed = confirmedChoiceRef.current;
+              setParticipationRefusal(
+                participationRefusalMessage(refused, confirmed),
+              );
+              if (confirmed && confirmed !== localChoiceRef.current) {
+                localChoiceRef.current = confirmed;
+                setLocalChoice(confirmed);
+              }
+              return;
+            }
+            if (
+              message.kind === 'CampaignParticipation' &&
+              message.matchId === matchId &&
+              message.playerId === seat.playerId &&
+              message.participation.missionId === missionKey
+            ) {
+              confirmedChoiceRef.current = message.participation.choice;
+              setConfirmedChoice(message.participation.choice);
+            }
             if (
               message.kind !== 'CampaignParticipation' ||
               message.matchId !== matchId ||
@@ -336,8 +387,12 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       missionDisplayName={missionDisplayName}
       onClearLaunchError={() => setLaunchError(null)}
       onLaunch={handleLaunch}
-      onLocalChoiceChange={setLocalChoice}
+      onLocalChoiceChange={handleLocalChoiceChange}
       otherChoice={otherChoice}
+      participationRefusal={participationRefusal}
+      participationUnconfirmed={
+        participationRefusal !== null && confirmedChoice !== localChoice
+      }
     />
   );
 }

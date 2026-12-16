@@ -8,19 +8,9 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
 
-export const MOTION_TYPE_OPTIONS: {
-  value: GroundMotionType;
-  label: string;
-}[] = [
-  { value: GroundMotionType.TRACKED, label: 'Tracked' },
-  { value: GroundMotionType.WHEELED, label: 'Wheeled' },
-  { value: GroundMotionType.HOVER, label: 'Hover' },
-  { value: GroundMotionType.VTOL, label: 'VTOL' },
-  { value: GroundMotionType.NAVAL, label: 'Naval' },
-  { value: GroundMotionType.HYDROFOIL, label: 'Hydrofoil' },
-  { value: GroundMotionType.SUBMARINE, label: 'Submarine' },
-  { value: GroundMotionType.WIGE, label: 'WiGE' },
-];
+export const MOTION_TYPE_OPTIONS = Object.values(GroundMotionType).map(
+  (value) => ({ value, label: value }),
+);
 
 export const ENGINE_TYPE_OPTIONS: {
   value: VehicleEngineType;

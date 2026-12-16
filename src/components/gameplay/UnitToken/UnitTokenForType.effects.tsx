@@ -1,8 +1,11 @@
 import React from 'react';
 
-import type { MovementTweenFrame } from '@/components/gameplay/animation/useMovementTween';
+import type {
+  MovementTweenFrame,
+  TweenPoint,
+} from '@/components/gameplay/animation/useMovementTween';
 import type { TacticalAnimation } from '@/stores/useAnimationQueue';
-import type { IGameEvent, IUnitToken } from '@/types/gameplay';
+import type { IGameEvent, IHexCoordinate, IUnitToken } from '@/types/gameplay';
 
 import { AmmoExplosionAura } from '@/components/gameplay/effects/AmmoExplosionAura';
 import { HeatGlow } from '@/components/gameplay/effects/HeatGlow';
@@ -137,14 +140,15 @@ export function renderJumpArc(
   unitId: string,
   movementAnimation: TacticalAnimation | undefined,
   tween: MovementTweenFrame,
+  projectHex: (hex: IHexCoordinate) => TweenPoint = hexToPixel,
 ): React.ReactElement | null {
   const path = movementAnimation?.path;
   if (!path || path.length <= 1) return null;
   if (movementAnimation.mode !== MovementType.Jump) return null;
   if (tween.reducedMotion || tween.arcOpacity <= 0) return null;
 
-  const start = hexToPixel(path[0]);
-  const end = hexToPixel(path[path.length - 1]);
+  const start = projectHex(path[0]);
+  const end = projectHex(path[path.length - 1]);
   const distance = Math.hypot(end.x - start.x, end.y - start.y);
   const lift = Math.max(24, distance * 0.2);
   const control = {

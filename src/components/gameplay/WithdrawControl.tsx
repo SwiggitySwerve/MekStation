@@ -15,7 +15,7 @@
  * @spec openspec/changes/add-combat-morale-and-withdrawal/tasks.md § 4.1
  */
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 // =============================================================================
 // Types
@@ -80,11 +80,11 @@ export function WithdrawControl({
   if (isWithdrawing) {
     return (
       <div
-        className={`flex items-center gap-2 rounded bg-amber-900/40 px-3 py-2 text-sm ${className}`}
+        className={`border-tactical-primary/40 flex h-9 items-center gap-2 rounded-md border px-2.5 text-[13px] ${className}`}
         data-testid="withdraw-control"
       >
         <span
-          className="font-medium text-amber-300"
+          className="text-tactical-primary font-medium"
           data-testid="withdraw-status"
         >
           Withdrawing
@@ -95,10 +95,10 @@ export function WithdrawControl({
 
   return (
     <div
-      className={`bg-surface-raised flex flex-col gap-2 rounded px-3 py-2 ${className}`}
+      className={`flex flex-col gap-2 ${className}`}
       data-testid="withdraw-control"
     >
-      <span className="text-text-theme-secondary text-xs font-medium uppercase">
+      <span className="text-tactical-text-muted text-[10px] font-semibold tracking-[0.12em] uppercase">
         Withdraw toward
       </span>
       <div
@@ -116,10 +116,10 @@ export function WithdrawControl({
             disabled={!enabled}
             onClick={() => setSelectedEdge(edge)}
             data-testid={`withdraw-edge-${edge}`}
-            className={`min-h-[44px] flex-1 rounded px-2 py-1 text-xs font-medium capitalize transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`focus-visible:ring-tactical-primary/70 min-h-11 flex-1 rounded-md border px-2 text-xs font-medium capitalize transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 lg:pointer-fine:min-h-9 ${
               selectedEdge === edge
-                ? 'bg-amber-700 text-white'
-                : 'bg-surface-deep text-text-theme-secondary hover:bg-surface-deep/80'
+                ? 'border-tactical-primary/70 bg-tactical-primary/15 text-tactical-primary'
+                : 'border-tactical-border bg-tactical-surface-raised text-tactical-text-secondary hover:border-tactical-border-strong'
             }`}
           >
             {edge}
@@ -132,10 +132,83 @@ export function WithdrawControl({
         onClick={handleDeclare}
         data-testid="withdraw-declare-button"
         aria-label={`Withdraw unit toward ${selectedEdge} edge`}
-        className="min-h-[44px] rounded bg-amber-700 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-amber-600 focus:ring-2 focus:ring-amber-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+        className="border-tactical-danger/70 bg-tactical-danger/15 text-tactical-text-strong hover:bg-tactical-danger/25 focus-visible:ring-tactical-primary/70 min-h-11 rounded-md border px-3 text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 lg:pointer-fine:min-h-9"
       >
         Withdraw
       </button>
+    </div>
+  );
+}
+
+export interface WithdrawDisclosureProps {
+  readonly unitId: string;
+  readonly onDeclareWithdrawal: (unitId: string, edge: WithdrawEdge) => void;
+}
+
+/**
+ * Compact entry point for the dock: one quiet button that opens the edge
+ * picker above the dock. Hosts render it only when withdrawal can be
+ * declared, so it is never a dead control. Escape closes the picker and
+ * returns focus to the button.
+ */
+export function WithdrawDisclosure({
+  unitId,
+  onDeclareWithdrawal,
+}: WithdrawDisclosureProps): React.ReactElement {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!wrapperRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [open]);
+
+  return (
+    <div className="relative" ref={wrapperRef}>
+      <button
+        ref={toggleRef}
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-label="Withdraw unit (choose an edge)"
+        onClick={() => setOpen((value) => !value)}
+        className="border-tactical-danger/35 text-tactical-danger hover:border-tactical-danger/70 hover:bg-tactical-danger/10 focus-visible:ring-tactical-primary/70 aria-expanded:border-tactical-danger/70 inline-flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none lg:pointer-fine:min-h-9"
+        data-testid="withdraw-disclosure-toggle"
+      >
+        Withdraw…
+      </button>
+      <div
+        id={panelId}
+        role="group"
+        aria-label="Declare withdrawal"
+        hidden={!open}
+        className="border-tactical-border bg-tactical-surface absolute right-0 bottom-full z-30 mb-2 w-[min(18rem,calc(100vw-2rem))] rounded-lg border p-3 shadow-xl shadow-black/50"
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape') return;
+          event.stopPropagation();
+          setOpen(false);
+          toggleRef.current?.focus();
+        }}
+      >
+        <WithdrawControl
+          unitId={unitId}
+          isWithdrawing={false}
+          enabled
+          onDeclareWithdrawal={(id, edge) => {
+            setOpen(false);
+            onDeclareWithdrawal(id, edge);
+          }}
+        />
+        <p className="text-tactical-allied mt-2 text-xs">
+          Withdrawal cannot be cancelled once declared.
+        </p>
+      </div>
     </div>
   );
 }

@@ -22,6 +22,7 @@ import {
   getWeaponRangeBracket,
   strictestApplicableMinimumRange,
 } from './range';
+import { viewerKnownTokenPosition } from './viewerTokenVisibility';
 import { SAME_HEX_ATTACK_DETAILS } from './weaponAttackDistance';
 import { weaponMountCoversTargetArc } from './weaponMountArcs';
 
@@ -134,13 +135,14 @@ export function targetIdsAtHex(
   readonly attackable: boolean;
 }[] {
   const key = coordToKey(hex);
+  // A contact sits only where the viewer knows it: never at the live hex of
+  // a hidden or unrecorded last-known unit (`viewerKnownTokenPosition`).
   return tokens
-    .filter(
-      (token) =>
-        !token.isDestroyed &&
-        token.side !== attacker.side &&
-        coordToKey(displayPositionForToken(token)) === key,
-    )
+    .filter((token) => {
+      if (token.isDestroyed || token.side === attacker.side) return false;
+      const position = viewerKnownTokenPosition(token);
+      return position !== null && coordToKey(position) === key;
+    })
     .map((token) => {
       const visibility = visibilityStateForToken(token);
       return {
@@ -149,14 +151,6 @@ export function targetIdsAtHex(
         attackable: visibility === 'visible',
       };
     });
-}
-
-function displayPositionForToken(token: IUnitToken): IHexCoordinate {
-  if (token.fogStatus === 'lastKnown' && token.lastKnownPosition) {
-    return token.lastKnownPosition;
-  }
-
-  return token.position;
 }
 
 function visibilityStateForToken(

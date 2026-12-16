@@ -19,6 +19,7 @@ import { SoloBattleReview } from '@/components/gameplay/soloReview/SoloBattleRev
 import { Button, PageLayout } from '@/components/ui';
 import { GameStatus } from '@/types/gameplay';
 
+import { usePrepareCommandId } from './usePrepareCommandId';
 import { useSoloOperations, type ISoloScreenProps } from './useSoloOperations';
 
 type Controller = ReturnType<typeof useSoloOperations>;
@@ -98,12 +99,9 @@ function BattleScreen({
       }
     >
       <ErrorNotice controller={controller} />
+      {/* The board comes first so the map and its units fit the first
+          desktop screen. The frozen rules stay one scroll below. */}
       <div className="space-y-4">
-        <BattleRulesSummary
-          heading="h2"
-          title="Rules frozen for this battle"
-          rules={session.config.houseRules}
-        />
         <SoloBattleBoard
           session={session}
           playerAdapted={playerAdapted}
@@ -115,6 +113,11 @@ function BattleScreen({
           onOpponent={() => void submit({ kind: 'StepOpponent', ...position })}
           onSimulate={() => void submit({ kind: 'Simulate', ...position })}
         />
+        <BattleRulesSummary
+          heading="h2"
+          title="Rules frozen for this battle"
+          rules={session.config.houseRules}
+        />
       </div>
     </PageLayout>
   );
@@ -122,6 +125,7 @@ function BattleScreen({
 
 export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
   const controller = useSoloOperations(props);
+  const prepareIds = usePrepareCommandId();
   const { screen, busy, submit, reload } = controller;
   const { onOpen } = props;
   if (!screen)
@@ -147,6 +151,11 @@ export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
       />
     );
   const { desk } = screen;
+  // The saved review carries the Prepare id as its launch id. Only an id this
+  // screen sent without receiving its review proves an earlier request saved.
+  const earlierReview =
+    desk.operation?.kind === 'review' &&
+    prepareIds.isUnanswered(desk.operation.request.launchId);
   return (
     <PageLayout
       title={desk.name}
@@ -163,23 +172,34 @@ export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
       <ErrorNotice controller={controller} />
       <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(20rem,1fr)]">
         <div className="min-w-0 space-y-5">
+          {earlierReview && (
+            <p
+              role="status"
+              className="border-border-theme bg-surface-raised text-text-theme-primary rounded-lg border p-4"
+            >
+              This is the review saved from your earlier request. Cancel it
+              before changing units.
+            </p>
+          )}
           {(desk.rules || desk.operation) && (
             <SoloDeploymentPanel
               key={desk.offers.map((o) => o.id).join(',')}
               desk={desk}
               busy={busy}
-              onPrepare={(input) =>
+              onPrepare={(input) => {
+                const proposal = { ...input, expected: desk.head };
+                const commandId = prepareIds.idFor(desk.campaignId, proposal);
                 void submit({
                   kind: 'Prepare',
-                  input: {
-                    ...input,
-                    commandId: crypto.randomUUID(),
-                    expected: desk.head,
-                  },
-                })
-              }
+                  input: { ...proposal, commandId },
+                }).then((saved) => saved && prepareIds.settle(commandId));
+              }}
               onLaunch={(request) => void submit({ kind: 'Launch', request })}
-              onCancel={(launchId) => void submit({ kind: 'Cancel', launchId })}
+              onCancel={(launchId) =>
+                void submit({ kind: 'Cancel', launchId }).then(
+                  (cancelled) => cancelled && prepareIds.settle(),
+                )
+              }
               onOpen={onOpen}
             />
           )}

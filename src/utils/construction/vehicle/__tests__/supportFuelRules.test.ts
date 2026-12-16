@@ -52,6 +52,7 @@ import {
 } from '../editorSourceRules';
 import {
   validateVehicleSourceRules,
+  VehicleSourceField,
   type VehicleSourceRuleInput,
 } from '../sourceRules';
 
@@ -271,6 +272,7 @@ describe('Pinned Air Car fuel requirement parity (native BLK + live editor + sta
     expect(status.isValid).toBe(false);
     expect(status.errors).toContainEqual({
       ruleId: 'VAL-VEHICLE-SOURCE',
+      sourceField: VehicleSourceField.FUEL,
       message: expectedFuel,
     });
   });

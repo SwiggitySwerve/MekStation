@@ -77,6 +77,28 @@ function readCanonicalVehicle(fileName: string): Record<string, unknown> {
   ) as Record<string, unknown>;
 }
 
+/** @spec openspec/specs/vehicle-unit-system/spec.md */
+it('reopens a saved railcar from the current chassis facts despite an older cached hull flag', () => {
+  const vehicle = mapToVehicleState(
+    readCanonicalVehicle('Flatbed Railcar.json'),
+  );
+  const saved = serializeCustomVehicleState(vehicle, {
+    id: vehicle.id,
+    chassis: vehicle.chassis,
+    variant: vehicle.model,
+    era: Era.RENAISSANCE,
+  });
+  const restored = mapToVehicleState({
+    ...saved,
+    vehicleEditor: { ...saved.vehicleEditor, isSuperheavy: true },
+  });
+  expect(restored).toMatchObject({
+    motionType: GroundMotionType.RAIL,
+    isSuperheavy: false,
+    armorAllocation: vehicle.armorAllocation,
+  });
+});
+
 async function importBlkSuccess(sourceText: string) {
   const result = await importBLKDefinition(sourceText);
   if (!result.success) {

@@ -14,7 +14,16 @@ import type { IBattleArmorRecordSheetUnitInput } from '@/services/printing/recor
 import type { BattleArmorState } from '@/stores/battleArmorState';
 import type { ManipulatorType } from '@/types/unit/PersonnelInterfaces';
 
+import { battleArmorInventory } from '@/services/printing/recordsheet/battleArmorInventory';
+import { getJavaArmorTechProgression } from '@/types/construction/ArmorIntroduction';
+import { TechBase } from '@/types/enums';
+import { isClanTechLevel } from '@/types/formats/ArmorTechSide';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
+import {
+  resolveBattleArmorArmorSelection,
+  resolveBattleArmorSourceArmorTech,
+} from '@/utils/construction/battlearmor/armorSelection';
+import { battleArmorCapabilities } from '@/utils/construction/battlearmor/battleArmorCapabilities';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 
 import {
@@ -67,6 +76,9 @@ export function buildBattleArmorUnitObject(
     unitType: 'battlearmor',
     squadSize: input.squadSize,
     troopers,
+    armorType: source && armorLabel(source),
+    capabilities: source && battleArmorCapabilities(source),
+    equipment: source && battleArmorInventory(source.equipment),
     manipulators: {
       left: String(input.leftManipulator),
       right: String(input.rightManipulator),
@@ -76,6 +88,24 @@ export function buildBattleArmorUnitObject(
     umuMP: input.umuMP,
     movementMode: source && toMovementMode(source.motionType),
   };
+}
+
+// MegaMekLab 62bf1936, PrintBattleArmor.java:135-137. The numeric
+// selection distinguishes native variants collapsed by the editor enum.
+function armorLabel(source: BattleArmorState): string | undefined {
+  const { armorTypeCode, armorEdited } = resolveBattleArmorArmorSelection(
+    source,
+    { normalizeLegacyZeroToStandard: true },
+  );
+  const tech = resolveBattleArmorSourceArmorTech(source, armorEdited);
+  const clan =
+    tech === undefined
+      ? source.techBase === TechBase.CLAN
+      : isClanTechLevel(tech);
+  return getJavaArmorTechProgression(armorTypeCode, clan)?.name.replace(
+    /^BA /,
+    '',
+  );
 }
 
 /**

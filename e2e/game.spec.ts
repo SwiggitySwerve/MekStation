@@ -294,21 +294,26 @@ test.describe('Action Bar @game', () => {
     await expect(page.getByTestId('tactical-action-dock')).toBeVisible();
   });
 
-  test('end-phase command is available', async () => {
-    // The legacy 'skip' action maps to the dock's End Phase command
-    // (heatEndCommands.ts: phaseConstraints include WeaponAttack).
-    const isVisible =
-      await sessionPage.commands.isActionVisible('heat-end.end-phase');
-    expect(isVisible).toBe(true);
+  test('the turn rail is the only phase advance', async ({ page }) => {
+    const advance = page.getByTestId('sp-advance-phase-button');
+    await expect(advance).toBeVisible();
+    await expect(advance).toHaveAccessibleName(/^End Phase/i);
+    await expect(page.getByRole('button', { name: /^End Phase/i })).toHaveCount(
+      1,
+    );
   });
 
-  test('clear-attacks command is available in weapon attack phase', async () => {
-    // Demo starts at weapon_attack phase; the dock surfaces the weapon
-    // family there (weaponAttackCommands.ts).
-    const isVisible = await sessionPage.commands.isActionVisible(
-      'weapon.clear-attacks',
-    );
-    expect(isVisible).toBe(true);
+  test('locked attack orders explain what is missing', async ({ page }) => {
+    const toggle = page.getByTestId('tactical-action-dock-locked-toggle');
+    const clear = page.getByTestId('command-btn-weapon.clear-attacks');
+    await expect(clear).toBeHidden();
+    await toggle.click();
+    await expect(clear).toBeVisible();
+    await expect(clear).toBeDisabled();
+    await expect(clear).toHaveAccessibleDescription(/unit/i);
+    await page.keyboard.press('Escape');
+    await expect(clear).toBeHidden();
+    await expect(toggle).toBeFocused();
   });
 
   test('skip action respects lock state', async ({ page }) => {
@@ -567,7 +572,8 @@ test.describe('Phase Transitions @game', () => {
     const expectedActions =
       PHASE_ACTIONS[phase as keyof typeof PHASE_ACTIONS] ?? [];
 
-    // Verify at least one expected action is available
+    await expect(page.getByTestId('sp-advance-phase-button')).toBeVisible();
+    await page.getByTestId('tactical-action-dock-locked-toggle').click();
     for (const action of expectedActions) {
       const isVisible = await sessionPage.commands.isActionVisible(action);
       expect(isVisible).toBe(true);

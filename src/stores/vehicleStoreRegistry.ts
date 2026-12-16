@@ -30,6 +30,14 @@ const vehicleRegistry = createStoreRegistry<
   createNewStore: createNewVehicleStore,
   createDefaultState: (options, id) =>
     createDefaultVehicleState({ ...options, id }),
+  // A missing native control-system tag and an explicit false are distinct.
+  // Only a new design should inherit the creation default.
+  mergeState: (defaults, saved, id) => ({
+    ...defaults,
+    ...saved,
+    id,
+    hasNoControlSystems: saved.hasNoControlSystems,
+  }),
   getIdFromState: (state) => state.id,
 });
 
@@ -96,7 +104,6 @@ export function duplicateVehicle(
     techBase: sourceState.techBase,
     motionType: sourceState.motionType,
     unitType: sourceState.unitType,
-    hasNoControlSystems: sourceState.hasNoControlSystems,
     isOmni: sourceState.isOmni,
     baseChassisTurretWeight: sourceState.baseChassisTurretWeight,
     baseChassisSecondaryTurretWeight:
@@ -108,6 +115,7 @@ export function duplicateVehicle(
   const mergedState: VehicleState = {
     ...newState,
     ...pickUnitTechBaseIdentity(sourceState),
+    hasNoControlSystems: sourceState.hasNoControlSystems,
     year: sourceState.year,
     sourcePublication: sourceState.sourcePublication,
     rulesLevel: sourceState.rulesLevel,
@@ -131,7 +139,6 @@ export function duplicateVehicle(
     secondaryTurret: sourceState.secondaryTurret
       ? { ...sourceState.secondaryTurret }
       : null,
-    isSuperheavy: sourceState.isSuperheavy,
     structureType: sourceState.structureType,
     crewSize: sourceState.crewSize,
     passengerSlots: sourceState.passengerSlots,

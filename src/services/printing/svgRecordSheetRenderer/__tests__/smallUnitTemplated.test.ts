@@ -67,6 +67,12 @@ function buildInfantryTemplate(soldierSlots: number): string {
   <text id="type"></text>
   <text id="bv"></text>
   <text id="armor_kit"></text>
+  <text id="mp_1"></text>
+  <text id="movement_mode_1"></text>
+  <text id="mp_2_label" visibility="hidden">Movement MP:</text>
+  <text id="mp_2" visibility="hidden">N/A</text>
+  <text id="movement_mode_2_label" visibility="hidden">Mode:</text>
+  <text id="movement_mode_2" visibility="hidden">N/A</text>
   <g><rect id="notes" x="${NOTES_BOX.x}" y="${NOTES_BOX.y}" width="${NOTES_BOX.width}" height="${NOTES_BOX.height}"/></g>
   ${damage.join('\n')}
   <g id="platoon">${slots.join('\n')}</g>
@@ -183,6 +189,37 @@ beforeEach(() => {
   mockFetch.mockReset();
   resetMmDataAssetService();
 });
+
+/** @spec openspec/specs/record-sheet-export/spec.md */
+it.each(['Jump', 'Leg'])(
+  'makes only occupied movement lines visible for %s infantry',
+  async (declaration) => {
+    mockTemplateOk(buildInfantryTemplate(30));
+    const svg = await renderInfantryTemplated({
+      ...infantryFixture(),
+      movement: {
+        declaration,
+        groundMP: 1,
+        jumpMP: declaration === 'Jump' ? 2 : 0,
+        umuMP: 0,
+      },
+    });
+    const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    const jumping = declaration === 'Jump';
+    for (const id of [
+      'mp_2_label',
+      'mp_2',
+      'movement_mode_2_label',
+      'movement_mode_2',
+    ]) {
+      expect(doc.getElementById(id)?.getAttribute('visibility')).toBe(
+        jumping ? 'visible' : 'hidden',
+      );
+    }
+    expect(doc.getElementById('mp_1')?.textContent).toBe(jumping ? '2' : '1');
+    if (jumping) expect(doc.getElementById('mp_2')?.textContent).toBe('1');
+  },
+);
 
 describe('infantry pip-count fidelity gate', () => {
   it('platoon pip-grid element count equals the trooper count', async () => {

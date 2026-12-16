@@ -9,6 +9,7 @@ import type {
   ProjectionExplanationInput,
 } from './tacticalMapProjection.types';
 
+import { formatDisclosedCombatTargets } from './combatTargetDisclosure';
 import { formatSignedCost } from './tacticalMapProjection.movementFormatting';
 
 export function appendCombatProjectionExplanation(
@@ -44,8 +45,11 @@ function appendCombatTargetProjectionExplanation(
   parts: string[],
   combat: ICombatRangeHex,
 ): void {
-  if (combat.hasTarget && combat.targetUnitIds.length > 0) {
-    parts.push(`targets ${combat.targetUnitIds.join(',')}`);
+  const targets = combat.hasTarget
+    ? formatDisclosedCombatTargets(combat, ',')
+    : null;
+  if (targets) {
+    parts.push(`targets ${targets}`);
   }
   if (combat.targetVisibilityState !== 'none') {
     parts.push(`visibility ${combat.targetVisibilityState}`);

@@ -1,7 +1,6 @@
 import { Button, Card, Badge } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { SavedDesignPicker } from '@/components/units/SavedDesignPicker';
-import { UNIT_TEMPLATES } from '@/constants/scenario/unitTemplates';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
 import { CANONICAL_LIBRARY_SOURCE_VERSION } from '@/lib/kernelPlugin/mekstation/mekstationGamePlugin';
 import { listCampaignSavedDesigns } from '@/services/units/listCampaignSavedDesigns';
@@ -10,26 +9,10 @@ import type { RosterStepProps } from './CreateCampaignPage.types';
 
 import { getAssignedUnitIdForPilot } from './CreateCampaignPage.utils';
 
-const EXPECTED_WIZARD_TEMPLATE_COUNT = 4;
-
-function getWizardTemplateOptions() {
-  if (
-    UNIT_TEMPLATES.length !== EXPECTED_WIZARD_TEMPLATE_COUNT ||
-    WIZARD_REPRESENTATIVE_UNITS.length !== EXPECTED_WIZARD_TEMPLATE_COUNT ||
-    UNIT_TEMPLATES.length !== WIZARD_REPRESENTATIVE_UNITS.length
-  ) {
-    throw new Error(
-      'Campaign wizard templates and representative units must stay aligned by weight class order.',
-    );
-  }
-
-  return UNIT_TEMPLATES.map((template, index) => ({
-    template,
-    representativeUnit: WIZARD_REPRESENTATIVE_UNITS[index],
-  }));
+/** Test id kept stable for e2e helpers: `add-unit-light-mech`, etc. */
+function stockTemplateTestId(weightClass: string): string {
+  return `add-unit-${weightClass.toLowerCase().replace(/\s+/g, '-')}-mech`;
 }
-
-const WIZARD_TEMPLATE_OPTIONS = getWizardTemplateOptions();
 
 const listSavedDesignIndex = (): Promise<readonly unknown[]> =>
   listCampaignSavedDesigns();
@@ -70,7 +53,7 @@ export function RosterStep({
           Stock Templates
         </h3>
         <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {WIZARD_TEMPLATE_OPTIONS.map(({ template, representativeUnit }) => (
+          {WIZARD_REPRESENTATIVE_UNITS.map((representativeUnit) => (
             <button
               key={representativeUnit.unitRef}
               type="button"
@@ -78,17 +61,17 @@ export function RosterStep({
               onClick={() =>
                 onAddTemplateUnit(
                   representativeUnit.unitName,
-                  template.tonnage,
+                  representativeUnit.tonnage,
                   representativeUnit.unitRef,
                   'canonical',
                   CANONICAL_LIBRARY_SOURCE_VERSION,
                 )
               }
               className="border-border-theme-subtle bg-surface-deep hover:border-accent/50 hover:bg-surface-raised/50 flex items-center gap-3 rounded-lg border p-3 text-left transition-all"
-              data-testid={`add-unit-${template.name.toLowerCase().replace(/\s+/g, '-')}`}
+              data-testid={stockTemplateTestId(representativeUnit.weightClass)}
             >
               <div className="bg-accent/10 text-accent flex h-10 w-10 items-center justify-center rounded-lg text-sm font-bold">
-                {template.tonnage}t
+                {representativeUnit.tonnage}t
               </div>
               <div>
                 <div className="text-text-theme-primary text-sm font-medium">
@@ -96,7 +79,8 @@ export function RosterStep({
                   {representativeUnit.unitName}
                 </div>
                 <div className="text-text-theme-muted text-xs">
-                  Walk {template.walkMP} / Jump {template.jumpMP}
+                  Walk {representativeUnit.walkMP} / Jump{' '}
+                  {representativeUnit.jumpMP}
                 </div>
               </div>
             </button>

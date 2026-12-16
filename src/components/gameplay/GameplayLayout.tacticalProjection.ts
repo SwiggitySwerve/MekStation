@@ -200,9 +200,10 @@ function buildMovementRangeLookup(
   }
   if (hoverMovementInfo) {
     const key = coordToKey(hoverMovementInfo.hex);
-    const entries = grouped.get(key) ?? [];
-    entries.push(hoverMovementInfo);
-    grouped.set(key, entries);
+    grouped.set(
+      key,
+      withHoverMovementRows(grouped.get(key) ?? [], hoverMovementInfo),
+    );
   }
 
   const lookup = new Map<string, IMovementRangeHex>();
@@ -210,6 +211,50 @@ function buildMovementRangeLookup(
     lookup.set(key, withSameHexMovementOptions(entries));
   });
   return lookup;
+}
+
+/** One row per mode; a merged envelope row expands into its alternatives. */
+function movementRowsByMode(
+  movement: IMovementRangeHex,
+): readonly IMovementRangeHex[] {
+  const options = movement.movementModeOptions;
+  if (!options || options.length <= 1) return [movement];
+  return options.map((option) => ({
+    ...movement,
+    ...option,
+    movementModeOptions: undefined,
+  }));
+}
+
+function sameMovementMode(a: IMovementRangeHex, b: IMovementRangeHex): boolean {
+  return a.movementType === b.movementType && a.movementMode === b.movementMode;
+}
+
+/**
+ * The live hover row is often the hex's own range row (the composer passes
+ * the merged envelope row back). It replaces that hex's row for the same mode,
+ * so its cost breakdown wins, but never duplicates a mode or hides a
+ * reachable one.
+ */
+function withHoverMovementRows(
+  rangeRows: readonly IMovementRangeHex[],
+  hoverMovementInfo: IMovementRangeHex,
+): IMovementRangeHex[] {
+  const baseRows = rangeRows.flatMap(movementRowsByMode);
+  const hoverRows = movementRowsByMode(hoverMovementInfo).filter(
+    (hoverRow) =>
+      hoverRow.reachable ||
+      !baseRows.some(
+        (baseRow) => baseRow.reachable && sameMovementMode(baseRow, hoverRow),
+      ),
+  );
+  return [
+    ...baseRows.filter(
+      (baseRow) =>
+        !hoverRows.some((hoverRow) => sameMovementMode(baseRow, hoverRow)),
+    ),
+    ...hoverRows,
+  ];
 }
 
 function buildCombatRangeLookup({

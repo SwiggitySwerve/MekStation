@@ -5,8 +5,10 @@
 
 export const SVG_NS = 'http://www.w3.org/2000/svg';
 
-// Base path for pip SVG files
-export const PIPS_BASE_PATH = '/record-sheets/biped_pips';
+export {
+  LOCATION_TO_PIP_NAME,
+  PIPS_BASE_PATH,
+} from '@/services/assets/bipedPipAssets';
 
 // MegaMek template element IDs
 export const ELEMENT_IDS = {
@@ -72,7 +74,7 @@ export const ARMOR_TEXT_IDS: Record<string, string> = {
 };
 
 // Structure text label IDs (for displaying IS point values)
-// Note: Head (HD) doesn't have a text element in the template - it's always 3 IS points
+// Head structure uses the template's three- or four-mark group, with no number label.
 export const STRUCTURE_TEXT_IDS: Record<string, string> = {
   CT: 'textIS_CT',
   LT: 'textIS_LT',
@@ -125,18 +127,6 @@ export const TRIPOD_STRUCTURE_PIP_GROUP_IDS: Record<string, string> = {
   LL: 'isPipsLL',
   RL: 'isPipsRL',
   CL: 'isPipsCL', // Center Leg (tripod-specific)
-};
-
-// Map from our location abbreviations to MegaMek pip file location names (for biped)
-export const LOCATION_TO_PIP_NAME: Record<string, string> = {
-  HD: 'Head',
-  CT: 'CT',
-  LT: 'LT',
-  RT: 'RT',
-  LA: 'LArm',
-  RA: 'RArm',
-  LL: 'LLeg',
-  RL: 'RLeg',
 };
 
 // Map from location abbreviations to template group IDs for armor pips

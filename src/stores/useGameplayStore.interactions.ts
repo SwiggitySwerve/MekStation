@@ -7,18 +7,21 @@
  * Zustand's `set` / `get` directly (typed against a minimal slice) so
  * the store can compose them as thin pass-throughs.
  *
- * Behavior is byte-for-byte identical to the original inline
- * implementation.
+ * Map selections use the same visibility policy as the movement preview.
  */
 
 import type { InteractiveSession } from '@/engine/GameEngine';
 
-import { Facing, GamePhase, MovementType } from '@/types/gameplay';
+import { Facing, GamePhase, GameSide, MovementType } from '@/types/gameplay';
 import {
   IGameSession,
   IGameplayUIState,
   IWeaponStatus,
 } from '@/types/gameplay';
+import {
+  buildViewerVisibility,
+  isUnitHiddenFromViewer,
+} from '@/utils/gameplay/viewerVisibility';
 
 import type { IAttackPlan } from './useGameplayStore.combatFlows';
 
@@ -231,17 +234,29 @@ export function fireWeaponsLogic(get: GetFn, set: SetFn): void {
 }
 
 /**
- * Find the unit (if any) sitting on the given hex. Centralised so the
- * three different click handlers ask the live engine state for the
- * occupant via the same lookup.
+ * Whether the interactive player sees a unit on the given hex. A unit fog
+ * hides from them (`isUnitHiddenFromViewer`, the rule behind every token's
+ * `fogStatus`) does not count, so a click on its hex reacts exactly as on an
+ * empty hex and never reveals the occupant. The interactive player is the
+ * Player side, as in the token-click flow. With fog off every unit counts.
  */
-function getOccupyingUnit(
+function hasViewerKnownOccupant(
   session: IGameSession,
+  interactiveSession: InteractiveSession,
   hex: { q: number; r: number },
-): { id: string } | undefined {
-  return Object.values(session.currentState.units).find(
+): boolean {
+  const occupants = Object.values(session.currentState.units).filter(
     (u) => u.position.q === hex.q && u.position.r === hex.r,
   );
+  if (occupants.length === 0 || session.config.fogOfWar !== true) {
+    return occupants.length > 0;
+  }
+  const viewer = buildViewerVisibility(
+    session,
+    interactiveSession.getGrid(),
+    GameSide.Player,
+  );
+  return occupants.some((unit) => !isUnitHiddenFromViewer(viewer, unit.id));
 }
 
 /**
@@ -250,6 +265,7 @@ function getOccupyingUnit(
  *   1. SelectMovement   -> commit the move via `moveUnit`
  *   2. WeaponAttack on a locked target + empty hex -> clear target
  *   3. SelectUnit on an empty hex -> drop the current unit selection
+ * "Empty" is as the viewer sees it: a hex holding only fogged units is empty.
  */
 export function handleInteractiveHexClickLogic(
   hex: { q: number; r: number },
@@ -280,7 +296,7 @@ export function handleInteractiveHexClickLogic(
     session.currentState.phase === GamePhase.WeaponAttack &&
     attackPlan.targetUnitId
   ) {
-    if (!getOccupyingUnit(session, hex)) {
+    if (!hasViewerKnownOccupant(session, interactiveSession, hex)) {
       clearAttackPlan();
       set({ interactivePhase: InteractivePhase.SelectTarget });
       return;
@@ -291,7 +307,7 @@ export function handleInteractiveHexClickLogic(
   // empty hex during the default SelectUnit phase clears the unit
   // selection so the action panel falls back to the placeholder copy.
   if (interactivePhase === InteractivePhase.SelectUnit && session) {
-    if (!getOccupyingUnit(session, hex)) {
+    if (!hasViewerKnownOccupant(session, interactiveSession, hex)) {
       set((state) => ({
         ui: { ...state.ui, selectedUnitId: null },
       }));

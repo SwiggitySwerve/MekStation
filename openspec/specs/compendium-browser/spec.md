@@ -146,7 +146,19 @@ The Compendium hub page SHALL provide clear navigation to all four major section
 
 ### Requirement: Unit Browser Filtering
 
-The unit browser SHALL support comprehensive filtering with 10 filter fields.
+The unit browser SHALL support comprehensive filtering with 10 filter fields. Search, filters and family selection SHALL be available while the catalog loads.
+
+#### Scenario: Begin searching before the catalog arrives
+
+- **WHEN** the player types a search while the selected family's catalog is loading
+- **THEN** the results area SHALL expose one loading status and withhold totals, rows, pagination and the empty state
+- **AND** the browser SHALL apply the current filters when the response arrives
+
+#### Scenario: Change family during a request
+
+- **WHEN** the player changes unit family
+- **THEN** the previous family's rows and totals SHALL clear while the selected family's catalog loads
+- **AND** an older response SHALL leave the current family and its results unchanged
 
 #### Scenario: Text search filter
 

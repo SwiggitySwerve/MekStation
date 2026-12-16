@@ -7,6 +7,13 @@ import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { logger } from '@/utils/logger';
 import { getLocationsForConfigurationString } from '@/utils/mech/mechLocationRegistry';
 
+import {
+  hasBipedPipAsset,
+  LOCATION_TO_PIP_NAME,
+  PIPS_BASE_PATH,
+} from './bipedPipAssets';
+import { offlineSheetLookup } from './offlineRecordSheet';
+
 export enum MechConfiguration {
   BIPED = 'Biped',
   QUAD = 'Quad',
@@ -73,24 +80,6 @@ const LOCATION_TO_MM_DATA_CODE: Record<string, string> = {
   [MechLocation.REAR_RIGHT_LEG]: 'RRL',
   [MechLocation.CENTER_LEG]: 'CL',
 };
-
-const LOCATION_ABBREV_TO_MM_DATA_CODE: Record<string, string> = {
-  HD: 'Head',
-  CT: 'CT',
-  LT: 'LT',
-  RT: 'RT',
-  LA: 'LArm',
-  RA: 'RArm',
-  LL: 'LLeg',
-  RL: 'RLeg',
-  FLL: 'FLL',
-  FRL: 'FRL',
-  RLL: 'RLL',
-  RRL: 'RRL',
-  CL: 'CL',
-};
-
-const PIPS_BASE_PATH = '/record-sheets/biped_pips';
 
 // Default configuration values
 const DEFAULT_VERSION = 'v0.3.1';
@@ -193,8 +182,7 @@ class MmDataAssetService {
     }
 
     // Return default config when no config file is available
-    // This allows the app to work even without fetched assets
-    // (will fall back to CDN/GitHub at runtime)
+    // Non-browser consumers can also reach the public mirrors.
     return {
       version: DEFAULT_VERSION,
       repository: DEFAULT_REPOSITORY,
@@ -278,12 +266,30 @@ class MmDataAssetService {
    *
    * @throws AssetLoadError if all sources fail
    */
-  loadSVG = async (path: string): Promise<string> => {
-    const cached = this.svgCache.get(path);
-    if (cached && Date.now() - cached.timestamp < this.CACHE_TTL_MS) {
-      return cached.content;
-    }
+  loadSVG = (path: string): Promise<string> =>
+    this.loadParsedSVG(path, (text) => text);
 
+  /**
+   * Validate before caching and validate cached text against each caller's
+   * expected drawing. A preload may have cached unverified text. A broken
+   * successful response must never select a different drawing.
+   */
+  async loadParsedSVG<T>(path: string, parse: (text: string) => T): Promise<T> {
+    const cached = this.svgCache.get(path);
+    const fresh = cached && Date.now() - cached.timestamp < this.CACHE_TTL_MS;
+    const content = fresh ? cached.content : await this.fetchSVG(path);
+    try {
+      const result = parse(content);
+      if (!fresh) this.svgCache.set(path, { content, timestamp: Date.now() });
+      return result;
+    } catch (error) {
+      if (fresh && this.svgCache.get(path) === cached)
+        this.svgCache.delete(path);
+      throw error;
+    }
+  }
+
+  private async fetchSVG(path: string): Promise<string> {
     // Ensure config is loaded for fallback URLs
     await this.loadConfig();
 
@@ -292,14 +298,32 @@ class MmDataAssetService {
     const attemptedSources: string[] = [];
 
     for (const { source, url } of sources) {
+      // Both web and desktop renderers ship with a same-origin asset policy
+      // (desktop/electron/securityPolicy.ts). A configured local mirror is OK.
+      if (typeof window !== 'undefined') {
+        try {
+          if (
+            new URL(url, window.location.href).origin !== window.location.origin
+          )
+            continue;
+        } catch {
+          continue;
+        }
+      }
       attemptedSources.push(`${source}: ${url}`);
 
       try {
-        const response = await fetch(url);
+        // A locally hosted app can still be reachable without internet.
+        // Consult the worker cache only when the request itself rejects.
+        const response = await fetch(url).catch(async (error: unknown) => {
+          if (source === 'local') {
+            const cached = await offlineSheetLookup(url);
+            if (cached?.ok) return cached;
+          }
+          throw error;
+        });
         if (response.ok) {
-          const content = await response.text();
-          this.svgCache.set(path, { content, timestamp: Date.now() });
-          return content;
+          return await response.text();
         }
         sourceErrors[source] = `HTTP ${response.status}`;
       } catch (error) {
@@ -310,7 +334,7 @@ class MmDataAssetService {
 
     // All sources failed - throw user-friendly error
     throw new AssetLoadError(path, attemptedSources, sourceErrors);
-  };
+  }
 
   loadArmorPipSVG = async (
     location: MechLocation | string,
@@ -346,16 +370,22 @@ class MmDataAssetService {
 
     const templatePromise = this.loadRecordSheetTemplate(config, paperSize);
 
-    const structurePromises = locations.map((loc) =>
-      this.loadStructurePipSVG(tonnage, loc).catch((error) => {
-        logger.warn('Failed to load structure pip SVG', {
-          tonnage,
-          location: loc,
-          error,
-        });
-        return null;
-      }),
-    );
+    const structurePromises = locations
+      .filter(
+        (loc) =>
+          config === MechConfiguration.BIPED &&
+          hasBipedPipAsset(this.getStructurePipPath(tonnage, loc)),
+      )
+      .map((loc) =>
+        this.loadStructurePipSVG(tonnage, loc).catch((error) => {
+          logger.warn('Failed to load structure pip SVG', {
+            tonnage,
+            location: loc,
+            error,
+          });
+          return null;
+        }),
+      );
 
     await Promise.all([templatePromise, ...structurePromises]);
   };
@@ -381,11 +411,8 @@ class MmDataAssetService {
   };
 
   private getLocationCode(location: MechLocation | string): string {
-    if (
-      typeof location === 'string' &&
-      LOCATION_ABBREV_TO_MM_DATA_CODE[location]
-    ) {
-      return LOCATION_ABBREV_TO_MM_DATA_CODE[location];
+    if (typeof location === 'string' && LOCATION_TO_PIP_NAME[location]) {
+      return LOCATION_TO_PIP_NAME[location];
     }
     return LOCATION_TO_MM_DATA_CODE[location] ?? 'CT';
   }

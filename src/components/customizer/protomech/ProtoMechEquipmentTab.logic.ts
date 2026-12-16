@@ -12,6 +12,7 @@ import {
   isProtoUltraheavyTonnage,
 } from '@/utils/construction/protomech';
 import { isProtoMechLoadoutMount } from '@/utils/construction/protomech/equipmentLegality';
+import { smallUnitEquipmentName } from '@/utils/construction/smallUnitEquipmentName';
 
 import { LOCATION_LABELS } from './ProtoMechStructureTab.logic';
 
@@ -53,7 +54,13 @@ export function useProtoMechEquipmentTabControls(
 
   const quad = chassisType === ProtoChassis.QUAD;
   const mounts = useMemo(
-    () => equipment.filter((m) => isProtoMechLoadoutMount(m.equipmentId)),
+    () =>
+      equipment
+        .filter((m) => isProtoMechLoadoutMount(m.equipmentId))
+        .map((mount) => ({
+          ...mount,
+          name: smallUnitEquipmentName(mount.name, mount.equipmentId),
+        })),
     [equipment],
   );
   const errors = useMemo(

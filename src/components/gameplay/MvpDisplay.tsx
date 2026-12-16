@@ -39,8 +39,9 @@ export interface MvpDisplayProps {
 // =============================================================================
 
 /**
- * Renders the MVP card or an empty-state when no winner-side unit
- * dealt damage (e.g., turn-limit draw or zero-damage concede).
+ * Renders the MVP card, or an empty state that names why there is no
+ * MVP: a draw has no winning side, otherwise no winner-side unit dealt
+ * damage (e.g., a zero-damage concede).
  */
 export function MvpDisplay({
   report,
@@ -63,7 +64,9 @@ export function MvpDisplay({
           Match MVP
         </Heading>
         <p className="text-text-theme-muted text-sm">
-          No MVP — no damage dealt by the winning side.
+          {report.winner === 'draw'
+            ? 'No MVP — the battle ended in a draw, so neither side won.'
+            : 'No MVP — no damage dealt by the winning side.'}
         </p>
       </div>
     );

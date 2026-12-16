@@ -1,6 +1,6 @@
 /**
- * Generic 'Mech stat templates, one per weight class: the scenario
- * generator's unit table and the campaign wizard's weight-class list.
+ * Generic 'Mech templates for scenario generation and legacy roster backfill.
+ * The campaign wizard uses the named designs in representativeUnits.ts.
  */
 
 export interface IWeaponTemplate {

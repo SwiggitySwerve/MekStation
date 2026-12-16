@@ -8,7 +8,10 @@
  *   (Requirement: Shared Template Record Sheet Renderer)
  */
 
-import { resetMmDataAssetService } from '@/services/assets/MmDataAssetService';
+import {
+  getMmDataAssetService,
+  resetMmDataAssetService,
+} from '@/services/assets/MmDataAssetService';
 
 import {
   TemplateRecordSheetRenderer,
@@ -35,6 +38,20 @@ function mockTemplateResponse(svg: string) {
   });
 }
 
+/** Serve successive 200 bodies for one template path; config is absent. */
+function mockTemplateBodies(path: string, bodies: readonly string[]) {
+  let served = 0;
+  mockFetch.mockImplementation(async (url: string) => {
+    if (url !== path) return { ok: false, status: 404 };
+    const body = bodies[Math.min(served++, bodies.length - 1)];
+    return { ok: true, text: () => Promise.resolve(body) };
+  });
+}
+
+function templateRequests(path: string): number {
+  return mockFetch.mock.calls.filter(([url]) => url === path).length;
+}
+
 describe('TemplateRecordSheetRenderer', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -59,6 +76,36 @@ describe('TemplateRecordSheetRenderer', () => {
       expect(renderer.root.tagName.toLowerCase()).toBe('svg');
     });
 
+    // @spec openspec/specs/record-sheet-export/spec.md
+    it('clears only sample fields before binding and dates only the copyright span', async () => {
+      mockTemplateResponse(`<svg xmlns="http://www.w3.org/2000/svg">
+        <text id="driver"> Lorem Ipsum </text>
+        <text id="engineType">Lorem Ipsum</text>
+        <text id="crew">Pilot <tspan id="name">Lorem Ipsum</tspan></text>
+        <text id="footer" transform="translate(11 22)"><tspan id="tspanCopyright">© %d</tspan><tspan> Legal</tspan></text>
+        <text id="lifeBoatsEscapePods">Life Boats/Escape Pods: %d/%d</text>
+        <text id="literal">Lorem Ipsum II</text>
+      </svg>`);
+      const renderer = new TemplateRecordSheetRenderer();
+      await renderer.loadTemplate('/x.svg');
+      const value = (id: string) =>
+        renderer.document.getElementById(id)?.textContent;
+      expect(value('driver')).toBe('');
+      expect(value('engineType')).toBe('');
+      expect(value('crew')).toBe('Pilot ');
+      expect(value('literal')).toBe('Lorem Ipsum II');
+      expect(value('lifeBoatsEscapePods')).toBe(
+        'Life Boats/Escape Pods: %d/%d',
+      );
+      expect(value('footer')).toBe(`© ${new Date().getFullYear()} Legal`);
+      expect(
+        renderer.root.querySelector('#footer')?.getAttribute('transform'),
+      ).toBe('translate(11 22)');
+      renderer.applyBindings({ name: 'Lorem Ipsum', driver: '100%d' });
+      expect(value('crew')).toBe('Pilot Lorem Ipsum');
+      expect(value('driver')).toBe('100%d');
+    });
+
     it('throws when accessing document before a template is loaded', () => {
       const renderer = new TemplateRecordSheetRenderer();
       expect(() => renderer.document).toThrow('Template not loaded');
@@ -72,9 +119,80 @@ describe('TemplateRecordSheetRenderer', () => {
         renderer.loadTemplate('/record-sheets/templates_us/missing.svg'),
       ).rejects.toThrow();
     });
+
+    // @spec openspec/specs/record-sheet-export/spec.md
+    it.each([
+      ['an HTML page', '<!DOCTYPE html><html><body>Not found</body></html>'],
+      ['malformed SVG', '<svg xmlns="http://www.w3.org/2000/svg"><text>'],
+    ])(
+      'does not cache %s served with 200, so Retry refetches',
+      async (_label, badBody) => {
+        const path = '/record-sheets/templates_us/retry.svg';
+        mockTemplateBodies(path, [badBody, TEMPLATE_SVG]);
+
+        await expect(
+          new TemplateRecordSheetRenderer().loadTemplate(path),
+        ).rejects.toThrow();
+        const retry = new TemplateRecordSheetRenderer();
+        await retry.loadTemplate(path);
+        expect(retry.document.getElementById('type')).not.toBeNull();
+        await new TemplateRecordSheetRenderer().loadTemplate(path);
+
+        expect(templateRequests(path)).toBe(2);
+      },
+    );
+
+    it('evicts a fresh cached body that fails to parse as a template', async () => {
+      const path = '/record-sheets/templates_us/preloaded.svg';
+      mockTemplateBodies(path, [
+        '<html>Preloaded error page</html>',
+        TEMPLATE_SVG,
+      ]);
+      await getMmDataAssetService().loadSVG(path);
+
+      await expect(
+        new TemplateRecordSheetRenderer().loadTemplate(path),
+      ).rejects.toThrow();
+      const retry = new TemplateRecordSheetRenderer();
+      await retry.loadTemplate(path);
+
+      expect(retry.root.tagName.toLowerCase()).toBe('svg');
+      expect(templateRequests(path)).toBe(2);
+    });
   });
 
   describe('applyBindings', () => {
+    // @spec openspec/specs/record-sheet-export/spec.md
+    it('fits measured overflow to the original field width without stretching short text', async () => {
+      mockTemplateResponse(`<svg xmlns="http://www.w3.org/2000/svg">
+        <text id="type" style="font-size:7.2px;mml-field-width:70.25">Lorem Ipsum</text>
+        <text id="role" style="mml-field-width: 50;">Lorem Ipsum</text>
+        <text id="unused" style="mml-field-width:12">Native</text>
+        <text id="tonnage" style="mml-field-width:bad"/>
+      </svg>`);
+      const renderer = new TemplateRecordSheetRenderer();
+      await renderer.loadTemplate('/x.svg');
+      renderer.mount();
+      const type = renderer.root.querySelector('#type')!;
+      for (const el of renderer.root.querySelectorAll('text')) {
+        Object.defineProperty(el, 'getComputedTextLength', {
+          value: () => (el.textContent?.length ?? 0) * 5,
+        });
+      }
+      renderer.applyBindings({
+        type: 'Basilisk ProtoMech (Quad)',
+        role: 'Scout',
+        tonnage: '7',
+      });
+      expect(type.getAttribute('textLength')).toBe('70.25');
+      expect(type.getAttribute('lengthAdjust')).toBe('spacingAndGlyphs');
+      expect(renderer.root.querySelectorAll('[textLength]')).toHaveLength(1);
+      renderer.applyBindings({ type: 'Centaur' });
+      expect(type.hasAttribute('textLength')).toBe(false);
+      expect(type.hasAttribute('lengthAdjust')).toBe(false);
+      renderer.unmount();
+    });
+
     it('injects text by element ID', async () => {
       mockTemplateResponse(TEMPLATE_SVG);
       const renderer = new TemplateRecordSheetRenderer();

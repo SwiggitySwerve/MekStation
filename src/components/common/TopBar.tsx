@@ -6,6 +6,7 @@ import { useRouter } from 'next/router';
  */
 import React, { useState, useEffect } from 'react';
 
+import { PROJECT_REPOSITORY_URL } from '@/constants/projectLinks';
 import { useMobileSidebarSelector } from '@/stores/useNavigationStore';
 
 import { CustomizerAppMenu } from './CustomizerAppMenu';
@@ -89,7 +90,7 @@ const TopBar: React.FC = () => {
   if (router.pathname.startsWith('/customizer')) {
     return (
       <header
-        className="bg-surface-base border-border-theme relative z-40 flex h-14 shrink-0 items-center gap-1 border-b px-1 sm:px-2 md:h-12 md:gap-0 print:hidden"
+        className="bg-surface-base border-border-theme relative z-40 flex h-14 shrink-0 items-center gap-1 border-b px-1 max-sm:[--spacing:4px] sm:px-2 md:h-12 md:gap-0 print:hidden"
         data-testid="customizer-command-header"
       >
         <CustomizerAppMenu
@@ -255,7 +256,7 @@ const TopBar: React.FC = () => {
                 <GearIcon />
               </Link>
               <a
-                href="https://github.com/SwiggitySwerve/MekStation"
+                href={PROJECT_REPOSITORY_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised/50 rounded-lg p-2 transition-colors"

@@ -220,16 +220,18 @@ function assertTerrainAndElevationBadges(
       'data-projection-mode',
       projectionMode,
     );
-    assertTerrainElevationProjectionMetadata(
-      screen.getByTestId(`hex-terrain-label-${q}-${r}`),
-      terrain,
-    );
-    expect(
-      screen.getByTestId(`hex-terrain-label-${q}-${r}`).querySelector('rect'),
-    ).toHaveAttribute('height', '11');
-    expect(
-      screen.getByTestId(`hex-terrain-label-${q}-${r}`).querySelector('text'),
-    ).toHaveAttribute('font-size', '7');
+    const badge = screen.getByTestId(`hex-terrain-label-${q}-${r}`);
+    assertTerrainElevationProjectionMetadata(badge, terrain);
+    if (badge.getAttribute('data-terrain-badge-display') === 'art') {
+      expect(badge.querySelector('desc')).toHaveTextContent(
+        TERRAIN_BADGE_BY_TYPE[terrainType],
+      );
+      expect(badge.querySelector('rect, text')).toBeNull();
+    } else {
+      expect(badge).toHaveAttribute('data-terrain-badge-display', 'inscribed');
+      expect(badge.querySelector('rect')).toHaveAttribute('height', '9');
+      expect(badge.querySelector('text')).toHaveAttribute('font-size', '7');
+    }
 
     const elevationBadgeTestId = `hex-elevation-label-${q}-${r}`;
     const shouldRenderElevationBadge =
@@ -263,11 +265,11 @@ function assertTerrainAndElevationBadges(
     assertTerrainElevationProjectionMetadata(elevationBadge, terrain);
     expect(elevationBadge.querySelector('rect')).toHaveAttribute(
       'height',
-      '14',
+      '12',
     );
     expect(elevationBadge.querySelector('text')).toHaveAttribute(
       'font-size',
-      '10',
+      '9',
     );
   }
 }

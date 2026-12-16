@@ -245,8 +245,8 @@ export default function ShareLinkPage(): React.JSX.Element {
         <title>Share Link - MekStation</title>
       </Head>
       <PageLayout
-        title="Share Link Accessed"
-        subtitle="This share link grants you access to shared content"
+        title="Share Link Validated"
+        subtitle="This share link is valid and one use was recorded"
         backLink="/"
         backLabel="Go Home"
       >
@@ -258,7 +258,7 @@ export default function ShareLinkPage(): React.JSX.Element {
               className="mx-auto mb-2 text-green-400"
               aria-hidden="true"
             />
-            <h2 className="text-xl font-bold text-green-400">Access Granted</h2>
+            <h2 className="text-xl font-bold text-green-400">Link Validated</h2>
           </div>
 
           <div className="space-y-4">
@@ -305,18 +305,14 @@ export default function ShareLinkPage(): React.JSX.Element {
 
           <div className="bg-surface-deep mt-6 rounded-lg p-4">
             <p className="text-text-theme-secondary text-center text-sm">
-              You now have{' '}
-              <span className="text-text-theme-primary font-medium">
-                {formatLevel(link.level)}
-              </span>{' '}
-              access to the shared content. The content should be available in
-              your vault.
+              This link was validated and one use was recorded. No content has
+              been added to your vault.
             </p>
           </div>
 
           <div className="mt-6">
             <Button variant="primary" className="w-full" onClick={handleGoHome}>
-              Go to Vault
+              Go Home
             </Button>
           </div>
         </Card>

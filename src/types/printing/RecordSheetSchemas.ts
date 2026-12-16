@@ -7,6 +7,7 @@ import {
   MECH_CREW_TYPES,
 } from '@/types/pilot/MechCrewType';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { infantryEditorSchema } from '@/types/unit/SmallUnitSerialization';
 
 import {
   RECORD_SHEET_VEHICLE_ARMOR_LOCATIONS,
@@ -206,6 +207,7 @@ export const VehicleRecordSheetDataSchema = z.object({
   turretConfig: z.enum(['None', 'Single', 'Dual', 'Front', 'Rear', 'Sponson']),
   cruiseMP: z.number(),
   flankMP: z.number(),
+  jumpMP: z.number().optional(),
   armorType: z.string(),
   armorLocations: z.array(VehicleLocationArmorSchema),
   crew: z.array(VehicleCrewMemberSchema),
@@ -257,6 +259,16 @@ export const BattleArmorRecordSheetDataSchema = z.object({
   header: RecordSheetHeaderSchema,
   squadSize: z.number(),
   troopers: z.array(BattleArmorTrooperSchema),
+  armorType: z.string().optional(),
+  capabilities: z
+    .object({
+      mechanized: z.boolean(),
+      swarm: z.boolean(),
+      leg: z.boolean(),
+      ap: z.boolean(),
+    })
+    .optional(),
+  equipment: z.array(RecordSheetEquipmentSchema).optional(),
   manipulators: z.object({ left: z.string(), right: z.string() }),
   jumpMP: z.number(),
   walkMP: z.number(),
@@ -286,6 +298,7 @@ export const InfantryPlatoonCompositionSheetSchema = z.object({
 export const InfantryWeaponSheetSchema = z.object({
   name: z.string(),
   damage: numberOrStringSchema,
+  infantryDamage: z.number().nonnegative().optional(),
   /** Absent only for an unresolved weapon, which has no facts to print. */
   minimumRange: z.number().optional(),
   shortRange: z.number().optional(),
@@ -309,6 +322,10 @@ export const InfantryRecordSheetDataSchema = z.object({
   platoonSize: z.number(),
   platoonComposition: InfantryPlatoonCompositionSheetSchema,
   motiveType: z.enum(['Foot', 'Motorized', 'Jump', 'Mechanized', 'Beast']),
+  movement: infantryEditorSchema
+    .pick({ groundMP: true, jumpMP: true, umuMP: true })
+    .extend({ declaration: z.string().min(1) })
+    .optional(),
   armorKit: z.string(),
   primaryWeapon: InfantryWeaponSheetSchema,
   secondaryWeapons: z.array(InfantrySecondaryWeaponSheetSchema),
@@ -343,10 +360,15 @@ export const ProtoMechRecordSheetDataSchema = z.object({
   pointSize: z.number(),
   protos: z.array(ProtoMechUnitSchema),
   mainGun: z.string().optional(),
+  hasMainGun: z.boolean().optional(),
+  isQuad: z.boolean().optional(),
   mainGunAmmo: z.number().optional(),
   hasUMU: z.boolean(),
   isGlider: z.boolean(),
   walkMP: z.number(),
+  runMP: z.number().int().nonnegative().optional(),
+  boostedRunMP: z.number().int().nonnegative().optional(),
+  umuMP: z.number().int().nonnegative().optional(),
   jumpMP: z.number(),
   equipment: z.array(RecordSheetEquipmentSchema),
   pilot: RecordSheetPilotSchema.optional(),

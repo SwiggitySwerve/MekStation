@@ -195,7 +195,7 @@ describe('HexMapDisplay tactical visual layers', () => {
     expect(contactRing).toHaveAttribute('cx', `${contactDisplayCenter.x}`);
     expect(contactRing).toHaveAttribute('cy', `${contactDisplayCenter.y}`);
     expect(contactRing).toHaveAccessibleName(
-      'Last Contact sensor ring; range 2 hexes; displayed at 1,0; position source last-known; visibility lastKnown',
+      'Unknown contact sensor ring; range 2 hexes; displayed at 1,0; position source last-known; visibility lastKnown',
     );
     expect(screen.queryByTestId('sensor-ring-hidden-contact')).toBeNull();
     expect(screen.getByTestId('fog-marker-contact')).toBeInTheDocument();

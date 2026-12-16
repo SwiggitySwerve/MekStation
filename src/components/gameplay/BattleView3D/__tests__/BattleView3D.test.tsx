@@ -71,20 +71,37 @@ describe('BattleView3D', () => {
     expect(sceneProps.current?.validTargetUnitIds).toBe(validTargetUnitIds);
   });
 
-  it('is a labelled region that points screen-reader users to the 2.5D board', async () => {
+  it('is a labelled Orbit inspection region that points screen-reader users back to Tabletop', async () => {
     renderView();
     await screen.findByTestId('scene-stub');
     const region = screen.getByRole('region');
     expect(region).toBe(screen.getByTestId('battle-view-3d'));
     expect(region).toHaveAccessibleName(
-      expect.stringContaining('turn off 3D View for the accessible 2.5D board'),
+      'Orbit 3D inspection, camera heading 0 degrees. Press Q or E to rotate the camera. Orbit is visual only; choose Back to Tabletop for the accessible play view.',
     );
+    expect(region).toHaveAttribute(
+      'aria-roledescription',
+      'Orbit 3D inspection',
+    );
+    // No retired "3D View" or "2.5D" wording reaches the player.
+    expect(region.textContent).not.toMatch(/3D View|2\.5D/);
+  });
+
+  it('names its camera controls after Orbit', async () => {
+    renderView();
+    await screen.findByTestId('scene-stub');
+    expect(
+      screen.getByRole('button', { name: 'Rotate Orbit Camera Left' }),
+    ).toHaveAttribute('title', 'Rotate Orbit Camera Left (Q)');
+    expect(
+      screen.getByRole('button', { name: 'Rotate Orbit Camera Right' }),
+    ).toHaveAttribute('title', 'Rotate Orbit Camera Right (E)');
   });
 
   it('hands focus back to the host when it unmounts with focus inside', async () => {
     const view = renderView();
     await screen.findByTestId('scene-stub');
-    screen.getByRole('button', { name: 'Rotate 3D Camera Left' }).focus();
+    screen.getByRole('button', { name: 'Rotate Orbit Camera Left' }).focus();
     view.unmount();
     expect(view.onUnmountWithFocus).toHaveBeenCalledTimes(1);
   });
@@ -113,7 +130,7 @@ describe('BattleView3D', () => {
     expect(sceneProps.current?.headingStep).toBe(0);
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Rotate 3D Camera Right' }),
+      screen.getByRole('button', { name: 'Rotate Orbit Camera Right' }),
     );
     expect(host).toHaveAttribute('data-heading-step', '1');
     expect(screen.getByTestId('battle-view-3d-heading')).toHaveTextContent(
@@ -127,6 +144,51 @@ describe('BattleView3D', () => {
 
     fireEvent.keyDown(host, { key: 'e' });
     expect(host).toHaveAttribute('data-heading-step', '0');
+  });
+
+  it('keeps the camera buttons top right, clear of the map tools tray and inset by the unit tray', async () => {
+    renderView();
+    await screen.findByTestId('scene-stub');
+    const host = screen.getByTestId('battle-view-3d');
+    const classes = screen
+      .getByTestId('battle-view-3d-heading-controls')
+      .className.split(/\s+/);
+    // The Lenses / Event Log tray owns the map's top-left corner and the
+    // camera toolbar its bottom right; the unit tray covers the right edge
+    // by --tactical-tray-width on wide layouts (0px when narrow).
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        'absolute',
+        'z-10',
+        'top-2',
+        'right-2',
+        'lg:top-4',
+        'lg:right-4',
+        'lg:mr-[var(--tactical-tray-width,0px)]',
+      ]),
+    );
+    expect(classes.filter((name) => /(^|:)(left|bottom)-/.test(name))).toEqual(
+      [],
+    );
+
+    // Both directions step the heading from the buttons themselves.
+    const left = screen.getByRole('button', {
+      name: 'Rotate Orbit Camera Left',
+    });
+    const right = screen.getByRole('button', {
+      name: 'Rotate Orbit Camera Right',
+    });
+    fireEvent.click(right);
+    expect(host).toHaveAttribute('data-heading-step', '1');
+    fireEvent.click(left);
+    expect(host).toHaveAttribute('data-heading-step', '0');
+    fireEvent.click(left);
+    expect(host).toHaveAttribute('data-heading-step', '5');
+    for (const button of [left, right]) {
+      expect(button.className.split(/\s+/)).toEqual(
+        expect.arrayContaining(['min-h-[44px]', 'min-w-[44px]']),
+      );
+    }
   });
 
   it('accepts a heading snapped by an orbit drag', async () => {

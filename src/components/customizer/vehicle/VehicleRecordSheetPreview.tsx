@@ -41,7 +41,7 @@ export function VehicleRecordSheetPreview({
 }: VehicleRecordSheetPreviewProps): React.ReactElement {
   const unitObject = useVehicleRecordSheetUnit();
 
-  const canvasRef = useRecordSheetCanvasRenderer({
+  const drawing = useRecordSheetCanvasRenderer({
     unitObject,
     paperSize,
     errorMessage: 'Error rendering vehicle record sheet preview:',
@@ -50,7 +50,7 @@ export function VehicleRecordSheetPreview({
 
   return (
     <RecordSheetCanvasPreview
-      canvasRef={canvasRef}
+      {...drawing}
       testId="vehicle-record-sheet-canvas"
       width={width}
       height={height}

@@ -1,6 +1,6 @@
 /**
  * HotkeyHelpOverlay — modal that lists every in-app keyboard
- * shortcut, grouped by category (Camera, Overlays, Combat, Help).
+ * shortcut, grouped by category (Camera, Movement, Overlays, Combat, Help).
  *
  * Why a modal rather than a tooltip:
  *   - Spec § 6 requires the overlay to open on `?`, close on Esc, and
@@ -23,6 +23,14 @@ import React, { useCallback, useEffect, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 
+import {
+  ARC_TOGGLE_LABEL,
+  MAP_ROTATE_LEFT_KEY,
+  MAP_ROTATE_RIGHT_KEY,
+  POSTURE_SHORTCUTS,
+  REMOVE_LAST_WAYPOINT_KEY,
+} from './tacticalShortcuts';
+
 const HINT_STORAGE_KEY = 'mekstation.camera.hotkeyHintSeen';
 
 interface IHotkeyEntry {
@@ -36,8 +44,8 @@ interface IHotkeyGroup {
 }
 
 /**
- * Source of truth for the hotkey list. Updating a shortcut's label
- * here ripples into both the modal and the optional hint badge.
+ * The hotkey list. Movement, rotation and arc keys come from
+ * `tacticalShortcuts`, the owner the listeners read.
  */
 const HOTKEY_GROUPS: readonly IHotkeyGroup[] = [
   {
@@ -51,13 +59,30 @@ const HOTKEY_GROUPS: readonly IHotkeyGroup[] = [
       { keys: ['+'], description: 'Zoom in (10% per press)' },
       { keys: ['-'], description: 'Zoom out (10% per press)' },
       { keys: ['Space'], description: 'Recenter on the selected unit' },
+      {
+        keys: [MAP_ROTATE_LEFT_KEY, MAP_ROTATE_RIGHT_KEY],
+        description: 'Rotate the tabletop or isometric view (map focused)',
+      },
+    ],
+  },
+  {
+    title: 'Movement',
+    entries: [
+      ...POSTURE_SHORTCUTS.map((shortcut) => ({
+        keys: [shortcut.key],
+        description: `Add ${shortcut.label} (when legal)`,
+      })),
+      {
+        keys: [REMOVE_LAST_WAYPOINT_KEY],
+        description: 'Remove the last waypoint',
+      },
     ],
   },
   {
     title: 'Overlays',
     entries: [
       { keys: ['M'], description: 'Toggle the minimap' },
-      { keys: ['A'], description: 'Toggle firing arcs' },
+      { keys: [ARC_TOGGLE_LABEL], description: 'Toggle firing arcs' },
       { keys: ['L'], description: 'Toggle line-of-sight lines' },
     ],
   },
@@ -245,8 +270,8 @@ export function HotkeyHintBadge(): React.ReactElement | null {
         Press <KeyCap label="?" /> for shortcuts.
       </span>
       <span className="hidden lg:inline">
-        Press <KeyCap label="?" /> for shortcuts. <KeyCap label="A" /> arcs,{' '}
-        <KeyCap label="L" /> LOS.
+        Press <KeyCap label="?" /> for shortcuts.{' '}
+        <KeyCap label={ARC_TOGGLE_LABEL} /> arcs, <KeyCap label="L" /> LOS.
       </span>
       <button
         type="button"

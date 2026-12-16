@@ -2,7 +2,6 @@ import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 
-import { LocalStorageService } from '../services/local/LocalStorageService';
 import {
   IAddRecentFileParams,
   RecentFilesService,
@@ -25,7 +24,6 @@ interface IMainIpcContext {
   readonly checkForUpdates: () => Promise<void>;
   readonly createBackup: () => Promise<boolean>;
   readonly developmentMode: boolean;
-  readonly getLocalStorage: () => LocalStorageService | null;
   readonly getMainWindow: () => BrowserWindow | null;
   readonly getMenuManager: () => MenuManager | null;
   readonly getRecentFilesService: () => RecentFilesService | null;
@@ -38,7 +36,6 @@ export function setupIpcHandlers({
   checkForUpdates,
   createBackup,
   developmentMode,
-  getLocalStorage,
   getMainWindow,
   getMenuManager,
   getRecentFilesService,
@@ -243,9 +240,19 @@ export function setupIpcHandlers({
         case 'checkForUpdates':
           await checkForUpdates();
           return { success: true };
-        case 'clearCache':
-          await getLocalStorage()?.clear();
+        case 'clearCache': {
+          // Clears only the HTTP web cache. Saved data, the database and
+          // storage (clearStorageData) are never touched here.
+          const mainWindow = getMainWindow();
+          if (!mainWindow || mainWindow.isDestroyed()) {
+            return {
+              success: false,
+              error: 'Web cache is unavailable: no open application window.',
+            };
+          }
+          await mainWindow.webContents.session.clearCache();
           return { success: true };
+        }
         default:
           return { success: false, error: `Unknown method: ${method}` };
       }

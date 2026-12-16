@@ -141,6 +141,51 @@ describe('ScenarioConfigStep — Scenario Type + AI Tier selectors', () => {
   });
 });
 
+describe('ScenarioConfigStep — accessible controls and force summary', () => {
+  beforeEach(() => {
+    seedGameWithStep();
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('names every scenario control programmatically', () => {
+    render(<ScenarioConfigStep />);
+
+    expect(screen.getByRole('slider', { name: 'Difficulty' })).toHaveValue('1');
+    expect(
+      screen.getByRole('combobox', { name: 'Enemy Faction' }),
+    ).toHaveDisplayValue('Pirates');
+    expect(
+      screen.getByRole('combobox', { name: 'Biome (optional)' }),
+    ).toHaveDisplayValue('Random');
+    expect(
+      screen.getByRole('slider', { name: 'Battle Modifiers' }),
+    ).toHaveValue('2');
+    expect(
+      screen.getByRole('switch', { name: 'Allow Negative Modifiers' }),
+    ).toBeChecked();
+  });
+
+  it('shows the default faction when the stored config has none', () => {
+    render(<ScenarioConfigStep />);
+
+    expect(
+      useQuickGameStore.getState().game?.scenarioConfig.enemyFaction,
+    ).toBeUndefined();
+    expect(screen.getByRole('combobox', { name: 'Enemy Faction' })).toHaveValue(
+      'PIR',
+    );
+  });
+
+  it('counts a single player unit in the singular', () => {
+    render(<ScenarioConfigStep />);
+
+    expect(screen.getByText(/^1 unit, 1,897 BV$/)).toBeInTheDocument();
+  });
+});
+
 describe('ScenarioConfigStep generates the selected scenario and opposing pilots', () => {
   beforeEach(() => {
     jest.useFakeTimers().setSystemTime(54321);

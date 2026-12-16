@@ -1,4 +1,5 @@
 import type {
+  CommandAvailability,
   ITacticalCommandContext,
   TacticalActionHandler,
 } from '@/types/gameplay';
@@ -9,19 +10,15 @@ import type {
   TacticalTurnRailProps,
 } from './TacticalTurnRail';
 
+import { resolveAvailability } from './TacticalActionDock/TacticalActionDock.commandButton';
+import { isPhaseAdvanceCommand } from './TacticalActionDock/TacticalActionDock.model';
 import { buildCommandRegistry } from './TacticalActionDock/useCommandRegistry';
-
-const PHASE_ADVANCE_COMMAND_IDS: ReadonlySet<string> = new Set([
-  'heat-end.begin-round',
-  'heat-end.end-phase',
-  'heat.continue',
-  'heat-end.next-turn',
-]);
 
 type PhaseBlocker = TacticalTurnRailProps['projection']['blockers'][number];
 
 interface BuildPhaseAdvanceControlParams {
   readonly actionContext: ITacticalCommandContext;
+  readonly commandGate?: CommandAvailability;
   readonly shellMode: ShellMode;
   readonly phaseQueueProjection: TacticalTurnRailProps['projection'];
   readonly units: readonly { readonly id: string; readonly name: string }[];
@@ -30,6 +27,7 @@ interface BuildPhaseAdvanceControlParams {
 
 export function buildPhaseAdvanceControl({
   actionContext,
+  commandGate,
   shellMode,
   phaseQueueProjection,
   units,
@@ -37,8 +35,8 @@ export function buildPhaseAdvanceControl({
 }: BuildPhaseAdvanceControlParams): PhaseAdvanceControlProps | undefined {
   if (shellMode !== 'combat') return undefined;
 
-  const command = buildCommandRegistry(actionContext, shellMode).find((item) =>
-    PHASE_ADVANCE_COMMAND_IDS.has(item.id),
+  const command = buildCommandRegistry(actionContext, shellMode).find(
+    isPhaseAdvanceCommand,
   );
   if (!command) return undefined;
 
@@ -46,14 +44,20 @@ export function buildPhaseAdvanceControl({
   const blockerReasons = phaseQueueProjection.blockers.map((blocker) =>
     phaseAdvanceBlockerReason(blocker, unitNames),
   );
+  const availability = resolveAvailability(command, actionContext, commandGate);
   const disabledReason =
-    blockerReasons.length > 0
-      ? `Resolve required actions before advancing: ${blockerReasons.join('; ')}`
-      : undefined;
+    commandGate?.available === false
+      ? commandGate.reason
+      : blockerReasons.length > 0
+        ? `Resolve required actions before advancing: ${blockerReasons.join('; ')}`
+        : availability.available
+          ? undefined
+          : availability.reason;
   const disabled = disabledReason !== undefined;
 
   return {
     label: command.label,
+    hotkey: command.hotkey,
     disabled,
     disabledReason,
     blockerReasons,

@@ -17,6 +17,7 @@ export function bindCapital(data: ICapitalRecordSheetData): {
   const texts: Record<string, string> = {
     title: `${data.shipType.toUpperCase()} RECORD SHEET`,
     type: data.header.unitName,
+    unitType: data.shipType.toUpperCase(),
     fluffName: '',
     tonnage: String(data.header.tonnage),
     techBase: data.header.techBase,

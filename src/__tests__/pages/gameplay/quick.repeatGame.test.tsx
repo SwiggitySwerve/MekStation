@@ -32,6 +32,7 @@ import {
   LockState,
   MovementType,
 } from '@/types/gameplay';
+import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import {
   createQuickGameInstance,
   createQuickGameUnit,
@@ -356,8 +357,21 @@ describe('Quick Game entry after a genuine tactical completion', () => {
       .mocked(globalThis.fetch)
       .mock.calls.filter(([url]) => url === '/api/replay-library/quick');
     expect(calls).toHaveLength(1);
+    // @spec openspec/specs/quick-session/spec.md
+    // The recorded rules bind this public history to its opening battle ID.
+    const opening = terminal.events[0];
+    expect(opening.type).toBe(GameEventType.GameCreated);
+    expect(opening.gameId).toBe(terminal.id);
+    expect(opening.gameId).toBe(game.activeTacticalSession?.id);
+    expect(opening.gameId).not.toBe(game.id);
+    expect(opening.payload).toHaveProperty(
+      'config.houseRules',
+      STANDALONE_HOUSE_RULES,
+    );
     const body = JSON.parse(String(calls[0][1]?.body));
-    expect(body).toMatchObject({ gameId: game.id, winner: 'opponent' });
+    expect(body).toMatchObject({ gameId: opening.gameId, winner: 'opponent' });
+    expect(body.gameId).not.toBe(game.id);
+    expect(body.events).toHaveLength(terminal.events.length);
     expect(body.events).toEqual(JSON.parse(JSON.stringify(terminal.events)));
   });
 
@@ -478,6 +492,49 @@ describe('Quick Game entry after a genuine tactical completion', () => {
     expect(
       screen.queryByText(/Detailed battle results are unavailable/),
     ).not.toBeInTheDocument();
+  });
+
+  it('restores detailed auto-resolve Results after reload from the recorded events', async () => {
+    const { game } = installLinkedBattle();
+    jest
+      .mocked(compendiumAdapter.adaptUnit)
+      .mockResolvedValueOnce(adaptedUnit('player', GameSide.Player, true))
+      .mockResolvedValueOnce(adaptedUnit('opponent', GameSide.Opponent));
+    useQuickGameStore.setState({
+      game: { ...game, activeTacticalSession: null },
+      seedOverride: 42,
+    });
+    await useQuickGameStore.getState().startBattle();
+    const first = render(<QuickGamePage />);
+    expect(
+      await screen.findByTestId('play-again-same-btn'),
+    ).toBeInTheDocument();
+    const before = screen.getByRole('tabpanel', {
+      name: 'Summary',
+    }).textContent;
+    const persisted = sessionStorage.getItem(QUICK_GAME_STORAGE_KEY)!;
+    first.unmount();
+    useQuickGameStore.getState().clearGame();
+    sessionStorage.setItem(QUICK_GAME_STORAGE_KEY, persisted);
+    await useQuickGameStore.persist.rehydrate();
+    useGameplayStore.setState({
+      session: null,
+      interactiveSession: null,
+      spectatorMode: null,
+    });
+    render(<QuickGamePage />);
+    expect(
+      await screen.findByTestId('play-again-same-btn'),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('status')).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText('Damage Dealt')).toBeInTheDocument();
+    expect(screen.getByRole('tabpanel', { name: 'Summary' }).textContent).toBe(
+      before,
+    );
+    expect(useGameplayStore.getState().session).toBeNull();
   });
 
   it('keeps restart and exit usable when recorded details cannot be recovered', async () => {

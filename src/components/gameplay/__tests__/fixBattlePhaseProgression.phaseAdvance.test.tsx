@@ -405,9 +405,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
     expect(advanced?.currentState.initiativeWinner).toBeDefined();
     expect(advanced?.currentState.firstMover).toBeDefined();
     expect(screen.getByTestId('phase-name')).toHaveTextContent('Movement');
-    expect(screen.getByTestId('tactical-turn-rail')).toHaveClass(
-      'bg-green-700',
-    );
+    expect(screen.getByTestId('rail-phase-stripe')).toHaveClass('bg-green-700');
     expect(screen.getByTestId('rail-unit-atlas-as7-d')).toBeInTheDocument();
     expect(screen.getByTestId('rail-unit-marauder-mad-3r')).toBeInTheDocument();
     const movementAdvance = screen.getByTestId('sp-advance-phase-button');

@@ -1,4 +1,7 @@
 /**
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-attack-intent/spec.md
+ *
  * Map "no weapon can engage" markers follow the Attack Intent Composer's
  * legality inputs: roster-typed attacker context (zero-range infantry and
  * battle armor), real-unit range endpoints (grounded DropShip footprints)
@@ -247,6 +250,27 @@ describe('GameplayLayout attack-infeasible markers', () => {
     ).toHaveTextContent(SAME_HEX);
   });
 
+  it('marks the working target before assignment even when the legacy plan is empty', () => {
+    const game = weaponPhase(UnitType.BATTLEMECH, UnitType.BATTLEMECH, origin, {
+      q: 0,
+      r: -2,
+    });
+    renderLayout(game, [status('w1')]);
+    expect(screen.queryByTestId('tabletop-label-target-marker')).toBeNull();
+    act(() => useGameplayStore.getState().focusAttackTarget('target'));
+    const marker = screen.getByTestId('tabletop-label-target-marker');
+    expect(marker.closest('[data-testid="tabletop-label"]')).toHaveAttribute(
+      'data-unit-id',
+      'target',
+    );
+    expect(useGameplayStore.getState().attackPlan.targetUnitId).toBeNull();
+    expect(useGameplayStore.getState().attackIntent.assignments).toHaveLength(
+      0,
+    );
+    act(() => useGameplayStore.getState().focusAttackTarget(null));
+    expect(screen.queryByTestId('tabletop-label-target-marker')).toBeNull();
+  });
+
   it('hands the docked composer the viewer tokens under fog', () => {
     // An enemy three hexes ahead behind two heavy woods hexes: hidden from
     // the viewer, yet in range and arc by its live position.
@@ -276,6 +300,7 @@ describe('GameplayLayout attack-infeasible markers', () => {
       'visible',
     );
     expect(screen.getByTestId('weapon-toggle-w1')).toBeDisabled();
+    expect(screen.queryByTestId('tabletop-label-target-marker')).toBeNull();
   });
 });
 

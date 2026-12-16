@@ -97,9 +97,9 @@ export function TacticalLensControls({
               type="button"
               onClick={() => handleLensClick(preset.id)}
               className={[
-                'rounded px-2 py-1 text-xs font-medium transition-colors',
+                'focus-visible:outline-accent min-h-11 cursor-pointer rounded px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-2',
                 isActive
-                  ? 'bg-blue-600 text-white'
+                  ? 'bg-accent text-on-accent'
                   : 'bg-surface-base text-text-theme-primary hover:bg-surface-raised',
               ].join(' ')}
               aria-pressed={isActive}
@@ -128,7 +128,7 @@ export function TacticalLensControls({
             step={0.05}
             value={lensIntensity}
             onChange={handleIntensityChange}
-            className="h-1 w-full cursor-pointer accent-blue-600"
+            className="accent-accent h-11 min-w-0 flex-1 cursor-pointer"
             data-testid="lens-intensity-slider"
           />
           <span className="text-text-theme-muted w-8 text-right text-xs tabular-nums">

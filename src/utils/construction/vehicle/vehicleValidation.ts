@@ -36,7 +36,9 @@ import { isSmallSupportVehicle, validateVehicleEngine } from './engine';
 import { evaluateSupportFireControlAllowance } from './mountedWeight';
 import { validatePowerAmplifiers } from './powerAmplifier';
 import {
-  validateVehicleSourceRules,
+  getVehicleSourceIssues,
+  type IVehicleArmorExcess,
+  VehicleSourceField,
   type VehicleSourceRuleInput,
 } from './sourceRules';
 import {
@@ -142,6 +144,9 @@ export interface VehicleValidationInput
 export interface VehicleValidationError {
   ruleId: string;
   message: string;
+  /** The source rule group spans several independent editable fields. */
+  sourceField?: VehicleSourceField;
+  armorExcess?: IVehicleArmorExcess;
 }
 
 export interface VehicleValidationResult {
@@ -452,11 +457,15 @@ export function validateVehicleConstruction(
   const tonnageErrors = nonPositiveTonnageErrors(tonnage);
   if (tonnageErrors.length > 0) {
     for (const message of tonnageErrors)
-      errors.push({ ruleId: 'VAL-VEHICLE-SOURCE', message });
+      errors.push({
+        ruleId: 'VAL-VEHICLE-SOURCE',
+        sourceField: VehicleSourceField.TONNAGE,
+        message,
+      });
   } else if (input.sourceRules) {
-    const source = validateVehicleSourceRules(input.sourceRules);
-    for (const message of source.errors)
-      errors.push({ ruleId: 'VAL-VEHICLE-SOURCE', message });
+    const source = getVehicleSourceIssues(input.sourceRules);
+    for (const issue of source.errors)
+      errors.push({ ruleId: 'VAL-VEHICLE-SOURCE', ...issue });
     warnings.push(...source.warnings);
   }
   if (input.totalWeight !== undefined && input.totalWeight !== null)

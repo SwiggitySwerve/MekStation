@@ -5,6 +5,8 @@ import type {
 } from '@/types/gameplay';
 
 import { TERRAIN_LAYER_ORDER } from '@/constants/terrain';
+import { plural } from '@/utils/formatting/plural';
+import { formatDisclosedCombatTargets } from '@/utils/gameplay/combatTargetDisclosure';
 import { formatCombatAmmoImpact } from '@/utils/gameplay/tacticalMapProjection.combatExplanation';
 
 import { formatCombatC3Label } from './HexMapDisplay.combatC3Context';
@@ -73,9 +75,10 @@ export function formatMovementModeLabel(mode: string | undefined): string {
 }
 
 export function formatCombatLabel(combatInfo: ICombatRangeHex): string {
-  const targetLabel = combatInfo.hasTarget
-    ? `, targets ${combatInfo.targetUnitIds.join(', ')}`
-    : '';
+  const targets = combatInfo.hasTarget
+    ? formatDisclosedCombatTargets(combatInfo)
+    : null;
+  const targetLabel = targets ? `, targets ${targets}` : '';
   const weaponImpactLabel =
     combatInfo.hasTarget && combatInfo.availableWeaponImpacts.length > 0
       ? `, weapon heat +${combatInfo.availableWeaponHeat}${formatAmmoImpactLabel(
@@ -117,7 +120,7 @@ export function formatCombatLabel(combatInfo: ICombatRangeHex): string {
   return `combat ${combatInfo.rangeBracket.replace(
     /_/g,
     ' ',
-  )} at ${combatInfo.distance} hexes, LOS ${combatInfo.losState}, ${combatInfo.firingArc} arc${targetLabel}${weaponImpactLabel}${visibilityLabel}${coverLabel}${minimumRangeLabel}${c3BenefitLabel}${toHitLabel}${losBlockerLabel}${invalidLabel}${indirectLabel}${note}`;
+  )} at ${plural(combatInfo.distance, 'hex', 'hexes')}, LOS ${combatInfo.losState}, ${combatInfo.firingArc} arc${targetLabel}${weaponImpactLabel}${visibilityLabel}${coverLabel}${minimumRangeLabel}${c3BenefitLabel}${toHitLabel}${losBlockerLabel}${invalidLabel}${indirectLabel}${note}`;
 }
 
 function formatAmmoImpactLabel(combatInfo: ICombatRangeHex): string {

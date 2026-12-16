@@ -34,6 +34,8 @@ import {
 
 import type { IPosturePaletteEntry } from './composer.types';
 
+import { postureShortcutFor } from '../help/tacticalShortcuts';
+
 interface HullDownUnitState {
   readonly componentDamage: ITacticalCommandContext['activeUnitComponentDamage'];
   readonly destroyedLocations: readonly string[];
@@ -45,12 +47,10 @@ interface HullDownUnitState {
  * Static descriptor binding a `PostureActionType` to the dock command that owns
  * its legality predicate and to the movement-system cost function that owns its
  * MP. Keeping the palette bound to the dock commands means posture legality has
- * exactly one authority.
+ * exactly one authority; labels and keys come from `tacticalShortcuts`.
  */
 interface IPostureDescriptor {
   readonly action: PostureActionType;
-  readonly label: string;
-  readonly hotkey?: string;
   readonly commandId: string;
   /** Rules-derived MP cost for the action given capability + unit state. */
   readonly cost: (
@@ -62,28 +62,24 @@ interface IPostureDescriptor {
 const POSTURE_DESCRIPTORS: readonly IPostureDescriptor[] = [
   {
     action: 'STAND_UP',
-    label: 'Stand Up',
     commandId: 'movement.stand',
     cost: (capability) =>
       capability ? getStandingCost(capability, 'normal') : 0,
   },
   {
     action: 'CAREFUL_STAND',
-    label: 'Careful Stand',
     commandId: 'movement.carefulStand',
     cost: (capability) =>
       capability ? getStandingCost(capability, 'careful') : 0,
   },
   {
     action: 'HULL_DOWN',
-    label: 'Hull Down',
     commandId: 'movement.hullDown',
     cost: (capability, unit) =>
       capability ? getHullDownEntryCost(unit, capability) : 0,
   },
   {
     action: 'GO_PRONE',
-    label: 'Go Prone',
     commandId: 'movement.goProne',
     // Go Prone from hull-down is a posture flip with no MP charge in the
     // movement-system rules the go-prone command encodes.
@@ -91,8 +87,6 @@ const POSTURE_DESCRIPTORS: readonly IPostureDescriptor[] = [
   },
   {
     action: 'EVADE',
-    label: 'Evade',
-    hotkey: 'E',
     commandId: 'movement.evade',
     // Evade has no path MP — the run/evade budget is what the resolver charges.
     cost: () => 0,
@@ -151,10 +145,11 @@ export function buildPosturePaletteEntries({
         ? `Needs ${mpCost} MP; only ${bestRemainingMp} MP remains.`
         : undefined;
 
+    const shortcut = postureShortcutFor(descriptor.action);
     entries.push({
       action: descriptor.action,
-      label: descriptor.label,
-      hotkey: descriptor.hotkey ?? command.hotkey,
+      label: shortcut.label,
+      hotkey: shortcut.key,
       mpCost,
       offered: true,
       disabled,

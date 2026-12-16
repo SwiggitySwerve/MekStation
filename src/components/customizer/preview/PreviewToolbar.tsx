@@ -16,6 +16,8 @@ import { logger } from '@/utils/logger';
 
 import { PAPER_SHORT_LABEL } from './paperSizeLabels';
 import { PREVIEW_CONTROL_CLASS } from './previewToolbarStyles';
+import { RecordSheetActionError } from './RecordSheetActionError';
+import { recordSheetIssue, type IRecordSheetIssue } from './recordSheetIssue';
 
 // =============================================================================
 // Types
@@ -23,7 +25,13 @@ import { PREVIEW_CONTROL_CLASS } from './previewToolbarStyles';
 
 type ToolbarAction = 'print' | 'export';
 
+type PhoneView = 'quick' | 'paper';
+
 interface PreviewToolbarProps {
+  exportBlocked?: boolean;
+  onUsePublished?: () => void;
+  phoneView?: PhoneView;
+  onPhoneViewChange?: (view: PhoneView) => void;
   /** Callback to export PDF */
   onExportPDF: () => Promise<void>;
   /** Callback to print */
@@ -48,16 +56,8 @@ interface PreviewToolbarProps {
 
 interface ToolbarActionError {
   readonly action: ToolbarAction;
-  readonly message: string;
-}
-
-function actionErrorMessage(action: ToolbarAction, error: unknown): string {
-  if (error instanceof Error && error.message.trim() !== '') {
-    return error.message;
-  }
-  return action === 'print'
-    ? 'Failed to open print dialog. Please check popup blocker settings.'
-    : 'Failed to export PDF. Please try again.';
+  readonly issue: IRecordSheetIssue;
+  readonly scope: object;
 }
 
 // =============================================================================
@@ -72,12 +72,16 @@ function actionErrorMessage(action: ToolbarAction, error: unknown): string {
 export function PreviewToolbar({
   onExportPDF,
   onPrint,
+  exportBlocked = false,
+  onUsePublished,
   paperSize,
   onPaperSizeChange,
   zoomControls,
   pageCount,
   sheetWidth,
   className = '',
+  phoneView,
+  onPhoneViewChange,
 }: PreviewToolbarProps): React.ReactElement {
   const [pendingAction, setPendingAction] = useState<ToolbarAction | null>(
     null,
@@ -86,10 +90,15 @@ export function PreviewToolbar({
     null,
   );
   const pendingRef = React.useRef(false);
+  // A late rejection belongs to the unit, paper and view that started it.
+  const scope = React.useMemo(
+    () => ({ onExportPDF, onPrint, paperSize, phoneView, exportBlocked }),
+    [onExportPDF, onPrint, paperSize, phoneView, exportBlocked],
+  );
 
   const runAction = useCallback(
     async (action: ToolbarAction) => {
-      if (pendingRef.current) return;
+      if (pendingRef.current || scope.exportBlocked) return;
       pendingRef.current = true;
       setPendingAction(action);
       setActionError(null);
@@ -108,26 +117,99 @@ export function PreviewToolbar({
         );
         setActionError({
           action,
-          message: actionErrorMessage(action, error),
+          issue: recordSheetIssue(error, action),
+          scope,
         });
       } finally {
         pendingRef.current = false;
         setPendingAction(null);
       }
     },
-    [onExportPDF, onPrint],
+    [onExportPDF, onPrint, scope],
   );
 
   const isBusy = pendingAction !== null;
   const isPrinting = pendingAction === 'print';
   const isExporting = pendingAction === 'export';
 
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const optionButton = React.useRef<HTMLButtonElement>(null);
+  const id = React.useId();
+  const phone = phoneView !== undefined;
+  const paper = (
+    <div className="flex min-w-0 items-center gap-2">
+      <label
+        htmlFor={id}
+        className="text-text-theme-secondary text-[0.8125rem] font-medium"
+      >
+        {phone ? 'Size' : 'Paper'}
+      </label>
+      <select
+        id={id}
+        aria-label="Paper Size"
+        className={`${PREVIEW_CONTROL_CLASS} max-w-full min-w-0 max-sm:!min-h-[44px] max-sm:![background-size:24px] max-sm:![background-position:right_6px_center] max-sm:!py-0 max-sm:!pr-[36px]`}
+        value={paperSize}
+        onChange={(e) => onPaperSizeChange(e.target.value as PaperSize)}
+        disabled={isBusy}
+      >
+        <option value={PaperSize.LETTER}>
+          {phone ? PAPER_SHORT_LABEL[PaperSize.LETTER] : 'Letter (8.5" × 11")'}
+        </option>
+        <option value={PaperSize.A4}>
+          {phone ? PAPER_SHORT_LABEL[PaperSize.A4] : 'A4 (210mm × 297mm)'}
+        </option>
+      </select>
+    </div>
+  );
+  const published = onUsePublished && (
+    <button
+      type="button"
+      className={PREVIEW_CONTROL_CLASS}
+      onClick={onUsePublished}
+      disabled={isBusy}
+    >
+      Use published dots
+    </button>
+  );
+  const print = (
+    <button
+      type="button"
+      className={`${PREVIEW_CONTROL_CLASS} inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap max-sm:!px-2 sm:px-4`}
+      onClick={() => {
+        void runAction('print');
+      }}
+      disabled={isBusy || exportBlocked}
+      aria-busy={isPrinting}
+      title="Print"
+    >
+      <PrintIcon />
+      {isPrinting ? 'Printing...' : 'Print'}
+    </button>
+  );
+  const download = (
+    <button
+      type="button"
+      onClick={() => {
+        void runAction('export');
+      }}
+      disabled={isBusy || exportBlocked}
+      aria-busy={isExporting}
+      title="Download PDF"
+      className="border-border-theme-strong bg-surface-raised text-text-theme-primary hover:bg-border-theme focus-visible:ring-accent inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-md border !px-2 !text-[0.8125rem] leading-none font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-70 sm:!px-4"
+    >
+      <DownloadIcon />
+      <span className="max-sm:sr-only">
+        {isExporting ? 'Exporting...' : 'Download PDF'}
+      </span>
+      <span aria-hidden="true" className="sm:hidden">
+        {isExporting ? '…' : 'PDF'}
+      </span>
+    </button>
+  );
+
   return (
-    // One row on phones (zoom, paper, then icon-only Print and a short
-    // "PDF" Download).
-    // Wider screens centre the panel on the sheet's axis at the sheet's width.
     <div
-      className={`preview-toolbar border-border-theme-subtle bg-surface-raised/40 m-2 flex shrink-0 flex-wrap items-center gap-1 rounded-lg border px-1.5 py-1.5 sm:mx-[max(1rem,calc((100%_-_var(--preview-sheet-width))_/_2))] sm:mt-4 sm:mb-3 sm:gap-3 sm:px-4 sm:py-3 ${className}`}
+      className={`preview-toolbar border-border-theme-subtle bg-surface-raised/40 flex shrink-0 flex-wrap items-center gap-1 border-b p-2 max-sm:[--spacing:4px] sm:mx-[max(1rem,calc((100%_-_var(--preview-sheet-width))_/_2))] sm:mt-4 sm:mb-3 sm:gap-3 sm:rounded-lg sm:border sm:px-4 sm:py-3 max-sm:[&_button]:!py-0 ${className}`}
       style={
         sheetWidth
           ? ({
@@ -135,147 +217,115 @@ export function PreviewToolbar({
             } as React.CSSProperties)
           : undefined
       }
+      onKeyDown={(event) => {
+        if (phone && optionsOpen && event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          setOptionsOpen(false);
+          optionButton.current?.focus();
+        }
+      }}
     >
-      {/* Paper Size Select. Desktop shows the visible label "Paper" and the
-          select; phones show a 44px "Letter" control over the native select,
-          so the paper name never truncates and the toolbar keeps one row.
-          The select keeps the accessible name "Paper Size". */}
-      <div className="max-sm:has-[select:focus-visible]:ring-accent relative flex min-w-0 shrink-0 items-center gap-2 max-sm:rounded-md max-sm:has-[select:disabled]:opacity-70 max-sm:has-[select:focus-visible]:ring-2">
-        <label
-          htmlFor="paper-size"
-          className="text-text-theme-secondary sr-only text-[13px] font-medium whitespace-nowrap sm:not-sr-only"
-        >
-          Paper
-        </label>
-        <span
-          aria-hidden="true"
-          data-testid="paper-size-phone-label"
-          className={`${PREVIEW_CONTROL_CLASS} flex w-full min-w-0 items-center justify-between gap-1 whitespace-nowrap max-sm:px-2 sm:hidden`}
-        >
-          <span className="truncate">{PAPER_SHORT_LABEL[paperSize]}</span>
-          <AppIcon name="chevron-down" size="inline" />
-        </span>
-        <select
-          id="paper-size"
-          aria-label="Paper Size"
-          className={`${PREVIEW_CONTROL_CLASS} max-sm:absolute max-sm:inset-0 max-sm:h-full max-sm:w-full max-sm:cursor-pointer max-sm:opacity-0`}
-          value={paperSize}
-          onChange={(e) => onPaperSizeChange(e.target.value as PaperSize)}
-          disabled={isBusy}
-        >
-          <option value={PaperSize.LETTER}>
-            Letter (8.5&quot; &times; 11&quot;)
-          </option>
-          <option value={PaperSize.A4}>A4 (210mm &times; 297mm)</option>
-        </select>
-      </div>
-
-      {/* Zoom: first and flexible on phones, between paper size and actions
-          on desktop. */}
-      {zoomControls ? (
-        <div className="max-sm:order-first max-sm:min-w-0 max-sm:flex-1">
-          {zoomControls}
-        </div>
-      ) : null}
-
-      {/* The page count; the paper name is already in the selector. */}
-      {pageCount ? (
-        <p
-          data-testid="preview-sheet-caption"
-          className="text-text-theme-secondary m-0 hidden text-[13px] whitespace-nowrap tabular-nums sm:block"
-        >
-          {pageCount}
-        </p>
-      ) : null}
-
-      {/* Print + Download PDF: on phones Print is a 44px icon button and
-          Download keeps a short visible "PDF" beside its icon (the full text
-          stays as each accessible name); one trailing text group on
-          desktop. */}
-      <div className="contents sm:ml-auto sm:flex sm:shrink-0 sm:items-center sm:gap-2">
-        {/* Print Button */}
-        <button
-          type="button"
-          className={`${PREVIEW_CONTROL_CLASS} inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap max-sm:w-11 max-sm:px-0 sm:px-4`}
-          onClick={() => {
-            void runAction('print');
-          }}
-          disabled={isBusy}
-          aria-busy={isPrinting}
-          title="Print"
-        >
-          <PrintIcon />
-          <span className="max-sm:sr-only">
-            {isPrinting ? 'Printing...' : 'Print'}
-          </span>
-        </button>
-
-        {/* Download PDF: the tab's main action as a strong secondary
-            (stronger border, semibold), so "Save to Library" in the header
-            stays the screen's only amber primary. */}
-        <button
-          type="button"
-          onClick={() => {
-            void runAction('export');
-          }}
-          disabled={isBusy}
-          aria-busy={isExporting}
-          title="Download PDF"
-          className={`inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-md border px-3 text-[13px] leading-none font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset max-sm:gap-1 max-sm:!px-2 sm:px-4 ${
-            isBusy
-              ? 'border-border-theme bg-surface-raised text-text-theme-primary cursor-not-allowed opacity-70'
-              : 'border-border-theme-strong bg-surface-raised text-text-theme-primary hover:bg-border-theme focus-visible:ring-accent font-semibold'
-          }`}
-        >
-          <DownloadIcon />
-          <span className="max-sm:sr-only">
-            {isExporting ? 'Exporting...' : 'Download PDF'}
-          </span>
-          <span aria-hidden="true" className="sm:hidden">
-            PDF
-          </span>
-        </button>
-      </div>
-      {actionError ? (
-        <div
-          role="alert"
-          style={{
-            flexBasis: '100%',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: '8px',
-            color: 'var(--text-primary)',
-            fontSize: '13px',
-          }}
-        >
-          <span>{actionError.message}</span>
-          <button
-            type="button"
-            onClick={() => {
-              void runAction(actionError.action);
-            }}
-            aria-label={
-              actionError.action === 'print'
-                ? 'Retry print'
-                : 'Retry PDF export'
-            }
-            style={{
-              padding: '8px 16px',
-              minHeight: 44,
-              borderRadius: '6px',
-              border: '1px solid var(--border-default)',
-              backgroundColor: 'var(--surface-raised)',
-              color: 'var(--text-primary)',
-              fontSize: '13px',
-              fontWeight: 500,
-              cursor: 'pointer',
-            }}
+      {phone ? (
+        <>
+          <div
+            role="radiogroup"
+            aria-label="Preview mode"
+            className="border-border-theme-subtle bg-surface-deep mr-auto flex min-w-0 flex-wrap rounded-md border p-0.5"
           >
-            Retry
-          </button>
-        </div>
-      ) : null}
+            {(['quick', 'paper'] as const).map((view) => (
+              <label
+                key={view}
+                className={`has-[:focus-visible]:outline-accent relative flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded px-2.5 text-[0.8125rem] leading-tight font-medium has-[:focus-visible]:outline-2 ${phoneView === view ? 'bg-surface-raised text-text-theme-primary shadow-sm' : 'text-text-theme-secondary'}`}
+              >
+                <input
+                  type="radio"
+                  name={`${id}-mode`}
+                  checked={phoneView === view}
+                  onChange={() => {
+                    setOptionsOpen(false);
+                    onPhoneViewChange?.(view);
+                  }}
+                  className="absolute inset-0 !m-0 !h-full !w-full cursor-pointer opacity-0"
+                />
+                {view === 'quick' ? 'Quick Sheet' : 'Paper'}
+              </label>
+            ))}
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            {download}
+            <button
+              ref={optionButton}
+              type="button"
+              aria-label="Print and paper options"
+              title="Print and paper options"
+              aria-expanded={optionsOpen}
+              aria-controls={optionsOpen ? `${id}-options` : undefined}
+              onClick={(event) => {
+                // WebKit does not focus a clicked button. Keep Escape within
+                // this disclosure even when its opener was tapped.
+                event.currentTarget.focus({ preventScroll: true });
+                setOptionsOpen((open) => !open);
+              }}
+              className={`${PREVIEW_CONTROL_CLASS} inline-flex min-w-11 shrink-0 items-center justify-center gap-0.5 !px-1`}
+            >
+              <PrintIcon />
+              <AppIcon name="chevron-down" size="inline" aria-hidden="true" />
+            </button>
+          </div>
+          {optionsOpen && (
+            <div
+              id={`${id}-options`}
+              className="flex min-w-0 basis-full flex-wrap items-center justify-between gap-1 pt-1"
+            >
+              {paper}
+              {published}
+              {print}
+            </div>
+          )}
+          {zoomControls && (
+            <div className="flex min-w-0 grow basis-[max(168px,7rem)] flex-wrap items-center justify-between gap-2">
+              <div className="min-w-[min(100%,max(168px,7rem))] flex-1">
+                {zoomControls}
+              </div>
+              {pageCount && (
+                <span className="text-text-theme-secondary px-1 text-[0.8125rem] tabular-nums">
+                  {pageCount}
+                </span>
+              )}
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          {paper}
+          {zoomControls}
+          {published}
+          {pageCount && (
+            <p
+              data-testid="preview-sheet-caption"
+              className="text-text-theme-secondary m-0 hidden text-[0.8125rem] whitespace-nowrap tabular-nums sm:block"
+            >
+              {pageCount}
+            </p>
+          )}
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            {print}
+            {download}
+          </div>
+        </>
+      )}
+      {actionError?.scope === scope && !exportBlocked && (
+        <RecordSheetActionError
+          issue={actionError.issue}
+          retryLabel={
+            actionError.action === 'print' ? 'Retry print' : 'Retry PDF export'
+          }
+          onRetry={() => {
+            void runAction(actionError.action);
+          }}
+        />
+      )}
     </div>
   );
 }

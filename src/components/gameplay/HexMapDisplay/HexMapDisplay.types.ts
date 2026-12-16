@@ -26,6 +26,11 @@ export interface MapMovementPointLegendState {
   readonly walkMP?: number;
   readonly runMP?: number;
   readonly jumpMP?: number;
+  /**
+   * Render a compact, passive colour key with no current, pressed or
+   * selectable state (another control owns the movement choice).
+   */
+  readonly keyOnly?: boolean;
 }
 
 /** Opt-in "3D View" toggle shown in the map controls when provided. */

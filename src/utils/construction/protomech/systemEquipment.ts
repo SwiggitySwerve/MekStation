@@ -43,6 +43,17 @@ function compactProtoSystemId(equipmentId: string): string {
     .replace(/[^a-z0-9]/g, '');
 }
 
+/**
+ * Both ids identify one variable-BV item. Each rule supplies its own
+ * resolved catalog key, since a failed weight lookup is not a BV alias.
+ * MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587,
+ * MiscType.java:9439-9446, EquipmentTypeLookup.java:87.
+ */
+export function isProtoQuadMeleeKey(key: string): boolean {
+  const id = key.replace(/[^a-z0-9]/g, '');
+  return id === 'protoquadmeleesystem' || id === 'protomechquadmeleesystem';
+}
+
 /** Standard ProtoMech jump jet mount (`ProtoMechJumpJet`). */
 export function isProtoStandardJumpJet(equipmentId: string): boolean {
   return compactProtoSystemId(equipmentId) === 'protomechjumpjet';

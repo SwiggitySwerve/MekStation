@@ -44,6 +44,7 @@ export interface IVehicleUnitConfig extends IBaseRecordSheetUnitConfig {
   cruiseMP?: number;
   /** Flank MP (run equivalent). */
   flankMP?: number;
+  jumpMP?: number;
   armorType?: string;
   /** Armor allocation keyed by location string. */
   armorAllocation?: Record<
@@ -131,6 +132,7 @@ export function extractVehicleData(
     turretConfig,
     cruiseMP: unit.cruiseMP ?? 0,
     flankMP: unit.flankMP ?? 0,
+    jumpMP: unit.jumpMP,
     armorType: unit.armorType ?? 'Standard',
     armorLocations,
     crew,

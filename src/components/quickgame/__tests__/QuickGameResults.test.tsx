@@ -3,13 +3,32 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 import '@testing-library/jest-dom';
 import type { IGameOutcome } from '@/services/game-resolution';
+import type { IGameEvent, IGameSession } from '@/types/gameplay';
+import type { IQuickGameInstance } from '@/types/quickgame/QuickGameInterfaces';
 import type { IKeyMoment } from '@/types/simulation-viewer/IKeyMoment';
 
+import { OPEN_PLAINS } from '@/constants/scenario/mapPresets';
+import { STANDUP_FIGHT_TEMPLATE } from '@/constants/scenario/templates';
 import { useQuickGameStore } from '@/stores/useQuickGameStore';
-import { GameStatus, GamePhase, GameEventType } from '@/types/gameplay';
+import {
+  GameStatus,
+  GamePhase,
+  GameEventType,
+  GameSide,
+} from '@/types/gameplay';
 import { QuickGameStep } from '@/types/quickgame/QuickGameInterfaces';
+import {
+  createGameEndedEvent,
+  createGameStartedEvent,
+} from '@/utils/gameplay/gameEvents/lifecycle';
+import {
+  UnreadableStoredEventError,
+  prepareEventForSerialization,
+} from '@/utils/gameplay/gameEvents/serialization';
+import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 
 import { QuickGameResults } from '../QuickGameResults';
+import { buildReplayLibraryPayload } from '../quickGameResults.derived';
 import { BattleSummary, ResultBanner } from '../QuickGameResultsSections';
 
 jest.mock('next/router', () => ({
@@ -24,7 +43,7 @@ jest.mock('next/router', () => ({
 // it with a typed jest.fn().
 const originalFetch = global.fetch;
 
-function createMockGame() {
+function createMockGame(): IQuickGameInstance {
   return {
     id: 'test-game-1',
     status: GameStatus.Completed,
@@ -107,8 +126,24 @@ function createMockGame() {
       year: 3025,
     },
     scenario: {
-      template: { name: 'Standup Fight' },
-      mapPreset: { name: 'Plains', biome: 'temperate' },
+      id: 'scenario-1',
+      template: STANDUP_FIGHT_TEMPLATE,
+      mapPreset: OPEN_PLAINS,
+      opFor: {
+        units: [],
+        totalBV: 1067,
+        targetBV: 1067,
+        bvDeviation: 0,
+        metadata: {
+          faction: 'Mercenary',
+          era: 'Late Succession Wars',
+          difficultyMultiplier: 1,
+          lanceCount: 1,
+        },
+      },
+      modifiers: [],
+      turnLimit: 10,
+      generatedAt: '2025-01-01T00:00:00Z',
     },
     phase: GamePhase.End,
     turn: 5,
@@ -116,7 +151,6 @@ function createMockGame() {
       {
         id: 'event-1',
         type: GameEventType.GameStarted,
-        category: 'game',
         gameId: 'test-game-1',
         turn: 1,
         phase: GamePhase.Initiative,
@@ -126,12 +160,11 @@ function createMockGame() {
         // `applyGameStarted(payload.firstSide)` — supply a minimal
         // payload so the reducer walk doesn't throw when the user
         // navigates to the Replay tab.
-        payload: { firstSide: 'player' },
+        payload: { firstSide: GameSide.Player },
       },
       {
         id: 'event-2',
         type: GameEventType.UnitDestroyed,
-        category: 'combat',
         gameId: 'test-game-1',
         turn: 3,
         phase: GamePhase.WeaponAttack,
@@ -143,27 +176,24 @@ function createMockGame() {
       {
         id: 'event-3',
         type: GameEventType.GameEnded,
-        category: 'game',
         gameId: 'test-game-1',
         turn: 5,
         phase: GamePhase.End,
         sequence: 3,
         timestamp: '2025-01-01T00:10:00Z',
-        payload: { winner: 'player', reason: 'destruction' },
+        payload: { winner: GameSide.Player, reason: 'destruction' },
       },
     ],
-    winner: 'player' as const,
+    winner: 'player',
     victoryReason: 'all_enemies_destroyed',
     startedAt: '2025-01-01T00:00:00Z',
     endedAt: '2025-01-01T00:10:00Z',
   };
 }
 
-function setMockGameState(game: ReturnType<typeof createMockGame> | null) {
+function setMockGameState(game: IQuickGameInstance | null) {
   act(() => {
-    // Test mock data - bypass strict typing for scenario field
     useQuickGameStore.setState({
-      // @ts-expect-error - Mock scenario doesn't need full IGeneratedScenario type
       game,
       isLoading: false,
       error: null,
@@ -566,6 +596,168 @@ describe('QuickGameResults', () => {
       expect(parsed.aiVariant).toBe('');
       expect(parsed.bvTotal).toBe(3909);
     });
+
+    function completedBattleSession(battleId: string): IGameSession {
+      const created = createGameSession(
+        {
+          mapRadius: 10,
+          turnLimit: 10,
+          victoryConditions: ['destruction'],
+          optionalRules: [],
+        },
+        [],
+        { id: battleId, createdAt: '2026-05-08T00:00:00.000Z' },
+      );
+      const events = [
+        ...created.events,
+        createGameStartedEvent(battleId, 1, GameSide.Player),
+        createGameEndedEvent(
+          battleId,
+          2,
+          5,
+          GamePhase.End,
+          GameSide.Player,
+          'destruction',
+        ),
+      ];
+      return {
+        ...created,
+        events,
+        currentState: {
+          ...created.currentState,
+          status: GameStatus.Completed,
+          result: { winner: GameSide.Player, reason: 'destruction' },
+        },
+      } as IGameSession;
+    }
+
+    async function sentBody(): Promise<{ gameId: string; events: unknown[] }> {
+      await waitFor(() => {
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+      });
+      const init = fetchMock.mock.calls[0][1] as RequestInit;
+      return JSON.parse(init.body as string) as {
+        gameId: string;
+        events: unknown[];
+      };
+    }
+
+    it('sends the recording battle id after a linked tactical completion', async () => {
+      const session = completedBattleSession('battle-linked-1');
+      setMockGameState({
+        ...createMockGame(),
+        id: 'quick-wrapper-linked',
+        status: GameStatus.Active,
+        step: QuickGameStep.Playing,
+        events: [],
+        endedAt: null,
+        activeTacticalSession: { id: 'battle-linked-1', mode: 'interactive' },
+      });
+      act(() => {
+        useQuickGameStore
+          .getState()
+          .reconcileTacticalCompletion('quick-wrapper-linked', session);
+      });
+      expect(useQuickGameStore.getState().game?.endedAt).toBeTruthy();
+
+      render(<QuickGameResults />);
+
+      const body = await sentBody();
+      expect(body.gameId).toBe('battle-linked-1');
+      expect(body.events).toEqual(
+        JSON.parse(
+          JSON.stringify(
+            session.events.map((event) => prepareEventForSerialization(event)),
+          ),
+        ),
+      );
+    });
+
+    it('sends the recording battle id for an auto-resolved battle', async () => {
+      const session = completedBattleSession('battle-auto-1');
+      // Auto-resolve stores the engine session's events under the wrapper.
+      setMockGameState({
+        ...createMockGame(),
+        id: 'quick-wrapper-auto',
+        events: [...session.events],
+      });
+
+      render(<QuickGameResults />);
+
+      const body = await sentBody();
+      expect(body.gameId).toBe('battle-auto-1');
+      expect(JSON.stringify(body.events)).toBe(
+        JSON.stringify(
+          session.events.map((event) => prepareEventForSerialization(event)),
+        ),
+      );
+    });
+
+    it('keeps the wrapper id for legacy history without a rules-bearing opening', async () => {
+      const game = createMockGame();
+      setMockGameState({
+        ...game,
+        events: [
+          {
+            ...game.events[0],
+            id: 'legacy-created',
+            type: GameEventType.GameCreated,
+            gameId: 'legacy-battle',
+            sequence: 0,
+            payload: {
+              config: {
+                mapRadius: 10,
+                turnLimit: 10,
+                victoryConditions: ['destruction'],
+                optionalRules: [],
+              },
+              units: [],
+            },
+          },
+          ...game.events,
+        ],
+      });
+
+      render(<QuickGameResults />);
+
+      expect((await sentBody()).gameId).toBe('test-game-1');
+    });
+
+    /** Session storage restores history as untyped JSON, so a malformed
+     * opening reaches the request builder exactly as stored. */
+    function restoredOpening(fields: Record<string, unknown>): IGameEvent {
+      return JSON.parse(
+        JSON.stringify({
+          id: 'restored-created',
+          type: GameEventType.GameCreated,
+          gameId: 'restored-battle',
+          sequence: 0,
+          timestamp: '2025-01-01T00:00:00Z',
+          turn: 0,
+          phase: GamePhase.Initiative,
+          ...fields,
+        }),
+      );
+    }
+
+    // The request id falls back to the wrapper id, so the serializer's own
+    // refusal of the opening is what the caller sees, never a lookup crash.
+    it.each([
+      ['a null opening payload', { payload: null }],
+      ['a missing opening payload', { payload: undefined }],
+      ['a null opening config', { payload: { config: null, units: [] } }],
+    ])(
+      'refuses %s through the serializer',
+      (_label, fields: Record<string, unknown>) => {
+        const game = createMockGame();
+        const events = [restoredOpening(fields), ...game.events];
+
+        const build = () => buildReplayLibraryPayload({ ...game, events });
+
+        expect(build).toThrow(UnreadableStoredEventError);
+        expect(build).toThrow(/restored-created/);
+      },
+    );
 
     it('does NOT fire when the game is null (no game terminal state)', async () => {
       setMockGameState(null);

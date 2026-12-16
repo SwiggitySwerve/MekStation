@@ -28,7 +28,11 @@ export function useGameplayLayoutPanelState(phase: GamePhase): {
       const x = event.clientX - rect.left;
       const percentage = (x / rect.width) * 100;
       const clamped = Math.max(20, Math.min(80, percentage));
-      setLayout((prev) => ({ ...prev, mapPanelWidth: clamped }));
+      setLayout((prev) => ({
+        ...prev,
+        emphasis: 'balanced',
+        mapPanelWidth: clamped,
+      }));
     },
     [isDragging],
   );

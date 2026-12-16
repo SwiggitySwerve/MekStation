@@ -1,6 +1,7 @@
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { IRecordSheetEquipment } from '@/types/printing';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
+import { smallUnitEquipmentName } from '@/utils/construction/smallUnitEquipmentName';
 
 import { mapCombatEquipment } from './dataExtractors.equipment';
 import { lookupAmmoShots, lookupWeapon } from './equipmentUtils';
@@ -9,6 +10,7 @@ export interface ISimpleEquipmentInput {
   readonly id?: string;
   readonly equipmentId?: string;
   readonly name: string;
+  readonly quantity?: number;
   readonly location: string;
   readonly locationAbbr?: string;
   readonly heat?: number;
@@ -26,15 +28,15 @@ export interface ISimpleEquipmentInput {
 
 export function mapSimpleRecordSheetEquipment(
   equipment: readonly ISimpleEquipmentInput[] | undefined,
+  inventory: 'standard' | 'small-unit' = 'standard',
 ): IRecordSheetEquipment[] {
   const lookup = getEquipmentLookupService();
   const allWeapons = lookup.getAllWeapons();
   const ammunition = lookup.getAllAmmunition();
   return (equipment ?? []).map((eq, index) => {
     const sourceId = eq.equipmentId ?? eq.id;
-    const catalogId = sourceId
-      ? (getEquipmentEntry(sourceId)?.id ?? sourceId)
-      : undefined;
+    const entry = sourceId ? getEquipmentEntry(sourceId) : undefined;
+    const catalogId = entry?.id ?? sourceId;
     const weapon = lookupWeapon(allWeapons, eq.name, catalogId, false);
     const ammoCount = lookupAmmoShots(ammunition, eq.name, catalogId);
     const resolved =
@@ -51,7 +53,10 @@ export function mapSimpleRecordSheetEquipment(
         : undefined;
     return {
       id: eq.id ?? String(index),
-      name: eq.name,
+      name:
+        inventory === 'small-unit'
+          ? smallUnitEquipmentName(eq.name, eq.equipmentId)
+          : eq.name,
       location: eq.location,
       locationAbbr:
         eq.locationAbbr ?? eq.location.substring(0, 3).toUpperCase(),
@@ -62,10 +67,14 @@ export function mapSimpleRecordSheetEquipment(
       short: eq.ranges?.short ?? resolved?.short ?? '-',
       medium: eq.ranges?.medium ?? resolved?.medium ?? '-',
       long: eq.ranges?.long ?? resolved?.long ?? '-',
-      quantity: 1,
+      quantity: eq.quantity ?? 1,
       isWeapon: eq.isWeapon ?? resolved?.isWeapon ?? false,
       isAmmo: eq.isAmmo ?? resolved?.isAmmo ?? false,
-      ammoCount: eq.ammoCount ?? resolved?.ammoCount,
+      // Small units carry explicit quantities. A whole-ton lookup is never a
+      // substitute for an unknown or empty individual mount.
+      ammoCount:
+        eq.ammoCount ??
+        (inventory === 'standard' ? resolved?.ammoCount : undefined),
     };
   });
 }

@@ -1,0 +1,91 @@
+/**
+ * Silhouette box of a tabletop miniature for tag placement, measured from
+ * the same kit and vertex projection as the painted figure.
+ *
+ * The box is the union over all six headings and every torso twist, so a tag
+ * never jumps when the unit turns. Results are cached per (profile, kit,
+ * archetype, weight, posture); only fog-visible tokens reach this module.
+ *
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ */
+import type { IUnitToken } from '@/types/gameplay';
+
+import { projectTabletopVertex } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
+import { TokenUnitType } from '@/types/gameplay';
+
+import {
+  DEFAULT_LABEL_MODEL_BOUNDS,
+  type ILabelModelBounds,
+} from './labelLayout';
+import { buildMechModel } from './mechKit';
+import { MechPosture, measureMechModelBounds } from './mechMesh';
+import { tabletopWedge } from './TabletopMech.base';
+import { MINIATURE_KEYLINE, tabletopMiniature } from './tabletopMiniature';
+
+const KEYLINE_HALF = MINIATURE_KEYLINE / 2;
+const cache = new Map<string, ILabelModelBounds>();
+
+function measure(
+  parts: ReturnType<typeof buildMechModel>,
+  posture: MechPosture,
+): ILabelModelBounds {
+  let top = 0;
+  let bottom = 0;
+  let halfWidth = 0;
+  // The six whole-body turns already include each possible orientation of
+  // each part. A twist pairs one of those upper poses with another lower one.
+  // Grounding happens before yaw, so the union is unchanged by these pairings.
+  for (let headingSteps = 0; headingSteps < 6; headingSteps += 1) {
+    const bounds = measureMechModelBounds(
+      parts,
+      { headingSteps, twistSteps: 0, posture },
+      projectTabletopVertex,
+    );
+    if (!Number.isFinite(bounds.minY)) continue;
+    top = Math.min(top, bounds.minY);
+    bottom = Math.max(bottom, bounds.maxY);
+    halfWidth = Math.max(halfWidth, -bounds.minX, bounds.maxX);
+  }
+  return {
+    top: top - KEYLINE_HALF,
+    bottom: bottom + KEYLINE_HALF,
+    halfWidth: halfWidth + KEYLINE_HALF,
+  };
+}
+
+/** Silhouette box for a visible token; non-mechs use the tallest-kit box. */
+export function tabletopLabelModelBounds(
+  token: IUnitToken,
+  rotationStep: number,
+): ILabelModelBounds {
+  if (token.unitType !== TokenUnitType.Mech) return DEFAULT_LABEL_MODEL_BOUNDS;
+  const { profile, kit, archetype, scale, posture, radius } =
+    tabletopMiniature(token);
+  const key = [profile, kit, archetype, scale, posture].join('|');
+  let bounds = cache.get(key);
+  if (!bounds) {
+    bounds = measure(
+      buildMechModel({ profile, kit, archetype, scale }),
+      posture,
+    );
+    cache.set(key, bounds);
+  }
+  // Reserve the plinth and the actual heading dart too. Neither should
+  // disappear underneath its own plate or a neighbour's offset chip.
+  const wedge = token.isDestroyed
+    ? []
+    : tabletopWedge(radius, rotationStep + token.facing);
+  return {
+    top: Math.min(bounds.top, ...wedge.map((p) => p.y - 1)),
+    bottom: Math.max(
+      bounds.bottom,
+      projectTabletopVertex(0, radius, 0, 0).y + 4,
+      ...wedge.map((p) => p.y + 1),
+    ),
+    halfWidth: Math.max(
+      bounds.halfWidth,
+      radius + 1.2,
+      ...wedge.map((p) => Math.abs(p.x) + 1),
+    ),
+  };
+}

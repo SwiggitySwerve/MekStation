@@ -12,8 +12,9 @@ import {
   MECH_SPRITE_DIAMETER,
 } from '@/constants/hexMap';
 
+import type { ITabletopProjection } from './tabletopProjection';
+
 import { projectMapPoint } from './projection';
-import { ZOOM_MAX } from './useMapInteraction.constants';
 import {
   insetFitViewport,
   type ViewportFrame,
@@ -34,6 +35,21 @@ export interface CameraPoint {
 export interface CameraLayerProjection {
   readonly projectionMode: MapProjectionMode;
   readonly isometricRotationStep: MapIsometricRotationStep;
+  readonly tabletop?: ITabletopProjection | null;
+}
+
+/** The fit can request a new heading before React commits its new layer,
+ * particularly on reset. Lift is independent of that heading. */
+function cameraHexCenter(
+  hex: IHexCoordinate,
+  layers: CameraLayerProjection,
+): CameraPoint {
+  const p = projectMapPoint(
+    hexToPixel(hex.q, hex.r),
+    layers.projectionMode,
+    layers.isometricRotationStep,
+  );
+  return layers.tabletop ? { x: p.x, y: p.y - layers.tabletop.lift(hex) } : p;
 }
 
 export function clamp(value: number, min: number, max: number): number {
@@ -216,10 +232,13 @@ export const FIT_PADDING = HEX_SIZE + 1.5 * HEX_HEIGHT;
 /** The fit never zooms in past this on-screen token size (px). */
 export const FIT_MAX_TOKEN_PX = 64;
 
+/** Leave room for manual inspection even on a tightly clustered board. */
+const FIT_MAX_ZOOM = 2;
+
 /**
  * The default camera: the given hexes (the units the viewer may know
  * about) framed with FIT_PADDING, zoomed in no further than a token of
- * FIT_MAX_TOKEN_PX or ZOOM_MAX, and never out past the whole-board view
+ * FIT_MAX_TOKEN_PX or FIT_MAX_ZOOM, and never out past the whole-board view
  * (zoom 1), which units spread across the board get as is. The units are
  * framed inside the part of the viewport the map's own overlays (`insets`,
  * rects relative to the viewport) leave clear; with no clear area, the
@@ -249,11 +268,7 @@ export function fitCameraToHexes({
   let minY = Infinity;
   let maxY = -Infinity;
   for (const hex of hexes) {
-    const p = projectMapPoint(
-      hexToPixel(hex.q, hex.r),
-      layers.projectionMode,
-      layers.isometricRotationStep,
-    );
+    const p = cameraHexCenter(hex, layers);
     minX = Math.min(minX, p.x);
     maxX = Math.max(maxX, p.x);
     minY = Math.min(minY, p.y);
@@ -272,8 +287,11 @@ export function fitCameraToHexes({
   // already shows every hex; zooming out further would only add blank edge.
   if (fitZoom <= 1) return { pan: { x: 0, y: 0 }, zoom: 1 };
   // The token cap limits zooming in; it never zooms out past the board.
-  const tokenCapZoom = FIT_MAX_TOKEN_PX / (MECH_SPRITE_DIAMETER * k);
-  const zoom = clamp(Math.min(fitZoom, tokenCapZoom), 1, ZOOM_MAX);
+  // Allow a little more room for the miniature and its name at normal play zoom.
+  const tokenCapZoom = layers.tabletop
+    ? 112 / (HEX_WIDTH * k)
+    : FIT_MAX_TOKEN_PX / (MECH_SPRITE_DIAMETER * k);
+  const zoom = clamp(Math.min(fitZoom, tokenCapZoom), 1, FIT_MAX_ZOOM);
   // Centre the units on the clear frame: its offset from the viewport's
   // centre, in screen px, is offset / k in pan units.
   const pan = clampPanToViewBox(
@@ -302,11 +320,7 @@ export function panForCenteredHex({
   readonly targetZoom: number;
   readonly viewBox: ViewBox;
 }): CameraPoint {
-  const world = projectMapPoint(
-    hexToPixel(hex.q, hex.r),
-    layers.projectionMode,
-    layers.isometricRotationStep,
-  );
+  const world = cameraHexCenter(hex, layers);
   return clampPanToViewBox(
     { x: -world.x * targetZoom, y: -world.y * targetZoom },
     targetZoom,

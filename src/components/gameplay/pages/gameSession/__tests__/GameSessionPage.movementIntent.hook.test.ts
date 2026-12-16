@@ -102,7 +102,9 @@ describe('useIntentComposerMap facing picker', () => {
       }),
     );
 
+    expect(result.current.finalFacing).toBe(Facing.North);
     act(() => result.current.handleFacingSelect(Facing.Northeast));
+    expect(result.current.finalFacing).toBe(Facing.Northeast);
 
     expect(
       selectLedgerTotalMp(useGameplayStore.getState().movementIntent),
@@ -139,6 +141,74 @@ describe('useIntentComposerMap facing picker', () => {
       ).toBe(ledger);
     },
   );
+
+  it('pops one waypoint per Backspace press, leaving chords, held keys, dialogs and handled events alone', () => {
+    renderHook(() =>
+      useIntentComposerMap({
+        active: true,
+        unitId: unit.id,
+        unit,
+        capability,
+        grid,
+        environmentalConditions: undefined,
+        optionalRules: [],
+      }),
+    );
+    const waypoints = () =>
+      useGameplayStore.getState().movementIntent.items.length;
+    const before = waypoints();
+    expect(before).toBeGreaterThan(0);
+
+    act(() => {
+      for (const init of [
+        { ctrlKey: true },
+        { altKey: true },
+        { metaKey: true },
+        { repeat: true },
+      ]) {
+        document.body.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'Backspace',
+            bubbles: true,
+            cancelable: true,
+            ...init,
+          }),
+        );
+      }
+    });
+
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    document.body.appendChild(dialog);
+    act(() => {
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }),
+      );
+    });
+    dialog.remove();
+
+    const claim = (event: KeyboardEvent) => event.preventDefault();
+    window.addEventListener('keydown', claim, { capture: true });
+    act(() => {
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Backspace',
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    window.removeEventListener('keydown', claim, { capture: true });
+    expect(waypoints()).toBe(before);
+
+    act(() => {
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }),
+      );
+    });
+    expect(waypoints()).toBe(before - 1);
+  });
 });
 
 const MOONLESS_CONDITIONS: IEnvironmentalConditions = {

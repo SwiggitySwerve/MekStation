@@ -115,10 +115,21 @@ function CreateIdentityForm({
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="At least 8 characters"
+          aria-describedby="vault-password-help vault-password-warning"
           className="bg-surface-raised border-border-theme text-text-theme-primary placeholder-text-theme-muted focus:ring-accent w-full rounded-lg border px-3 py-2 focus:ring-2 focus:outline-none"
         />
-        <p className="text-text-theme-secondary mt-1 text-xs">
+        <p
+          id="vault-password-help"
+          className="text-text-theme-secondary mt-1 text-xs"
+        >
           Used to encrypt your private signing key. Choose a strong password.
+        </p>
+        <p
+          id="vault-password-warning"
+          className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200"
+        >
+          <strong>Warning:</strong> This password cannot be recovered or reset.
+          If you forget it, you will not be able to unlock this vault identity.
         </p>
       </div>
 

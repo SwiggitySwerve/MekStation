@@ -13,6 +13,10 @@ import React from 'react';
 import { StoreApi } from 'zustand';
 
 import { AEROSPACE_TABS } from '@/components/customizer/shared/tabRegistry';
+import {
+  editorStatsClass,
+  nonMechPanelProps,
+} from '@/components/customizer/tabs/customizerTabPanel';
 import { CustomizerTabs } from '@/components/customizer/tabs/CustomizerTabs';
 import { useCustomizerTabShell } from '@/components/customizer/tabs/useCustomizerTabShell';
 import {
@@ -80,7 +84,7 @@ function AerospaceCustomizerInner({
   return (
     <div className="flex h-full flex-col" data-testid="aerospace-customizer">
       {/* Status Bar */}
-      <AerospaceStatusBar />
+      <AerospaceStatusBar className={editorStatsClass(activeTab)} />
 
       {/* Tab Bar */}
       <CustomizerTabs
@@ -93,10 +97,7 @@ function AerospaceCustomizerInner({
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* Tab Content */}
         <div
-          className="flex-1 overflow-auto p-4"
-          role="tabpanel"
-          id={`tabpanel-${activeTab}`}
-          aria-labelledby={activeTab}
+          {...nonMechPanelProps(activeTab)}
           data-testid="aerospace-tab-content"
         >
           {TabComponent && <TabComponent readOnly={readOnly} />}

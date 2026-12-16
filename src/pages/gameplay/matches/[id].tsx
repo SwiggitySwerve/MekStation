@@ -12,6 +12,10 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
 import { battleResultBanner } from '@/components/gameplay/post-battle/battleResultBanner';
+import {
+  PostBattleResultLinks,
+  useIsActiveQuickGameMatch,
+} from '@/components/gameplay/post-battle/PostBattleResultLinks';
 import { REPLAY_FIDELITY_READER_MAX_QUERY } from '@/types/gameplay/ReplayFidelityVersion';
 import { assertReadableBattleHistory } from '@/utils/gameplay/battleOpening';
 import {
@@ -96,14 +100,17 @@ function MatchReportHeader({
 
 function MvpSection({
   report,
+  isQuickGame,
 }: {
   readonly report: IPostBattleReport;
+  readonly isQuickGame: boolean;
 }): React.ReactElement | null {
   if (!report.mvpUnitId) return null;
 
+  // A Quick Game has no pilot roster: name the MVP by its unit.
   return (
     <div className="mb-8">
-      <MvpDisplay report={report} />
+      <MvpDisplay report={report} designationOnly={isQuickGame} />
     </div>
   );
 }
@@ -111,9 +118,12 @@ function MvpSection({
 function UnitSummaryTable({
   report,
   mvpIds,
+  showXp,
 }: {
   readonly report: IPostBattleReport;
   readonly mvpIds: ReadonlySet<string>;
+  /** False for a Quick Game, which never awards campaign XP. */
+  readonly showXp: boolean;
 }): React.ReactElement {
   return (
     <div
@@ -130,7 +140,7 @@ function UnitSummaryTable({
             <th className="px-4 py-3 text-right">Kills</th>
             <th className="px-4 py-3 text-right">Heat Problems</th>
             <th className="px-4 py-3 text-right">Physical Attacks</th>
-            <th className="px-4 py-3 text-right">XP</th>
+            {showXp ? <th className="px-4 py-3 text-right">XP</th> : null}
           </tr>
         </thead>
         <tbody className="text-text-theme-primary">
@@ -154,12 +164,14 @@ function UnitSummaryTable({
                 <td className="px-4 py-3 text-right">{unit.kills}</td>
                 <td className="px-4 py-3 text-right">{unit.heatProblems}</td>
                 <td className="px-4 py-3 text-right">{unit.physicalAttacks}</td>
-                <td
-                  className="text-text-theme-secondary px-4 py-3 text-right text-xs italic"
-                  data-testid={`match-report-xp-${unit.unitId}`}
-                >
-                  pending campaign integration
-                </td>
+                {showXp ? (
+                  <td
+                    className="text-text-theme-secondary px-4 py-3 text-right text-xs italic"
+                    data-testid={`match-report-xp-${unit.unitId}`}
+                  >
+                    pending campaign integration
+                  </td>
+                ) : null}
               </tr>
             );
           })}
@@ -214,9 +226,15 @@ function EventLogSection({
   );
 }
 
-function MatchReportFooter(): React.ReactElement {
+function MatchReportFooter({
+  matchId,
+  showQuickGameResults,
+}: {
+  readonly matchId: string;
+  readonly showQuickGameResults: boolean;
+}): React.ReactElement {
   return (
-    <div className="mt-10 flex items-center justify-center">
+    <div className="mt-10 flex flex-col items-center justify-center gap-3">
       <Link
         href="/gameplay/encounters"
         className="bg-accent text-on-accent hover:bg-accent-hover inline-flex min-h-[44px] items-center rounded-lg px-6 py-3 text-base font-medium"
@@ -224,6 +242,11 @@ function MatchReportFooter(): React.ReactElement {
       >
         Back to Encounter Hub
       </Link>
+      <PostBattleResultLinks
+        matchId={matchId}
+        showQuickGameResults={showQuickGameResults}
+        testIdPrefix="match-report"
+      />
     </div>
   );
 }
@@ -235,6 +258,7 @@ export default function MatchReportPage(): React.ReactElement {
 
   const [state, setState] = useState<FetchState>({ status: 'loading' });
   const [eventLogOpen, setEventLogOpen] = useState(false);
+  const isActiveQuickGameMatch = useIsActiveQuickGameMatch(matchId);
 
   useEffect(() => {
     if (!matchId) return;
@@ -295,14 +319,21 @@ export default function MatchReportPage(): React.ReactElement {
       >
         <div className="mx-auto max-w-5xl">
           <MatchReportHeader report={report} />
-          <MvpSection report={report} />
-          <UnitSummaryTable report={report} mvpIds={mvpIds} />
+          <MvpSection report={report} isQuickGame={isActiveQuickGameMatch} />
+          <UnitSummaryTable
+            report={report}
+            mvpIds={mvpIds}
+            showXp={!isActiveQuickGameMatch}
+          />
           <EventLogSection
             report={report}
             eventLogOpen={eventLogOpen}
             onToggle={() => setEventLogOpen((open) => !open)}
           />
-          <MatchReportFooter />
+          <MatchReportFooter
+            matchId={matchId}
+            showQuickGameResults={isActiveQuickGameMatch}
+          />
         </div>
       </div>
     </>

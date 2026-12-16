@@ -104,7 +104,7 @@ function KeyMomentRow({
     <div className={`rounded-lg border p-3 ${tierStyles.container}`}>
       <div className="flex items-center gap-2">
         <span className={`rounded px-1.5 py-0.5 text-xs ${tierStyles.badge}`}>
-          T{moment.tier}
+          Tier {moment.tier}
         </span>
         <span className="text-text-theme-muted text-xs">
           Turn {moment.turn}

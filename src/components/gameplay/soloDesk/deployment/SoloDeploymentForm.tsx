@@ -15,6 +15,7 @@ import { Button, Input, Select } from '@/components/ui';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
 import { TerrainPreset } from '@/types/encounter';
 
+import { variantSuffix } from '../roster/soloRosterModel';
 import {
   defaultSelection,
   forceUnits,
@@ -68,7 +69,7 @@ function UnitChoice({
 }): ReactElement {
   const reasonsId = useId();
   const { unitId, unitName, chassisVariant } = unit.unit;
-  const variant = unitName.includes(chassisVariant) ? '' : ` ${chassisVariant}`;
+  const variant = variantSuffix(unitName, chassisVariant);
   return (
     <li>
       <label className={choiceClass}>
@@ -83,7 +84,7 @@ function UnitChoice({
         />
         <span className="flex flex-wrap gap-x-3 text-sm">
           <span className="text-text-theme-primary font-medium">
-            {`${unitName}${variant}`}
+            {variant ? `${unitName} ${variant}` : unitName}
           </span>
           <span className="sr-only">, </span>
           <span className="text-text-theme-secondary">{pilotName}</span>

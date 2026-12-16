@@ -21,7 +21,7 @@
  * - Locked layers (terrain, path, fog, effects) are never hidden by lens
  *   activation — `setMapLayerVisibility` in the types layer already guards this.
  *
- * @spec openspec/changes/add-tactical-map-lenses-feed-replay/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  *   "Tactical Map Lenses" ADDED requirement — lens preset, layer toggling
  */
 
@@ -29,7 +29,9 @@ import { useCallback, useState } from 'react';
 
 import {
   MAP_LAYER_IDS,
+  defaultMapLayers,
   type MapLayerId,
+  type MapProjectionMode,
 } from '@/types/gameplay/GameplayUIInterfaces';
 import {
   LENS_PRESET_BY_ID,
@@ -72,29 +74,13 @@ export interface ITacticalLensState {
    * ```
    *
    * When `activeLens` is null, all non-locked layers are restored to their
-   * default visibility (hidden except firingArcs, objectives, sensors —
-   * matching DEFAULT_MAP_LAYER_STATE minus locked layers).
+   * default visibility for the current projection.
    */
   readonly applyLensLayers: (
     setLayerVisibility: (id: MapLayerId, visible: boolean) => void,
+    projection?: MapProjectionMode,
   ) => void;
 }
-
-// Default visibility for unlocked layers when no lens is active.
-// Must stay in sync with DEFAULT_MAP_LAYER_STATE in GameplayUIInterfaces.ts.
-const DEFAULT_UNLOCKED_VISIBILITY: Readonly<Record<MapLayerId, boolean>> = {
-  terrain: true, // locked — guard is in setMapLayerVisibility, but list for completeness
-  elevation: true,
-  movement: false,
-  path: true, // locked
-  cover: false,
-  los: false,
-  firingArcs: true,
-  objectives: true,
-  fog: true, // locked
-  effects: true, // locked
-  sensors: true,
-};
 
 // =============================================================================
 // Hook
@@ -131,11 +117,14 @@ export function useTacticalLensState(): ITacticalLensState {
   // Stable reference: uses captured activeLens via closure — callers should
   // call this from a useEffect with activeLens in the dep array.
   const applyLensLayers = useCallback(
-    (setLayerVisibility: (id: MapLayerId, visible: boolean) => void) => {
+    (
+      setLayerVisibility: (id: MapLayerId, visible: boolean) => void,
+      projection: MapProjectionMode = 'topDown',
+    ) => {
       if (activeLens === null) {
-        // No lens: restore default visibility for every unlocked layer.
+        const defaults = defaultMapLayers(projection);
         for (const layerId of MAP_LAYER_IDS) {
-          setLayerVisibility(layerId, DEFAULT_UNLOCKED_VISIBILITY[layerId]);
+          setLayerVisibility(layerId, defaults[layerId].visible);
         }
         return;
       }

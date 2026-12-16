@@ -54,7 +54,7 @@ export function buildCommandRegistry(
 ): readonly ITacticalCommand[] {
   const families: ITacticalCommand[] = [
     ...buildMovementCommands(ctx),
-    ...buildFacingCommands(),
+    ...buildFacingCommands(ctx),
     ...buildWeaponAttackCommands(ctx),
     ...buildPhysicalAttackCommands(ctx),
     ...buildHeatEndCommands(),

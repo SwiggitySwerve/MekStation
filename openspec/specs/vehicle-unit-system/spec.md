@@ -416,6 +416,16 @@ The system SHALL expose actions for modifying vehicle state.
   - Update `isSuperheavy` flag
   - Mark state as modified
 
+#### Scenario: Hull change keeps side armor on editable faces
+
+- **GIVEN** a tracked 100-ton combat vehicle with Left 11 and Right 8 armor
+- **WHEN** a tonnage or motion change moves the vehicle onto the six-facing hull that the hull owner selects for combat or support vehicles
+- **THEN** each side's points SHALL move to its Front and Rear sides, the odd point forward (Front Left 6, Rear Left 5, Front Right 4, Rear Right 4), leaving Left and Right at 0
+- **AND** a change back to the four-facing hull SHALL add each pair back into its side, so a round trip restores the original allocation
+- **AND** Front, Rear, turret and total armor, paid armor tonnage and mounts SHALL be unchanged, and the source's stated sides SHALL follow the moved points
+- **AND** a change that keeps the hull SHALL leave the allocation and stated locations untouched
+- **AND** this is an editor convenience, not a source rule: pinned MegaMekLab discards all armor when the hull changes (`CVMainUI.java:250-277` at 62bf193)
+
 #### Scenario: Cruise MP change side effects
 
 - **WHEN** changing cruise MP
@@ -450,9 +460,18 @@ The system SHALL provide a tabbed customizer interface for vehicles.
 #### Scenario: Status bar
 
 - **WHEN** the vehicle customizer is open
-- **THEN** a status bar SHALL display: tonnage, weight free, movement (cruise/flank), armor allocated, turret capacity (if applicable), equipment count
-- **AND** weight overages SHALL show in red
-- **AND** unallocated armor SHALL show in amber
+- **THEN** the editor status bar SHALL display tonnage, remaining or excess weight, movement, allocated armor, mounted turret mass where applicable, equipment count and a control for reviewing checks
+- **AND** excess weight SHALL appear in red under "Overweight" with the amount over the limit. Excess armor SHALL show its positive excess followed by "over", and armor left to allocate SHALL show in amber
+- **AND** on a phone in Preview the bar SHALL keep only the review control when checks need attention and hide when all checks pass
+
+#### Scenario: Follow a weight or armor correction
+
+- **GIVEN** a vehicle exceeds both its design weight and its armor limit
+- **WHEN** the player opens Build Status
+- **THEN** the weight and armor issues SHALL each state the excess, the measured amount and the limit, with the detailed weight breakdown available on demand
+- **AND** the armor action SHALL focus the Armor panel, which repeats the excess heading
+- **AND** the weight action SHALL focus Structure and the tonnage field SHALL carry the same weight explanation. When only weight is over its limit the action leads to Equipment
+- **AND** correcting the design SHALL remove the corresponding warning at the destination and update Build Status
 
 #### Scenario: Vehicle diagram sidebar
 

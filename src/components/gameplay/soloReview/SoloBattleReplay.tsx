@@ -141,7 +141,7 @@ function ReplayCursor({
           id={turnId}
           value={event?.turn ?? turns[0]}
           onChange={(change) => replay.jumpToTurn(Number(change.target.value))}
-          className="border-border-theme bg-surface-raised text-text-theme-primary focus-visible:ring-text-theme-primary min-h-[44px] rounded-lg border px-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
+          className="border-border-theme bg-surface-raised text-text-theme-primary focus-visible:ring-text-theme-primary min-h-[44px] min-w-[8.5rem] rounded-lg border pr-10 pl-3 text-sm focus-visible:ring-2 focus-visible:outline-none"
         >
           {turns.map((turn) => (
             <option key={turn} value={turn}>

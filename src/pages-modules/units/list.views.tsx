@@ -228,7 +228,33 @@ export function UnitCardListView({
   );
 }
 
-export function UnitTableView({ units }: ViewProps): React.ReactElement {
+interface TableViewProps extends ViewProps {
+  /** Full-document navigation to a unit detail route (test seam). */
+  readonly navigate?: (href: string) => void;
+}
+
+const INTERACTIVE_ROW_TARGET =
+  'a, button, input, select, textarea, [role="button"], [role="link"]';
+
+function isPlainPrimaryClick(event: React.MouseEvent): boolean {
+  return (
+    !event.defaultPrevented &&
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.altKey &&
+    !event.ctrlKey &&
+    !event.shiftKey
+  );
+}
+
+function assignLocation(href: string): void {
+  window.location.assign(href);
+}
+
+export function UnitTableView({
+  units,
+  navigate = assignLocation,
+}: TableViewProps): React.ReactElement {
   return (
     <div className="bg-surface-base/30 border-border-theme-subtle/50 overflow-hidden rounded-lg border">
       <div className="overflow-x-auto">
@@ -259,24 +285,36 @@ export function UnitTableView({ units }: ViewProps): React.ReactElement {
             {units.map((unit) => {
               const typeDisplay = getUnitTypeDisplay(unit.unitType);
               const weightDisplay = getWeightClassDisplay(unit.weightClass);
+              const href = `/units/${encodeURIComponent(unit.id)}`;
 
               return (
                 <tr
                   key={unit.id}
                   className="hover:bg-surface-raised/20 cursor-pointer transition-colors"
-                  onClick={() =>
-                    (window.location.href = `/units/${encodeURIComponent(unit.id)}`)
-                  }
+                  onClick={(event) => {
+                    if (!isPlainPrimaryClick(event)) return;
+                    const target = event.target as Element;
+                    if (target.closest(INTERACTIVE_ROW_TARGET)) return;
+                    navigate(href);
+                  }}
                 >
                   <td className="px-3 py-2">
-                    <div>
+                    <Link
+                      href={href}
+                      onClick={(event) => {
+                        if (!isPlainPrimaryClick(event)) return;
+                        event.preventDefault();
+                        navigate(href);
+                      }}
+                      className="focus-visible:ring-accent rounded-sm focus-visible:ring-2 focus-visible:outline-none"
+                    >
                       <span className="text-text-theme-primary font-medium">
                         {unit.chassis}
-                      </span>
-                      <span className="text-text-theme-secondary ml-1">
+                      </span>{' '}
+                      <span className="text-text-theme-secondary">
                         {unit.variant}
                       </span>
-                    </div>
+                    </Link>
                   </td>
                   <td className="px-3 py-2">
                     <Badge

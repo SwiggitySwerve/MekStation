@@ -17,10 +17,14 @@ import {
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { IEquipmentItem } from '@/types/equipment';
 import { IAerospaceMountedEquipment } from '@/types/unit/AerospaceInterfaces';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { EquipmentBrowser } from '../equipment/EquipmentBrowser';
 import { customizerStyles as cs } from '../styles';
-import { AEROSPACE_ARC_OPTIONS } from './aerospaceLocationLabels';
+import {
+  AEROSPACE_ARC_OPTIONS,
+  SMALL_CRAFT_ARC_OPTIONS,
+} from './aerospaceLocationLabels';
 
 // =============================================================================
 // Constants
@@ -46,6 +50,7 @@ export function AerospaceEquipmentTab({
   // Get state from store
   const viewOwner = useAerospaceStoreApi();
   const equipment = useAerospaceStore((s) => s.equipment);
+  const unitType = useAerospaceStore((s) => s.unitType);
 
   // Get actions
   const addEquipment = useAerospaceStore((s) => s.addEquipment);
@@ -92,7 +97,7 @@ export function AerospaceEquipmentTab({
       <div className="min-h-0 flex-1" data-testid="aerospace-equipment-browser">
         <EquipmentBrowser
           viewOwner={viewOwner}
-          unitType={useAerospaceStore((state) => state.unitType)}
+          unitType={unitType}
           onAddEquipment={handleAddEquipment}
           className="h-full"
         />
@@ -138,6 +143,11 @@ export function AerospaceEquipmentTab({
               <MountedEquipmentRow
                 key={item.id}
                 item={item}
+                options={
+                  unitType === UnitType.SMALL_CRAFT
+                    ? SMALL_CRAFT_ARC_OPTIONS
+                    : AEROSPACE_ARC_OPTIONS
+                }
                 readOnly={readOnly}
                 onArcChange={handleArcChange}
                 onRemove={handleRemoveEquipment}
@@ -162,6 +172,7 @@ export function AerospaceEquipmentTab({
 
 interface MountedEquipmentRowProps {
   item: IAerospaceMountedEquipment;
+  options: typeof AEROSPACE_ARC_OPTIONS;
   readOnly: boolean;
   onArcChange: (instanceId: string, arc: AerospaceLocation) => void;
   onRemove: (instanceId: string) => void;
@@ -169,6 +180,7 @@ interface MountedEquipmentRowProps {
 
 function MountedEquipmentRow({
   item,
+  options,
   readOnly,
   onArcChange,
   onRemove,
@@ -190,6 +202,7 @@ function MountedEquipmentRow({
 
       {/* Arc Selector */}
       <select
+        aria-label={`Location for ${item.name}`}
         value={item.location}
         onChange={(e) =>
           onArcChange(item.id, e.target.value as AerospaceLocation)
@@ -198,7 +211,7 @@ function MountedEquipmentRow({
         className={`${cs.select.inline} w-28`}
         data-testid={`aerospace-equipment-arc-${item.id}`}
       >
-        {AEROSPACE_ARC_OPTIONS.map((opt) => (
+        {options.map((opt) => (
           <option key={opt.value} value={opt.value}>
             {opt.label}
           </option>
@@ -210,6 +223,7 @@ function MountedEquipmentRow({
         onClick={() => onRemove(item.id)}
         disabled={readOnly}
         className="rounded p-1 text-red-400 transition-colors hover:bg-red-900/30 hover:text-red-300 disabled:opacity-50"
+        aria-label={`Remove ${item.name}`}
         title="Remove"
         data-testid={`aerospace-equipment-remove-${item.id}`}
       >

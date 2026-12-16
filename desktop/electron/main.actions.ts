@@ -32,8 +32,12 @@ export async function createBackup(
 ): Promise<boolean> {
   try {
     if (!backupService) return false;
-    const backupPath = await backupService.createBackup();
-    console.log('Backup created:', backupPath);
+    const result = await backupService.createBackup();
+    if (!result.success) {
+      console.error('Backup creation failed:', result.error);
+      return false;
+    }
+    console.log('Backup created:', result.data);
     return true;
   } catch (error) {
     console.error('Backup creation failed:', error);

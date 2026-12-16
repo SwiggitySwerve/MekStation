@@ -14,11 +14,8 @@ export const RECORD_SHEET_PREVIEW_VIEWPORT_PADDING = 48;
  */
 export const RECORD_SHEET_PREVIEW_MAX_FIT_WIDTH = 920;
 
-/**
- * Below this zoom the sheet's small print is hard to read, so phones show a
- * hint to zoom in. 100% draws one CSS pixel per paper point.
- */
-export const RECORD_SHEET_PREVIEW_READABLE_ZOOM = 0.9;
+/** Phone paper uses an 8px gutter on each side. */
+export const PHONE_SHEET_VIEWPORT_PADDING = 16;
 
 /** Zoom of the 100% (actual size) mode: one CSS pixel per paper point. */
 export const RECORD_SHEET_PREVIEW_ACTUAL_ZOOM = 1;
@@ -28,11 +25,8 @@ export function formatZoomPercent(zoom: number): string {
   return `${Math.round(zoom * 100)}%`;
 }
 
-function fitAvailableWidth(viewportWidth: number): number {
-  return Math.min(
-    viewportWidth - RECORD_SHEET_PREVIEW_VIEWPORT_PADDING,
-    RECORD_SHEET_PREVIEW_MAX_FIT_WIDTH,
-  );
+function fitAvailableWidth(viewportWidth: number, padding: number): number {
+  return Math.min(viewportWidth - padding, RECORD_SHEET_PREVIEW_MAX_FIT_WIDTH);
 }
 
 export function clampRecordSheetPreviewZoom(zoom: number): number {
@@ -45,8 +39,9 @@ export function clampRecordSheetPreviewZoom(zoom: number): number {
 export function computeFitWidthZoom(
   viewportWidth: number,
   pageWidth: number,
+  padding = RECORD_SHEET_PREVIEW_VIEWPORT_PADDING,
 ): number | null {
-  const availableWidth = fitAvailableWidth(viewportWidth);
+  const availableWidth = fitAvailableWidth(viewportWidth, padding);
   if (availableWidth <= 0 || pageWidth <= 0) return null;
   return clampRecordSheetPreviewZoom(availableWidth / pageWidth);
 }
@@ -56,10 +51,10 @@ export function computeFitPageZoom(
   viewportHeight: number,
   pageWidth: number,
   pageHeight: number,
+  padding = RECORD_SHEET_PREVIEW_VIEWPORT_PADDING,
 ): number | null {
-  const availableWidth = fitAvailableWidth(viewportWidth);
-  const availableHeight =
-    viewportHeight - RECORD_SHEET_PREVIEW_VIEWPORT_PADDING;
+  const availableWidth = fitAvailableWidth(viewportWidth, padding);
+  const availableHeight = viewportHeight - padding;
   if (
     availableWidth <= 0 ||
     availableHeight <= 0 ||
@@ -79,9 +74,10 @@ export function computeZoomForMode(
   viewportHeight: number,
   pageWidth: number,
   pageHeight: number,
+  padding = RECORD_SHEET_PREVIEW_VIEWPORT_PADDING,
 ): number | null {
   if (mode === 'fit-width') {
-    return computeFitWidthZoom(viewportWidth, pageWidth);
+    return computeFitWidthZoom(viewportWidth, pageWidth, padding);
   }
   if (mode === 'actual') {
     return RECORD_SHEET_PREVIEW_ACTUAL_ZOOM;
@@ -92,6 +88,7 @@ export function computeZoomForMode(
       viewportHeight,
       pageWidth,
       pageHeight,
+      padding,
     );
   }
   return null;

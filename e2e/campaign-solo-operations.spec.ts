@@ -2,6 +2,7 @@
  * @spec openspec/specs/campaign-combat-loop/spec.md
  * @spec openspec/specs/campaign-authority/spec.md
  * @spec openspec/specs/campaign-presets/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { test, expect, type Page } from '@playwright/test';
 
@@ -118,8 +119,16 @@ async function journey(page: Page, desk: IDesk) {
   await assertPreviewAccessibility(page);
   const start = await launch(page);
   await assertPreviewAccessibility(page);
+  await checkDesktopBoardFits(page);
   if (desk.head.kind === 'head') {
     const originalSize = page.viewportSize()!;
+    // The armor-ring and glyph clearance contract belongs to top-down
+    // counters. Exercise it through the view picker, then play on Tabletop.
+    await page.getByTestId('projection-toggle').click();
+    await expect(page.getByTestId('map-projection-layer')).toHaveAttribute(
+      'data-projection-mode',
+      'topDown',
+    );
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
       const rings = page.getByTestId('armor-pip-ring');
@@ -167,6 +176,8 @@ async function journey(page: Page, desk: IDesk) {
       }
     }
     await page.setViewportSize(originalSize);
+    await page.getByTestId('projection-tabletop').click();
+    await expect(page.getByTestId('tabletop-mech')).toHaveCount(2);
   }
   checkOpening(desk, unitId, start);
   expect(start.session.config.houseRules.values).toMatchObject(changedRules);
@@ -197,6 +208,9 @@ async function journey(page: Page, desk: IDesk) {
   await assertPreviewAccessibility(reopened);
   const checkFinal = await recordedCondition(reopened, final);
   expect(final.session.id).toBe(start.session.id);
+  await expect(reopened.getByTestId('solo-review-turns')).toHaveText(
+    String(final.session.currentState.turn),
+  );
   await expect(button(reopened, 'Apply battle result')).toBeEnabled();
   const receipt = await settleOnce(reopened, desk, final);
   const returned = await command(reopened, 'Desk', 'Return to campaign');
@@ -240,11 +254,15 @@ async function journey(page: Page, desk: IDesk) {
     updated = (await command(next, 'AssignPilot', 'Assign Pilot')).desk;
     expect(updated.units[0].unit.pilotId).toBe(desk.pilots[2].pilotId);
   }
+  const recordedMission = summary(next, 'Mission history')
+    .getByRole('listitem')
+    .filter({ has: next.getByRole('button', { name: /Replay / }) })
+    .first();
+  await expect(recordedMission).toContainText(
+    'Ended on turn ' + final.session.currentState.turn,
+  );
   const replay = await after(next, 'Battle', () =>
-    summary(next, 'Mission history')
-      .getByRole('button', { name: /Replay / })
-      .first()
-      .click(),
+    recordedMission.getByRole('button', { name: /Replay / }).click(),
   );
   expect(replay.battle).toEqual({ ...final, receipt });
   await reviewReplay(next, replay.battle);
@@ -267,4 +285,93 @@ async function journey(page: Page, desk: IDesk) {
   await checkSettledDesk(next, updated, saved.desk, applied.receipt);
   expect(designs(saved.desk)).toBe(original);
   await next.close();
+}
+
+/**
+ * On a 1920x1080 desktop, as the battle opens and before any scrolling, the
+ * scroller that holds the board (Layout's <main>) is at its top and the
+ * page title, the whole map and every deployed unit are on screen. The
+ * launch came from a scrolled desk, so this proves the arrival alignment;
+ * the test never scrolls. The frozen rules follow the board.
+ */
+async function checkDesktopBoardFits(page: Page) {
+  const originalSize = page.viewportSize()!;
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const inView = (box: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }) =>
+    box.x >= 0 &&
+    box.y >= 0 &&
+    box.x + box.width <= 1920 &&
+    box.y + box.height <= 1080;
+  const scroller = await page
+    .getByTestId('solo-battle-board')
+    .evaluate((board) => {
+      for (let node = board.parentElement; node; node = node.parentElement) {
+        const { overflowY } = getComputedStyle(node);
+        if (overflowY === 'auto' || overflowY === 'scroll')
+          return { tag: node.tagName, top: node.scrollTop };
+      }
+      return { tag: 'page', top: document.scrollingElement?.scrollTop ?? -1 };
+    });
+  expect(scroller).toEqual({ tag: 'MAIN', top: 0 });
+  const map = page.getByTestId('hex-map-container');
+  await expect(map).toBeVisible();
+  await expect
+    .poll(async () => {
+      const box = await map.boundingBox();
+      return box && inView(box) ? 'fits' : JSON.stringify(box);
+    })
+    .toBe('fits');
+  await expect(map.getByTestId('map-projection-layer')).toHaveAttribute(
+    'data-projection-mode',
+    'tabletop',
+  );
+  const labels = map.getByTestId('tabletop-label');
+  // Both campaigns select the stock Locust as their opponent. Its pilot
+  // remains in the full name while its design chooses the miniature.
+  await expect(
+    labels.filter({ has: page.getByTestId('tabletop-label-side-opposing') }),
+  ).toHaveAttribute('aria-label', /^Locust LCT-1V \(.+\), opposing, facing /);
+  await expect(
+    map
+      .locator('[data-testid="tabletop-mech"][data-profile="strider"]')
+      .first(),
+  ).toBeVisible();
+  for (const pieces of [
+    map.getByTestId('tabletop-mech-model'),
+    labels,
+    map.getByTestId('tabletop-heading-arrow'),
+  ]) {
+    await expect(pieces).toHaveCount(2);
+    for (const piece of await pieces.all()) {
+      await expect(piece).toBeInViewport({ ratio: 1 });
+      const box = await piece.boundingBox();
+      expect(box && inView(box), JSON.stringify(box)).toBe(true);
+    }
+  }
+  const heading = page.getByRole('heading', { name: 'Campaign battle' });
+  await expect(heading).toBeInViewport({ ratio: 1 });
+  const headingBox = await heading.boundingBox();
+  expect(headingBox && inView(headingBox), JSON.stringify(headingBox)).toBe(
+    true,
+  );
+  const order = await page
+    .getByTestId('solo-battle-board')
+    .evaluate((board) => {
+      const rules = document.querySelector(
+        '[data-testid="battle-rules-summary"]',
+      );
+      return rules
+        ? Boolean(
+            board.compareDocumentPosition(rules) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+          )
+        : 'missing';
+    });
+  expect(order).toBe(true);
+  await page.setViewportSize(originalSize);
 }

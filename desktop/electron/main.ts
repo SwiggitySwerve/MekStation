@@ -408,7 +408,6 @@ class MekStationApp {
       checkForUpdates: () => this.checkForUpdates(),
       createBackup: () => this.createBackup(),
       developmentMode: this.config.developmentMode,
-      getLocalStorage: () => this.localStorage,
       getMainWindow: () => this.mainWindow,
       getMenuManager: () => this.menuManager,
       getRecentFilesService: () => this.recentFilesService,

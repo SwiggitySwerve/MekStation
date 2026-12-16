@@ -1,8 +1,14 @@
 import React from 'react';
 
-import type { MovementTweenFrame } from '@/components/gameplay/animation/useMovementTween';
+import type {
+  MovementTweenFrame,
+  TweenPoint,
+} from '@/components/gameplay/animation/useMovementTween';
+import type { ITabletopProjection } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import type { TacticalAnimation } from '@/stores/useAnimationQueue';
 import type { IGameEvent, IHexCoordinate, IUnitToken } from '@/types/gameplay';
+
+import { fogContactFromToken } from '@/components/gameplay/fogVisibility';
 
 import type { IsometricVisibilityRule } from './UnitTokenForType.effects';
 import type { UnitTokenWrapperAttributes } from './UnitTokenForType.metadata';
@@ -15,7 +21,11 @@ import {
   renderJumpArc,
   TokenVisualEffects,
 } from './UnitTokenForType.effects';
-import { TokenOverlayBadges } from './UnitTokenForType.overlays';
+import {
+  TabletopMovingHeading,
+  TokenOverlayBadges,
+} from './UnitTokenForType.overlays';
+import { UnknownContactSymbol } from './UnknownContact';
 
 interface UnitTokenWrapperProps {
   readonly token: IUnitToken;
@@ -39,6 +49,13 @@ interface UnitTokenWrapperProps {
   readonly isSpotter: boolean;
   readonly onClick: (unitId: string) => void;
   readonly onDoubleClick?: (unitId: string) => void;
+  /** `isTokenVisibleToViewer(token)`; false draws only a stale contact. */
+  readonly visibleToViewer: boolean;
+  /** Reduced projection's `destroyed`; never `token.isDestroyed`. */
+  readonly projectedDestroyed: boolean;
+  /** Null outside the tabletop board. */
+  readonly tabletopProjection: ITabletopProjection | null;
+  readonly projectHex: (hex: IHexCoordinate) => TweenPoint;
   readonly children: React.ReactElement;
 }
 
@@ -62,11 +79,42 @@ export function UnitTokenWrapper({
   isSpotter,
   onClick,
   onDoubleClick,
+  visibleToViewer,
+  projectedDestroyed,
+  tabletopProjection,
+  projectHex,
   children,
 }: UnitTokenWrapperProps): React.ReactElement {
+  if (!visibleToViewer) {
+    // Only a recorded observation is authorized: its destruction (reduced
+    // event) and, on the flat board, its observed facing. The tabletop shows
+    // no heading for stale contacts.
+    const { lastKnown } = fogContactFromToken(token);
+    return (
+      <g {...wrapperProps}>
+        <title>{tokenAriaLabel}</title>
+        <TokenOverlayBadges
+          unitId={token.unitId}
+          isOcclusionHighlighted={isOcclusionHighlighted}
+          isometricOcclusionReason={isometricOcclusionReason}
+          isometricVisibilityRule={isometricVisibilityRule}
+          isometricVisibilityRuleReason={isometricVisibilityRuleReason}
+          isSpotter={false}
+        />
+        <UnknownContactSymbol
+          token={token}
+          destroyed={lastKnown !== null && projectedDestroyed}
+          observedFacing={
+            lastKnown && !tabletopProjection ? lastKnown.facing : null
+          }
+        />
+      </g>
+    );
+  }
+
   return (
     <>
-      {renderJumpArc(token.unitId, movementAnimation, tween)}
+      {renderJumpArc(token.unitId, movementAnimation, tween, projectHex)}
       <g {...wrapperProps}>
         <title>{tokenAriaLabel}</title>
         <TokenVisualEffects
@@ -96,6 +144,13 @@ export function UnitTokenWrapper({
               onDoubleClick={onDoubleClick}
             />
             {renderFogMarker(token)}
+            {tabletopProjection && movementAnimation && (
+              <TabletopMovingHeading
+                unitId={token.unitId}
+                facing={tween.facing}
+                projection={tabletopProjection}
+              />
+            )}
           </>
         </TokenVisualEffects>
       </g>

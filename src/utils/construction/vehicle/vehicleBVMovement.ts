@@ -73,6 +73,19 @@ export function getVehicleJumpMP(
   );
 }
 
+/** The editor and the sheet both use the current equipment identities.
+ * @spec openspec/specs/vehicle-unit-system/spec.md
+ */
+export function getEditorVehicleJumpMP(input: {
+  readonly jumpMP?: number;
+  readonly equipment: readonly { readonly equipmentId: string }[];
+}): number {
+  return getVehicleJumpMP({
+    jumpMP: input.jumpMP,
+    chassisEquipment: input.equipment.map((mount) => mount.equipmentId),
+  });
+}
+
 /** Undamaged BV movement: Tank.java:387-418,1570-1575,2034-2042.
  * BV settings ignore modular armor, cargo, weather and gravity.
  */

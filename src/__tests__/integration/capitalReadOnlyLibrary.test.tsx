@@ -41,7 +41,10 @@ import { getBattleArmorStore } from '@/stores/battleArmorStoreRegistry';
 import { getInfantryStore } from '@/stores/infantryStoreRegistry';
 import { getProtoMechStore } from '@/stores/protoMechStoreRegistry';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
-import { useTabManagerStore } from '@/stores/useTabManagerStore';
+import {
+  UNIT_TEMPLATES,
+  useTabManagerStore,
+} from '@/stores/useTabManagerStore';
 import { getVehicleStore } from '@/stores/vehicleStoreRegistry';
 import { UnitContract } from '@/types/contracts';
 import { Era } from '@/types/enums/Era';
@@ -575,7 +578,55 @@ describe('capital custom-record read-only lifecycle', () => {
     expect(snapshot(id)).toBe(before);
   });
 
-  it('keeps the existing Edit action for noncapital saved details', async () => {
+  it('Edit opens the saved custom design in a new editor tab and keeps existing dirty tabs', async () => {
+    const atlas = JSON.parse(
+      fs.readFileSync(
+        'public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json',
+        'utf8',
+      ),
+    ) as Record<string, unknown>;
+    const id = seed({ ...atlas, model: 'Saved Edit' });
+    mockDetailId = id;
+    const dirtyTabId = useTabManagerStore
+      .getState()
+      .createTab(UNIT_TEMPLATES[1], 'Unsaved Work');
+    getUnitStore(dirtyTabId)!.setState({ isModified: true });
+    const dirtyTab = useTabManagerStore.getState().tabs[0];
+    render(
+      <React.StrictMode>
+        <CustomUnitDetailPage />
+      </React.StrictMode>,
+    );
+    const edit = await screen.findByRole('button', { name: 'Edit' });
+    expect(
+      screen.queryByRole('link', { name: 'Edit' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Open read-only' }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(edit);
+    await waitFor(() =>
+      expect(mockPush).toHaveBeenCalledWith(
+        expect.stringMatching(/^\/customizer\/[^/]+\/overview$/),
+      ),
+    );
+    const { tabs } = useTabManagerStore.getState();
+    expect(tabs).toHaveLength(2);
+    expect(tabs[0]).toEqual(dirtyTab);
+    expect(getUnitStore(dirtyTabId)!.getState().isModified).toBe(true);
+    const opened = tabs[1];
+    expect(mockPush).toHaveBeenCalledWith(`/customizer/${opened.id}/overview`);
+    expect(opened.id).not.toBe(dirtyTabId);
+    expect(getUnitStore(opened.id)!.getState()).toMatchObject({
+      chassis: atlas.chassis,
+      model: 'Saved Edit',
+      sourceDefinition: { source: 'custom', id, version: 1 },
+    });
+    expect(getCapitalShipView(opened.id)).toBeUndefined();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('Edit refuses a saved design that the library now reports as capital', async () => {
     mockDetailId = seed({
       chassis: 'Editable',
       model: 'A',
@@ -583,14 +634,22 @@ describe('capital custom-record read-only lifecycle', () => {
       tonnage: 50,
     });
     render(<CustomUnitDetailPage />);
-    await screen.findByRole('button', { name: 'Edit' });
-    expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
-      'href',
-      `/customizer?id=${mockDetailId}`,
+    const edit = await screen.findByRole('button', { name: 'Edit' });
+    const realList = customUnitApiService.list.bind(customUnitApiService);
+    jest
+      .spyOn(customUnitApiService, 'list')
+      .mockImplementation(async () =>
+        (await realList()).map((entry) => ({ ...entry, family: 'capital' })),
+      );
+    const loadUnit = jest.spyOn(unitLoaderService, 'loadUnit');
+    await userEvent.click(edit);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not open this unit from the library. Reload the page and try again.',
     );
-    expect(
-      screen.queryByRole('button', { name: 'Open read-only' }),
-    ).not.toBeInTheDocument();
+    expect(loadUnit).not.toHaveBeenCalled();
+    expect(useTabManagerStore.getState().tabs).toHaveLength(0);
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeEnabled();
   });
 
   it('saved capital details offer Open read-only and open the frozen custom-source viewer', async () => {

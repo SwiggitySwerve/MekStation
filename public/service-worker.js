@@ -320,6 +320,15 @@ self.addEventListener('message', (event) => {
     }
   }
 
+  // A disconnected page can still read its local SVGs in browsers that
+  // reject fetch before dispatching a worker fetch event. The worker owns
+  // cache names. Never direct an old page to a different build's artwork.
+  if (event.data?.type === 'RECORD_SHEET_CACHE') {
+    event.ports?.[0]?.postMessage(
+      BUILD_ID && event.data.build === BUILD_ID ? RUNTIME_CACHE : null,
+    );
+  }
+
   if (event.data && event.data.type === 'CACHE_URLS') {
     event.waitUntil(
       caches.open(CACHE_NAME).then((cache) => {

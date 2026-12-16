@@ -1,6 +1,11 @@
 import { formatTons } from '@/utils/formatting';
 import { formatTonnage } from '@/utils/physical/tonnage';
 
+/** The caller owns mass precision and the displayed unit (t or kg). */
+export function overweightHeading(amount: string): string {
+  return `Overweight by ${amount}`;
+}
+
 /** Customizer copy only; validation rules retain their original messages. */
 export function formatValidationMessage(message: string): string {
   const formatted = message

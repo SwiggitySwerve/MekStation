@@ -89,6 +89,14 @@ export interface IBattleArmorMountedEquipment extends IUnitMountedEquipmentIdent
 // Battle Armor Interface
 // ============================================================================
 
+/** Derived from the chassis, movement and installed equipment. */
+export interface IBattleArmorCapabilities {
+  readonly mechanized: boolean;
+  readonly swarm: boolean;
+  readonly leg: boolean;
+  readonly ap: boolean;
+}
+
 /**
  * Interface for Battle Armor units
  */

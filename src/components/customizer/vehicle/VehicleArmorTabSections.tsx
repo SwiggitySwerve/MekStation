@@ -14,6 +14,7 @@ import type {
 import { customizerStyles as cs } from '../styles';
 import { SelectOptions } from '../tabs/SelectOptions';
 import { ARMOR_TYPE_OPTIONS } from './VehicleArmorTab.constants';
+import { vehicleArmorExcessHeading } from './vehicleCheckFeedback';
 
 export interface VehicleArmorConfigFieldsProps {
   readonly armorTypeId: string;
@@ -228,8 +229,7 @@ export function VehicleArmorSummary({
       </div>
       {view.hasMaxArmor && overLimitPoints > 0 && (
         <p className={`${cs.text.valueNegative} mt-2 text-xs`} role="status">
-          Allocated armor exceeds the {maxTotalArmor}-point vehicle limit by{' '}
-          {overLimitPoints}.
+          {vehicleArmorExcessHeading(overLimitPoints)}
         </p>
       )}
       {view.hasPoints && wastedPoints > 0 && (

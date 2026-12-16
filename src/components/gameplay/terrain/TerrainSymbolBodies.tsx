@@ -2,422 +2,398 @@ import React from 'react';
 
 import { TERRAIN_ART_BASE_FILLS as BASE_FILLS } from '@/utils/terrain/terrainVisualMap';
 
-/**
- * Shared clip polygon for all terrain symbols — matches the flat-top
- * hex shape at the 200x200 viewBox used by the source assets.
- */
-const HEX_CLIP_POLYGON = '200,100 150,186.6 50,186.6 0,100 50,13.4 150,13.4';
-
-interface SymbolBodyProps {
-  /** The inner SVG children; all drawn inside the hex clip. */
-  readonly children: React.ReactNode;
-  /** `data-shape` attribute for spec a11y compliance. */
-  readonly shape: string;
-  /** ARIA label fallback for screen readers. */
-  readonly label: string;
-}
+import {
+  ART_INK,
+  ART_SHADOW,
+  Fir,
+  Ground,
+  Shrub,
+  Stone,
+  SymbolBody,
+  Tuft,
+} from './TerrainArtPrimitives';
+import { renderBuildingBody } from './TerrainBuildingArt';
 
 /**
- * Wraps a symbol's body with the shared hex clip + viewBox metadata
- * so individual symbols only have to declare their art.
+ * Illustrated bodies for the natural and paved terrain symbols. Building
+ * rooftops live in `TerrainBuildingArt`; textures for terrain without a
+ * visual key live in `TerrainFeatureTextures`.
+ *
+ * Detail is sized for hexes drawn 45-80px wide: strokes stay at or above
+ * roughly 1 unit of the 200-unit viewBox and shapes read as silhouettes.
  */
-function SymbolBody({
-  children,
-  shape,
-  label,
-}: SymbolBodyProps): React.ReactElement {
-  const clipId = React.useMemo(
-    () => `terrain-clip-${Math.random().toString(36).slice(2, 9)}`,
-    [],
-  );
+
+const GRASS_TUFT = '#6c7748';
+
+function ClearBody(): React.ReactElement {
   return (
-    <>
-      <defs>
-        <clipPath id={clipId}>
-          <polygon points={HEX_CLIP_POLYGON} />
-        </clipPath>
-      </defs>
-      <g
-        clipPath={`url(#${clipId})`}
-        data-shape={shape}
-        aria-label={label}
-        role="img"
-      >
-        {children}
+    <SymbolBody clipKey="clear" shape="grass-wash" label="Clear terrain">
+      <Ground fill={BASE_FILLS.clear} />
+      <g opacity={0.55}>
+        <ellipse cx="62" cy="70" rx="40" ry="22" fill="#a9b083" />
+        <ellipse cx="140" cy="128" rx="46" ry="26" fill="#a9b083" />
+        <ellipse cx="128" cy="58" rx="28" ry="14" fill="#8f986a" />
+        <ellipse cx="58" cy="146" rx="32" ry="16" fill="#8f986a" />
       </g>
-    </>
+      {[
+        [40, 92],
+        [88, 46],
+        [104, 104],
+        [160, 86],
+        [76, 168],
+        [128, 170],
+        [26, 120],
+        [174, 140],
+      ].map(([x, y]) => (
+        <Tuft key={`${x}-${y}`} x={x} y={y} color={GRASS_TUFT} />
+      ))}
+    </SymbolBody>
   );
 }
 
-/**
- * Per-key symbol body. Each function returns the body of one symbol,
- * mirroring the contents of the matching SVG file on disk. Kept inline
- * (not imported from disk) because SVG import loaders are unreliable
- * across Jest / Next / Storybook, and symbols need to live in the same
- * SVG tree as their consumers.
- */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export const renderSymbolBody: Record<string, () => React.ReactElement> = {
-  clear: () => (
-    <SymbolBody shape="grass-wash" label="Clear terrain">
-      <rect width="200" height="200" fill={BASE_FILLS.clear} />
+const LIGHT_FIR = { lit: '#7d8b4f', dark: '#55623a' };
+const DARK_FIR = { lit: '#66753f', dark: '#3f4b2b' };
+
+function LightWoodsBody(): React.ReactElement {
+  return (
+    <SymbolBody
+      clipKey="light-woods"
+      shape="triangular-canopy"
+      label="Light woods terrain"
+    >
+      <Ground fill={BASE_FILLS['light-woods']} />
+      <ellipse cx="100" cy="104" rx="62" ry="40" fill="#879061" opacity={0.6} />
+      <Shrub x={150} y={124} r={9} lit="#8a9659" dark="#5f6c3e" />
+      <Shrub x={52} y={70} r={8} lit="#8a9659" dark="#5f6c3e" />
+      <Fir x={72} y={118} s={30} {...LIGHT_FIR} />
+      <Fir x={120} y={80} s={32} {...LIGHT_FIR} />
+      <Fir x={108} y={150} s={28} {...LIGHT_FIR} />
+      <Fir x={150} y={102} s={22} {...LIGHT_FIR} />
+      <Tuft x={40} y={140} color={GRASS_TUFT} />
+      <Tuft x={160} y={160} color={GRASS_TUFT} />
+    </SymbolBody>
+  );
+}
+
+const HEAVY_WOODS_TREES: readonly (readonly [number, number, number])[] = [
+  [52, 66, 26],
+  [96, 50, 28],
+  [144, 62, 27],
+  [34, 110, 24],
+  [76, 98, 30],
+  [124, 98, 29],
+  [168, 108, 24],
+  [56, 146, 28],
+  [102, 140, 30],
+  [146, 146, 27],
+  [86, 182, 24],
+  [126, 186, 22],
+];
+
+function HeavyWoodsBody(): React.ReactElement {
+  return (
+    <SymbolBody
+      clipKey="heavy-woods"
+      shape="triangular-canopy-dense"
+      label="Heavy woods terrain"
+    >
+      <Ground fill={BASE_FILLS['heavy-woods']} />
+      <rect width="200" height="200" fill="#4d5835" opacity={0.35} />
+      {HEAVY_WOODS_TREES.map(([x, y, s], index) => (
+        <Fir
+          key={`${x}-${y}`}
+          x={x}
+          y={y}
+          s={s}
+          {...(index % 3 === 1 ? LIGHT_FIR : DARK_FIR)}
+        />
+      ))}
+    </SymbolBody>
+  );
+}
+
+function ShallowWaterBody(): React.ReactElement {
+  return (
+    <SymbolBody
+      clipKey="shallow-water"
+      shape="wave-pattern"
+      label="Shallow water terrain"
+    >
+      <Ground fill={BASE_FILLS['shallow-water']} />
+      <ellipse cx="104" cy="104" rx="64" ry="50" fill="#7a9796" opacity={0.6} />
       <g
-        stroke="#a6c482"
-        strokeWidth={1.2}
+        stroke="#d3ddd4"
+        strokeWidth={1.8}
+        fill="none"
         strokeLinecap="round"
-        opacity={0.55}
+        opacity={0.75}
       >
-        <line x1="20" y1="60" x2="26" y2="52" />
-        <line x1="60" y1="90" x2="66" y2="82" />
-        <line x1="110" y1="70" x2="116" y2="62" />
-        <line x1="150" y1="110" x2="156" y2="102" />
-        <line x1="40" y1="140" x2="46" y2="132" />
-        <line x1="90" y1="160" x2="96" y2="152" />
-        <line x1="140" y1="150" x2="146" y2="142" />
-        <line x1="170" y1="50" x2="176" y2="42" />
-        <line x1="80" y1="40" x2="86" y2="32" />
-        <line x1="120" y1="130" x2="126" y2="122" />
+        <path d="M34,62 q10,-6 20,0 t20,0" />
+        <path d="M112,50 q10,-6 20,0 t20,0" />
+        <path d="M60,104 q10,-6 20,0 t20,0 t20,0" />
+        <path d="M40,148 q10,-6 20,0 t20,0" />
+        <path d="M120,144 q10,-6 20,0 t20,0" />
+      </g>
+      <g stroke="#5f7a7c" strokeWidth={1.2} fill="none" opacity={0.6}>
+        <path d="M44,66 q10,-6 20,0" />
+        <path d="M82,108 q10,-6 20,0" />
+        <path d="M130,148 q10,-6 20,0" />
+      </g>
+      <g stroke="#5d6a3e" strokeWidth={1.4} strokeLinecap="round">
+        <line x1="166" y1="92" x2="163" y2="80" />
+        <line x1="170" y1="94" x2="171" y2="80" />
+        <line x1="174" y1="92" x2="178" y2="83" />
       </g>
     </SymbolBody>
-  ),
-  'light-woods': () => (
-    <SymbolBody shape="triangular-canopy" label="Light woods terrain">
-      <rect width="200" height="200" fill={BASE_FILLS['light-woods']} />
+  );
+}
+
+function DeepWaterBody(): React.ReactElement {
+  return (
+    <SymbolBody
+      clipKey="deep-water"
+      shape="wave-pattern"
+      label="Deep water terrain"
+    >
+      <Ground fill={BASE_FILLS['deep-water']} />
+      <ellipse
+        cx="100"
+        cy="102"
+        rx="74"
+        ry="62"
+        fill="#3f5c69"
+        opacity={0.85}
+      />
+      <ellipse
+        cx="104"
+        cy="106"
+        rx="46"
+        ry="36"
+        fill="#34505d"
+        opacity={0.85}
+      />
       <g
-        fill="#4a7a2f"
-        stroke="#2f5019"
-        strokeWidth={1.5}
-        strokeLinejoin="round"
-      >
-        <polygon points="60,90 45,120 75,120" />
-        <polygon points="130,70 115,100 145,100" />
-        <polygon points="90,140 75,170 105,170" />
-        <polygon points="150,130 135,160 165,160" />
-      </g>
-      <g fill="#2f5019">
-        <rect x="58" y="118" width="4" height="6" />
-        <rect x="128" y="98" width="4" height="6" />
-        <rect x="88" y="168" width="4" height="6" />
-        <rect x="148" y="158" width="4" height="6" />
-      </g>
-    </SymbolBody>
-  ),
-  'heavy-woods': () => (
-    <SymbolBody shape="triangular-canopy-dense" label="Heavy woods terrain">
-      <rect width="200" height="200" fill={BASE_FILLS['heavy-woods']} />
-      <g
-        fill="#2f5019"
-        stroke="#1e3510"
-        strokeWidth={1.5}
-        strokeLinejoin="round"
-      >
-        <polygon points="45,70 30,105 60,105" />
-        <polygon points="90,55 75,90 105,90" />
-        <polygon points="140,80 125,115 155,115" />
-        <polygon points="70,130 55,165 85,165" />
-        <polygon points="120,135 105,170 135,170" />
-        <polygon points="160,140 145,175 175,175" />
-      </g>
-      <g
-        fill="#4a7a2f"
-        stroke="#2f5019"
-        strokeWidth={1.2}
-        strokeLinejoin="round"
-      >
-        <polygon points="60,90 48,115 72,115" />
-        <polygon points="110,100 98,125 122,125" />
-        <polygon points="150,60 138,85 162,85" />
-      </g>
-    </SymbolBody>
-  ),
-  'light-building': () => (
-    <SymbolBody shape="rectangular-outline" label="Light building terrain">
-      <rect width="200" height="200" fill={BASE_FILLS['light-building']} />
-      <rect
-        x="70"
-        y="70"
-        width="60"
-        height="60"
-        fill="#b5b0a8"
-        stroke="#5a564f"
-        strokeWidth={2}
-      />
-      <rect x="78" y="82" width="12" height="14" fill="#5a564f" />
-      <rect x="110" y="82" width="12" height="14" fill="#5a564f" />
-      <rect x="78" y="106" width="12" height="14" fill="#5a564f" />
-      <rect x="110" y="106" width="12" height="14" fill="#5a564f" />
-      <line
-        x1="70"
-        y1="100"
-        x2="130"
-        y2="100"
-        stroke="#5a564f"
-        strokeWidth={1}
-      />
-    </SymbolBody>
-  ),
-  'medium-building': () => (
-    <SymbolBody shape="rectangular-outline" label="Medium building terrain">
-      <rect width="200" height="200" fill={BASE_FILLS['medium-building']} />
-      <rect
-        x="60"
-        y="50"
-        width="80"
-        height="100"
-        fill="#8f8a83"
-        stroke="#3a362f"
-        strokeWidth={2.5}
-      />
-      <rect x="70" y="62" width="14" height="14" fill="#3a362f" />
-      <rect x="96" y="62" width="14" height="14" fill="#3a362f" />
-      <rect x="122" y="62" width="14" height="14" fill="#3a362f" />
-      <rect x="70" y="86" width="14" height="14" fill="#3a362f" />
-      <rect x="96" y="86" width="14" height="14" fill="#3a362f" />
-      <rect x="122" y="86" width="14" height="14" fill="#3a362f" />
-      <rect x="70" y="110" width="14" height="14" fill="#3a362f" />
-      <rect x="96" y="110" width="14" height="14" fill="#3a362f" />
-      <rect x="122" y="110" width="14" height="14" fill="#3a362f" />
-      <line x1="60" y1="80" x2="140" y2="80" stroke="#3a362f" strokeWidth={1} />
-      <line
-        x1="60"
-        y1="104"
-        x2="140"
-        y2="104"
-        stroke="#3a362f"
-        strokeWidth={1}
-      />
-      <line
-        x1="60"
-        y1="128"
-        x2="140"
-        y2="128"
-        stroke="#3a362f"
-        strokeWidth={1}
-      />
-    </SymbolBody>
-  ),
-  'heavy-building': () => (
-    <SymbolBody shape="rectangular-outline" label="Heavy building terrain">
-      <rect width="200" height="200" fill={BASE_FILLS['heavy-building']} />
-      <rect
-        x="40"
-        y="40"
-        width="120"
-        height="120"
-        fill="#6f6a62"
-        stroke="#27231d"
-        strokeWidth={3}
-      />
-      <line
-        x1="80"
-        y1="40"
-        x2="80"
-        y2="160"
-        stroke="#27231d"
-        strokeWidth={1.5}
-      />
-      <line
-        x1="120"
-        y1="40"
-        x2="120"
-        y2="160"
-        stroke="#27231d"
-        strokeWidth={1.5}
-      />
-      <line
-        x1="40"
-        y1="80"
-        x2="160"
-        y2="80"
-        stroke="#27231d"
-        strokeWidth={1.5}
-      />
-      <line
-        x1="40"
-        y1="120"
-        x2="160"
-        y2="120"
-        stroke="#27231d"
-        strokeWidth={1.5}
-      />
-      <rect x="52" y="52" width="14" height="18" fill="#27231d" />
-      <rect x="92" y="52" width="16" height="18" fill="#27231d" />
-      <rect x="132" y="52" width="14" height="18" fill="#27231d" />
-      <rect x="52" y="92" width="14" height="18" fill="#27231d" />
-      <rect x="92" y="92" width="16" height="18" fill="#27231d" />
-      <rect x="132" y="92" width="14" height="18" fill="#27231d" />
-      <rect x="52" y="132" width="14" height="18" fill="#27231d" />
-      <rect x="92" y="132" width="16" height="18" fill="#27231d" />
-      <rect x="132" y="132" width="14" height="18" fill="#27231d" />
-    </SymbolBody>
-  ),
-  'hardened-building': () => (
-    <SymbolBody shape="rectangular-outline" label="Hardened building terrain">
-      <rect width="200" height="200" fill={BASE_FILLS['hardened-building']} />
-      <rect
-        x="40"
-        y="40"
-        width="120"
-        height="120"
-        fill="#4a453d"
-        stroke="#17140f"
-        strokeWidth={4}
-      />
-      <polygon points="40,40 60,40 60,60 40,60" fill="#17140f" />
-      <polygon points="160,40 140,40 140,60 160,60" fill="#17140f" />
-      <polygon points="40,160 60,160 60,140 40,140" fill="#17140f" />
-      <polygon points="160,160 140,160 140,140 160,140" fill="#17140f" />
-      <g stroke="#17140f" strokeWidth={1.5}>
-        <line x1="60" y1="60" x2="140" y2="140" />
-        <line x1="140" y1="60" x2="60" y2="140" />
-      </g>
-      <rect
-        x="90"
-        y="90"
-        width="20"
-        height="20"
-        fill="#d4a73f"
-        stroke="#17140f"
-        strokeWidth={2}
-      />
-    </SymbolBody>
-  ),
-  'shallow-water': () => (
-    <SymbolBody shape="wave-pattern" label="Shallow water terrain">
-      <rect width="200" height="200" fill={BASE_FILLS['shallow-water']} />
-      <g stroke="#5ba8d2" strokeWidth={1.5} fill="none" strokeLinecap="round">
-        <path d="M20,60 Q30,54 40,60 T60,60" />
-        <path d="M80,60 Q90,54 100,60 T120,60" />
-        <path d="M140,60 Q150,54 160,60 T180,60" />
-        <path d="M40,100 Q50,94 60,100 T80,100" />
-        <path d="M100,100 Q110,94 120,100 T140,100" />
-        <path d="M160,100 Q170,94 180,100" />
-        <path d="M20,140 Q30,134 40,140 T60,140" />
-        <path d="M80,140 Q90,134 100,140 T120,140" />
-        <path d="M140,140 Q150,134 160,140 T180,140" />
-      </g>
-    </SymbolBody>
-  ),
-  'deep-water': () => (
-    <SymbolBody shape="wave-pattern" label="Deep water terrain">
-      <rect width="200" height="200" fill={BASE_FILLS['deep-water']} />
-      <g
-        stroke="#c5dceb"
+        stroke="#a9bec2"
         strokeWidth={2}
         fill="none"
         strokeLinecap="round"
-        opacity={0.8}
+        opacity={0.55}
       >
-        <path d="M10,40 Q25,32 40,40 T70,40 T100,40" />
-        <path d="M110,40 Q125,32 140,40 T170,40 T200,40" />
-        <path d="M10,70 Q25,62 40,70 T70,70 T100,70" />
-        <path d="M110,70 Q125,62 140,70 T170,70" />
-        <path d="M10,100 Q25,92 40,100 T70,100 T100,100 T130,100" />
-        <path d="M140,100 Q155,92 170,100 T200,100" />
-        <path d="M10,130 Q25,122 40,130 T70,130 T100,130" />
-        <path d="M110,130 Q125,122 140,130 T170,130 T200,130" />
-        <path d="M10,160 Q25,152 40,160 T70,160 T100,160" />
-        <path d="M110,160 Q125,152 140,160 T170,160" />
+        <path d="M24,52 q14,-8 28,0 t28,0 t28,0" />
+        <path d="M110,78 q14,-8 28,0 t28,0" />
+        <path d="M30,104 q14,-8 28,0 t28,0" />
+        <path d="M96,128 q14,-8 28,0 t28,0 t28,0" />
+        <path d="M40,158 q14,-8 28,0 t28,0" />
       </g>
     </SymbolBody>
-  ),
-  rough: () => (
-    <SymbolBody shape="dotted-pattern" label="Rough terrain">
-      <rect width="200" height="200" fill={BASE_FILLS.rough} />
-      <g fill="#6f5a3f">
-        <circle cx="30" cy="50" r={3} />
-        <circle cx="60" cy="40" r={2} />
-        <circle cx="90" cy="60" r={4} />
-        <circle cx="130" cy="50" r={2.5} />
-        <circle cx="170" cy="45" r={3} />
-        <circle cx="40" cy="90" r={2} />
-        <circle cx="80" cy="95" r={3} />
-        <circle cx="110" cy="100" r={2.5} />
-        <circle cx="150" cy="90" r={3.5} />
-        <circle cx="180" cy="105" r={2} />
-        <circle cx="25" cy="130" r={3} />
-        <circle cx="65" cy="140" r={2} />
-        <circle cx="100" cy="135" r={3.5} />
-        <circle cx="140" cy="145" r={2.5} />
-        <circle cx="175" cy="140" r={3} />
-        <circle cx="35" cy="170" r={2.5} />
-        <circle cx="75" cy="175" r={3} />
-        <circle cx="115" cy="170" r={2} />
-        <circle cx="155" cy="175" r={3.5} />
+  );
+}
+
+const ROUGH_STONE = { lit: '#c2b597', dark: '#7d7056' };
+
+function RoughBody(): React.ReactElement {
+  return (
+    <SymbolBody clipKey="rough" shape="dotted-pattern" label="Rough terrain">
+      <Ground fill={BASE_FILLS.rough} />
+      <ellipse cx="80" cy="120" rx="50" ry="30" fill="#958a69" opacity={0.5} />
+      <Stone
+        points="46,64 62,56 74,66 68,80 50,80"
+        litPoints="46,64 62,56 66,68 52,74"
+        {...ROUGH_STONE}
+      />
+      <Stone
+        points="118,88 140,80 154,94 146,110 124,108"
+        litPoints="118,88 140,80 142,94 126,98"
+        {...ROUGH_STONE}
+      />
+      <Stone
+        points="70,134 86,128 96,140 86,152 70,148"
+        litPoints="70,134 86,128 88,140 76,142"
+        {...ROUGH_STONE}
+      />
+      <Stone
+        points="140,146 152,142 160,152 150,160"
+        litPoints="140,146 152,142 152,150"
+        {...ROUGH_STONE}
+      />
+      <g fill="#6f6249">
+        {[
+          [30, 104],
+          [96, 46],
+          [104, 76],
+          [44, 122],
+          [168, 74],
+          [118, 132],
+          [56, 170],
+          [102, 172],
+          [178, 122],
+          [132, 58],
+          [26, 84],
+          [160, 176],
+        ].map(([x, y], index) => (
+          <circle key={`${x}-${y}`} cx={x} cy={y} r={1.8 + (index % 3) * 0.7} />
+        ))}
       </g>
-      <g fill="#a68d6f">
-        <polygon points="50,70 56,75 52,80 46,75" />
-        <polygon points="120,80 126,85 122,92 116,85" />
-        <polygon points="70,120 76,125 72,130 66,125" />
-        <polygon points="160,120 166,125 162,132 156,125" />
-        <polygon points="95,150 101,155 97,160 91,155" />
+      <Tuft x={108} y={118} color="#6f6a3f" />
+      <Tuft x={34} y={150} color="#6f6a3f" />
+    </SymbolBody>
+  );
+}
+
+const RUBBLE_STONE = { lit: '#c6b79d', dark: '#7f725f' };
+
+function RubbleBody(): React.ReactElement {
+  return (
+    <SymbolBody clipKey="rubble" shape="debris-chunks" label="Rubble terrain">
+      <Ground fill={BASE_FILLS.rubble} />
+      <ellipse cx="100" cy="104" rx="70" ry="54" fill="#8a7f6e" opacity={0.6} />
+      <path
+        d="M48,58 L92,58 L92,70 L60,70 L60,96 L48,96 Z"
+        fill="#b3a58b"
+        stroke={ART_INK}
+        strokeOpacity={0.55}
+        strokeWidth={1.2}
+      />
+      <path
+        d="M60,70 L92,70 L96,76 L64,76 L64,96 L60,96 Z"
+        fill={ART_SHADOW}
+        opacity={0.35}
+      />
+      <Stone
+        points="104,62 126,56 136,72 118,82 102,76"
+        litPoints="104,62 126,56 122,70 108,72"
+        {...RUBBLE_STONE}
+      />
+      <Stone
+        points="132,98 154,92 164,112 146,122 130,114"
+        litPoints="132,98 154,92 150,108 136,108"
+        {...RUBBLE_STONE}
+      />
+      <Stone
+        points="70,108 92,102 102,120 84,132 68,124"
+        litPoints="70,108 92,102 90,116 76,118"
+        {...RUBBLE_STONE}
+      />
+      <Stone
+        points="40,128 56,124 62,140 46,146"
+        litPoints="40,128 56,124 54,136"
+        {...RUBBLE_STONE}
+      />
+      <Stone
+        points="108,140 130,136 138,154 116,162 104,154"
+        litPoints="108,140 130,136 126,150 112,150"
+        {...RUBBLE_STONE}
+      />
+      <Stone
+        points="72,156 88,152 94,168 76,172"
+        litPoints="72,156 88,152 86,164"
+        {...RUBBLE_STONE}
+      />
+      <g stroke="#4f4236" strokeWidth={1.3} strokeLinecap="round">
+        <line x1="96" y1="94" x2="114" y2="86" />
+        <line x1="98" y1="98" x2="112" y2="96" />
+        <line x1="140" y1="132" x2="156" y2="142" />
+      </g>
+      <g fill="#6f6556">
+        <circle cx="122" cy="126" r="2" />
+        <circle cx="58" cy="112" r="1.6" />
+        <circle cx="152" cy="80" r="1.8" />
+        <circle cx="96" cy="146" r="1.5" />
+        <circle cx="146" cy="166" r="2" />
       </g>
     </SymbolBody>
-  ),
-  rubble: () => (
-    <SymbolBody shape="debris-chunks" label="Rubble terrain">
-      <rect width="200" height="200" fill={BASE_FILLS.rubble} />
-      <g fill="#5a524a" stroke="#2d2720" strokeWidth={1.2}>
-        <polygon points="30,50 50,45 55,65 40,75 25,60" />
-        <polygon points="80,40 100,38 105,55 90,60 75,50" />
-        <polygon points="140,55 160,50 165,70 145,80" />
-        <polygon points="50,110 70,108 75,130 55,135 45,120" />
-        <polygon points="120,120 140,115 145,140 125,145 115,130" />
-        <polygon points="160,130 180,130 175,155 155,155 150,140" />
-        <polygon points="30,155 50,150 55,175 35,180" />
-        <polygon points="90,165 110,162 115,182 95,185" />
+  );
+}
+
+const SLAB = 40;
+
+function PavementBody(): React.ReactElement {
+  const rows = [0, 1, 2, 3, 4];
+  return (
+    <SymbolBody
+      clipKey="pavement"
+      shape="gridded-pattern"
+      label="Pavement terrain"
+    >
+      <Ground fill={BASE_FILLS.pavement} />
+      <g fill="#b3b0a7" opacity={0.7}>
+        <rect x="20" y="40" width={SLAB} height={SLAB} />
+        <rect x="100" y="80" width={SLAB} height={SLAB} />
+        <rect x="40" y="120" width={SLAB} height={SLAB} />
+        <rect x="140" y="40" width={SLAB} height={SLAB} />
       </g>
-      <g fill="#7a7066" stroke="#3a332c" strokeWidth={1}>
-        <rect
-          x="40"
-          y="90"
-          width="30"
-          height="8"
-          transform="rotate(15 55 94)"
-        />
-        <rect
-          x="105"
-          y="85"
-          width="25"
-          height="6"
-          transform="rotate(-10 117 88)"
-        />
-        <rect
-          x="130"
-          y="155"
-          width="20"
-          height="5"
-          transform="rotate(25 140 158)"
-        />
-        <rect
-          x="60"
-          y="135"
-          width="18"
-          height="4"
-          transform="rotate(-20 69 137)"
-        />
+      <g fill="#97948b" opacity={0.6}>
+        <rect x="60" y="80" width={SLAB} height={SLAB} />
+        <rect x="120" y="120" width={SLAB} height={SLAB} />
       </g>
+      <g stroke="#7b786f" strokeWidth={1.6}>
+        {rows.map((row) => (
+          <line
+            key={`h-${row}`}
+            x1="0"
+            y1={row * SLAB}
+            x2="200"
+            y2={row * SLAB}
+          />
+        ))}
+        {rows.flatMap((row) =>
+          [0, 1, 2, 3, 4, 5].map((col) => {
+            const x = col * SLAB + (row % 2 === 0 ? 0 : SLAB / 2);
+            return (
+              <line
+                key={`v-${row}-${col}`}
+                x1={x}
+                y1={row * SLAB}
+                x2={x}
+                y2={row * SLAB + SLAB}
+              />
+            );
+          }),
+        )}
+      </g>
+      <g stroke="#c7c4bb" strokeWidth={0.8} opacity={0.8}>
+        {rows.map((row) => (
+          <line
+            key={`hl-${row}`}
+            x1="0"
+            y1={row * SLAB + 1.6}
+            x2="200"
+            y2={row * SLAB + 1.6}
+          />
+        ))}
+      </g>
+      <path
+        d="M118,92 l6,7 l-2,8 l7,6"
+        stroke="#6f6c64"
+        strokeWidth={0.9}
+        fill="none"
+      />
+      <path
+        d="M54,138 l8,4 l3,8"
+        stroke="#6f6c64"
+        strokeWidth={0.9}
+        fill="none"
+      />
     </SymbolBody>
-  ),
-  pavement: () => (
-    <SymbolBody shape="gridded-pattern" label="Pavement terrain">
-      <rect width="200" height="200" fill={BASE_FILLS.pavement} />
-      <g stroke="#6a665e" strokeWidth={1.5}>
-        <line x1="0" y1="50" x2="200" y2="50" />
-        <line x1="0" y1="100" x2="200" y2="100" />
-        <line x1="0" y1="150" x2="200" y2="150" />
-        <line x1="50" y1="0" x2="50" y2="200" />
-        <line x1="100" y1="0" x2="100" y2="200" />
-        <line x1="150" y1="0" x2="150" y2="200" />
-      </g>
-      <g stroke="#8a867f" strokeWidth={0.6} strokeDasharray="3 3" opacity={0.6}>
-        <line x1="0" y1="75" x2="200" y2="75" />
-        <line x1="0" y1="125" x2="200" y2="125" />
-        <line x1="25" y1="0" x2="25" y2="200" />
-        <line x1="75" y1="0" x2="75" y2="200" />
-        <line x1="125" y1="0" x2="125" y2="200" />
-        <line x1="175" y1="0" x2="175" y2="200" />
-      </g>
-    </SymbolBody>
-  ),
+  );
+}
+
+/**
+ * Per-key symbol body. Each function returns the body of one symbol.
+ * Kept inline (not imported from disk) because symbols must live in the
+ * same SVG tree as the hexes that reference them.
+ */
+export const renderSymbolBody: Record<string, () => React.ReactElement> = {
+  clear: ClearBody,
+  'light-woods': LightWoodsBody,
+  'heavy-woods': HeavyWoodsBody,
+  'light-building': () => renderBuildingBody('light-building', 0),
+  'medium-building': () => renderBuildingBody('medium-building', 0),
+  'heavy-building': () => renderBuildingBody('heavy-building', 0),
+  'hardened-building': () => renderBuildingBody('hardened-building', 0),
+  'shallow-water': ShallowWaterBody,
+  'deep-water': DeepWaterBody,
+  rough: RoughBody,
+  rubble: RubbleBody,
+  pavement: PavementBody,
 };

@@ -92,7 +92,7 @@ export function BattleArmorRecordSheetPreview({
     ],
   );
 
-  const canvasRef = useRecordSheetCanvasRenderer({
+  const drawing = useRecordSheetCanvasRenderer({
     unitObject,
     paperSize,
     errorMessage: 'Error rendering battle armor record sheet preview:',
@@ -101,7 +101,7 @@ export function BattleArmorRecordSheetPreview({
 
   return (
     <RecordSheetCanvasPreview
-      canvasRef={canvasRef}
+      {...drawing}
       testId="battlearmor-record-sheet-canvas"
       width={width}
       height={height}

@@ -4,8 +4,11 @@
  * Renders the static terrain background for a single hex:
  * 1. Elevation shading
  * 2. Base terrain art
- * 3. Secondary terrain art
- * 4. Contour edges on elevation transitions
+ * 3. Feature textures (fields, sand, swamp, ...) and roads
+ * 4. Secondary terrain art (woods, buildings, rubble)
+ * 5. Elevation relief wash
+ * 6. Contour edges on elevation transitions
+ * 7. Pale inner print edge
  *
  * The layer does NOT render the hex polygon itself; that stays in
  * `HexCell` as the hit-test target.
@@ -27,13 +30,24 @@ import {
   TerrainBaseLayer,
   TerrainContourLines,
   TerrainFallbackGroup,
+  TerrainFeatureTextureLayer,
+  TerrainPrintEdge,
+  TerrainReliefWash,
   TerrainSecondaryLayer,
 } from './TerrainArtLayer.layers';
 import {
   flatFillFor,
-  resolveTerrainStack,
+  resolveBoardTerrainStack,
   terrainSymbolStateFor,
 } from './TerrainArtLayer.model';
+import {
+  featureTextureTypes,
+  hasBridge,
+  hasRoadSurface,
+  reliefFor,
+  roadLinkDirections,
+} from './TerrainCartography.model';
+import { TerrainRoadNetwork } from './TerrainRoadNetwork';
 
 export interface TerrainArtLayerProps {
   /** The hex being rendered. */
@@ -70,8 +84,20 @@ export const TerrainArtLayer = React.memo(function TerrainArtLayer({
   const firstFeature = terrain?.features[0];
 
   const stack = React.useMemo(
-    () => resolveTerrainStack(terrain?.features),
+    () => resolveBoardTerrainStack(terrain?.features),
     [terrain],
+  );
+
+  const textureTypes = React.useMemo(
+    () => featureTextureTypes(terrain?.features),
+    [terrain],
+  );
+  const roadDirections = React.useMemo(
+    () =>
+      hasRoadSurface(terrain?.features)
+        ? roadLinkDirections(hex, terrainLookup)
+        : null,
+    [hex, terrain, terrainLookup],
   );
 
   const contours = React.useMemo(() => {
@@ -115,6 +141,16 @@ export const TerrainArtLayer = React.memo(function TerrainArtLayer({
         firstFeature={firstFeature}
         pathD={pathD}
       />
+      <TerrainFeatureTextureLayer hex={hex} x={x} y={y} types={textureTypes} />
+      {roadDirections && (
+        <TerrainRoadNetwork
+          hex={hex}
+          x={x}
+          y={y}
+          directions={roadDirections}
+          bridge={hasBridge(terrain?.features)}
+        />
+      )}
       <TerrainSecondaryLayer
         hex={hex}
         x={x}
@@ -124,7 +160,13 @@ export const TerrainArtLayer = React.memo(function TerrainArtLayer({
         firstFeature={firstFeature}
         pathD={pathD}
       />
+      <TerrainReliefWash
+        hex={hex}
+        pathD={pathD}
+        relief={reliefFor(elevation)}
+      />
       <TerrainContourLines hex={hex} contours={contours} />
+      <TerrainPrintEdge x={x} y={y} />
     </g>
   );
 });

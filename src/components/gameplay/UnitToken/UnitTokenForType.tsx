@@ -18,14 +18,16 @@
 import React, { useCallback, useEffect, useMemo } from 'react';
 
 import type { TacticalAnimation } from '@/stores/useAnimationQueue';
-import type { IGameEvent, IUnitToken } from '@/types/gameplay';
+import type { IGameEvent, IHexCoordinate, IUnitToken } from '@/types/gameplay';
 
 import { useMovementTween } from '@/components/gameplay/animation/useMovementTween';
 import {
   isTokenVisibleToViewer,
   useWitnessedEvents,
+  viewerKnownTokenPosition,
 } from '@/components/gameplay/fogVisibility';
 import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
+import { useTabletopProjection } from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import { useElectedSpotters } from '@/components/gameplay/TacticalCommandShell';
 import { MovementType } from '@/types/gameplay';
 
@@ -52,10 +54,10 @@ import { renderUnitTokenForType } from './UnitTokenForType.renderers';
 import {
   isometricVisibilityLabel,
   renderTimeToken,
-  tokenDisplayPosition,
   tokenFogOpacity,
 } from './UnitTokenForType.state';
 import { UnitTokenWrapper } from './UnitTokenForType.wrapper';
+import { formatUnknownContactAriaLabel } from './UnknownContact';
 
 // =============================================================================
 // Props
@@ -103,8 +105,29 @@ export interface UnitTokenForTypeProps {
 // Dispatcher Component
 // =============================================================================
 
-export const UnitTokenForType = React.memo(function UnitTokenForType({
+/**
+ * Draws a token only at the hex the viewer may know it by
+ * (`viewerKnownTokenPosition`). A contact with no known hex draws nothing:
+ * a fogged token's `position` is still its live hex. Its queued movement
+ * animation still completes, so the queue never waits on a withheld token.
+ */
+export const UnitTokenForType = React.memo(function UnitTokenForType(
+  props: UnitTokenForTypeProps,
+): React.ReactElement | null {
+  const displayPosition = viewerKnownTokenPosition(props.token);
+  const withheldAnimationId = displayPosition
+    ? undefined
+    : props.movementAnimation?.id;
+  useEffect(() => {
+    if (withheldAnimationId) createAnimationDoneHandler(withheldAnimationId)();
+  }, [withheldAnimationId]);
+  if (!displayPosition) return null;
+  return <KnownUnitToken {...props} displayPosition={displayPosition} />;
+});
+
+function KnownUnitToken({
   token,
+  displayPosition,
   onClick,
   onDoubleClick,
   events,
@@ -115,7 +138,9 @@ export const UnitTokenForType = React.memo(function UnitTokenForType({
   isometricVisibilityRule,
   isometricVisibilityRuleReason,
   combatProjectionValidTarget,
-}: UnitTokenForTypeProps): React.ReactElement | null {
+}: UnitTokenForTypeProps & {
+  readonly displayPosition: IHexCoordinate;
+}): React.ReactElement | null {
   // Fog: effects read only events that arrived while the viewer could see
   // this unit; an unseen unit projects nothing but its destruction.
   const visibleToViewer = isTokenVisibleToViewer(token);
@@ -135,23 +160,29 @@ export const UnitTokenForType = React.memo(function UnitTokenForType({
       }),
     [token.unitId, events, witnessedEvents, visibleToViewer],
   );
+  // On the tabletop, tokens stand on raised tiles: every placement, tween
+  // and arc endpoint uses the lifted centre.
+  const tabletopProjection = useTabletopProjection();
+  const projectHex = tabletopProjection?.center ?? hexToPixel;
   const movementAnimationId = movementAnimation?.id;
-  const animationPath = movementAnimation?.path;
-  const displayPosition = tokenDisplayPosition(token);
+  // An unseen contact's movement would trace its live route and heading.
+  // The id still completes the queued animation; nothing is drawn.
+  const shownAnimation = visibleToViewer ? movementAnimation : undefined;
+  const animationPath = shownAnimation?.path;
   const tweenPath = useMemo(
     () => tokenTweenPath(displayPosition, animationPath),
     [animationPath, displayPosition],
   );
-  const tweenMode = movementAnimation?.mode ?? MovementType.Walk;
+  const tweenMode = shownAnimation?.mode ?? MovementType.Walk;
   const handleAnimationDone = useMemo(
     () => createAnimationDoneHandler(movementAnimationId),
     [movementAnimationId],
   );
   const tween = useMovementTween(tweenPath, tweenMode, handleAnimationDone, {
     animationKey: movementAnimationId ?? `${token.unitId}:idle`,
-    initialFacing: movementAnimation?.initialFacing ?? token.facing,
-    finalFacing: movementAnimation?.finalFacing ?? token.facing,
-    projectHex: hexToPixel,
+    initialFacing: shownAnimation?.initialFacing ?? token.facing,
+    finalFacing: shownAnimation?.finalFacing ?? token.facing,
+    projectHex,
   });
 
   useEffect(
@@ -178,7 +209,8 @@ export const UnitTokenForType = React.memo(function UnitTokenForType({
   // `useElectedSpotters` returns [] when no TacticalCommandShell is in
   // the ancestry — token degrades to no-ring in storybook / standalone.
   const shellSpotters = useElectedSpotters();
-  const isSpotter = shellSpotters.some((s) => s.spotterId === token.unitId);
+  const isSpotter =
+    visibleToViewer && shellSpotters.some((s) => s.spotterId === token.unitId);
 
   // BA passengers are rendered by their host token group, so suppress their
   // standalone wrapper when the host is present.
@@ -189,15 +221,15 @@ export const UnitTokenForType = React.memo(function UnitTokenForType({
     return null;
   }
 
-  const { x, y } = movementAnimation
+  const { x, y } = shownAnimation
     ? { x: tween.x, y: tween.y }
-    : hexToPixel(displayPosition);
+    : projectHex(displayPosition);
   const projectedIsValidTarget =
     combatProjectionValidTarget ?? token.isValidTarget;
   const renderToken = renderTimeToken({
     token,
     displayPosition,
-    isAnimating: Boolean(movementAnimation),
+    isAnimating: Boolean(shownAnimation),
     facing: tween.facing,
     isValidTarget: projectedIsValidTarget,
   });
@@ -207,13 +239,19 @@ export const UnitTokenForType = React.memo(function UnitTokenForType({
     isometricOcclusionReason,
     isometricVisibilityRuleReason,
   );
-  const tokenAriaLabel = formatTokenAriaLabel({
-    token: renderToken,
-    displayPosition,
-    sourcePosition: token.position,
-    isSpotter,
-    isometricVisibilityLabel: visibilityLabel,
-  });
+  const tokenAriaLabel = visibleToViewer
+    ? formatTokenAriaLabel({
+        token: renderToken,
+        displayPosition,
+        sourcePosition: token.position,
+        isSpotter,
+        isometricVisibilityLabel: visibilityLabel,
+      })
+    : formatUnknownContactAriaLabel({
+        token,
+        displayPosition,
+        isometricVisibilityLabel: visibilityLabel,
+      });
   const wrapperProps = buildTokenWrapperProps({
     token,
     renderToken,
@@ -225,8 +263,8 @@ export const UnitTokenForType = React.memo(function UnitTokenForType({
     onClick: handleClick,
     onDoubleClick: handleDoubleClick,
     fogOpacity,
-    movementAnimationId,
-    isAnimating: Boolean(movementAnimation),
+    movementAnimationId: shownAnimation?.id,
+    isAnimating: Boolean(shownAnimation),
     isSpotter,
     isOcclusionHighlighted,
     isometricOcclusionReason,
@@ -241,7 +279,7 @@ export const UnitTokenForType = React.memo(function UnitTokenForType({
       token={token}
       renderToken={renderToken}
       displayPosition={displayPosition}
-      movementAnimation={movementAnimation}
+      movementAnimation={shownAnimation}
       tween={tween}
       wrapperProps={wrapperProps}
       tokenAriaLabel={tokenAriaLabel}
@@ -257,8 +295,12 @@ export const UnitTokenForType = React.memo(function UnitTokenForType({
       isSpotter={isSpotter}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
+      visibleToViewer={visibleToViewer}
+      projectedDestroyed={eventState.destroyed}
+      tabletopProjection={tabletopProjection}
+      projectHex={projectHex}
     >
       {renderUnitTokenForType(renderToken, eventState)}
     </UnitTokenWrapper>
   );
-});
+}

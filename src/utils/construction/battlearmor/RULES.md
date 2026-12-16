@@ -129,6 +129,35 @@ Pinned corpus (mm-data 50f7efef, 1,188 BA): pinned Java names every left and rig
 manipulator the same way the import does, and each imported suit opens with the
 same editor manipulators and BV as its catalog twin.
 
+## Squad capabilities and personnel mounts
+
+`battleArmorCapabilities` (`battleArmorCapabilities.ts`) projects a fresh squad's
+`mechanized`, `swarm`, `leg` and `ap` capabilities from its chassis, weight class,
+motion, selected manipulators and mounted equipment, before temporary combat
+effects. It is separate from `canMakeBAAntiMekAttacks`, which still decides BV
+eligibility with the missile-burden guard; the loader adds attack actions
+independently of that burden check. The four internal attack weapons are named once in
+`BA_INFANTRY_ATTACKS` (`legattack`, `swarmmek`, `swarmweaponmek`, `stopswarm`),
+which `sourceCriticalCatalog.ts` reads for their 0-slot identity. `hasBAPersonnelMount`
+is the one rule that the `baapmount` catalog item or an armored glove carries the
+anti-personnel mount, so the capability projection and the critical-slot
+resolver agree.
+
+Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`: attack names
+`Infantry.java:138-141` and `InfantryAttack.java:52,61`; the mechanized rule
+`BattleArmor.java:1360-1387`; the loader's added actions `MekFileParser.java:710-807`;
+the manipulator flags `MiscType.java:11511,11536,11562,11589,11692,
+11720,11748-11751,11779,11807`; the AP mount `MiscType.java:12153-12160` (the
+`F_AP_MOUNT` item); the BA magnetic clamp `MiscType.java:11935-11946`. MegaMekLab
+62bf1936 `BattleArmorUtil.java:127-144` and `PrintBattleArmor.java:112-115` show
+the same capabilities on the sheet. The line numbers are carried from the code
+comments in `battleArmorMounts.ts`; only `Infantry.java:138-141`,
+`InfantryAttack.java:52,61`, `BattleArmor.java:1360-1387`,
+`MiscType.java:11935-11946` and `12153-12160` were re-read at the pin for this
+note. Mine-clearance is kept apart from
+the basic manipulator in the projection because the existing BV path also
+consults native mount names.
+
 ## Source quantities and additive mass
 
 `deriveBattleArmorSourceMass` (`sourceMassAdapter.ts`), with `sourceArmor.ts`

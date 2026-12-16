@@ -160,6 +160,27 @@ describe('SoloBattleReview', () => {
     expect(report.turnCount).toBe(finished.currentState.turn);
   });
 
+  it('names the turn the battle ended on instead of claiming full turns played', () => {
+    renderReview();
+    const turn = screen.getByTestId('solo-review-turns');
+    expect(turn).toHaveTextContent(new RegExp(`^${report.turnCount}$`));
+    expect(turn.previousElementSibling).toHaveTextContent(/^Ended on turn$/);
+    expect(screen.queryByText(/turns played/i)).not.toBeInTheDocument();
+  });
+
+  it('names the current turn while the battle has not finished', () => {
+    renderReview({
+      session: {
+        ...seeded,
+        currentState: { ...seeded.currentState, status: GameStatus.Active },
+      },
+    });
+    const turn = screen.getByTestId('solo-review-turns');
+    expect(turn).toHaveTextContent(new RegExp(`^${report.turnCount}$`));
+    expect(turn.previousElementSibling).toHaveTextContent(/^Current turn$/);
+    expect(screen.queryByText(/ended on turn/i)).not.toBeInTheDocument();
+  });
+
   it('lists every unit with its report effects and final status', () => {
     renderReview();
     for (const unit of report.units) {
@@ -340,6 +361,16 @@ describe('SoloBattleReview', () => {
     expect(screen.getByTestId('solo-review-event-cursor')).toHaveTextContent(
       `Event ${index + 1} of ${finished.events.length}`,
     );
+  });
+
+  it('keeps every turn label clear of the select caret', () => {
+    renderReview({ session: seeded });
+    const select = screen.getByLabelText('Jump to turn');
+    const tokens = select.className.split(/\s+/);
+    // The base select style draws its caret in the right 2.5rem.
+    expect(tokens).toContain('pr-10');
+    expect(tokens).not.toContain('px-2');
+    expect(tokens).toContain('min-w-[8.5rem]');
   });
 
   it('makes no network request', () => {

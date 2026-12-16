@@ -41,6 +41,36 @@
   --color-border-theme-subtle: var(--border-subtle);
   --color-border-theme: var(--border-default);
   --color-border-theme-strong: var(--border-strong);
+
+  /* Tactical HUD (battle header, intent composers): bg-tactical-surface,
+     text-tactical-text-muted, border-tactical-border, bg-tactical-primary,
+     text-tactical-allied, ... Washes and hovers use opacity modifiers
+     (bg-tactical-allied/12, bg-tactical-text/12); hover:bg-tactical-surface-hover
+     lifts a raised control. Values: TACTICAL HUD. */
+  --color-tactical-surface: var(--tactical-surface);
+  --color-tactical-surface-raised: var(--tactical-surface-raised);
+  --color-tactical-surface-hover: color-mix(
+    in oklab,
+    var(--tactical-surface-raised) 94%,
+    var(--tactical-text)
+  );
+  --color-tactical-text-strong: var(--tactical-text-strong);
+  --color-tactical-text: var(--tactical-text);
+  --color-tactical-text-secondary: var(--tactical-text-secondary);
+  --color-tactical-text-muted: var(--tactical-text-muted);
+  --color-tactical-border: var(--tactical-border);
+  --color-tactical-border-strong: var(--tactical-border-strong);
+  --color-tactical-primary: var(--tactical-primary);
+  --color-tactical-primary-hover: color-mix(
+    in oklab,
+    var(--tactical-primary) 82%,
+    white
+  );
+  --color-tactical-allied: var(--tactical-allied);
+  --color-tactical-opposing: var(--tactical-opposing);
+  --color-tactical-danger: var(--tactical-danger);
+  --color-tactical-warning: var(--warning);
+  --color-tactical-success: var(--tactical-success);
 }
 
 :root {
@@ -1512,6 +1542,44 @@ button:disabled {
 }
 
 /* ========================================
+   TACTICAL HUD
+   ======================================== */
+
+/* One owner for the battle header and intent composers: a steel instrument
+   strip with pale type, cyan for the viewer's force, soft coral for the
+   opposing force and amber kept for the primary action. The default skin
+   draws the steel exactly (#10191f / #18242d); every other skin tints it 45%
+   toward its own surfaces so the HUD stays in family. Every text token holds
+   >= 6:1 and border-strong >= 3:1 on both surfaces in every skin
+   (.review/phase6/delivery/tactical-style/contrast.mjs). The accent
+   preference deliberately leaves the HUD amber: cyan, rose and blue accents
+   would collide with the team tones. */
+:root {
+  --tactical-surface: #10191f;
+  --tactical-surface-raised: #18242d;
+  --tactical-text-strong: #f1f6f8;
+  --tactical-text: #e8eff3;
+  --tactical-text-secondary: #b7c5ce;
+  --tactical-text-muted: #8fa4b1;
+  --tactical-border: #2b3c48;
+  --tactical-border-strong: #6f8593;
+  --tactical-primary: #f6bc54;
+  --tactical-allied: #6fd6ea;
+  --tactical-opposing: #ff8f7d;
+  --tactical-danger: #fca5a5;
+  --tactical-success: #6ee7b7;
+}
+
+:root:where([class*='theme-']):not(.theme-gunmetal) {
+  --tactical-surface: color-mix(in oklab, var(--surface-deep) 45%, #10191f);
+  --tactical-surface-raised: color-mix(
+    in oklab,
+    var(--surface-base) 45%,
+    #18242d
+  );
+}
+
+/* ========================================
    EQUIPMENT PATTERN MARKS
    ======================================== */
 
@@ -1606,6 +1674,24 @@ button:disabled {
     --text-secondary: #333333;
     --text-muted: #666666;
     --accent-primary: #b45309;
+  }
+
+  /* The tactical HUD prints light like the rest of the page. */
+  :root,
+  :root[class] {
+    --tactical-surface: var(--surface-base);
+    --tactical-surface-raised: var(--surface-raised);
+    --tactical-text-strong: var(--text-primary);
+    --tactical-text: var(--text-primary);
+    --tactical-text-secondary: var(--text-secondary);
+    --tactical-text-muted: var(--text-muted);
+    --tactical-border: var(--border-subtle);
+    --tactical-border-strong: var(--border-strong);
+    --tactical-primary: var(--accent-primary);
+    --tactical-allied: #0e7490;
+    --tactical-opposing: #b91c1c;
+    --tactical-danger: #b91c1c;
+    --tactical-success: #047857;
   }
 
   body {

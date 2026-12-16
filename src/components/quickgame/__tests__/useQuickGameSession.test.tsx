@@ -1,9 +1,10 @@
 import { act, renderHook } from '@testing-library/react';
 
-import type { IGameSession } from '@/types/gameplay';
+import type { IGameEvent, IGameSession } from '@/types/gameplay';
+import type { IQuickGameInstance } from '@/types/quickgame';
 
 import { hydrateRecoverableSessionFromMatchLog } from '@/engine/InteractiveSession.persistence';
-import { GameSide, GameStatus } from '@/types/gameplay';
+import { GameEventType, GameSide, GameStatus } from '@/types/gameplay';
 import { createQuickGameInstance, QuickGameStep } from '@/types/quickgame';
 import {
   createGameSession,
@@ -42,6 +43,16 @@ function game(matchId = 'linked-match') {
   value.step = QuickGameStep.Playing;
   value.activeTacticalSession = { id: matchId, mode: 'interactive' };
   return value;
+}
+
+function autoResolved(recordedSession: IGameSession) {
+  return {
+    ...game(),
+    status: GameStatus.Completed,
+    step: QuickGameStep.Results,
+    activeTacticalSession: null,
+    events: JSON.parse(JSON.stringify(recordedSession.events)) as IGameEvent[],
+  };
 }
 
 function pending<T>() {
@@ -92,24 +103,103 @@ describe('useQuickGameSession identity-scoped recovery', () => {
     expect(recover).not.toHaveBeenCalled();
   });
 
-  it('does not mistake another creation event for a same-ID auto-resolve session', () => {
+  it('does not mistake another creation event for a same-ID auto-resolve session', async () => {
     const completed = endGame(
       session('auto-match'),
       GameSide.Player,
       'destruction',
     );
     const other = endGame(session('auto-match'), GameSide.Opponent, 'concede');
-    const recorded = {
-      ...game(),
-      status: GameStatus.Completed,
-      step: QuickGameStep.Results,
-      activeTacticalSession: null,
-      events: [...completed.events],
-    };
+    const recorded = autoResolved(completed);
     const { result } = renderHook(() => useQuickGameSession(recorded, other));
+    expect(result.current.session).toBeNull();
+    await act(async () => {});
+    expect(result.current.session).not.toBe(other);
+    expect(result.current.session?.currentState.result).toEqual(
+      completed.currentState.result,
+    );
+    expect(recover).not.toHaveBeenCalled();
+  });
+
+  it('restores a reloaded auto-resolve result read-only from its recorded events', async () => {
+    const completed = endGame(
+      session('auto-match'),
+      GameSide.Player,
+      'destruction',
+    );
+    const recorded = autoResolved(completed);
+    const before = JSON.stringify(recorded);
+    const { result } = renderHook(() => useQuickGameSession(recorded, null));
+    expect(result.current).toMatchObject({ session: null, isLoading: true });
+    await act(async () => {});
+    expect(result.current).toMatchObject({ isLoading: false, error: null });
+    expect(result.current.session?.id).toBe('auto-match');
+    expect(result.current.session?.currentState.status).toBe(
+      GameStatus.Completed,
+    );
+    expect(result.current.session?.currentState.result).toEqual(
+      completed.currentState.result,
+    );
+    expect(result.current.session?.events.map((event) => event.id)).toEqual(
+      completed.events.map((event) => event.id),
+    );
+    expect(JSON.stringify(recorded)).toBe(before);
+    expect(recover).not.toHaveBeenCalled();
+  });
+
+  it('reports corrupt or unfinished auto-resolve records without a session', async () => {
+    const completed = endGame(
+      session('auto-match'),
+      GameSide.Player,
+      'destruction',
+    );
+    const corrupt = autoResolved(completed);
+    corrupt.events = corrupt.events.map((event) =>
+      event.type === GameEventType.GameCreated
+        ? { ...event, gameId: 'other-match' }
+        : event,
+    );
+    const { result, rerender } = renderHook(
+      ({ current }) => useQuickGameSession(current, null),
+      { initialProps: { current: corrupt } },
+    );
+    await act(async () => {});
+    expect(result.current).toMatchObject({ session: null, isLoading: false });
+    expect(result.current.error).toBeTruthy();
+    rerender({ current: autoResolved(session('auto-match')) });
+    await act(async () => {});
+    expect(result.current).toMatchObject({ session: null, isLoading: false });
+    expect(result.current.error).toMatch(/no completed result/);
+    expect(recover).not.toHaveBeenCalled();
+  });
+
+  it('keeps unlinked active games and linked sessions off the recorded-events path', async () => {
+    const completed = endGame(
+      session('auto-match'),
+      GameSide.Player,
+      'destruction',
+    );
+    const active: IQuickGameInstance = {
+      ...autoResolved(completed),
+      status: GameStatus.Active,
+    };
+    const { result, rerender } = renderHook(
+      ({ current }) => useQuickGameSession(current, null),
+      { initialProps: { current: active } },
+    );
     expect(result.current).toMatchObject({ session: null, isLoading: false });
     expect(result.current.error).toMatch(/no recorded tactical battle/i);
-    expect(recover).not.toHaveBeenCalled();
+    const linked = endGame(session(), GameSide.Opponent, 'concede');
+    recover.mockResolvedValueOnce(linked);
+    rerender({
+      current: {
+        ...autoResolved(completed),
+        activeTacticalSession: { id: 'linked-match', mode: 'interactive' },
+      },
+    });
+    await act(async () => {});
+    expect(recover).toHaveBeenCalledWith('linked-match');
+    expect(result.current.session).toBe(linked);
   });
 
   it('recovers the linked session while leaving foreign live data untouched', async () => {

@@ -17,6 +17,7 @@ global.fetch = mockFetch;
 
 import { getMmDataAssetService } from '../MmDataAssetService';
 import { AssetLoadError } from '../MmDataAssetService';
+import { useSameOriginMirrors } from './sameOriginMirrors';
 
 /** The 10 Wave-1 non-mech templates registered in Phase 0. */
 const WAVE_1_TEMPLATES = [
@@ -66,11 +67,12 @@ describe('Wave-1 non-mech template load proof', () => {
     );
   });
 
-  it('falls back to the jsDelivr CDN when the local asset is missing', async () => {
+  it('falls back to the configured CDN mirror when the local asset is missing', async () => {
+    useSameOriginMirrors(mockFetch);
     const svg = '<svg id="rs_template">from cdn</svg>';
     // Local 404, CDN succeeds — simulates a missing local file.
     mockFetch.mockImplementation((url: string) => {
-      if (url.includes('cdn.jsdelivr.net')) {
+      if (url.startsWith('/cdn/')) {
         return Promise.resolve({
           ok: true,
           text: () => Promise.resolve(svg),
@@ -86,10 +88,11 @@ describe('Wave-1 non-mech template load proof', () => {
     expect(result).toBe(svg);
   });
 
-  it('falls back to GitHub raw when local and CDN both fail', async () => {
+  it('falls back to the configured raw mirror when local and CDN both fail', async () => {
+    useSameOriginMirrors(mockFetch);
     const svg = '<svg id="rs_template">from github</svg>';
     mockFetch.mockImplementation((url: string) => {
-      if (url.includes('raw.githubusercontent.com')) {
+      if (url.startsWith('/raw/')) {
         return Promise.resolve({
           ok: true,
           text: () => Promise.resolve(svg),
@@ -106,6 +109,7 @@ describe('Wave-1 non-mech template load proof', () => {
   });
 
   it('throws AssetLoadError when all three sources fail', async () => {
+    useSameOriginMirrors(mockFetch);
     mockFetch.mockResolvedValue({ ok: false, status: 404 });
 
     await expect(

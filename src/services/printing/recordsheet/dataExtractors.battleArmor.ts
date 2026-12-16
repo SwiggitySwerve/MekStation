@@ -13,9 +13,16 @@ import {
 import type { IBaseRecordSheetUnitConfig } from './types';
 
 import { extractHeader } from './dataExtractors';
+import {
+  type ISimpleEquipmentInput,
+  mapSimpleRecordSheetEquipment,
+} from './simpleEquipmentMapper';
 
 /** BattleArmor-specific unit config fields. */
 export interface IBattleArmorUnitConfig extends IBaseRecordSheetUnitConfig {
+  armorType?: string;
+  capabilities?: IBattleArmorRecordSheetData['capabilities'];
+  equipment?: readonly ISimpleEquipmentInput[];
   /** Number of troopers in the squad (2–6 IS, 2–5 Clan). */
   squadSize?: number;
   /** Per-trooper armor pip data. Length should equal squadSize. */
@@ -73,6 +80,9 @@ export function extractBattleArmorData(
     header: extractHeader(unit),
     squadSize,
     troopers,
+    armorType: unit.armorType,
+    capabilities: unit.capabilities,
+    equipment: mapSimpleRecordSheetEquipment(unit.equipment, 'small-unit'),
     manipulators: unit.manipulators ?? { left: 'None', right: 'None' },
     walkMP: unit.walkMP ?? 0,
     jumpMP: unit.jumpMP ?? 0,

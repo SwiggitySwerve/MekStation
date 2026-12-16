@@ -441,22 +441,18 @@ export const DEMO_INITIAL_STATE = {
  * weapon attacks, ...) are deliberately omitted.
  */
 export const PHASE_ACTIONS = {
-  // `tactical-movement-intent-composer` (Single Movement Authority) removed the
-  // dock's movement-verb buttons (Walk / Run / Sprint / Jump). Movement mode is
-  // now composed in the Movement Intent Composer, not selected via a dock
-  // command. The only stable, unit-agnostic Movement-phase dock command that
-  // remains is the phase-end control.
-  movement: ['heat-end.end-phase'],
+  // The rail owns progression at every phase. These are the separate
+  // actionable or locked orders available in the demo's command deck.
+  movement: [],
   weapon_attack: [
     'weapon.declare-attack',
     'weapon.fire-volley',
     'weapon.clear-attacks',
-    'heat-end.end-phase',
   ],
-  heat: ['heat.continue'],
-  end: ['heat-end.next-turn'],
+  heat: [],
+  end: [],
   initiative: [],
-  physical_attack: ['heat-end.end-phase'],
+  physical_attack: [],
 } as const;
 
 // =============================================================================

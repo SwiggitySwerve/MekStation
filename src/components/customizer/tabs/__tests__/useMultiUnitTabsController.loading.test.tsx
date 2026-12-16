@@ -15,10 +15,11 @@ import { useMultiUnitTabsController } from '../useMultiUnitTabsController';
 
 const push = jest.fn();
 const showToast = jest.fn();
+const dismissToast = jest.fn();
 const router = { push, query: {} };
 jest.mock('next/router', () => ({ useRouter: () => router }));
 jest.mock('@/components/shared/Toast', () => ({
-  useToast: () => ({ showToast }),
+  useToast: () => ({ showToast, dismissToast }),
 }));
 jest.mock('@/services/units/unitLoaderService', () => ({
   unitLoaderService: { loadUnit: jest.fn() },
@@ -93,6 +94,96 @@ it('opens one editor for concurrent duplicate requests', async () => {
   expect(push).toHaveBeenCalledTimes(1);
   expect(result.current.isLoadingUnit).toBe(false);
   expect(result.current.isLoadDialogOpen).toBe(false);
+});
+
+/** @spec openspec/specs/toast-notifications/spec.md */
+it('withdraws only the load confirmation when the player opens Preview', async () => {
+  const complete = deferredLoad();
+  showToast.mockReturnValueOnce('opened-unit');
+  const { result } = renderHook(() => useMultiUnitTabsController());
+  await act(async () => {
+    const pending = result.current.handleLoadUnit(unit, 'canonical');
+    complete('loaded');
+    await pending;
+  });
+  expect(showToast).toHaveBeenCalledWith(
+    expect.objectContaining({ variant: 'success' }),
+  );
+  expect(dismissToast).not.toHaveBeenCalled();
+  showToast.mockReturnValueOnce('load-failure');
+  (unitLoaderService.loadUnit as jest.Mock).mockResolvedValueOnce({
+    success: false,
+    error: 'Unavailable',
+  });
+  await act(async () => result.current.handleLoadUnit(unit, 'canonical'));
+  expect(showToast).toHaveBeenLastCalledWith(
+    expect.objectContaining({ variant: 'error' }),
+  );
+  act(() => result.current.dismissLoadConfirmation());
+  expect(dismissToast.mock.calls).toEqual([['opened-unit']]);
+  act(() => result.current.dismissLoadConfirmation());
+  expect(dismissToast).toHaveBeenCalledTimes(1);
+});
+
+it('replaces the previous load confirmation when another unit opens', async () => {
+  const first = deferredLoad();
+  const second = deferredLoad();
+  showToast
+    .mockReturnValueOnce('first-load')
+    .mockReturnValueOnce('second-load');
+  const { result } = renderHook(() => useMultiUnitTabsController());
+  for (const [index, complete] of [first, second].entries()) {
+    await act(async () => {
+      const pending = result.current.handleLoadUnit(unit, 'canonical');
+      complete(`loaded-${index}`);
+      await pending;
+    });
+  }
+  expect(dismissToast.mock.calls).toEqual([['first-load']]);
+  act(() => result.current.dismissLoadConfirmation());
+  expect(dismissToast.mock.calls).toEqual([['first-load'], ['second-load']]);
+});
+
+/** @spec openspec/specs/multi-unit-tabs/spec.md */
+it('keeps library refusals in the dialog and clears them on selection, retry and close', async () => {
+  const reason =
+    'The battle armor editor cannot open this manipulator type yet.';
+  const { result } = renderHook(() => useMultiUnitTabsController());
+  const refuse = async () => {
+    (unitLoaderService.loadUnit as jest.Mock).mockResolvedValueOnce({
+      success: false,
+      errorCode: 'unsupported-configuration',
+      error: reason,
+    });
+    await act(async () => result.current.handleLoadUnit(unit, 'canonical'));
+    expect(result.current.isLoadDialogOpen).toBe(true);
+    expect(result.current.unitLoadError).toBe(reason);
+    expect(showToast).not.toHaveBeenCalled();
+  };
+  act(() => result.current.openLoadDialog());
+  await refuse();
+  act(() => result.current.cancelPendingLoad());
+  expect(result.current.unitLoadError).toBeNull();
+  await refuse();
+  act(() => result.current.closeLoadDialog());
+  act(() => result.current.openLoadDialog());
+  expect(result.current.unitLoadError).toBeNull();
+  await refuse();
+  const complete = deferredLoad();
+  let pending!: Promise<void>;
+  act(() => {
+    pending = result.current.handleLoadUnit(unit, 'canonical');
+  });
+  expect(result.current.unitLoadError).toBeNull();
+  await act(async () => {
+    complete('retry');
+    await pending;
+  });
+  expect(result.current.isLoadDialogOpen).toBe(false);
+  expect(showToast).toHaveBeenCalledTimes(1);
+  expect(showToast).toHaveBeenCalledWith(
+    expect.objectContaining({ variant: 'success' }),
+  );
 });
 
 it.each(['close', 'selection', 'unmount'] as const)(

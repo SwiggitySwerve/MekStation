@@ -11,6 +11,8 @@ import { OverviewTab } from '@/components/customizer/tabs/OverviewTab';
 import { PreviewTab } from '@/components/customizer/tabs/PreviewTab';
 import { StructureTab } from '@/components/customizer/tabs/StructureTab';
 
+import { customizerPanelProps } from './tabs/customizerTabPanel';
+
 interface UnitEditorWithRoutingTabContentProps {
   activeTabId: CustomizerTabId;
   selectedEquipmentId: string | null;
@@ -29,10 +31,7 @@ export function UnitEditorWithRoutingTabContent({
 }: UnitEditorWithRoutingTabContentProps): React.ReactElement {
   return (
     <div
-      id={`tabpanel-${activeTabId}`}
-      role="tabpanel"
-      aria-labelledby={`customizer-tab-${activeTabId}`}
-      tabIndex={-1}
+      {...customizerPanelProps(activeTabId)}
       className="focus:outline-accent h-full min-h-0 focus:outline-2 focus:outline-offset-[-2px]"
     >
       {activeTabId === 'overview' && (

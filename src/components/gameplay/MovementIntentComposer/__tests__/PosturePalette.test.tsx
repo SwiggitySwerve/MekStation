@@ -13,6 +13,7 @@ import React from 'react';
 import type { IPosturePaletteEntry } from '../composer.types';
 
 import { PosturePalette } from '../PosturePalette';
+import { expectCoarseTouchTarget } from './touchTarget.test-helpers';
 
 function entry(
   overrides: Partial<IPosturePaletteEntry> = {},
@@ -91,5 +92,19 @@ describe('PosturePalette', () => {
     expect(
       screen.getByTestId('movement-posture-palette-empty'),
     ).toBeInTheDocument();
+  });
+
+  it('keeps every posture chip at 44px for coarse pointers', () => {
+    render(
+      <PosturePalette
+        entries={[
+          entry({ action: 'STAND_UP' }),
+          entry({ action: 'GO_PRONE', label: 'Go Prone', disabled: true }),
+        ]}
+        onAddPosture={() => {}}
+      />,
+    );
+    expectCoarseTouchTarget(screen.getByTestId('posture-action-STAND_UP'));
+    expectCoarseTouchTarget(screen.getByTestId('posture-action-GO_PRONE'));
   });
 });

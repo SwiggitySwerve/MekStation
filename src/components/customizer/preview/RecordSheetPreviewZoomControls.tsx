@@ -130,7 +130,7 @@ export function RecordSheetPreviewZoomControls({
               <span
                 aria-hidden="true"
                 data-testid="zoom-mode-tag"
-                className="text-text-theme-secondary"
+                className="text-text-theme-secondary max-sm:hidden"
               >
                 {modeTag} ·{' '}
               </span>
@@ -166,7 +166,7 @@ export function RecordSheetPreviewZoomControls({
           id={id}
           role="menu"
           aria-label="Sheet size"
-          className="bg-surface-base border-border-theme absolute top-full right-11 left-11 z-50 mt-1 min-w-40 rounded-md border p-1 shadow-xl"
+          className="bg-surface-base border-border-theme absolute top-full right-11 left-11 z-50 mt-1 min-w-40 rounded-md border p-1 shadow-xl max-sm:right-auto max-sm:left-0"
           onKeyDown={(event) => {
             const items = Array.from(
               event.currentTarget.querySelectorAll<HTMLButtonElement>(

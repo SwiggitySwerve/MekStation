@@ -6,6 +6,8 @@
  * (inline units, no catalog reads). A `<Profiler>` counts React commits;
  * `counted` wrappers count real body executions of the page, the layout,
  * the map, the event log and its rows.
+ *
+ * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import 'fake-indexeddb/auto';
 import {
@@ -323,9 +325,15 @@ describe('play page renders per event and per hover (perf P2)', () => {
     const counts = await hoverHex(hexAheadOfPlayer());
     const after = pageOutput();
     results.hoverMovement = { ...counts, ...after };
-    // The hover still reaches the map: the reachable hex's movement tooltip.
-    expect(after.tooltip).toContain('Reachable - walkMP: 2');
-    expect(after.tooltip).toContain('Path: 2 steps');
+    // The default tabletop reading shows both available modes for this hex.
+    const tooltip = screen.getByTestId('hex-movement-tooltip');
+    expect(tooltip.getAttribute('data-tooltip-density')).toBe('compact');
+    expect(screen.getByTestId('hex-movement-tooltip-status').textContent).toBe(
+      'Walk · 2 MP · Heat +1',
+    );
+    expect(
+      screen.getByTestId('hex-movement-tooltip-mode-options').textContent,
+    ).toBe('Run 2 MP · Heat +2');
     expect(counts).toMatchObject({
       commits: 1,
       page: 0,
@@ -370,13 +378,15 @@ describe('play page renders per event and per hover (perf P2)', () => {
         hoverRowRenders: hover.eventRow,
       };
       results[`log${total}`] = row;
-      // Windowed above FULL_RENDER_MAX_ROWS (perf P3): the 150 px feed mounts
-      // the rows in view plus an overscan (jsdom: estimated heights); the
-      // log's search box reaches the rest. An append still renders one row.
+      // jsdom has no layout. The floating log uses its configured height and
+      // estimated row heights to mount just the visible rows plus overscan.
+      const { maxHeight } = screen.getByTestId('event-log-content').style;
+      expect(maxHeight).toBe('240px');
       const windowRows =
         total <= FULL_RENDER_MAX_ROWS
           ? total
-          : Math.ceil(150 / ESTIMATED_ROW_HEIGHT) + OVERSCAN_ROWS;
+          : Math.ceil(parseFloat(maxHeight) / ESTIMATED_ROW_HEIGHT) +
+            OVERSCAN_ROWS;
       expect(row).toEqual({
         events: total,
         domRows: windowRows,

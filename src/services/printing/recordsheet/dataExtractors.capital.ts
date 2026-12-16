@@ -2,14 +2,24 @@ import type { IUnitContract } from '@/types/contracts';
 import type { IRecordSheetHeader } from '@/types/printing/RecordSheetTypes';
 
 import { mapHeatSinkType } from '@/services/conversion/ValueMappings';
-import { mapCapitalDefinitionToView } from '@/services/units/unitLoaderService/capitalShipView';
+import {
+  capitalArcLabel,
+  mapCapitalDefinitionToView,
+} from '@/services/units/unitLoaderService/capitalShipView';
+import { UnsupportedUnitTypeError } from '@/types/printing';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { parseLargeAerospaceMount } from '@/utils/construction/aerospace/aerospaceMountFlags';
 import { capitalStructure } from '@/utils/construction/aerospace/capitalStructure';
 import {
   groupLargeAerospaceMounts,
   largeAerospaceHeatByArc,
   resolveLargeAerospaceMountBV,
 } from '@/utils/construction/aerospace/dropShipMountBV';
+import { largeAerospaceArcName } from '@/utils/construction/aerospace/largeBVTrace';
+import {
+  getEquipmentEntry,
+  getLargeAerospaceAmmoEntry,
+} from '@/utils/construction/equipmentBVResolver';
 import { calculateHeatDissipation } from '@/utils/construction/heatSinkCalculations';
 
 const ARMOR_CODES: Readonly<Record<string, string>> = {
@@ -30,7 +40,7 @@ export function selectCapitalTemplate(data: {
 }): string {
   if (data.shipType === UnitType.DROPSHIP) {
     if (data.motionType !== 'SPHEROID' && data.motionType !== 'AERODYNE')
-      throw new Error('No capital record sheet for this DropShip hull.');
+      throw new UnsupportedUnitTypeError('capital DropShip hull');
     return `dropship_${data.motionType.toLowerCase()}_default`;
   }
   const key: Readonly<Record<string, string>> = {
@@ -39,8 +49,44 @@ export function selectCapitalTemplate(data: {
     [UnitType.SPACE_STATION]: 'spacestation_default',
   };
   if (!key[data.shipType])
-    throw new Error(`No capital record sheet for ${data.shipType}.`);
+    throw new UnsupportedUnitTypeError(`capital hull ${data.shipType}`);
   return key[data.shipType];
+}
+
+/** Keep the source arc and bay number intact. Rear DropShip arcs are distinct. */
+export function capitalBayLabel(
+  shipType: string,
+  bay: { arc: string; number: number },
+): string {
+  const label =
+    largeAerospaceArcName(bay.arc, shipType === UnitType.DROPSHIP) ??
+    capitalArcLabel(bay.arc);
+  return label + ' · ' + (bay.number ? 'Bay ' + bay.number : 'Equipment');
+}
+
+/** Keep the paper name intact. BLKFile.java:274-278,361-381 (48fcb2f64)
+ * distinguishes ammunition shots from variable equipment size. */
+function capitalItem(sourceIndex: number, id: string, name: string) {
+  const parsed = parseLargeAerospaceMount(id);
+  const item: {
+    sourceIndex: number;
+    name: string;
+    displayName?: string;
+    ammoCount?: number;
+  } = { sourceIndex, name };
+  if (!parsed || parsed.size !== undefined) return item;
+  if (parsed.quantity === undefined) {
+    const entry = getEquipmentEntry(parsed.id);
+    if (entry?.name) item.displayName = entry.name;
+  } else {
+    const ammo = getLargeAerospaceAmmoEntry(parsed.id);
+    const shots = Number(parsed.quantity);
+    if (ammo?.name && Number.isSafeInteger(shots)) {
+      item.displayName = ammo.name;
+      item.ammoCount = shots;
+    }
+  }
+  return item;
 }
 
 /** Project validated source facts and existing domain owners; no saved BV estimate. */
@@ -67,12 +113,13 @@ function projectCapitalData(source: IUnitContract) {
     (b) => ({
       arc: b.arc,
       number: b.number,
-      items: b.indices.map((sourceIndex) => ({
-        sourceIndex,
-        name:
-          source.equipment![sourceIndex].name ??
-          mounts[sourceIndex].equipmentId,
-      })),
+      items: b.indices.map((i) =>
+        capitalItem(
+          i,
+          mounts[i].equipmentId,
+          source.equipment![i].name ?? mounts[i].equipmentId,
+        ),
+      ),
     }),
   );
   const heatByArc = largeAerospaceHeatByArc(resolution, mounts, capitalType);
@@ -93,6 +140,7 @@ function projectCapitalData(source: IUnitContract) {
     shipType,
     motionType,
     bv: view.bv,
+    armorType: view.armorType,
     armor: Object.entries(source.armor?.byArc ?? {}).map(([arc, points]) => ({
       arc,
       code: ARMOR_CODES[arc],

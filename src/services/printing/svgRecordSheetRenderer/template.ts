@@ -13,7 +13,7 @@ import { footerTranslateForRoot, readSvgRootSize } from './svgGeometry';
  * Validates that the content is real SVG (not an HTML 404 page),
  * parses it with `DOMParser`, and confirms the root is a genuine
  * `SVGSVGElement`. Shared by `loadSVGTemplate` (raw-fetch path) and the
- * `MmDataAssetService.loadSVG`-backed shared renderer path.
+ * shared renderer's `MmDataAssetService.loadParsedSVG` path.
  *
  * @param svgText the raw SVG markup
  * @param sourceLabel a path/identifier for diagnostics in thrown errors
@@ -61,7 +61,7 @@ export function parseSVGTemplate(
  *
  * The mech record-sheet path uses this directly. The shared
  * `TemplateRecordSheetRenderer` instead loads through
- * `MmDataAssetService.loadSVG` (three-source fallback) and hands the
+ * `MmDataAssetService.loadParsedSVG` (three-source fallback) and hands the
  * result to `parseSVGTemplate`.
  *
  * @throws Error if the template cannot be fetched or is not valid SVG
@@ -106,6 +106,7 @@ export async function loadSVGTemplate(templatePath: string): Promise<{
 export function addDocumentMargins(
   svgRoot: SVGSVGElement,
   paperSize: PaperSize = PaperSize.LETTER,
+  align: 'center' | 'top' = 'center',
 ): void {
   const { width: originalWidth, height: originalHeight } =
     readSvgRootSize(svgRoot);
@@ -113,7 +114,11 @@ export function addDocumentMargins(
     PAPER_DIMENSIONS[paperSize];
 
   const marginX = (targetWidth - originalWidth) / 2;
-  const marginY = (targetHeight - originalHeight) / 2;
+  // MegaMekLab 62bf1936, PrintRecordSheet.java:530-558. Canonical art
+  // reserves 36 pt across the paper. Short unit blocks start at the same
+  // imageable origin as full pages, leaving room below the block.
+  const centeredY = (targetHeight - originalHeight) / 2;
+  const marginY = align === 'top' ? Math.min(marginX, centeredY) : centeredY;
 
   svgRoot.setAttribute(
     'viewBox',
@@ -132,6 +137,35 @@ export function hideSecondCrewPanel(svgDoc: Document): void {
   if (crewDamage1) {
     crewDamage1.setAttribute('visibility', 'hidden');
   }
+}
+
+/** Only the copyright span uses a year. Other placeholders belong to their bindings. */
+function setCopyrightYear(svgDoc: Document): Element | null {
+  const element = svgDoc.getElementById('tspanCopyright');
+  if (element?.textContent?.includes('%d')) {
+    element.textContent = element.textContent.replace(
+      '%d',
+      String(new Date().getFullYear()),
+    );
+  }
+  return element;
+}
+
+/**
+ * Clear demonstration text before any real unit or crew name is inserted.
+ * Keep parent text and sibling spans intact, including the original footer layout.
+ * @spec openspec/specs/record-sheet-export/spec.md
+ */
+export function prepareTemplateText(svgDoc: Document): void {
+  for (const field of svgDoc.querySelectorAll('text, tspan')) {
+    if (
+      field.childElementCount === 0 &&
+      field.textContent?.trim() === 'Lorem Ipsum'
+    ) {
+      field.textContent = '';
+    }
+  }
+  setCopyrightYear(svgDoc);
 }
 
 /**
@@ -159,13 +193,8 @@ export function fixCopyrightYear(svgDoc: Document): void {
     }
   }
 
-  const copyrightElement = svgDoc.getElementById('tspanCopyright');
-  if (copyrightElement && copyrightElement.textContent) {
-    const currentYear = new Date().getFullYear();
-    copyrightElement.textContent = copyrightElement.textContent.replace(
-      '%d',
-      String(currentYear),
-    );
+  const copyrightElement = setCopyrightYear(svgDoc);
+  if (copyrightElement?.textContent) {
     // Remove textLength and lengthAdjust to prevent text stretching/distortion
     copyrightElement.removeAttribute('textLength');
     copyrightElement.removeAttribute('lengthAdjust');

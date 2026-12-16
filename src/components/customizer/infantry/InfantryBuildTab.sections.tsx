@@ -1,18 +1,19 @@
 import React from 'react';
 
+import { InfantryBVWeaponField } from '@/stores/infantryState';
 import { TechBase } from '@/types/enums/TechBase';
+import { smallUnitEquipmentName } from '@/utils/construction/smallUnitEquipmentName';
 
 import { customizerStyles as cs } from '../styles';
 import {
   MOTIVE_OPTIONS,
   type useInfantryIdentityControls,
   type useInfantryPlatoonControls,
-  type useInfantryWeaponControls,
+  useInfantryWeaponControls,
 } from './InfantryBuildTab.logic';
 
 type IdentityControls = ReturnType<typeof useInfantryIdentityControls>;
 type PlatoonControls = ReturnType<typeof useInfantryPlatoonControls>;
-type WeaponControls = ReturnType<typeof useInfantryWeaponControls>;
 
 interface ReadOnlyProps {
   readOnly: boolean;
@@ -24,13 +25,19 @@ export function InfantryIdentitySection({
 }: ReadOnlyProps & {
   controls: IdentityControls;
 }): React.ReactElement {
+  const chassis = React.useId(),
+    model = React.useId(),
+    tech = React.useId();
   return (
     <div className={cs.panel.main}>
       <h3 className={cs.text.sectionTitle}>Identity</h3>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <div>
-          <label className={cs.text.label}>Unit Name</label>
+          <label htmlFor={chassis} className={cs.text.label}>
+            Unit Name
+          </label>
           <input
+            id={chassis}
             type="text"
             value={controls.chassis}
             onChange={controls.handleChassisChange}
@@ -39,8 +46,11 @@ export function InfantryIdentitySection({
           />
         </div>
         <div>
-          <label className={cs.text.label}>Variant</label>
+          <label htmlFor={model} className={cs.text.label}>
+            Variant
+          </label>
           <input
+            id={model}
             type="text"
             value={controls.model}
             onChange={controls.handleModelChange}
@@ -49,8 +59,11 @@ export function InfantryIdentitySection({
           />
         </div>
         <div>
-          <label className={cs.text.label}>Tech Base</label>
+          <label htmlFor={tech} className={cs.text.label}>
+            Tech Base
+          </label>
           <select
+            id={tech}
             value={controls.techBase}
             onChange={controls.handleTechBaseChange}
             disabled={readOnly}
@@ -71,13 +84,20 @@ export function InfantryPlatoonConfigurationSection({
 }: ReadOnlyProps & {
   controls: PlatoonControls;
 }): React.ReactElement {
+  const motive = React.useId(),
+    squads = React.useId(),
+    size = React.useId(),
+    sizeRefusal = `${size}-refusal`;
   return (
     <div className={cs.panel.main}>
       <h3 className={cs.text.sectionTitle}>Platoon Configuration</h3>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
         <div>
-          <label className={cs.text.label}>Motive Type</label>
+          <label htmlFor={motive} className={cs.text.label}>
+            Motive Type
+          </label>
           <select
+            id={motive}
             value={controls.infantryMotive}
             onChange={controls.handleMotiveChange}
             disabled={readOnly}
@@ -91,8 +111,11 @@ export function InfantryPlatoonConfigurationSection({
           </select>
         </div>
         <div>
-          <label className={cs.text.label}>Squads</label>
+          <label htmlFor={squads} className={cs.text.label}>
+            Squads
+          </label>
           <input
+            id={squads}
             type="number"
             value={controls.platoonComposition.squads}
             onChange={controls.handleSquadsChange}
@@ -103,16 +126,31 @@ export function InfantryPlatoonConfigurationSection({
           />
         </div>
         <div>
-          <label className={cs.text.label}>Troopers / Squad</label>
+          <label htmlFor={size} className={cs.text.label}>
+            Troopers / Squad
+          </label>
           <input
+            id={size}
             type="number"
             value={controls.platoonComposition.troopersPerSquad}
             onChange={controls.handleTroopersPerSquadChange}
             disabled={readOnly}
             min={1}
             max={10}
+            aria-describedby={
+              controls.troopersPerSquadRefusal ? sizeRefusal : undefined
+            }
             className={cs.input.full}
           />
+          {controls.troopersPerSquadRefusal && (
+            <p
+              id={sizeRefusal}
+              className="text-warning mt-1 text-sm"
+              role="alert"
+            >
+              {controls.troopersPerSquadRefusal}
+            </p>
+          )}
         </div>
         <div>
           <label className={cs.text.label}>Platoon Strength</label>
@@ -142,59 +180,121 @@ export function InfantryPlatoonConfigurationSection({
 
 export function InfantryWeaponsSection({
   readOnly,
-  controls,
+  focus = 'both',
 }: ReadOnlyProps & {
-  controls: WeaponControls;
+  focus?: 'primary' | 'secondary' | 'both';
 }): React.ReactElement {
+  const controls = useInfantryWeaponControls(readOnly);
+  const prefix = React.useId();
+  const fields = ['primary', 'secondary'] as const;
   return (
     <div className={cs.panel.main}>
-      <h3 className={cs.text.sectionTitle}>Weapons</h3>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div>
-          <label className={cs.text.label}>Primary Weapon</label>
-          <select
-            value={controls.primaryWeaponId ?? ''}
-            onChange={controls.handlePrimaryWeaponChange}
-            disabled={readOnly}
-            className={cs.select.full}
-          >
-            <option value="">Select primary weapon...</option>
-            {controls.primaryWeaponOptions.map((weapon) => (
-              <option key={weapon.id} value={weapon.id}>
-                {weapon.name}
-                {weapon.isHeavy ? ' (Heavy)' : ''}
-              </option>
-            ))}
-          </select>
-          {controls.primaryWeapon && (
-            <p className="text-text-theme-secondary mt-1 text-xs">
-              Selected: {controls.primaryWeapon}
-            </p>
-          )}
-        </div>
-        <div>
-          <label className={cs.text.label}>Secondary Weapon (Optional)</label>
-          <select
-            value={controls.secondaryWeaponId ?? ''}
-            onChange={controls.handleSecondaryWeaponChange}
-            disabled={readOnly}
-            className={cs.select.full}
-          >
-            <option value="">None</option>
-            {controls.secondaryWeaponOptions.map((weapon) => (
-              <option key={weapon.id} value={weapon.id}>
-                {weapon.name}
-                {weapon.isHeavy ? ' (Heavy)' : ''}
-              </option>
-            ))}
-          </select>
-          {controls.secondaryWeapon && (
-            <p className="text-text-theme-secondary mt-1 text-xs">
-              {controls.secondaryWeaponCount} troopers carry{' '}
-              {controls.secondaryWeapon}
-            </p>
-          )}
-        </div>
+      {focus === 'both' && <h3 className={cs.text.sectionTitle}>Weapons</h3>}
+      <div
+        className={
+          focus === 'both' ? 'grid grid-cols-1 gap-4 md:grid-cols-2' : ''
+        }
+      >
+        {fields.map((kind) => {
+          if (focus !== 'both' && focus !== kind) return null;
+          const primary = kind === 'primary';
+          const name = primary
+            ? controls.primaryWeapon
+            : controls.secondaryWeapon;
+          const selectedId = primary
+            ? controls.primaryWeaponId
+            : controls.secondaryWeaponId;
+          const options = primary
+            ? controls.primaryWeaponOptions
+            : controls.secondaryWeaponOptions;
+          const value = selectedId || name || '';
+          const imported =
+            value && !options.some((option) => option.id === value);
+          const id = prefix + kind;
+          const bvNoteId = `${id}-bv`;
+          const refusalId = `${id}-refusal`;
+          const refusal = primary ? undefined : controls.secondaryPickRefusal;
+          const countNote = primary ? undefined : controls.secondaryCountNote;
+          const bvUnavailable =
+            Boolean(value) &&
+            controls.bvUnavailableField ===
+              (primary
+                ? InfantryBVWeaponField.Primary
+                : InfantryBVWeaponField.Secondary);
+          const describedBy =
+            [refusal && refusalId, bvUnavailable && bvNoteId]
+              .filter(Boolean)
+              .join(' ') || undefined;
+          return (
+            <div className="min-w-0" key={kind}>
+              <label htmlFor={id} className={cs.text.label}>
+                {primary ? 'Primary Weapon' : 'Secondary Weapon (Optional)'}
+              </label>
+              <select
+                id={id}
+                value={value}
+                onChange={
+                  primary
+                    ? controls.handlePrimaryWeaponChange
+                    : controls.handleSecondaryWeaponChange
+                }
+                disabled={readOnly}
+                aria-describedby={describedBy}
+                className={cs.select.full}
+              >
+                <option disabled={primary} value="">
+                  {primary ? 'Select primary weapon…' : 'None'}
+                </option>
+                {imported && (
+                  <option disabled value={value}>
+                    {smallUnitEquipmentName(name || value, selectedId)}
+                  </option>
+                )}
+                {options.map((weapon) => (
+                  <option key={weapon.id} value={weapon.id}>
+                    {weapon.name}
+                    {weapon.isHeavy ? ' (Heavy)' : ''}
+                    {controls.canPriceOption(weapon) ? '' : ' (no BV)'}
+                  </option>
+                ))}
+              </select>
+              {!primary && value && (
+                <p
+                  className="text-text-theme-secondary mt-1 text-sm"
+                  role="status"
+                >
+                  {controls.secondaryWeaponCount} per squad
+                </p>
+              )}
+              {!primary && value && countNote && (
+                <p className="text-text-theme-secondary mt-1 text-sm">
+                  {countNote}
+                </p>
+              )}
+              {refusal && (
+                <p
+                  id={refusalId}
+                  className="text-warning mt-1 text-sm"
+                  role="alert"
+                >
+                  {refusal}
+                </p>
+              )}
+              {bvUnavailable && (
+                <p
+                  id={bvNoteId}
+                  className="text-warning mt-1 text-sm"
+                  role="note"
+                >
+                  BV unavailable:{' '}
+                  {smallUnitEquipmentName(name || value, selectedId)} has no BV
+                  for this platoon. Choose a {kind} weapon with BV
+                  {primary ? '.' : ' or select None.'}
+                </p>
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

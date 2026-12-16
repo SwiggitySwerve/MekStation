@@ -12,7 +12,7 @@ beforeEach(() => {
 });
 
 describe('useBattleView3dMode', () => {
-  it('is off by default: the 2.5D board stays the default view', () => {
+  it('is off by default: the Tabletop board stays the play view', () => {
     const detect = jest.fn(() => true);
     const { result } = renderHook(() => useBattleView3dMode(detect));
     expect(result.current.enabled).toBe(false);
@@ -37,13 +37,15 @@ describe('useBattleView3dMode', () => {
     expect(persisted.state?.battleView3d).toBe(true);
   });
 
-  it('falls back to 2.5D with a notice when WebGL is unavailable', () => {
+  it('falls back to the playable map with an Orbit notice when WebGL is unavailable', () => {
     const { result } = renderHook(() => useBattleView3dMode(() => false));
     act(() => result.current.toggle());
     expect(result.current.enabled).toBe(true);
     expect(result.current.status).toBe('unsupported');
     expect(result.current.active).toBe(false);
-    expect(result.current.notice).toMatch(/cannot start WebGL/);
+    expect(result.current.notice).toBe(
+      'Orbit is unavailable because this browser cannot start WebGL. Showing the playable map instead.',
+    );
   });
 
   it('falls back after a lost context and retries when toggled off and on', () => {
@@ -52,7 +54,9 @@ describe('useBattleView3dMode', () => {
     act(() => result.current.markContextLost());
     expect(result.current.status).toBe('context-lost');
     expect(result.current.active).toBe(false);
-    expect(result.current.notice).toMatch(/context was lost/);
+    expect(result.current.notice).toBe(
+      'Orbit stopped because the WebGL context was lost. Showing the playable map instead.',
+    );
 
     act(() => result.current.toggle());
     expect(result.current.status).toBe('off');

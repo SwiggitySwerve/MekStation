@@ -170,17 +170,22 @@ export function movementOptionStatesAttribute(
     .join('|');
 }
 
+/** One route's mode and MP, e.g. R7. The legend defines the mode letters. */
+export function movementCostCode(
+  option: Pick<IMovementRangeHex, 'mpCost' | 'movementType'>,
+): string {
+  const typeLabel = formatMovementTypeLabel(option.movementType);
+  const costLabel = Number.isFinite(option.mpCost) ? option.mpCost : 'X';
+  return `${typeLabel}${costLabel}`;
+}
+
 export function formatMovementOptionCostBadgeLabel(
   options: readonly IMovementRangeModeOption[],
 ): string {
   const reachableOptions = options.filter((option) => option.reachable);
   const displayOptions =
     reachableOptions.length > 0 ? reachableOptions : options;
-  const labels = displayOptions.map((option) => {
-    const typeLabel = formatMovementTypeLabel(option.movementType);
-    const costLabel = Number.isFinite(option.mpCost) ? option.mpCost : 'X';
-    return `${typeLabel}${costLabel}`;
-  });
+  const labels = displayOptions.map(movementCostCode);
 
   return `${Array.from(new Set(labels)).join('/')} MP`;
 }

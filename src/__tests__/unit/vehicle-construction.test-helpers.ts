@@ -14,6 +14,7 @@
 import { describe, it, expect } from '@jest/globals';
 
 import { createDefaultVehicleState } from '@/stores/vehicleState';
+import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { EngineType } from '@/types/construction/EngineType';
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -29,6 +30,7 @@ import {
   computeFlankMP,
 } from '@/utils/construction/vehicle/engine';
 import { computePowerAmplifierWeight } from '@/utils/construction/vehicle/powerAmplifier';
+import { VehicleSourceField } from '@/utils/construction/vehicle/sourceRules';
 import {
   computeVehicleStructurePoints,
   computeVehicleStructureWeight,
@@ -58,7 +60,7 @@ function manticoreInput(
     turretStructureWeight: 1, // 10% of 10t = 1t
     secondaryTurretEquipmentWeight: 0,
     secondaryTurretStructureWeight: 0,
-    armorType: 'Standard' as any,
+    armorType: ArmorTypeEnum.STANDARD,
     armorAllocation: {
       Front: 20,
       Left: 16,
@@ -88,7 +90,7 @@ function savannahMasterInput(
     turretStructureWeight: 0,
     secondaryTurretEquipmentWeight: 0,
     secondaryTurretStructureWeight: 0,
-    armorType: 'Standard' as any,
+    armorType: ArmorTypeEnum.STANDARD,
     armorAllocation: {
       Front: 2,
       Left: 1,
@@ -118,7 +120,7 @@ function vtolWarriorInput(
     turretStructureWeight: 0.5, // 10% of 1t (chin) = 0.1 → ceil-to-half = 0.5
     secondaryTurretEquipmentWeight: 0,
     secondaryTurretStructureWeight: 0,
-    armorType: 'Standard' as any,
+    armorType: ArmorTypeEnum.STANDARD,
     armorAllocation: {
       Front: 2,
       Left: 1,
@@ -553,6 +555,7 @@ describe('VAL-VEHICLE-TURRET', () => {
   });
 });
 
+// @spec openspec/specs/vehicle-unit-system/spec.md
 // MML 62bf193 UnitUtil.java:900-916 has no independent hull/turret maximum.
 // MegaMek 48fcb2f64 TestTank.java:338 limits a 50t Tank to 215 total points.
 describe('pinned vehicle armor location and total diagnostics', () => {
@@ -594,6 +597,8 @@ describe('pinned vehicle armor location and total diagnostics', () => {
     ).toHaveLength(0);
     expect(result.errors).toContainEqual({
       ruleId: 'VAL-VEHICLE-SOURCE',
+      sourceField: VehicleSourceField.ARMOR,
+      armorExcess: { allocated: 216, limit: 215, excess: 1 },
       message: 'Total armor (216) exceeds maximum (215)',
     });
   });
@@ -643,7 +648,7 @@ describe('VAL-VEHICLE-POWER-AMP', () => {
       turretStructureWeight: 0,
       secondaryTurretEquipmentWeight: 0,
       secondaryTurretStructureWeight: 0,
-      armorType: 'Standard' as any,
+      armorType: ArmorTypeEnum.STANDARD,
       armorAllocation: {
         Front: 8,
         Left: 6,
@@ -674,7 +679,7 @@ describe('VAL-VEHICLE-POWER-AMP', () => {
       turretStructureWeight: 0,
       secondaryTurretEquipmentWeight: 0,
       secondaryTurretStructureWeight: 0,
-      armorType: 'Standard' as any,
+      armorType: ArmorTypeEnum.STANDARD,
       armorAllocation: {
         Front: 8,
         Left: 6,
@@ -710,7 +715,7 @@ describe('Integration: legal 40t tracked tank', () => {
       turretStructureWeight: 1, // 10% of 6t = 0.6 → ceil-to-half = 1.0
       secondaryTurretEquipmentWeight: 0,
       secondaryTurretStructureWeight: 0,
-      armorType: 'Standard' as any,
+      armorType: ArmorTypeEnum.STANDARD,
       armorAllocation: {
         Front: 16, // max at 40t front = 2 × 10 = 20 ✓
         Left: 12,

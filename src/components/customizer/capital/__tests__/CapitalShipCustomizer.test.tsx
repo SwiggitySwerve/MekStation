@@ -145,6 +145,7 @@ it('opens a DropShip from the library into the read-only capital shell, not the 
   });
   mount(tab);
   expect(screen.getByTestId('capital-ship-customizer')).toBeInTheDocument();
+  expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Overview');
   expect(screen.queryByTestId('mech-shell')).not.toBeInTheDocument();
   expect(screen.getByText('Read-Only')).toBeInTheDocument();
   expect(getUnitStore(tab.id)).toBeUndefined();
@@ -325,6 +326,103 @@ it('opens an invalid ship and displays its construction diagnostics without edit
     ),
   ).toBeInTheDocument();
   expectNoEditControls(container);
+});
+
+/** @spec openspec/specs/record-sheet-export/spec.md */
+it('reads a ship without generating paper and keeps it readable if paper fails', async () => {
+  const media = window.matchMedia;
+  const pages = jest
+    .spyOn(getRecordSheetService(), 'getSVGPages')
+    .mockRejectedValue(new Error('Missing ship template'));
+  try {
+    window.matchMedia = (query) => ({
+      ...media(query),
+      matches: query.includes('639px'),
+    });
+    mount(await openCapital('crucible-station'));
+    await userEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+    const sheet = await screen.findByRole('region', { name: 'Quick Sheet' });
+    expect(
+      within(sheet).getByRole('heading', { name: 'Crucible Station' }),
+    ).toBeVisible();
+    expect(sheet).toHaveTextContent('Read-only');
+    const labels = within(sheet)
+      .getAllByRole('term')
+      .map((term) => term.textContent);
+    const nose = labels.indexOf('Nose');
+    expect(labels.slice(nose, nose + 6)).toEqual([
+      'Nose',
+      'Aft',
+      'Front Left',
+      'Front Right',
+      'Aft Left',
+      'Aft Right',
+    ]);
+    expect(within(sheet).getByText('Type · Aerospace')).toBeVisible();
+    const bay = within(sheet).getByText('Left Front Side · Bay 1');
+    expect(bay.nextElementSibling).toHaveTextContent(/^3 × ER Large Laser/);
+    expect(
+      within(sheet).getByText('Nose · Bay 3').nextElementSibling,
+    ).toHaveTextContent(/2 × [^,]+ \(15 shots\)$/);
+    expect(
+      within(sheet).getByText('Left Front Side · Bay 3').nextElementSibling,
+    ).toHaveTextContent(/\(30 shots\)$/);
+    expect(sheet).not.toHaveTextContent(/SRM-6:\d+/);
+    expect(sheet).not.toHaveTextContent(/\(B\) ISERLargeLaser|\bFL · 1/);
+    expect(
+      within(sheet).getByText('Small Craft Bay').nextElementSibling,
+    ).toHaveTextContent('6 units, 2 doors');
+    expect(pages).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('radio', { name: 'Paper' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not draw the record sheet.');
+    expect(alert).not.toHaveTextContent('Missing ship template');
+    expect(pages).toHaveBeenCalledTimes(1);
+    pages.mockResolvedValueOnce(['<svg xmlns="http://www.w3.org/2000/svg"/>']);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Retry paper preview' }),
+    );
+    expect(
+      await screen.findByRole('img', {
+        name: /Crucible Station record sheet page 1/,
+      }),
+    ).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(pages).toHaveBeenCalledTimes(2);
+    await userEvent.click(screen.getByRole('radio', { name: 'Quick Sheet' }));
+    expect(
+      await screen.findByRole('region', { name: 'Quick Sheet' }),
+    ).toHaveTextContent('Crucible Station');
+  } finally {
+    pages.mockRestore();
+    window.matchMedia = media;
+  }
+});
+
+it('clears an earlier failed paper when changing size and switching back', async () => {
+  const service = getRecordSheetService();
+  const pages = jest
+    .spyOn(service, 'getSVGPages')
+    .mockRejectedValueOnce(new Error('incomplete SVG'))
+    .mockResolvedValue(['<svg xmlns="http://www.w3.org/2000/svg"/>']);
+  try {
+    mount(await openCapital('crucible-station'));
+    await userEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    const size = screen.getByRole('combobox', { name: 'Paper Size' });
+    for (const option of ['a4', 'letter']) {
+      await userEvent.selectOptions(size, option);
+      expect(
+        await screen.findByRole('img', {
+          name: /Crucible Station record sheet page 1/,
+        }),
+      ).toBeVisible();
+      expect(screen.queryByRole('alert')).toBeNull();
+    }
+    expect(pages).toHaveBeenCalledTimes(3);
+  } finally {
+    pages.mockRestore();
+  }
 });
 
 it('opens the capital Preview and exports the same scoped payload', async () => {

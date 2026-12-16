@@ -9,6 +9,11 @@ import {
   printCaptures,
   expectPrintWindowClosesAfterPrint,
 } from './helpers/recordSheetPrintHarness';
+import {
+  expectQuickSheet,
+  openPaperView,
+  openPrintOptions,
+} from './helpers/recordSheetViews';
 
 /**
  * L-E2E: open real catalog units per family through the library dialog,
@@ -326,8 +331,65 @@ function libraryRow(
     .filter({ has: cell(2, unit.model) });
 }
 
-function statusItem(shell: ReturnType<Page['getByTestId']>, label: string) {
-  return shell.locator(`div:has(> span:text-is("${label}"))`).first();
+function statusItem(shell: Page | Locator, label: string) {
+  // A per-trooper label can contain a soft break. Match its complete text.
+  return shell
+    .getByText(label, { exact: true })
+    .and(shell.locator('div > span'))
+    .first()
+    .locator('..');
+}
+
+/** @spec openspec/specs/customizer-responsive-layout/spec.md */
+async function expectStatsFit(bar: Locator) {
+  // A clipped row can leave the document's own scrollWidth unchanged.
+  const clipped = await bar.evaluate((node) => {
+    const rect = node.getBoundingClientRect();
+    const start = Math.max(0, rect.left);
+    const end = Math.min(innerWidth, rect.right);
+    return [...node.children]
+      .filter((item) => {
+        const bounds = item.getBoundingClientRect();
+        return (
+          bounds.left < start - 1 ||
+          bounds.right > end + 1 ||
+          item.scrollWidth > item.clientWidth + 1
+        );
+      })
+      .map((item) => item.textContent);
+  });
+  expect(clipped).toEqual([]);
+}
+
+/** @spec openspec/specs/customizer-responsive-layout/spec.md */
+async function expectPersonnelStats(page: Page, expectedRows: number[]) {
+  const bar = page.getByRole('group', { name: 'Unit statistics' });
+  await expectStatsFit(bar);
+  const layout = await bar.evaluate((node) => {
+    const centers: number[] = [];
+    const rows: number[] = [];
+    const split: string[] = [];
+    for (const item of node.children) {
+      const box = item.getBoundingClientRect();
+      const center = (box.top + box.bottom) / 2;
+      const row = centers.findIndex((y) => Math.abs(center - y) < 2);
+      if (row < 0) {
+        centers.push(center);
+        rows.push(1);
+      } else rows[row]++;
+      const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+      for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+        for (const word of (text.textContent ?? '').matchAll(/[A-Za-z]+/g)) {
+          const range = document.createRange();
+          range.setStart(text, word.index);
+          range.setEnd(text, word.index + word[0].length);
+          if (range.getClientRects().length > 1) split.push(word[0]);
+        }
+      }
+    }
+    return { rows, split };
+  });
+  expect(layout).toEqual({ rows: expectedRows, split: [] });
 }
 
 /** The Gulltoppr OmniMonitor (Prime) Turret section figures. */
@@ -354,6 +416,65 @@ async function expectOmniTurretFigures(page: Page) {
 for (const viewport of VIEWPORTS) {
   test.describe(`library open, ${viewport.name} layout`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
+
+    /** @spec openspec/specs/multi-unit-tabs/spec.md */
+    test('an unsupported configuration explains the refusal inside Add Unit and lets the player choose again @customizer', async ({
+      page,
+    }, info) => {
+      // Alter only this response. Keep the library index and the next selection real.
+      await page.route(
+        /\/data\/units\/battlearmor\/Achileus.*\.json/i,
+        async (route) => {
+          const response = await route.fetch();
+          const unit = await response.json();
+          expect(unit.id).toBe('achileus-light-battle-armor-wobsqd4');
+          unit.manipulators.leftArm = 'BAModularEquipmentAdaptor';
+          await route.fulfill({ response, json: unit });
+        },
+      );
+      const { row, dialog } = await findRow(page, {
+        chassis: 'Achileus Light Battle Armor',
+        model: '(WoB)(Sqd4)',
+      });
+      await row.dblclick();
+      const message =
+        'The battle armor editor cannot open this manipulator type yet.';
+      const refusal = dialog.getByRole('alert').filter({ hasText: message });
+      await expect(refusal).toBeVisible();
+      await expect(refusal).toBeInViewport({ ratio: 1 });
+      // A toast behind the modal can have a visible bounding box but be covered.
+      expect(
+        await refusal.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          return el.contains(
+            document.elementFromPoint(
+              box.left + box.width / 2,
+              box.top + box.height / 2,
+            ),
+          );
+        }),
+      ).toBe(true);
+      await expect(page.getByText(message, { exact: true })).toHaveCount(1);
+      await expect(
+        dialog.getByRole('button', { name: 'Load Unit', exact: true }),
+      ).toHaveAccessibleDescription(message);
+      await expect(page.getByTestId('battlearmor-customizer')).toHaveCount(0);
+      await expect(page.getByTestId('customizer-workbench')).toHaveCount(0);
+      await page.screenshot({
+        path: info.outputPath('unsupported.png'),
+        animations: 'disabled',
+      });
+      await dialog
+        .getByPlaceholder('Search by chassis or variant...')
+        .fill('Centaur');
+      await expect(refusal).toHaveCount(0);
+      await libraryRow(page, dialog, {
+        chassis: 'Centaur',
+        model: '',
+      }).dblclick();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByTestId('protomech-customizer')).toBeVisible();
+    });
 
     test('edits Ajax armor above the former location limit @customizer', async ({
       page,
@@ -392,14 +513,14 @@ for (const viewport of VIEWPORTS) {
       // (MegaMek 48fcb2f64 RoundWeight.java:62-68,92-96).
       const armor = statusItem(shell, 'Armor');
       await expect(armor).toContainText('310');
-      await expect(armor).toContainText('+2 unalloc');
+      await expect(armor).toContainText('2 left');
       await page.reload();
       await expect(shell).toBeVisible();
       await section(page, 'Armor');
       await expect(front).toHaveValue('82');
       await expect(diagramFront).toHaveValue('82');
       await expect(armor).toContainText('310');
-      await expect(armor).toContainText('+2 unalloc');
+      await expect(armor).toContainText('2 left');
       await page.screenshot({
         path: testInfo.outputPath(`ajax-armor-${viewport.name}.png`),
         fullPage: true,
@@ -510,6 +631,7 @@ for (const viewport of VIEWPORTS) {
         } else {
           const movementLabel =
             unit.shell === 'aerospace-customizer' ? 'Thrust' : 'Movement';
+          await expectStatsFit(statusItem(shell, movementLabel).locator('..'));
           await expect(
             statusItem(
               shell,
@@ -530,12 +652,10 @@ for (const viewport of VIEWPORTS) {
                 : unit.shell === 'battlearmor-customizer'
                   ? 'Armor/Trooper'
                   : 'Armor',
-            ),
-          ).toHaveText(
-            new RegExp(
-              `^(?:Armor(?:/Trooper)?|Protection)\\s*${unit.armor}(?!\\d)`,
-            ),
-          );
+            )
+              .locator(':scope > span')
+              .nth(1),
+          ).toHaveText(new RegExp(`^${unit.armor}(?!\\d)`));
           await expect(statusItem(shell, movementLabel)).toHaveText(
             new RegExp(`^${movementLabel}\\s*${unit.movement}`),
           );
@@ -860,7 +980,9 @@ for (const viewport of VIEWPORTS) {
 
 async function section(page: Page, name: string, keyboard = false) {
   const selector = page.getByRole('button', { name: /^Section:/ });
-  const narrow = await selector.isVisible();
+  // A successful library response can precede the editor mounting. Wait
+  // for the appropriate navigation control instead of sampling too early.
+  const narrow = (page.viewportSize()?.width ?? 0) < 640;
   if (narrow) await activate(page, selector, keyboard);
   const tabs = page.getByRole('tablist', { name: 'Unit configuration tabs' });
   const target = tabs.getByRole('tab', { name, exact: true });
@@ -1106,6 +1228,15 @@ test.describe('library persistence and printing', () => {
       sheet: 'textArmor_RR',
     },
     {
+      family: 'rail support vehicle',
+      chassis: 'Flatbed Railcar',
+      model: '',
+      section: 'Structure',
+      total: 64,
+      edit: 121,
+      sheet: 'textArmor_LS',
+    },
+    {
       family: 'support vehicle',
       chassis: 'Air Car',
       model: '',
@@ -1145,7 +1276,7 @@ test.describe('library persistence and printing', () => {
       model: '292nd League Regulars',
       section: 'Platoon',
       total: 21,
-      sheet: 'circle.platoon-trooper',
+      sheet: '[id^="soldier_"][visibility="visible"].platoon-trooper',
     },
     {
       family: 'ProtoMech',
@@ -1202,7 +1333,128 @@ test.describe('library persistence and printing', () => {
     await expect(dialog).toBeHidden();
   }
 
+  /** Compare the actual, edited reading view with the browser print document. */
+  async function readPhoneSheet(
+    page: Page,
+    unit: FlowCase,
+    name: string,
+    edited: number,
+  ) {
+    const quick = await expectQuickSheet(page);
+    await expect(quick.getByRole('heading', { level: 2 })).toHaveText(name);
+    // Check on entry, before the confirmation can expire on its own.
+    expect(await page.getByText(/^Unit ".*" loaded$/).isVisible()).toBe(false);
+    const facts = await quick.locator('dt').evaluateAll((terms) =>
+      Object.fromEntries(
+        terms.map((term) => {
+          const label = term.textContent?.trim();
+          const value = term.nextElementSibling?.textContent?.trim();
+          if (!label || !value)
+            throw new Error(`Missing Quick Sheet value for ${label}`);
+          return [label, value] as const;
+        }),
+      ),
+    );
+    const protection = (name: string) =>
+      quick
+        .getByRole('row')
+        .filter({ has: page.getByRole('rowheader', { name, exact: true }) })
+        .getByRole('cell');
+    if (unit.family === 'mech' || unit.family === 'ProtoMech') {
+      await expect(protection('Head').first()).toHaveText(String(edited));
+    } else if (unit.family === 'infantry') {
+      expect(facts.Troopers).toBe('18');
+    } else if (unit.family === 'battle armor') {
+      expect(facts['Trooper 1']).toBe(String(edited));
+    } else if (unit.family === 'rail support vehicle') {
+      for (const side of ['Left Side', 'Right Side'])
+        await expect(protection(side)).toHaveText(['16', '13']);
+      expect(facts.Motion).toBe('Rail');
+    } else if (
+      unit.family === 'combat vehicle' ||
+      unit.family === 'support vehicle'
+    ) {
+      await expect(protection('Rear').first()).toHaveText(String(edited));
+      if (unit.family === 'combat vehicle') {
+        await expect(protection('Rear').last()).toHaveText('6');
+      }
+    } else {
+      expect(facts.Nose).toBe(String(edited));
+      expect(
+        Object.keys(facts).slice(
+          Object.keys(facts).indexOf('Nose'),
+          Object.keys(facts).indexOf('Nose') + 2,
+        ),
+      ).toEqual(['Nose', 'Aft']);
+    }
+    const fields: Record<string, string> = { type: name, bv: facts.BV };
+    if (unit.family === 'battle armor') {
+      fields.mpWalk = facts.Ground;
+      fields.mp_2 = facts.Jump;
+    } else if (unit.family === 'infantry') {
+      fields.mp_1 = facts.Jump;
+      fields.mp_2 = facts.Ground;
+    } else {
+      fields.mpWalk = facts.Walk ?? facts.Cruise ?? facts['Safe Thrust'];
+      fields.mpRun = facts.Run ?? facts.Flank ?? facts['Max Thrust'];
+    }
+    for (const value of Object.values(fields)) expect(value).toBeTruthy();
+    return fields;
+  }
+
+  async function printCurrentSheet(page: Page, keyboard: boolean) {
+    await openPrintOptions(page, keyboard);
+    const popup = page.waitForEvent('popup');
+    await activate(
+      page,
+      page.getByRole('button', { name: 'Print', exact: true }),
+      keyboard,
+    );
+    await expect.poll(async () => (await printCaptures(page)).length).toBe(1);
+    const svg = await (
+      await popup
+    )
+      .locator('body > svg')
+      .evaluate((el) => el.outerHTML);
+    await expectPrintWindowClosesAfterPrint(page);
+    expect(svg).not.toMatch(/Lorem Ipsum|%d|%s DATA/);
+    return svg;
+  }
+
+  /** @spec openspec/specs/vehicle-unit-system/spec.md */
+  async function expectRailcarSheet(page: Page, svg: string) {
+    const shell = page.getByTestId('vehicle-customizer');
+    const bv = (
+      await statusItem(shell, 'BV').locator('span').nth(1).textContent()
+    )?.trim();
+    expect(bv).toMatch(/^\d+$/);
+    const printed = await page.evaluate((source) => {
+      const doc = new DOMParser().parseFromString(source, 'image/svg+xml');
+      const value = (id: string) => doc.getElementById(id)?.textContent?.trim();
+      return {
+        movement: value('movementType'),
+        mass: value('tonnage'),
+        bv: value('bv'),
+        sides: ['LS', 'RS'].map((side) => ({
+          label: value('textArmor_' + side),
+          pips: doc.querySelectorAll('#armorPips' + side + ' circle').length,
+        })),
+      };
+    }, svg);
+    expect(printed).toEqual({
+      movement: 'Rail',
+      mass: '121',
+      bv,
+      sides: [
+        { label: '16', pips: 16 },
+        { label: '16', pips: 16 },
+      ],
+    });
+  }
+
   function editInput(page: Page, unit: FlowCase) {
+    if (unit.family === 'rail support vehicle')
+      return page.getByTestId('vehicle-tonnage-input');
     if (unit.family.includes('vehicle'))
       return page
         .getByTestId('vehicle-armor-allocation-section')
@@ -1235,7 +1487,7 @@ test.describe('library persistence and printing', () => {
         : unit.family === 'battle armor'
           ? 'Armor/Trooper'
           : 'Armor';
-    return page.locator(`div:has(> span:text-is("${label}"))`).first();
+    return statusItem(page, label);
   }
 
   async function keyFigures(page: Page, unit: FlowCase) {
@@ -1258,7 +1510,7 @@ test.describe('library persistence and printing', () => {
         const stat =
           unit.family === 'mech'
             ? page.getByTestId(`unit-info-stat-${label}`)
-            : page.locator(`div:has(> span:text-is("${label}"))`).first();
+            : statusItem(page, label);
         await expect(stat).toContainText(/\d/);
         return (await stat.textContent())?.replace(/\s+/g, ' ').trim();
       }),
@@ -1308,6 +1560,345 @@ test.describe('library persistence and printing', () => {
   for (const viewport of viewports) {
     test.describe(`library flows ${viewport.width}`, () => {
       test.use({ viewport });
+
+      /** @spec openspec/specs/multi-unit-tabs/spec.md */
+      for (const design of [
+        {
+          chassis: 'AA Jump Infantry',
+          model: '292nd League Regulars',
+          infantry: true,
+        },
+        {
+          chassis: 'Achileus Light Battle Armor',
+          model: '(WoB)(Sqd4)',
+          infantry: false,
+        },
+      ]) {
+        test(`focused editor sections for ${design.chassis} survive save and reopen @customizer`, async ({
+          page,
+          request,
+        }, info) => {
+          let savedId: string | undefined;
+          const name = 'Draft ' + uniqueTag(info);
+          const model = 'Section Check';
+          const combo = (name: string) =>
+            page.getByRole('combobox', { name, exact: true });
+          const move = async (name: string) => {
+            await section(page, name);
+            const pane = page.getByRole('tabpanel', { name, exact: true });
+            await expect(pane).toBeVisible();
+            if (viewport.width < 640) {
+              // Check immediately, before the load confirmation expires on its own.
+              expect(
+                await page.getByText(/^Unit ".*" loaded$/).isVisible(),
+              ).toBe(false);
+            }
+            await expect(pane).not.toContainText(
+              /coming soon|will populate|will be wired/i,
+            );
+            await noOverflow(page);
+            return pane;
+          };
+          const capture = async (label: string) => {
+            await page.screenshot({
+              path: info.outputPath(label + '-' + viewport.width + '.png'),
+              animations: 'disabled',
+            });
+            if (viewport.width === 390) {
+              await expectPersonnelStats(page, [5]);
+              await page.setViewportSize({ width: 320, height: 568 });
+              await expectPersonnelStats(page, [3, 2]);
+              await page.screenshot({
+                path: info.outputPath(label + '-320.png'),
+                animations: 'disabled',
+              });
+              await page.setViewportSize(viewport);
+            }
+          };
+          async function inspectSections(edit: boolean) {
+            if (design.infantry) {
+              await move('Primary Weapon');
+              const primary = combo('Primary Weapon');
+              if (edit) {
+                await expect(primary.locator('option:checked')).toHaveText(
+                  'Auto-Rifle (Modern, Generic)',
+                );
+                await primary.selectOption('inf-rifle');
+              }
+              await expect(primary).toHaveValue('inf-rifle');
+              await expect(primary.locator('option:checked')).toHaveText(
+                'Rifle (no BV)',
+              );
+              await expect(
+                primary.getByRole('option', {
+                  name: 'Laser Rifle',
+                  exact: true,
+                }),
+              ).toHaveCount(1);
+              const secondaryPanel = await move('Secondary Weapons');
+              const secondary = combo('Secondary Weapon (Optional)');
+              if (edit) {
+                await expect(secondaryPanel).toContainText('2 per squad');
+                await secondary.selectOption('inf-srm2');
+              }
+              await expect(secondary).toHaveValue('inf-srm2');
+              await expect(secondaryPanel).toContainText('1 per squad');
+              await expect(secondaryPanel.getByRole('note')).toContainText(
+                /SRM Launcher.*Choose a secondary weapon with BV or select None/i,
+              );
+              if (edit) await capture('secondary');
+              await move('Specialization');
+              const specialization = combo('Specialization');
+              if (edit) await specialization.selectOption('Marine');
+              await expect(specialization).toHaveValue('Marine');
+            } else {
+              await move('Manipulators');
+              const right = combo('Right Manipulator');
+              if (edit) await right.selectOption('None');
+              await expect(right).toHaveValue('None');
+              await expect(combo('Left Manipulator')).toHaveValue('Basic');
+              await move('Jump/UMU');
+              const jump = page.getByRole('spinbutton', { name: 'Jump MP' });
+              if (edit) await jump.fill('2');
+              await expect(jump).toHaveValue('2');
+              const ap = await move('AP Weapons');
+              await expect(
+                ap.getByRole('checkbox', { name: 'Anti-Personnel Mount' }),
+              ).toBeDisabled();
+              await expect(ap).toContainText('Auto-Rifle (Modern, Generic)');
+              await expect(ap).toContainText('Left Arm');
+              if (edit) await capture('mounts');
+              const modular = await move('Modular Weapons');
+              await expect(modular).toContainText(
+                /individual modular assignments are not supported/i,
+              );
+              const enabled = modular.getByRole('checkbox', {
+                name: 'Modular Mount',
+              });
+              if (edit) await enabled.check();
+              await expect(enabled).toBeChecked();
+            }
+          }
+          try {
+            await page.goto('/customizer');
+            await library(page, design.chassis, design.model);
+            await inspectSections(true);
+            await page
+              .getByRole('button', { name: 'Save active unit to library' })
+              .click();
+            const save = page.getByRole('dialog', {
+              name: 'Save Unit',
+              exact: true,
+            });
+            await fill(
+              page,
+              save.getByLabel('Chassis Name'),
+              name,
+              false,
+              design.chassis,
+            );
+            await fill(
+              page,
+              save.getByLabel('Variant Designation'),
+              model,
+              false,
+              design.model,
+            );
+            const posted = page.waitForResponse(
+              (r) =>
+                r.url().endsWith('/api/units/custom') &&
+                r.request().method() === 'POST',
+            );
+            await save
+              .getByRole('button', { name: 'Save', exact: true })
+              .click();
+            const result = await posted;
+            expect(result.ok()).toBe(true);
+            savedId = (await result.json()).data.id;
+            expect(savedId).toBeTruthy();
+            await expect(save).toBeHidden();
+            await page.reload();
+            const close = page.getByRole('button', {
+              name: `Close ${name} ${model}`,
+              exact: true,
+            });
+            await expect(close).toBeVisible();
+            await close.click();
+            const fetch = page.waitForResponse(
+              (r) =>
+                r.url().endsWith('/api/units/custom/' + savedId) &&
+                r.request().method() === 'GET',
+            );
+            await library(page, name, model, true);
+            expect((await fetch).ok()).toBe(true);
+            await inspectSections(false);
+            await move('Preview');
+            if (viewport.width < 640) {
+              const quick = await expectQuickSheet(page);
+              await expect(quick).toContainText(
+                design.infantry
+                  ? '1 per squad'
+                  : 'Auto-Rifle (Modern, Generic)',
+              );
+              await expect(quick).not.toContainText(
+                /InfantryAssaultRifle|inf-srm2/,
+              );
+              if (design.infantry) {
+                await expect(quick).toContainText('SRM Launcher');
+                await expect(quick).toContainText(/BV\s*unavailable/i);
+              }
+            }
+          } finally {
+            if (savedId) await request.delete('/api/units/custom/' + savedId);
+          }
+        });
+      }
+
+      /** @spec openspec/specs/customizer-responsive-layout/spec.md */
+      test('vehicle checks show every reason, navigate and recover @customizer', async ({
+        page,
+      }) => {
+        await page.goto('/customizer');
+        await library(page, 'Manticore Heavy Tank', '');
+        await section(page, 'Structure');
+        const shell = page.getByTestId('vehicle-customizer');
+        const input = page.getByTestId('vehicle-tonnage-input');
+        await expect(input).toHaveValue('60');
+        await input.fill('20');
+        await expect(statusItem(shell, 'Tonnage')).toContainText('20.0 t');
+        const bar = shell.locator(':scope > div').first();
+        await expectStatsFit(bar);
+        await expect(statusItem(shell, 'Overweight')).toContainText('20.5 t');
+        await expect(statusItem(shell, 'Armor')).toContainText('66 over');
+        await expect(statusItem(shell, 'Tonnage')).toContainText('Tracked');
+        const checks = shell.getByRole('button', {
+          name: /Review vehicle checks, 2 errors/,
+        });
+        await expect(checks).toBeInViewport({ ratio: 1 });
+        await expect(
+          shell.getByRole('button', { name: 'Show Battle Value breakdown' }),
+        ).toBeInViewport({ ratio: 1 });
+        await checks.click();
+        const dialog = page.getByRole('dialog', { name: /Build Status/ });
+        const rows = dialog.getByRole('listitem');
+        await expect(rows).toHaveCount(2);
+        const weight = rows.filter({ hasText: 'Overweight by 20.5 t' });
+        await expect(weight).toContainText('40.5 t of 20.0 t used');
+        const armor = rows.filter({ hasText: 'Armor over by 66 points' });
+        await expect(armor).toContainText('176 allocated, limit 110');
+        for (const row of [armor, weight]) {
+          await expect(row).toHaveCSS('text-align', 'left');
+          const action = row.getByRole('button');
+          await expect(action).toHaveCount(1);
+          await expect(action).toBeInViewport({ ratio: 1 });
+          expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(
+            44,
+          );
+        }
+        if (viewport.width < 640) {
+          expect((await dialog.boundingBox())!.height).toBeLessThanOrEqual(280);
+        }
+        await expect(dialog.locator('details dl')).toBeHidden();
+        await dialog.getByText('Weight breakdown').click();
+        await expect(dialog.locator('details dl')).toContainText('Engine');
+        await expect(dialog.locator('details dl')).not.toContainText(
+          /Secondary turret mechanism|Power amplifiers|Lift/,
+        );
+        await expect(dialog.locator('details')).toContainText(
+          '40.5 t of 20.0 t used',
+        );
+        await armor.getByRole('button', { name: 'Go to Armor' }).click();
+        await expect(dialog).toBeHidden();
+        await expect(shell.getByTestId('vehicle-armor-tab')).toBeVisible();
+        await expect(
+          shell.getByRole('tabpanel', { name: 'Armor' }),
+        ).toBeFocused();
+        await expect(shell.getByTestId('vehicle-armor-summary')).toContainText(
+          'Armor over by 66 points',
+        );
+        await checks.click();
+        await weight.getByRole('button', { name: 'Go to Structure' }).click();
+        await expect(
+          shell.getByRole('tabpanel', { name: 'Structure' }),
+        ).toBeFocused();
+        await expect(input).toHaveAccessibleDescription(
+          /Overweight by 20\.5 t/,
+        );
+        await input.fill('60');
+        await expect(input).not.toHaveAccessibleDescription(/Overweight/);
+        const ok = shell.getByRole('button', {
+          name: /Review vehicle checks, OK/,
+        });
+        await ok.click();
+        await expect(dialog).toHaveAccessibleName(/Build Status.*Legal.*Ready/);
+        await expect(dialog.getByRole('listitem')).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await expect(ok).toBeFocused();
+      });
+
+      /** @spec openspec/specs/vehicle-unit-system/spec.md */
+      test('vehicle checks let the player correct only the Air Car fuel error @customizer', async ({
+        page,
+      }) => {
+        await page.goto('/customizer');
+        await library(page, 'Air Car', '');
+        await section(page, 'Overview');
+        const shell = page.getByTestId('vehicle-customizer');
+        await shell
+          .getByRole('button', { name: /Review vehicle checks, 4 errors/ })
+          .click({ timeout: 5000 });
+        const dialog = page.getByRole('dialog', { name: /Build Status/ });
+        const fuel = dialog
+          .getByRole('listitem')
+          .filter({ hasText: /must allocate some weight for fuel/ });
+        await fuel.getByRole('button', { name: 'Go to Structure' }).click();
+        await expect(
+          shell.getByRole('tabpanel', { name: 'Structure' }),
+        ).toBeFocused();
+        const field = shell.getByRole('spinbutton', { name: 'Fuel mass (t)' });
+        await expect(field).toHaveValue('0');
+        await field.fill('0.125');
+        await shell
+          .getByRole('button', { name: /Review vehicle checks, 3 errors/ })
+          .click();
+        await expect(fuel).toHaveCount(0);
+        await expect(dialog.getByText(/Armor allocated \(32\)/)).toBeVisible();
+      });
+
+      /** @spec openspec/specs/customizer-tabs/spec.md */
+      for (const unit of [
+        {
+          chassis: 'HTE Micro-Copter',
+          initial: '0.04',
+          edited: '0.041',
+          mass: '41 kg',
+        },
+        {
+          chassis: 'Boomerang Spotter Plane',
+          initial: '4.999',
+          edited: '4.875',
+          mass: '4,875 kg',
+        },
+      ]) {
+        test(`fractional mass in Overview and Structure for ${unit.chassis} @customizer`, async ({
+          page,
+        }) => {
+          await page.goto('/customizer');
+          await library(page, unit.chassis, '');
+          await section(page, 'Overview');
+          const field = page.getByRole('spinbutton', { name: /Tonnage$/ });
+          await expect(field).toHaveValue(unit.initial);
+          await field.fill('');
+          await field.pressSequentially(unit.edited);
+          await expect(field).toHaveValue(unit.edited);
+          await expect(statusItem(page.locator('body'), 'Mass')).toContainText(
+            unit.mass,
+          );
+          await section(page, 'Structure');
+          await expect(field).toHaveValue(unit.edited);
+        });
+      }
+
       for (const unit of cases) {
         test(`${unit.family}: edit, save, reload, reopen and print @customizer`, async ({
           page,
@@ -1338,7 +1929,39 @@ test.describe('library persistence and printing', () => {
             await fill(page, input, String(edited), keyboard, initialValue);
             await expect(input).toHaveValue(String(edited));
             const total =
-              unit.family === 'infantry' ? 18 : unit.total - original + edited;
+              unit.family === 'rail support vehicle'
+                ? unit.total
+                : unit.family === 'infantry'
+                  ? 18
+                  : unit.total - original + edited;
+            if (unit.family === 'rail support vehicle') {
+              expect(original).toBe(120);
+              await expect
+                .soft(page.getByTestId('vehicle-motion-type-select'))
+                .toHaveValue('Rail', { timeout: 1500 });
+              // The legacy loader could repair the stale hull at reopen. Check the live edit too.
+              await section(page, 'Preview', keyboard);
+              if (viewport.width < 640) {
+                const quick = await expectQuickSheet(page);
+                await expect(quick).toContainText('121 t');
+                await expect(quick).toContainText('Rail');
+                for (const side of ['Left Side', 'Right Side'])
+                  await expect(
+                    quick.getByRole('row', {
+                      name: `${side} 16 13`,
+                      exact: true,
+                    }),
+                  ).toBeVisible();
+              }
+              await openPaperView(page, keyboard);
+              await expect(
+                page.locator('canvas[data-testid$="record-sheet-canvas"]'),
+              ).toBeVisible();
+              await expectRailcarSheet(
+                page,
+                await printCurrentSheet(page, keyboard),
+              );
+            }
             await expect(figure(page, unit)).toContainText(String(total));
             // The Armor tab's own running total follows the edit.
             if (unit.family === 'ProtoMech')
@@ -1421,6 +2044,10 @@ test.describe('library persistence and printing', () => {
                 keyboard,
               );
             await expect(editInput(page, unit)).toHaveValue(String(edited));
+            if (unit.family === 'rail support vehicle')
+              await expect(
+                page.getByTestId('vehicle-motion-type-select'),
+              ).toHaveValue('Rail');
             if (unit.family === 'ProtoMech')
               await expect(
                 page.getByTestId('protomech-armor-total-used'),
@@ -1436,6 +2063,16 @@ test.describe('library persistence and printing', () => {
               animations: 'disabled',
             });
             await section(page, 'Preview', keyboard);
+            const phoneSheet =
+              viewport.width < 640
+                ? await readPhoneSheet(
+                    page,
+                    unit,
+                    `${chassis} ${model}`,
+                    edited,
+                  )
+                : undefined;
+            await openPaperView(page, keyboard);
             const canvas = page.locator(
               'canvas[data-testid$="record-sheet-canvas"]',
             );
@@ -1457,48 +2094,57 @@ test.describe('library persistence and printing', () => {
                 }),
               )
               .toBe(true);
-            const popup = page.waitForEvent('popup');
-            await activate(
-              page,
-              page.getByRole('button', { name: 'Print', exact: true }),
-              keyboard,
-            );
-            await expect
-              .poll(async () => (await printCaptures(page)).length)
-              .toBe(1);
-            const svg = await (
-              await popup
-            )
-              .locator('body > svg')
-              .evaluate((el) => el.outerHTML);
-            const sheetFigure = await page.evaluate(
-              ({ svg, selector, family }) => {
+            const svg = await printCurrentSheet(page, keyboard);
+            if (unit.family === 'rail support vehicle')
+              await expectRailcarSheet(page, svg);
+            const { sheetFigure, printed } = await page.evaluate(
+              ({ svg, selector, family, fields }) => {
                 const doc = new DOMParser().parseFromString(
                   svg,
                   'image/svg+xml',
                 );
-                if (family === 'battle armor' || family === 'infantry')
-                  return doc.querySelectorAll(selector).length;
+                const field = (id: string) =>
+                  doc.getElementById(id)?.textContent?.trim();
+                const printed = Object.fromEntries(
+                  fields.map((id) => [id, field(id)]),
+                );
+                // The ProtoMech template wraps long names onto a second line.
                 if (family === 'ProtoMech')
-                  return doc
-                    .getElementById(selector)
-                    ?.querySelectorAll('circle').length;
-                const text = doc.getElementById(selector)?.textContent?.trim();
-                return family === 'mech' ? text : Number(text);
+                  printed.type = [field('type'), field('type2')]
+                    .filter(Boolean)
+                    .join(' ');
+                const readFigure = () => {
+                  if (family === 'battle armor' || family === 'infantry')
+                    return doc.querySelectorAll(selector).length;
+                  if (family === 'ProtoMech')
+                    return doc
+                      .getElementById(selector)
+                      ?.querySelectorAll('circle').length;
+                  const text = field(selector);
+                  return family === 'mech' ? text : Number(text);
+                };
+                return { sheetFigure: readFigure(), printed };
               },
-              { svg, selector: unit.sheet, family: unit.family },
+              {
+                svg,
+                selector: unit.sheet,
+                family: unit.family,
+                fields: phoneSheet ? Object.keys(phoneSheet) : ['type'],
+              },
             );
             expect(sheetFigure).toBe(
-              unit.family === 'battle armor'
-                ? 24
-                : unit.family === 'infantry'
-                  ? 18
-                  : unit.family === 'mech'
-                    ? `( ${edited} )`
-                    : edited,
+              unit.family === 'rail support vehicle'
+                ? 16
+                : unit.family === 'battle armor'
+                  ? 24
+                  : unit.family === 'infantry'
+                    ? 18
+                    : unit.family === 'mech'
+                      ? `( ${edited} )`
+                      : edited,
             );
-            expect(svg).toContain(chassis);
-            await expectPrintWindowClosesAfterPrint(page);
+            expect(printed.type).toBe(`${chassis} ${model}`);
+            if (phoneSheet) expect(printed).toEqual(phoneSheet);
             await noOverflow(page);
             await page.screenshot({
               path: info.outputPath(
@@ -1634,6 +2280,17 @@ test.describe('library persistence and printing', () => {
           shell.getByRole('tab', { includeHidden: true }),
         ).toHaveCount(3);
         await section(page, 'Preview');
+        if (viewport.width < 640) {
+          const quick = await expectQuickSheet(page);
+          await expect(quick).toContainText('Crucible Station');
+          await expect(quick).toContainText('(15 shots)');
+          await expect(quick).not.toContainText(/SRM-6:\d+/);
+          await expect(quick).toContainText('Read-only');
+          await expect(
+            quick.getByRole('heading', { name: 'Bays' }),
+          ).toBeVisible();
+        }
+        await openPaperView(page);
         const images = shell.getByRole('img', {
           name: /Crucible Station record sheet page/,
         });
@@ -1649,6 +2306,7 @@ test.describe('library persistence and printing', () => {
           'data-capital-template="spacestation_default"',
         );
         expect(source).toContain('(complete)');
+        await openPrintOptions(page);
         await page.getByRole('button', { name: 'Print', exact: true }).click();
         await expect
           .poll(async () => (await printCaptures(page)).length)
@@ -1795,9 +2453,11 @@ test.describe('library persistence and printing', () => {
       await expect(slots).toHaveText('1 / 1');
       await expect(
         page.getByTestId('protomech-main-gun-contents'),
-      ).toContainText('CLERMicroLaser');
+      ).toContainText('ER Micro Laser (Clan)');
       await page
-        .getByRole('button', { name: 'Remove CLERMicroLaser from Main Gun' })
+        .getByRole('button', {
+          name: 'Remove ER Micro Laser (Clan) from Main Gun',
+        })
         .click();
       await expect(slots).toHaveText('0 / 1');
       await expect(page.getByTestId('protomech-main-gun-empty')).toBeVisible();

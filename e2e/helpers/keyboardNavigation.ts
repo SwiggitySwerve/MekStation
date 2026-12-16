@@ -3,8 +3,18 @@ import { expect, type Locator, type Page } from '@playwright/test';
 /** Reach controls by browser Tab order; never programmatically focus them. */
 export async function tabTo(page: Page, target: Locator): Promise<void> {
   for (let i = 0; i < 160; i++) {
-    if (await target.evaluate((el) => el === document.activeElement)) return;
-    await page.keyboard.press('Tab');
+    // Firefox can leave focus on the last page control when Tab exits the
+    // document. Walk backwards to an earlier control instead of assuming wrap.
+    const direction = await target.evaluate((el) => {
+      const active = document.activeElement;
+      if (el === active) return null;
+      return active &&
+        active.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING
+        ? 'Shift+Tab'
+        : 'Tab';
+    });
+    if (!direction) return;
+    await page.keyboard.press(direction);
   }
   await expect(target).toBeFocused();
 }

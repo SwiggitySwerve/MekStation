@@ -25,7 +25,10 @@ type EquipmentColumns = {
 export function renderEquipmentTable(
   svgDoc: Document,
   equipment: readonly IRecordSheetEquipment[],
-  options: { readonly fitAll?: boolean } = {},
+  options: {
+    readonly fitAll?: boolean;
+    readonly suitAssignments?: boolean;
+  } = {},
 ): void {
   const inventoryArea = svgDoc.getElementById(ELEMENT_IDS.INVENTORY);
   if (!inventoryArea) {
@@ -38,7 +41,7 @@ export function renderEquipmentTable(
 
   const x = parseFloat(inventoryArea.getAttribute('x') || '3');
   const y = parseFloat(inventoryArea.getAttribute('y') || '87.5');
-  // width available: parseFloat(inventoryArea.getAttribute('width') || '216')
+  const width = parseFloat(inventoryArea.getAttribute('width') || '216');
   const height = parseFloat(inventoryArea.getAttribute('height') || '185');
 
   const group = svgDoc.createElementNS(SVG_NS, 'g');
@@ -49,25 +52,30 @@ export function renderEquipmentTable(
   );
 
   const rowHeight = options.fitAll
-    ? Math.min(9, (height - 30) / Math.max(1, equipment.length))
+    ? Math.min(9, (height - 10) / Math.max(1, equipment.length))
     : 9;
-  if (options.fitAll && !(rowHeight > 0))
-    throw new Error('Canonical inventory region is too short.');
-  const headerY = y + 10;
-  const startY = y + 22;
+  if (options.fitAll && (!(rowHeight > 0) || !(width > 0)))
+    throw new Error('Canonical inventory region has invalid dimensions.');
+  const headerY = y + (options.fitAll ? 7 : 10);
+  const startY = options.fitAll ? headerY + rowHeight : y + 22;
   const maxRows = Math.floor((height - 30) / rowHeight);
 
-  // Column positions - adjusted for damage codes like "1/Msl [M,C,S]"
+  // The small-unit panels are narrower than the original 216 pt table.
+  // Use the actual guides on each paper (PrintEntity.java:249-258,779-784
+  // at MegaMekLab 62bf1936), retaining the legacy mech column offsets.
+  const unit = options.fitAll ? width / 216 : 1;
   const cols: EquipmentColumns = {
-    qty: x + 2,
-    name: x + 12,
-    loc: x + 80, // Shortened name column
-    heat: x + 95,
-    dmg: x + 108, // More space for damage + code
-    min: x + 158, // Pushed range columns right
-    sht: x + 172,
-    med: x + 186,
-    lng: x + 200,
+    qty: x + 2 * unit,
+    name: x + (options.fitAll ? 15 : 12) * unit,
+    loc: x + (options.suitAssignments ? 82 : 80) * unit,
+    heat:
+      x + (options.suitAssignments ? 126 : options.fitAll ? 103 : 95) * unit,
+    dmg:
+      x + (options.suitAssignments ? 137 : options.fitAll ? 116 : 108) * unit,
+    min: x + 158 * unit,
+    sht: x + 172 * unit,
+    med: x + 186 * unit,
+    lng: x + 200 * unit,
   };
 
   appendEquipmentHeaders(svgDoc, group, cols, headerY);
@@ -94,6 +102,14 @@ export function renderEquipmentTable(
         text.setAttribute('font-size', `${Math.min(6, rowHeight * 0.8)}px`);
   });
 
+  if (options.fitAll) {
+    const edges = [...Object.values(cols), x + width];
+    for (const cell of group.querySelectorAll('text')) {
+      const left = Number(cell.getAttribute('x'));
+      const right = edges[edges.indexOf(left) + 1];
+      cell.setAttribute('data-fit-width', String(right - left - 2 * unit));
+    }
+  }
   const parent = inventoryArea.parentNode;
   if (parent) {
     parent.insertBefore(group, inventoryArea.nextSibling);
@@ -148,10 +164,6 @@ function appendEquipmentRow(
       ? equipment.name.substring(0, 14) + '..'
       : equipment.name;
   const nameText = createEquipmentText(svgDoc, cols.name, rowY, name, false);
-  if (complete && name.length > 16) {
-    nameText.setAttribute('textLength', String(cols.loc - cols.name - 4));
-    nameText.setAttribute('lengthAdjust', 'spacingAndGlyphs');
-  }
   group.appendChild(nameText);
   group.appendChild(
     createEquipmentText(svgDoc, cols.loc, rowY, equipment.locationAbbr, false),

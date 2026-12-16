@@ -1,0 +1,160 @@
+/**
+ * The live record sheet's weapon Loc column shows familiar record-sheet
+ * location codes (`RA`, `LTR`, `FLL`) with the full name for assistive tech
+ * and hover, never internal ids such as `right_arm`. Labels come from the
+ * same owners as the sheet's armor rows (`hitLocation` display names, the
+ * quad-leg placement and `damageLocationShortLabel`); a location those owners
+ * do not know (vehicle or other families) is shown as its source string, so
+ * no context is invented or lost.
+ *
+ * @spec openspec/specs/record-sheet-export/spec.md
+ */
+import '@testing-library/jest-dom';
+import { render, screen, within } from '@testing-library/react';
+
+import type { IWeaponStatus } from '@/types/gameplay';
+
+import {
+  createDemoHeatSinks,
+  createDemoMaxArmor,
+  createDemoMaxStructure,
+  createDemoPilotNames,
+  createDemoSession,
+  createDemoUnitSpas,
+  createDemoWeapons,
+} from '@/__fixtures__/gameplay';
+import { RecordSheetBody } from '@/components/gameplay/GameplayLayout.sections';
+import { WeaponRow } from '@/components/gameplay/WeaponRow';
+
+import { recordSheetWeaponLocationLabels } from '../recordSheetLiveFacts';
+
+function weapon(location: string): IWeaponStatus {
+  return {
+    id: 'w',
+    name: 'Medium Laser',
+    location,
+    destroyed: false,
+    firedThisTurn: false,
+    heat: 3,
+    damage: 5,
+    ranges: { short: 3, medium: 6, long: 9 },
+  };
+}
+
+describe('recordSheetWeaponLocationLabels', () => {
+  it.each([
+    ['right_arm', false, 'RA', 'Right Arm'],
+    ['left_torso', false, 'LT', 'Left Torso'],
+    ['head', false, 'HD', 'Head'],
+    ['center_torso_rear', false, 'CTR', 'Center Torso (Rear)'],
+    ['left_arm', true, 'FLL', 'Front Left Leg'],
+    ['right_leg', true, 'RRL', 'Rear Right Leg'],
+    ['left_torso', true, 'LT', 'Left Torso'],
+  ])('labels %s (quad=%s) as %s / %s', (location, isQuad, short, full) => {
+    expect(recordSheetWeaponLocationLabels(location, isQuad)).toEqual({
+      short,
+      full,
+    });
+  });
+
+  it('keeps a mech location without a sheet code readable', () => {
+    expect(recordSheetWeaponLocationLabels('center_leg', false)).toEqual({
+      short: 'Center Leg',
+      full: 'Center Leg',
+    });
+  });
+
+  it.each(['Turret 2', 'front', 'Rear Left Sponson Turret', 'RT'])(
+    'shows the unknown location %s as its source string',
+    (location) => {
+      expect(recordSheetWeaponLocationLabels(location, false)).toEqual({
+        short: location,
+        full: location,
+      });
+    },
+  );
+});
+
+describe('WeaponRow location cell', () => {
+  it('shows a code with the full name for assistive tech in both layouts', () => {
+    render(<WeaponRow weapon={weapon('right_arm')} isSelected={false} />);
+    for (const testId of ['weapon-location-w', 'weapon-location-w-mobile']) {
+      const cell = screen.getByTestId(testId);
+      expect(cell).toHaveAttribute('data-location', 'right_arm');
+      expect(cell).toHaveAttribute('title', 'Right Arm');
+      expect(cell).not.toHaveTextContent('right_arm');
+      expect(within(cell).getByText('RA')).toHaveAttribute(
+        'aria-hidden',
+        'true',
+      );
+      expect(within(cell).getByText('Right Arm')).toHaveClass('sr-only');
+    }
+  });
+
+  it('labels quad legs from the quad placement', () => {
+    render(<WeaponRow weapon={weapon('left_arm')} isSelected={false} isQuad />);
+    const cell = screen.getByTestId('weapon-location-w');
+    expect(cell).toHaveAttribute('data-location', 'left_arm');
+    expect(within(cell).getByText('FLL')).toBeInTheDocument();
+    expect(within(cell).getByText('Front Left Leg')).toHaveClass('sr-only');
+  });
+
+  it('keeps a long unknown vehicle location whole, truncated only visually', () => {
+    const location = 'Rear Left Sponson Turret';
+    render(<WeaponRow weapon={weapon(location)} isSelected={false} />);
+    const cell = screen.getByTestId('weapon-location-w');
+    expect(cell).toHaveTextContent(location);
+    expect(cell).toHaveAttribute('title', location);
+    expect(cell).toHaveAttribute('data-location', location);
+    expect(cell).toHaveClass('truncate');
+    expect(within(cell).queryByText(location)).not.toHaveAttribute(
+      'aria-hidden',
+    );
+  });
+});
+
+describe('live record sheet weapon locations', () => {
+  function renderSheet(
+    stateOverrides: Record<string, unknown> = {},
+    weapons: readonly IWeaponStatus[] | undefined = undefined,
+  ) {
+    const session = createDemoSession();
+    const own = 'unit-player-1';
+    const unit = session.units.find((candidate) => candidate.id === own)!;
+    const state = { ...session.currentState.units[own], ...stateOverrides };
+    return render(
+      <RecordSheetBody
+        selectedUnitId={own}
+        selectedUnit={state}
+        selectedUnitInfo={{ name: unit.name, side: unit.side }}
+        selectedUnitFromSession={unit}
+        selectedUnitFogContact={null}
+        maxArmor={createDemoMaxArmor()}
+        maxStructure={createDemoMaxStructure()}
+        unitWeapons={weapons ? { [own]: weapons } : createDemoWeapons()}
+        pilotNames={createDemoPilotNames()}
+        heatSinks={createDemoHeatSinks()}
+        unitSpas={createDemoUnitSpas()}
+        visibleEvents={[]}
+      />,
+    );
+  }
+
+  it('never shows internal location ids in the weapons section', () => {
+    renderSheet();
+    const section = screen.getByTestId('weapons-section');
+    expect(section.textContent).not.toMatch(/[a-z]+_[a-z]+/);
+    const cell = screen.getByTestId('weapon-location-weapon-1');
+    expect(cell).toHaveAttribute('data-location', 'right_torso');
+    expect(within(cell).getByText('RT')).toBeInTheDocument();
+    expect(within(cell).getByText('Right Torso')).toHaveClass('sr-only');
+  });
+
+  it("labels a quad unit's arm-slot weapon as a front leg", () => {
+    renderSheet({ isQuad: true }, [weapon('left_arm')]);
+    const cell = screen.getByTestId('weapon-location-w');
+    expect(cell).toHaveAttribute('data-location', 'left_arm');
+    expect(within(cell).getByText('FLL')).toBeInTheDocument();
+    expect(within(cell).getByText('Front Left Leg')).toHaveClass('sr-only');
+  });
+});

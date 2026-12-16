@@ -18,11 +18,13 @@ import type {
   IVehicleArmorAllocation,
   IVTOLArmorAllocation,
 } from '@/stores/vehicleState';
+import type { VehicleEngineType } from '@/types/construction/EngineType';
 import type {
   IVehicleMountedEquipment,
   ITurretConfiguration,
 } from '@/types/unit/VehicleInterfaces';
 
+import { recordSheetEngineDescription } from '@/services/printing/recordsheet/engineDescription';
 import { getVehicleEquipmentLocationAbbr } from '@/services/printing/recordsheet/equipmentLocations';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
@@ -36,6 +38,7 @@ import {
 import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
 import { getInstalledVehicleTurretType } from '@/utils/construction/vehicle/turret';
 import { computeVehicleBVFromState } from '@/utils/construction/vehicle/vehicleBVAdapter';
+import { getEditorVehicleJumpMP } from '@/utils/construction/vehicle/vehicleBVMovement';
 
 import {
   buildRecordSheetUnitIdentity,
@@ -50,6 +53,8 @@ export interface VehicleUnitObjectInput extends RecordSheetUnitIdentityWithTonna
   structureType?: string;
   hasEnvironmentalSealing?: boolean;
   hasFlotationHull?: boolean;
+  engineType?: VehicleEngineType;
+  engineRating?: number;
   cruiseMP: number;
   flankMP: number;
   jumpMP?: number;
@@ -76,37 +81,6 @@ const TURRET_LABEL: Record<
   [TurretType.SPONSON_LEFT]: 'Sponson',
   [TurretType.SPONSON_RIGHT]: 'Sponson',
 };
-
-/**
- * Map a `GroundMotionType` to the record-sheet vehicle motion label.
- * The extractor accepts a small closed set; everything else falls back to
- * 'Tracked' (the extractor's own default).
- */
-function toMotionLabel(
-  motionType: GroundMotionType,
-): IVehicleRecordSheetUnitInput['motionType'] {
-  switch (motionType) {
-    case GroundMotionType.WHEELED:
-      return 'Wheeled';
-    case GroundMotionType.HOVER:
-      return 'Hover';
-    case GroundMotionType.VTOL:
-      return 'VTOL';
-    case GroundMotionType.NAVAL:
-      return 'Naval';
-    case GroundMotionType.HYDROFOIL:
-      return 'Hydrofoil';
-    case GroundMotionType.SUBMARINE:
-      return 'Submarine';
-    case GroundMotionType.RAIL:
-      return 'Rail';
-    case GroundMotionType.WIGE:
-      return 'WiGE';
-    case GroundMotionType.TRACKED:
-    default:
-      return 'Tracked';
-  }
-}
 
 /**
  * Location enum string → record-sheet label for every location the editor
@@ -209,10 +183,16 @@ export function buildVehicleUnitObject(
     }).final,
     // Dispatch hint — resolves to the 'vehicle' kind for all three sub-types.
     unitType: input.unitType,
-    motionType: toMotionLabel(input.motionType),
+    motionType: input.motionType,
     isSuperheavy: input.isSuperheavy ?? false,
     isSupportVehicle: input.unitType === UnitType.SUPPORT_VEHICLE,
     turretConfig: TURRET_LABEL[turretType],
+    engineDescription: recordSheetEngineDescription(
+      input.engineType,
+      input.engineRating,
+      input.unitType === UnitType.SUPPORT_VEHICLE,
+    ),
+    jumpMP: getEditorVehicleJumpMP(input),
     cruiseMP: input.cruiseMP,
     flankMP: input.flankMP,
     armorType: String(input.armorType),

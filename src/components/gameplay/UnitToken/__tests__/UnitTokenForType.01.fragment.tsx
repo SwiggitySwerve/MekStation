@@ -60,20 +60,30 @@ describe('UnitTokenForType dispatcher routing', () => {
     );
   });
 
-  it('renders a hidden-contact marker for fogged tokens', () => {
+  it('draws nothing for a hidden contact: its position is the live hex', () => {
     const token = makeToken({
       unitType: TokenUnitType.Mech,
       fogStatus: 'hidden',
     });
     renderInSvg(<UnitTokenForType token={token} onClick={noop} />);
 
-    expect(screen.getByTestId('unit-token-unit-1')).toHaveAttribute(
-      'data-fog-status',
-      'hidden',
-    );
+    expect(screen.queryByTestId('unit-token-unit-1')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('fog-marker-unit-1')).not.toBeInTheDocument();
+  });
+
+  it('renders a fogged contact as the neutral contact symbol only', () => {
+    const token = makeToken({
+      unitType: TokenUnitType.Mech,
+      fogStatus: 'lastKnown',
+      lastKnownPosition: { q: 1, r: 0 },
+    });
+    renderInSvg(<UnitTokenForType token={token} onClick={noop} />);
+
     expect(screen.getByTestId('fog-marker-unit-1')).toBeInTheDocument();
-    expect(screen.getAllByText('?')).toHaveLength(2);
+    // Only the neutral contact symbol: the per-type body is not drawn.
+    expect(screen.getByTestId('unknown-contact-unit-1')).toBeInTheDocument();
     expect(screen.queryByText('TST-1')).not.toBeInTheDocument();
+    expect(screen.queryByText('Test Unit')).not.toBeInTheDocument();
   });
 
   it('renders last-known contacts at their last visible hex', () => {

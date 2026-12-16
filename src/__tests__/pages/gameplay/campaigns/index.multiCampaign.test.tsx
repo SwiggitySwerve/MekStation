@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import React from 'react';
 
@@ -115,6 +116,39 @@ describe('CampaignsListPage multi-campaign backend list', () => {
       '/gameplay/campaigns/solo-lance/operations',
     );
     expect(mockLoadCampaign).not.toHaveBeenCalled();
+  });
+
+  it('uses singular and plural count labels on campaign cards', async () => {
+    const summary = (
+      id: string,
+      solo: { personnel: number; forces: number; missions: number },
+    ) => ({
+      id,
+      name: id,
+      factionId: 'mercenary',
+      currentDate: '3025-02-01T00:00:00.000Z',
+      updatedAt: '2026-12-14T12:00:00.000Z',
+      instanceId: TEST_HOST_INSTANCE_ID,
+      authority: { role: 'source' },
+      solo,
+    });
+    globalThis.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => [
+        summary('one-each', { personnel: 1, forces: 1, missions: 1 }),
+        summary('none-yet', { personnel: 0, forces: 0, missions: 0 }),
+      ],
+    });
+    await act(async () => {
+      render(<CampaignsListPage />);
+    });
+    const single = await screen.findByTestId('campaign-card-one-each');
+    for (const label of ['1 Personnel', '1 Force', '1 Mission'])
+      expect(within(single).getByText(label)).toBeInTheDocument();
+    expect(single).not.toHaveTextContent(/1 Forces|1 Missions/);
+    const empty = screen.getByTestId('campaign-card-none-yet');
+    for (const label of ['0 Personnel', '0 Forces', '0 Missions'])
+      expect(within(empty).getByText(label)).toBeInTheDocument();
   });
 
   it('renders multiple campaign summaries from GET /api/campaigns and switches by id', async () => {

@@ -279,7 +279,10 @@ describe('useIntentComposerMap & buildIntentEnvelopeHexes live stand-up & enviro
     expect(hasAnyMode(result.current.envelopeHexes, MovementType.Walk)).toBe(
       true,
     );
-    expect(envelopeModesForHex(result.current.envelopeHexes, S1)).toEqual(
+    // Options come from the waypoint at S(1), arriving facing South: S(2) is
+    // one more entry (2 + 1 + 1 = 4 MP). S(1) itself is the pop target.
+    expect(envelopeModesForHex(result.current.envelopeHexes, S1)).toEqual([]);
+    expect(envelopeModesForHex(result.current.envelopeHexes, S2)).toEqual(
       expect.arrayContaining([MovementType.Walk, MovementType.Run]),
     );
     // Leg 2 hover S1_SE: 1 turn + 1 entry = 2 MP -> cumulative 2 + 1 + 2 = 5 MP.

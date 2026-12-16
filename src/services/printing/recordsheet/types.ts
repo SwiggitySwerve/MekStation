@@ -19,6 +19,7 @@ export interface IBaseRecordSheetUnitConfig {
   techBase: string;
   rulesLevel: string;
   era: string;
+  engineDescription?: string;
   battleValue?: number;
   cost?: number;
 }

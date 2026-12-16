@@ -1,11 +1,5 @@
 import type { IHexCoordinate, IUnitToken } from '@/types/gameplay';
 
-export function tokenDisplayPosition(token: IUnitToken): IHexCoordinate {
-  return token.fogStatus === 'lastKnown' && token.lastKnownPosition
-    ? token.lastKnownPosition
-    : token.position;
-}
-
 function tokenFogDisplayFields(token: IUnitToken): Partial<IUnitToken> {
   return token.fogStatus === 'hidden'
     ? { designation: '?', name: 'Hidden contact' }

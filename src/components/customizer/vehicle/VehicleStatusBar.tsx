@@ -4,16 +4,17 @@
  * Displays key vehicle statistics in a compact bar format.
  * Shows tonnage allocation, movement points, armor coverage, and validation status.
  *
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 3.6
+ * @spec openspec/specs/vehicle-unit-system/spec.md
  */
 
 import React, { useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
+import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
+
 import { useEquipmentRegistry } from '@/hooks/useEquipmentRegistry';
 import { resolveCatalogMountedEquipment } from '@/services/equipment/catalogMountedEquipment';
 import { useVehicleStore, type VehicleStore } from '@/stores/useVehicleStore';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   TurretType,
@@ -34,6 +35,7 @@ import { validateVehicleConstruction } from '@/utils/construction/vehicle/vehicl
 import { resolveVehicleChargedWeight } from '@/utils/construction/vehicle/weightComposition';
 import { assessUnitWeight } from '@/utils/validation/unitWeight';
 
+import { BuildStateIcon } from '../shared/BuildStatusLabel';
 import {
   formatNativeUnitMass,
   formatOptionalNativeKilograms,
@@ -45,8 +47,19 @@ import {
   getBattleValueReadout,
   getEquipmentDataUnavailableReason,
 } from '../shared/unitStatStatus';
-import { StatusItem, type StatusLevel } from '../tabs/StatusItem';
+import { useBuildStatusPanel } from '../shared/useBuildStatusPanel';
+import { plural } from '../shared/ValidationSummaryRows';
+import {
+  StatusItem,
+  UnitStatusBar,
+  type StatusLevel,
+} from '../tabs/StatusItem';
 import { VehicleBVBreakdownDialog } from './VehicleBVBreakdownDialog';
+import {
+  VehicleChecksContext,
+  vehicleCheckIssues,
+} from './vehicleCheckFeedback';
+import { VehicleChecksDialog } from './VehicleChecksDialog';
 import {
   computeVehicleWeightBreakdown,
   formatVehicleWeight,
@@ -65,6 +78,8 @@ interface VehicleStatusBarProps {
   className?: string;
   /** Compact mode for smaller displays */
   compact?: boolean;
+  preview?: boolean;
+  onNavigate?: (tabId: CustomizerTabId) => void;
 }
 type VehicleBvBreakdown = ReturnType<typeof computeVehicleBVFromState>;
 type VehicleValidation = ReturnType<typeof validateVehicleConstruction>;
@@ -72,6 +87,7 @@ type VehicleValidation = ReturnType<typeof validateVehicleConstruction>;
 type VehicleStatusStoreState = Pick<
   VehicleStore,
   | 'unitType'
+  | 'name'
   | 'techBase'
   | 'transporters'
   | 'fuelTonnage'
@@ -110,19 +126,6 @@ type VehicleStatusStoreState = Pick<
 // =============================================================================
 // Helper Functions
 // =============================================================================
-
-const MOTION_LABELS: Record<GroundMotionType, string> = {
-  [GroundMotionType.TRACKED]: 'TRK',
-  [GroundMotionType.WHEELED]: 'WHL',
-  [GroundMotionType.HOVER]: 'HVR',
-  [GroundMotionType.VTOL]: 'VTOL',
-  [GroundMotionType.NAVAL]: 'NAV',
-  [GroundMotionType.HYDROFOIL]: 'HYD',
-  [GroundMotionType.SUBMARINE]: 'SUB',
-  [GroundMotionType.WIGE]: 'WiGE',
-  [GroundMotionType.RAIL]: 'RAIL',
-  [GroundMotionType.MAGLEV]: 'MAG',
-};
 
 function getArmorStatus(unallocatedArmor: number): StatusLevel {
   if (!Number.isFinite(unallocatedArmor) || unallocatedArmor < 0) {
@@ -291,6 +294,7 @@ function selectVehicleStatusState(
 ): VehicleStatusStoreState {
   return {
     ...selectVehicleBVState(state),
+    name: state.name,
     techBase: state.techBase,
     transporters: state.transporters,
     fuelTonnage: state.fuelTonnage,
@@ -379,10 +383,12 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
       massPending,
       massUnavailable,
     );
-  const validationStatus: StatusLevel = validationResult.isValid
-    ? 'success'
-    : validationResult.errors.length
-      ? 'error'
+  const weightStatus = getVehicleWeightStatus(weightAssessment);
+  const overweight = weightStatus === 'error' && weightAssessment !== null;
+  const validationStatus: StatusLevel = validationResult.errors.length
+    ? 'error'
+    : validationResult.isValid && !validationResult.warnings.length
+      ? 'success'
       : 'warning';
   return {
     ...storeState,
@@ -393,35 +399,34 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
     catalogErrorMessage: catalogError?.message,
     designMassLabel,
     designMassText,
+    kilogramStandard,
     flankMP: computeFlankMP(storeState.cruiseMP),
-    motionLabel: MOTION_LABELS[storeState.motionType],
+    overweight,
     validationResult,
     validationStatus,
-    validationText: validationResult.isValid
-      ? 'OK'
-      : validationResult.errors.length
-        ? `${validationResult.errors.length} err`
+    validationText: validationResult.errors.length
+      ? plural(validationResult.errors.length, 'error')
+      : validationResult.isValid
+        ? validationResult.warnings.length
+          ? plural(validationResult.warnings.length, 'warning')
+          : 'OK'
         : massUnavailable
           ? EQUIPMENT_DATA_UNAVAILABLE_TEXT
           : massPending
             ? 'Loading'
             : 'Incomplete',
-    validationHint: validationResult.isValid
-      ? 'passes'
-      : (validationResult.errors[0]?.ruleId ??
-        (massUnavailable
-          ? getEquipmentDataUnavailableReason(catalogError?.message)
-          : 'Mass unavailable')),
     weightText: formatVehicleWeight(
-      remainingWeight,
+      overweight ? weightAssessment.excess : remainingWeight,
       massPending,
       massUnavailable,
       kilogramStandard,
     ),
-    weightFreePercent: formatWeightFreePercent(
-      remainingWeight,
-      weightAssessment?.design ?? tonnage,
-    ),
+    weightDetail: overweight
+      ? `${formatVehicleWeight(weightAssessment.allocated, false, false, kilogramStandard)} used`
+      : formatWeightFreePercent(
+          remainingWeight,
+          weightAssessment?.design ?? tonnage,
+        ),
     weightTitle: formatVehicleWeightHint(
       weightAssessment,
       weightBreakdown.verifierRounded,
@@ -436,7 +441,8 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
     ),
     turretMountedText,
     weightBreakdown,
-    weightStatus: getVehicleWeightStatus(weightAssessment),
+    weightAssessment,
+    weightStatus,
   };
 }
 
@@ -448,12 +454,35 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
  * Compact status bar showing vehicle statistics
  */
 export function VehicleStatusBar({
-  className = '',
-  compact = false,
-}: VehicleStatusBarProps): React.ReactElement {
+  children,
+  ...props
+}: React.PropsWithChildren<VehicleStatusBarProps>): React.ReactElement {
   const storeState = useVehicleStore(useShallow(selectVehicleStatusState));
   const viewState = useVehicleStatusViewState(storeState);
+  const issues = vehicleCheckIssues(
+    viewState.validationResult,
+    viewState.weightAssessment,
+    viewState.kilogramStandard,
+  );
+  return (
+    <VehicleChecksContext.Provider value={issues}>
+      <VehicleReadouts {...props} viewState={viewState} />
+      {children}
+    </VehicleChecksContext.Provider>
+  );
+}
+
+function VehicleReadouts({
+  viewState,
+  className = '',
+  compact = false,
+  preview = false,
+  onNavigate,
+}: VehicleStatusBarProps & {
+  viewState: ReturnType<typeof useVehicleStatusViewState>;
+}): React.ReactElement {
   const [bvDialogOpen, setBvDialogOpen] = useState(false);
+  const checksPanel = useBuildStatusPanel();
   const {
     armorStats,
     armorStatus,
@@ -467,10 +496,11 @@ export function VehicleStatusBar({
     flankMP,
     turret,
     validationText,
-    validationHint,
+    validationResult,
     validationStatus,
     weightText,
-    weightFreePercent,
+    weightDetail,
+    overweight,
     weightTitle,
     turretMountedText,
     weightStatus,
@@ -481,14 +511,120 @@ export function VehicleStatusBar({
     catalogErrorMessage,
   );
 
-  // Run full VAL-VEHICLE-* validation — result surfaced in status bar
+  const checks = (
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={`Review vehicle checks, ${validationText}`}
+        title={
+          validationResult.errors[0]?.message ??
+          validationResult.warnings[0] ??
+          weightTitle
+        }
+        data-vehicle-checks
+        ref={checksPanel.trigger}
+        aria-expanded={checksPanel.open}
+        aria-controls={checksPanel.open ? checksPanel.panelProps.id : undefined}
+        onClick={checksPanel.toggle}
+        className="hover:bg-surface-hover focus-visible:outline-accent-theme min-h-11 rounded !p-0 focus-visible:outline-2"
+      >
+        {preview && (
+          <span className="text-text-theme-primary flex min-h-11 w-full items-center justify-between gap-2 px-3 text-sm sm:hidden">
+            <span className="inline-flex items-center gap-2">
+              <BuildStateIcon
+                state={
+                  validationStatus === 'error'
+                    ? 'error'
+                    : validationStatus === 'warning'
+                      ? 'warning'
+                      : 'ready'
+                }
+              />
+              {validationText}
+            </span>
+            <span className="text-text-theme-secondary">Review ›</span>
+          </span>
+        )}
+        {compact ? (
+          <span className={getCompactStatusClass(validationStatus)}>
+            Checks · {validationText}
+          </span>
+        ) : (
+          <StatusItem
+            label="Checks"
+            className={preview ? 'max-sm:hidden' : ''}
+            value={validationText}
+            subValue={validationStatus === 'success' ? 'Details' : 'Review'}
+            status={validationStatus}
+          />
+        )}
+      </button>
+      {checksPanel.open && (
+        <VehicleChecksDialog
+          result={validationResult}
+          weights={viewState.weightBreakdown}
+          weightTitle={weightTitle}
+          kilogramStandard={viewState.kilogramStandard}
+          panel={checksPanel}
+          unitName={viewState.name}
+          onNavigate={onNavigate}
+        />
+      )}
+    </>
+  );
+
+  const battleValue = bvBreakdown ? (
+    <>
+      <button
+        type="button"
+        onClick={() => setBvDialogOpen(true)}
+        className="hover:bg-surface-hover focus:ring-accent-theme min-h-11 rounded !p-0 transition focus:ring-2 focus:outline-none"
+        aria-label="Show Battle Value breakdown"
+        data-testid="vehicle-bv-status-item"
+      >
+        {compact ? (
+          <span
+            className="text-text-theme-primary font-medium"
+            title="Battle Value"
+          >
+            BV {bvReadout.text}
+          </span>
+        ) : (
+          <StatusItem
+            label="BV"
+            value={bvReadout.text}
+            subValue={`${Math.round(bvBreakdown.defensive)}D / ${Math.round(bvBreakdown.offensive)}O`}
+          />
+        )}
+      </button>
+      {bvDialogOpen && (
+        <VehicleBVBreakdownDialog
+          breakdown={bvBreakdown}
+          onClose={() => setBvDialogOpen(false)}
+        />
+      )}
+    </>
+  ) : bvReadout.unavailableReason ? (
+    compact ? (
+      <span className="text-warning font-medium" title={bvReadout.detail}>
+        BV {bvReadout.text}
+      </span>
+    ) : (
+      <StatusItem
+        label="BV"
+        value={bvReadout.text}
+        subValue={bvReadout.unavailableReason}
+        status={bvReadout.status}
+      />
+    )
+  ) : null;
+
   if (compact) {
     return (
-      <div
-        className={`bg-surface-base border-border-theme-subtle flex items-center justify-between gap-2 border-b px-3 py-1.5 text-xs ${className}`}
-      >
+      <UnitStatusBar compact className={className}>
         <span className="text-text-theme-primary font-medium">
-          {designMassText} {viewState.motionLabel}
+          {designMassText} {viewState.motionType}
         </span>
         <span className="text-text-theme-secondary">
           {cruiseMP}/{flankMP} MP
@@ -500,38 +636,35 @@ export function VehicleStatusBar({
           className={getCompactStatusClass(weightStatus)}
           title={weightTitle}
         >
-          {weightText} free
+          {weightText} {overweight ? 'over' : 'free'}
         </span>
-        {bvBreakdown ? (
-          <span
-            className="text-text-theme-primary font-medium"
-            title="Battle Value"
-          >
-            BV {bvReadout.text}
-          </span>
-        ) : bvReadout.unavailableReason ? (
-          <span className="text-warning font-medium" title={bvReadout.detail}>
-            BV {bvReadout.text}
-          </span>
-        ) : null}
-      </div>
+        {battleValue}
+        {checks}
+      </UnitStatusBar>
     );
   }
 
   return (
-    <div
-      className={`bg-surface-base border-border-theme-subtle flex items-center justify-between border-b ${className}`}
+    <UnitStatusBar
+      className={`${className} ${
+        preview
+          ? validationStatus === 'success'
+            ? 'max-sm:hidden'
+            : 'max-sm:block max-sm:[&>:not([data-vehicle-checks])]:hidden max-sm:[&>[data-vehicle-checks]]:w-full'
+          : ''
+      }`}
+      testId="vehicle-status"
     >
       <StatusItem
         label={designMassLabel}
         value={designMassText}
-        subValue={viewState.motionLabel}
+        subValue={viewState.motionType}
       />
 
       <StatusItem
-        label="Weight Free"
+        label={overweight ? 'Overweight' : 'Weight Free'}
         value={weightText}
-        subValue={weightFreePercent}
+        subValue={weightDetail}
         status={weightStatus}
         title={weightTitle}
       />
@@ -548,9 +681,11 @@ export function VehicleStatusBar({
         subValue={
           !Number.isFinite(armorStats.unallocated)
             ? '—'
-            : armorStats.unallocated !== 0
-              ? `${armorStats.unallocated > 0 ? '+' : ''}${armorStats.unallocated} unalloc`
-              : 'allocated'
+            : armorStats.unallocated < 0
+              ? `${-armorStats.unallocated} over`
+              : armorStats.unallocated > 0
+                ? `${armorStats.unallocated} left`
+                : 'allocated'
         }
         status={armorStatus}
       />
@@ -560,50 +695,14 @@ export function VehicleStatusBar({
           label="Turret"
           value={turretMountedText}
           subValue="mounted"
-          status={weightStatus}
         />
       )}
 
       <StatusItem label="Equipment" value={equipment.length} subValue="items" />
 
-      {/* Battle Value — final + defensive/offensive split; click opens dialog */}
-      {bvBreakdown ? (
-        <button
-          type="button"
-          onClick={() => setBvDialogOpen(true)}
-          className="hover:bg-surface-hover focus:ring-accent-theme/40 rounded transition focus:ring-2 focus:outline-none"
-          aria-label="Show Battle Value breakdown"
-          data-testid="vehicle-bv-status-item"
-        >
-          <StatusItem
-            label="BV"
-            value={bvReadout.text}
-            subValue={`${Math.round(bvBreakdown.defensive)}D / ${Math.round(bvBreakdown.offensive)}O`}
-          />
-        </button>
-      ) : bvReadout.unavailableReason ? (
-        <StatusItem
-          label="BV"
-          value={bvReadout.text}
-          subValue={bvReadout.unavailableReason}
-          status={bvReadout.status}
-        />
-      ) : null}
-
-      <StatusItem
-        label="Valid"
-        value={validationText}
-        subValue={validationHint}
-        status={validationStatus}
-      />
-
-      {bvDialogOpen && bvBreakdown && (
-        <VehicleBVBreakdownDialog
-          breakdown={bvBreakdown}
-          onClose={() => setBvDialogOpen(false)}
-        />
-      )}
-    </div>
+      {battleValue}
+      {checks}
+    </UnitStatusBar>
   );
 }
 

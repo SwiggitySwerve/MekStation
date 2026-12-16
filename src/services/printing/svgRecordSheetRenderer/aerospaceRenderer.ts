@@ -9,19 +9,21 @@
  */
 
 import { IAerospaceRecordSheetData } from '@/types/printing';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 import { formatSheetBattleValue } from './battleValueText';
-import { formatRecordSheetSubtitleMass } from './recordSheetMassText';
+import {
+  formatRecordSheetSubtitleMass,
+  recordSheetMassContext,
+} from './recordSheetMassText';
 import { buildSPASectionString } from './spaSection';
 import {
-  EquipmentColumns,
   FONT,
   MARGIN,
   SVG_H,
   SVG_W,
   esc,
-  renderEquipmentColumnHeaders,
-  renderEquipmentRows,
+  renderEquipmentSection,
   renderFooter,
   renderSvgDocument,
   renderTitleBlock,
@@ -61,22 +63,22 @@ export function renderAerospaceSVG(data: IAerospaceRecordSheetData): string {
   } = data;
 
   // ── Title block ──────────────────────────────────────────────────────────
-  const massText = formatRecordSheetSubtitleMass({
-    tonnage: header.tonnage,
-    isFixedWingSupport:
-      data.smallCraftMotionType === undefined &&
-      data.isFixedWingSupport === true,
-  });
+  const massText = formatRecordSheetSubtitleMass(recordSheetMassContext(data));
   let body = renderTitleBlock(
     '#1a2e3a',
-    `${header.chassis} ${header.model}`,
+    composeUnitName(header.chassis, header.model),
     `${esc(massText)} · ${esc(header.techBase)} · BV ${esc(formatSheetBattleValue(header.battleValue))}`,
   );
 
   // ── Thrust / velocity table ──────────────────────────────────────────────
   const thrustY = MARGIN + 46;
   body += `
-  <!-- Thrust table -->
+  <!-- Thrust table -->${
+    header.engineDescription
+      ? `
+  <text x="${MARGIN + 270}" y="${thrustY + 13}" font-family="${FONT}" font-size="7" fill="#000">Engine: ${esc(header.engineDescription)}</text>`
+      : ''
+  }
   <text x="${MARGIN}" y="${thrustY}" font-family="${FONT}" font-size="8" font-weight="bold" fill="#000">THRUST</text>
   <text x="${MARGIN + 4}" y="${thrustY + 13}" font-family="${FONT}" font-size="7" fill="#000">Safe Thrust (Thrust Points): ${esc(safeThrust)}</text>
   <text x="${MARGIN + 4}" y="${thrustY + 24}" font-family="${FONT}" font-size="7" fill="#000">Maximum Thrust: ${esc(maxThrust)}</text>`;
@@ -136,25 +138,7 @@ export function renderAerospaceSVG(data: IAerospaceRecordSheetData): string {
 
   // ── Equipment list ───────────────────────────────────────────────────────
   const equipStartY = armorStartY + 14 + armorArcs.length * 20 + 14;
-  body += `
-  <!-- Equipment -->
-  <text x="${MARGIN}" y="${equipStartY}" font-family="${FONT}" font-size="8" font-weight="bold" fill="#000">WEAPONS &amp; EQUIPMENT</text>
-  <line x1="${MARGIN}" y1="${equipStartY + 2}" x2="${SVG_W - MARGIN}" y2="${equipStartY + 2}" stroke="#000" stroke-width="0.5"/>`;
-
-  const cols: EquipmentColumns = {
-    qty: MARGIN + 2,
-    name: MARGIN + 18,
-    loc: MARGIN + 160,
-    dmg: MARGIN + 195,
-    sht: MARGIN + 230,
-    med: MARGIN + 260,
-    lng: MARGIN + 290,
-  };
-  const hdrY = equipStartY + 12;
-  body += renderEquipmentColumnHeaders(cols, hdrY);
-
-  const maxEqRows = Math.floor((SVG_H - equipStartY - 30) / 9);
-  body += renderEquipmentRows(equipment, cols, hdrY, maxEqRows);
+  body += renderEquipmentSection(equipment, equipStartY, 'standard');
 
   // ── Pilot block ───────────────────────────────────────────────────────────
   if (data.pilot) {

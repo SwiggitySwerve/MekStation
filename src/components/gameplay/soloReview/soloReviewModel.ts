@@ -11,7 +11,7 @@ import { HEX6_LABELS } from '@/lib/gameplay/facingRules';
 import { GameSide } from '@/types/gameplay';
 import { sumLocationValues } from '@/types/gameplay/CombatLocationHelpers';
 
-import { remainingStructure } from '../soloUnitDisplay';
+import { remainingStructure, soloUnitPresentation } from '../soloUnitDisplay';
 import { UNIT_STATUS_LABEL, unitStatusKind } from './unitStatusWording';
 
 export {
@@ -47,11 +47,17 @@ export interface IReviewUnitRow {
   readonly status: string;
 }
 
+type ReviewRosterUnit = Pick<
+  IGameUnit,
+  'id' | 'name' | 'unitRef' | 'structureByLocation'
+> &
+  Partial<Pick<IGameUnit, 'tonnage' | 'customUnitDefinition'>>;
+
 /** Rows in roster order, read straight from one folded state. Units the
  * state does not hold yet are left out rather than guessed. */
 export function reviewUnitRows(
   state: IGameState,
-  roster: readonly Pick<IGameUnit, 'id' | 'name' | 'structureByLocation'>[],
+  roster: readonly ReviewRosterUnit[],
 ): readonly IReviewUnitRow[] {
   return roster.flatMap((opening) => {
     const unit = state.units[opening.id];
@@ -61,11 +67,11 @@ export function reviewUnitRows(
 
 function rowFor(
   unit: IUnitGameState,
-  opening: Pick<IGameUnit, 'name' | 'structureByLocation'>,
+  opening: ReviewRosterUnit,
 ): IReviewUnitRow {
   return {
     unitId: unit.id,
-    name: opening.name,
+    name: soloUnitPresentation(opening).name,
     side: unit.side,
     hex: `${unit.position.q}, ${unit.position.r}`,
     facing: HEX6_LABELS[unit.facing] ?? String(unit.facing),

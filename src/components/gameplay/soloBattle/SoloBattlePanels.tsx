@@ -12,6 +12,7 @@ import { DialogTemplate } from '@/components/ui/DialogTemplate';
 import { HEX6_LABELS } from '@/lib/gameplay/facingRules';
 import { GamePhase } from '@/types/gameplay';
 import { sumLocationValues } from '@/types/gameplay/CombatLocationHelpers';
+import { plural } from '@/utils/formatting/plural';
 
 import { getPhaseDisplayName } from '../EventLogDisplay.helpers';
 import { panelClass, remainingStructure } from '../soloUnitDisplay';
@@ -92,12 +93,15 @@ function conditionFlags(unit: IUnitGameState): string[] {
 
 export function UnitRoster({
   session,
+  names,
   playerIds,
   inspectedUnitId,
   activeUnitId,
   onInspect,
 }: {
   readonly session: IGameSession;
+  /** Display names from the shared solo presentation, by unit id. */
+  readonly names: Readonly<Record<string, string>>;
   readonly playerIds: ReadonlySet<string>;
   readonly inspectedUnitId: string | null;
   readonly activeUnitId: string | null;
@@ -113,11 +117,12 @@ export function UnitRoster({
         {session.units.map((unit) => {
           const mine = playerIds.has(unit.id);
           const state = session.currentState.units[unit.id];
+          const name = names[unit.id] ?? unit.name;
           return (
             <li key={unit.id}>
               <button
                 type="button"
-                aria-label={`Inspect ${unit.name}`}
+                aria-label={`Inspect ${name}`}
                 aria-pressed={inspectedUnitId === unit.id}
                 onClick={() => onInspect(unit.id)}
                 className={`focus-visible:ring-text-theme-primary flex min-h-[44px] items-center gap-2 rounded-lg border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none ${
@@ -130,7 +135,7 @@ export function UnitRoster({
                   aria-hidden="true"
                   className={`h-2.5 w-2.5 rounded-full ${mine ? 'bg-emerald-500' : 'bg-rose-500'}`}
                 />
-                {unit.name}
+                {name}
                 {activeUnitId === unit.id && (
                   <span className="text-text-theme-muted text-xs">Active</span>
                 )}
@@ -145,11 +150,13 @@ export function UnitRoster({
 
 export function UnitInspector({
   session,
+  names,
   unitId,
   mine,
   movement,
 }: {
   readonly session: IGameSession;
+  readonly names: Readonly<Record<string, string>>;
   readonly unitId: string;
   readonly mine: boolean;
   readonly movement: IMovementCapability | undefined;
@@ -168,7 +175,10 @@ export function UnitInspector({
     ['Structure', String(remainingStructure(unit, info))],
     ['Heat', String(unit.heat)],
     ['Pilot Wounds', String(unit.pilotWounds)],
-    ['Moved', `${unit.movementThisTurn} · ${unit.hexesMovedThisTurn} hexes`],
+    [
+      'Moved',
+      `${unit.movementThisTurn} · ${plural(unit.hexesMovedThisTurn, 'hex', 'hexes')}`,
+    ],
   ];
   if (mine && movement)
     rows.push([
@@ -178,7 +188,7 @@ export function UnitInspector({
   return (
     <section aria-labelledby={`${unitId}-inspector`} className={panelClass}>
       <h3 id={`${unitId}-inspector`} className={headingClass}>
-        {info.name}
+        {names[unitId] ?? info.name}
       </h3>
       {flags.length > 0 && (
         <p className="mt-1 text-xs font-medium text-amber-600 dark:text-amber-400">
@@ -214,14 +224,16 @@ export function RecentCombat({
         <ol className="mt-2 flex flex-col gap-1.5 text-sm">
           {entries.map((entry) => (
             <li key={entry.id} className="text-text-theme-secondary">
-              <span className="text-text-theme-muted mr-2 text-xs tabular-nums">
+              <span className="text-text-theme-muted text-xs tabular-nums">
                 T{entry.turn}
-              </span>
+              </span>{' '}
               {entry.actor && (
                 <span className="text-text-theme-primary font-medium">
-                  {entry.actor}:{' '}
+                  {entry.actor}
+                  {entry.actorLeads ? '' : ':'}
                 </span>
               )}
+              {entry.actor && ' '}
               {entry.text}
             </li>
           ))}

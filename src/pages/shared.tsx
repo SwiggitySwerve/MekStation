@@ -182,7 +182,7 @@ export default function SharedPage(): React.ReactElement {
             message={
               viewMode === 'received'
                 ? 'When contacts share items with you, they will appear here.'
-                : 'Share units, pilots, or forces with your contacts from their detail pages.'
+                : 'Items you share with contacts will appear here.'
             }
           />
         ) : (

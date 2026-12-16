@@ -73,26 +73,45 @@ describe('Wave 4 representative family data QC gate', () => {
     ]);
   });
 
-  it('checks both links from the aerospace preview to the record-sheet builder', () => {
-    const result = runValidator(['--json']);
-    const manifest = JSON.parse(result.stdout) as {
-      families: Array<{
-        familyId: string;
-        customizerAnchors: Array<{ path: string }>;
-      }>;
-    };
-    const aerospace = manifest.families.find(
-      (family) => family.familyId === 'aerospace',
-    );
-    expect(aerospace?.customizerAnchors.map((anchor) => anchor.path)).toEqual(
-      expect.arrayContaining([
+  // @spec openspec/specs/record-sheet-export/spec.md
+  it.each([
+    {
+      familyId: 'aerospace',
+      paths: [
         'src/components/customizer/aerospace/AerospacePreviewTab.tsx',
         'src/components/customizer/aerospace/useAerospaceRecordSheetUnit.ts',
         'src/components/customizer/aerospace/buildAerospaceUnitObject.ts',
-      ]),
-    );
-    expect(result.status).toBe(0);
-  });
+      ],
+    },
+    {
+      familyId: 'battlemech',
+      paths: [
+        'src/components/customizer/tabs/PreviewTab.tsx',
+        'src/components/customizer/preview/PreviewTabFrame.tsx',
+        'src/components/customizer/preview/PreviewToolbar.tsx',
+        'src/components/customizer/preview/RecordSheetCanvasPreview.tsx',
+        'src/services/printing/RecordSheetService.ts',
+      ],
+    },
+  ])(
+    'checks the $familyId preview and record-sheet path',
+    ({ familyId, paths }) => {
+      const result = runValidator(['--json']);
+      const manifest = JSON.parse(result.stdout) as {
+        families: Array<{
+          familyId: string;
+          customizerAnchors: Array<{ path: string }>;
+        }>;
+      };
+      const family = manifest.families.find(
+        (entry) => entry.familyId === familyId,
+      );
+      expect(family?.customizerAnchors.map((anchor) => anchor.path)).toEqual(
+        expect.arrayContaining(paths),
+      );
+      expect(result.status).toBe(0);
+    },
+  );
 
   it('uses native MTF source parsing as BattleMech conversion evidence', () => {
     const result = runValidator(['--json']);

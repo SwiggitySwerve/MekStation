@@ -16,6 +16,8 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
+import { scrollParentOf } from '@/utils/scrollParent';
+
 /** Matches the p-4 of the tab and the top-4 sticky offset, both sides. */
 const STICKY_INSET_PX = 16;
 
@@ -40,19 +42,6 @@ const COLUMN_CLASSES: Record<SideColumnStickyMode, string> = {
 
 const SECTIONS_SLOT = '@container hidden @[64rem]:block';
 const SECTIONS_SLOT_STICKY = '@[64rem]:sticky @[64rem]:top-4 @[64rem]:z-10';
-
-/** Nearest ancestor that scrolls vertically, or null when the page scrolls. */
-function scrollParentOf(element: HTMLElement): HTMLElement | null {
-  for (
-    let parent = element.parentElement;
-    parent;
-    parent = parent.parentElement
-  ) {
-    const { overflowY } = getComputedStyle(parent);
-    if (overflowY === 'auto' || overflowY === 'scroll') return parent;
-  }
-  return null;
-}
 
 /** Natural height of the stacked cards, independent of sticky offsets. */
 function stackHeight(column: HTMLElement): number {

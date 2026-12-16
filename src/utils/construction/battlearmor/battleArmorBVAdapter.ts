@@ -34,7 +34,11 @@ import {
   type IBattleArmorBVInput,
 } from './battleArmorBV';
 import { assertValidBattleArmorBVInputs } from './battleArmorBVInputGuard';
-import { canMakeBAAntiMekAttacks, projectBAMounts } from './battleArmorMounts';
+import {
+  canMakeBAAntiMekAttacks,
+  nativeParts,
+  projectBAMounts,
+} from './battleArmorMounts';
 import { battleArmorBVMovement } from './movement';
 import { toBAWeightClass } from './weightClass';
 
@@ -125,7 +129,7 @@ export function buildBattleArmorBVInput(
       umuMP,
       umuMotion: state.motionType === SquadMotionType.UMU,
       weightClass,
-      equipment: equipment.map((m) => m.equipmentId.split(':')[0]),
+      equipment: equipment.map((m) => nativeParts(m)[0]),
     }),
     armorPointsPerTrooper: armorPerTrooper,
     armorType: state.baArmorType ?? BAArmorType.STANDARD,

@@ -3,7 +3,6 @@
  * Shows unit status in traditional record sheet format.
  *
  * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import React, { useMemo } from 'react';
@@ -21,18 +20,22 @@ import {
   IUnitGameState,
   IWeaponStatus,
 } from '@/types/gameplay';
+import { plural } from '@/utils/formatting/plural';
 
 import { PendingPilotingChecks } from './PendingPilotingChecks';
+import { projectRecordSheetLocations } from './recordSheetLiveFacts';
+import { WeaponRow, SimpleHeatDisplay, PilotStatus } from './RecordSheetPanels';
+import { RecordSheetHeader } from './RecordSheetPanels.header';
 import {
-  projectRecordSheetLocations,
-  type RecordSheetLocationProjection,
-} from './recordSheetLiveFacts';
+  LocationRows,
+  SheetHeading,
+  SpecialPilotAbilitiesSection,
+} from './RecordSheetPanels.sections';
 import {
-  LocationStatusRow,
-  WeaponRow,
-  SimpleHeatDisplay,
-  PilotStatus,
-} from './RecordSheetPanels';
+  SHEET_LABEL,
+  SHEET_NUMBER,
+  SHEET_TONE,
+} from './RecordSheetPanels.styles';
 
 // =============================================================================
 // Types
@@ -192,13 +195,14 @@ export function RecordSheetDisplay({
   );
 
   return (
-    <div
-      className={`bg-surface-base overflow-y-auto p-4 ${className}`}
+    <section
+      aria-label={`${unitName} record sheet`}
+      className={`${SHEET_TONE.panel} ${SHEET_TONE.text} overflow-y-auto px-3 py-3 text-sm ${className}`}
       data-testid="record-sheet"
     >
       {/* Header — per § 4.2 shows designation, chassis, tonnage, side
-          badge. Side badge uses the same blue/red palette as the hex
-          map tokens so the selected-unit → token visual link is
+          badge. The side badge uses the allied cyan / opponent coral
+          pairing so the selected-unit → token visual link is
           preserved. */}
       <RecordSheetHeader
         unitName={unitName}
@@ -209,11 +213,12 @@ export function RecordSheetDisplay({
         chassis={chassis}
       />
 
-      {/* Pilot Status */}
-      <div className="mb-4">
-        <h3 className="text-text-theme-primary mb-2 text-sm font-bold">
-          PILOT
-        </h3>
+      {/* Live status: pilot and heat share one instrument card,
+          separated by a fine divider instead of two stacked cards. */}
+      <div
+        className={`mt-3 overflow-hidden rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card}`}
+      >
+        <SheetHeading className="px-3 pt-2">Pilot</SheetHeading>
         <PilotStatus
           name={pilotName}
           gunnery={gunnery}
@@ -222,26 +227,31 @@ export function RecordSheetDisplay({
           wounds={state.pilotWounds}
           conscious={state.pilotConscious}
         />
+        <div className={`border-t ${SHEET_TONE.border}`}>
+          <SheetHeading
+            className="px-3 pt-2"
+            aside={
+              <span data-testid="record-sheet-heat-sinks">
+                {heatSinks} sinks
+              </span>
+            }
+          >
+            Heat
+          </SheetHeading>
+          <SimpleHeatDisplay heat={state.heat} heatSinks={heatDissipation} />
+        </div>
       </div>
 
-      <PendingPilotingChecks checks={state.pendingPSRs ?? []} />
-
-      {/* Heat */}
-      <div className="mb-4">
-        <h3 className="text-text-theme-primary mb-2 text-sm font-bold">
-          HEAT ({heatSinks} sinks)
-        </h3>
-        <SimpleHeatDisplay heat={state.heat} heatSinks={heatDissipation} />
+      <div className="mt-3 empty:hidden [&>section]:mb-0">
+        <PendingPilotingChecks checks={state.pendingPSRs ?? []} />
       </div>
 
       {/* Armor/Structure — per task 2.4: each row receives a
           per-location `damageHitCount` sourced from the projected
           DamageApplied events. Incrementing the count drives the
           sequential armor → structure flash animation. */}
-      <div className="mb-4" data-testid="armor-structure-section">
-        <h3 className="text-text-theme-primary mb-2 text-sm font-bold">
-          ARMOR / STRUCTURE
-        </h3>
+      <div className="mt-3" data-testid="armor-structure-section">
+        <SheetHeading>Armor / Structure</SheetHeading>
         <LocationRows
           locations={locations}
           damageHitsByLocation={unitEvents.damageHitsByLocation}
@@ -249,12 +259,14 @@ export function RecordSheetDisplay({
       </div>
 
       {/* Weapons */}
-      <div className="mb-4" data-testid="weapons-section">
-        <h3 className="text-text-theme-primary mb-2 text-sm font-bold">
-          WEAPONS
-        </h3>
-        <div className="border-border-theme divide-y rounded border">
-          <div className="bg-surface-raised text-text-theme-secondary hidden items-center px-2 py-1 text-xs md:flex">
+      <div className="mt-3" data-testid="weapons-section">
+        <SheetHeading>Weapons</SheetHeading>
+        <div
+          className={`overflow-hidden rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card} divide-y ${SHEET_TONE.rowDivider}`}
+        >
+          <div
+            className={`hidden items-center px-2.5 py-1.5 md:flex ${SHEET_LABEL}`}
+          >
             {onWeaponToggle && <span className="w-6" />}
             <span className="flex-1">Weapon</span>
             <span className="w-16">Loc</span>
@@ -268,6 +280,7 @@ export function RecordSheetDisplay({
               key={weapon.id}
               weapon={weapon}
               isSelected={selectedWeaponIds.includes(weapon.id)}
+              isQuad={state.isQuad}
               onToggle={
                 onWeaponToggle ? () => onWeaponToggle(weapon.id) : undefined
               }
@@ -283,190 +296,24 @@ export function RecordSheetDisplay({
 
       {/* Movement info */}
       <div
-        className="text-text-theme-secondary text-sm"
+        className={`mt-3 border-t pt-2 text-xs ${SHEET_TONE.border} ${SHEET_TONE.muted}`}
         data-testid="movement-info"
       >
         <span>Movement this turn: </span>
-        <strong data-testid="movement-type">{state.movementThisTurn}</strong>
+        <strong
+          className={`font-semibold ${SHEET_TONE.textStrong}`}
+          data-testid="movement-type"
+        >
+          {state.movementThisTurn}
+        </strong>
         {state.hexesMovedThisTurn > 0 && (
-          <span data-testid="hexes-moved">
+          <span data-testid="hexes-moved" className={SHEET_NUMBER}>
             {' '}
-            ({state.hexesMovedThisTurn} hexes)
+            ({plural(state.hexesMovedThisTurn, 'hex', 'hexes')})
           </span>
         )}
       </div>
-    </div>
-  );
-}
-
-function LocationRows({
-  locations,
-  damageHitsByLocation,
-}: {
-  readonly locations: RecordSheetLocationProjection;
-  readonly damageHitsByLocation: Record<string, number>;
-}): React.ReactElement {
-  if (locations.status === 'unavailable') {
-    return (
-      <p
-        className="text-text-theme-secondary text-sm italic"
-        data-testid="armor-structure-unavailable"
-        data-reason={locations.reason}
-        data-family={
-          locations.reason === 'family' ? locations.family : undefined
-        }
-      >
-        {locations.reason === 'family'
-          ? 'Location armor is not shown on this sheet for this unit type.'
-          : 'Armor and structure maximums are not available for this unit.'}
-      </p>
-    );
-  }
-  return (
-    <div className="border-border-theme divide-y rounded border">
-      {locations.rows.map((loc) => (
-        <LocationStatusRow
-          key={loc.location}
-          {...loc}
-          damageHitCount={damageHitsByLocation[loc.location] ?? 0}
-        />
-      ))}
-    </div>
-  );
-}
-
-// Kebab-slug form used to detect when a designation/chassis field is just
-// the unit name again in slug or verbatim form (re-audit VD-08: the rail
-// header printed the unit's identity three times, once as a raw catalog
-// slug). Real designations ('AS7-D' next to 'Atlas AS7-D') still render.
-function toIdentitySlug(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)/g, '');
-}
-
-function RecordSheetHeader({
-  unitName,
-  designation,
-  destroyed,
-  side,
-  tonnage,
-  chassis,
-}: {
-  readonly unitName: string;
-  readonly designation: string;
-  readonly destroyed: boolean;
-  readonly side: GameSide | undefined;
-  readonly tonnage: number | undefined;
-  readonly chassis: string | undefined;
-}): React.ReactElement {
-  const designationDuplicatesName =
-    toIdentitySlug(designation) === toIdentitySlug(unitName);
-  const chassisDuplicatesName =
-    chassis !== undefined &&
-    toIdentitySlug(chassis) === toIdentitySlug(unitName);
-  return (
-    <div className="border-border-theme mb-4 border-b pb-2">
-      <div className="flex items-center gap-3">
-        <h2
-          className="text-text-theme-primary text-lg font-bold"
-          data-testid="record-sheet-unit-name"
-        >
-          {unitName}
-        </h2>
-        {side && <SideBadge side={side} />}
-        {destroyed && (
-          <span
-            className="ml-auto font-bold text-red-600"
-            data-testid="record-sheet-destroyed"
-          >
-            DESTROYED
-          </span>
-        )}
-      </div>
-      <div className="text-text-theme-secondary mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-        {!designationDuplicatesName && (
-          <span data-testid="record-sheet-designation">{designation}</span>
-        )}
-        {chassis && !chassisDuplicatesName && (
-          <span data-testid="record-sheet-chassis">{chassis}</span>
-        )}
-        {tonnage !== undefined && (
-          <span data-testid="record-sheet-tonnage">{tonnage} tons</span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function SideBadge({ side }: { readonly side: GameSide }): React.ReactElement {
-  const isPlayer = side === GameSide.Player;
-  return (
-    <span
-      className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide uppercase ${
-        isPlayer ? 'bg-blue-100 text-blue-700' : 'bg-red-100 text-red-700'
-      }`}
-      data-testid="record-sheet-side-badge"
-      data-side={isPlayer ? 'player' : 'opponent'}
-    >
-      <span
-        aria-hidden="true"
-        className={`h-2 w-2 rounded-full ${
-          isPlayer ? 'bg-blue-500' : 'bg-red-500'
-        }`}
-      />
-      {isPlayer ? 'Player' : 'Opponent'}
-    </span>
-  );
-}
-
-function SpecialPilotAbilitiesSection({
-  spas,
-}: {
-  readonly spas: readonly IPilotSpaSummary[] | undefined;
-}): React.ReactElement {
-  return (
-    <div className="mb-4" data-testid="spa-section">
-      <h3 className="text-text-theme-primary mb-2 text-sm font-bold">
-        SPECIAL PILOT ABILITIES
-      </h3>
-      {spas && spas.length > 0 ? (
-        <ul
-          className="border-border-theme divide-y rounded border"
-          data-testid="spa-list"
-        >
-          {spas.map((spa) => (
-            <li
-              key={spa.id}
-              className="bg-surface-raised px-3 py-2 text-sm"
-              data-testid={`spa-row-${spa.id}`}
-              title={spa.description}
-            >
-              <span
-                className="text-text-theme-primary font-medium"
-                data-testid={`spa-label-${spa.id}`}
-              >
-                {spa.displayLabel}
-              </span>
-              <span
-                className="text-text-theme-secondary ml-2 text-xs"
-                data-testid={`spa-description-${spa.id}`}
-              >
-                {spa.description}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p
-          className="text-text-theme-secondary text-sm italic"
-          data-testid="spa-empty"
-        >
-          No SPAs
-        </p>
-      )}
-    </div>
+    </section>
   );
 }
 

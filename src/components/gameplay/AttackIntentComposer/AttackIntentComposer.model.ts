@@ -41,13 +41,17 @@ import { isIndirectFireCapable } from '@/utils/gameplay/indirectFire';
 
 import type {
   IAttackComposerContext,
+  IListedWeaponStats,
   IResolverGroupLine,
   IThresholdChip,
   IWeaponPaletteRow,
 } from './composer.types';
 
 import { viewerKnownCombatState } from '../fogVisibility';
-import { projectComposerAssignments } from './AttackIntentComposer.forecast';
+import {
+  projectComposerAssignments,
+  projectFocusedTargetPreview,
+} from './AttackIntentComposer.forecast';
 
 function unitName(
   context: IAttackComposerContext,
@@ -93,6 +97,34 @@ function toggleDisabledReason({
     : (blockedReason ?? 'Not assignable to this target');
 }
 
+function isListedNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
+/**
+ * The weapon record's heat, damage and ranges as the record sheet prints
+ * them. Missing, non-finite or zero-length range brackets are omitted
+ * rather than estimated.
+ */
+function listedWeaponStats(weapon: IWeaponStatus): IListedWeaponStats | null {
+  const heat = isListedNumber(weapon.heat) ? weapon.heat : null;
+  const damage = isListedNumber(weapon.damage)
+    ? String(weapon.damage)
+    : typeof weapon.damage === 'string' && weapon.damage.trim() !== ''
+      ? weapon.damage.trim()
+      : null;
+  const { short, medium, long } = weapon.ranges ?? {};
+  const ranges =
+    isListedNumber(short) &&
+    isListedNumber(medium) &&
+    isListedNumber(long) &&
+    long > 0
+      ? { short, medium, long }
+      : null;
+  if (heat === null && damage === null && ranges === null) return null;
+  return { heat, damage, ranges };
+}
+
 interface IWeaponPaletteRowBuildContext {
   readonly intent: IAttackIntentState;
   readonly context: IAttackComposerContext;
@@ -108,6 +140,7 @@ interface IWeaponPaletteRowBuildContext {
     ReturnType<typeof deriveWeaponLegalityForTarget>[number]
   >;
   readonly projection: ReturnType<typeof projectComposerAssignments>;
+  readonly preview: ReturnType<typeof projectFocusedTargetPreview>;
 }
 
 function buildWeaponPaletteRow(
@@ -140,6 +173,10 @@ function buildWeaponPaletteRow(
   const toggleDisabled =
     !togglesOff &&
     (intent.focusedTargetId === null || legality?.available !== true);
+  const previewForecast =
+    assignment === undefined && !toggleDisabled
+      ? rowContext.preview.get(weapon.id)
+      : undefined;
 
   return {
     weaponId: weapon.id,
@@ -151,12 +188,22 @@ function buildWeaponPaletteRow(
     secondaryPenalty: secondaryPenalty(secondaryContext),
     finalToHit: forecast?.finalToHit ?? null,
     hitProbability: forecast?.hitProbability ?? null,
+    preview: previewForecast
+      ? {
+          ...previewForecast,
+          targetName: unitName(context, intent.focusedTargetId) ?? '',
+        }
+      : null,
     toggleDisabled,
     toggleDisabledReason: toggleDisabledReason({
       toggleDisabled,
       focusedTargetId: intent.focusedTargetId,
       blockedReason: legality?.blockedReason,
     }),
+    blockedDestinationName:
+      toggleDisabled && intent.focusedTargetId !== null
+        ? (unitName(context, intent.focusedTargetId) ?? undefined)
+        : undefined,
     assignmentBlockedReason: rowContext.projection.blockedReasons.get(
       weapon.id,
     ),
@@ -167,6 +214,7 @@ function buildWeaponPaletteRow(
         : (weapon.mode ?? 'Direct')),
     supportsIndirectMode:
       isIndirectFireCapable(weapon.id) || isIndirectFireCapable(weapon.name),
+    listedStats: listedWeaponStats(weapon),
   };
 }
 
@@ -181,6 +229,7 @@ export function buildWeaponPaletteRows(
   intent: IAttackIntentState,
   context: IAttackComposerContext,
   projection = projectComposerAssignments(intent, context),
+  preview = projectFocusedTargetPreview(intent, context),
 ): readonly IWeaponPaletteRow[] {
   const { unit, session, grid } = context;
   if (!unit || !session) return [];
@@ -220,6 +269,7 @@ export function buildWeaponPaletteRows(
       assignmentByWeaponId,
       legalityByWeaponId,
       projection,
+      preview,
     }),
   );
 }
@@ -305,6 +355,22 @@ export function buildResolverGroupLines(
     isPrimary: group.targetId === primary,
     weaponCount: group.weaponIds.length,
   }));
+}
+
+/** The focused working target, named for the band's target readout. */
+export interface IFocusedTargetReadout {
+  readonly targetId: string;
+  readonly targetName: string;
+}
+
+/** Name the focused working target; `null` until the player picks one. */
+export function buildFocusedTargetReadout(
+  intent: IAttackIntentState,
+  context: IAttackComposerContext,
+): IFocusedTargetReadout | null {
+  const targetId = intent.focusedTargetId;
+  if (targetId === null) return null;
+  return { targetId, targetName: unitName(context, targetId) ?? targetId };
 }
 
 /**

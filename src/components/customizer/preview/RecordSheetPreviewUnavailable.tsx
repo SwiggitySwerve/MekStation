@@ -23,8 +23,7 @@ export function RecordSheetPreviewUnavailable({
     >
       <p className="font-semibold">Record sheet preview unavailable</p>
       <p className="text-text-theme-secondary text-sm">
-        {getEquipmentDataUnavailableReason(error?.message)}
-        {error ? `: ${error.message}` : '.'}
+        {getEquipmentDataUnavailableReason(error?.message)}.
       </p>
       <button
         type="button"

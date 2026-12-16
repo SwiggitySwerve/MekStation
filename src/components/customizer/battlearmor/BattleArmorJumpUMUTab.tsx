@@ -1,36 +1,21 @@
-/**
- * BattleArmorJumpUMUTab — placeholder
- *
- * Will be wired by `add-battlearmor-construction` to expose:
- *   - Mobility mode selection: Jump Jets / UMU (underwater) / VTOL
- *   - MP allocation and weight accounting
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
- * @wiredBy add-battlearmor-construction
- */
-
+/** @spec openspec/specs/multi-unit-tabs/spec.md */
 import React from 'react';
 
-import { PlaceholderTab } from '../tabs/PlaceholderTab';
+import { BattleArmorMovementSection } from './BattleArmorStructureTab.parts';
 
 export interface BattleArmorJumpUMUTabProps {
   readOnly?: boolean;
   className?: string;
 }
 
-/**
- * Placeholder for the Jump/UMU mobility tab.
- * Construction proposal `add-battlearmor-construction` will replace the body.
- */
 export function BattleArmorJumpUMUTab({
+  readOnly = false,
   className = '',
 }: BattleArmorJumpUMUTabProps): React.ReactElement {
   return (
-    <PlaceholderTab
-      className={className}
-      testId="ba-jump-umu-tab"
-      wiredBy="add-battlearmor-construction"
-    />
+    <div className={className} data-testid="ba-jump-umu-tab">
+      <BattleArmorMovementSection readOnly={readOnly} />
+    </div>
   );
 }
 

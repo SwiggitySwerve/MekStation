@@ -159,7 +159,8 @@ describe('VehicleStatusBar — reference unit', () => {
   };
 
   it('exposes the unresolved converted rating with installed shielding', () => {
-    expect(weightFree({ ...TAMERLANE, engineRating: 240 })).toBe(-9);
+    renderBar({ ...TAMERLANE, engineRating: 240 });
+    expect(item('Overweight')[0]).toBe('9.0 t');
   });
 
   it('explicit no-controls removes only the one-ton control term', () => {
@@ -378,14 +379,17 @@ describe('VehicleStatusBar — turret weight', () => {
     expect(screen.getByText('12.0 t').className).not.toContain('text-red-400');
   });
 
-  it('flags the turret only when the whole vehicle is overweight', () => {
+  it('identifies the total excess without blaming a valid turret', () => {
     // Five AC/10s (60 t) cannot fit a 50 t vehicle.
     renderBar({
       turret: turretConfig(),
       equipment: [1, 2, 3, 4, 5].map((n) => inTurret('ac-10', `eq-${n}`)),
       ...SMALL_ENGINE,
     });
-    expect(screen.getByText('60.0 t').className).toContain('text-red-400');
+    expect(screen.getByText('60.0 t').className).not.toContain('text-red-400');
+    expect(
+      screen.getByText('Overweight').nextElementSibling?.className,
+    ).toContain('text-red-400');
   });
 });
 
@@ -498,7 +502,7 @@ describe('VehicleStatusBar — Valid', () => {
 
   it('is OK for the legal baseline', () => {
     renderBar(LEGAL);
-    expect(item('Valid')).toEqual(['OK', 'passes']);
+    expect(item('Checks')).toEqual(['OK', 'Details']);
   });
 
   it('raises no turret weight error for a turret carrying equipment', () => {
@@ -507,7 +511,7 @@ describe('VehicleStatusBar — Valid', () => {
       turret: turretConfig(),
       equipment: [inTurret('ac-10', 'eq-1')],
     });
-    expect(item('Valid')).toEqual(['OK', 'passes']);
+    expect(item('Checks')).toEqual(['OK', 'Details']);
   });
 
   it('passes an ICE vehicle with lasers, whose amplifiers the bar installs', () => {
@@ -520,7 +524,7 @@ describe('VehicleStatusBar — Valid', () => {
         mounted('medium-laser', 'eq-2'),
       ],
     });
-    expect(item('Valid')).toEqual(['OK', 'passes']);
+    expect(item('Checks')).toEqual(['OK', 'Details']);
   });
 
   it.each([
@@ -541,7 +545,7 @@ describe('VehicleStatusBar — Valid', () => {
       engineType,
       equipment: [mounted(equipmentId, 'eq-1')],
     });
-    expect(item('Valid')).toEqual(['OK', 'passes']);
+    expect(item('Checks')).toEqual(['OK', 'Details']);
   });
 });
 

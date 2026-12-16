@@ -11,6 +11,7 @@ import type {
   TacticalMapHexProjectionStatus,
 } from '@/utils/gameplay/tacticalMapProjection';
 
+import { terrainCodeNeedsInscription } from '@/components/gameplay/terrain/TerrainCartography.model';
 import { TERRAIN_LAYER_ORDER } from '@/constants/terrain';
 import {
   formatTacticalProjectionRuleReferences,
@@ -28,6 +29,34 @@ import {
 
 const TERRAIN_ELEVATION_PROJECTION_CHANNEL = 'terrain-elevation';
 const SHARED_TACTICAL_PROJECTION_SOURCE = 'shared-tactical-map-projection';
+/** Dark map-legend tab shared by the elevation tab and terrain inscription. */
+const LEGEND_TAB_FILL = '#1e241c';
+const LEGEND_TAB_OPACITY = 0.74;
+const LEGEND_INK = '#f1e9d3';
+/** Elevation tab: tucked under the upper-left hex edge, clear of the token. */
+const ELEVATION_TAB = {
+  dx: -20,
+  dy: -33,
+  height: 12,
+  charWidth: 5.2,
+  pad: 12,
+  fontSize: 9,
+};
+/**
+ * Tabletop: labels stand upright at the lifted centre, where the projected
+ * top is only 26.3 units deep, so the tab centres over the upper half and
+ * the inscription tucks inside the front edge.
+ */
+const TABLETOP_ELEVATION_TAB_DY = -20;
+const TABLETOP_INSCRIPTION_DY = 12;
+/** Terrain inscription: a small legend line above the lower hex edge. */
+const TERRAIN_INSCRIPTION = {
+  dy: 22,
+  height: 9,
+  charWidth: 4,
+  pad: 6,
+  fontSize: 7,
+};
 const TERRAIN_BADGES_BY_TYPE: Readonly<Record<string, string>> = {
   clear: 'CLR',
   light_woods: 'LWD',
@@ -169,6 +198,10 @@ export function ElevationBadge({
   const title = `Elevation ${label} (level ${elevation}); ${projectionContext}`;
   const elevationSign =
     elevation > 0 ? 'positive' : elevation < 0 ? 'negative' : 'zero';
+  const tabWidth = ELEVATION_TAB.pad + label.length * ELEVATION_TAB.charWidth;
+  const tabletop = projectionMode === 'tabletop';
+  const tabX = tabletop ? x - tabWidth / 2 : x + ELEVATION_TAB.dx;
+  const tabY = y + (tabletop ? TABLETOP_ELEVATION_TAB_DY : ELEVATION_TAB.dy);
   return (
     <g
       pointerEvents="none"
@@ -189,24 +222,30 @@ export function ElevationBadge({
     >
       <title>{title}</title>
       <rect
-        x={x - 12}
-        y={y - 21}
-        width={24}
-        height={14}
-        rx={3}
-        fill="#f8fafc"
-        opacity={0.88}
-        stroke="#334155"
-        strokeOpacity={0.4}
-        strokeWidth={0.75}
+        x={tabX}
+        y={tabY}
+        width={tabWidth}
+        height={ELEVATION_TAB.height}
+        rx={2}
+        fill={LEGEND_TAB_FILL}
+        opacity={LEGEND_TAB_OPACITY}
+      />
+      <path
+        d={
+          elevation > 0
+            ? `M${tabX + 2.5},${tabY + 8.5} L${tabX + 5.25},${tabY + 3.5} L${tabX + 8},${tabY + 8.5} Z`
+            : `M${tabX + 2.5},${tabY + 3.5} L${tabX + 5.25},${tabY + 8.5} L${tabX + 8},${tabY + 3.5} Z`
+        }
+        fill={LEGEND_INK}
+        opacity={0.8}
       />
       <text
-        x={x}
-        y={y - 11}
-        textAnchor="middle"
-        fontSize={10}
-        fontWeight="bold"
-        fill="#0f172a"
+        x={tabX + 10}
+        y={tabY + 9.2}
+        textAnchor="start"
+        fontSize={ELEVATION_TAB.fontSize}
+        fontWeight={600}
+        fill={LEGEND_INK}
       >
         {label}
       </text>
@@ -245,7 +284,13 @@ export function TerrainBadge({
   const title = `Terrain ${formatTerrainFeatureReferenceLabel(
     displayFeatures,
   )}; ${projectionContext}`;
-  const width = Math.max(30, label.length * 6 + 8);
+  const inscribed = terrainCodeNeedsInscription(displayFeatures);
+  const width =
+    label.length * TERRAIN_INSCRIPTION.charWidth + TERRAIN_INSCRIPTION.pad;
+  const inscriptionDy =
+    projectionMode === 'tabletop'
+      ? TABLETOP_INSCRIPTION_DY
+      : TERRAIN_INSCRIPTION.dy;
 
   return (
     <g
@@ -254,6 +299,7 @@ export function TerrainBadge({
       role="img"
       aria-label={title}
       data-terrain-badge={label}
+      data-terrain-badge-display={inscribed ? 'inscribed' : 'art'}
       data-terrain-features={
         displayTypes.length > 0 ? displayTypes.join(',') : 'clear'
       }
@@ -277,28 +323,34 @@ export function TerrainBadge({
       data-tactical-projection-rule-refs={ruleReferencesAttribute}
     >
       <title>{title}</title>
-      <rect
-        x={x - width / 2}
-        y={y - 5}
-        width={width}
-        height={11}
-        rx={3}
-        fill="#f8fafc"
-        opacity={0.82}
-        stroke="#334155"
-        strokeOpacity={0.35}
-        strokeWidth={0.6}
-      />
-      <text
-        x={x}
-        y={y + 3}
-        textAnchor="middle"
-        fontSize={7}
-        fontWeight="bold"
-        fill="#334155"
-      >
-        {label}
-      </text>
+      {/* Retain the code for inspection. Hidden SVG text would still incur
+          glyph layout on every camera change, once per illustrated tile. */}
+      {inscribed ? (
+        <g data-terrain-badge-ink="">
+          <rect
+            x={x - width / 2}
+            y={y + inscriptionDy}
+            width={width}
+            height={TERRAIN_INSCRIPTION.height}
+            rx={2}
+            fill={LEGEND_TAB_FILL}
+            opacity={LEGEND_TAB_OPACITY}
+          />
+          <text
+            x={x}
+            y={y + inscriptionDy + 6.8}
+            textAnchor="middle"
+            fontSize={TERRAIN_INSCRIPTION.fontSize}
+            fontWeight={600}
+            letterSpacing={0.3}
+            fill={LEGEND_INK}
+          >
+            {label}
+          </text>
+        </g>
+      ) : (
+        <desc>{label}</desc>
+      )}
     </g>
   );
 }

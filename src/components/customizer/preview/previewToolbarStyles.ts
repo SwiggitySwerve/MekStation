@@ -5,7 +5,7 @@
 
 /** Height shared by every toolbar control; also the 44px touch target. */
 const CONTROL_BOX =
-  'min-h-11 rounded-md border border-border-theme bg-surface-raised text-[13px] font-medium leading-none text-text-theme-primary';
+  'min-h-11 rounded-md border border-border-theme bg-surface-raised text-[0.8125rem] font-medium leading-none text-text-theme-primary';
 
 const CONTROL_FOCUS =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent';
@@ -20,4 +20,4 @@ export const PREVIEW_SEGMENT_GROUP_CLASS = `${CONTROL_BOX} inline-flex items-str
  * One part of a joined control (the zoom stepper): no box of its own, square
  * corners and a hover fill, inside a `PREVIEW_SEGMENT_GROUP_CLASS` box.
  */
-export const PREVIEW_JOINED_SEGMENT_CLASS = `${CONTROL_FOCUS} inline-flex min-h-11 items-center justify-center rounded-none! bg-transparent text-[13px] font-medium text-text-theme-primary transition-colors hover:bg-surface-base`;
+export const PREVIEW_JOINED_SEGMENT_CLASS = `${CONTROL_FOCUS} inline-flex min-h-11 items-center justify-center rounded-none! bg-transparent text-[0.8125rem] font-medium text-text-theme-primary transition-colors hover:bg-surface-base`;

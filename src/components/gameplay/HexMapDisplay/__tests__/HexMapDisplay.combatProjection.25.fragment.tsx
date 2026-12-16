@@ -31,7 +31,7 @@ type IGameState = H.IGameState;
 type IUnitToken = H.IUnitToken;
 type IWeaponStatus = H.IWeaponStatus;
 describe('HexMapDisplay combat projection', () => {
-  it('marks hidden-only fog contacts as non-attackable map information', () => {
+  it('withholds unobserved targets entirely instead of locating a blocked target', () => {
     const selected = makeToken({
       unitId: 'selected',
       isSelected: true,
@@ -55,37 +55,21 @@ describe('HexMapDisplay combat projection', () => {
     );
 
     const hiddenHex = screen.getByTestId('hex-2-0');
-    expect(hiddenHex).toHaveAttribute(
-      'data-combat-target-visibility',
-      'hidden',
-    );
-    expect(hiddenHex).toHaveAttribute('data-combat-valid-target', 'false');
-    expect(hiddenHex).toHaveAttribute('data-combat-target-ids', 'enemy-hidden');
+    expect(hiddenHex).toHaveAttribute('data-combat-target-visibility', 'none');
+    expect(hiddenHex).not.toHaveAttribute('data-combat-valid-target');
+    expect(hiddenHex).toHaveAttribute('data-combat-target-ids', '');
     expect(hiddenHex).toHaveAttribute('data-combat-visible-target-ids', '');
-    expect(hiddenHex).toHaveAttribute(
-      'data-combat-obscured-target-ids',
-      'enemy-hidden',
-    );
-    expect(hiddenHex).toHaveAttribute(
+    expect(hiddenHex).toHaveAttribute('data-combat-obscured-target-ids', '');
+    expect(hiddenHex).not.toHaveAttribute(
       'data-combat-visibility-blocked-reason',
-      'Hidden contact is not currently visible',
     );
-    expect(hiddenHex).toHaveAttribute(
+    expect(hiddenHex).not.toHaveAttribute(
       'data-combat-invalid-reason',
       'TargetNotVisible',
     );
-    expect(
-      screen.getByTestId('hex-combat-visibility-badge-2-0'),
-    ).toHaveTextContent('HID');
-    expect(
-      screen.getByTestId('hex-combat-visibility-badge-2-0'),
-    ).toHaveAttribute(
-      'data-combat-visibility-badge-reason',
-      'Hidden contact is not currently visible',
-    );
-    expect(
-      screen.getByTestId('hex-combat-invalid-badge-2-0'),
-    ).toHaveTextContent('HIDDEN');
+    expect(screen.queryByTestId('hex-combat-visibility-badge-2-0')).toBeNull();
+    expect(screen.queryByTestId('hex-combat-invalid-badge-2-0')).toBeNull();
+    expect(document.body.innerHTML).not.toContain('enemy-hidden');
   });
 
   it('keeps visible targets attackable on a mixed visible and fog-contact hex', () => {
@@ -102,8 +86,9 @@ describe('HexMapDisplay combat projection', () => {
     const hiddenContact = makeToken({
       unitId: 'enemy-hidden',
       side: GameSide.Opponent,
-      position: { q: 2, r: 0 },
-      fogStatus: 'hidden',
+      position: { q: -1, r: 1 },
+      lastKnownPosition: { q: 2, r: 0 },
+      fogStatus: 'lastKnown',
     });
 
     render(

@@ -4,16 +4,16 @@ import React, { useEffect, useRef, useState } from 'react';
  * Per `add-interactive-combat-core-ui` § 5.1: compact pip rail that
  * renders per-location armor and internal structure as individual
  * dots, so the player can read damage at a glance ("3 of 8 armor
- * pips filled") without parsing numbers. Reuses the same palette
- * language as the full `ArmorPip` button component — green = filled,
- * gray = empty, red = destroyed — but at a dense 8×8 px size suitable
- * for inline rendering inside `LocationStatusRow`. Non-interactive
+ * pips filled") without parsing numbers. Uses the tactical sheet's
+ * ink-steel palette — cyan = armor, pale = structure, faint = empty,
+ * coral = destroyed — at a dense 7×7 px size suitable for inline
+ * rendering inside `LocationStatusRow`. Non-interactive
  * by design; the interactive `ArmorPip` button lives in the damage-
  * feedback record sheet, which is a different surface.
  *
  * Rail caps the rendered pip count at 30 (≈ largest possible mech
  * location armor in canonical TW rules) to protect the layout. If a
- * location is destroyed every pip renders as red.
+ * location is destroyed every pip renders as coral.
  */
 const ARMOR_PIP_RAIL_CAP = 30;
 
@@ -84,11 +84,12 @@ export function ArmorPipRail({
   for (let i = 0; i < shown; i++) {
     const filled = i < current;
     const destroyedPip = destroyed;
-    let bg = 'bg-gray-300';
+    let bg = 'bg-tactical-text/[0.12]';
     if (destroyedPip) {
-      bg = 'bg-red-500';
+      bg = 'bg-tactical-danger';
     } else if (filled) {
-      bg = kind === 'armor' ? 'bg-green-500' : 'bg-amber-500';
+      bg =
+        kind === 'armor' ? 'bg-tactical-allied' : 'bg-tactical-text-secondary';
     }
     pips.push(
       <span
@@ -97,7 +98,7 @@ export function ArmorPipRail({
         data-testid={`${testId}-pip-${i}`}
         data-filled={filled && !destroyedPip}
         data-destroyed={destroyedPip}
-        className={`inline-block h-2 w-2 ${shapeClass} ${bg}`}
+        className={`inline-block h-[7px] w-[7px] ${shapeClass} ${bg}`}
       />,
     );
   }
@@ -109,7 +110,7 @@ export function ArmorPipRail({
       data-flashing={isFlashing || undefined}
       aria-label={`${label}: ${current} of ${max}${destroyed ? ' (location destroyed)' : ''}`}
     >
-      <span className="text-text-theme-secondary w-6 text-[10px] tracking-wide uppercase">
+      <span className="text-tactical-text-muted w-6 shrink-0 text-[9px] tracking-wide uppercase">
         {label}
       </span>
       <span className="relative flex flex-wrap items-center gap-[2px]">

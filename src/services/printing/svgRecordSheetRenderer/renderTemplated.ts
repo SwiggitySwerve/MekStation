@@ -126,12 +126,16 @@ async function renderViaTemplate(
     texts: TextBindings;
     pips: readonly PipFill[];
     inventory?: readonly IRecordSheetEquipment[];
+    hiddenIds?: readonly string[];
+    continuation?: readonly [string, string];
   },
   prepareTemplate?: (doc: Document) => void,
 ): Promise<string> {
   const renderer = new TemplateRecordSheetRenderer();
-  await renderer.loadTemplate(templatePath(templateKey, paperSize));
+  await renderer.loadTemplate(templatePath(templateKey, paperSize), paperSize);
   prepareTemplate?.(renderer.document);
+  for (const id of bindings.hiddenIds ?? [])
+    renderer.document.getElementById(id)?.setAttribute('visibility', 'hidden');
   // Resolve the inventory region before mount detaches the SVG from its document.
   if (bindings.inventory)
     renderEquipmentTable(renderer.document, bindings.inventory, {
@@ -140,11 +144,14 @@ async function renderViaTemplate(
   // Mount off-screen so geometry / web-font measurement is valid, then
   // gate text measurement on font readiness before binding.
   renderer.mount();
-  await renderer.awaitFontsReady();
-  renderer.applyBindings(bindings.texts);
-  renderer.applyPips(bindings.pips, applyPipFill);
-  // getSVGString() unmounts the off-screen container as a side effect.
-  return renderer.getSVGString();
+  try {
+    await renderer.awaitFontsReady();
+    renderer.applyBindings(bindings.texts, bindings.continuation);
+    renderer.applyPips(bindings.pips, applyPipFill);
+    return renderer.getSVGString();
+  } finally {
+    renderer.unmount();
+  }
 }
 
 /**
@@ -182,35 +189,24 @@ async function renderViaSmallUnitTemplate(
   texts: TextBindings,
   layoutPips: (doc: Document) => void,
 ): Promise<string> {
-  const renderer = new TemplateRecordSheetRenderer();
-  await renderer.loadTemplate(templatePath(templateKey, paperSize));
-
-  // Lay out the small-unit pip grids BEFORE mounting. The grids resolve
-  // their `soldier_N` / `pips_N` regions via `document.getElementById`
-  // and read geometry from the `<rect>` `x/y/width/height` attributes —
-  // no `getBBox()` and so no live DOM required. `mount()` detaches the
-  // SVG root from the parsed document, after which `getElementById`
-  // would return `null`; running the layout first avoids that hazard.
-  layoutPips(renderer.document);
-
-  // Mount off-screen so web-font-aware text measurement is valid, then
-  // gate text measurement on font readiness before binding.
-  renderer.mount();
-  await renderer.awaitFontsReady();
-  renderer.applyBindings(texts);
-
-  // Stamp the canonical-template marker so the silent-fallback guard can
-  // distinguish template output from skeleton-renderer output.
-  renderer.root.setAttribute(
-    CANONICAL_TEMPLATE_MARKER,
-    CANONICAL_TEMPLATE_MARKER_VALUE,
+  // Both grids resolve their rectangles before mounting detaches the root
+  // from the parsed document. Use the same margins and text measurements.
+  return renderViaTemplate(
+    templateKey,
+    paperSize,
+    { texts, pips: [] },
+    (doc) => {
+      layoutPips(doc);
+      doc.documentElement.setAttribute(
+        CANONICAL_TEMPLATE_MARKER,
+        CANONICAL_TEMPLATE_MARKER_VALUE,
+      );
+    },
   );
-  // getSVGString() unmounts the off-screen container as a side effect.
-  return renderer.getSVGString();
 }
 
 /**
- * The bundled v0.3.1 sheets use TU for the superheavy rear turret.
+ * Older dual-turret sheets use TU for the rear turret. Current sheets use RT.
  * Normalize only the parsed copy, before mount detaches it from its document.
  * @spec openspec/changes/establish-all-unit-data-parity/specs/record-sheet-export/spec.md
  */
@@ -219,6 +215,7 @@ function normalizeRearTurretAnchors(doc: Document): void {
   for (const [legacy, current] of [
     [ids.textArmor_TU, ids.textArmor_RT],
     [ids.armorPipsTU, ids.armorPipsRT],
+    [ids.structurePipsTU, ids.structurePipsRT],
   ] as const) {
     if (!doc.getElementById(current)) {
       doc.getElementById(legacy)?.setAttribute('id', current);
@@ -313,6 +310,8 @@ export async function renderInfantryTemplated(
       bindings.texts,
       (doc) => {
         layoutInfantryPlatoonPipGrid(doc, bindings.pipCounts.platoonSize);
+        for (const id of bindings.visibleIds)
+          doc.getElementById(id)?.setAttribute('visibility', 'visible');
         writeInfantryNotes(doc, bindings.notes);
       },
     );
@@ -345,9 +344,13 @@ export async function renderBattleArmorTemplated(
       paperSize,
       bindings.texts,
       (doc) => {
+        if (data.equipment?.length)
+          renderEquipmentTable(doc, data.equipment, {
+            fitAll: true,
+            suitAssignments: true,
+          });
         layoutBattleArmorPipGrid(doc, bindings.pipCounts.troopers);
-        // MML hideElement: unused suit frames are hidden, not left empty.
-        for (const id of bindings.hiddenIds)
+        for (const id of [...bindings.hiddenIds, ...bindings.hiddenFields])
           doc.getElementById(id)?.setAttribute('visibility', 'hidden');
       },
     );

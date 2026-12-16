@@ -23,6 +23,7 @@ interface MultiUnitTabsEmptyStateProps {
   onCreateUnit: CreateUnit;
   isLoadDialogOpen: boolean;
   isLoadingUnit: boolean;
+  unitLoadError: string | null;
   onSelectionChange: () => void;
   onLoadUnit: (unit: IUnitIndexEntry, source: LoadUnitSource) => Promise<void>;
   onCloseLoadDialog: () => void;
@@ -38,6 +39,7 @@ export function MultiUnitTabsEmptyState({
   onCreateUnit,
   isLoadDialogOpen,
   isLoadingUnit,
+  unitLoadError,
   onSelectionChange,
   onLoadUnit,
   onCloseLoadDialog,
@@ -100,6 +102,7 @@ export function MultiUnitTabsEmptyState({
         onConfigureNewUnit={onOpenNewTabModal}
         isOpen={isLoadDialogOpen}
         isLoadingUnit={isLoadingUnit}
+        unitLoadError={unitLoadError}
         onSelectionChange={onSelectionChange}
         onLoadUnit={onLoadUnit}
         onCancel={onCloseLoadDialog}

@@ -107,7 +107,7 @@ export function UnitTab({
   return (
     <div
       ref={tabRef}
-      className={`group flex min-h-11 max-w-[220px] min-w-[140px] shrink-0 items-center gap-1 rounded-t border-b-2 pl-2 transition-colors lg:max-w-[320px] ${isActive ? 'max-sm:w-full max-sm:max-w-full' : ''} ${
+      className={`group flex min-h-11 max-w-[220px] min-w-[140px] shrink-0 items-center gap-1 rounded-t border-b-2 pl-2 transition-colors lg:max-w-[320px] ${isActive ? 'max-sm:w-full max-sm:max-w-full max-sm:min-w-0' : ''} ${
         isActive
           ? 'border-accent bg-surface-raised text-text-theme-primary'
           : 'text-text-theme-secondary [@media(hover:hover)]:hover:text-text-theme-primary border-transparent bg-transparent'
@@ -146,7 +146,7 @@ export function UnitTab({
           >
             <span
               data-unit-tab-name
-              className="min-w-0 truncate max-sm:text-[13px] max-sm:leading-5 max-sm:font-medium"
+              className="min-w-0 truncate max-sm:text-[0.8125rem] max-sm:leading-tight max-sm:font-medium"
             >
               {tab.name}
             </span>

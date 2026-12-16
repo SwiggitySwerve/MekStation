@@ -44,11 +44,17 @@ export async function renderToCanvasHighDPI(
   const img = new Image();
 
   try {
-    await new Promise<void>((resolve, reject) => {
-      img.onload = () => resolve();
-      img.onerror = () => reject(new Error('Failed to load SVG image'));
-      img.src = url;
-    });
+    const load = (source: string) =>
+      new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error('Failed to load SVG image'));
+        img.src = source;
+      });
+    // WebKit can refuse even a local blob URL while disconnected. Decode
+    // the identical finished drawing inline without fetching any artwork.
+    await load(url).catch(() =>
+      load(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgString)}`),
+    );
 
     const ctx = canvas.getContext('2d');
     if (!ctx) {

@@ -1,10 +1,8 @@
 import React, { useCallback, useMemo, useRef } from 'react';
 
-import {
-  MINIMAP_SIZE,
-  minimapPixelToWorld,
-  type IWorldBounds,
-} from './minimapGeometry';
+import { minimapPixelToWorld, type IWorldBounds } from './minimapGeometry';
+
+type MinimapFrame = { readonly width: number; readonly height: number };
 
 type MinimapViewportRect = {
   readonly x: number;
@@ -18,9 +16,16 @@ type MutableWorldDelta = { x: number; y: number };
 
 interface UseMinimapInteractionsArgs {
   readonly bounds: IWorldBounds;
+  /** The minimap's pixel frame (its svg viewBox). */
+  readonly frame: MinimapFrame;
   readonly viewportRect: MinimapViewportRect;
   readonly onCenterAt: (worldPoint: WorldPoint) => void;
   readonly onDragPan: (worldDelta: WorldPoint) => void;
+  /**
+   * Maps a clicked locator world point to the point `onCenterAt` receives.
+   * Omitted, the click point passes through unchanged.
+   */
+  readonly resolveCenter?: (point: WorldPoint) => WorldPoint;
 }
 
 interface MinimapDragRefs {
@@ -33,6 +38,7 @@ const DRAG_EMIT_INTERVAL_MS = 66;
 
 function eventToMinimapPixel(
   svg: SVGSVGElement | null,
+  frame: MinimapFrame,
   clientX: number,
   clientY: number,
 ): { x: number; y: number } | null {
@@ -40,8 +46,8 @@ function eventToMinimapPixel(
   const rect = svg.getBoundingClientRect();
   if (rect.width === 0 || rect.height === 0) return null;
   return {
-    x: ((clientX - rect.left) / rect.width) * MINIMAP_SIZE,
-    y: ((clientY - rect.top) / rect.height) * MINIMAP_SIZE,
+    x: ((clientX - rect.left) / rect.width) * frame.width,
+    y: ((clientY - rect.top) / rect.height) * frame.height,
   };
 }
 
@@ -113,9 +119,11 @@ function cancelScheduledFlush(refs: MinimapDragRefs): void {
 
 export function useMinimapInteractions({
   bounds,
+  frame,
   viewportRect,
   onCenterAt,
   onDragPan,
+  resolveCenter,
 }: UseMinimapInteractionsArgs): {
   readonly svgRef: React.RefObject<SVGSVGElement | null>;
   readonly handleMouseDown: (e: React.MouseEvent<SVGSVGElement>) => void;
@@ -137,16 +145,26 @@ export function useMinimapInteractions({
 
   const eventToWorld = useCallback(
     (clientX: number, clientY: number): WorldPoint | null => {
-      const pixel = eventToMinimapPixel(svgRef.current, clientX, clientY);
-      return pixel ? minimapPixelToWorld(pixel, bounds, MINIMAP_SIZE) : null;
+      const pixel = eventToMinimapPixel(
+        svgRef.current,
+        frame,
+        clientX,
+        clientY,
+      );
+      return pixel ? minimapPixelToWorld(pixel, bounds, frame) : null;
     },
-    [bounds],
+    [bounds, frame],
   );
 
   const handleMouseDown = useCallback(
     (e: React.MouseEvent<SVGSVGElement>) => {
       if (e.button !== 0) return;
-      const pixel = eventToMinimapPixel(svgRef.current, e.clientX, e.clientY);
+      const pixel = eventToMinimapPixel(
+        svgRef.current,
+        frame,
+        e.clientX,
+        e.clientY,
+      );
       if (!pixel) return;
 
       if (pointInsideRect(pixel, viewportRect)) {
@@ -159,9 +177,9 @@ export function useMinimapInteractions({
       }
 
       const world = eventToWorld(e.clientX, e.clientY);
-      if (world) onCenterAt(world);
+      if (world) onCenterAt(resolveCenter ? resolveCenter(world) : world);
     },
-    [eventToWorld, onCenterAt, viewportRect],
+    [eventToWorld, frame, onCenterAt, resolveCenter, viewportRect],
   );
 
   const handleMouseMove = useCallback(
@@ -176,9 +194,14 @@ export function useMinimapInteractions({
         lastClientY: e.clientY,
       };
 
+      // Screen px over the rendered svg box: equal to the frame px unless
+      // the svg is scaled, which keeps the drag 1:1 with the outline.
+      const rect = svgRef.current?.getBoundingClientRect();
+      const pxW = rect && rect.width > 0 ? rect.width : frame.width;
+      const pxH = rect && rect.height > 0 ? rect.height : frame.height;
       const worldDelta = {
-        x: dxScreen * (bounds.width / MINIMAP_SIZE),
-        y: dyScreen * (bounds.height / MINIMAP_SIZE),
+        x: dxScreen * (bounds.width / pxW),
+        y: dyScreen * (bounds.height / pxH),
       };
       pendingDragRef.current = accumulateDrag(
         pendingDragRef.current,
@@ -186,7 +209,7 @@ export function useMinimapInteractions({
       );
       scheduleDragFlush(dragRefs, onDragPan);
     },
-    [bounds.width, bounds.height, dragRefs, onDragPan],
+    [bounds.width, bounds.height, dragRefs, frame, onDragPan],
   );
 
   const handleMouseUp = useCallback(() => {

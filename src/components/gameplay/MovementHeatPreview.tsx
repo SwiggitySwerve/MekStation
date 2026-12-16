@@ -16,10 +16,11 @@
 
 import React from 'react';
 
-import type { MovementHeatProfile } from '@/types/gameplay';
+import type { MovementHeatProfile, MovementType } from '@/types/gameplay';
 
-import { MovementType } from '@/types/gameplay';
 import { calculateMovementHeat } from '@/utils/gameplay/movement';
+
+import { movementTypeLabel } from './movementTypeLabels';
 
 export interface MovementHeatPreviewProps {
   /** The movement type the player is currently planning. */
@@ -41,15 +42,6 @@ export interface MovementHeatPreviewProps {
   className?: string;
 }
 
-const MOVEMENT_TYPE_LABEL: Record<MovementType, string> = {
-  [MovementType.Stationary]: 'Stationary',
-  [MovementType.Walk]: 'Walk',
-  [MovementType.Run]: 'Run',
-  [MovementType.Sprint]: 'Sprint',
-  [MovementType.Evade]: 'Evade',
-  [MovementType.Jump]: 'Jump',
-};
-
 export function MovementHeatPreview({
   movementType,
   heatGenerated,
@@ -60,7 +52,7 @@ export function MovementHeatPreview({
   const heat =
     heatGenerated ??
     calculateMovementHeat(movementType, jumpHexes, { movementHeatProfile });
-  const label = MOVEMENT_TYPE_LABEL[movementType] ?? 'Move';
+  const label = movementTypeLabel(movementType);
 
   return (
     <div

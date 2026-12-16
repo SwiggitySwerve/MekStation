@@ -15,20 +15,13 @@
  * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-movement-intent/spec.md
  */
 
-import React from 'react';
+import React, { useId } from 'react';
 
 import type { IBudgetOption } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
 
-const MODE_LABEL: Readonly<Record<MovementType, string>> = {
-  [MovementType.Stationary]: 'Stationary',
-  [MovementType.Walk]: 'Walk',
-  [MovementType.Run]: 'Run',
-  [MovementType.Sprint]: 'Sprint',
-  [MovementType.Evade]: 'Evade',
-  [MovementType.Jump]: 'Jump',
-};
+import { MOVEMENT_TYPE_LABEL } from '../movementTypeLabels';
 
 export interface BudgetResolverProps {
   /** The affordable budgets (Live Intersection's affordable set). */
@@ -51,6 +44,11 @@ export interface BudgetResolverProps {
    * do next for it to enable). Null when Lock In is actionable.
    */
   readonly hint?: string | null;
+  /**
+   * Outcome notice for the last Lock In (e.g. a declined order). Announced
+   * politely and shown in the hint slot in place of `hint`.
+   */
+  readonly feedback?: string | null;
 }
 
 // "enemy to-hit +N" — the modifier applies to ENEMIES shooting at this
@@ -83,21 +81,29 @@ function BudgetOptionRow({
       data-budget-heat={budget.heatGenerated}
       data-budget-to-hit={budget.attackerToHitModifier}
       aria-pressed={selected}
-      aria-label={`${MODE_LABEL[budget.mode]} budget ${budget.budgetMp} MP; heat +${budget.heatGenerated}; ${formatToHit(budget.attackerToHitModifier)}`}
-      className={`flex flex-col items-start gap-0.5 rounded border px-3 py-2 text-left text-sm transition-colors focus:ring-2 focus:outline-none ${
+      aria-label={`${MOVEMENT_TYPE_LABEL[budget.mode]} budget ${budget.budgetMp} MP; heat +${budget.heatGenerated}; ${formatToHit(budget.attackerToHitModifier)}`}
+      // Two tight lines (mode + MP, then heat + to-hit): 40px for fine
+      // pointers, 44px for coarse ones.
+      // Selection is amber with a check glyph, never colour alone.
+      className={`focus-visible:ring-tactical-primary flex min-h-11 flex-col items-start justify-center rounded-md border px-2.5 py-1 text-left text-xs leading-4 transition-colors focus-visible:ring-2 focus-visible:outline-none pointer-fine:min-h-10 ${
         selected
-          ? 'text-text-theme-primary border-blue-500 bg-blue-950/40'
-          : 'border-border-theme bg-surface-raised hover:bg-surface-deep text-text-theme-primary'
+          ? 'border-tactical-primary bg-tactical-primary/10 text-tactical-text-strong'
+          : 'border-tactical-border bg-tactical-surface-raised text-tactical-text hover:border-tactical-primary/60 hover:bg-tactical-surface-hover'
       }`}
     >
-      <span className="flex items-center gap-2 font-medium">
-        {MODE_LABEL[budget.mode]}
-        <span className="text-text-theme-secondary text-xs">
+      <span className="flex items-center gap-1.5 font-semibold">
+        {selected && (
+          <span aria-hidden="true" className="text-tactical-primary">
+            {'✓'}
+          </span>
+        )}
+        {MOVEMENT_TYPE_LABEL[budget.mode]}
+        <span className="text-tactical-text-muted font-normal tabular-nums">
           {budget.budgetMp} MP
         </span>
         {forced && (
           <span
-            className="rounded bg-amber-950/60 px-1 text-xs text-amber-100"
+            className="bg-tactical-warning/15 text-tactical-warning rounded px-1 text-[10px]"
             data-testid={`budget-forced-badge-${budget.mode}`}
           >
             Forced
@@ -105,7 +111,7 @@ function BudgetOptionRow({
         )}
       </span>
       <span
-        className="text-text-theme-secondary text-xs"
+        className="text-tactical-text-secondary text-[11px] tabular-nums"
         data-testid={`budget-consequences-${budget.mode}`}
       >
         {`Heat +${budget.heatGenerated} · ${formatToHit(budget.attackerToHitModifier)}`}
@@ -122,30 +128,36 @@ export function BudgetResolver({
   onPickMode,
   onLockIn,
   hint = null,
+  feedback = null,
 }: BudgetResolverProps): React.ReactElement {
   const forced = affordableBudgets.length === 1;
   const lockInDisabled =
     lockBlocked || (pendingMode === null && !stationaryLockIn);
+  const hintId = useId();
+  const feedbackId = useId();
+  const visibleHint = feedback ? null : hint;
 
   return (
     <div
-      className="flex flex-col gap-1"
+      className="flex min-w-0 flex-col gap-1"
       data-testid="movement-budget-resolver"
       data-resolver-forced={forced ? 'true' : undefined}
       data-resolver-affordable-count={affordableBudgets.length}
       role="group"
       aria-label="Movement budget resolver"
     >
-      <span className="text-text-theme-secondary text-xs font-semibold uppercase">
-        Budget
+      <span className="text-tactical-text-muted text-[10px] font-semibold tracking-wider uppercase">
+        Mode
       </span>
-      <div className="flex flex-wrap items-stretch gap-2">
+      {/* Modes and Lock In share one aligned row so the next choice and the
+          commit sit together; Lock In wraps beneath only when narrow. */}
+      <div className="flex flex-wrap items-stretch gap-1.5">
         {affordableBudgets.length === 0 && (
           <span
-            className="text-text-theme-secondary text-xs"
+            className="text-tactical-text-muted self-center text-xs"
             data-testid="movement-budget-resolver-none"
           >
-            No budget affords this composition.
+            No mode can complete this order.
           </span>
         )}
         {affordableBudgets.map((budget) => (
@@ -157,10 +169,6 @@ export function BudgetResolver({
             onPickMode={onPickMode}
           />
         ))}
-      </div>
-      {/* Lock In + its enablement hint share one row so the guidance sits
-          directly beside the control it explains (re-audit VD-03/UXF-03). */}
-      <div className="mt-1 flex flex-wrap items-center gap-3">
         <button
           type="button"
           disabled={lockInDisabled}
@@ -170,35 +178,55 @@ export function BudgetResolver({
             else if (pendingMode !== null) onLockIn(pendingMode);
           }}
           data-testid="movement-lock-in-btn"
+          data-lock-tone={lockInDisabled ? 'disabled' : 'primary'}
           aria-disabled={lockInDisabled}
+          aria-describedby={
+            feedback ? feedbackId : visibleHint ? hintId : undefined
+          }
           aria-label={
             lockBlocked
-              ? 'Lock in movement (blocked: composition exceeds every budget)'
+              ? 'Lock in movement (blocked: no valid movement mode)'
               : stationaryLockIn
-                ? 'Lock in movement as Stationary'
+                ? 'Hold position (lock in as Stationary)'
                 : pendingMode === null
                   ? 'Lock in movement (select a budget first)'
-                  : `Lock in movement at ${MODE_LABEL[pendingMode]}`
+                  : `Lock in movement at ${MOVEMENT_TYPE_LABEL[pendingMode]}`
           }
           // Disabled state keeps BUTTON chrome (border + fill) so it reads as
           // a disabled control, not stray dim text (re-audit VD-03/A11Y-R8).
-          className={`min-h-[40px] rounded border px-4 py-2 text-sm font-semibold transition-colors focus:ring-2 focus:ring-offset-2 focus:outline-none ${
+          className={`focus-visible:ring-tactical-primary focus-visible:ring-offset-tactical-surface ml-auto min-h-11 shrink-0 rounded-md border px-4 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none pointer-fine:min-h-10 ${
             lockInDisabled
-              ? 'border-border-theme bg-surface-raised/60 text-text-theme-secondary cursor-not-allowed'
-              : 'cursor-pointer border-blue-500 bg-blue-600 text-white hover:bg-blue-500 focus:ring-blue-400'
+              ? 'border-tactical-border bg-tactical-surface-raised/60 text-tactical-text-muted cursor-not-allowed'
+              : 'border-tactical-primary bg-tactical-primary text-tactical-surface hover:bg-tactical-primary-hover cursor-pointer'
           }`}
         >
-          Lock In
+          {stationaryLockIn ? 'Hold position' : 'Lock In'}
         </button>
-        {hint && (
-          <span
-            className="text-text-theme-secondary text-xs"
-            data-testid="movement-lock-in-hint"
-          >
-            {hint}
-          </span>
-        )}
       </div>
+      {/* The enablement hint sits directly under Lock In and describes it
+          (re-audit VD-03/UXF-03). */}
+      {visibleHint && (
+        <span
+          id={hintId}
+          className="text-tactical-text-secondary text-[11px] leading-4"
+          data-testid="movement-lock-in-hint"
+        >
+          {visibleHint}
+        </span>
+      )}
+      {/* Always mounted so screen readers announce a new outcome; when empty
+          it is sr-only (out of flow), so it adds no row or gap. */}
+      <span
+        id={feedbackId}
+        role="status"
+        aria-live="polite"
+        className={
+          feedback ? 'text-tactical-warning text-[11px] leading-4' : 'sr-only'
+        }
+        data-testid="movement-lock-in-feedback"
+      >
+        {feedback}
+      </span>
     </div>
   );
 }

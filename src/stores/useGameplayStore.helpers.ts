@@ -14,6 +14,10 @@ import {
 } from '@/types/gameplay';
 import { deriveValidWeaponTargetIds } from '@/utils/gameplay/combatTargetIds';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
+import {
+  buildViewerVisibility,
+  isUnitHiddenFromViewer,
+} from '@/utils/gameplay/viewerVisibility';
 
 import {
   hasPhaseHoldingAnimation,
@@ -325,12 +329,70 @@ function handleWeaponAttackTokenClick(
     return;
   }
 
-  if (
-    context.unitSide === GameSide.Opponent &&
-    context.interactivePhase === InteractivePhase.SelectTarget
-  ) {
-    selectWeaponTarget(context);
+  if (context.unitSide !== GameSide.Opponent) return;
+
+  if (context.interactivePhase === InteractivePhase.SelectTarget) {
+    focusWeaponTarget(context, WeaponTargetFocusMode.Initial);
+    return;
   }
+
+  if (context.interactivePhase === InteractivePhase.SelectWeapons) {
+    focusWeaponTarget(context, WeaponTargetFocusMode.Refocus);
+  }
+}
+
+enum WeaponTargetFocusMode {
+  /** First enemy click from SelectTarget. */
+  Initial = 'initial',
+  /** Later enemy click from SelectWeapons, moving the working target. */
+  Refocus = 'refocus',
+}
+
+/**
+ * Target-first map interaction (attack-phase-intent-composer, D6;
+ * tactical-attack-intent, "Target-first focus drives weapon toggles"): an
+ * enemy click focuses the composer's working target so weapon toggles assign
+ * against it. Never declares anything itself; the legacy attackPlan update is
+ * the transitional single-target mirror and follows only valid targets.
+ * Existing assignments keep their targets.
+ *
+ * A click on an enemy fog hides from the viewer changes nothing, so it never
+ * reveals what fog hides. The first focus admits a visible invalid enemy so
+ * the palette can explain why it is blocked; a refocus admits only a valid
+ * target, so a stray click never drops the working target.
+ */
+function focusWeaponTarget(
+  context: WeaponAttackTokenClickContext,
+  mode: WeaponTargetFocusMode,
+): void {
+  const storeState = context.get();
+  if (isHiddenFromInteractiveViewer(context, storeState.session)) return;
+
+  const targetIds =
+    mode === WeaponTargetFocusMode.Initial &&
+    storeState.validTargetIds.length > 0
+      ? storeState.validTargetIds
+      : deriveSelectableWeaponTargetIds(context.interactiveSession, storeState);
+  const isValidTarget = targetIds.includes(context.unitId);
+  if (!isValidTarget && mode === WeaponTargetFocusMode.Refocus) return;
+
+  context.set((state) => ({
+    attackIntent: focusTargetReducer(state.attackIntent, context.unitId),
+  }));
+  if (isValidTarget) context.selectAttackTarget(context.unitId);
+}
+
+function isHiddenFromInteractiveViewer(
+  context: WeaponAttackTokenClickContext,
+  session: IGameSession | null,
+): boolean {
+  if (!session || session.config.fogOfWar !== true) return false;
+  const grid =
+    typeof context.interactiveSession.getGrid === 'function'
+      ? context.interactiveSession.getGrid()
+      : null;
+  const viewer = buildViewerVisibility(session, grid, GameSide.Player);
+  return isUnitHiddenFromViewer(viewer, context.unitId);
 }
 
 function selectWeaponAttacker(context: WeaponAttackTokenClickContext): void {
@@ -344,25 +406,6 @@ function selectWeaponAttacker(context: WeaponAttackTokenClickContext): void {
     interactivePhase: InteractivePhase.SelectTarget,
     validTargetIds: targetIds,
   }));
-}
-
-function selectWeaponTarget(context: WeaponAttackTokenClickContext): void {
-  // Target-first map interaction (attack-phase-intent-composer, D6): an
-  // enemy click focuses the composer's working target so weapon toggles
-  // assign against it. Never declares anything itself — the legacy
-  // attackPlan update below is the transitional single-target mirror.
-  context.set((state) => ({
-    attackIntent: focusTargetReducer(state.attackIntent, context.unitId),
-  }));
-
-  const storeState = context.get();
-  const targetIds =
-    storeState.validTargetIds.length > 0
-      ? storeState.validTargetIds
-      : deriveSelectableWeaponTargetIds(context.interactiveSession, storeState);
-  if (!targetIds.includes(context.unitId)) return;
-
-  context.selectAttackTarget(context.unitId);
 }
 
 export function skipPhaseLogic(

@@ -1,0 +1,558 @@
+/**
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ */
+import { render, screen } from '@testing-library/react';
+import React from 'react';
+
+import type { IHexTerrain, IMechToken, IUnitToken } from '@/types/gameplay';
+
+import {
+  createTabletopProjection,
+  projectTabletopVertex,
+  tabletopHeadingDegrees,
+} from '@/components/gameplay/HexMapDisplay/tabletopProjection';
+import { WeightClass } from '@/types/enums/WeightClass';
+import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
+
+import { buildMechModel } from '../mechKit';
+import { measureMechModelBounds } from '../mechMesh';
+import { TabletopLabels } from '../TabletopLabels';
+import { headingArrowPoints } from '../TabletopLabels.headingTag';
+import { tabletopLabelModelBounds } from '../TabletopLabels.modelBounds';
+import { TabletopMech } from '../TabletopMech';
+import { tabletopMiniature } from '../tabletopMiniature';
+
+const hexes = [
+  { q: 0, r: 0 },
+  { q: 1, r: 0 },
+  { q: 0, r: 1 },
+  { q: 3, r: 0 },
+  { q: 4, r: 0 },
+];
+
+function mech(overrides: Partial<IMechToken>): IUnitToken {
+  return {
+    unitType: TokenUnitType.Mech,
+    unitId: 'u',
+    name: 'Wasp WSP-1A',
+    designation: 'WSP-1A',
+    side: GameSide.Player,
+    position: { q: 0, r: 0 },
+    facing: Facing.North,
+    isSelected: false,
+    isValidTarget: false,
+    isDestroyed: false,
+    ...overrides,
+  };
+}
+
+function renderLabels(
+  tokens: readonly IUnitToken[],
+  rotationStep = 0,
+  scale = 1,
+) {
+  const projection = createTabletopProjection(
+    hexes,
+    new Map(),
+    rotationStep as 0,
+  );
+  return render(
+    <svg>
+      <TabletopLabels tokens={tokens} projection={projection} scale={scale} />
+    </svg>,
+  );
+}
+
+describe('TabletopLabels', () => {
+  describe('chosen target marker', () => {
+    const renderTargeted = (
+      tokens: readonly IUnitToken[],
+      targetUnitId: string | null,
+    ) =>
+      render(
+        <svg>
+          <TabletopLabels
+            tokens={tokens}
+            projection={createTabletopProjection(hexes, new Map(), 0)}
+            scale={1}
+            targetUnitId={targetUnitId}
+          />
+        </svg>,
+      );
+    const enemy = (unitId: string, name: string, q: number) =>
+      mech({
+        unitId,
+        name,
+        side: GameSide.Opponent,
+        isValidTarget: true,
+        position: { q, r: 0 },
+      });
+
+    it('marks only the chosen target among valid targets, accessibly', () => {
+      const { container } = renderTargeted(
+        [
+          mech({ unitId: 'w', name: 'Wolverine WVR-6R' }),
+          enemy('wasp', 'Wasp WSP-1A', 3),
+          enemy('sting', 'Stinger STG-3R', 4),
+        ],
+        'sting',
+      );
+      const markers = screen.getAllByTestId('tabletop-label-target-marker');
+      expect(markers).toHaveLength(1);
+      const tag = markers[0].closest('[data-testid="tabletop-label"]');
+      expect(tag?.getAttribute('data-unit-id')).toBe('sting');
+      expect(tag?.getAttribute('data-chosen-target')).toBe('true');
+      expect(
+        screen.getByTestId('tabletop-label-target-caption').textContent,
+      ).toBe('Target');
+      expect(
+        screen.getByRole('img', {
+          name: /^Stinger STG-3R, opposing, facing north, chosen target$/,
+        }),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('img', {
+          name: /^Wasp WSP-1A, opposing, facing north$/,
+        }),
+      ).toBeTruthy();
+      expect(
+        container.querySelectorAll('[data-chosen-target="true"]'),
+      ).toHaveLength(1);
+      expect(markers[0].getAttribute('pointer-events')).toBe('none');
+      // Heading well and name still drawn on the marked tag.
+      expect(
+        tag?.querySelector('[data-testid="tabletop-heading-arrow"]'),
+      ).not.toBeNull();
+      expect(tag?.textContent).toContain('Stinger');
+    });
+
+    it('never marks hidden, last-known, mounted, destroyed or absent targets', () => {
+      const cases: readonly IUnitToken[] = [
+        mech({ unitId: 't', side: GameSide.Opponent, fogStatus: 'hidden' }),
+        mech({
+          unitId: 't',
+          side: GameSide.Opponent,
+          fogStatus: 'lastKnown',
+          lastKnownPosition: { q: 1, r: 0 },
+        }),
+        mech({ unitId: 't', side: GameSide.Opponent, isDestroyed: true }),
+        {
+          ...mech({ unitId: 't', side: GameSide.Opponent }),
+          unitType: TokenUnitType.BattleArmor,
+          mountedOn: 'carrier',
+        } as unknown as IUnitToken,
+      ];
+      for (const token of cases) {
+        const { container, unmount } = renderTargeted([token], 't');
+        expect(
+          container.querySelector(
+            '[data-testid="tabletop-label-target-marker"]',
+          ),
+        ).toBeNull();
+        expect(container.innerHTML).not.toMatch(/chosen target/);
+        unmount();
+      }
+      const { container } = renderTargeted(
+        [enemy('x', 'Wasp WSP-1A', 3)],
+        null,
+      );
+      expect(
+        container.querySelector('[data-testid="tabletop-label-target-marker"]'),
+      ).toBeNull();
+    });
+
+    it('keeps the tag plate geometry and slot unchanged', () => {
+      const plate = (target: string | null) => {
+        const { container, unmount } = renderTargeted(
+          [enemy('sting', 'Stinger STG-3R', 4)],
+          target,
+        );
+        const tag = container.querySelector('[data-testid="tabletop-label"]');
+        const rect = Array.from(tag?.querySelectorAll('rect') ?? []).find(
+          (r) => !r.closest('[data-testid="tabletop-label-target-marker"]'),
+        );
+        const out = {
+          slot: tag?.getAttribute('data-slot'),
+          detail: tag?.getAttribute('data-detail'),
+          width: rect?.getAttribute('width'),
+          height: rect?.getAttribute('height'),
+          move: tag?.querySelector('g')?.getAttribute('transform'),
+        };
+        unmount();
+        return out;
+      };
+      expect(plate('sting')).toEqual(plate(null));
+    });
+  });
+
+  it('draws nothing at all for hidden or last-known contacts', () => {
+    const { container } = renderLabels([
+      mech({ unitId: 'h', name: 'Secret SCR-1', fogStatus: 'hidden' }),
+      mech({
+        unitId: 'l',
+        name: 'Ghost GST-2',
+        fogStatus: 'lastKnown',
+        lastKnownPosition: { q: 1, r: 0 },
+      }),
+    ]);
+    expect(
+      container.querySelector('[data-testid="tabletop-label"]'),
+    ).toBeNull();
+    expect(container.textContent).not.toMatch(/Secret|Ghost/);
+    expect(container.innerHTML).not.toMatch(/Secret|Ghost|facing/);
+  });
+
+  it('names same-design units uniquely and keeps tags non-interactive', () => {
+    const { container } = renderLabels([
+      mech({ unitId: 'b', position: { q: 1, r: 0 } }),
+      mech({ unitId: 'a' }),
+      mech({
+        unitId: 's',
+        name: 'Stinger STG-3R',
+        side: GameSide.Opponent,
+        position: { q: 4, r: 0 },
+      }),
+    ]);
+    expect(
+      screen.getByRole('img', {
+        name: /^Wasp WSP-1A 1, allied, facing north$/,
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('img', { name: /^Wasp WSP-1A 2, allied/ }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('img', { name: /^Stinger STG-3R, opposing/ }),
+    ).toBeTruthy();
+    expect(container.textContent).toContain('Wasp 1');
+    expect(container.textContent).toContain('Wasp 2');
+    expect(container.textContent).toContain('Stinger');
+    expect(
+      container.querySelector('[data-testid="tabletop-label-side-opposing"]'),
+    ).not.toBeNull();
+    const root = screen.getByTestId('tabletop-labels');
+    expect(root.getAttribute('pointer-events')).toBe('none');
+    for (const text of Array.from(container.querySelectorAll('text'))) {
+      expect(Number(text.getAttribute('font-size'))).toBeGreaterThanOrEqual(11);
+    }
+  });
+
+  it('rotates the arrow with camera and unit facing via the projection owner', () => {
+    renderLabels([mech({ unitId: 'a', facing: Facing.Southeast })], 2);
+    const arrow = screen.getByTestId('tabletop-heading-arrow');
+    const expected = tabletopHeadingDegrees(Facing.Southeast, 2);
+    expect(arrow.getAttribute('transform')).toBe(`rotate(${expected})`);
+  });
+
+  it('counter-scales tags to fixed CSS pixels', () => {
+    const { container } = renderLabels([mech({ unitId: 'a' })], 0, 2);
+    expect(container.innerHTML).toContain('scale(0.5)');
+  });
+
+  it('shows no live heading on a wreck', () => {
+    renderLabels([mech({ unitId: 'a', isDestroyed: true })]);
+    expect(screen.queryByTestId('tabletop-heading-arrow')).toBeNull();
+    expect(screen.getByTestId('tabletop-heading-wreck')).toBeTruthy();
+    expect(screen.getByRole('img', { name: /destroyed$/ })).toBeTruthy();
+  });
+
+  it('keeps the arrow at least 10×10 CSS px in the smallest well', () => {
+    const points = headingArrowPoints(14)
+      .split(' ')
+      .map((pair) => pair.split(',').map(Number));
+    const xs = points.map(([x]) => x);
+    const ys = points.map(([, y]) => y);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThanOrEqual(10);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThanOrEqual(10);
+  });
+  it('draws a long-shafted, broad-pointed arrow, not a chevron', () => {
+    const size = 14;
+    const pts = headingArrowPoints(size)
+      .split(' ')
+      .map((pair) => pair.split(',').map(Number));
+    expect(pts.length).toBeGreaterThanOrEqual(7);
+    const ys = pts.map(([, y]) => y);
+    const tail = Math.max(...ys);
+    const head = Math.max(...pts.map(([x]) => Math.abs(x)));
+    const shaft = Math.max(
+      ...pts.filter(([, y]) => y === tail).map(([x]) => Math.abs(x)),
+    );
+    // Broad point at least 2.5x the shaft, shaft reaching well behind centre.
+    expect(head).toBeGreaterThanOrEqual(shaft * 2.5);
+    expect(tail).toBeGreaterThanOrEqual(size * 0.3);
+    // The arrow fits inside the well ring.
+    for (const [x, y] of pts) {
+      expect(Math.hypot(x, y)).toBeLessThanOrEqual(size / 2 - 1.5);
+    }
+  });
+
+  describe('clearance over the real miniature silhouettes', () => {
+    const MINIS: ReadonlyArray<[string, WeightClass]> = [
+      ['Wasp WSP-1A', WeightClass.LIGHT],
+      ['Stinger STG-3R', WeightClass.LIGHT],
+      ['Wolverine WVR-6R', WeightClass.MEDIUM],
+      ['Catapult CPLT-C1', WeightClass.HEAVY],
+      ['Longbow LGB-0W', WeightClass.ASSAULT],
+      ['Atlas AS7-D', WeightClass.ASSAULT],
+    ];
+
+    /** Screen-aligned outline bounds of the drawn model, incl. keyline. */
+    function silhouette(
+      name: string,
+      weightClass: WeightClass,
+      rotationStep: number,
+      facing: Facing,
+    ) {
+      const projection = createTabletopProjection(
+        hexes,
+        new Map(),
+        rotationStep as 0,
+      );
+      const { container, unmount } = render(
+        <svg>
+          <TabletopMech
+            token={
+              mech({ unitId: 'm', name, weightClass, facing }) as IMechToken
+            }
+            projection={projection}
+            destroyed={false}
+          />
+        </svg>,
+      );
+      const d = container
+        .querySelector('[data-testid="tabletop-mech-model"] path')!
+        .getAttribute('d')!;
+      unmount();
+      const nums = (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+      const ys = nums.filter((_, i) => i % 2 === 1);
+      return { top: Math.min(...ys) - 1.1 };
+    }
+
+    /** Plate (or chip) rect of the single tag, CSS px around the anchor. */
+    function tagRect(container: HTMLElement) {
+      const tag = container.querySelector('[data-testid="tabletop-label"]')!;
+      const move = tag.querySelector('g[transform^="translate"]')!;
+      const [x, y] = move
+        .getAttribute('transform')!
+        .match(/-?\d+(?:\.\d+)?/g)!
+        .map(Number);
+      const rect = move.querySelector('rect');
+      const height = rect
+        ? Number(rect.getAttribute('height'))
+        : Number(tag.getAttribute('data-well-size'));
+      return { x, y, height };
+    }
+
+    it('reserves the entire outline through all six headings and independent torso turns', () => {
+      for (const [name, weightClass] of MINIS) {
+        const token = mech({ name, weightClass }) as IMechToken;
+        const descriptor = tabletopMiniature(token);
+        const parts = buildMechModel(descriptor);
+        const box = tabletopLabelModelBounds(token, 0);
+        for (let headingSteps = 0; headingSteps < 6; headingSteps++) {
+          for (let twistSteps = -2; twistSteps <= 3; twistSteps++) {
+            const bounds = measureMechModelBounds(
+              parts,
+              { headingSteps, twistSteps, posture: descriptor.posture },
+              projectTabletopVertex,
+            );
+            expect(box.top).toBeLessThanOrEqual(bounds.minY - 1);
+            expect(box.bottom).toBeGreaterThanOrEqual(bounds.maxY + 1);
+            expect(box.halfWidth).toBeGreaterThanOrEqual(
+              Math.max(-bounds.minX, bounds.maxX) + 1,
+            );
+          }
+        }
+      }
+    });
+
+    it('distinguishes a light scout, a medium and an assault by height across turns', () => {
+      const tallest = (name: string, weight: WeightClass) =>
+        Math.max(
+          ...Array.from(
+            { length: 6 },
+            (_, step) => -silhouette(name, weight, step, Facing.North).top,
+          ),
+        );
+      const light = tallest('Wasp WSP-1A', WeightClass.LIGHT);
+      const medium = tallest('Wolverine WVR-6R', WeightClass.MEDIUM);
+      const assault = tallest('Atlas AS7-D', WeightClass.ASSAULT);
+      expect(medium / light).toBeGreaterThanOrEqual(1.2);
+      expect(assault / light).toBeGreaterThanOrEqual(1.5);
+      expect(assault).toBeLessThan(67.5);
+    });
+
+    it.each(MINIS)(
+      '%s: the plate clears the head by 4-6px at the tallest heading',
+      (name, weightClass) => {
+        for (const scale of [1, 2]) {
+          let tightest = Infinity;
+          for (let step = 0; step < 6; step += 1) {
+            for (const facing of [Facing.North, Facing.Southeast]) {
+              const head = silhouette(name, weightClass, step, facing);
+              const { container, unmount } = renderLabels(
+                [mech({ unitId: 'm', name, weightClass, facing })],
+                step,
+                scale,
+              );
+              const rect = tagRect(container);
+              unmount();
+              const gap = head.top * scale - (rect.y + rect.height);
+              expect(gap).toBeGreaterThanOrEqual(4);
+              tightest = Math.min(tightest, gap);
+            }
+          }
+          expect(tightest).toBeLessThanOrEqual(6.5);
+        }
+      },
+    );
+
+    it('keeps every plate off adjacent and cliff-top minis at all 6 camera steps', () => {
+      const ring = [
+        { q: 0, r: 0 },
+        { q: 1, r: 0 },
+        { q: 1, r: -1 },
+        { q: 0, r: -1 },
+        { q: -1, r: 0 },
+        { q: -1, r: 1 },
+        { q: 0, r: 1 },
+      ];
+      const terrain = new Map<string, IHexTerrain>([
+        ['0,1', { coordinate: { q: 0, r: 1 }, elevation: 3, features: [] }],
+        ['-1,0', { coordinate: { q: -1, r: 0 }, elevation: 2, features: [] }],
+      ]);
+      const tokens = [
+        mech({
+          unitId: 'atlas',
+          name: 'Atlas AS7-D',
+          weightClass: WeightClass.ASSAULT,
+          position: { q: 0, r: 0 },
+        }),
+        mech({
+          unitId: 'wasp',
+          name: 'Wasp WSP-1A',
+          weightClass: WeightClass.LIGHT,
+          position: { q: 0, r: 1 },
+          facing: Facing.Southwest,
+        }),
+        mech({
+          unitId: 'stinger',
+          name: 'Stinger STG-3R',
+          side: GameSide.Opponent,
+          weightClass: WeightClass.LIGHT,
+          position: { q: 1, r: 0 },
+          facing: Facing.Northeast,
+        }),
+        mech({
+          unitId: 'griffin',
+          name: 'Griffin GRF-1N',
+          weightClass: WeightClass.MEDIUM,
+          position: { q: -1, r: 0 },
+          isSelected: true,
+        }),
+      ] as IMechToken[];
+      const scale = 1;
+      for (let step = 0; step < 6; step += 1) {
+        const projection = createTabletopProjection(ring, terrain, step as 0);
+        const boxes = tokens.map((token) => {
+          const { container, unmount } = render(
+            <svg>
+              <TabletopMech
+                token={token}
+                projection={projection}
+                destroyed={false}
+              />
+            </svg>,
+          );
+          const d = container
+            .querySelector('[data-testid="tabletop-mech-model"] path')!
+            .getAttribute('d')!;
+          const wedge = container
+            .querySelector('[data-testid="tabletop-mech-wedge"]')!
+            .getAttribute('points')!;
+          unmount();
+          const nums = (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+          const xs = nums.filter((_, i) => i % 2 === 0);
+          const ys = nums.filter((_, i) => i % 2 === 1);
+          const tip = wedge
+            .split(' ')
+            .map((point) => point.split(',').map(Number));
+          const at = projection.screen(token.position);
+          return {
+            id: token.unitId,
+            tip: tip.map(([x, y]) => ({
+              x: (at.x + x) * scale,
+              y: (at.y + y) * scale,
+            })),
+            x: (at.x + Math.min(...xs) - 1.1) * scale,
+            y: (at.y + Math.min(...ys) - 1.1) * scale,
+            right: (at.x + Math.max(...xs) + 1.1) * scale,
+            bottom: (at.y + Math.max(...ys) + 1.1) * scale,
+          };
+        });
+        const { container, unmount } = render(
+          <svg>
+            <TabletopLabels
+              tokens={tokens}
+              projection={projection}
+              scale={scale}
+            />
+          </svg>,
+        );
+        const tags = Array.from(
+          container.querySelectorAll('[data-testid="tabletop-label"]'),
+        );
+        expect(tags).toHaveLength(tokens.length);
+        for (const tag of tags) {
+          const id = tag.getAttribute('data-unit-id')!;
+          const token = tokens.find((t) => t.unitId === id)!;
+          const at = projection.screen(token.position);
+          const move = tag.querySelector('g[transform^="translate"]')!;
+          const [lx, ly] = move
+            .getAttribute('transform')!
+            .match(/-?\d+(?:\.\d+)?/g)!
+            .map(Number);
+          const plate = move.querySelector('rect');
+          const size = Number(tag.getAttribute('data-well-size'));
+          const width = plate ? Number(plate.getAttribute('width')) : size;
+          const height = plate ? Number(plate.getAttribute('height')) : size;
+          const x = at.x * scale + lx;
+          const y = at.y * scale + ly;
+          for (const box of boxes) {
+            for (const vertex of box.tip) {
+              const covered =
+                x <= vertex.x &&
+                vertex.x <= x + width &&
+                y <= vertex.y &&
+                vertex.y <= y + height;
+              expect({ step, id, obscures: box.id, covered }).toEqual({
+                step,
+                id,
+                obscures: box.id,
+                covered: false,
+              });
+            }
+            if (box.id === id) continue;
+            const clash =
+              x < box.right &&
+              box.x < x + width &&
+              y < box.bottom &&
+              box.y < y + height;
+            expect({ step, id, over: box.id, clash }).toEqual({
+              step,
+              id,
+              over: box.id,
+              clash: false,
+            });
+          }
+        }
+        for (const text of Array.from(container.querySelectorAll('text'))) {
+          expect(Number(text.getAttribute('font-size'))).toBeGreaterThanOrEqual(
+            11,
+          );
+        }
+        unmount();
+      }
+    });
+  });
+});

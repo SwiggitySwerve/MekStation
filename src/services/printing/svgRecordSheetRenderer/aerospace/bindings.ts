@@ -18,10 +18,15 @@ import type {
   IRecordSheetEquipment,
 } from '@/types/printing';
 
+import { composeUnitName } from '@/utils/unit/composeUnitName';
+
 import type { PipFill, TextBindings } from '../templateRecordSheetRenderer';
 
 import { formatSheetBattleValue } from '../battleValueText';
-import { formatRecordSheetTonnageText } from '../recordSheetMassText';
+import {
+  formatRecordSheetTonnageText,
+  recordSheetMassContext,
+} from '../recordSheetMassText';
 import {
   AEROSPACE_TEMPLATE_IDS,
   VEHICLE_TEMPLATE_IDS,
@@ -118,16 +123,18 @@ export function bindAerospace(
 
   // --- Text bindings (catalogued IDs only) ---
   const texts: Record<string, string> = {
-    [AEROSPACE_TEMPLATE_IDS.type]: `${header.chassis} ${header.model}`,
-    [AEROSPACE_TEMPLATE_IDS.tonnage]: formatRecordSheetTonnageText({
-      tonnage: header.tonnage,
-      isFixedWingSupport:
-        data.smallCraftMotionType === undefined &&
-        data.isFixedWingSupport === true,
-    }),
+    [AEROSPACE_TEMPLATE_IDS.type]: composeUnitName(
+      header.chassis,
+      header.model,
+    ),
+    [AEROSPACE_TEMPLATE_IDS.tonnage]: formatRecordSheetTonnageText(
+      recordSheetMassContext(data),
+    ),
     [AEROSPACE_TEMPLATE_IDS.techBase]: header.techBase,
     [AEROSPACE_TEMPLATE_IDS.rulesLevel]: header.rulesLevel,
     [AEROSPACE_TEMPLATE_IDS.role]: header.role ?? '',
+    [AEROSPACE_TEMPLATE_IDS.engineType]: header.engineDescription ?? '',
+    [AEROSPACE_TEMPLATE_IDS.pilotName0]: data.pilot?.name ?? '',
     [AEROSPACE_TEMPLATE_IDS.bv]: formatSheetBattleValue(header.battleValue),
     // MML PrintEntity.drawArmor: BAR armor prints "BAR: <rating>" as the type.
     [AEROSPACE_TEMPLATE_IDS.armorType]:
@@ -143,10 +150,12 @@ export function bindAerospace(
   };
 
   // Pilot skills, when present.
-  if (data.pilot) {
-    texts[AEROSPACE_TEMPLATE_IDS.gunnerySkill0] = String(data.pilot.gunnery);
-    texts[AEROSPACE_TEMPLATE_IDS.pilotingSkill0] = String(data.pilot.piloting);
-  }
+  texts[AEROSPACE_TEMPLATE_IDS.gunnerySkill0] = data.pilot
+    ? String(data.pilot.gunnery)
+    : '';
+  texts[AEROSPACE_TEMPLATE_IDS.pilotingSkill0] = data.pilot
+    ? String(data.pilot.piloting)
+    : '';
 
   const armorText = data.smallCraftMotionType
     ? {

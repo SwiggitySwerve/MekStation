@@ -13,6 +13,9 @@ import {
   PaperSize,
   PREVIEW_DPI_MULTIPLIER,
 } from '@/types/printing';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
+
+import type { BipedPipMode } from './bipedPips';
 
 import { renderAerospaceSVG } from './aerospaceRenderer';
 import { fillArmorPips } from './armor';
@@ -27,11 +30,7 @@ import { renderNativeMechSPASection } from './nativeMechSPA';
 import { renderProtoMechSVG } from './protoMechRenderer';
 import { renderSPASection } from './spaSection';
 import { fillStructurePips } from './structure';
-import {
-  addDocumentMargins,
-  hideSecondCrewPanel,
-  fixCopyrightYear,
-} from './template';
+import { hideSecondCrewPanel, fixCopyrightYear } from './template';
 import { TemplateRecordSheetRenderer } from './templateRecordSheetRenderer';
 import { renderVehicleSVG } from './vehicleRenderer';
 
@@ -70,12 +69,13 @@ function assertNeverRecordSheetVariant(data: never): never {
 export class SVGRecordSheetRenderer {
   private readonly core = new TemplateRecordSheetRenderer();
 
+  constructor(private readonly bipedPipMode: BipedPipMode = 'published') {}
+
   loadTemplate = async (
     templatePath: string,
     paperSize: PaperSize = PaperSize.LETTER,
   ): Promise<void> => {
-    await this.core.loadTemplate(templatePath);
-    addDocumentMargins(this.core.root, paperSize);
+    await this.core.loadTemplate(templatePath, paperSize, 'center');
     await this.core.awaitFontsReady();
   };
 
@@ -85,7 +85,10 @@ export class SVGRecordSheetRenderer {
     const svgDoc = this.core.document;
 
     this.core.applyBindings({
-      [ELEMENT_IDS.TYPE]: `${data.header.chassis} ${data.header.model}`,
+      [ELEMENT_IDS.TYPE]: composeUnitName(
+        data.header.chassis,
+        data.header.model,
+      ),
       [ELEMENT_IDS.TONNAGE]: String(data.header.tonnage),
       [ELEMENT_IDS.TECH_BASE]: data.header.techBase,
       [ELEMENT_IDS.RULES_LEVEL]: data.header.rulesLevel,
@@ -155,8 +158,16 @@ export class SVGRecordSheetRenderer {
   fillArmorPips = async (
     armor: IMechRecordSheetData['armor'],
     mechType?: string,
+    tonnage?: number,
   ): Promise<void> => {
-    await fillArmorPips(this.core.document, this.core.root, armor, mechType);
+    await fillArmorPips(
+      this.core.document,
+      this.core.root,
+      armor,
+      mechType,
+      tonnage,
+      this.bipedPipMode,
+    );
   };
 
   fillStructurePips = async (
@@ -170,6 +181,7 @@ export class SVGRecordSheetRenderer {
       structure,
       tonnage,
       mechType,
+      this.bipedPipMode,
     );
   };
 

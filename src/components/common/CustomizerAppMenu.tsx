@@ -2,6 +2,7 @@ import Link from 'next/link';
 import React, { useEffect, useId, useRef, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { PROJECT_REPOSITORY_URL } from '@/constants/projectLinks';
 
 import { type NavItemConfig, useClickOutside } from './TopBarMenu';
 
@@ -93,7 +94,7 @@ export function CustomizerAppMenu({
               Settings
             </Link>
             <a
-              href="https://github.com/SwiggitySwerve/MekStation"
+              href={PROJECT_REPOSITORY_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent flex min-h-11 items-center rounded px-3 text-sm focus-visible:outline-2"

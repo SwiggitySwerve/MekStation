@@ -1,6 +1,6 @@
 # MekStation rework
 
-**Phases 0–5 are complete in the repository.** The campaign wizard offers **Solo campaign battles**. The [Phase 5 audit](../../docs/audits/2026-12-14-phase-5-shared-battles.md) covers shared rules review, recorded battle inputs and conversion on isolated copies. The [recovery follow-up](../../docs/audits/2026-12-15-phase-5-recovery.md) confirms server recovery of an accepted request. Two browsers could not launch a co-op mission, and completing one on the server did not settle the campaign. Live stores are untouched. Phase 6 remains pending.
+**Status · 16 December 2026.** Phases 0–4 met the development checks recorded under each phase. Solo campaign battles run from the campaign wizard through launch, play, recovery and settlement. Phase 5 delivered shared rules review, recorded battle inputs and an offline conversion rehearsal. Co-op mission launch, hosted settlement and the live switch remain open. The [editor and printing checks](../../docs/audits/2026-12-16-phase-6-customizer.md) and [desktop playthrough](../../docs/audits/2026-12-16-mekstation-playthrough.md) cover local builds based on `28d9de78d3`. The playthrough includes four settled battles across two solo campaigns, an interactive skirmish and two automatic battles. No production path has been retired, and no published rules edition has been checked independently. [Open work](#open-work) lists what stands between this state and the Done-when lines.
 
 ## Decisions · 12 December 2026
 
@@ -9,6 +9,23 @@
 - Make **one production cutover**. Compare old and new behavior offline during development. Convert required records once. Ship one active format and one engine. A failed conversion leaves the original usable. Never invent missing facts or rewrite historical outcomes to make them fit.
 - Support [campaign house rules](CAMPAIGN-HOUSE-RULES.md). Start from versioned defaults. The GM can change supported settings for future battles. Players see the differences before deployment. Each battle keeps the rules it started with.
 - This thread integrates each wave. Use short, parallel Opus tasks for independent work within it. Finish the wave before starting the next. End each phase with a fresh independent check of the combined result. Record revision, checks, discrepancies and retired paths here. Any unexplained difference keeps that phase open. Keep mechanical refactors separate from rule corrections.
+
+## Open work
+
+Checked against the working tree on 16 December 2026. Items marked **decision** need an owner ruling before code changes.
+
+1. **Co-op mission launch (Phase 5).** The [launch page](../../src/pages/gameplay/campaigns/%5Bid%5D/missions/%5BmissionId%5D/launch.tsx) still looks up the other player's pick by role label, while the server sends the verified player ID. Both seats still claim the campaign's root force, so the second claim is refused as `foreign-force`. The launch page now shows the refusal and keeps launch disabled. **Decision:** per-seat force selection or GM assignment. Then fix the lookup and add a two-browser launch test. Test a host reload between the accepted request and the checkpoint in the same change, because the launch attempt is held only in memory.
+2. **Hosted settlement (Phase 5).** Concession and reconnect timeout complete a hosted mission without writing a campaign outcome ([co-op preview limits](../../docs/audits/2026-12-15-phase-5-recovery.md#co-op-preview-limits)). [`add-cross-stream-effect-receipts`](../changes/add-cross-stream-effect-receipts/tasks.md) has not started. Eleven co-op day retry tests remain skipped.
+3. **Live switch (Phase 5).** Nothing has been switched. The [operational boundary](#5--convert-and-switch-once) applies. By code reading, not execution, a rehearsal interrupted while writing the browser or carried backup leaves a partial file that fails every rerun into the same output directory. It fails closed. Write those files through a temporary name, as the SQLite copies do, or give the failure its own code and operator guidance.
+4. **Campaign time between battles (Phase 4).** Settlement records wounds, experience and repair tickets, and recovery resumes an interrupted battle. Day advance, repair, healing and skill spending do not exist, so heat and wounds carry into the next deployment. The roster can allow a damaged survivor to redeploy with warnings. Disabled locations or components can still prevent launch. A surviving pilot whose unit was destroyed cannot take a working unit whose pilot died; the server accepts only reserve pilots. **Decision:** allow that reseat, or record it as a stated limit. Lost owner credentials cannot be recovered. Solo play has no phone-touch browser coverage.
+5. **Hidden movement (Phase 3).** The AI plans with the player's true positions while the player's board withholds AI moves until the phase closes. The board can therefore offer a destination the server refuses with a generic message. **Decision:** reveal the moves in the player's view, or filter the AI's inputs. Filtering changes AI choices and seeded histories, which is a replay STOP.
+6. **Auto-resolve drift (Phase 3).** [`runToCompletion`](../../src/engine/GameEngine.ts) skips three steps that interactive play runs: the piloting roll after 20 or more physical damage, terrain heat and morale. One shared owner is a mechanical change. Enabling the steps changes seeded streams and needs attribution and a decision first.
+7. **Rules sources (Phases 0–3).** Construction, BV, movement, combat and both house-rule defaults rest on the pinned MegaMek revision. No published edition or errata has been checked independently. Both construction runs still exit 1 because the gyro step and fixed-wing patchwork armor are unmeasured. Neither counts as matched.
+8. **Historical continuation (Phase 3).** Producer 2 covers two incompatible hull-down calculations. All 64 sampled interactive BattleMech shots match the verified historical path. Other families and mixed or ambiguous histories are refused for continuation. Legacy production recovery applies current defaults when the recording has no choices ([historical continuation](../../docs/audits/2026-12-14-phase-3-campaign-encounters.md#historical-continuation)).
+9. **Snapshot pauses (Phase 4).** One 477 ms command and one 28,067 ms command remain unexplained. In 50 fresh repeats of the slower move, no snapshot command exceeded 20 ms, and the original pause has no CPU or statement trace. Capture a trace if it recurs.
+10. **Custom-unit combat.** [`prove-saved-custom-unit-campaign-journey`](../changes/prove-saved-custom-unit-campaign-journey/tasks.md) has no completed tasks, so no run proves a saved custom design through combat.
+11. **Turn-limit timing (Phase 3).** Both short solo missions ended at turn 3 Initiative after two played turns. Interactive play checks the limit after each command. Auto-Resolve checks at the end of a turn. The [playthrough](../../docs/audits/2026-12-16-mekstation-playthrough.md#the-last-turn) records the difference and the decision needed before changing seeded outcomes.
+12. **Phase 6 follow-up.** See [Phase 6](#6--simplify-the-editor-and-finish-the-app).
 
 ## 0 · Define the minimum rules and capture the current behavior
 
@@ -48,7 +65,7 @@
 
 **House rules.** [The solo owner](../../src/lib/campaign/authority/soloAuthority.RULES.md) can set or reset the two [MekStation v1 rules](CAMPAIGN-HOUSE-RULES.md#first-two-settings). A battle launched with the wound penalty off kept it after a campaign reset. On the same roll of 6 the resumed battle hit and the next battle missed. Phase 3 recorded both choices in development. Public writers and reader negotiation stayed at 2 until Phase 5.
 
-**Phase 3 review.** The [December 14 audit](../../docs/audits/2026-12-14-phase-3-campaign-encounters.md) on `64b9041f7` plus working changes records 4,889 passing tests in 313 selected suites. Review found and corrected deployment, pilot identity, condition, rejection and replay gaps. All 64 historical shot comparisons matched after restoring the original interactive leg-hit behavior for verified `d5b4184e8` BattleMech sessions. Producer 2 alone remains ambiguous. No production path was retired.
+**Phase 3 review.** The [December 14 audit](../../docs/audits/2026-12-14-phase-3-campaign-encounters.md) on `64b9041f7` plus working changes records 4,889 passing tests in 313 selected suites. Review found and corrected deployment, pilot identity, condition, rejection and replay gaps. All 64 historical shot comparisons matched after restoring the original interactive leg-hit behavior for verified `d5b4184e8` BattleMech sessions. A bare producer 2 cannot identify the calculation to continue (Open work 8). No production path was retired.
 
 **Done when** equal inputs and dice give equal actions, events, state and next turn. Stop and attribute any changed historical replay, digest or committed fixture before proceeding.
 
@@ -76,9 +93,19 @@
 
 ## 6 · Simplify the editor and finish the app
 
-**6.1** Simplify the customizer, sheets and previews around the same results. Show which edit is invalid, why and what the player can change. Keep detailed arithmetic available on demand.
+**6.1 · Editor and record sheets.** The [local customizer trial](../../docs/audits/2026-12-16-phase-6-customizer.md#what-players-see) links Build Status reasons to the fields a player can change. Weight and heat breakdowns open on demand. Phones open Quick Sheet first. Paper, Print and PDF share the [diagram selection and recovery rules](../../docs/audits/2026-12-16-phase-6-customizer.md#how-the-dots-are-drawn).
 
-**6.2** Check import, edit, save, reload and campaign play on representative screen sizes. Measure feedback time during real actions and address observed delays.
+**6.2 · Editing through campaign play.** [Representative checks](../../docs/audits/2026-12-16-phase-6-customizer.md#coverage-and-limits) cover vault import, phone and desktop edits, save, reload, reopen, print and a separate solo campaign loop. The [timing sample](../../docs/audits/2026-12-16-phase-6-customizer.md#feedback-time) measures visible feedback and download completion on the local machine.
+
+**6.3 · Tabletop play.** The [battlefield change](../changes/add-playable-tabletop-battlefield/design.md) puts original miniatures, heading indicators and upright labels on a raised hex map. The same board supports campaign and skirmish orders. Players can change view, extend a move, compare targeting forecasts and review a saved battle. The [desktop review](../../docs/audits/2026-12-16-mekstation-playthrough.md) separates play observations, independent code review and remaining work.
+
+**Scope.** Build Status explanations and correction links cover BattleMechs and vehicles. Aerospace, Battle Armor, Infantry and ProtoMech editors use their own validation controls. Capital ships stay read-only. The campaign checks used isolated solo saves. Co-op remains a preview.
+
+**Verification and follow-up**
+
+- Six printing suites now run on [unit shard three](../../config/jest/shard-planner.js) in the four-shard layout, where CI installs the artwork. Check actual executed counts in addition to job status. The [nightly estimates](../../config/playwright/ci-durations.json) now include the offline and accessibility suites. Hosted browser checks use Chromium. Firefox and WebKit print comparisons are local evidence.
+- The [rounded arm patterns](../../docs/audits/2026-12-16-phase-6-customizer.md#rounding-the-shoulder-and-wrist) keep the 29-, 34- and 61-mark examples. At 60, the five columns now carry 12 marks each. The recorded sweep covers both arms on both paper sizes.
+- Run the selected suites on the proposed tree and repeat them on the merge commit. Continue work on the [ranked player issues](../../docs/audits/2026-12-16-mekstation-playthrough.md#what-i-would-change-next), especially the gap between settlement and the next deployment.
 
 **Done when** each supported family shows the same facts and results throughout, with explicit errors for unsupported cases. Verify the campaign loop again after the UI changes.
 

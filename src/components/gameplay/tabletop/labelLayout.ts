@@ -1,0 +1,256 @@
+/**
+ * Pure placement for tabletop overhead tags, in screen CSS pixels.
+ *
+ * Every tag is screen-upright and counter-scaled, so its size is fixed in
+ * CSS pixels while the board zooms. Items are placed in priority order
+ * (selected, active, target, then stable order). Each tries its full name
+ * on a normal plate (head slots only), then on a compact plate, then an
+ * abbreviation, then a bare direction chip, at each anchor slot around its
+ * model, and takes the
+ * first slot that covers no placed tag, no other unit's model and no other
+ * unit's still-unplaced direction chip. Head slots sit `LABEL_HEADROOM_PX`
+ * above the unit's own silhouette box (`model`), so no plate touches a head.
+ * Names go before arrows: a live unit always gets its direction chip, even
+ * when every slot is taken.
+ *
+ * With a `viewport` (the visible screen rect in the same px space), a slot
+ * must lie wholly inside it, so a figure at the edge takes the next slot that
+ * shows (a compact plate beside or below, then its chip) instead of a plate
+ * clipped by the edge. A unit whose silhouette is wholly out of view gets no
+ * tag at all: nothing is pinned to the edge for it.
+ *
+ * With `keepouts` (compact view: the movement cost chips near labelled
+ * units), a named tag first tries every slot that also clears the chips,
+ * then a head slot lifted just above the chip it would cover (at most
+ * `LABEL_KEEPOUT_MAX_LIFT_PX`). When none fits, the plain pass above runs
+ * unchanged, so a name never disappears for a chip. A leader that would
+ * strike through a chip is dropped; the tag itself stays where it was.
+ *
+ * A `marked` item (the chosen target) also reserves its marker: brackets
+ * around the tag and the "Target" tab above it. The reserve must show and
+ * must not meet another tag, so the tab is never cut by the top edge or
+ * drawn over a neighbour's plate.
+ *
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ */
+
+import {
+  candidatesFor,
+  preferredNamedPlacement,
+  type ICandidate,
+} from './labelCandidates';
+import { chipSize } from './labelMetrics';
+import { labelMarkerFootprint, rectsOverlap } from './labelReserve';
+import {
+  leaderFor,
+  leaderMeets,
+  modelBox,
+  offsetRect,
+  rectInside,
+  rectsIntersect,
+  SLOT_ORDER,
+  slotRect,
+  type IModelBox,
+} from './labelSlots';
+import {
+  LabelDetail,
+  LabelSlot,
+  type ILabelLayoutItem,
+  type ILabelLayoutMetrics,
+  type ILabelPlacement,
+  type ILabelRect,
+} from './labelTypes';
+
+export {
+  LABEL_KEEPOUT_GAP_PX,
+  LABEL_KEEPOUT_MAX_LIFT_PX,
+  LABEL_TARGET_MARKER,
+  labelMarkerFootprint,
+  rectsOverlap,
+} from './labelReserve';
+export {
+  chipSize,
+  DEFAULT_LABEL_MODEL_BOUNDS,
+  estimateTextWidth,
+  LABEL_HEADROOM_PX,
+  LABEL_MIN_FONT_PX,
+  LABEL_MIN_WELL_PX,
+  LABEL_NAME_MIN_SCALE,
+  LABEL_PLATE_COMPACT,
+  LABEL_PLATE_NORMAL,
+  LABEL_VIEWPORT_INSET_PX,
+  plateWidth,
+} from './labelMetrics';
+export {
+  LabelDetail,
+  LabelSlot,
+  type ILabelLayoutItem,
+  type ILabelLayoutMetrics,
+  type ILabelModelBounds,
+  type ILabelPlacement,
+  type ILabelPlateMetrics,
+  type ILabelPoint,
+  type ILabelRect,
+  type LabelTextMeasure,
+} from './labelTypes';
+
+/**
+ * Place every item's tag. Returned in paint order: lowest priority first so
+ * selected, active and target tags paint on top.
+ */
+export function layoutTabletopLabels(
+  items: readonly ILabelLayoutItem[],
+  metrics: ILabelLayoutMetrics,
+): ILabelPlacement[] {
+  const chip = chipSize(metrics.scale);
+  const viewport = metrics.viewport ?? null;
+  const measureText = metrics.measureText ?? null;
+  const shows = (rect: ILabelRect): boolean =>
+    viewport === null || rectInside(rect, viewport);
+  const models = new Map(
+    items.map((item) => [item.id, modelBox(item.model, metrics.scale)]),
+  );
+  const ordered = items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => a.item.priority - b.item.priority || a.index - b.index)
+    .map(({ item }) => item);
+
+  const modelRects = new Map<string, ILabelRect>();
+  const reservedChips = new Map<string, ILabelRect>();
+  /** First slot where this unit's bare chip shows (Above when none does). */
+  const chipHome = (item: ILabelLayoutItem, model: IModelBox) => {
+    for (const slot of SLOT_ORDER) {
+      const rect = offsetRect(
+        slotRect(slot, chip, chip, model, chip / 2),
+        item.anchor,
+      );
+      if (shows(rect)) return { slot, rect };
+    }
+    return {
+      slot: LabelSlot.Above,
+      rect: offsetRect(
+        slotRect(LabelSlot.Above, chip, chip, model, chip / 2),
+        item.anchor,
+      ),
+    };
+  };
+  const inView = new Set<string>();
+  for (const item of ordered) {
+    const model = models.get(item.id)!;
+    const box = {
+      x: item.anchor.x - model.halfWidth,
+      y: item.anchor.y + model.top,
+      width: model.halfWidth * 2,
+      height: model.bottom - model.top,
+    };
+    modelRects.set(item.id, box);
+    // Panned wholly out of view: no tag, and none pinned to the edge.
+    if (viewport !== null && !rectsIntersect(box, viewport)) continue;
+    inView.add(item.id);
+    reservedChips.set(item.id, chipHome(item, model).rect);
+  }
+
+  const keepouts = metrics.keepouts ?? [];
+  const placed: ILabelPlacement[] = [];
+  /** Rects placed tags cover, chosen-target marker included. */
+  const occupied: ILabelRect[] = [];
+  for (const item of ordered) {
+    if (!inView.has(item.id)) continue;
+    const model = models.get(item.id)!;
+    reservedChips.delete(item.id);
+    const footprint = (rect: ILabelRect): ILabelRect =>
+      item.marked ? labelMarkerFootprint(rect) : rect;
+    const blocked = (rect: ILabelRect, detail: LabelDetail): boolean => {
+      const covers = footprint(rect);
+      if (occupied.some((o) => rectsOverlap(o, covers))) return true;
+      for (const [id, box] of Array.from(modelRects)) {
+        if (id !== item.id && rectsOverlap(box, rect)) return true;
+      }
+      if (detail !== LabelDetail.Arrow) {
+        for (const chipRect of Array.from(reservedChips.values())) {
+          if (rectsOverlap(chipRect, rect)) return true;
+        }
+      }
+      return false;
+    };
+    const fits = (rect: ILabelRect, detail: LabelDetail): boolean =>
+      shows(footprint(rect)) && !blocked(rect, detail);
+    /** Leader back to the model, dropped where it would strike a chip. */
+    const leaderTo = (slot: LabelSlot, rect: ILabelRect) => {
+      const leader = leaderFor(slot, rect, item.anchor, model);
+      return leader && leaderMeets(leader, keepouts) ? null : leader;
+    };
+    const meetsKeepout = (rect: ILabelRect): boolean => {
+      const covers = footprint(rect);
+      return keepouts.some((k) => rectsOverlap(k, covers));
+    };
+    const place = (
+      candidate: ICandidate,
+      slot: LabelSlot,
+      rect: ILabelRect,
+    ): ILabelPlacement => ({
+      id: item.id,
+      detail: candidate.detail,
+      slot,
+      rect,
+      wellSize: candidate.wellSize,
+      plate: candidate.plate,
+      leader: leaderTo(slot, rect),
+      overlapped: false,
+      priority: item.priority,
+    });
+    const rectFor = (candidate: ICandidate, slot: LabelSlot): ILabelRect =>
+      offsetRect(
+        slotRect(
+          slot,
+          candidate.width,
+          candidate.height,
+          model,
+          candidate.plate === null
+            ? candidate.width / 2
+            : candidate.plate.wellInset + candidate.plate.wellPx / 2,
+        ),
+        item.anchor,
+      );
+    const candidates = candidatesFor(item, chip, measureText);
+
+    let placement: ILabelPlacement | null = null;
+    if (keepouts.length > 0) {
+      placement = preferredNamedPlacement(
+        candidates,
+        rectFor,
+        (rect, detail) => fits(rect, detail) && !meetsKeepout(rect),
+        keepouts,
+        place,
+      );
+    }
+    for (const candidate of placement ? [] : candidates) {
+      for (const slot of candidate.slots) {
+        const rect = rectFor(candidate, slot);
+        if (!fits(rect, candidate.detail)) continue;
+        placement = place(candidate, slot, rect);
+        break;
+      }
+      if (placement) break;
+    }
+
+    if (!placement) {
+      const { slot, rect } = chipHome(item, model);
+      placement = {
+        id: item.id,
+        detail: LabelDetail.Arrow,
+        slot,
+        rect,
+        wellSize: chip,
+        plate: null,
+        leader: leaderTo(slot, rect),
+        overlapped: true,
+        priority: item.priority,
+      };
+    }
+    placed.push(placement);
+    occupied.push(footprint(placement.rect));
+  }
+
+  return [...placed].reverse();
+}

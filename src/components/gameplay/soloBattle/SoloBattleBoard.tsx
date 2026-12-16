@@ -8,7 +8,14 @@
  * feedback, rules, outcomes and resume.
  * @spec openspec/specs/game-engine-orchestration/spec.md
  */
-import React, { useCallback, useId, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
 import type { ISoloCombatProfile } from '@/lib/gameplay/soloRoster';
@@ -18,6 +25,7 @@ import { weaponOptions } from '@/lib/gameplay/soloBattleWeaponForecast';
 import { projectSoloRoster } from '@/lib/gameplay/soloRoster';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
 import { hexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
+import { scrollArrivalToTop } from '@/utils/scrollParent';
 
 import { HexMapDisplay } from '../HexMapDisplay/HexMapDisplay';
 import {
@@ -28,6 +36,7 @@ import {
   hexKey,
   legalPhysicalOptions,
   physicalOptionsByTarget,
+  previewMoveOrder,
   publicEvents,
   reachableDestinations,
   recentCombat,
@@ -70,6 +79,24 @@ export interface ISoloBattleBoardProps {
   readonly onSimulate: () => void;
 }
 
+/**
+ * Launch and resume replace the desk inside Layout's scrolling <main>, so
+ * the battle would open at the desk's scroll offset with its title and map
+ * above the fold. Align the scroller once, when the board first appears;
+ * actions, server replies and re-renders never move it, and focus stays
+ * where it was.
+ */
+function useArrivalScroll() {
+  const board = useRef<HTMLElement>(null);
+  const arrived = useRef(false);
+  useEffect(() => {
+    if (arrived.current || !board.current) return;
+    arrived.current = true;
+    scrollArrivalToTop(board.current);
+  });
+  return board;
+}
+
 const CONTROL_TITLE: Partial<Record<GamePhase, string>> = {
   [GamePhase.Movement]: 'Movement Orders',
   [GamePhase.WeaponAttack]: 'Weapon Attack',
@@ -101,10 +128,14 @@ export function SoloBattleBoard({
     `${session.id}:${session.events.length}:${phase}:${activeUnitId ?? '-'}`,
   );
   const [inspected, setInspected] = useState<string | null>(null);
+  const board = useArrivalScroll();
 
   const grid = useMemo(() => soloBattleGrid(session), [session]);
   const hexTerrain = useMemo(() => hexTerrainFromGrid(grid), [grid]);
-  const names = useMemo(() => unitNames(session), [session]);
+  const names = useMemo(
+    () => unitNames(session, tonnageByUnit),
+    [session, tonnageByUnit],
+  );
   const visibleEvents = useMemo(
     () => publicEvents(session, playerIds),
     [session, playerIds],
@@ -222,6 +253,7 @@ export function SoloBattleBoard({
     activeUnitId,
     targetUnitId: plan.targetId,
     validTargetIds,
+    playerTonnage: tonnageByUnit,
   });
 
   const controls = (() => {
@@ -251,6 +283,17 @@ export function SoloBattleBoard({
           onDestination={(key) => updatePlan({ destination: key })}
           onFacing={(facing) => updatePlan({ facing })}
           onAction={onAction}
+          previewOrder={(to, facing) =>
+            previewMoveOrder(
+              session,
+              movementByUnit,
+              playerUnitId,
+              to,
+              facing,
+              plan.movementType,
+              grid,
+            )
+          }
         />
       );
     if (phase === GamePhase.WeaponAttack)
@@ -301,6 +344,7 @@ export function SoloBattleBoard({
 
   return (
     <section
+      ref={board}
       aria-label="Solo Battle"
       aria-busy={busy}
       data-testid="solo-battle-board"
@@ -314,8 +358,9 @@ export function SoloBattleBoard({
         />
       </div>
       <div className="flex min-w-0 flex-col gap-2">
-        <div className="border-border-theme bg-surface-deep relative h-[56vh] min-h-[320px] overflow-hidden rounded-xl border lg:h-[calc(100vh-14rem)] lg:min-h-[520px]">
+        <div className="border-border-theme bg-surface-deep relative h-[56vh] min-h-[320px] overflow-hidden rounded-xl border lg:h-[calc(100dvh-20rem)] lg:min-h-[420px]">
           <HexMapDisplay
+            projectionMode="tabletop"
             mapId={`solo-battle-${session.id}`}
             radius={session.config.mapRadius}
             tokens={tokens}
@@ -337,7 +382,10 @@ export function SoloBattleBoard({
           also available from the panel.
         </p>
       </div>
-      <div className="flex min-w-0 flex-col gap-3">
+      {/* On desktop the orders rail scrolls within the map's height, so the
+          status, map and current orders stay on one screen. Phones keep the
+          single page scroll. */}
+      <div className="flex min-w-0 flex-col gap-3 lg:max-h-[max(420px,calc(100dvh-20rem))] lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
         <section aria-labelledby={controlsHeadingId} className={panelClass}>
           <h3
             id={controlsHeadingId}
@@ -349,6 +397,7 @@ export function SoloBattleBoard({
         </section>
         <UnitRoster
           session={session}
+          names={names}
           playerIds={playerIds}
           inspectedUnitId={inspectedUnitId}
           activeUnitId={activeUnitId}
@@ -357,6 +406,7 @@ export function SoloBattleBoard({
         {inspectedUnitId && (
           <UnitInspector
             session={session}
+            names={names}
             unitId={inspectedUnitId}
             mine={playerIds.has(inspectedUnitId)}
             movement={movementByUnit.get(inspectedUnitId)}

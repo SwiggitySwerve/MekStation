@@ -1,36 +1,20 @@
-/**
- * InfantryPrimaryWeaponTab — placeholder
- *
- * Will be wired by `add-infantry-construction` to expose:
- *   - Primary weapon selection from the infantry-weapons catalog
- *   - One primary weapon per platoon
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
- * @wiredBy add-infantry-construction
- */
-
+/** @spec openspec/specs/multi-unit-tabs/spec.md */
 import React from 'react';
+
+import { InfantryWeaponsSection } from './InfantryBuildTab.sections';
 
 export interface InfantryPrimaryWeaponTabProps {
   readOnly?: boolean;
   className?: string;
 }
 
-/**
- * Placeholder for the Primary Weapon tab.
- * Construction proposal `add-infantry-construction` will replace the body.
- */
 export function InfantryPrimaryWeaponTab({
+  readOnly = false,
   className = '',
 }: InfantryPrimaryWeaponTabProps): React.ReactElement {
   return (
-    <div
-      className={`p-4 ${className}`}
-      data-testid="infantry-primary-weapon-tab"
-    >
-      <p className="text-text-theme-secondary text-sm">
-        Coming soon — this tab will be wired up by add-infantry-construction
-      </p>
+    <div className={className} data-testid="infantry-primary-weapon-tab">
+      <InfantryWeaponsSection readOnly={readOnly} focus="primary" />
     </div>
   );
 }

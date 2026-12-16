@@ -194,6 +194,16 @@ the contract adapter preserve the source layout before fixed-key armor maps
 add placeholder locations; legacy inputs fall back to chassis/turret metadata.
 The construction weight/maximum-armor table has a separate contract.
 
+## Hull change armor
+
+`armorLimits.ts:convertVehicleHullArmor` is an editor convenience, not a
+source rule: pinned MegaMekLab discards all armor when the hull changes
+(`CVMainUI.java:250-277` at MegaMekLab 62bf193). When a tonnage or motion edit
+crosses `hasSixSideVehicleHull`, the store splits each side into its front and
+rear sides (odd point forward) or sums the pair back. Front, rear, turrets,
+total armor, paid tonnage and mounts are unchanged; stated source sides follow.
+`useVehicleStore.hullArmor.test.ts` enforces both directions and a no-op edit.
+
 `vehicleStructureBVType` transports numeric structure codes to the existing
 shared `getStructureBVMultiplier` table: industrial/composite 0.5, reinforced
 2, otherwise 1. `vehicleBVDefensive.ts` multiplies total points by 1.5 and this

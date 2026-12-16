@@ -31,9 +31,9 @@ export interface BattleView3dMode {
   /** The persisted user preference (the toggle's pressed state). */
   readonly enabled: boolean;
   readonly status: BattleView3dStatus;
-  /** Render the 3D scene instead of the SVG board. */
+  /** Render the Orbit scene instead of the SVG board. */
   readonly active: boolean;
-  /** Fallback notice when the preference is on but 3D cannot render. */
+  /** Fallback notice when the preference is on but Orbit cannot render. */
   readonly notice: string | null;
   readonly toggle: () => void;
   readonly markContextLost: () => void;
@@ -41,15 +41,15 @@ export interface BattleView3dMode {
 
 const NOTICES: Partial<Record<BattleView3dStatus, string>> = {
   unsupported:
-    '3D View is unavailable because this browser cannot start WebGL. Showing the 2.5D board.',
+    'Orbit is unavailable because this browser cannot start WebGL. Showing the playable map instead.',
   'context-lost':
-    '3D View stopped because the WebGL context was lost. Showing the 2.5D board.',
+    'Orbit stopped because the WebGL context was lost. Showing the playable map instead.',
 };
 
 /**
- * Opt-in 3D view state: the persisted "3D View" preference, a one-time WebGL
- * support check, and a session-scoped context-lost fallback. Turning the
- * toggle off and on again retries after a lost context.
+ * Opt-in Orbit inspection state: the persisted Orbit preference, a one-time
+ * WebGL support check, and a session-scoped context-lost fallback. Turning
+ * the toggle off and on again retries after a lost context.
  */
 export function useBattleView3dMode(
   detect: () => boolean = detectWebGLSupport,

@@ -28,6 +28,7 @@ import {
   createNewVehicleStore,
   VehicleStoreContext,
 } from '@/stores/useVehicleStore';
+import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -73,6 +74,47 @@ const options = {
   tonnage: 50,
   techBase: TechBase.INNER_SPHERE,
 };
+
+/** @spec openspec/specs/record-sheet-export/spec.md */
+it.each([
+  [UnitType.SMALL_CRAFT, 'Left Side', 'Right Side', 'Hull'],
+  [UnitType.AEROSPACE, 'Left Wing', 'Right Wing', 'Fuselage'],
+] as const)(
+  'shows native %s mount names and retains the stored location keys',
+  (unitType, left, right, body) => {
+    const store = createNewAerospaceStore(options);
+    store.setState({
+      unitType,
+      equipment: [
+        {
+          id: 'mount',
+          name: 'Large Laser',
+          equipmentId: 'large-laser',
+          location: AerospaceLocation.LEFT_WING,
+        },
+      ],
+    });
+    render(
+      <AerospaceStoreContext.Provider value={store}>
+        <AerospaceEquipmentTab />
+      </AerospaceStoreContext.Provider>,
+    );
+    const select = screen.getByRole('combobox', {
+      name: 'Location for Large Laser',
+    });
+    expect(
+      Array.from(
+        select.querySelectorAll('option'),
+        (option) => option.textContent,
+      ),
+    ).toEqual(['Nose', left, right, 'Aft', body]);
+    fireEvent.change(select, { target: { value: AerospaceLocation.FUSELAGE } });
+    expect(store.getState().equipment[0].location).toBe(
+      AerospaceLocation.FUSELAGE,
+    );
+  },
+);
+
 const families = [
   {
     unitType: UnitType.BATTLEMECH,

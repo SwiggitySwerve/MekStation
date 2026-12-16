@@ -1,5 +1,10 @@
 import React from 'react';
 
+import type { ITabletopProjection } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
+import type { Facing } from '@/types/gameplay';
+
+import { tabletopHeadingDegrees } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
+
 import type { IsometricVisibilityRule } from './UnitTokenForType.effects';
 
 import { renderIsometricVisibilityRuleBadge } from './UnitTokenForType.effects';
@@ -96,5 +101,40 @@ export function TokenOverlayBadges({
         </circle>
       )}
     </>
+  );
+}
+
+/**
+ * Upright heading arrow for a visible unit while it moves on the tabletop.
+ * Stationary arrows and names belong to the overhead label layer, which
+ * leaves moving units to this marker.
+ */
+export function TabletopMovingHeading({
+  unitId,
+  facing,
+  projection,
+}: {
+  readonly unitId: string;
+  readonly facing: Facing;
+  readonly projection: ITabletopProjection;
+}): React.ReactElement {
+  const degrees = tabletopHeadingDegrees(facing, projection.rotationStep);
+  return (
+    <g transform={projection.upright} pointerEvents="none">
+      <g
+        data-testid={`tabletop-moving-heading-${unitId}`}
+        transform={`rotate(${degrees})`}
+        pointerEvents="none"
+        aria-hidden="true"
+      >
+        <path
+          d="M 0 -46 L 8 -32 L 0 -35 L -8 -32 Z"
+          fill="#f8fafc"
+          stroke="#0f172a"
+          strokeWidth={1.5}
+          strokeLinejoin="round"
+        />
+      </g>
+    </g>
   );
 }

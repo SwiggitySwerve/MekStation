@@ -6,6 +6,7 @@
  *
  * An infantry field gun from the editor carries no range facts, so its
  * ranges print as dashes like its unknown damage, never as 0.
+ * @spec openspec/specs/record-sheet-export/spec.md
  */
 import type { IUnitConfig } from '@/services/printing/recordsheet/types';
 import type { IRecordSheetData } from '@/types/printing';
@@ -20,6 +21,8 @@ import { bindProtoMech } from '@/services/printing/svgRecordSheetRenderer/protom
 import { INFANTRY_TEMPLATE_IDS } from '@/services/printing/svgRecordSheetRenderer/templateElementIds';
 import { bindVehicle } from '@/services/printing/svgRecordSheetRenderer/vehicle/bindings';
 import { logger } from '@/utils/logger';
+
+import { mockBipedPipSVG } from './recordSheetAssets';
 
 const service = new RecordSheetService();
 
@@ -152,7 +155,7 @@ const protoMech = (battleValue: number | undefined) =>
     }),
   );
 
-/** Serve a minimal mech template for every SVG request. */
+/** The header needs only two text fields. The listed diagrams load separately. */
 const MECH_TEMPLATE =
   '<svg xmlns="http://www.w3.org/2000/svg" width="576" height="756"><text id="type"/><text id="bv"/></svg>';
 
@@ -203,15 +206,21 @@ describe('every sheet prints an unknown BV as unavailable', () => {
   ] as const)(
     'mech template prints a %s BV as expected',
     async (_label, battleValue, printed) => {
-      jest.spyOn(global, 'fetch').mockResolvedValue({
-        ok: true,
-        text: async () => MECH_TEMPLATE,
-        json: async () => {
-          throw new Error('no config');
-        },
-        headers: new Headers({ 'content-type': 'image/svg+xml' }),
-      } as unknown as Response);
-      const data = service.extractData(mech(battleValue));
+      const data = sheetOf('mech', service.extractData(mech(battleValue)));
+      jest.spyOn(global, 'fetch').mockImplementation(
+        async (request) =>
+          ({
+            ok: true,
+            text: async () =>
+              String(request).includes('/biped_pips/')
+                ? mockBipedPipSVG(String(request), data.structure)
+                : MECH_TEMPLATE,
+            json: async () => {
+              throw new Error('no config');
+            },
+            headers: new Headers({ 'content-type': 'image/svg+xml' }),
+          }) as unknown as Response,
+      );
       const doc = new DOMParser().parseFromString(
         await service.getSVGString(data),
         'image/svg+xml',

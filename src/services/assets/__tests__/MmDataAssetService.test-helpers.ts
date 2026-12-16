@@ -7,6 +7,8 @@
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 
+import { useSameOriginMirrors } from './sameOriginMirrors';
+
 // We need to mock fetch before importing the service
 const mockFetch = jest.fn();
 global.fetch = mockFetch;
@@ -348,10 +350,11 @@ describe('loadSVG', () => {
   });
 
   it('should fall back to CDN when local fails', async () => {
+    useSameOriginMirrors(mockFetch);
     const mockSVGContent = '<svg>from cdn</svg>';
     // Mock: config and local fail, CDN succeeds
     mockFetch.mockImplementation((url: string) => {
-      if (url.includes('cdn.jsdelivr.net')) {
+      if (url.startsWith('/cdn/')) {
         return Promise.resolve({
           ok: true,
           text: () => Promise.resolve(mockSVGContent),
@@ -366,11 +369,12 @@ describe('loadSVG', () => {
     expect(result).toBe(mockSVGContent);
   });
 
-  it('should fall back to GitHub raw when local and CDN fail', async () => {
+  it('should fall back to the configured raw mirror when local and CDN fail', async () => {
+    useSameOriginMirrors(mockFetch);
     const mockSVGContent = '<svg>from github</svg>';
     // Mock: config, local, and CDN fail, GitHub succeeds
     mockFetch.mockImplementation((url: string) => {
-      if (url.includes('raw.githubusercontent.com')) {
+      if (url.startsWith('/raw/')) {
         return Promise.resolve({
           ok: true,
           text: () => Promise.resolve(mockSVGContent),
@@ -588,6 +592,29 @@ describe('preloadConfiguration', () => {
       '/record-sheets/templates_us/mek_biped_default.svg',
     );
   });
+
+  // @spec openspec/specs/record-sheet-export/spec.md
+  it.each([
+    [MechConfiguration.BIPED, 200],
+    [MechConfiguration.QUAD, 50],
+  ] as const)(
+    'preloads only the template for a generated %s %i t diagram',
+    async (configuration, tons) => {
+      mockFetch.mockImplementation(async (url: string) => ({
+        ok: url.includes('/record-sheets/'),
+        text: async () => '<svg/>',
+      }));
+      await getMmDataAssetService().preloadConfiguration(configuration, tons);
+      expect(
+        mockFetch.mock.calls
+          .map(([url]) => String(url))
+          .filter((url) => url.includes('/biped_pips/')),
+      ).toEqual([]);
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.stringContaining('/templates_us/'),
+      );
+    },
+  );
 
   it('should preload with A4 paper size', async () => {
     mockFetch.mockImplementation((url: string) => {
@@ -879,6 +906,7 @@ describe('AssetLoadError', () => {
   });
 
   it('should include all attempted sources in error', async () => {
+    useSameOriginMirrors(mockFetch);
     mockFetch.mockResolvedValue({ ok: false, status: 404 });
 
     try {
@@ -913,6 +941,7 @@ describe('AssetLoadError', () => {
   });
 
   it('should include error details for each source', async () => {
+    useSameOriginMirrors(mockFetch);
     mockFetch.mockResolvedValue({ ok: false, status: 500 });
 
     try {

@@ -12,12 +12,33 @@
  *     fixed-wing support craft).
  */
 
+import type {
+  IAerospaceRecordSheetData,
+  IVehicleRecordSheetData,
+} from '@/types/printing';
+
 import { formatTonnage, roundTonnage } from '@/utils/physical/tonnage';
 import {
   formatKilograms,
   usesSmallSupportKilogramReadout,
   type SmallSupportMassContext,
 } from '@/utils/physical/unitMassFormatting';
+
+/** Only the vehicle and aerospace payloads can select small-support kilograms.
+ * @spec openspec/specs/record-sheet-export/spec.md
+ */
+export function recordSheetMassContext(
+  data: IVehicleRecordSheetData | IAerospaceRecordSheetData,
+): SmallSupportMassContext {
+  return {
+    tonnage: data.header.tonnage,
+    isSupportVehicle: data.unitType === 'vehicle' && data.isSupportVehicle,
+    isFixedWingSupport:
+      data.unitType === 'aerospace' &&
+      data.smallCraftMotionType === undefined &&
+      data.isFixedWingSupport === true,
+  };
+}
 
 /** What a vehicle or aerospace sheet prints when mass is missing, non-positive, or sub-displayable. */
 export const RECORD_SHEET_MASS_UNAVAILABLE_TEXT = 'unavailable';
@@ -59,6 +80,7 @@ export function formatRecordSheetTonnageText(
  */
 export function formatRecordSheetSubtitleMass(
   context: SmallSupportMassContext,
+  separator = '',
 ): string {
   const text = formatRecordSheetTonnageText(context);
   if (
@@ -67,5 +89,5 @@ export function formatRecordSheetSubtitleMass(
   ) {
     return text;
   }
-  return `${text}t`;
+  return `${text}${separator}t`;
 }

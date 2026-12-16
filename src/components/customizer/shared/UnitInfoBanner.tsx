@@ -32,7 +32,7 @@ import {
   getCapacityStatus,
   getHeatReadout,
   getSlotFillStatus,
-  getWeightStatus,
+  getWeightReadout,
 } from './unitStatStatus';
 import { ValidationSummary } from './ValidationSummary';
 
@@ -146,7 +146,7 @@ export function UnitInfoBanner({
             max={stats.tonnage}
             format={(value) => formatTonnage(value, 1)}
             formatMax={formatTons}
-            status={getWeightStatus(stats.weightUsed, stats.tonnage)}
+            {...getWeightReadout(stats.weightUsed, stats.tonnage)}
           />
           <BudgetStat
             label="Slots"

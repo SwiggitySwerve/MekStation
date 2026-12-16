@@ -19,11 +19,14 @@
 
 import type {
   GameSide,
+  IMechToken,
   IUnitGameState,
   IUnitToken,
   IUnitTokenBase,
 } from '@/types/gameplay';
 
+import { BATTLEMECH_TONNAGE } from '@/services/construction/constructionConstants';
+import { getWeightClass } from '@/types/enums/WeightClass';
 import { TokenUnitType, VehicleMotionType } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
@@ -32,6 +35,7 @@ import {
   attackerArcContextFromUnitState,
   resolveAttackerTorsoFacing,
 } from '@/utils/gameplay/weaponMountFiringArc';
+import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 const VEHICLE_MOTION_TYPE_BY_GROUND_MOTION: Readonly<
   Record<GroundMotionType, VehicleMotionType>
@@ -112,10 +116,48 @@ function fallbackVehicleMotionType(
   return undefined;
 }
 
+/** Preserve unknown mass outside the supported construction range. */
+function isRepresentedMechTonnage(
+  tonnage: number | undefined,
+): tonnage is number {
+  const { min, max, step } = BATTLEMECH_TONNAGE;
+  return (
+    tonnage !== undefined &&
+    Number.isInteger(tonnage) &&
+    tonnage % step === 0 &&
+    tonnage >= min &&
+    tonnage <= max
+  );
+}
+
+type MechMiniatureDescriptors = Pick<IMechToken, 'weightClass' | 'isQuad'>;
+
+/**
+ * Display-only sprite descriptors for a visible BattleMech: the weight class
+ * its known tonnage implies and its represented quad flag. Unknown data adds
+ * nothing, so the sprite keeps its documented medium-humanoid fallback.
+ */
+function mechMiniatureDescriptors(
+  state: IUnitGameState,
+  unitInfo: IUnitTokenInfo,
+): MechMiniatureDescriptors {
+  if (!isBattleMechLikeUnitType(state.unitType ?? unitInfo.unitType)) {
+    return {};
+  }
+  const tonnage = state.tonnage ?? unitInfo.tonnage;
+  return {
+    ...(isRepresentedMechTonnage(tonnage)
+      ? { weightClass: getWeightClass(tonnage) }
+      : {}),
+    ...(state.isQuad === true ? { isQuad: true } : {}),
+  };
+}
+
 function fallbackTokenWithoutCombatState(
   base: IUnitTokenBase,
   state: IUnitGameState,
   fallbackUnitType: string | undefined,
+  mech: MechMiniatureDescriptors,
 ): IUnitToken {
   const unitTypeKey = normalizeLookupKey(state.unitType ?? fallbackUnitType);
   const tokenType = unitTypeKey
@@ -163,7 +205,7 @@ function fallbackTokenWithoutCombatState(
         hasMainGun: false,
       };
     default:
-      return { ...base, unitType: TokenUnitType.Mech };
+      return { ...base, unitType: TokenUnitType.Mech, ...mech };
   }
 }
 
@@ -206,13 +248,25 @@ export interface IUnitStateToTokenFlags {
   readonly isActiveUnit?: boolean;
 }
 
+/** Session-side display facts for one unit. */
+export interface IUnitTokenInfo {
+  readonly name: string;
+  /** The design alone when the full label also identifies a pilot. */
+  readonly designName?: string;
+  readonly side: GameSide;
+  readonly unitType?: string;
+  /** Session unit tonnage, used when the state carries none. */
+  readonly tonnage?: number;
+}
+
 /**
  * Convert an `IUnitGameState` into the `IUnitToken` consumed by the tactical
  * map's per-type token components.
  *
  * @param unitId    Stable unit id (used as token identity).
  * @param state     The current per-unit state (carries `combatState` envelope).
- * @param unitInfo  Display name + side, sourced from the session's `IGameUnit`.
+ * @param unitInfo  Display name, side, type and tonnage, sourced from the
+ *                  session's `IGameUnit`.
  * @param flags     Selection / target highlight flags. Defaults to all-false.
  * @param fog       Fog-projection layer (`fogStatus`, `lastKnownPosition`,
  *                  `sensorRange`, observed `facing`). Defaults to `{}`.
@@ -226,19 +280,13 @@ export interface IUnitStateToTokenFlags {
 export function unitStateToToken(
   unitId: string,
   state: IUnitGameState,
-  unitInfo: {
-    readonly name: string;
-    readonly side: GameSide;
-    readonly unitType?: string;
-  },
+  unitInfo: IUnitTokenInfo,
   flags: IUnitStateToTokenFlags = {},
   fog: IFogProjection = {},
   isHidden = false,
 ): IUnitToken {
-  // Generate a short designation from the unit name (first letters of each
-  // word, uppercased, max 4 chars) — matches the prior inline copies so token
-  // captions stay visually identical.
-  const designation = unitInfo.name
+  // A parenthesized pilot belongs in the full label, never in the initials.
+  const designation = (unitInfo.designName ?? unitInfo.name)
     .split(/[\s-]+/)
     .map((word) => word[0])
     .join('')
@@ -294,7 +342,18 @@ export function unitStateToToken(
 
   const cs = state.combatState;
   if (cs === undefined) {
-    return fallbackTokenWithoutCombatState(base, state, unitInfo.unitType);
+    // Miniature size and chassis are visible facts, so fogged contacts
+    // (hidden or last-known) keep none of them.
+    const mech =
+      fog.fogStatus === undefined || fog.fogStatus === 'visible'
+        ? mechMiniatureDescriptors(state, unitInfo)
+        : {};
+    return fallbackTokenWithoutCombatState(
+      base,
+      state,
+      unitInfo.unitType,
+      mech,
+    );
   }
 
   switch (cs.kind) {

@@ -1,38 +1,58 @@
 /**
  * Facing command family — rotate left, rotate right, torso twist.
  *
- * Facing changes share the Movement phase with positional movement but
- * are a distinct category so the dock can group them and the context
- * menu can surface them independently (right-click own token → "Face
- * this hex" without committing to walk/run/jump).
+ * The map and dock share this list. A confirmed legacy turn ends the
+ * activation. With the composer open, the map's facing picker drafts
+ * the turn and the player confirms it through Lock In.
  *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
- * @see openspec/changes/add-tactical-action-menu-system/tasks.md §1.2
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-movement-intent/spec.md
+ * @spec openspec/specs/tactical-attack-intent/spec.md
  */
 
-import { GamePhase, type ITacticalCommand } from '@/types/gameplay';
+import {
+  GamePhase,
+  type ITacticalCommand,
+  type ITacticalCommandContext,
+} from '@/types/gameplay';
 
 import {
   activeUnitTurnAvailability,
   commitStaticAction,
 } from './commandDescriptorHelpers';
 
-export function buildFacingCommands(): readonly ITacticalCommand[] {
+/**
+ * Rotate Left / Right commit an immediate same-hex move and lock it. While
+ * the Movement Intent Composer owns the order, facing belongs to its draft
+ * (waypoint and final-facing pickers) and only Lock In commits, so the
+ * in-place turns are withheld from the dock and both context menus.
+ * Likewise the Attack Intent Composer drafts the torso twist and declares
+ * it at Fire, so the immediate twist is withheld while it is active.
+ */
+export function buildFacingCommands(
+  ctx?: ITacticalCommandContext,
+): readonly ITacticalCommand[] {
+  const movementComposerOwnsOrder = ctx?.movementComposerActive === true;
+  const attackComposerOwnsOrder = ctx?.attackComposerActive === true;
   return [
-    FacingRotateLeftCommand,
-    FacingRotateRightCommand,
-    FacingTorsoTwistCommand,
+    ...(movementComposerOwnsOrder
+      ? []
+      : [FacingRotateLeftCommand, FacingRotateRightCommand]),
+    ...(attackComposerOwnsOrder ? [] : [FacingTorsoTwistCommand]),
   ];
 }
+
+const IN_PLACE_TURN_DETAIL =
+  "Turns one hexside in place and ends this unit's movement for the turn.";
 
 const FacingRotateLeftCommand: ITacticalCommand = {
   id: 'facing.rotate-left',
   category: 'facing',
   label: 'Rotate Left',
-  hotkey: 'Q',
   phaseConstraints: [GamePhase.Movement],
-  requiresConfirmation: false,
-  undoable: true,
+  requiresConfirmation: true,
+  confirmationDetail: IN_PLACE_TURN_DETAIL,
+  undoable: false,
   availability: activeUnitTurnAvailability,
   commit: commitStaticAction('facing-left'),
 };
@@ -41,10 +61,10 @@ const FacingRotateRightCommand: ITacticalCommand = {
   id: 'facing.rotate-right',
   category: 'facing',
   label: 'Rotate Right',
-  hotkey: 'D',
   phaseConstraints: [GamePhase.Movement],
-  requiresConfirmation: false,
-  undoable: true,
+  requiresConfirmation: true,
+  confirmationDetail: IN_PLACE_TURN_DETAIL,
+  undoable: false,
   availability: activeUnitTurnAvailability,
   commit: commitStaticAction('facing-right'),
 };
@@ -53,7 +73,6 @@ const FacingTorsoTwistCommand: ITacticalCommand = {
   id: 'facing.torso-twist',
   category: 'facing',
   label: 'Torso Twist',
-  hotkey: 'T',
   // Torso twist is a WeaponAttack-phase action in BattleTech — bipedal
   // mechs can re-aim their upper body without changing chassis facing.
   // The dock surfaces it during weapon attack and lets the engine

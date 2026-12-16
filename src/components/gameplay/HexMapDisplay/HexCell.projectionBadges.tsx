@@ -119,6 +119,7 @@ function formatProjectionStatusTitle({
 }
 
 export function ProjectionStatusBadge({
+  compact = false,
   x,
   y,
   hex,
@@ -134,6 +135,7 @@ export function ProjectionStatusBadge({
   sourceReferences,
   explanation,
 }: {
+  readonly compact?: boolean;
   readonly x: number;
   readonly y: number;
   readonly hex: IHexCoordinate;
@@ -156,7 +158,8 @@ export function ProjectionStatusBadge({
     movementHazardStatus,
     sourceReferences,
   );
-  if (!label || !status) return null;
+  if (!label || !status || (compact && (label === 'CST' || label === 'RNG')))
+    return null;
 
   const title = formatProjectionStatusTitle({
     status,

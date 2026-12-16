@@ -47,8 +47,12 @@ export function SoloBattlesChoice({
             id={`${id}-description`}
             className="text-text-theme-muted mt-1 text-xs"
           >
-            Development only. The server keeps this campaign and records its
-            battle rules; it opens on the operations page.
+            Still in development. Opens Solo Operations instead of the ordinary
+            campaign dashboard, with battles against computer-controlled
+            opponents. Needs at least one unit and one pilot. Damage, spent
+            ammunition and pilot wounds carry into later missions. The server
+            keeps this campaign, and only the browser or app that created it can
+            open it.
           </p>
         </div>
       </div>

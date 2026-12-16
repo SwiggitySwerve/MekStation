@@ -47,6 +47,16 @@ export function getAerospaceArcLabel(
   return arc;
 }
 
+/** SmallCraft.java:75-78 at MegaMek 48fcb2f64. The hull is internal. */
+export function getAerospaceMountLabel(
+  location: AerospaceLocation,
+  smallCraft: boolean,
+): AerospaceArcLabel | AerospaceLocation.FUSELAGE | SmallCraftLocation.HULL {
+  if (location === AerospaceLocation.FUSELAGE)
+    return smallCraft ? SmallCraftLocation.HULL : location;
+  return getAerospaceArcLabel(location, smallCraft);
+}
+
 /** The four armor arcs with their labels for one hull, in display order. */
 export function getAerospaceArcs(
   smallCraft: boolean,

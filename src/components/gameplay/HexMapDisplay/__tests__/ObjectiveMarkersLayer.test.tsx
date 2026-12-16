@@ -63,6 +63,24 @@ function renderMap(
 }
 
 describe('ObjectiveMarkersLayer', () => {
+  it('does not infer a contested objective from the live position of a stale contact', () => {
+    const { getByTestId } = renderMap(
+      { '0,0': marker({ controlSide: 'player' }) },
+      [
+        token({ unitId: 'ally' }),
+        token({
+          unitId: 'unseen',
+          side: GameSide.Opponent,
+          fogStatus: 'lastKnown',
+          lastKnownPosition: { q: 2, r: 0 },
+        }),
+      ],
+    );
+    expect(getByTestId('objective-marker-objective-1')).toHaveAttribute(
+      'data-control-state',
+      'friendly',
+    );
+  });
   it('renders the layer when objectives are present', () => {
     const { getByTestId } = renderMap({ '0,0': marker() });
     expect(getByTestId('objective-markers-layer')).toBeInTheDocument();

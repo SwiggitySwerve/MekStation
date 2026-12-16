@@ -27,7 +27,10 @@ import {
 } from '@/utils/gameplay/hitLocation';
 import { mergeLiveAmmoIntoWeaponStatuses } from '@/utils/gameplay/weaponAmmoDisplay';
 
-import { effectLocationLabel } from './effects/damageEffectHelpers';
+import {
+  damageLocationShortLabel,
+  effectLocationLabel,
+} from './effects/damageEffectHelpers';
 import { quadLegAtLocation } from './quadLegLocation';
 
 export function projectRecordSheetWeapons(
@@ -115,6 +118,39 @@ function locationLabel(
   return quadLeg
     ? effectLocationLabel(quadLeg)
     : getLocationDisplayName(location);
+}
+
+/** Every mech location the sheet can label, including tripod center legs. */
+const SHEET_LOCATIONS: ReadonlySet<string> = new Set<string>([
+  ...getAllLocations(),
+  'center_leg',
+]);
+
+function isSheetLocation(location: string): location is CombatLocation {
+  return SHEET_LOCATIONS.has(location);
+}
+
+export interface IRecordSheetWeaponLocationLabels {
+  /** Compact cell text: a record-sheet code (`RA`, `LTR`, `FLL`). */
+  readonly short: string;
+  /** Full name for assistive tech and hover. */
+  readonly full: string;
+}
+
+/**
+ * Labels for a weapon's mount location on the live sheet, from the same
+ * owners as the armor rows. A location outside the mech set (vehicle and
+ * other families) keeps its source string, so nothing is guessed.
+ */
+export function recordSheetWeaponLocationLabels(
+  location: string,
+  isQuad = false,
+): IRecordSheetWeaponLocationLabels {
+  if (!isSheetLocation(location)) return { short: location, full: location };
+  const full = locationLabel(location, { isQuad });
+  const quadLeg = isQuad ? quadLegAtLocation(location) : undefined;
+  const short = damageLocationShortLabel(quadLeg ?? location) ?? full;
+  return { short, full };
 }
 
 function hasEntries(

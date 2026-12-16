@@ -16,6 +16,7 @@ import type { IBudgetOption, IMovementIntentState } from '@/types/gameplay';
 import { MovementType } from '@/types/gameplay';
 
 import { buildCostLedgerRows, CostLedger } from '../CostLedger';
+import { expectCoarseTouchTarget } from './touchTarget.test-helpers';
 
 function budget(
   mode: MovementType,
@@ -189,5 +190,20 @@ describe('CostLedger', () => {
     );
     fireEvent.click(screen.getByTestId('ledger-row-remove-1'));
     expect(onRemoveRow).toHaveBeenCalledWith(1);
+  });
+
+  it('keeps the row remove control at 44px square for coarse pointers', () => {
+    render(
+      <CostLedger
+        rows={[{ index: 1, label: 'Stand Up', mpCost: 2, removable: true }]}
+        ledgerTotalMp={2}
+        budgetOptions={[budget(MovementType.Walk, 4, true, 2)]}
+        overEveryBudget={false}
+        onRemoveRow={() => {}}
+      />,
+    );
+    expectCoarseTouchTarget(screen.getByTestId('ledger-row-remove-1'), {
+      width: true,
+    });
   });
 });

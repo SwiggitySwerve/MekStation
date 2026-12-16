@@ -12,7 +12,7 @@
  *
  * It reuses `parseSVGTemplate` from `template.ts` (the proven mech
  * parse + validation) and `renderToCanvasHighDPI` from `canvas.ts`
- * verbatim, and resolves templates through `MmDataAssetService.loadSVG`
+ * verbatim, and resolves templates through `MmDataAssetService.loadParsedSVG`
  * so the three-source fallback chain applies — no fork of the proven
  * mech logic.
  *
@@ -24,7 +24,12 @@ import { getMmDataAssetService } from '@/services/assets/MmDataAssetService';
 import { PaperSize } from '@/types/printing';
 
 import { renderToCanvasHighDPI } from './canvas';
-import { parseSVGTemplate } from './template';
+import {
+  addDocumentMargins,
+  parseSVGTemplate,
+  prepareTemplateText,
+} from './template';
+import { fitTemplateText } from './templateText';
 
 /**
  * A map of template element ID → text value to inject.
@@ -76,16 +81,25 @@ export class TemplateRecordSheetRenderer {
   /**
    * Load and parse a canonical template SVG.
    *
-   * Resolves the template through `MmDataAssetService.loadSVG`, so the
-   * three-source fallback chain (local bundled → jsDelivr CDN → GitHub
-   * raw) and the asset cache both apply — a missing local asset
-   * degrades to CDN / raw rather than failing. The fetched markup is
-   * then validated and parsed by `parseSVGTemplate`, the same parse +
-   * validation the mech `loadSVGTemplate` path uses.
+   * Resolves the template through `MmDataAssetService.loadParsedSVG`, so
+   * the three-source fallback chain (local bundled → jsDelivr CDN →
+   * GitHub raw) and the asset cache both apply — a missing local asset
+   * degrades to CDN / raw rather than failing. `parseSVGTemplate` (the
+   * same parse + validation the mech `loadSVGTemplate` path uses) runs
+   * before the body is cached, so a 200 HTML page or malformed SVG is
+   * never cached and Retry refetches.
    */
-  loadTemplate = async (templatePath: string): Promise<void> => {
-    const svgText = await getMmDataAssetService().loadSVG(templatePath);
-    const { svgDoc, svgRoot } = parseSVGTemplate(svgText, templatePath);
+  loadTemplate = async (
+    templatePath: string,
+    paperSize?: PaperSize,
+    align: 'center' | 'top' = 'top',
+  ): Promise<void> => {
+    const { svgDoc, svgRoot } = await getMmDataAssetService().loadParsedSVG(
+      templatePath,
+      (svgText) => parseSVGTemplate(svgText, templatePath),
+    );
+    prepareTemplateText(svgDoc);
+    if (paperSize) addDocumentMargins(svgRoot, paperSize, align);
     this.svgDoc = svgDoc;
     this.svgRoot = svgRoot;
   };
@@ -225,12 +239,25 @@ export class TemplateRecordSheetRenderer {
    * silently skipped — a binding for a missing ID is a no-op, never an
    * error.
    */
-  applyBindings = (texts: TextBindings): void => {
+  applyBindings = (
+    texts: TextBindings,
+    continuation?: readonly [string, string],
+  ): void => {
+    const fields: Element[] = [];
     for (const [id, value] of Object.entries(texts)) {
       const element = this.elementById(id);
       if (element) {
         element.textContent = value;
+        fields.push(element);
       }
+    }
+    if (this.isMounted) {
+      const next = continuation && this.elementById(continuation[1]);
+      fitTemplateText(
+        this.root,
+        fields,
+        continuation && next ? [continuation[0], next] : undefined,
+      );
     }
   };
 

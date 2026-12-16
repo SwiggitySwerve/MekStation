@@ -30,6 +30,7 @@ import { UnitEditControls } from '../shared/UnitEditControls';
 import { UnitEditStatusSlotContext } from '../shared/UnitEditStatusSlot';
 import { UnitSaveAction, UnitSaveSummary } from '../shared/UnitSaveSummary';
 import { getEquipmentDataUnavailableDetail } from '../shared/unitStatStatus';
+import { DismissUnitLoadConfirmation } from '../shared/useUnitLoadFeedback';
 
 // Lazy-load the two heaviest vault dialogs (~360 + ~300 LOC pulling
 // CSV/JSON parsers, Zod, and Toast plumbing). They only mount when
@@ -215,6 +216,7 @@ export function MultiUnitTabs({
     savedHistoryDisabledReason,
     isLoadDialogOpen,
     isLoadingUnit,
+    unitLoadError,
     cancelPendingLoad,
     canExport,
     exportSession,
@@ -238,6 +240,7 @@ export function MultiUnitTabs({
     createNewUnit,
     duplicateActiveUnit,
     handleLoadUnit,
+    dismissLoadConfirmation,
     handleCloseDialogCancel,
     handleCloseDialogDiscard,
     handleCloseDialogSave,
@@ -287,6 +290,7 @@ export function MultiUnitTabs({
         onCreateUnit={createNewUnit}
         isLoadDialogOpen={isLoadDialogOpen}
         isLoadingUnit={isLoadingUnit}
+        unitLoadError={unitLoadError}
         onSelectionChange={cancelPendingLoad}
         onLoadUnit={handleLoadUnit}
         onCloseLoadDialog={closeLoadDialog}
@@ -332,14 +336,16 @@ export function MultiUnitTabs({
             editStatusHost,
           )
         ) : (
-          <div className="border-border-theme-subtle bg-surface-base flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-2 py-1">
+          <div className="border-border-theme-subtle bg-surface-base flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-2 py-1 max-sm:min-h-7">
             <UnitEditControls unitId={activeTabId} />
             <UnitSaveSummary unitId={activeTabId} unitType={activeUnitType} />
           </div>
         ))}
 
       <UnitEditStatusSlotContext.Provider value={setEditStatusHost}>
-        <div className="min-h-0 flex-1 overflow-hidden">{children}</div>
+        <DismissUnitLoadConfirmation.Provider value={dismissLoadConfirmation}>
+          <div className="min-h-0 flex-1 overflow-hidden">{children}</div>
+        </DismissUnitLoadConfirmation.Provider>
       </UnitEditStatusSlotContext.Provider>
 
       <NewTabModal
@@ -382,6 +388,7 @@ export function MultiUnitTabs({
         onConfigureNewUnit={configureNewUnit}
         isOpen={isLoadDialogOpen}
         isLoadingUnit={isLoadingUnit}
+        unitLoadError={unitLoadError}
         onSelectionChange={cancelPendingLoad}
         onLoadUnit={handleLoadUnit}
         onCancel={closeLoadDialog}

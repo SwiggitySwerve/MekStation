@@ -17,30 +17,41 @@ import type {
 } from '@/types/gameplay';
 
 import { CommandTooltip } from './CommandTooltip';
+import {
+  ADVANCE_BUTTON,
+  GATED_BUTTON,
+  HOTKEY_CHIP,
+  ORDER_BUTTON,
+  RISKY_BUTTON,
+} from './TacticalActionDock.theme';
+
+export type CommandButtonVariant = 'order' | 'advance' | 'risky';
 
 interface CommandButtonProps {
   readonly command: ITacticalCommand;
   readonly availability: CommandAvailability;
   readonly onActivate: (trigger: HTMLButtonElement) => void;
+  /** Visual weight. Danger commands always render as `risky`. */
+  readonly variant?: CommandButtonVariant;
 }
 
 export function CommandButton({
   command,
   availability,
   onActivate,
+  variant = 'order',
 }: CommandButtonProps): React.ReactElement {
   const [hover, setHover] = useState(false);
   const disabled = !availability.available;
   const danger = isDangerCommand(command);
-
-  const baseClasses =
-    'relative px-3 py-2 min-h-[40px] whitespace-nowrap rounded font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2';
-  const enabledClasses = danger
-    ? 'border border-red-500 bg-red-950/80 text-red-50 hover:bg-red-900 focus:ring-red-400 cursor-pointer'
-    : 'bg-surface-raised hover:bg-surface-deep text-text-theme-primary focus:ring-border-theme cursor-pointer';
-  const disabledClasses = danger
-    ? 'border border-red-800 bg-red-950/30 text-red-200/60 opacity-60 cursor-not-allowed'
-    : 'bg-surface-base text-text-theme-secondary opacity-50 cursor-not-allowed';
+  const tone = danger ? 'risky' : variant;
+  const className = disabled
+    ? GATED_BUTTON
+    : tone === 'risky'
+      ? RISKY_BUTTON
+      : tone === 'advance'
+        ? ADVANCE_BUTTON
+        : ORDER_BUTTON;
 
   return (
     <div
@@ -54,11 +65,12 @@ export function CommandButton({
         type="button"
         disabled={disabled}
         onClick={(event) => onActivate(event.currentTarget)}
-        className={`${baseClasses} ${disabled ? disabledClasses : enabledClasses}`}
+        className={className}
         data-testid={`command-btn-${command.id}`}
         data-command-id={command.id}
         data-command-category={command.category}
         data-command-danger={danger ? 'true' : 'false'}
+        data-command-tone={tone}
         aria-disabled={disabled}
         aria-describedby={
           disabled ? `command-disabled-reason-${command.id}` : undefined
@@ -70,13 +82,9 @@ export function CommandButton({
       >
         {command.label}
         {command.hotkey && (
-          <span
-            className={`ml-2 text-xs opacity-75 ${
-              danger ? 'text-red-100' : 'text-text-theme-secondary'
-            }`}
-          >
+          <kbd className={HOTKEY_CHIP} aria-hidden="true">
             ({command.hotkey})
-          </span>
+          </kbd>
         )}
       </button>
       {/*
@@ -113,9 +121,6 @@ export function isDangerCommand(command: ITacticalCommand): boolean {
   );
 }
 
-/**
- * Group of commands sharing a category.
- */
 /**
  * Applies the surface gate ahead of a command's own availability.
  *

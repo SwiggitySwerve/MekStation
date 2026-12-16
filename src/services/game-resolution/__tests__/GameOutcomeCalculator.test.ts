@@ -300,6 +300,26 @@ describe('GameOutcomeCalculator', () => {
       expect(outcome.description).toContain('exited combat');
     });
 
+    it.each([
+      [1, '1 unit survived.'],
+      [2, '2 units survived.'],
+    ])(
+      'describes %i surviving player unit(s) after an elimination win',
+      (survivors, text) => {
+        const players = Array.from({ length: survivors }, (_, index) => ({
+          id: `p${index + 1}`,
+          destroyed: false,
+        }));
+        const state = createMockState(players, [{ id: 'o1', destroyed: true }]);
+        const outcome = calculateGameOutcome(
+          createMockInput(state, createMockConfig()),
+        );
+        expect(outcome.description).toBe(
+          `Victory! All enemy units destroyed or exited combat. ${text}`,
+        );
+      },
+    );
+
     it('treats retreated units as exited combat without counting them destroyed', () => {
       const state = createMockState(
         [{ id: 'p1', destroyed: false, overrides: { hasRetreated: true } }],
@@ -337,6 +357,91 @@ describe('GameOutcomeCalculator', () => {
         ),
       ).toMatchObject(totals);
       expect(calculateCombatStats(events, state.units)).toMatchObject(totals);
+    });
+
+    describe('critical hit count', () => {
+      const units = createMockState(
+        [{ id: 'p1', destroyed: false }],
+        [{ id: 'o1', destroyed: false }],
+      ).units;
+      const event = (
+        type: GameEventType,
+        sequence: number,
+        payload: Record<string, unknown>,
+      ): IGameEvent => ({
+        id: `${type}-${sequence}`,
+        gameId: 'test-game',
+        sequence,
+        timestamp: '2024-01-01T00:30:00Z',
+        type,
+        turn: 3,
+        phase: GamePhase.WeaponAttack,
+        actorId: 'p1',
+        payload,
+      });
+      const resolved = (sequence: number, componentName: string) =>
+        event(GameEventType.CriticalHitResolved, sequence, {
+          unitId: 'o1',
+          location: 'left_arm',
+          slotIndex: sequence,
+          componentType: 'actuator',
+          componentName,
+          effect: 'destroyed',
+          destroyed: true,
+        });
+      const legacy = (sequence: number, count?: number) =>
+        event(GameEventType.CriticalHit, sequence, {
+          unitId: 'o1',
+          location: 'left_arm',
+          sourceUnitId: 'p1',
+          component: 'actuator',
+          ...(count === undefined ? {} : { count }),
+        });
+      const criticalHits = (events: readonly IGameEvent[]) =>
+        calculateCombatStats(events, units).criticalHits;
+
+      it('counts interactive critical_hit_resolved events without a legacy prelude', () => {
+        expect(
+          criticalHits([
+            resolved(1, 'Hand Actuator'),
+            resolved(2, 'Lower Arm Actuator'),
+            resolved(3, 'Medium Laser'),
+            resolved(4, 'Heat Sink'),
+          ]),
+        ).toBe(4);
+      });
+
+      it('counts runner dual emission once per resolved slot', () => {
+        expect(
+          criticalHits([
+            legacy(1, 1),
+            resolved(2, 'Hand Actuator'),
+            legacy(3, 1),
+            resolved(4, 'Medium Laser'),
+          ]),
+        ).toBe(2);
+      });
+
+      it('counts every slot when a log mixes paired and resolved-only crits', () => {
+        // A heat crit pairs CriticalHit (count 1) with CriticalHitResolved;
+        // weapon crits in the same interactive log emit only the resolved event.
+        expect(
+          criticalHits([
+            legacy(1, 1),
+            resolved(2, 'Heat Sink'),
+            resolved(3, 'Medium Laser'),
+            resolved(4, 'Hand Actuator'),
+          ]),
+        ).toBe(3);
+      });
+
+      it('keeps legacy critical_hit counts for records without resolved events', () => {
+        expect(criticalHits([legacy(1), legacy(2, 2)])).toBe(3);
+      });
+
+      it('reports zero when no critical event was recorded', () => {
+        expect(criticalHits([makeDamageEvent('o1', 5, 'p1')])).toBe(0);
+      });
     });
 
     it('draws at the turn limit when the player leads on damage and survivors', () => {

@@ -69,6 +69,7 @@ import {
   setPlannedWeaponModeLogic,
   standActiveUnitLogic,
   togglePlannedWeaponLogic,
+  usePhysicalAttackPlanStore,
   type IAttackPlan,
   type IPlannedMovement,
 } from './useGameplayStore.combatFlows';
@@ -317,7 +318,15 @@ interface GameplayActions {
     finalFacing: Facing,
   ) => void;
   popWaypoint: (restoredFinalFacing: Facing) => void;
-  setFinalFacing: (finalFacing: Facing, finalFacingMpCost: number) => void;
+  /**
+   * Pass `startFacing` to draft (or, when it equals `finalFacing`, clear) a
+   * same-hex turn while no waypoint is placed.
+   */
+  setFinalFacing: (
+    finalFacing: Facing,
+    finalFacingMpCost: number,
+    startFacing?: Facing,
+  ) => void;
   resetComposition: () => void;
   /** Record the explicit player Lock-In choice (never auto-picked). */
   lockIn: (mode: MovementType) => void;
@@ -601,7 +610,9 @@ export const useGameplayStore = create<GameplayStore>((set, get) => ({
   // -------------------------------------------------------------------------
   setPlannedMovement: (plan) => setPlannedMovementLogic(plan, set),
   clearPlannedMovement: () => clearPlannedMovementLogic(set),
-  commitPlannedMovement: () => commitPlannedMovementLogic(get, set),
+  commitPlannedMovement: () => {
+    commitPlannedMovementLogic(get, set);
+  },
   standActiveUnit: (standUpMode) => standActiveUnitLogic(get, set, standUpMode),
   enterHullDownActiveUnit: () => enterHullDownActiveUnitLogic(get, set),
   goProneActiveUnit: () => goProneActiveUnitLogic(get, set),
@@ -656,12 +667,13 @@ export const useGameplayStore = create<GameplayStore>((set, get) => ({
         restoredFinalFacing,
       ),
     })),
-  setFinalFacing: (finalFacing, finalFacingMpCost) =>
+  setFinalFacing: (finalFacing, finalFacingMpCost, startFacing) =>
     set((state) => ({
       movementIntent: setFinalFacingReducer(
         state.movementIntent,
         finalFacing,
         finalFacingMpCost,
+        startFacing,
       ),
     })),
   resetComposition: () => set({ movementIntent: resetCompositionReducer() }),
@@ -705,8 +717,17 @@ export const useGameplayStore = create<GameplayStore>((set, get) => ({
         path: declaration.path,
       },
     });
-    commitPlannedMovementLogic(get, set);
-    set({ movementIntent: resetCompositionReducer() });
+    if (commitPlannedMovementLogic(get, set)) {
+      set({ movementIntent: resetCompositionReducer() });
+      return;
+    }
+    // Rejected or not declared: the session keeps the engine's events. Drop
+    // the staged move and the lock, and keep the draft so the player can
+    // amend it; the unit stays selected.
+    set({
+      plannedMovement: null,
+      movementIntent: { ...intent, lockedMode: null },
+    });
   },
 
   // -------------------------------------------------------------------------
@@ -810,6 +831,9 @@ useGameplayStore.subscribe((state, previous) => {
   const unitChanged = state.ui.selectedUnitId !== previous.ui.selectedUnitId;
   if (!sessionChanged && !phaseChanged && !unitChanged) return;
 
+  // A staged physical forecast belongs to this session, phase and acting unit,
+  // just like the weapon draft. A rejected transition never reaches this point.
+  usePhysicalAttackPlanStore.getState().clearPhysicalAttackPlan();
   const selectingUnit = unitChanged && !sessionChanged && !phaseChanged;
   useGameplayStore.setState({
     ...clearedComposerState(state),

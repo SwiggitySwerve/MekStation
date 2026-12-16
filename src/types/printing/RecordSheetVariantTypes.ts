@@ -1,5 +1,7 @@
 import type { AerospaceArcLabel } from '@/types/construction/aerospaceArcLabels';
 import type { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
+import type { IInfantryMP } from '@/types/unit/InfantryInterfaces';
+import type { IBattleArmorCapabilities } from '@/types/unit/PersonnelInterfaces';
 
 import type {
   IMechRecordSheetData,
@@ -60,6 +62,7 @@ export interface IVehicleRecordSheetData {
   readonly turretConfig: RecordSheetVehicleTurretConfig;
   readonly cruiseMP: number;
   readonly flankMP: number;
+  readonly jumpMP?: number;
   readonly armorType: string;
   readonly armorLocations: readonly IVehicleLocationArmor[];
   readonly crew: readonly IVehicleCrewMember[];
@@ -153,6 +156,11 @@ export interface IBattleArmorRecordSheetData {
   readonly header: IRecordSheetHeader;
   readonly squadSize: number;
   readonly troopers: readonly IBattleArmorTrooper[];
+  /** Absent on legacy sheets. Missing facts must not imply a positive check. */
+  readonly armorType?: string;
+  readonly capabilities?: IBattleArmorCapabilities;
+  /** Legacy squad sheets omit the mounted inventory. */
+  readonly equipment?: readonly IRecordSheetEquipment[];
   /** Manipulator types (left, right). */
   readonly manipulators: { readonly left: string; readonly right: string };
   /** Movement mode and points. */
@@ -232,15 +240,20 @@ export interface IInfantrySecondaryWeaponSheet extends IInfantryWeaponSheet {
   readonly count?: number;
 }
 
-/**
- * Infantry record sheet data.
- */
+/** Effective declaration and current editor values. A missing UMU count stays unknown. */
+export interface IInfantrySheetMovement extends IInfantryMP {
+  readonly declaration: string;
+  readonly umuMP?: number;
+}
+
+/** Infantry record sheet data. */
 export interface IInfantryRecordSheetData {
   readonly unitType: 'infantry';
   readonly header: IRecordSheetHeader;
   readonly platoonSize: number;
   readonly platoonComposition: IInfantryPlatoonCompositionSheet;
   readonly motiveType: InfantryRecordSheetMotiveType;
+  readonly movement?: IInfantrySheetMovement;
   readonly armorKit: string;
   readonly primaryWeapon: IInfantryWeaponSheet;
   /** Secondary weapons with anti-personnel ratio. */
@@ -290,6 +303,10 @@ export interface IProtoMechRecordSheetData {
    */
   readonly isQuad?: boolean;
   readonly walkMP: number;
+  /** Base and enhanced movement. Older sheet payloads only carry walk/jump. */
+  readonly runMP?: number;
+  readonly boostedRunMP?: number;
+  readonly umuMP?: number;
   readonly jumpMP: number;
   readonly equipment: readonly IRecordSheetEquipment[];
   readonly pilot?: IRecordSheetPilot;

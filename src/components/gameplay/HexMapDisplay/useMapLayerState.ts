@@ -7,12 +7,12 @@ import type {
   MapProjectionMode,
 } from '@/types/gameplay';
 
-import {
-  DEFAULT_MAP_LAYER_STATE,
-  setMapLayerVisibility,
-} from '@/types/gameplay';
+import { defaultMapLayers, setMapLayerVisibility } from '@/types/gameplay';
+
+import type { ITabletopProjection } from './tabletopProjection';
 
 export interface IMapLayerInteractionState {
+  readonly tabletop?: ITabletopProjection | null;
   projectionMode: MapProjectionMode;
   setProjectionMode: React.Dispatch<React.SetStateAction<MapProjectionMode>>;
   isometricRotationStep: MapIsometricRotationStep;
@@ -50,8 +50,8 @@ export function useMapLayerState(
   );
   const [isometricRotationStep, setIsometricRotationStep] =
     useState<MapIsometricRotationStep>(0);
-  const [layerState, setLayerState] = useState<IMapLayerStateById>(
-    DEFAULT_MAP_LAYER_STATE,
+  const [layerState, setLayerState] = useState<IMapLayerStateById>(() =>
+    defaultMapLayers(initialProjectionMode),
   );
 
   useEffect(() => {

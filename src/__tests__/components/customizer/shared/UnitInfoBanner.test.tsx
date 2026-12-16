@@ -465,6 +465,7 @@ describe('UnitInfoBanner', () => {
     );
     const weight = screen.getByTestId('unit-info-stat-weight');
     expect(weight).toHaveAttribute('data-status', 'normal');
+    expect(weight).not.toHaveAttribute('title');
     expect(weight).toHaveTextContent('100.0 / 100.0 t');
 
     rerender(
@@ -483,6 +484,7 @@ describe('UnitInfoBanner', () => {
     expect(screen.getByTestId('unit-info-stat-weight')).toHaveTextContent(
       '100.01 / 100.0 t',
     );
+    expect(weight).toHaveAttribute('title', 'Overweight by 0.01 t');
 
     rerender(
       <UnitInfoBanner

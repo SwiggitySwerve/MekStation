@@ -14,7 +14,10 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
-import { viewerKnownCombatState } from '@/components/gameplay/fogVisibility';
+import {
+  viewerKnownCombatState,
+  viewerKnownTokenPosition,
+} from '@/components/gameplay/fogVisibility';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { GamePhase, GameSide, TerrainType } from '@/types/gameplay';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
@@ -131,6 +134,10 @@ export function useMovementAnimationsByUnit(
   }, [activeAnimations, mapId]);
 }
 
+/**
+ * Draw order: depth-sorted by each token's known hex in isometric view, with
+ * animating tokens last. A withheld contact (no known hex) gets no entry.
+ */
 export function useOrderedTokens({
   tokens,
   isIsometricView,
@@ -144,36 +151,35 @@ export function useOrderedTokens({
   readonly rotationStep: number;
   readonly movementAnimationsByUnit: ReadonlyMap<string, unknown>;
 }): readonly IUnitToken[] {
-  return useMemo(
-    () =>
-      [...tokens].sort((a, b) => {
+  return useMemo(() => {
+    const known: { token: IUnitToken; hex: IHexCoordinate }[] = [];
+    for (const token of tokens) {
+      const hex = viewerKnownTokenPosition(token);
+      if (hex) known.push({ token, hex });
+    }
+    return known
+      .sort((a, b) => {
         if (isIsometricView) {
-          if (a.isSelected !== b.isSelected) return a.isSelected ? 1 : -1;
-          const aDepth = isometricDepthKey(
-            a.position,
-            terrainLookup,
-            rotationStep,
-          );
-          const bDepth = isometricDepthKey(
-            b.position,
-            terrainLookup,
-            rotationStep,
-          );
+          if (a.token.isSelected !== b.token.isSelected) {
+            return a.token.isSelected ? 1 : -1;
+          }
+          const aDepth = isometricDepthKey(a.hex, terrainLookup, rotationStep);
+          const bDepth = isometricDepthKey(b.hex, terrainLookup, rotationStep);
           if (aDepth !== bDepth) return aDepth - bDepth;
         }
-        const aAnimating = movementAnimationsByUnit.has(a.unitId);
-        const bAnimating = movementAnimationsByUnit.has(b.unitId);
+        const aAnimating = movementAnimationsByUnit.has(a.token.unitId);
+        const bAnimating = movementAnimationsByUnit.has(b.token.unitId);
         if (aAnimating === bAnimating) return 0;
         return aAnimating ? 1 : -1;
-      }),
-    [
-      isIsometricView,
-      movementAnimationsByUnit,
-      rotationStep,
-      terrainLookup,
-      tokens,
-    ],
-  );
+      })
+      .map(({ token }) => token);
+  }, [
+    isIsometricView,
+    movementAnimationsByUnit,
+    rotationStep,
+    terrainLookup,
+    tokens,
+  ]);
 }
 
 export function useCombatRangeLookup({

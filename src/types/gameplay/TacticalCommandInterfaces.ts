@@ -424,6 +424,11 @@ export interface ITacticalCommand {
    * end phase with unresolved attacks).
    */
   readonly requiresConfirmation: boolean;
+  /**
+   * Optional sentence the confirmation step shows, stating what approving
+   * the command commits (for example, that it ends the unit's movement).
+   */
+  readonly confirmationDetail?: string;
   /** True if the command can be undone after commit. */
   readonly undoable: boolean;
   /**

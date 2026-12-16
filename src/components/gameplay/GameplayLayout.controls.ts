@@ -10,11 +10,14 @@ import type { BattleView3dMode } from './BattleView3D';
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 
 import { useBattleView3dMode } from './BattleView3D';
+import { viewerKnownTokenPosition } from './fogVisibility';
 import { noopInteraction } from './GameplayLayout.sections';
-import { tokenDisplayPosition } from './UnitToken/UnitTokenForType.state';
 
 interface UseGameplayLayoutControlsParams {
-  /** Map tokens: the camera centres on a unit's displayed (ghost) hex. */
+  /**
+   * Map tokens: the camera centres on a unit's known hex (its ghost for a
+   * last-known contact) and never on a withheld contact.
+   */
   readonly tokens: readonly IUnitToken[];
   readonly selectedUnitId: string | null;
   readonly mapInteraction: MapInteractionState | null;
@@ -86,7 +89,9 @@ export function useGameplayLayoutControls({
       if (!token) return;
       onUnitSelect(unitId);
       if (!svgBoardVisible) return;
-      mapInteraction?.centerOn(tokenDisplayPosition(token), {
+      const knownHex = viewerKnownTokenPosition(token);
+      if (!knownHex) return;
+      mapInteraction?.centerOn(knownHex, {
         animate: true,
         bumpLowZoom: true,
       });
@@ -97,7 +102,7 @@ export function useGameplayLayoutControls({
 
   useGameplayHotkeys({
     camera,
-    selectedUnitHex: selectedToken ? tokenDisplayPosition(selectedToken) : null,
+    selectedUnitHex: viewerKnownTokenPosition(selectedToken),
     onToggleMinimap: handleToggleMinimap,
     onToggleArcs: toggleArcs,
     onToggleLOS: toggleLOS,

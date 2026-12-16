@@ -41,6 +41,7 @@ import {
   IWeaponStatus,
 } from '@/types/gameplay';
 import { weaponRangeProfile } from '@/utils/gameplay/range';
+import { nameEchoesUnitIdentity } from '@/utils/gameplay/unitIdentityName';
 import { inferWeaponCategory } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { InteractivePhase } from './useGameplayStore.helpers';
@@ -181,7 +182,7 @@ function recordsEncounterPilotNames(session: IGameSession): boolean {
  */
 function recordsResolvedPilotName(unit: IGameUnit): boolean {
   if (!unit.pilotRef || unit.pilotRef === UNKNOWN_PILOT_REF) return false;
-  return unit.name !== unit.unitRef && unit.name !== unit.id;
+  return !nameEchoesUnitIdentity(unit);
 }
 
 /**

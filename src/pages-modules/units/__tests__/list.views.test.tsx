@@ -13,6 +13,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import * as fs from 'fs';
 import { useRouter } from 'next/router';
@@ -21,7 +22,10 @@ import * as path from 'path';
 import type { UnitEntry } from '@/pages-modules/units/list.types';
 
 import { projectCustomUnitListCard } from '@/pages-modules/units/list.projection';
-import { UnitCardListView } from '@/pages-modules/units/list.views';
+import {
+  UnitCardListView,
+  UnitTableView,
+} from '@/pages-modules/units/list.views';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
@@ -230,6 +234,73 @@ describe('UnitCardListView BV and movement projection', () => {
 
     fireEvent.click(screen.getByText('Hunchback HBK-4G'));
     expect(push).toHaveBeenCalledWith('/units/custom-nav%2F1');
+  });
+});
+
+describe('UnitTableView keyboard-reachable detail navigation', () => {
+  const units = [
+    makeEntry({ id: 'custom-nav/1', chassis: 'Hunchback', variant: 'HBK-4G' }),
+    makeEntry({ id: 'custom-atlas-2', chassis: 'Atlas', variant: 'AS7-K' }),
+  ];
+
+  it('renders a real link to the exact detail route in each row first cell', () => {
+    render(<UnitTableView units={units} navigate={jest.fn()} />);
+
+    const rows = screen.getAllByRole('row').slice(1);
+    const firstCell = within(rows[0]).getAllByRole('cell')[0];
+    const link = within(firstCell).getByRole('link', {
+      name: 'Hunchback HBK-4G',
+    });
+    expect(link).toHaveAttribute('href', '/units/custom-nav%2F1');
+    link.focus();
+    expect(link).toHaveFocus();
+    expect(
+      within(rows[1]).getByRole('link', { name: 'Atlas AS7-K' }),
+    ).toHaveAttribute('href', '/units/custom-atlas-2');
+  });
+
+  it('navigates exactly once when the link is activated', () => {
+    const navigate = jest.fn();
+    render(<UnitTableView units={units} navigate={navigate} />);
+
+    const link = screen.getByRole('link', { name: 'Hunchback HBK-4G' });
+    const notPrevented = fireEvent.click(link);
+
+    expect(notPrevented).toBe(false);
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith('/units/custom-nav%2F1');
+  });
+
+  it('leaves modified and non-primary link clicks to the browser', () => {
+    const navigate = jest.fn();
+    render(<UnitTableView units={units} navigate={navigate} />);
+    const link = screen.getByRole('link', { name: 'Hunchback HBK-4G' });
+
+    for (const init of [
+      { ctrlKey: true },
+      { metaKey: true },
+      { shiftKey: true },
+      { altKey: true },
+      { button: 1 },
+    ]) {
+      expect(fireEvent.click(link, init)).toBe(true);
+    }
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('keeps plain row clicks navigating to the same route and ignores modified row clicks', () => {
+    const navigate = jest.fn();
+    render(<UnitTableView units={units} navigate={navigate} />);
+
+    const rows = screen.getAllByRole('row').slice(1);
+    fireEvent.click(within(rows[1]).getAllByRole('cell')[3]);
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenLastCalledWith('/units/custom-atlas-2');
+
+    fireEvent.click(within(rows[0]).getAllByRole('cell')[5], {
+      ctrlKey: true,
+    });
+    expect(navigate).toHaveBeenCalledTimes(1);
   });
 });
 

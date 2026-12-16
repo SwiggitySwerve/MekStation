@@ -1,8 +1,10 @@
 /**
- * MechSprite — renders a homemade mech silhouette for a unit token.
+ * MechSprite — renders a homemade top-down mech miniature for a unit token.
  *
  * Responsibilities (per tasks 3, 4, 7, 8 of add-mech-silhouette-sprite-set):
- *   - Resolve the correct archetype × weight silhouette from `spriteCatalog`
+ *   - Resolve the archetype × weight bucket via `selectSprite`, then draw the
+ *     matching `MechMiniature` (silhouette family by weight, or by chassis
+ *     family when the display name names one)
  *   - Apply a side-derived tint via CSS `color` (silhouettes fill with
  *     `currentColor`)
  *   - Rotate the sprite by `facing * 60deg` about its center
@@ -37,10 +39,14 @@ import {
   ARCHETYPE_GLYPHS,
   SPRITE_ANCHOR_X,
   SPRITE_ANCHOR_Y,
-  getSpriteSvg,
 } from '@/utils/sprites/spriteCatalog';
 import { selectSprite } from '@/utils/sprites/spriteSelector';
 
+import { MechMiniature, miniatureLayout } from './MechMiniature';
+import {
+  miniaturePalette,
+  resolveMiniatureProfile,
+} from './mechMiniatureProfiles';
 import { MECH_SPRITE_VIEWBOX_SCALE } from './spriteGeometry';
 
 // =============================================================================
@@ -211,7 +217,8 @@ export interface MechSpriteProps {
     | 'facing'
     | 'side'
     | 'isDestroyed'
-  >;
+  > &
+    Partial<Pick<IMechToken, 'name'>>;
   /** Current map zoom level (1.0 = 100%). Drives low-zoom glyph collapse. */
   readonly zoom?: number;
   /** Whether the unit is currently selected — drives the ring. */
@@ -263,7 +270,17 @@ export const MechSprite = React.memo(function MechSprite({
 
   const lowZoom = zoom < LOW_ZOOM_GLYPH_THRESHOLD;
   const glyphSvg = ARCHETYPE_GLYPHS[bundle.archetype];
-  const fullSvg = getSpriteSvg(bundle.archetype, bundle.weight);
+  const profile = resolveMiniatureProfile({
+    name: token.name,
+    weight: bundle.weight,
+    archetype: bundle.archetype,
+  });
+  const palette = miniaturePalette({
+    side: token.side,
+    isDestroyed: Boolean(token.isDestroyed),
+    hasTintOverride: tintOverride !== undefined,
+  });
+  const { span } = miniatureLayout(bundle.archetype, bundle.weight, profile);
 
   // Render either the full silhouette or the tiny archetype glyph. In both
   // cases the outer transform handles position + facing rotation.
@@ -281,12 +298,22 @@ export const MechSprite = React.memo(function MechSprite({
       data-testid="mech-sprite-body"
       data-archetype={bundle.archetype}
       data-weight={bundle.weight}
-      // Silhouettes live in a 200×200 viewBox with center at (100,100).
-      // Translate so center is at (0,0), then scale to target diameter.
+      data-mini-profile={profile}
+      data-mini-span={span}
+      // The miniature is drawn in the 200×200 sprite viewBox with center at
+      // (100,100). Translate so center is at (0,0), then scale to target
+      // diameter.
       transform={`translate(${-SPRITE_DIAMETER / 2}, ${-SPRITE_DIAMETER / 2}) scale(${MECH_SPRITE_VIEWBOX_SCALE})`}
       style={{ color: tint }}
-      dangerouslySetInnerHTML={{ __html: stripOuterSvg(fullSvg) }}
-    />
+    >
+      <MechMiniature
+        archetype={bundle.archetype}
+        weight={bundle.weight}
+        profile={profile}
+        palette={palette}
+        rotationDeg={rotationDeg}
+      />
+    </g>
   );
 
   return (

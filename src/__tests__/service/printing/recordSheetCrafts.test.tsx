@@ -11,7 +11,6 @@ import React from 'react';
 
 import { AerospacePreviewTab } from '@/components/customizer/aerospace/AerospacePreviewTab';
 import { buildAerospaceUnitObject } from '@/components/customizer/aerospace/buildAerospaceUnitObject';
-import { getMmDataAssetService } from '@/services/assets/MmDataAssetService';
 import { getRecordSheetService } from '@/services/printing/RecordSheetService';
 import { bindAerospace } from '@/services/printing/svgRecordSheetRenderer/aerospace/bindings';
 import { selectAerospaceTemplate } from '@/services/printing/svgRecordSheetRenderer/aerospace/selectTemplate';
@@ -38,6 +37,7 @@ import {
   initializeEquipment,
   verifyCatalogUnit,
 } from './catalogRecordSheets.helpers';
+import { recordSheetAssets, serveRecordSheetSVG } from './recordSheetAssets';
 
 beforeAll(initializeEquipment);
 afterEach(() => jest.restoreAllMocks());
@@ -137,21 +137,15 @@ for (const paper of [PaperSize.LETTER, PaperSize.A4])
       const dir = paper === PaperSize.A4 ? 'templates_iso' : 'templates_us';
       const fallback =
         '<svg xmlns="http://www.w3.org/2000/svg"><text id="textArmor_LS"/><text id="textArmor_RS"/><text id="hsCount"/><g id="armorPipsLS"><rect width="40" height="40"/></g><g id="armorPipsRS"><rect width="40" height="40"/></g><g id="siPips"><rect width="40" height="40"/></g><rect id="heatSinkPips" width="40" height="40"/></svg>';
-      jest
-        .spyOn(getMmDataAssetService(), 'loadSVG')
-        .mockImplementation(async (asset) => {
-          expect(asset).toBe(`/record-sheets/${dir}/${key}.svg`);
-          return process.env.RECORD_SHEET_PINNED_ASSETS
-            ? fs.readFileSync(
-                path.join(
-                  process.env.RECORD_SHEET_PINNED_ASSETS,
-                  dir,
-                  key + '.svg',
-                ),
-                'utf8',
-              )
-            : fallback;
-        });
+      serveRecordSheetSVG((asset) => {
+        expect(asset).toBe(`/record-sheets/${dir}/${key}.svg`);
+        return recordSheetAssets
+          ? fs.readFileSync(
+              path.join(recordSheetAssets, dir, key + '.svg'),
+              'utf8',
+            )
+          : fallback;
+      });
       const doc = new DOMParser().parseFromString(
         await renderAerospaceTemplated(sheet(craft(motion)), paper),
         'image/svg+xml',

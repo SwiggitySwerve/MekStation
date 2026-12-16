@@ -5,8 +5,11 @@
  */
 
 import { IInfantryRecordSheetData } from '@/types/printing';
+import { smallUnitEquipmentName } from '@/utils/construction/smallUnitEquipmentName';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 import { formatSheetBattleValue } from './battleValueText';
+import { infantryMovementLines } from './infantry/movement';
 import { buildSPASectionString } from './spaSection';
 import {
   FONT,
@@ -54,7 +57,7 @@ export function renderInfantrySVG(data: IInfantryRecordSheetData): string {
 
   let body = renderTitleBlock(
     '#1a3a1a',
-    `${header.chassis} ${header.model}`,
+    composeUnitName(header.chassis, header.model),
     `Infantry - ${esc(header.techBase)} - ${esc(platoonComposition.squads)}x${esc(platoonComposition.troopersPerSquad)} - BV ${esc(formatSheetBattleValue(header.battleValue))}`,
   );
 
@@ -74,7 +77,13 @@ export function renderInfantrySVG(data: IInfantryRecordSheetData): string {
   <text x="${SVG_W - MARGIN - 50}" y="${badgeY + 14}" font-family="${FONT}" font-size="8" font-weight="bold" fill="#fff" text-anchor="middle">${esc(specialization.toUpperCase())}</text>`;
   }
 
-  const pipsY = badgeY + 34;
+  if (data.movement) {
+    const line = infantryMovementLines(data)
+      .map((entry) => entry && `${entry.mode} ${entry.mp}`)
+      .join(' / ');
+    body += `<text x="${MARGIN}" y="${badgeY + 34}" font-family="${FONT}" font-size="8" fill="#000">${esc(line)}</text>`;
+  }
+  const pipsY = badgeY + (data.movement ? 48 : 34);
   body += `
   <!-- Platoon size: ${platoonSize} troopers -->
   <text x="${MARGIN}" y="${pipsY}" font-family="${FONT}" font-size="8" font-weight="bold" fill="#000">PLATOON (${esc(platoonSize)} troopers)</text>
@@ -86,7 +95,7 @@ export function renderInfantrySVG(data: IInfantryRecordSheetData): string {
   body += `
   <!-- Primary weapon -->
   <text x="${MARGIN}" y="${afterPips}" font-family="${FONT}" font-size="8" font-weight="bold" fill="#000">PRIMARY WEAPON</text>
-  <text x="${MARGIN + 4}" y="${afterPips + 13}" font-family="${FONT}" font-size="8" fill="#000">${esc(primaryWeapon.name)}</text>
+  <text x="${MARGIN + 4}" y="${afterPips + 13}" font-family="${FONT}" font-size="8" fill="#000">${esc(smallUnitEquipmentName(primaryWeapon.name))}</text>
   <text x="${MARGIN + 4}" y="${afterPips + 25}" font-family="${FONT}" font-size="7" fill="#000">Dmg: ${esc(primaryWeapon.damage)}  Sht: ${esc(primaryWeapon.shortRange ?? '-')}  Med: ${esc(primaryWeapon.mediumRange ?? '-')}  Lng: ${esc(primaryWeapon.longRange ?? '-')}${primaryWeapon.ammoType ? `  Ammo: ${esc(primaryWeapon.ammoType)}` : ''}</text>`;
 
   let secY = afterPips + 40;
@@ -96,7 +105,7 @@ export function renderInfantrySVG(data: IInfantryRecordSheetData): string {
   <text x="${MARGIN}" y="${secY}" font-family="${FONT}" font-size="8" font-weight="bold" fill="#000">SECONDARY WEAPONS</text>`;
     secondaryWeapons.forEach((sw, i) => {
       body += `
-  <text x="${MARGIN + 4}" y="${secY + 13 + i * 12}" font-family="${FONT}" font-size="7" fill="#000">${esc(sw.name)}  Ratio 1/${esc(sw.perTrooperRatio)}${sw.count !== undefined ? `  Count: ${esc(sw.count)}` : ''}  Dmg: ${esc(sw.damage)}  Rng: ${esc(sw.shortRange ?? '-')}/${esc(sw.mediumRange ?? '-')}/${esc(sw.longRange ?? '-')}</text>`;
+  <text x="${MARGIN + 4}" y="${secY + 13 + i * 12}" font-family="${FONT}" font-size="7" fill="#000">${esc(smallUnitEquipmentName(sw.name))}  Ratio 1/${esc(sw.perTrooperRatio)}${sw.count !== undefined ? `  ${esc(sw.count)} per squad` : ''}  Dmg: ${esc(sw.damage)}  Rng: ${esc(sw.shortRange ?? '-')}/${esc(sw.mediumRange ?? '-')}/${esc(sw.longRange ?? '-')}</text>`;
     });
     secY += 14 + secondaryWeapons.length * 12;
   }

@@ -1,10 +1,11 @@
 /**
- * Opt-in 3D battle view (owner decision D-3d, 2026-12-09: 3D is a second view
- * behind the "3D View" toggle; the 2.5D board stays the default).
+ * Opt-in Orbit inspection (owner decision D-3d, 2026-12-09): a free-camera
+ * WebGL view behind the "Orbit" toggle. The playable SVG Tabletop board stays
+ * the primary view, with the flat and legacy isometric views beside it.
  *
  * This wrapper holds no three.js code: the WebGL scene is loaded with
  * `next/dynamic({ ssr: false })`, so three and @react-three/fiber only ship
- * in a lazy chunk fetched when a player turns 3D on. It renders the same
+ * in a lazy chunk fetched when a player turns Orbit on. It renders the same
  * view-model `HexMapDisplay` renders and routes picks to the same handlers.
  */
 
@@ -32,7 +33,7 @@ const BattleView3DScene = dynamic(() => import('./BattleView3D.scene'), {
       className="text-text-theme-secondary flex h-full w-full items-center justify-center text-sm"
       data-testid="battle-view-3d-loading"
     >
-      Loading 3D View…
+      Loading Orbit…
     </div>
   ),
 });
@@ -41,8 +42,8 @@ export interface BattleView3DProps extends BattleView3DBoardProps {
   readonly onContextLost: () => void;
   /**
    * Called as the view unmounts with keyboard focus inside it (a lost WebGL
-   * context falls back to 2.5D), so the host can move focus somewhere real
-   * instead of letting it drop to the page body.
+   * context falls back to the SVG board), so the host can move focus
+   * somewhere real instead of letting it drop to the page body.
    */
   readonly onUnmountWithFocus?: () => void;
 }
@@ -110,8 +111,8 @@ export function BattleView3D({
       className="absolute inset-0 bg-slate-900"
       tabIndex={0}
       role="region"
-      aria-label={`3D tactical map, camera heading ${degrees} degrees. Press Q or E to rotate the camera. The 3D map is visual only; turn off 3D View for the accessible 2.5D board.`}
-      aria-roledescription="3D battle view"
+      aria-label={`Orbit 3D inspection, camera heading ${degrees} degrees. Press Q or E to rotate the camera. Orbit is visual only; choose Back to Tabletop for the accessible play view.`}
+      aria-roledescription="Orbit 3D inspection"
       onKeyDown={handleKeyDown}
       data-testid="battle-view-3d"
       data-frame-rendered="false"
@@ -127,16 +128,19 @@ export function BattleView3D({
         onFrame={handleFrame}
         onContextLost={onContextLost}
       />
+      {/* Top right: the Lenses / Event Log tray owns the top-left corner and
+          the Orbit toolbar the bottom right; the unit tray covers the right
+          edge by --tactical-tray-width on wide layouts. */}
       <div
-        className="absolute top-2 left-2 z-10 flex items-center gap-1"
+        className="absolute top-2 right-2 z-10 flex items-center gap-1 lg:top-4 lg:right-4 lg:mr-[var(--tactical-tray-width,0px)]"
         data-testid="battle-view-3d-heading-controls"
       >
         <button
           type="button"
           onClick={() => rotate(-1)}
           className={HEADING_BUTTON_CLASS}
-          title="Rotate 3D Camera Left (Q)"
-          aria-label="Rotate 3D Camera Left"
+          title="Rotate Orbit Camera Left (Q)"
+          aria-label="Rotate Orbit Camera Left"
           data-testid="battle-view-3d-rotate-left"
         >
           <RotateLeftIcon />
@@ -145,8 +149,8 @@ export function BattleView3D({
           type="button"
           onClick={() => rotate(1)}
           className={HEADING_BUTTON_CLASS}
-          title="Rotate 3D Camera Right (E)"
-          aria-label="Rotate 3D Camera Right"
+          title="Rotate Orbit Camera Right (E)"
+          aria-label="Rotate Orbit Camera Right"
           data-testid="battle-view-3d-rotate-right"
         >
           <RotateRightIcon />

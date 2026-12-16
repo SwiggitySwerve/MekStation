@@ -13,17 +13,28 @@
  * (see `useGameplayStore.ts`), but are exported as standalone pure functions so
  * they are unit-testable without instantiating the store.
  *
+ * The reads that need no rules context (the drafted same-hex turn, ledger
+ * totals and the commit declaration) live in
+ * `useGameplayStore.movementIntent.composition` and are re-exported here.
+ *
  * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-movement-intent/spec.md
  */
 
 import { getHeatMovementPenalty } from '@/constants/heat';
 import {
+  composedJumpHexes,
+  intentToMovementDeclaration,
+  selectLedgerTotalMpForMode,
+  selectSameHexTurn,
+  withoutSameHexTurn,
+  type LocomotionItem,
+} from '@/stores/useGameplayStore.movementIntent.composition';
+import {
   MovementType,
-  type Facing,
   type IBudgetOption,
   type IEnvironmentalConditions,
   type IGameSession,
-  type IHexCoordinate,
+  type IHexGrid,
   type IIntentItem,
   type IMovementCapability,
   type IMovementIntentState,
@@ -31,6 +42,7 @@ import {
   type MovementHeatProfile,
   type PostureActionType,
 } from '@/types/gameplay';
+import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
 import { resolveMovementCapabilityWithUnitLegProfile } from '@/utils/gameplay/movement/lateralShift';
 import {
   calculateAttackerMovementModifier,
@@ -42,6 +54,16 @@ import {
   resolveStandingPostureAccounting,
 } from '@/utils/gameplay/movement/standaloneStandUp';
 import { getEnvironmentalMaxMP } from '@/utils/gameplay/movement/validation';
+
+export {
+  intentToMovementDeclaration,
+  isSameHexTurnItem,
+  selectIntentWithoutSameHexTurn,
+  selectLedgerTotalMp,
+  selectLedgerTotalMpForMode,
+  selectSameHexTurn,
+  type IComposedMovementDeclaration,
+} from '@/stores/useGameplayStore.movementIntent.composition';
 
 // ---------------------------------------------------------------------------
 // Initial state
@@ -68,7 +90,12 @@ export function addPostureActionReducer(
   mpCost: number,
 ): IMovementIntentState {
   const item: IIntentItem = { kind: 'posture', action, mpCost };
-  return { ...state, items: [...state.items, item] };
+  const items = withoutSameHexTurn(state.items);
+  return {
+    ...state,
+    items: [...items, item],
+    ...(items !== state.items ? { lockedMode: null } : {}),
+  };
 }
 
 /**
@@ -81,7 +108,10 @@ export function removeIntentItemReducer(
   index: number,
 ): IMovementIntentState {
   if (index < 0 || index >= state.items.length) return state;
-  const items = state.items.filter((_, i) => i !== index);
+  const removed = state.items[index];
+  const remaining = state.items.filter((_, i) => i !== index);
+  const items =
+    removed.kind === 'posture' ? withoutSameHexTurn(remaining) : remaining;
   return { ...state, items, lockedMode: null };
 }
 
@@ -168,24 +198,44 @@ export function popWaypointReducer(
 /**
  * Set the final facing on the (single) Locomotion Path Intent Item, with the
  * turning MP it adds past the path end. The cost MUST come from the caller
- * (`calculateFinalFacingTurningMpCost`); this reducer never derives it.
- * Appending or popping a waypoint resets the facing to the path end, so those
- * reducers drop the cost. No-op when no locomotion item exists.
+ * (`finalFacingTurningMpCost`); this reducer never derives it. Appending or
+ * popping a waypoint resets the facing to the path end, so those reducers drop
+ * the cost.
+ *
+ * With no waypoint, a caller that passes the unit's `startFacing` drafts a
+ * same-hex turn: a locomotion item with no legs. Picking the start facing
+ * again removes it, restoring the prior empty or posture-only composition.
+ * Without `startFacing` a composition with no locomotion item is unchanged.
  */
 export function setFinalFacingReducer(
   state: IMovementIntentState,
-  finalFacing: Extract<IIntentItem, { kind: 'locomotion' }>['finalFacing'],
+  finalFacing: LocomotionItem['finalFacing'],
   finalFacingMpCost: number,
+  startFacing?: LocomotionItem['finalFacing'],
 ): IMovementIntentState {
   const locomotionIndex = state.items.findIndex(
     (item) => item.kind === 'locomotion',
   );
-  if (locomotionIndex === -1) return state;
+  if (locomotionIndex === -1) {
+    if (startFacing === undefined || finalFacing === startFacing) return state;
+    const drafted: IIntentItem = {
+      kind: 'locomotion',
+      legs: [],
+      finalFacing,
+      finalFacingMpCost,
+    };
+    return { ...state, items: [...state.items, drafted], lockedMode: null };
+  }
 
-  const existing = state.items[locomotionIndex] as Extract<
-    IIntentItem,
-    { kind: 'locomotion' }
-  >;
+  const existing = state.items[locomotionIndex] as LocomotionItem;
+  if (
+    existing.legs.length === 0 &&
+    startFacing !== undefined &&
+    finalFacing === startFacing
+  ) {
+    const items = state.items.filter((_, i) => i !== locomotionIndex);
+    return { ...state, items, lockedMode: null };
+  }
   const updated: IIntentItem = { ...existing, finalFacing, finalFacingMpCost };
   const items = state.items.map((item, i) =>
     i === locomotionIndex ? updated : item,
@@ -213,41 +263,6 @@ export function lockInReducer(
 // ---------------------------------------------------------------------------
 // Derived selectors (pure)
 // ---------------------------------------------------------------------------
-
-/**
- * Sum the MP cost of every composed Intent Item. Posture items contribute
- * their `mpCost`; a locomotion item contributes the sum of its legs' `mpCost`
- * plus the turning MP of its final facing. All leg / posture / facing costs
- * originate from `movement-system`.
- */
-export function selectLedgerTotalMp(state: IMovementIntentState): number {
-  return state.items.reduce((total, item) => {
-    if (item.kind === 'posture') return total + item.mpCost;
-    return (
-      total +
-      item.legs.reduce((legs, leg) => legs + leg.mpCost, 0) +
-      (item.finalFacingMpCost ?? 0)
-    );
-  }, 0);
-}
-
-/**
- * The ledger total a budget is checked against. A Jump pays nothing to turn
- * (MegaMek `TurnStep.java:76-79`, `isJumping`), and Lock In prices a Jump
- * without turning (`commitValidationPath.ts`), so the final-facing turn counts
- * only toward ground budgets.
- */
-export function selectLedgerTotalMpForMode(
-  state: IMovementIntentState,
-  mode: MovementType,
-): number {
-  const total = selectLedgerTotalMp(state);
-  if (mode !== MovementType.Jump) return total;
-  const locomotion = state.items.find((item) => item.kind === 'locomotion');
-  return locomotion?.kind === 'locomotion'
-    ? total - (locomotion.finalFacingMpCost ?? 0)
-    : total;
-}
 
 /**
  * The candidate movement modes projected as Movement Budgets. Walk/Run/Jump
@@ -289,10 +304,13 @@ function hasStandUpPostureInLedger(state: IMovementIntentState): boolean {
   );
 }
 
-function hasLocomotionInIntent(state: IMovementIntentState): boolean {
-  return state.items.some(
-    (item) => item.kind === 'locomotion' && item.legs.length > 0,
-  );
+/**
+ * The unit leaves its starting state: a routed path or a drafted same-hex
+ * turn. Either one stands a prone unit (or exits hull-down) first, and Lock
+ * In must check it.
+ */
+function hasGroundMovementInIntent(state: IMovementIntentState): boolean {
+  return state.items.some((item) => item.kind === 'locomotion');
 }
 
 function resolveBudgetProjectionFacts(context: IBudgetProjectionContext): {
@@ -343,11 +361,18 @@ export function selectBudgetOptions(
   context: IBudgetProjectionContext,
 ): readonly IBudgetOption[] {
   const heatPenalty = getHeatMovementPenalty(context.currentHeat);
-  const jumpHexes = composedJumpHexes(state);
+  const jumpHexes = composedJumpHexes(
+    state.items.find(
+      (item): item is LocomotionItem => item.kind === 'locomotion',
+    ),
+  );
   const { environmentalConditions, resolvedUnit, hasJustStood } =
     resolveBudgetProjectionFacts(context);
   const standUpInLedger = hasStandUpPostureInLedger(state);
-  const hasLocomotion = hasLocomotionInIntent(state);
+  const hasLocomotion = hasGroundMovementInIntent(state);
+  // A Jump turns free and declares no hexes, so a drafted same-hex turn is a
+  // ground move only (the engine would accept it as a free Jump turn).
+  const sameHexTurnDrafted = selectSameHexTurn(state) !== undefined;
   const accountingUnit = resolvedUnit ?? STANDING_FALLBACK_UNIT;
   const effectiveCapability = resolvedUnit
     ? (resolveMovementCapabilityWithUnitLegProfile(
@@ -375,6 +400,7 @@ export function selectBudgetOptions(
         effectiveCapability.jumpMP <= 0 ||
         budgetMp <= 0 ||
         standUpInLedger ||
+        sameHexTurnDrafted ||
         jumpPostureBlockedReason(accountingUnit, accounting.stoodEarlierInPhase)
       ) {
         continue;
@@ -412,90 +438,82 @@ export function selectAffordableBudgets(
   );
 }
 
-/**
- * Count the hexes the composed Locomotion Path traverses (leg paths minus the
- * shared anchor hex between consecutive legs). Used to compute jump heat, which
- * scales with distance per `movement-system`.
- */
-function composedJumpHexes(state: IMovementIntentState): number {
-  const locomotion = state.items.find((item) => item.kind === 'locomotion');
-  if (!locomotion || locomotion.kind !== 'locomotion') return 0;
-  // Each leg's `path` is inclusive of its `to` anchor; the `from` anchor is the
-  // previous leg's `to` (or the unit's start hex for the first leg), so the hex
-  // count is the sum of leg path lengths (each path excludes its own `from`).
-  return locomotion.legs.reduce((hexes, leg) => hexes + leg.path.length, 0);
-}
-
-// ---------------------------------------------------------------------------
-// Commit translation (task 1.4)
-// ---------------------------------------------------------------------------
-
-/**
- * The single movement declaration the composed intent commits into the
- * existing movement path. Shaped to match the arguments the legacy
- * `commitPlannedMovement` feeds to `interactiveSession.applyMovement`, so the
- * new path produces a byte-identical declaration for an equivalent simple move.
- */
-export interface IComposedMovementDeclaration {
-  readonly destination: IHexCoordinate;
-  readonly facing: Facing;
-  readonly movementType: MovementType;
-  /** Full hex path, prefixed with the unit's start hex (matches legacy path). */
-  readonly path: readonly IHexCoordinate[];
+/** Where the composed route is checked: the grid the map routes on. */
+export interface IComposedRouteCheckContext {
+  readonly grid: IHexGrid;
+  readonly optionalRules?: readonly string[];
 }
 
 /**
- * Translate a composed movement intent + the player's locked-in mode into the
- * single `applyMovement`-shaped declaration. The locomotion legs' routed paths
- * (built in phase 2 by the same pathfinder the legacy hover-preview uses) are
- * concatenated, de-duplicating the shared anchor hex between consecutive legs,
- * and prefixed with the unit's start hex — exactly the `path` array the legacy
- * `IPlannedMovement` carries. Posture-only intents (no locomotion) declare a
- * zero-hex move at the start hex, mirroring `standActiveUnit`.
- *
- * An empty composition declares a zero-hex Stationary move whatever budget
- * was highlighted, so a 0 MP unit (heat 20) can finish its activation (L0-04).
- * The nullable return is kept for defensive callers only.
- *
- * @spec openspec/specs/movement-system/spec.md (Stationary unit generates no movement heat)
- * @spec openspec/specs/tactical-movement-intent/spec.md (Budget Resolver and Explicit Lock-In)
+ * `selectBudgetOptions`, with each budget checked against the composed route
+ * as Lock In will commit it. Legs carry no mode, so a route plotted under one
+ * mode (a jump over obstacles) can fit another mode's MP and still be
+ * rejected; each mode's declaration (`intentToMovementDeclaration`) therefore
+ * goes through the engine's own commit check (`validateCommittedMovement`,
+ * called as `applyInteractiveSessionMovement` calls it). A budget Lock In
+ * rejects is not affordable, and an accepted budget reports Lock In's heat.
+ * Posture-only compositions, and callers without a grid, keep the ledger
+ * projection unchanged.
  */
-export function intentToMovementDeclaration(
+export function selectRouteCheckedBudgetOptions(
   state: IMovementIntentState,
-  lockedMode: MovementType,
-  startHex: IHexCoordinate,
-  startFacing: Facing,
-): IComposedMovementDeclaration | null {
-  const locomotion = state.items.find(
-    (item): item is Extract<IIntentItem, { kind: 'locomotion' }> =>
-      item.kind === 'locomotion',
-  );
-  const hasPosture = state.items.some((item) => item.kind === 'posture');
+  context: IBudgetProjectionContext,
+  routeCheck: IComposedRouteCheckContext | null,
+): readonly IBudgetOption[] {
+  const options = selectBudgetOptions(state, context);
+  if (!routeCheck || !hasGroundMovementInIntent(state)) return options;
+  const { environmentalConditions, resolvedUnit, hasJustStood } =
+    resolveBudgetProjectionFacts(context);
+  if (!resolvedUnit) return options;
+  const optionalRules =
+    routeCheck.optionalRules ?? context.session?.config.optionalRules;
 
-  if (!locomotion || locomotion.legs.length === 0) {
-    // Posture-only (or empty) composition: declare a zero-hex move in place.
-    // With nothing composed at all the unit stood still -> Stationary.
+  return options.map((option) => {
+    if (!option.affordable) return option;
+    const declaration = intentToMovementDeclaration(
+      state,
+      option.mode,
+      resolvedUnit.position,
+      resolvedUnit.facing,
+    );
+    if (!declaration) return option;
+    const lockIn = validateCommittedMovement({
+      grid: routeCheck.grid,
+      unit: resolvedUnit,
+      to: declaration.destination,
+      facing: declaration.facing,
+      movementType: declaration.movementType,
+      capability: context.capability,
+      path: declaration.path,
+      hasJustStood,
+      environmentalConditions,
+      optionalRules,
+    });
+    if (!lockIn.valid) return { ...option, affordable: false };
+
+    // A bent route uses allowance for each leg, while the committed jump
+    // is priced from takeoff to landing. Retain the route cap and surface
+    // the actual movement charge when the two differ.
+    const separateLanding =
+      option.mode === MovementType.Jump &&
+      lockIn.mpCost !==
+        composedJumpHexes(
+          state.items.find((item) => item.kind === 'locomotion'),
+        );
     return {
-      destination: startHex,
-      facing: startFacing,
-      movementType: hasPosture ? lockedMode : MovementType.Stationary,
-      path: [startHex],
+      ...option,
+      heatGenerated: lockIn.heatGenerated,
+      ...(separateLanding ? { jumpLandingMp: lockIn.mpCost } : {}),
     };
-  }
+  });
+}
 
-  // Concatenate leg paths. Each leg's `path` is inclusive of its `to` anchor
-  // and excludes its `from`, so prefixing the unit's start hex yields the full
-  // ordered path the legacy planner produces.
-  const path: IHexCoordinate[] = [startHex];
-  for (const leg of locomotion.legs) {
-    path.push(...leg.path);
-  }
-  const destination = path[path.length - 1];
-
-  return {
-    destination,
-    facing: locomotion.finalFacing,
-    movementType: lockedMode,
-    path,
-  };
+export function selectRouteCheckedAffordableBudgets(
+  state: IMovementIntentState,
+  context: IBudgetProjectionContext,
+  routeCheck: IComposedRouteCheckContext | null,
+): readonly IBudgetOption[] {
+  return selectRouteCheckedBudgetOptions(state, context, routeCheck).filter(
+    (budget) => budget.affordable,
+  );
 }

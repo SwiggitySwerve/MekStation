@@ -9,23 +9,26 @@
  */
 
 import { IVehicleRecordSheetData } from '@/types/printing';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 import { formatSheetBattleValue } from './battleValueText';
-import { formatRecordSheetSubtitleMass } from './recordSheetMassText';
+import {
+  formatRecordSheetSubtitleMass,
+  recordSheetMassContext,
+} from './recordSheetMassText';
 import { buildSPASectionString } from './spaSection';
 import {
-  EquipmentColumns,
   FONT,
   MARGIN,
   SVG_H,
   SVG_W,
   esc,
-  renderEquipmentColumnHeaders,
-  renderEquipmentRows,
+  renderEquipmentSection,
   renderFooter,
   renderSvgDocument,
   renderTitleBlock,
 } from './stringRendererPrimitives';
+import { vehicleJumpMP } from './vehicle/movement';
 
 /**
  * Render a simple horizontal armor bar (filled rect + outline). Without a real
@@ -67,24 +70,32 @@ export function renderVehicleSVG(data: IVehicleRecordSheetData): string {
   } = data;
 
   // ── Title block ──────────────────────────────────────────────────────────
-  const massText = formatRecordSheetSubtitleMass({
-    tonnage: header.tonnage,
-    isSupportVehicle: data.isSupportVehicle,
-  });
+  const massText = formatRecordSheetSubtitleMass(recordSheetMassContext(data));
   let body = renderTitleBlock(
     '#1a1a2e',
-    `${header.chassis} ${header.model}`,
+    composeUnitName(header.chassis, header.model),
     `${esc(massText)} · ${esc(header.techBase)} · BV ${esc(formatSheetBattleValue(header.battleValue))}`,
   );
 
   // ── Motion type badge + MP ───────────────────────────────────────────────
   const motionY = MARGIN + 46;
+  const jump = vehicleJumpMP(data);
   body += `
   <!-- Motion type -->
   <rect x="${MARGIN}" y="${motionY}" width="120" height="22" fill="#2d4a6e" rx="2"/>
   <text x="${MARGIN + 60}" y="${motionY + 14}" font-family="${FONT}" font-size="9" font-weight="bold" fill="#fff" text-anchor="middle">${esc(motionType)}</text>
   <text x="${MARGIN + 130}" y="${motionY + 8}" font-family="${FONT}" font-size="7" fill="#000">Cruise MP: ${esc(cruiseMP)}</text>
-  <text x="${MARGIN + 130}" y="${motionY + 18}" font-family="${FONT}" font-size="7" fill="#000">Flank MP: ${esc(flankMP)}</text>
+  <text x="${MARGIN + 130}" y="${motionY + 18}" font-family="${FONT}" font-size="7" fill="#000">Flank MP: ${esc(flankMP)}</text>${
+    header.engineDescription
+      ? `
+  <text x="${MARGIN + 340}" y="${motionY + 8}" font-family="${FONT}" font-size="7" fill="#000">Engine: ${esc(header.engineDescription)}</text>`
+      : ''
+  }${
+    jump !== undefined
+      ? `
+  <text x="${MARGIN + 340}" y="${motionY + 18}" font-family="${FONT}" font-size="7" fill="#000">Jump MP: ${esc(jump)}</text>`
+      : ''
+  }
   <text x="${MARGIN + 220}" y="${motionY + 8}" font-family="${FONT}" font-size="7" fill="#000">Turret: ${esc(turretConfig)}</text>
   <text x="${MARGIN + 220}" y="${motionY + 18}" font-family="${FONT}" font-size="7" fill="#000">${data.barRating !== undefined ? `BAR: ${esc(data.barRating)}` : ''}</text>`;
 
@@ -95,8 +106,12 @@ export function renderVehicleSVG(data: IVehicleRecordSheetData): string {
   <text x="${MARGIN}" y="${crewY}" font-family="${FONT}" font-size="8" font-weight="bold" fill="#000">CREW</text>`;
   crew.forEach((member, i) => {
     const ly = crewY + 12 + i * 12;
+    const name = member.name?.trim();
+    const roleLabel =
+      name?.toLowerCase() === member.role ||
+      (member.role === 'commander' && /^cmdr\.?$/i.test(name ?? ''));
     body += `
-  <text x="${MARGIN + 4}" y="${ly}" font-family="${FONT}" font-size="7" fill="#000">${esc(member.role.charAt(0).toUpperCase() + member.role.slice(1))}  Gun:${esc(member.gunnery)}  Pil:${esc(member.piloting)}</text>`;
+  <text x="${MARGIN + 4}" y="${ly}" font-family="${FONT}" font-size="7" fill="#000">${esc(member.role.charAt(0).toUpperCase() + member.role.slice(1))}${name && !roleLabel ? ` ${esc(name)}` : ''}  Gun:${esc(member.gunnery)}  Pil:${esc(member.piloting)}</text>`;
   });
 
   // ── Armor locations ──────────────────────────────────────────────────────
@@ -128,28 +143,10 @@ export function renderVehicleSVG(data: IVehicleRecordSheetData): string {
   const hullWeapons = equipment.filter(
     (eq) => !eq.location.toLowerCase().includes('turret'),
   );
-  body += `
-  <!-- Equipment -->
-  <text x="${MARGIN}" y="${equipStartY}" font-family="${FONT}" font-size="8" font-weight="bold" fill="#000">WEAPONS &amp; EQUIPMENT</text>
-  <line x1="${MARGIN}" y1="${equipStartY + 2}" x2="${SVG_W - MARGIN}" y2="${equipStartY + 2}" stroke="#000" stroke-width="0.5"/>
+  const summary = `
   <text x="${MARGIN + 4}" y="${equipStartY + 11}" font-family="${FONT}" font-size="6" fill="#000">Turret Weapons: ${esc(turretWeapons.map((eq) => eq.name).join(', ') || 'None')}</text>
   <text x="${MARGIN + 4}" y="${equipStartY + 20}" font-family="${FONT}" font-size="6" fill="#000">Hull Weapons: ${esc(hullWeapons.map((eq) => eq.name).join(', ') || 'None')}</text>`;
-
-  // Column headers
-  const cols: EquipmentColumns = {
-    qty: MARGIN + 2,
-    name: MARGIN + 18,
-    loc: MARGIN + 160,
-    dmg: MARGIN + 195,
-    sht: MARGIN + 230,
-    med: MARGIN + 260,
-    lng: MARGIN + 290,
-  };
-  const hdrY = equipStartY + 30;
-  body += renderEquipmentColumnHeaders(cols, hdrY);
-
-  const maxEqRows = Math.floor((SVG_H - equipStartY - 30) / 9);
-  body += renderEquipmentRows(equipment, cols, hdrY, maxEqRows);
+  body += renderEquipmentSection(equipment, equipStartY, 'standard', summary);
 
   // ── Special Abilities block ─────────────────────────────────────────────
   // Phase 5 Wave 3 — render the printable SPA block when the vehicle has

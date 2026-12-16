@@ -345,8 +345,24 @@ for (const row of [
     archaic: flags.includes('a'),
   });
 }
+/** A weapon name the pinned source BV table above does not list. */
+export class UnresolvedInfantryBVWeaponError extends Error {
+  readonly weaponName: string;
+
+  constructor(weaponName: string) {
+    super(`Unresolved infantry BV weapon: ${weaponName}`);
+    this.name = 'UnresolvedInfantryBVWeaponError';
+    this.weaponName = weaponName;
+  }
+}
+
+/** Read-only availability for catalog-backed weapon choices, including zero BV. */
+export function findInfantryBVWeapon(name: string): WeaponBV | undefined {
+  return SOURCE_BV.get(name.toLowerCase());
+}
+
 export function getInfantryBVWeapon(name: string): WeaponBV {
-  const weapon = SOURCE_BV.get(name.toLowerCase());
-  if (!weapon) throw new Error(`Unresolved infantry BV weapon: ${name}`);
+  const weapon = findInfantryBVWeapon(name);
+  if (!weapon) throw new UnresolvedInfantryBVWeaponError(name);
   return weapon;
 }

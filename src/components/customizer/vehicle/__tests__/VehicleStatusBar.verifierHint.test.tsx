@@ -253,7 +253,7 @@ describe('VehicleStatusBar MegaMek verifier tooltip integration', () => {
       'title',
       '50.0 t of 50.0 t used; MegaMek verifier: 50.5 t (overweight)',
     );
-    const validRoot = screen.getByText('Valid').parentElement as HTMLElement;
+    const validRoot = screen.getByText('Checks').parentElement as HTMLElement;
     expect(validRoot.children[1].textContent).toBe('OK');
   });
 

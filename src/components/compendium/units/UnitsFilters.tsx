@@ -20,6 +20,13 @@ export interface FilterState {
   bvMax: string;
 }
 
+/** Result counts; null while the catalog is still loading. */
+export interface IUnitsResultCounts {
+  readonly displayed: number;
+  readonly filtered: number;
+  readonly total: number;
+}
+
 interface UnitsFiltersProps {
   filters: FilterState;
   onFilterChange: (key: keyof FilterState, value: string) => void;
@@ -27,9 +34,7 @@ interface UnitsFiltersProps {
   showAdvancedFilters: boolean;
   onToggleAdvancedFilters: () => void;
   hasAdvancedFilters: boolean;
-  displayedCount: number;
-  filteredCount: number;
-  totalCount: number;
+  counts: IUnitsResultCounts | null;
 }
 
 export function UnitsFilters({
@@ -39,9 +44,7 @@ export function UnitsFilters({
   showAdvancedFilters,
   onToggleAdvancedFilters,
   hasAdvancedFilters,
-  displayedCount,
-  filteredCount,
-  totalCount,
+  counts,
 }: UnitsFiltersProps): React.ReactElement {
   return (
     <Card className="mb-6">
@@ -193,14 +196,18 @@ export function UnitsFilters({
       )}
 
       <div className="text-text-theme-secondary mt-4 flex items-center justify-between text-sm">
-        <div>
-          Showing {displayedCount} of {filteredCount} results
-          {filteredCount !== totalCount && (
-            <span className="text-accent ml-2">
-              (filtered from {totalCount.toLocaleString()} total)
-            </span>
-          )}
-        </div>
+        {counts ? (
+          <div>
+            Showing {counts.displayed} of {counts.filtered} results
+            {counts.filtered !== counts.total && (
+              <span className="text-accent ml-2">
+                (filtered from {counts.total.toLocaleString()} total)
+              </span>
+            )}
+          </div>
+        ) : (
+          <div />
+        )}
         {hasAdvancedFilters && (
           <div className="text-accent/70 text-xs">Advanced filters active</div>
         )}

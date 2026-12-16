@@ -56,23 +56,25 @@ export const TERRAIN_VISUAL_KEYS: readonly TerrainVisualKey[] = [
 /**
  * Base (background) fill of each terrain art symbol. The SVG board paints
  * these under the symbol detail; the 3D battle view uses them as ground
- * colours so both boards read the same.
+ * colours so both boards read the same. The palette is muted and natural
+ * (olive ground, slate water, warm stone) so bright unit tokens stay the
+ * most saturated marks on the board.
  */
 export const TERRAIN_ART_BASE_FILLS: Readonly<
   Record<TerrainVisualKey, string>
 > = {
-  clear: '#e6f4d8',
-  'light-woods': '#d8e9c4',
-  'heavy-woods': '#b8d4a0',
-  'light-building': '#d4d4d4',
-  'medium-building': '#c4c4c4',
-  'heavy-building': '#b5b5b5',
-  'hardened-building': '#a6a6a6',
-  'shallow-water': '#bce3f5',
-  'deep-water': '#2a5a8a',
-  rough: '#cdbfa6',
-  rubble: '#9c938a',
-  pavement: '#bfbcb7',
+  clear: '#9da574',
+  'light-woods': '#929b69',
+  'heavy-woods': '#76825a',
+  'light-building': '#a7a297',
+  'medium-building': '#a29d92',
+  'heavy-building': '#9b968b',
+  'hardened-building': '#928e84',
+  'shallow-water': '#8aa3a0',
+  'deep-water': '#4d6b78',
+  rough: '#a69a78',
+  rubble: '#9a8f7e',
+  pavement: '#a6a39a',
 };
 
 /**

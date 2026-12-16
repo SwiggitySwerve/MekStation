@@ -8,12 +8,45 @@ import {
 import { formatTons } from '@/utils/formatting';
 import { formatTonnage } from '@/utils/physical/tonnage';
 
+import { useDesignTonnageInput } from '../shared/useDesignTonnageInput';
 import { customizerStyles as cs } from '../styles';
 import {
   FWS_TECH_RATING_OPTIONS,
   getFwsArmorIdentitySummary,
   getPreservedNumberOptions,
 } from './fwsArmorTabPresentation';
+
+export function FixedWingSupportTonnageField({
+  readOnly,
+}: {
+  readOnly: boolean;
+}): React.ReactElement {
+  const tonnage = useAerospaceStore((s) => s.tonnage);
+  const setTonnage = useAerospaceStore((s) => s.setTonnage);
+  const limits = getFixedWingSupportLimits(tonnage);
+  const input = useDesignTonnageInput(tonnage, setTonnage);
+  return (
+    <>
+      <label className={`${cs.text.label} block`}>
+        Fixed-Wing Support Tonnage
+        <input
+          type="number"
+          disabled={readOnly}
+          min={limits.minTonnageExclusive}
+          max={limits.maxTonnage}
+          step="any"
+          {...input}
+          className={`${cs.input.full} mt-1 min-h-11`}
+        />
+      </label>
+      <p className="text-text-theme-secondary text-xs">
+        Greater than {formatTonnage(limits.minTonnageExclusive)} to{' '}
+        {formatTons(limits.maxTonnage, 0)}; large above{' '}
+        {formatTons(limits.largeThreshold, 0)}.
+      </p>
+    </>
+  );
+}
 
 /** Fixed-wing support source facts, inside the existing chassis section. */
 export function FixedWingSupportFields({
@@ -32,7 +65,6 @@ export function FixedWingSupportFields({
   const engineTechRating = useAerospaceStore((s) => s.engineTechRating);
   const armorTechRating = useAerospaceStore((s) => s.armorTechRating);
   const equipment = useAerospaceStore((s) => s.equipment);
-  const setTonnage = useAerospaceStore((s) => s.setTonnage);
   const setSupportRating = useAerospaceStore((s) => s.setSupportRating);
   const limits = getFixedWingSupportLimits(tonnage);
   const identity = getFwsArmorIdentitySummary({
@@ -96,23 +128,7 @@ export function FixedWingSupportFields({
       data-testid="fixed-wing-support-fields"
     >
       <legend className={cs.text.sectionTitle}>Fixed-Wing Support</legend>
-      <label className={`${cs.text.label} block`}>
-        Fixed-Wing Support Tonnage
-        <input
-          type="number"
-          min={limits.minTonnageExclusive}
-          max={limits.maxTonnage}
-          step="any"
-          value={tonnage}
-          onChange={(e) => setTonnage(Number(e.target.value))}
-          className={`${cs.input.full} mt-1 min-h-11`}
-        />
-      </label>
-      <p className="text-text-theme-secondary text-xs">
-        Greater than {formatTonnage(limits.minTonnageExclusive)} to{' '}
-        {formatTons(limits.maxTonnage, 0)}; large above{' '}
-        {formatTons(limits.largeThreshold, 0)}.
-      </p>
+      <FixedWingSupportTonnageField readOnly={readOnly} />
       {fields.map(({ label, field, value, options, disabled, note }) => {
         const noteId = note ? `${idPrefix}-${field}-note` : undefined;
         return (

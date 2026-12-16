@@ -190,6 +190,12 @@ describe('HexMapDisplay combat projection', () => {
       'aria-label',
       expect.stringContaining('Last known contact is not currently visible'),
     );
+    expect(lastKnownHex.getAttribute('aria-label')).toContain(
+      'targets unknown contact',
+    );
+    expect(lastKnownHex.getAttribute('aria-label')).not.toContain(
+      'enemy-last-known',
+    );
     const visibilityBadge = screen.getByTestId(
       'hex-combat-visibility-badge-1-0',
     );
@@ -211,7 +217,13 @@ describe('HexMapDisplay combat projection', () => {
     fireEvent.mouseEnter(lastKnownHex);
     const visibilityRows = screen.getByTestId('hex-combat-tooltip-visibility');
     expect(visibilityRows).toHaveTextContent(
-      'Visibility: last known (obscured enemy-last-known)',
+      'Visibility: last known (unknown contact)',
+    );
+    expect(screen.getByTestId('hex-combat-tooltip-target')).toHaveTextContent(
+      'Target: unknown contact',
+    );
+    expect(screen.getByTestId('hex-combat-tooltip').textContent).not.toContain(
+      'enemy-last-known',
     );
     expect(visibilityRows).toHaveAttribute(
       'data-tactical-projection-source',

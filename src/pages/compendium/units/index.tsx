@@ -1,5 +1,6 @@
 /**
  * Canonical Units Browser Page (Compendium Section)
+ * @spec openspec/specs/compendium-browser/spec.md (Unit Browser Filtering)
  * Browse and search the canonical unit database with filtering and sorting.
  */
 import { useRouter } from 'next/router';
@@ -20,7 +21,7 @@ import {
   type FilterState,
 } from '@/components/compendium/units/UnitsFilters';
 import { UnitsTable } from '@/components/compendium/units/UnitsTable';
-import { PageLoading, PageError, PaginationButtons } from '@/components/ui';
+import { PageError, PaginationButtons } from '@/components/ui';
 import { IUnitEntry } from '@/types/pages';
 import { isUnitFamily, UNIT_FAMILIES } from '@/types/unit/UnitIndex';
 
@@ -128,11 +129,31 @@ function nextSortState(
   };
 }
 
+const EMPTY_UNITS: readonly IUnitEntry[] = [];
+
+/** Results-region placeholder shown while the catalog request is in flight. */
+function UnitsLoadingStatus(): React.ReactElement {
+  return (
+    <div
+      role="status"
+      aria-label="Loading unit database"
+      className="flex flex-col items-center justify-center py-16"
+    >
+      <div
+        aria-hidden="true"
+        className="border-accent mb-4 h-10 w-10 animate-spin rounded-full border-4 border-t-transparent"
+      />
+      <p className="text-text-theme-secondary text-sm">
+        Loading unit database...
+      </p>
+    </div>
+  );
+}
+
 export default function CanonicalUnitsListPage(): React.ReactElement {
   const router = useRouter();
   const family = router.query.family ?? 'battlemechs';
-  const [units, setUnits] = useState<IUnitEntry[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadedUnits, setLoadedUnits] = useState<IUnitEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
@@ -147,11 +168,10 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
     if (!router.isReady) return;
     if (!isUnitFamily(family)) {
       setError('Invalid unit family');
-      setLoading(false);
       return;
     }
     const controller = new AbortController();
-    setLoading(true);
+    setLoadedUnits(null);
     setError(null);
     setCurrentPage(1);
     async function fetchUnits() {
@@ -168,20 +188,21 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
 
         if (controller.signal.aborted) return;
         if (data.success) {
-          setUnits(data.data || []);
+          setLoadedUnits(data.data || []);
         } else {
           setError(data.error || 'Failed to load units');
         }
       } catch {
         if (!controller.signal.aborted) setError('Failed to connect to server');
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
       }
     }
 
     fetchUnits();
     return () => controller.abort();
   }, [family, router.isReady]);
+
+  const loading = loadedUnits === null;
+  const units = loadedUnits ?? EMPTY_UNITS;
 
   const filteredUnits = useMemo(
     () => filterUnits(units, filters),
@@ -221,10 +242,6 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
   // Check if any advanced filters are active
   const hasAdvancedFilters = hasAdvancedFilterValues(filters);
 
-  if (loading) {
-    return <PageLoading message="Loading unit database..." />;
-  }
-
   if (error) {
     return (
       <PageError
@@ -239,7 +256,11 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
   return (
     <CompendiumLayout
       title="Unit Database"
-      subtitle={`Browse ${units.length.toLocaleString()} canonical units from all eras`}
+      subtitle={
+        loading
+          ? 'Browse canonical units from all eras'
+          : `Browse ${units.length.toLocaleString()} canonical units from all eras`
+      }
       breadcrumbs={[{ label: 'Units' }]}
       maxWidth="full"
     >
@@ -269,12 +290,20 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
           setShowAdvancedFilters(!showAdvancedFilters)
         }
         hasAdvancedFilters={hasAdvancedFilters}
-        displayedCount={displayedUnits.length}
-        filteredCount={filteredUnits.length}
-        totalCount={units.length}
+        counts={
+          loading
+            ? null
+            : {
+                displayed: displayedUnits.length,
+                filtered: filteredUnits.length,
+                total: units.length,
+              }
+        }
       />
 
-      {units.length === 0 ? (
+      {loading ? (
+        <UnitsLoadingStatus />
+      ) : units.length === 0 ? (
         <p className="text-text-theme-secondary text-sm">
           No units are available in this family yet.
         </p>
@@ -282,7 +311,7 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
         <UnitsTable units={displayedUnits} sort={sort} onSort={handleSort} />
       )}
 
-      {totalPages > 1 && (
+      {!loading && totalPages > 1 && (
         <div className="mt-6 flex justify-center">
           <PaginationButtons
             currentPage={currentPage}

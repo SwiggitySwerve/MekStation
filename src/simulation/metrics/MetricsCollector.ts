@@ -28,6 +28,7 @@ import {
   IUnitDestroyedPayload,
   IUnitFellPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { criticalHitEventCount } from '@/utils/gameplay/criticalHitEventCount';
 
 import { sideFromUnitId } from '../core/sideFromActor';
 import { ISimulationResult } from '../core/types';
@@ -107,7 +108,7 @@ function recordCriticalHit(
   const payload = event.payload as ICriticalHitPayload;
   registerUnit(metrics, payload.unitId);
   registerUnit(metrics, payload.sourceUnitId);
-  metrics.criticalHitsLanded += payload.count ?? 1;
+  metrics.criticalHitsLanded += criticalHitEventCount(payload);
 }
 
 function recordComponentDestroyed(

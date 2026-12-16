@@ -1129,6 +1129,83 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     expect(getActiveCampaignSyncTransport(MATCH)).toBe(foreign.transport);
   });
 
+  function ownPick(forceId: string, choice: 'deploy' | 'command-hq') {
+    return {
+      ...guestPick(choice),
+      playerId: 'pid-gm-1',
+      role: 'host',
+      participation: { missionId: 'mission-alpha', forceId, choice },
+    };
+  }
+
+  function refusal(reason: string, code = 'INVALID_INTENT') {
+    return { kind: 'Error', matchId: MATCH, ts: TS, code, reason };
+  }
+
+  it('reverts a refused change to the confirmed pick and says it was not saved', async () => {
+    const { rootForce } = await mountHost();
+    const socket = sockets[0];
+    socket.open();
+    await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
+    await act(async () => socket.inject(guestPick('command-hq')));
+    await waitFor(() =>
+      expect(screen.getByTestId('coop-launch-mission')).not.toBeDisabled(),
+    );
+
+    await act(async () =>
+      screen.getByTestId('participation-command-hq').click(),
+    );
+    await act(async () => socket.inject(refusal('conflicting-choice')));
+
+    const alert = await screen.findByTestId('coop-participation-refusal');
+    expect(alert).toHaveTextContent(/refused/i);
+    expect(alert).toHaveTextContent(/Deploy, still stands/);
+    expect(alert).toHaveTextContent(/was not saved/);
+    expect(screen.getByTestId('participation-deploy')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('keeps launch unavailable when the first pick is refused', async () => {
+    await mountHost();
+    const socket = sockets[0];
+    socket.open();
+    await act(async () => socket.inject(guestPick('deploy')));
+    await waitFor(() =>
+      expect(screen.getByTestId('coop-launch-mission')).not.toBeDisabled(),
+    );
+
+    await act(async () => socket.inject(refusal('foreign-force')));
+
+    const alert = await screen.findByTestId('coop-participation-refusal');
+    expect(alert).toHaveTextContent(/another player/i);
+    expect(alert).toHaveTextContent(/not confirmed/i);
+    expect(screen.getByTestId('coop-launch-mission')).toBeDisabled();
+    // No confirmed pick is known, so the local pick is not rewritten.
+    expect(screen.getByTestId('participation-deploy')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('ignores refusals that are not about participation or this match', async () => {
+    await mountHost();
+    const socket = sockets[0];
+    socket.open();
+    await act(async () => socket.inject(guestPick('deploy')));
+    await act(async () =>
+      socket.inject(refusal('campaign-application-receipt-required')),
+    );
+    await act(async () =>
+      socket.inject({ ...refusal('foreign-force'), matchId: 'other-match' }),
+    );
+    await settle();
+
+    expect(screen.queryByTestId('coop-participation-refusal')).toBeNull();
+    expect(screen.getByTestId('coop-launch-mission')).not.toBeDisabled();
+  });
+
   it('detaches on unmount without closing the shared socket', async () => {
     const { view } = await mountHost();
     const socket = sockets[0];

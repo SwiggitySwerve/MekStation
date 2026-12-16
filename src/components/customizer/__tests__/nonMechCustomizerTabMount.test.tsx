@@ -411,6 +411,10 @@ describe('non-mech customizers — click through every tab without crashing', ()
             fireEvent.click(tab);
           });
         }).not.toThrow();
+        const panel = result!.getByRole('tabpanel');
+        expect(tab).toHaveAttribute('aria-controls', panel.id);
+        expect(panel).toHaveAttribute('aria-labelledby', tab.id);
+        expect(panel).toHaveAccessibleName(tab.getAttribute('aria-label')!);
       }
     },
   );

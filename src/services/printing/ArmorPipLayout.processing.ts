@@ -4,7 +4,7 @@ import { adjustCount } from './ArmorPipLayout.adjustCount';
 import { collectLayoutRows } from './ArmorPipLayout.rows';
 import { Bounds } from './ArmorPipLayout.types';
 
-const DEFAULT_PIP_SIZE = 0.4;
+export const DEFAULT_PIP_SIZE = 0.4;
 
 export function processStandardLayout(params: ProcessLayoutParams): void {
   if (params.bounds.width === 0 || params.bounds.height === 0) {
@@ -72,7 +72,7 @@ export function processStandardLayout(params: ProcessLayoutParams): void {
     gaps,
     rowCount,
     staggered,
-    radius: Math.min(radius, xSpacing * 0.4),
+    radius: Math.min(radius, xSpacing * DEFAULT_PIP_SIZE),
     xSpacing,
     drawPip: params.drawPip,
   });

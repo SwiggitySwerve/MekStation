@@ -1,7 +1,6 @@
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { LoadUnitSource } from '@/components/customizer/dialogs/UnitLoadDialog';
 import type { IExportableUnit, IImportHandlers } from '@/types/vault';
 
 import { useToast } from '@/components/shared/Toast';
@@ -12,9 +11,6 @@ import {
   isValidTabId,
   type CustomizerTabId,
 } from '@/hooks/useCustomizerRouter';
-import { IUnitIndexEntry } from '@/services/common/types';
-import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
-import { LoadRequestCoordinator } from '@/services/units/unitLoaderService/LoadRequestCoordinator';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 
 import type { CreateUnit } from './NewTabModal.constants';
@@ -28,6 +24,10 @@ import {
 } from './MultiUnitTabsUnitState';
 import { getSavedHistoryDisabledReason } from './savedHistoryAccess';
 import {
+  useLibraryUnitLoad,
+  type ILibraryUnitLoad,
+} from './useLibraryUnitLoad';
+import {
   useDialogHandlers,
   type CloseDialogState,
   type SaveDialogState,
@@ -35,7 +35,6 @@ import {
 import {
   buildActiveUnitExportData,
   createUnitImportHandlers,
-  loadUnitIntoTab,
 } from './useMultiUnitTabsController.helpers';
 import {
   useSavedHistoryDialog,
@@ -52,7 +51,7 @@ export interface ExportSession {
   readonly keepOpen: boolean;
 }
 
-interface UseMultiUnitTabsControllerResult {
+interface UseMultiUnitTabsControllerResult extends ILibraryUnitLoad {
   tabs: ReturnType<typeof useTabManagerStore.getState>['tabs'];
   activeTabId: string | null;
   isLoading: boolean;
@@ -62,9 +61,6 @@ interface UseMultiUnitTabsControllerResult {
   isSaving: boolean;
   librarySaveDisabledReason: string | null;
   savedHistoryDisabledReason: string | null;
-  isLoadDialogOpen: boolean;
-  isLoadingUnit: boolean;
-  cancelPendingLoad: () => void;
   canExport: boolean;
   exportSession: ExportSession | null;
   isImportDialogOpen: boolean;
@@ -75,8 +71,6 @@ interface UseMultiUnitTabsControllerResult {
   renameTab: (tabId: string, name: string) => void;
   openNewTabModal: () => void;
   closeNewTabModal: () => void;
-  openLoadDialog: () => void;
-  closeLoadDialog: () => void;
   openExportDialog: () => void;
   closeExportDialog: () => void;
   setExportKeepOpen: (keepOpen: boolean) => void;
@@ -86,10 +80,6 @@ interface UseMultiUnitTabsControllerResult {
   openSavedHistory: () => void;
   createNewUnit: CreateUnit;
   duplicateActiveUnit: () => void;
-  handleLoadUnit: (
-    unit: IUnitIndexEntry,
-    source: LoadUnitSource,
-  ) => Promise<void>;
   handleCloseDialogCancel: () => void;
   handleCloseDialogDiscard: () => void;
   handleCloseDialogSave: () => void;
@@ -108,18 +98,6 @@ interface UseMultiUnitTabsControllerResult {
 export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
   const router = useRouter();
   const { showToast } = useToast();
-
-  const [isLoadDialogOpen, setIsLoadDialogOpen] = useState(false);
-  const [isLoadingUnit, setIsLoadingUnit] = useState(false);
-  const loadRequests = useRef(new LoadRequestCoordinator());
-  const cancelPendingLoad = useCallback(() => {
-    loadRequests.current.cancel();
-    setIsLoadingUnit(false);
-  }, []);
-  useEffect(() => {
-    const requests = loadRequests.current;
-    return () => requests.cancel();
-  }, []);
   const [exportSession, setExportSession] = useState<ExportSession | null>(
     null,
   );
@@ -152,6 +130,9 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
     },
     [router],
   );
+
+  const libraryLoad = useLibraryUnitLoad({ createTab, navigateToTab });
+  const { openLoadDialog } = libraryLoad;
 
   const selectTab = useCallback(
     (tabId: string) => {
@@ -253,43 +234,6 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
       performCloseTab(tabId);
     },
     [tabs, performCloseTab, openCloseDialog],
-  );
-
-  const openLoadDialog = useCallback(() => {
-    setIsLoadDialogOpen(true);
-  }, []);
-
-  const closeLoadDialog = useCallback(() => {
-    cancelPendingLoad();
-    setIsLoadDialogOpen(false);
-  }, [cancelPendingLoad]);
-
-  const handleLoadUnit = useCallback(
-    async (unit: IUnitIndexEntry, source: LoadUnitSource) => {
-      const requests = loadRequests.current;
-      const ticket = requests.begin(
-        JSON.stringify([source, unit.family ?? 'battlemechs', unit.id]),
-        source === 'canonical'
-          ? () => getCanonicalUnitService().invalidateUnit(unit.id, unit.family)
-          : undefined,
-      );
-      if (!ticket) return;
-      try {
-        await loadUnitIntoTab({
-          unit,
-          source,
-          createTab,
-          navigateToTab,
-          setIsLoadDialogOpen,
-          setIsLoadingUnit,
-          showToast,
-          isCurrent: () => requests.isCurrent(ticket),
-        });
-      } finally {
-        requests.finish(ticket);
-      }
-    },
-    [createTab, navigateToTab, showToast],
   );
 
   const createNewUnit = useCallback<CreateUnit>(
@@ -399,9 +343,7 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
     isSaving,
     librarySaveDisabledReason,
     savedHistoryDisabledReason,
-    isLoadDialogOpen,
-    isLoadingUnit,
-    cancelPendingLoad,
+    ...libraryLoad,
     canExport,
     exportSession,
     isImportDialogOpen,
@@ -412,8 +354,6 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
     renameTab,
     openNewTabModal,
     closeNewTabModal,
-    openLoadDialog,
-    closeLoadDialog,
     openExportDialog,
     closeExportDialog,
     setExportKeepOpen,
@@ -423,7 +363,6 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
     openSavedHistory,
     createNewUnit,
     duplicateActiveUnit,
-    handleLoadUnit,
     handleCloseDialogCancel,
     handleCloseDialogDiscard,
     handleCloseDialogSave,

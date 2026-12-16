@@ -39,7 +39,7 @@ export interface IVehicleArmorConfiguration {
 /** One projection of installed vehicle armor facts for all editor consumers. */
 export function getVehicleArmorProfile(
   input: IVehicleArmorConfiguration,
-): IVehicleArmorProfile {
+): IVehicleArmorProfile & { readonly isSuperheavy: boolean } {
   return {
     hasTurret: input.turret != null,
     hasSecondaryTurret: input.secondaryTurret != null,
@@ -76,6 +76,75 @@ export function getVehicleArmoredLocations(
   if (profile.hasSecondaryTurret) locations.push(VehicleLocation.TURRET_2);
   if (profile.isVTOL) locations.push(VTOLLocation.ROTOR);
   return locations;
+}
+
+/** Each four-side hull side and its front and rear six-side halves. */
+const HULL_SIDE_HALVES = [
+  [
+    VehicleLocation.LEFT,
+    SuperHeavyVehicleLocation.FRONT_LEFT,
+    SuperHeavyVehicleLocation.REAR_LEFT,
+  ],
+  [
+    VehicleLocation.RIGHT,
+    SuperHeavyVehicleLocation.FRONT_RIGHT,
+    SuperHeavyVehicleLocation.REAR_RIGHT,
+  ],
+] as const;
+
+export interface IVehicleHullArmor<T extends Record<string, number>> {
+  readonly armorAllocation: T;
+  readonly sourceArmorLocations?: readonly string[];
+}
+
+/**
+ * Editor convenience, not a source rule (pinned MML discards all armor on a
+ * hull change, CVMainUI.java:250-277): keep side points on editable faces.
+ * Four to six splits each side, odd point forward; six to four sums both
+ * halves. Front, rear, turrets and the total are unchanged, and a four-six-four
+ * round trip restores the allocation exactly. Stated source sides follow.
+ */
+export function convertVehicleHullArmor<T extends Record<string, number>>(
+  input: IVehicleHullArmor<T>,
+  toSixSide: boolean,
+): IVehicleHullArmor<T> {
+  const armorAllocation: Record<string, number> = { ...input.armorAllocation };
+  const renamed = new Map<string, readonly string[]>();
+  for (const [side, front, rear] of HULL_SIDE_HALVES) {
+    if (toSixSide) {
+      const points = armorAllocation[side] ?? 0;
+      armorAllocation[side] = 0;
+      armorAllocation[front] =
+        (armorAllocation[front] ?? 0) + Math.ceil(points / 2);
+      armorAllocation[rear] =
+        (armorAllocation[rear] ?? 0) + Math.floor(points / 2);
+      renamed.set(side, [front, rear]);
+    } else {
+      armorAllocation[side] =
+        (armorAllocation[side] ?? 0) +
+        (armorAllocation[front] ?? 0) +
+        (armorAllocation[rear] ?? 0);
+      delete armorAllocation[front];
+      delete armorAllocation[rear];
+      renamed.set(front, [side]);
+      renamed.set(rear, [side]);
+    }
+  }
+  const stated =
+    input.sourceArmorLocations &&
+    new Set(
+      input.sourceArmorLocations.flatMap(
+        (location) => renamed.get(location) ?? [location],
+      ),
+    );
+  return {
+    armorAllocation: armorAllocation as T,
+    ...(stated && {
+      sourceArmorLocations: Object.keys(armorAllocation).filter((location) =>
+        stated.has(location),
+      ),
+    }),
+  };
 }
 
 /** MML UnitUtil.java:900-916; MegaMek TestTank.java:72 (48fcb2f64). */

@@ -47,11 +47,18 @@ const SMALL: readonly IPartSpec[] = [
   { position: [0, 0.04, 0], size: [0.6, 0.08, 0.6], tone: 'dark' },
 ];
 
+/** Faceless, symmetric marker for a withheld contact: no type or heading. */
+const CONTACT: readonly IPartSpec[] = [
+  { position: [0, 0.04, 0], size: [0.6, 0.08, 0.6], tone: 'dark' },
+  { position: [0, 0.32, 0], size: [0.3, 0.48, 0.3], tone: 'body' },
+];
+
 export function partsFor(
   shape: TokenShape3D,
   hasShoulderPods: boolean,
 ): readonly IPartSpec[] {
   if (shape === 'vehicle') return VEHICLE;
   if (shape === 'small') return SMALL;
+  if (shape === 'contact') return CONTACT;
   return hasShoulderPods ? [...BIPED, ...SHOULDER_PODS] : BIPED;
 }

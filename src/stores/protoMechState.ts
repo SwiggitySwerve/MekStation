@@ -39,6 +39,7 @@ import {
   calculateProtoMechBV,
   type IProtoMechBVBreakdown,
 } from '@/utils/construction/protomech/protoMechBV';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
 import { generateUnitId as generateUUID } from '@/utils/uuid';
 
 import type { IUnitSaveMetadata } from './unitSaveState';
@@ -415,7 +416,7 @@ export function createDefaultProtoMechState(
   return {
     // Identity
     id,
-    name: `${chassis}${model ? ' ' + model : ''}`,
+    name: composeUnitName(chassis, model),
     chassis,
     model,
     mulId: '-1',

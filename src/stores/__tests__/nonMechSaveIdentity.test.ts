@@ -98,13 +98,18 @@ function capturedFingerprints(sample: {
   expect(library.vehicleEditor.hasNoControlSystems).toBe(false);
   expect(library).not.toHaveProperty('hasNoControlSystems');
   return {
-    draft: stringifyUnitSaveFingerprint({ ...draft, crewSize: undefined }),
+    draft: stringifyUnitSaveFingerprint({
+      ...draft,
+      crewSize: undefined,
+      isSuperheavy: undefined,
+    }),
     library: stringifyUnitSaveFingerprint({
       ...library,
       hasNoControlSystems: false,
       vehicleEditor: {
         ...library.vehicleEditor,
         crewSize: undefined,
+        isSuperheavy: undefined,
         weightClass: undefined,
       },
     }),

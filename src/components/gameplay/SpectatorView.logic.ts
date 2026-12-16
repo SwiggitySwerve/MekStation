@@ -7,23 +7,18 @@ import {
   type IHexTerrain,
   type IUnitToken,
 } from '@/types/gameplay';
+import { buildUnitInfoLookup as lookupRoster } from '@/utils/gameplay/viewerVisibility';
 
 import { unitStateToToken } from './SpectatorViewPanels';
 
 export type SpectatorSpeed = 1 | 2 | 4;
 
-type UnitInfoLookup = Record<string, { name: string; side: GameSide }>;
+type UnitInfoLookup = ReturnType<typeof lookupRoster>;
 
 export function buildUnitInfoLookup(
   session: IGameSession | null,
 ): UnitInfoLookup {
-  if (!session) return {};
-
-  const lookup: UnitInfoLookup = {};
-  for (const unit of session.units) {
-    lookup[unit.id] = { name: unit.name, side: unit.side };
-  }
-  return lookup;
+  return session ? lookupRoster(session.units) : {};
 }
 
 export function buildSpectatorTokens(

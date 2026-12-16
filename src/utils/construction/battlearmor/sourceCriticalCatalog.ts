@@ -1,7 +1,8 @@
 /**
  * Pinned Battle Armor critical-slot and flag metadata resolution.
  *
- * Reuses `sourceEquipmentMass.ts`, `equipmentBVResolver`, `battleArmorMounts.ts`,
+ * Reuses `sourceEquipmentMass.ts`, `equipmentBVResolver`,
+ * `battleArmorCapabilities.ts`, `battleArmorMounts.ts`,
  * and `manipulators.ts` so every equipment identity, manipulator map, and ammo
  * pool has one owner.
  *
@@ -17,6 +18,10 @@ import type { EquipmentCatalogEntry } from '../equipmentBV/types';
 
 import { getAmmunitionEntry, getEquipmentEntry } from '../equipmentBVResolver';
 import {
+  BA_INFANTRY_ATTACKS,
+  hasBAPersonnelMount,
+} from './battleArmorCapabilities';
+import {
   BA_NEURAL_INTERFACE,
   baAmmoPool,
   isBattleArmorNeuralInterface,
@@ -29,13 +34,9 @@ import {
 } from './sourceEquipment';
 import { resolveBattleArmorMount } from './sourceEquipmentMass';
 
-// Infantry.java:117-120; InfantryAttack.java:52,61 (0-slot internal attack weapons).
-const INFANTRY_ATTACK_INTERNAL_NAMES = new Set([
-  'legattack',
-  'swarmmek',
-  'swarmweaponmek',
-  'stopswarm',
-]);
+const INFANTRY_ATTACK_INTERNAL_NAMES = new Set<string>(
+  Object.values(BA_INFANTRY_ATTACKS),
+);
 
 // TestBattleArmor.BAManipulator (TestBattleArmor.java:123-136) pair-mounted manipulators.
 export const PAIR_MOUNTED_MANIPULATORS: ReadonlySet<string> = new Set([
@@ -50,7 +51,6 @@ const SPREADABLE_BA_MISC_IDS = new Set(['clbamyomerbooster-registry']);
 
 // MiscType.java:11855, 12159, 12214.
 const BA_DWP_CATALOG_ID = 'detachable-weapon-pack';
-const BA_APM_CATALOG_ID = 'baapmount';
 const BA_MEA_CATALOG_ID = 'bamea';
 const BA_ARMORED_GLOVE_INTERNAL_NAME = 'BAArmoredGlove';
 
@@ -293,7 +293,7 @@ export function resolveBattleArmorCriticalMount(
     manipulatorInternalName === BA_ARMORED_GLOVE_INTERNAL_NAME;
   const isDwp = kind === 'misc' && catalogId === BA_DWP_CATALOG_ID;
   const isApMount =
-    kind === 'misc' && (catalogId === BA_APM_CATALOG_ID || isArmoredGlove);
+    kind === 'misc' && hasBAPersonnelMount(catalogId, isArmoredGlove);
   const isModularEquipmentAdaptor =
     kind === 'misc' && catalogId === BA_MEA_CATALOG_ID;
 

@@ -342,9 +342,19 @@ The empty state SHALL provide quick access to unit creation and loading.
 #### Scenario: Phone library dialog footer
 
 - **WHEN** the Add Unit dialog is displayed on a phone
-- **THEN** the result count occupies its own line above a full-width Load Unit button
+- **THEN** the result count or the reason the selected unit could not be opened occupies its own line above a full-width Load Unit button
 - **AND** when no unit is selected, "Select a unit to load" is the button helper text, at 13px directly above the button
 - **AND** the scrollable unit list has bottom padding so its last row can be fully revealed above the footer
+
+#### Scenario: A selected unit cannot be opened
+
+- **WHEN** the editor refuses a library selection or the entry fails to load
+- **THEN** Add Unit SHALL keep the selection and searchable list available and show the reason once in an alert inside the dialog
+- **AND** Load Unit SHALL reference that explanation through `aria-describedby`
+- **AND** selection change, retry or closing the dialog SHALL clear the previous explanation
+- **AND** a failed Quick Start outside the dialog SHALL still produce an error notification
+
+`useUnitLoadFeedback.ts` selects where to report the result. `UnitLoadDialog.test.tsx` checks the accessible description and `customizer-library-open.spec.ts` checks that the alert is unobscured and a different unit can open.
 
 ### Requirement: Tab Navigation Resilience
 
@@ -364,6 +374,16 @@ The system SHALL maintain tab navigation functionality even when URL state is in
 - **AND** user attempts to switch customizer tabs
 - **THEN** no navigation error occurs
 - **AND** the empty state remains displayed
+
+#### Scenario: Build status opens the tab that fixes an issue
+
+- **WHEN** the player activates an issue's "Go to <tab>" button in the build status panel
+- **THEN** the panel closes and the customizer navigates to that tab, and keyboard focus moves to the tab's panel (`tabpanel-<tabId>`, from `customizerPanelId`) once it is visible, retrying for up to 30 animation frames
+- **AND** the tab named is the issue's first fixing tab (`getPrimaryFixTab`); when that is the issue's own category tab and issue-aware navigation is available, that navigation moves to the failing field and does its own focusing
+- **AND** a readout warning such as running hot goes to its own tab the same way
+- **AND** no button is offered when the panel has no navigation handler
+
+**Source**: `src/components/customizer/shared/ValidationSummary.tsx`; `src/components/customizer/tabs/customizerTabPanel.ts` (`focusTabPanel`). The wording and layout of the panel are owned by `openspec/specs/unit-info-banner/spec.md`.
 
 #### Scenario: URL sync on tab selection
 
@@ -403,17 +423,29 @@ The customizer SHALL render a locked, canonical set of tabs for each supported u
 - **WHEN** the customizer renders
 - **THEN** the tab bar SHALL show: Overview, Chassis, Squad, Manipulators, Modular Weapons, AP Weapons, Jump/UMU, Preview, Fluff
 
+#### Scenario: BattleArmor tabs hold real controls and state their limits
+
+- **GIVEN** a BattleArmor squad loaded
+- **WHEN** a tab other than Overview, Preview or Fluff is open
+- **THEN** it SHALL offer controls that write the squad store: Squad has Squad Size (1-6), Armor/Trooper (with its weight-class maximum and an alert past it), the AP, Modular and Turret mount checkboxes, the equipment browser, and a per-item location select (Squad, Body, Left Arm, Right Arm, Turret) with Remove and Clear All; Manipulators has a left and right manipulator select; Jump/UMU has the movement section
+- **AND** Modular Weapons and AP Weapons SHALL each offer one squad-wide mount checkbox and SHALL say what they cannot do: modular assignments are not supported individually, and AP assignments are listed read-only
+- **AND** while equipment is assigned to the AP mount its checkbox SHALL stay on and disabled, with the hint "Existing assignments are read-only here. Remove them on the Squad tab before turning off the mount."
+- **AND** the status bar BV SHALL read "Unavailable" in the warning state when the squad has no BV breakdown, and weight per trooper SHALL read "Unavailable" when it is not a finite number
+- **AND** equipment names in these lists are projected for reading (`smallUnitEquipmentName`); the saved equipment id and name are not rewritten
+
 #### Scenario: Infantry unit shows infantry tab set
 
 - **GIVEN** an infantry platoon loaded
 - **WHEN** the customizer renders
 - **THEN** the tab bar SHALL show: Overview, Platoon, Primary Weapon, Secondary Weapons, Field Guns, Specialization, Preview, Fluff
+- **AND** the controls of each tab and what they cannot edit are owned by the Customizer UI requirement of `openspec/specs/infantry-unit-system/spec.md`
 
 #### Scenario: ProtoMech unit shows ProtoMech tab set
 
 - **GIVEN** a ProtoMech point loaded
 - **WHEN** the customizer renders
-- **THEN** the tab bar SHALL show: Overview, Structure, Armor, Main Gun, Equipment, Glider, Preview, Fluff
+- **THEN** the tab bar SHALL show: Overview, Structure, Armor, Main Gun, Equipment, Preview, Fluff
+- **AND** there SHALL be no Glider tab: MegaMekLab 62bf193 `PMMainUI` has none, and glider is the motive choice made on the Structure tab (the registry comment and `tabRegistry.canonical.test.ts` pin this)
 
 ---
 
@@ -429,17 +461,18 @@ A `TabSpec` MAY declare a `visibleWhen` predicate. The customizer SHALL hide tab
 - **WHEN** the tab bar renders
 - **THEN** the Bombs tab SHALL NOT appear
 
-#### Scenario: Jump infantry hides Field Guns tab
+#### Scenario: Only Foot and Motorized infantry show the Field Guns tab
 
-- **GIVEN** an infantry platoon with `motiveType: 'Jump'`
+- **GIVEN** an infantry platoon whose `infantryMotive` is Jump, MechanizedTracked, MechanizedWheeled, MechanizedHover or MechanizedVTOL
 - **WHEN** the tab bar renders
 - **THEN** the Field Guns tab SHALL NOT appear
+- **AND** it SHALL appear for Foot and Motorized
 
-#### Scenario: Ultraheavy ProtoMech hides Glider tab
+#### Scenario: ProtoMech has no size-dependent tab
 
-- **GIVEN** a ProtoMech in the Ultraheavy weight class (10–15t)
+- **GIVEN** a ProtoMech of any weight class
 - **WHEN** the tab bar renders
-- **THEN** the Glider tab SHALL NOT appear
+- **THEN** no ProtoMech tab declares a `visibleWhen` predicate, so the same seven tabs appear for every class
 
 ---
 

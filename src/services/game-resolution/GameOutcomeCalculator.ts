@@ -17,8 +17,10 @@ import {
   IUnitGameState,
   IUnitDestroyedPayload,
   IDamageAppliedPayload,
+  ICriticalHitPayload,
 } from '@/types/gameplay';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
+import { criticalHitEventCount } from '@/utils/gameplay/criticalHitEventCount';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { evaluateObjectiveOutcome } from '@/utils/gameplay/objectives/objectiveEngine';
 import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
@@ -144,7 +146,7 @@ function generateVictoryDescription(
   switch (reason) {
     case 'elimination':
       if (winner === 'player') {
-        return `Victory! All enemy units destroyed or exited combat. ${playerSurviving} units survived.`;
+        return `Victory! All enemy units destroyed or exited combat. ${playerSurviving} ${playerSurviving === 1 ? 'unit' : 'units'} survived.`;
       } else {
         return `Defeat. All friendly units destroyed or exited combat.`;
       }
@@ -365,20 +367,11 @@ export function calculateCombatStats(
     units,
   );
   const killsByUnit: Record<string, string[]> = {};
-  let criticalHits = 0;
 
   for (const event of events) {
-    switch (event.type) {
-      case GameEventType.UnitDestroyed: {
-        const _payload = event.payload as IUnitDestroyedPayload;
-        void _payload; // Intentionally unused until kill tracking is implemented.
-        break;
-      }
-
-      case GameEventType.CriticalHit: {
-        criticalHits++;
-        break;
-      }
+    if (event.type === GameEventType.UnitDestroyed) {
+      const _payload = event.payload as IUnitDestroyedPayload;
+      void _payload; // Intentionally unused until kill tracking is implemented.
     }
   }
 
@@ -386,8 +379,31 @@ export function calculateCombatStats(
     playerDamageDealt,
     opponentDamageDealt,
     killsByUnit,
-    criticalHits,
+    criticalHits: countCriticalHits(events),
   };
+}
+
+/**
+ * One critical hit per resolved slot, for display. Interactive weapon,
+ * vehicle and ProtoMech crits emit only `CriticalHitResolved`; heat,
+ * physical and AirMek landing crits, and every runner crit, pair each
+ * `CriticalHitResolved` with a `CriticalHit` (`count: 1`). One log can
+ * mix both, so the paired `CriticalHit` events never outnumber the
+ * resolved ones and the larger tally counts each slot once. Logs holding
+ * only `CriticalHit` events keep their legacy count via
+ * `criticalHitEventCount`.
+ */
+function countCriticalHits(events: readonly IGameEvent[]): number {
+  let resolved = 0;
+  let legacy = 0;
+  for (const event of events) {
+    if (event.type === GameEventType.CriticalHitResolved) {
+      resolved++;
+    } else if (event.type === GameEventType.CriticalHit) {
+      legacy += criticalHitEventCount(event.payload as ICriticalHitPayload);
+    }
+  }
+  return Math.max(resolved, legacy);
 }
 
 /**

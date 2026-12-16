@@ -68,7 +68,31 @@ function nextIsometricRotationStep(
 }
 
 function formatProjectionModeLabel(mode: MapProjectionMode): string {
-  return mode === 'topDown' ? 'top-down' : 'isometric 2.5D';
+  if (mode === 'topDown') return 'top-down';
+  if (mode === 'tabletop') return 'tabletop 3D';
+  return 'isometric 2.5D';
+}
+
+/**
+ * Where the legacy `projection-toggle` goes: top-down to isometric 2.5D, and
+ * every other view (isometric, Tabletop) back to top-down.
+ */
+export function legacyProjectionToggleTarget(
+  mode: MapProjectionMode,
+): MapProjectionMode {
+  return mode === 'topDown' ? 'isometric2d' : 'topDown';
+}
+
+/** Views whose camera turns in 60-degree steps (buttons, Q/E, touch twist). */
+export function supportsCameraRotation(mode: MapProjectionMode): boolean {
+  return mode === 'isometric2d' || mode === 'tabletop';
+}
+
+/** The camera name the rotation controls use for a view. */
+export function cameraRotationName(
+  mode: MapProjectionMode,
+): 'tabletop' | 'isometric' {
+  return mode === 'tabletop' ? 'tabletop' : 'isometric';
 }
 
 export function projectionModeControlAttributes({
@@ -145,10 +169,11 @@ export function isometricSvgCameraControlAttributes(
 export function formatIsometricCameraControlLabel(
   direction: IsometricCameraDirection,
   rotationStep: number,
+  mode: MapProjectionMode = 'isometric2d',
 ): string {
   const nextStep = nextIsometricRotationStep(rotationStep, direction);
   return [
-    `Rotate isometric camera ${direction}`,
+    `Rotate ${cameraRotationName(mode)} camera ${direction}`,
     `current heading ${formatIsometricRotationDegrees(rotationStep)} degrees`,
     `next heading ${formatIsometricRotationDegrees(nextStep)} degrees`,
     'projection channel isometric-camera',

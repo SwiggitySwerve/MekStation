@@ -1,0 +1,139 @@
+/**
+ * Share page copy must describe what actually happens: redeeming a link only
+ * validates it and records one use, and no rendered control creates links.
+ *
+ * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
+ */
+import { fireEvent, render, screen } from '@testing-library/react';
+import React from 'react';
+
+import ManageShareLinksPage from '@/pages/share';
+import ShareLinkPage from '@/pages/share/[token]';
+import SharedPage from '@/pages/shared';
+
+const mockPush = jest.fn();
+
+jest.mock('next/head', () => ({
+  __esModule: true,
+  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
+jest.mock('next/router', () => ({
+  useRouter: () => ({
+    route: '/share/[token]',
+    pathname: '/share/[token]',
+    query: { token: 'tok-123' },
+    asPath: '/share/tok-123',
+    push: mockPush,
+    replace: jest.fn(),
+    back: jest.fn(),
+    reload: jest.fn(),
+  }),
+}));
+
+jest.mock('@/pages-modules/share/pageHelpers', () => ({
+  ...jest.requireActual('@/pages-modules/share/pageHelpers'),
+  fetchShareLinksList: jest.fn().mockResolvedValue([]),
+}));
+
+jest.mock('@/pages-modules/shared/pageHelpers', () => ({
+  ...jest.requireActual('@/pages-modules/shared/pageHelpers'),
+  fetchSharedItemsList: jest
+    .fn()
+    .mockResolvedValue({ sharedWithMe: [], mySharedItems: [] }),
+}));
+
+const redeemedLink = {
+  id: 'link-1',
+  token: 'tok-123',
+  scopeType: 'all',
+  scopeId: null,
+  scopeCategory: null,
+  level: 'read',
+  expiresAt: null,
+  maxUses: 5,
+  useCount: 1,
+  createdAt: '2026-12-01T00:00:00.000Z',
+  label: 'Lance roster',
+  isActive: true,
+};
+
+function mockRedeemResponse(body: unknown): void {
+  global.fetch = jest.fn().mockResolvedValue({
+    json: async () => body,
+  }) as unknown as typeof fetch;
+}
+
+describe('share link redeem page', () => {
+  beforeEach(() => mockPush.mockClear());
+
+  it('reports a validated link and recorded use without claiming access or vault content', async () => {
+    mockRedeemResponse({ success: true, link: redeemedLink });
+    render(<ShareLinkPage />);
+
+    expect(
+      await screen.findByText(
+        /validated and one use was recorded\. no content has been added to your vault/i,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/access granted/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/available in your vault/i),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/you now have/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /go to vault/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('Lance roster')).toBeInTheDocument();
+    expect(screen.getByText('1 / 5')).toBeInTheDocument();
+  });
+
+  it('labels the home navigation truthfully and still navigates home', async () => {
+    mockRedeemResponse({ success: true, link: redeemedLink });
+    render(<ShareLinkPage />);
+
+    const homeButton = await screen.findByRole('button', { name: 'Go Home' });
+    fireEvent.click(homeButton);
+    expect(mockPush).toHaveBeenCalledWith('/');
+  });
+
+  it('keeps the specific error for a used-up link', async () => {
+    mockRedeemResponse({
+      success: false,
+      error: 'Share link has reached maximum uses',
+      errorCode: 'MAX_USES',
+    });
+    render(<ShareLinkPage />);
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Share Link Used Up',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Try Again' }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('share empty states', () => {
+  it('does not point to a nonexistent Share button on the share links page', async () => {
+    render(<ManageShareLinksPage />);
+
+    expect(await screen.findByText('No share links yet')).toBeInTheDocument();
+    expect(screen.queryByText(/share button/i)).not.toBeInTheDocument();
+  });
+
+  it('does not point to a nonexistent share control on My Shared Items', async () => {
+    render(<SharedPage />);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: /my shared items/i }),
+    );
+    expect(
+      screen.getByText("You haven't shared anything yet"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/detail pages/i)).not.toBeInTheDocument();
+  });
+});

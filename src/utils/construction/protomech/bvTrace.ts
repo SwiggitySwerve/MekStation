@@ -1,21 +1,7 @@
 import type { IProtoMechBVBreakdown } from '@/types/unit/BVBreakdownTypes';
 
-import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
-
 import { addBVToAmmoCapGroup } from '../battleValueAmmo';
-
-// Pinned ProtoMek.java:87-89,102-108. No Body/quad-only identity is inferred.
-const nativeLocations = new Map<
-  string,
-  { readonly abbreviation: string; readonly index: number }
->([
-  [ProtoLocation.HEAD, { abbreviation: 'HD', index: 1 }],
-  [ProtoLocation.TORSO, { abbreviation: 'T', index: 2 }],
-  [ProtoLocation.RIGHT_ARM, { abbreviation: 'RA', index: 3 }],
-  [ProtoLocation.LEFT_ARM, { abbreviation: 'LA', index: 4 }],
-  [ProtoLocation.LEGS, { abbreviation: 'L', index: 5 }],
-  [ProtoLocation.MAIN_GUN, { abbreviation: 'MG', index: 6 }],
-]);
+import { getNativeProtoLocation } from './nativeLocation';
 
 /**
  * Read-only baseline trace adapter. RULES.md documents the inherited empty
@@ -37,7 +23,7 @@ export function protoMechBVTerms(
   const weaponTerms: Record<`weapon.${number}.${string}.${string}`, number> =
     {};
   for (const fact of b.weaponMountBV ?? []) {
-    const location = nativeLocations.get(fact.location);
+    const location = getNativeProtoLocation(fact.location);
     if (location === undefined) continue;
     weaponTerms[
       `weapon.${fact.nativeEquipmentIndex ?? fact.equipmentIndex}.${location.abbreviation}.${fact.equipmentId}`
@@ -46,7 +32,7 @@ export function protoMechBVTerms(
   const equipmentTerms: Record<`equipment.native.${number}.${string}`, number> =
     {};
   for (const fact of b.offensiveEquipmentMountBV ?? []) {
-    const location = nativeLocations.get(fact.location);
+    const location = getNativeProtoLocation(fact.location);
     if (location === undefined) continue;
     // Native equipment terms use location number, not equipment index.
     // Assignment preserves the native trace's last-put duplicate semantics.
@@ -55,7 +41,7 @@ export function protoMechBVTerms(
   }
   for (const fact of b.resolvedZeroEquipmentMountBV ?? []) {
     const location =
-      fact.nativeLocation ?? nativeLocations.get(fact.location)?.index;
+      fact.nativeLocation ?? getNativeProtoLocation(fact.location)?.index;
     if (location === undefined) continue;
     equipmentTerms[`equipment.native.${location}.${fact.equipmentId}`] =
       fact.battleValue;

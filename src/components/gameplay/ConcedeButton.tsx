@@ -172,7 +172,7 @@ export function ConcedeButton({
         type="button"
         onClick={handleOpenConfirm}
         disabled={isGameOver}
-        className={`min-h-[44px] rounded bg-red-700 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-red-600 focus:ring-2 focus:ring-red-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+        className={`border-tactical-danger/35 text-tactical-danger hover:border-tactical-danger/70 hover:bg-tactical-danger/10 focus-visible:ring-tactical-primary/70 inline-flex min-h-11 items-center rounded-md border bg-transparent px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 lg:pointer-fine:min-h-9 ${className}`}
         data-testid="concede-button"
         aria-label="Concede match"
         title={isGameOver ? 'Match already ended' : 'Concede the match'}

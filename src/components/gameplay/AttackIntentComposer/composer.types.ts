@@ -59,6 +59,22 @@ export interface IAttackComposerContext {
 }
 
 /**
+ * The weapon's own listed facts, copied verbatim from its `IWeaponStatus`
+ * (the same fields the record sheet's weapon rows print). A fact the record
+ * does not carry is `null` and is not shown; nothing here is projected.
+ */
+export interface IListedWeaponStats {
+  readonly heat: number | null;
+  readonly damage: string | null;
+  /** Short/medium/long brackets in hexes. */
+  readonly ranges: {
+    readonly short: number;
+    readonly medium: number;
+    readonly long: number;
+  } | null;
+}
+
+/**
  * One Weapon Palette row: the weapon's identity, its current assignment,
  * its forecast against the assigned target, and its toggle legality
  * against the FOCUSED working target (block-at-source with reasons).
@@ -78,16 +94,34 @@ export interface IWeaponPaletteRow {
   readonly finalToHit: number | null;
   /** 2d6 hit probability 0–100 vs the assigned target. */
   readonly hitProbability: number | null;
+  /**
+   * Ready-card reading: the forecast this unassigned weapon would carry if
+   * assigned to the focused target (null when assigned, blocked, or the
+   * projection has no value — never a fallback).
+   */
+  readonly preview: {
+    readonly finalToHit: number;
+    readonly hitProbability: number;
+    readonly targetName: string;
+  } | null;
   /** `true` when toggling against the focused target is illegal. */
   readonly toggleDisabled: boolean;
   /** Rules-backed reason when blocked at source. */
   readonly toggleDisabledReason?: string;
+  /**
+   * Focused target the blocked toggle would have assigned to. Set only when
+   * the toggle is blocked against a focused target; on an assigned row it
+   * means the MOVE is blocked, not that the existing shot is invalid.
+   */
+  readonly blockedDestinationName?: string;
   /** Reason the existing assignment cannot fire. The player can still change it. */
   readonly assignmentBlockedReason?: string;
   /** Requested mode or the trajectory selected by the projection. */
   readonly mode: WeaponFireMode;
   /** `true` when the weapon offers a Direct/Indirect mode selector. */
   readonly supportsIndirectMode: boolean;
+  /** Listed heat, damage and ranges; null when the record carries none. */
+  readonly listedStats: IListedWeaponStats | null;
 }
 
 /** Always-visible threshold chip (D10) for the Heat & Effect Ledger. */

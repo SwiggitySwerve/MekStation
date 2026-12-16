@@ -24,9 +24,16 @@ import {
   type ICommandPreviewInputs,
   type IGmTacticalInterventionSurface,
 } from './TacticalActionDock';
+import { describeDockInstruction } from './TacticalActionDock/TacticalActionDock.model';
 import { ShellSlot } from './TacticalCommandShell';
 
-const INTERACTIVE_SESSION_SUPPRESSED_COMMANDS = ['utility.concede'] as const;
+// Interactive sessions host Concede and Withdraw as trailing controls wired
+// to the session (WithdrawalTrailingActions). The registry copies would
+// duplicate them, and the store has no handler for the registry Withdraw.
+const INTERACTIVE_SESSION_SUPPRESSED_COMMANDS = [
+  'utility.concede',
+  'utility.withdraw',
+] as const;
 
 export function GameplayActionDockSlot({
   actionContext,
@@ -44,6 +51,8 @@ export function GameplayActionDockSlot({
   playerSide,
   selectedUnit,
   commandGate,
+  hasPhaseAdvanceControl = false,
+  pendingUnitCount,
 }: {
   readonly actionContext: ITacticalCommandContext;
   readonly shellMode: ShellMode;
@@ -62,6 +71,16 @@ export function GameplayActionDockSlot({
   readonly playerSide: GameSide;
   readonly selectedUnit: IUnitGameState | null | undefined;
   readonly commandGate?: CommandAvailability;
+  /**
+   * True when the top rail renders the phase advance control. The dock then
+   * leaves out its own Begin Round / Continue / End Phase / Next Turn copy.
+   */
+  readonly hasPhaseAdvanceControl?: boolean;
+  /**
+   * Units the phase queue still waits on (`unresolvedUnits.length`). Omitted
+   * when the queue describes another phase than the board.
+   */
+  readonly pendingUnitCount?: number;
 }): React.ReactElement {
   return (
     <ShellSlot id="bottom-dock" ownerId="TacticalActionDock">
@@ -79,11 +98,16 @@ export function GameplayActionDockSlot({
             ? INTERACTIVE_SESSION_SUPPRESSED_COMMANDS
             : undefined
         }
-        infoText={
-          interactivePhase
-            ? formatInteractivePhaseLabel(interactivePhase)
-            : undefined
-        }
+        hidePhaseAdvance={hasPhaseAdvanceControl}
+        infoText={describeDockInstruction({
+          phase: actionContext.phase,
+          interactivePhase,
+          canAct: actionContext.canAct,
+          activeUnitId: actionContext.activeUnitId,
+          targetUnitId: actionContext.targetUnitId,
+          shellMode,
+          pendingUnitCount,
+        })}
         trailingActions={
           interactiveSession ? (
             <WithdrawalTrailingActions
@@ -100,24 +124,11 @@ export function GameplayActionDockSlot({
         <ActionBar
           phase={actionContext.phase}
           canUndo={canUndo}
-          canAct={isPlayerTurn}
+          canAct={isPlayerTurn && commandGate?.available !== false}
+          enterOwnedByRail={hasPhaseAdvanceControl}
           onAction={onAction}
         />
       </div>
     </ShellSlot>
   );
-}
-
-function formatInteractivePhaseLabel(phase: InteractivePhase): string {
-  const labelByPhase: Readonly<Record<string, string>> = {
-    none: 'Awaiting tactical command',
-    await_phase_start: 'Awaiting phase start',
-    select_unit: 'Select a unit',
-    select_movement: 'Pick a movement path',
-    select_target: 'Select a target',
-    select_weapons: 'Choose weapons',
-    ai_turn: 'Opponent turn',
-    game_over: 'Battle complete',
-  };
-  return labelByPhase[phase] ?? 'Tactical command active';
 }

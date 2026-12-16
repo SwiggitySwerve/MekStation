@@ -59,6 +59,28 @@ function infantryTemplate(slots: number): Document {
 }
 
 describe('layoutBattleArmorPipGrid', () => {
+  // @spec openspec/specs/record-sheet-export/spec.md
+  // MegaMekLab 62bf1936, PrintBattleArmor.java:135-174 and
+  // PrintRecordSheet.java:116,1249-1250. Counts alone missed blank white marks.
+  it('paints the trooper dark and every writable armor ring with an outline', () => {
+    const doc = baTemplate(2);
+    layoutBattleArmorPipGrid(doc, [
+      { column: 0, armorPips: 18 },
+      { column: 1, armorPips: 0 },
+    ]);
+    const column = doc.querySelectorAll('#col_0 circle');
+    expect(column).toHaveLength(19);
+    expect(column[0].getAttribute('fill')).toBe('#3f3f3f');
+    expect(doc.querySelector('#col_1 circle')?.getAttribute('fill')).toBe(
+      '#3f3f3f',
+    );
+    for (const pip of Array.from(column).slice(1)) {
+      expect(pip.getAttribute('fill')).toBe('#FFFFFF');
+      expect(pip.getAttribute('stroke')).toBe('#000000');
+      expect(pip.getAttribute('stroke-width')).toBe('0.9');
+    }
+  });
+
   it('emits one pip cluster per trooper column (armorPips + 1)', () => {
     const doc = baTemplate(5);
     const result = layoutBattleArmorPipGrid(doc, [
@@ -115,6 +137,34 @@ describe('layoutBattleArmorPipGrid', () => {
 });
 
 describe('layoutInfantryPlatoonPipGrid', () => {
+  // @spec openspec/specs/record-sheet-export/spec.md
+  // MegaMekLab 62bf1936, PrintInfantry.java:102-109.
+  it.each([0, 1, 21, 30])(
+    'shows %i occupied icons and the complementary empty slots without painting over them',
+    (size) => {
+      const doc = parseSvg(
+        `<svg xmlns="http://www.w3.org/2000/svg">${Array.from(
+          { length: 30 },
+          (_, i) =>
+            `<image id="soldier_${i + 1}" x="1" y="2" width="13" height="29"/><image id="no_soldier_${i + 1}" visibility="hidden"/><text id="damage_${i + 1}">3</text>`,
+        ).join('')}</svg>`,
+      );
+      expect(layoutInfantryPlatoonPipGrid(doc, size).renderedCount).toBe(size);
+      expect(doc.querySelectorAll('circle')).toHaveLength(0);
+      expect(doc.querySelectorAll('image.platoon-trooper')).toHaveLength(size);
+      for (let i = 1; i <= 30; i++) {
+        for (const id of ['soldier_', 'damage_']) {
+          expect(doc.getElementById(id + i)?.getAttribute('visibility')).toBe(
+            i <= size ? 'visible' : 'hidden',
+          );
+        }
+        expect(
+          doc.getElementById('no_soldier_' + i)?.getAttribute('visibility'),
+        ).toBe(i <= size ? 'hidden' : 'visible');
+      }
+    },
+  );
+
   it('emits one platoon pip per occupied soldier slot', () => {
     const doc = infantryTemplate(30);
     const result = layoutInfantryPlatoonPipGrid(doc, 28);

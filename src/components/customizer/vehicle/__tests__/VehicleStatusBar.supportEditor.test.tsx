@@ -133,13 +133,13 @@ describe('VehicleStatusBar support editor live updates and fail-closed UI', () =
     // Structure 0.6 t + Engine 0.375 t + Armor 0.5 t + Laser 0.015 t + Turret 0.002 t
     // + Controls 0.075 t + Cargo 0.5 t + Fuel 0.21 t = 2.277 t -> 4,999 - 2,277 = 2,722 kg.
     expect(valueOf('Weight Free')).toBe('2,722 kg');
-    expect(valueOf('Valid')).toBe('OK');
-    expect(subValueOf('Valid')).toBe('passes');
+    expect(valueOf('Checks')).toBe('OK');
+    expect(subValueOf('Checks')).toBe('Details');
 
     // Editing fuel updates Weight Free by exactly the delta.
     act(() => store.getState().setFuelTonnage(1.21));
     expect(valueOf('Weight Free')).toBe('1,722 kg');
-    expect(valueOf('Valid')).toBe('OK');
+    expect(valueOf('Checks')).toBe('OK');
 
     // Adding 4 pillion seats (+0.1 t controls) updates Weight Free once.
     act(() =>
@@ -152,7 +152,7 @@ describe('VehicleStatusBar support editor live updates and fail-closed UI', () =
         ]),
     );
     expect(valueOf('Weight Free')).toBe('1,622 kg');
-    expect(valueOf('Valid')).toBe('OK');
+    expect(valueOf('Checks')).toBe('OK');
   });
 
   it('updates installed control mass and detects a sub-cent excess even when the balance label does not change', () => {
@@ -203,13 +203,15 @@ describe('VehicleStatusBar support editor live updates and fail-closed UI', () =
       Number.parseFloat(initial!) + 0.1,
       8,
     );
-    expect(valueOf('Valid')).toBe('OK');
+    expect(valueOf('Checks')).toBe('OK');
     changeAllowance(0.1499);
     expect(valueOf('Weight Free')).toEqual(atLimit);
-    expect(subValueOf('Valid')).toBe('VAL-VEHICLE-FIRE-CONTROL');
+    expect(
+      screen.getByRole('button', { name: /Review vehicle checks/ }),
+    ).toHaveAttribute('title', expect.stringContaining('fire control'));
     changeAllowance(0.25);
     expect(valueOf('Weight Free')).toEqual(initial);
-    expect(valueOf('Valid')).toBe('OK');
+    expect(valueOf('Checks')).toBe('OK');
   });
 
   it('renders medium support (20 t) with real fuel + transport controls and flags overweight edits', () => {
@@ -252,13 +254,15 @@ describe('VehicleStatusBar support editor live updates and fail-closed UI', () =
 
     // Structure 3 + Engine 4.5 + Armor 1 + Controls 0.075 + Cargo 10 + Fuel 1 = 19.575 t -> 0.42 t free.
     expect(valueOf('Weight Free')).toBe('0.42 t');
-    expect(valueOf('Valid')).toBe('OK');
+    expect(valueOf('Checks')).toBe('OK');
 
     // Increasing fuel by 0.5 t pushes exact to 20.075 t -> -0.08 t overweight.
     act(() => store.getState().setFuelTonnage(1.5));
-    expect(valueOf('Weight Free')).toBe('-0.08 t');
-    expect(valueOf('Valid')).toBe('1 err');
-    expect(subValueOf('Valid')).toBe('VAL-VEHICLE-WEIGHT');
+    expect(valueOf('Overweight')).toBe('0.08 t');
+    expect(valueOf('Checks')).toBe('1 error');
+    expect(
+      screen.getByRole('button', { name: /Review vehicle checks/ }),
+    ).toHaveAttribute('title', expect.stringContaining('exceeds tonnage'));
   });
 
   it('keeps combat vehicle controls unmodified and ignores fuelTonnage on combat vehicles', () => {
@@ -319,11 +323,11 @@ describe('VehicleStatusBar support editor live updates and fail-closed UI', () =
 
     act(() => store.getState().setFuelTonnage(Number.NaN));
     expect(valueOf('Weight Free')).toBe('Unknown');
-    expect(valueOf('Valid')).toBe('Incomplete');
+    expect(valueOf('Checks')).toBe('Incomplete');
 
     act(() => store.getState().setFuelTonnage(-1));
     expect(valueOf('Weight Free')).toBe('Unknown');
-    expect(valueOf('Valid')).toBe('Incomplete');
+    expect(valueOf('Checks')).toBe('Incomplete');
 
     act(() => {
       // Keep fuel valid while isolating the malformed transporters.
@@ -331,11 +335,11 @@ describe('VehicleStatusBar support editor live updates and fail-closed UI', () =
       store.getState().setTransporters(['unknownquarters:3']);
     });
     expect(valueOf('Weight Free')).toBe('Unknown');
-    expect(valueOf('Valid')).toBe('Incomplete');
+    expect(valueOf('Checks')).toBe('Incomplete');
 
     act(() => store.getState().setTransporters(['standardseats:-2']));
     expect(valueOf('Weight Free')).toBe('Unknown');
-    expect(valueOf('Valid')).toBe('Incomplete');
+    expect(valueOf('Checks')).toBe('Incomplete');
 
     // Recovering to valid edited state restores numeric free weight and OK validation.
     act(() => {
@@ -343,6 +347,6 @@ describe('VehicleStatusBar support editor live updates and fail-closed UI', () =
       store.getState().setTransporters(['standardseats:1']);
     });
     expect(valueOf('Weight Free')).toBe('11.42 t');
-    expect(valueOf('Valid')).toBe('OK');
+    expect(valueOf('Checks')).toBe('OK');
   });
 });

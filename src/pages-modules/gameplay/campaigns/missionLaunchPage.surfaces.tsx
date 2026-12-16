@@ -48,6 +48,10 @@ interface ICoopMissionLaunchSurfaceProps {
   readonly onLaunch: () => void;
   readonly onLocalChoiceChange: (choice: CoopParticipationChoice) => void;
   readonly otherChoice?: CoopParticipationChoice;
+  /** Plain-language server refusal of this player's last pick. */
+  readonly participationRefusal?: string | null;
+  /** True while a refusal leaves this player's pick unconfirmed. */
+  readonly participationUnconfirmed?: boolean;
 }
 
 function localPlayerNameForMode(mode: 'host' | 'guest'): string {
@@ -212,6 +216,8 @@ export function CoopMissionLaunchSurface({
   onLaunch,
   onLocalChoiceChange,
   otherChoice,
+  participationRefusal = null,
+  participationUnconfirmed = false,
 }: ICoopMissionLaunchSurfaceProps): React.ReactElement {
   const { bothChosen, canLaunch, noDeploy } = coopLaunchReadiness(
     localChoice,
@@ -223,7 +229,8 @@ export function CoopMissionLaunchSurface({
   const sessionId = getCoopMatchId(loadedCampaign.coopSession);
   const guest = loadedCampaign.coopSession.mode === 'guest';
   const disabled =
-    isLaunching || (!guest && (!canLaunch || dayAdvanceInFlight));
+    isLaunching ||
+    (!guest && (!canLaunch || dayAdvanceInFlight || participationUnconfirmed));
 
   return (
     <PageLayout
@@ -272,6 +279,16 @@ export function CoopMissionLaunchSurface({
           >
             Neither player chose to deploy - the mission cannot launch (at least
             one player must take the field).
+          </p>
+        ) : null}
+
+        {participationRefusal ? (
+          <p
+            role="alert"
+            data-testid="coop-participation-refusal"
+            className="text-sm text-rose-300"
+          >
+            {participationRefusal}
           </p>
         ) : null}
 
