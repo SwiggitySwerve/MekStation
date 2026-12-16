@@ -25,7 +25,10 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { ICommandPreviewInputs } from './TacticalActionDock';
 
-import { viewerKnownCombatState } from './fogVisibility';
+import {
+  viewerKnownTokenPosition,
+  viewerKnownCombatState,
+} from './fogVisibility';
 import { buildPhysicalAttackOptionsByTargetId } from './GameplayLayout.physicalAttacks';
 import { generateHexesInRadius } from './HexMapDisplay/renderHelpers';
 
@@ -238,7 +241,8 @@ function buildWeaponAttackPreviewInputsFromProjections({
   const target = activeTargetId
     ? tokens.find((token) => token.unitId === activeTargetId)
     : undefined;
-  const targetKey = target ? coordToKey(target.position) : null;
+  const targetPosition = viewerKnownTokenPosition(target);
+  const targetKey = targetPosition ? coordToKey(targetPosition) : null;
   const hoveredKey = hoveredHex ? coordToKey(hoveredHex) : null;
   const targetCombatInfo = activeTargetId
     ? projections.find(

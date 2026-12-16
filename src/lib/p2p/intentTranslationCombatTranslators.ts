@@ -31,6 +31,7 @@ import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValid
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement/standaloneStandUp';
+import { isOccupancyDisclosingMovementRejection } from '@/utils/gameplay/movementRejectionDisclosure';
 import { projectStandUpPsr } from '@/utils/gameplay/standUpRules';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import {
@@ -100,9 +101,7 @@ function resolveMovementRejectionDetail(
   const rawDetail = details || 'Invalid movement';
   if (
     ctx.session.config.fogOfWar !== true ||
-    (reason !== 'DestinationOccupied' &&
-      reason !== 'NoLegalPath' &&
-      !rawDetail.toLowerCase().includes('occupied'))
+    !isOccupancyDisclosingMovementRejection(reason, rawDetail)
   ) {
     return rawDetail;
   }

@@ -265,7 +265,10 @@ function isUnitOwnedByPlayer(
   return getOwnerIdForSide(unit.side, state) === playerId;
 }
 
-function getOwnerIdForSide(side: GameSide, state: VisibilityState): string {
+export function getOwnerIdForSide(
+  side: GameSide,
+  state: Pick<IVisibilityStateAugments, 'sideOwners' | 'sideAssignments'>,
+): string {
   const ownerFromSideMap = state.sideOwners?.[side];
   if (ownerFromSideMap !== undefined) {
     return ownerFromSideMap;
