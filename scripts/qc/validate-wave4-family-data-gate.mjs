@@ -105,14 +105,39 @@ const familyContracts = [
       },
       {
         path: 'src/components/customizer/tabs/PreviewTab.tsx',
-        tokens: ['useRecordSheetToolbarActions', 'RecordSheetPreview'],
+        tokens: [
+          'useRecordSheetToolbarActions(',
+          'toolbarActions={toolbarActions}',
+          'RecordSheetPreview',
+        ],
       },
+      {
+        path: 'src/components/customizer/preview/PreviewTabFrame.tsx',
+        tokens: ['<PreviewToolbar', '{...actions}'],
+      },
+      {
+        path: 'src/components/customizer/preview/PreviewToolbar.tsx',
+        tokens: ['await onExportPDF()', 'await onPrint()'],
+      },
+      // The toolbar passes the selected sheet service to both actions.
+      // @spec openspec/specs/record-sheet-export/spec.md
       {
         path: 'src/components/customizer/preview/RecordSheetCanvasPreview.tsx',
         tokens: [
-          'exportUnitRecordSheetPDF',
-          'getRecordSheetService().exportPDF',
-          'printUnitRecordSheet',
+          'exportUnitRecordSheetPDF(unitObject, paperSize, service)',
+          'printUnitRecordSheet(unitObject, paperSize, service)',
+          'service = getRecordSheetService()',
+          'service.extractData(unitObject)',
+          'service.exportPDF(data,',
+          'service.printRecordSheet(data, paperSize)',
+        ],
+      },
+      {
+        path: 'src/services/printing/RecordSheetService.ts',
+        tokens: [
+          'getRecordSheetService()',
+          'exportPDF = async',
+          'printRecordSheet = async',
         ],
       },
       {
