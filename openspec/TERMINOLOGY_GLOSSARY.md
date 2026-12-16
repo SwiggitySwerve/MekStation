@@ -1289,3 +1289,27 @@ The final step: the composed volley's summary and consequences, with an explicit
 #### Single Attack Authority
 
 While the composer is active it is the sole weapon-attack declaration surface: dock commands and context menus route into composer state; no second surface commits declarations or twists.
+
+## Tactical Map View Terms (v1.0, 2026-12-16)
+
+Source: `openspec/changes/add-playable-tabletop-battlefield/` and the `tactical-map-interface` and `unit-sprite-system` capabilities.
+
+#### Tabletop View
+
+The default live play view of the tactical map (`MapProjectionMode` `tabletop`). An orthographic raised board drawn in the same SVG map as the top-down view, with six 60 degree camera headings and every map overlay. It needs no WebGL.
+
+#### Top-Down View
+
+The flat map view (`MapProjectionMode` `topDown`). The default for embedded maps that pass no projection mode, and always reachable from live play.
+
+#### Orbit Inspection
+
+The opt-in free-camera WebGL view of a battle. It shows no movement or attack overlays and is never a play view. UI text and specs call it Orbit.
+
+#### Lifted Centre
+
+The screen position of a hex centre after the Tabletop camera rotation, the 0.76 depth factor, and the hex's signed elevation lift. Tokens, tweens, overlays, and the minimap place marks at lifted centres. Rules never read it.
+
+#### Identity Tag
+
+The screen-upright plate above a visible unit in the Tabletop view. It carries a direction arrow, a short display name, and the unit's side by colour and shape. Hidden and last-known contacts never get one.
