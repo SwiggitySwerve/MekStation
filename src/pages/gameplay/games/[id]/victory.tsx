@@ -24,6 +24,10 @@ import type { IGameSession } from '@/types/gameplay';
 import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
 import { battleResultBanner } from '@/components/gameplay/post-battle/battleResultBanner';
 import {
+  PostBattleResultLinks,
+  useIsActiveQuickGameMatch,
+} from '@/components/gameplay/post-battle/PostBattleResultLinks';
+import {
   unitStatusKind,
   UNIT_STATUS_LABEL,
   UNIT_STATUS_TONE,
@@ -58,6 +62,12 @@ export interface VictoryScreenProps {
    * standalone matches via the existing "Back to Encounter Hub" CTA.
    */
   readonly reviewHref?: string | null;
+  /**
+   * Show "Quick Game Results" (back to `/gameplay/quick`). The page
+   * wrapper sets it only when the persisted Quick Game's active tactical
+   * session is this match.
+   */
+  readonly showQuickGameResults?: boolean;
 }
 
 /**
@@ -72,6 +82,7 @@ export function VictoryScreen({
   pilotNames = {},
   onBack,
   reviewHref = null,
+  showQuickGameResults = false,
 }: VictoryScreenProps): React.ReactElement {
   const report = useMemo(() => derivePostBattleReport(session), [session]);
 
@@ -112,7 +123,12 @@ export function VictoryScreen({
 
         {/* MVP card */}
         <div className="mb-8">
-          <MvpDisplay report={report} pilotNames={pilotNames} />
+          {/* A Quick Game has no pilot roster: name the MVP by its unit. */}
+          <MvpDisplay
+            report={report}
+            pilotNames={pilotNames}
+            designationOnly={showQuickGameResults}
+          />
         </div>
 
         {/* Per-unit summary table */}
@@ -200,6 +216,11 @@ export function VictoryScreen({
               Back to Encounter Hub
             </Link>
           )}
+          <PostBattleResultLinks
+            matchId={session.id}
+            showQuickGameResults={showQuickGameResults}
+            testIdPrefix="victory"
+          />
         </div>
       </div>
     </div>
@@ -273,6 +294,7 @@ export default function VictoryPage(): React.ReactElement {
 
   const session = useGameplayStore((s) => s.session);
   const pilotNames = useGameplayStore((s) => s.pilotNames);
+  const isActiveQuickGameMatch = useIsActiveQuickGameMatch(sessionId);
   const recovery = usePersistedReportRecovery(
     isClient && Boolean(sessionId) && (!session || session.id !== sessionId),
     sessionId,
@@ -335,6 +357,7 @@ export default function VictoryPage(): React.ReactElement {
             ? `/gameplay/games/${session.id}/review`
             : null
         }
+        showQuickGameResults={isActiveQuickGameMatch}
       />
     </>
   );
