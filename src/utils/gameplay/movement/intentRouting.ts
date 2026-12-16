@@ -212,12 +212,27 @@ export function routeLeg(request: IRouteLegRequest): ILocomotionLeg | null {
   return routeGroundLeg(request, remainingMp);
 }
 
+/**
+ * The MP a Jump leg costs: one per hex of straight-line distance between its
+ * anchors, with no terrain, elevation or turning cost (MegaMek `48fcb2f64`
+ * `MoveStep.java:3293` sets `mp = 1` and `MoveStep.java:3382-3384` returns
+ * before any add while jumping; `TurnStep.java:77-79` turns free while
+ * jumping). `routeLeg` prices Jump legs with it, and the intent ledger prices
+ * every composed leg with it under a Jump budget.
+ */
+export function jumpLegMpCost(
+  from: IHexCoordinate,
+  to: IHexCoordinate,
+): number {
+  return hexDistance(from, to);
+}
+
 function routeJumpLeg(
   request: IRouteLegRequest,
   remainingMp: number,
 ): ILocomotionLeg | null {
   const { grid, from, to, capability, currentHeat, startsMove } = request;
-  const distance = hexDistance(from.hex, to);
+  const distance = jumpLegMpCost(from.hex, to);
   if (distance <= 0 || distance > remainingMp) return null;
 
   const effectiveJumpMp = startsMove

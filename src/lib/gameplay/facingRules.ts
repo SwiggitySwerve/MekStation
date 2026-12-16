@@ -70,7 +70,8 @@ export const CARDINAL8_LABELS: readonly string[] = [
 
 /**
  * Friendly direction labels for 6-hex facing (mechs / protos).
- * Aligns with the Facing enum (0=North through 5=Northwest).
+ * Aligns with the Facing enum (0=North through 5=Northwest). This is the one
+ * owner of the hex6 abbreviations; the picker and unit-position helpers read it.
  */
 export const HEX6_LABELS: readonly string[] = [
   'N',

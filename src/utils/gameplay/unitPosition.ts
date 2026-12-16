@@ -5,6 +5,7 @@
  * @spec openspec/changes/add-hex-grid-system/specs/hex-grid-system/spec.md
  */
 
+import { HEX6_LABELS } from '@/lib/gameplay/facingRules';
 import { IHexCoordinate, IUnitPosition, Facing } from '@/types/gameplay';
 
 // =============================================================================
@@ -170,15 +171,7 @@ export function getFacingName(facing: Facing): string {
  * Get facing abbreviation for compact display.
  */
 export function getFacingAbbreviation(facing: Facing): string {
-  const abbrs: Record<Facing, string> = {
-    [Facing.North]: 'N',
-    [Facing.Northeast]: 'NE',
-    [Facing.Southeast]: 'SE',
-    [Facing.South]: 'S',
-    [Facing.Southwest]: 'SW',
-    [Facing.Northwest]: 'NW',
-  };
-  return abbrs[facing];
+  return HEX6_LABELS[facing];
 }
 
 // =============================================================================
