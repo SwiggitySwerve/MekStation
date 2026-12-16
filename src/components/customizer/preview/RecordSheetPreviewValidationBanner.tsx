@@ -17,9 +17,8 @@ import {
   type ValidationNote,
 } from '../shared/buildStatusSummary';
 import {
-  describeIssue,
   flattenErrors,
-  noteHeading,
+  previewIssueHeading,
 } from '../shared/ValidationSummaryRows';
 
 interface IPreviewReviewProps {
@@ -41,14 +40,11 @@ export function RecordSheetPreviewValidationBanner({
   )
     return null;
 
-  const [first] = flattenErrors(validation.result);
-  const leadWithNote =
-    summary.state === 'warning' && first?.severity !== 'warning' && notes[0];
-  const title = leadWithNote
-    ? noteHeading(leadWithNote)
-    : first
-      ? describeIssue(first.error).heading
-      : 'Validation unavailable';
+  const title = previewIssueHeading(
+    summary,
+    flattenErrors(validation.result)[0],
+    notes,
+  );
 
   return (
     <button

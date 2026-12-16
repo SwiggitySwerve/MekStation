@@ -17,7 +17,6 @@ import {
 import {
   BattleArmorChassisType,
   BattleArmorWeightClass,
-  ManipulatorType,
 } from '@/types/unit/PersonnelInterfaces';
 import {
   getBattleArmorMaxTrooperMassKg,
@@ -27,6 +26,7 @@ import { deriveBattleArmorSuitMassFromState } from '@/utils/construction/battlea
 import { roundWeightToNearestKg } from '@/utils/physical/weightUtils';
 
 import { customizerStyles as cs } from '../styles';
+import { BattleArmorManipulatorSection } from './BattleArmorManipulatorSection';
 import { BattleArmorMovementSection } from './BattleArmorStructureTab.parts';
 
 // =============================================================================
@@ -35,7 +35,6 @@ import { BattleArmorMovementSection } from './BattleArmorStructureTab.parts';
 
 const CHASSIS_TYPE_OPTIONS = Object.values(BattleArmorChassisType);
 const WEIGHT_CLASS_OPTIONS = Object.values(BattleArmorWeightClass);
-const MANIPULATOR_OPTIONS = Object.values(ManipulatorType);
 
 // =============================================================================
 // Types
@@ -60,8 +59,6 @@ export function BattleArmorStructureTab({
   const weightClass = useBattleArmorStore((s) => s.weightClass);
   const weightPerTrooper = useBattleArmorStore((s) => s.weightPerTrooper);
   const squadSize = useBattleArmorStore((s) => s.squadSize);
-  const leftManipulator = useBattleArmorStore((s) => s.leftManipulator);
-  const rightManipulator = useBattleArmorStore((s) => s.rightManipulator);
   const suitMassState = useBattleArmorStore((s) => s);
 
   // Get actions
@@ -71,8 +68,6 @@ export function BattleArmorStructureTab({
   const setChassisType = useBattleArmorStore((s) => s.setChassisType);
   const setWeightClass = useBattleArmorStore((s) => s.setWeightClass);
   const setWeightPerTrooper = useBattleArmorStore((s) => s.setWeightPerTrooper);
-  const setLeftManipulator = useBattleArmorStore((s) => s.setLeftManipulator);
-  const setRightManipulator = useBattleArmorStore((s) => s.setRightManipulator);
 
   const maxMassKg = getBattleArmorMaxTrooperMassKg(weightClass);
   const trooperMassValidation = validateTrooperMass(
@@ -302,48 +297,7 @@ export function BattleArmorStructureTab({
       {/* Movement */}
       <BattleArmorMovementSection readOnly={readOnly} />
 
-      {/* Manipulators */}
-      <div className={cs.panel.main}>
-        <h3 className={cs.text.sectionTitle}>Manipulators</h3>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <label className={cs.text.label}>Left Manipulator</label>
-            <select
-              value={leftManipulator}
-              onChange={(e) =>
-                !readOnly &&
-                setLeftManipulator(e.target.value as ManipulatorType)
-              }
-              disabled={readOnly}
-              className={cs.select.full}
-            >
-              {MANIPULATOR_OPTIONS.map((type) => (
-                <option key={type} value={type}>
-                  {type}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className={cs.text.label}>Right Manipulator</label>
-            <select
-              value={rightManipulator}
-              onChange={(e) =>
-                !readOnly &&
-                setRightManipulator(e.target.value as ManipulatorType)
-              }
-              disabled={readOnly}
-              className={cs.select.full}
-            >
-              {MANIPULATOR_OPTIONS.map((type) => (
-                <option key={type} value={type}>
-                  {type}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </div>
+      <BattleArmorManipulatorSection readOnly={readOnly} />
     </div>
   );
 }

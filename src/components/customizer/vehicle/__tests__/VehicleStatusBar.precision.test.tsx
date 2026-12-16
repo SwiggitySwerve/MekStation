@@ -129,8 +129,8 @@ function renderVehicleBar(
   );
 }
 
-function weightFreeItem() {
-  const root = screen.getByText('Weight Free').parentElement as HTMLElement;
+function weightFreeItem(label = 'Weight Free') {
+  const root = screen.getByText(label).parentElement as HTMLElement;
   return {
     valueEl: root.children[1] as HTMLElement,
     subEl: root.children[2] as HTMLElement | undefined,
@@ -170,10 +170,10 @@ describe('VehicleStatusBar precision and overweight boundaries', () => {
     under.unmount();
 
     renderVehicleBar(-0.01);
-    const { valueEl, subEl } = weightFreeItem();
-    expect(valueEl.textContent).toBe('-0.01 t');
+    const { valueEl, subEl } = weightFreeItem('Overweight');
+    expect(valueEl.textContent).toBe('0.01 t');
     expect(valueEl).toHaveClass('text-red-400');
-    expect(subEl?.textContent).toBe('0%');
+    expect(subEl?.textContent).toBe('50.01 t used');
   });
 
   it('omits percentage and preserves Unknown when tonnage is invalid or non-positive', () => {
@@ -205,8 +205,8 @@ describe('VehicleStatusBar precision and overweight boundaries', () => {
     const turretRoot = screen.getByText('Turret').parentElement as HTMLElement;
     expect(turretRoot.children[1].textContent).toBe('250 kg');
 
-    expect(weightFreeItem().valueEl.textContent).toBe('-4 kg');
-    expect(weightFreeItem().valueEl).toHaveClass('text-red-400');
+    expect(weightFreeItem('Overweight').valueEl.textContent).toBe('4 kg');
+    expect(weightFreeItem('Overweight').valueEl).toHaveClass('text-red-400');
     full.unmount();
 
     // Sub-kg exact 4.9994 t (+400 g over 4.999 t) -> ceilSupportWeight = 5,000 kg -> -1 kg error.
@@ -214,8 +214,8 @@ describe('VehicleStatusBar precision and overweight boundaries', () => {
       tonnage: 4.999,
       unitType: UnitType.SUPPORT_VEHICLE,
     });
-    expect(weightFreeItem().valueEl.textContent).toBe('-1 kg');
-    expect(weightFreeItem().valueEl).toHaveClass('text-red-400');
+    expect(weightFreeItem('Overweight').valueEl.textContent).toBe('1 kg');
+    expect(weightFreeItem('Overweight').valueEl).toHaveClass('text-red-400');
     subKgOver.unmount();
 
     // Sub-kg exact 4.9984 t -> ceilSupportWeight = 4,999 kg -> 0 kg green.
@@ -254,7 +254,7 @@ describe('VehicleStatusBar precision and overweight boundaries', () => {
       unitType: UnitType.SUPPORT_VEHICLE,
       compact: true,
     });
-    expect(screen.getByText('4,999 kg TRK')).toBeInTheDocument();
+    expect(screen.getByText('4,999 kg Tracked')).toBeInTheDocument();
     expect(screen.getByText('10 kg free')).toBeInTheDocument();
     compact.unmount();
 

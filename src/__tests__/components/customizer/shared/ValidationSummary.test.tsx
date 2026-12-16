@@ -474,6 +474,7 @@ describe('ValidationSummary', () => {
     });
     // The chip shows icons and counts only; the words live in its name.
     expect(chip).not.toHaveTextContent(/errors?|warnings?/);
-    expect(chip).toHaveClass('h-11', 'w-full');
+    // The chip stays inside the section bar even when the root text size doubles.
+    expect(chip).toHaveClass('h-[44px]', 'w-full');
   });
 });

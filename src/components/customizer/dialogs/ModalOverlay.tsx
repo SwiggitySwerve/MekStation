@@ -51,7 +51,7 @@ function acquireBodyScrollLock(): () => void {
 function focusableElements(modal: HTMLElement, native: boolean): HTMLElement[] {
   return Array.from(
     modal.querySelectorAll<HTMLElement>(
-      'button, [href], input, select, textarea, [tabindex]',
+      'button, [href], input, select, textarea, summary, [tabindex]',
     ),
   ).filter((element) => {
     const style = getComputedStyle(element);
@@ -65,7 +65,7 @@ function focusableElements(modal: HTMLElement, native: boolean): HTMLElement[] {
   });
 }
 
-function trapFocus(
+export function trapFocus(
   event: React.KeyboardEvent<HTMLElement>,
   native: boolean,
 ): void {

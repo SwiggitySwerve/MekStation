@@ -28,7 +28,11 @@ import {
   getNativeMassLabel,
   usesSmallSupportKilogramReadout,
 } from '../shared/unitMassFormatting';
-import { StatusItem, type StatusLevel } from '../tabs/StatusItem';
+import {
+  StatusItem,
+  UnitStatusBar,
+  type StatusLevel,
+} from '../tabs/StatusItem';
 import { useAerospaceArmorBudget } from './useAerospaceArmorBudget';
 import { useStableAerospaceBVInput } from './useAerospaceRecordSheetUnit';
 
@@ -199,9 +203,7 @@ export function AerospaceStatusBar({
 
   if (compact) {
     return (
-      <div
-        className={`bg-surface-base border-border-theme-subtle flex items-center justify-between gap-2 border-b px-3 py-1.5 text-xs ${className}`}
-      >
+      <UnitStatusBar compact className={className}>
         <span className="text-text-theme-primary font-medium">
           {designMassText} · {weightClass}
         </span>
@@ -227,14 +229,12 @@ export function AerospaceStatusBar({
         <span className="text-text-theme-primary font-medium">
           BV {bv.final}
         </span>
-      </div>
+      </UnitStatusBar>
     );
   }
 
   return (
-    <div
-      className={`bg-surface-base border-border-theme-subtle flex items-center justify-between border-b ${className}`}
-    >
+    <UnitStatusBar className={className} fiveColumns>
       {/* Design Mass & Weight Class */}
       <StatusItem
         label={designMassLabel}
@@ -296,7 +296,7 @@ export function AerospaceStatusBar({
         value={primaryArcLabel}
         subValue={`SF ×${bv.speedFactor.toFixed(2)}`}
       />
-    </div>
+    </UnitStatusBar>
   );
 }
 

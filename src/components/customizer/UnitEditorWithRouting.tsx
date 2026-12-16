@@ -32,6 +32,7 @@ import { STORAGE_KEYS, usePersistedState } from '@/hooks/usePersistedState';
 import { useValidationNavigation } from '@/hooks/useValidationNavigation';
 import { useValidationToast } from '@/hooks/useValidationToast';
 import { useUnitStore } from '@/stores/useUnitStore';
+import { BREAKPOINTS } from '@/utils/responsive';
 import { getTabForCategory } from '@/utils/validation/validationNavigation';
 
 import { CustomizerToolbarContext } from './CustomizerToolbarContext';
@@ -39,6 +40,7 @@ import workbenchStyles from './CustomizerWorkbench.module.css';
 import { CustomizerWorkspaceControls } from './CustomizerWorkspaceControls';
 import { RecordSheetPreviewValidationBanner } from './preview/RecordSheetPreviewValidationBanner';
 import { MechBuildContext } from './shared/MechBuildContext';
+import { customizerPanelId } from './tabs/customizerTabPanel';
 import { useEditorBuildSummary } from './tabs/overview/useOverviewBuildSummary';
 import { useUnitEditorLoadout } from './UnitEditorWithRoutingLoadout';
 import { UnitEditorWithRoutingTabContent } from './UnitEditorWithRoutingTabContent';
@@ -77,7 +79,9 @@ export function UnitEditorWithRouting({
     (s) => s.updateEquipmentLocation,
   );
 
-  const { isMobile } = useDeviceType();
+  const { isMobile, viewportWidth } = useDeviceType();
+  const phonePreview =
+    activeTabId === 'preview' && isMobile && viewportWidth < BREAKPOINTS.sm;
   const build = useEditorBuildSummary();
   const { stats: unitStats, mobileLoadoutStats, validation } = build;
   const validationNav = useValidationNavigation(validation);
@@ -188,7 +192,7 @@ export function UnitEditorWithRouting({
                 element.dataset.equipmentPlacement === focusTarget.instanceId ||
                 element.dataset.equipmentSelect === focusTarget.instanceId,
             )
-          : [document.getElementById(`tabpanel-${activeTabId}`)];
+          : [document.getElementById(customizerPanelId(activeTabId))];
       const target = candidates.find(
         (element) => element && element.getClientRects().length > 0,
       );
@@ -255,30 +259,29 @@ export function UnitEditorWithRouting({
     onNavigate: handleTabChange,
     openRequest: statusPanelRequest,
   };
+  const mobileStatus = isMobile ? (
+    <ValidationSummary
+      key={unitId}
+      {...validationProps}
+      compact
+      preview={phonePreview}
+      details={<UnitSaveDetails unitId={unitId} />}
+    />
+  ) : undefined;
 
   return (
     <CustomizerToolbarContext.Provider value={toolbarLayout}>
       <div
         className={`${workbenchStyles.workbench} flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden`}
         data-testid="customizer-workbench"
+        data-preview={activeTabId === 'preview' || undefined}
       >
         <CampaignRefitCommandBar onTabChange={handleTabChange} />
-        <div className="bg-surface-base border-border-theme shrink-0 border-b">
-          <UnitInfoBanner
-            stats={unitStats}
-            compact
-            status={
-              isMobile ? (
-                <ValidationSummary
-                  key={unitId}
-                  {...validationProps}
-                  compact
-                  details={<UnitSaveDetails unitId={unitId} />}
-                />
-              ) : undefined
-            }
-          />
-        </div>
+        {!phonePreview && (
+          <div className="bg-surface-base border-border-theme shrink-0 border-b">
+            <UnitInfoBanner stats={unitStats} compact status={mobileStatus} />
+          </div>
+        )}
         <div
           className={`${workbenchStyles.sectionBar} bg-surface-base border-border-theme flex h-[45px] shrink-0 items-center gap-1 border-b px-1 sm:pl-0`}
           data-testid="customizer-section-bar"
@@ -293,6 +296,7 @@ export function UnitEditorWithRouting({
             className="min-w-0 flex-1 !border-b-0"
           />
           <div ref={setToolbarTarget} className="flex shrink-0 items-center" />
+          {phonePreview && mobileStatus}
           {isMobile && (
             <div className="hidden max-w-64 min-w-0 shrink px-2 sm:block">
               <UnitSaveSummary unitId={unitId} />
@@ -328,7 +332,7 @@ export function UnitEditorWithRouting({
         >
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <EditorLoadDiagnostics />
-            {activeTabId === 'preview' && (
+            {activeTabId === 'preview' && !phonePreview && (
               <RecordSheetPreviewValidationBanner
                 validation={validation}
                 notes={statusNotes}

@@ -2,13 +2,17 @@ import React from 'react';
 
 import type { IRecordSheetUnitInput } from '@/services/printing/recordsheet/dispatchTarget';
 
-import { AppIcon } from '@/components/ui/AppIcon';
-import { getRecordSheetService } from '@/services/printing/RecordSheetService';
+import {
+  getRecordSheetService,
+  type RecordSheetService,
+} from '@/services/printing/RecordSheetService';
 import { PaperSize, PAPER_DIMENSIONS } from '@/types/printing';
 import { logger } from '@/utils/logger';
 
 import type { PreviewToolbarActions } from './PreviewTabFrame';
 
+import { RecordSheetActionError } from './RecordSheetActionError';
+import { recordSheetIssue, type IRecordSheetIssue } from './recordSheetIssue';
 import { RecordSheetPreviewZoomControls } from './RecordSheetPreviewZoomControls';
 import {
   RecordSheetPreviewZoomContext,
@@ -16,14 +20,13 @@ import {
   type RecordSheetPreviewZoom,
 } from './useRecordSheetPreviewZoom';
 
-interface RenderUnitRecordSheetPreviewInput {
+interface RenderUnitRecordSheetPreviewInput extends UseRecordSheetCanvasRendererInput {
   canvas: HTMLCanvasElement;
-  unitObject: IRecordSheetUnitInput;
-  paperSize: PaperSize;
-  errorMessage: string;
+  onError?: (issue: IRecordSheetIssue) => void;
 }
 
 interface UseRecordSheetCanvasRendererInput {
+  service?: RecordSheetService;
   unitObject: IRecordSheetUnitInput;
   paperSize: PaperSize;
   errorMessage: string;
@@ -32,9 +35,10 @@ interface UseRecordSheetCanvasRendererInput {
 export async function exportUnitRecordSheetPDF(
   unitObject: IRecordSheetUnitInput,
   paperSize: PaperSize,
+  service = getRecordSheetService(),
 ): Promise<void> {
-  const data = getRecordSheetService().extractData(unitObject);
-  await getRecordSheetService().exportPDF(data, {
+  const data = service.extractData(unitObject);
+  await service.exportPDF(data, {
     paperSize,
     includePilotData: false,
   });
@@ -43,8 +47,8 @@ export async function exportUnitRecordSheetPDF(
 export async function printUnitRecordSheet(
   unitObject: IRecordSheetUnitInput,
   paperSize: PaperSize,
+  service = getRecordSheetService(),
 ): Promise<void> {
-  const service = getRecordSheetService();
   const data = service.extractData(unitObject);
   await service.printRecordSheet(data, paperSize);
 }
@@ -54,11 +58,19 @@ export async function renderUnitRecordSheetPreview({
   unitObject,
   paperSize,
   errorMessage,
+  onError,
+  service = getRecordSheetService(),
 }: RenderUnitRecordSheetPreviewInput): Promise<void> {
   try {
-    const data = getRecordSheetService().extractData(unitObject);
-    await getRecordSheetService().renderPreview(canvas, data, paperSize);
+    const data = service.extractData(unitObject);
+    await service.renderPreview(canvas, data, paperSize);
   } catch (error) {
+    if (onError) {
+      logger.warn(errorMessage, error);
+      onError(recordSheetIssue(error, 'paper'));
+      return;
+    }
+    // Callers that render directly to a canvas have no React error surface.
     logger.error(errorMessage, error);
     drawRecordSheetRenderError(canvas, paperSize);
   }
@@ -105,67 +117,83 @@ export function useRecordSheetToolbarActions(
   unitObject: IRecordSheetUnitInput,
   paperSize: PaperSize,
   onPaperSizeChange: (paperSize: PaperSize) => void,
+  service?: RecordSheetService,
 ): PreviewToolbarActions {
+  const readSheet = React.useCallback(
+    () => (service ?? getRecordSheetService()).extractData(unitObject),
+    [unitObject, service],
+  );
   const onExportPDF = React.useCallback(async () => {
-    await exportUnitRecordSheetPDF(unitObject, paperSize);
-  }, [unitObject, paperSize]);
+    await exportUnitRecordSheetPDF(unitObject, paperSize, service);
+  }, [unitObject, paperSize, service]);
 
   const onPrint = React.useCallback(async () => {
-    await printUnitRecordSheet(unitObject, paperSize);
-  }, [unitObject, paperSize]);
+    await printUnitRecordSheet(unitObject, paperSize, service);
+  }, [unitObject, paperSize, service]);
 
   return React.useMemo(
     () => ({
+      readSheet,
       onExportPDF,
       onPrint,
       paperSize,
       onPaperSizeChange,
     }),
-    [onExportPDF, onPrint, paperSize, onPaperSizeChange],
+    [readSheet, onExportPDF, onPrint, paperSize, onPaperSizeChange],
   );
+}
+
+interface IRecordSheetDrawing {
+  canvasRef: React.RefObject<HTMLCanvasElement | null>;
+  failure?: { issue: IRecordSheetIssue; retry: () => void };
 }
 
 export function useRecordSheetCanvasRenderer({
   unitObject,
   paperSize,
   errorMessage,
-}: UseRecordSheetCanvasRendererInput): React.RefObject<HTMLCanvasElement | null> {
+  service,
+}: UseRecordSheetCanvasRendererInput): IRecordSheetDrawing {
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
-  const generationRef = React.useRef(0);
-  const mountedRef = React.useRef(true);
+  const [error, setError] = React.useState<IRecordSheetIssue>();
+  const [attempt, setAttempt] = React.useState(0);
 
   React.useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
-
-  React.useEffect(() => {
-    const generation = ++generationRef.current;
+    let active = true;
     const staging = document.createElement('canvas');
-
+    setError(undefined);
     void (async () => {
+      let failed = false;
       await renderUnitRecordSheetPreview({
         canvas: staging,
+        service,
         unitObject,
         paperSize,
         errorMessage,
+        onError(issue) {
+          failed = true;
+          if (active) setError(issue);
+        },
       });
-      if (!mountedRef.current || generation !== generationRef.current) {
-        return;
-      }
+      if (!active || failed) return;
       const canvas = canvasRef.current;
       if (!canvas) return;
       commitStagedRecordSheetPreview(canvas, staging);
     })();
-  }, [errorMessage, paperSize, unitObject]);
+    return () => {
+      active = false;
+    };
+  }, [attempt, errorMessage, paperSize, unitObject, service]);
 
-  return canvasRef;
+  return {
+    canvasRef,
+    failure: error
+      ? { issue: error, retry: () => setAttempt((value) => value + 1) }
+      : undefined,
+  };
 }
 
-interface RecordSheetCanvasPreviewProps {
-  canvasRef: React.RefObject<HTMLCanvasElement | null>;
+interface RecordSheetCanvasPreviewProps extends IRecordSheetDrawing {
   testId: string;
   width: number;
   height: number;
@@ -214,38 +242,9 @@ function StandaloneRecordSheetViewer(
   );
 }
 
-/**
- * Whether the scrolling viewer has more of the sheet below what is shown.
- * Re-checked on scroll, on resize and whenever the zoom redraws the sheet.
- */
-function useMoreBelow(
-  containerRef: React.RefObject<HTMLDivElement | null>,
-  zoom: number,
-): boolean {
-  const [moreBelow, setMoreBelow] = React.useState(false);
-  React.useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-    const update = (): void =>
-      setMoreBelow(
-        container.scrollTop + container.clientHeight <
-          container.scrollHeight - 1,
-      );
-    update();
-    container.addEventListener('scroll', update, { passive: true });
-    const observer =
-      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
-    observer?.observe(container);
-    return () => {
-      container.removeEventListener('scroll', update);
-      observer?.disconnect();
-    };
-  }, [containerRef, zoom]);
-  return moreBelow;
-}
-
 function RecordSheetViewer({
   canvasRef,
+  failure,
   testId,
   width,
   height,
@@ -257,7 +256,6 @@ function RecordSheetViewer({
   footer?: React.ReactNode;
 }): React.ReactElement {
   const { containerRef, zoom } = zoomState;
-  const moreBelow = useMoreBelow(containerRef, zoom);
 
   return (
     <div
@@ -270,8 +268,23 @@ function RecordSheetViewer({
         flexDirection: 'column',
       }}
     >
+      {failure && (
+        <div className="min-h-0 overflow-y-auto p-3">
+          <RecordSheetActionError
+            issue={failure.issue}
+            retryLabel="Retry paper preview"
+            onRetry={failure.retry}
+          />
+        </div>
+      )}
       <div
-        style={{ flex: 1, minHeight: 0, display: 'flex', position: 'relative' }}
+        aria-hidden={failure ? true : undefined}
+        style={{
+          flex: 1,
+          minHeight: 0,
+          display: failure ? 'none' : 'flex',
+          position: 'relative',
+        }}
       >
         <div
           ref={containerRef}
@@ -287,11 +300,9 @@ function RecordSheetViewer({
           {/* The padding lives on this wrapper (not the scroll container) so a
               zoomed sheet keeps the same 24px gutter on its right edge when it
               scrolls. Phones trim the top gutter so the sheet starts higher. */}
-          <div
-            className="shrink-0 p-6 max-sm:pt-3"
-            style={{ margin: '0 auto' }}
-          >
+          <div className="shrink-0 p-6 max-sm:p-2" style={{ margin: '0 auto' }}>
             <canvas
+              aria-label="Paper record sheet"
               ref={canvasRef}
               data-testid={testId}
               style={{
@@ -308,25 +319,6 @@ function RecordSheetViewer({
             />
           </div>
         </div>
-        {/* While the sheet continues below, it fades into the viewer and a
-            cue says so, so the cut-off reads as scrolling, not clipped. */}
-        {moreBelow ? (
-          <>
-            <div
-              aria-hidden="true"
-              data-testid="preview-sheet-fade"
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-b from-transparent to-[var(--surface-deep)]"
-            />
-            <p
-              aria-hidden="true"
-              data-testid="preview-sheet-scroll-cue"
-              className="border-border-theme bg-surface-raised text-text-theme-primary pointer-events-none absolute bottom-2 left-1/2 m-0 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border px-3 py-1 text-xs whitespace-nowrap shadow-lg"
-            >
-              <AppIcon name="chevron-down" size="inline" aria-hidden="true" />
-              Scroll for the rest of the sheet
-            </p>
-          </>
-        ) : null}
       </div>
       {footer}
     </div>

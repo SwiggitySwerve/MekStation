@@ -1,36 +1,28 @@
-/**
- * BattleArmorModularWeaponsTab — placeholder
- *
- * Will be wired by `add-battlearmor-construction` to provide:
- *   - Modular mount per suit with weapon-selector dropdown
- *   - Weight / crits tracking per mount
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
- * @wiredBy add-battlearmor-construction
- */
-
+/** @spec openspec/specs/multi-unit-tabs/spec.md */
 import React from 'react';
 
-import { PlaceholderTab } from '../tabs/PlaceholderTab';
+import { customizerStyles as cs } from '../styles';
+import { BattleArmorMountChoice } from './BattleArmorMountChoice';
 
 export interface BattleArmorModularWeaponsTabProps {
   readOnly?: boolean;
   className?: string;
 }
 
-/**
- * Placeholder for the Modular Weapons tab.
- * Construction proposal `add-battlearmor-construction` will replace the body.
- */
 export function BattleArmorModularWeaponsTab({
+  readOnly = false,
   className = '',
 }: BattleArmorModularWeaponsTabProps): React.ReactElement {
   return (
-    <PlaceholderTab
-      className={className}
-      testId="ba-modular-weapons-tab"
-      wiredBy="add-battlearmor-construction"
-    />
+    <div className={className} data-testid="ba-modular-weapons-tab">
+      <div className={cs.panel.main}>
+        <BattleArmorMountChoice kind="modular" readOnly={readOnly} />
+        <p className="text-text-theme-secondary mt-2 text-sm">
+          This setting applies to the squad. Individual modular assignments are
+          not supported.
+        </p>
+      </div>
+    </div>
   );
 }
 

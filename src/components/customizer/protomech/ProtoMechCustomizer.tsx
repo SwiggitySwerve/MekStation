@@ -15,6 +15,10 @@ import { StoreApi } from 'zustand';
 
 import { ProtoMechStatusBar } from '@/components/customizer/protomech/ProtoMechStatusBar';
 import { PROTOMECH_TABS } from '@/components/customizer/shared/tabRegistry';
+import {
+  editorStatsClass,
+  nonMechPanelProps,
+} from '@/components/customizer/tabs/customizerTabPanel';
 import { CustomizerTabs } from '@/components/customizer/tabs/CustomizerTabs';
 import { useCustomizerTabShell } from '@/components/customizer/tabs/useCustomizerTabShell';
 import {
@@ -74,18 +78,13 @@ function ProtoMechCustomizerInner({
   return (
     <div className="flex h-full flex-col">
       {/* BV + point-aggregate status banner (Task 8 §ProtoMech Status Bar) */}
-      <ProtoMechStatusBar />
+      <ProtoMechStatusBar className={editorStatsClass(activeTab)} />
 
       {/* Tab Bar */}
       <CustomizerTabs {...tabBarProps} readOnly={readOnly} />
 
       {/* Main Content Area */}
-      <div
-        className="flex-1 overflow-auto p-4"
-        role="tabpanel"
-        id={`tabpanel-${activeTab}`}
-        aria-labelledby={activeTab}
-      >
+      <div {...nonMechPanelProps(activeTab)}>
         {TabComponent && <TabComponent readOnly={readOnly} />}
       </div>
     </div>

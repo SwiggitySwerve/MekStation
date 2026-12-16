@@ -416,6 +416,25 @@ describe('UnitLoadDialog', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  /** @spec openspec/specs/multi-unit-tabs/spec.md */
+  it('describes the selected unit failure beside Load Unit without replacing the list', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<UnitLoadDialog {...defaultProps} />);
+    await user.click(await screen.findByText('Atlas'));
+    const reason = 'This configuration is not supported by the editor.';
+    rerender(<UnitLoadDialog {...defaultProps} unitLoadError={reason} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(reason);
+    const load = screen.getByRole('button', { name: 'Load Unit' });
+    expect(load).toHaveAccessibleDescription(reason);
+    expect(load).toBeEnabled();
+    expect(screen.getByText('C-1')).toBeVisible();
+    await user.click(load);
+    expect(defaultProps.onLoadUnit).toHaveBeenCalledTimes(1);
+    rerender(<UnitLoadDialog {...defaultProps} />);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(load).not.toHaveAccessibleDescription();
+  });
+
   it('disables repeated load-button actions but permits cancellation and a new selection', async () => {
     const user = userEvent.setup();
     const onSelectionChange = jest.fn();

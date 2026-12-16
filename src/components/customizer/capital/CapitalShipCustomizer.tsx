@@ -14,6 +14,10 @@ import type {
 
 import { ErrorBoundary } from '@/components/common';
 import { CUSTOMIZER_TAB_ICONS } from '@/components/customizer/tabs/CustomizerTabIcons';
+import {
+  editorStatsClass,
+  nonMechPanelProps,
+} from '@/components/customizer/tabs/customizerTabPanel';
 import { CustomizerTabs } from '@/components/customizer/tabs/CustomizerTabs';
 import { StatusItem } from '@/components/customizer/tabs/StatusItem';
 import { useCustomizerTabShell } from '@/components/customizer/tabs/useCustomizerTabShell';
@@ -291,11 +295,19 @@ export const CAPITAL_SHIP_TABS: TabSpec[] = [
   },
 ];
 
-function CapitalStatusBar({ view }: { view: ICapitalShipView }) {
+function CapitalStatusBar({
+  view,
+  className,
+}: {
+  view: ICapitalShipView;
+  className: string;
+}) {
   const armor = view.armorByArc.reduce((sum, row) => sum + row.count, 0);
   const { bv } = view;
   return (
-    <div className="bg-surface-base border-border-theme-subtle flex flex-wrap items-center justify-between border-b">
+    <div
+      className={`bg-surface-base border-border-theme-subtle flex flex-wrap items-center justify-between border-b ${className}`}
+    >
       <StatusItem
         label="Tonnage"
         value={fmt(view.tonnage)}
@@ -337,15 +349,12 @@ function CapitalShipCustomizer(): React.ReactElement {
       className="flex h-full flex-1 flex-col"
       data-testid="capital-ship-customizer"
     >
-      {view && <CapitalStatusBar view={view} />}
+      {view && (
+        <CapitalStatusBar view={view} className={editorStatsClass(activeTab)} />
+      )}
       {/* Tab navigation stays live; only the panels are read-only. */}
       <CustomizerTabs {...tabBarProps} />
-      <div
-        className="min-h-0 flex-1 overflow-auto p-4"
-        role="tabpanel"
-        id={`tabpanel-${activeTab}`}
-        aria-labelledby={activeTab}
-      >
+      <div {...nonMechPanelProps(activeTab)}>
         {TabComponent && <TabComponent readOnly />}
       </div>
     </div>

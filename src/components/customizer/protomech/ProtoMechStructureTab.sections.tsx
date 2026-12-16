@@ -89,6 +89,41 @@ export function ProtoMechChassisTypeSection({
   );
 }
 
+export function ProtoMechTonnageField({
+  readOnly,
+  controls,
+}: ReadOnlyProps & {
+  controls: TonnageControls;
+}): React.ReactElement {
+  const id = React.useId();
+  return (
+    <div>
+      <label className={cs.text.label} htmlFor={id}>
+        Tonnage
+      </label>
+      <select
+        id={id}
+        value={controls.tonnage}
+        onChange={controls.handleTonnageChange}
+        disabled={readOnly}
+        className={cs.select.full}
+      >
+        {controls.tonnageOptions.map((tonnage) => (
+          <option key={tonnage} value={tonnage}>
+            {formatTons(tonnage)}
+          </option>
+        ))}
+      </select>
+      {controls.tonnageError && (
+        <p role="alert" className="mt-3 text-xs text-red-400">
+          {controls.tonnageError} Lower Walk MP in Structure or choose a lighter
+          tonnage.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function ProtoMechTonnageSection({
   readOnly,
   controls,
@@ -99,21 +134,7 @@ export function ProtoMechTonnageSection({
     <div className={cs.panel.main}>
       <h3 className={cs.text.sectionTitle}>Tonnage &amp; Weight Class</h3>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div>
-          <label className={cs.text.label}>Tonnage</label>
-          <select
-            value={controls.tonnage}
-            onChange={controls.handleTonnageChange}
-            disabled={readOnly}
-            className={cs.select.full}
-          >
-            {controls.tonnageOptions.map((tonnage) => (
-              <option key={tonnage} value={tonnage}>
-                {formatTons(tonnage)}
-              </option>
-            ))}
-          </select>
-        </div>
+        <ProtoMechTonnageField readOnly={readOnly} controls={controls} />
         <div>
           <label className={cs.text.label}>Weight Class</label>
           <div className="bg-surface-raised border-border-theme text-accent rounded border px-3 py-2 text-sm font-semibold">
@@ -121,11 +142,6 @@ export function ProtoMechTonnageSection({
           </div>
         </div>
       </div>
-      {controls.tonnageError && (
-        <p role="alert" className="mt-3 text-xs text-red-400">
-          {controls.tonnageError}
-        </p>
-      )}
     </div>
   );
 }

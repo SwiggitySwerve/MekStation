@@ -40,6 +40,8 @@ export interface ValidationNote {
   amount?: string;
   /** Plain panel heading, e.g. "Runs 11 heat over dissipation". */
   heading?: string;
+  /** Short figures stay beside the correction. The full explanation can be expanded. */
+  breakdown?: { label: string; figures: string };
   message: string;
   suggestion?: string;
   /**

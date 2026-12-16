@@ -1,8 +1,10 @@
+/** @spec openspec/specs/toast-notifications/spec.md */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import React, { useState } from 'react';
 
 import { createEmptyValidationCounts } from '@/utils/validation/validationNavigation';
 
+import { DismissUnitLoadConfirmation } from '../../shared/useUnitLoadFeedback';
 import { CustomizerTabs, DEFAULT_CUSTOMIZER_TABS } from '../CustomizerTabs';
 
 function Sections() {
@@ -23,6 +25,21 @@ function Sections() {
     </>
   );
 }
+
+it('keeps the confirmation until the player opens the phone section menu', () => {
+  const dismiss = jest.fn();
+  render(
+    <DismissUnitLoadConfirmation.Provider value={dismiss}>
+      <Sections />
+    </DismissUnitLoadConfirmation.Provider>,
+  );
+  expect(dismiss).not.toHaveBeenCalled();
+  const trigger = screen.getByRole('button', { name: /^Section:/ });
+  fireEvent.click(trigger);
+  expect(dismiss).toHaveBeenCalledTimes(1);
+  fireEvent.click(trigger);
+  expect(dismiss).toHaveBeenCalledTimes(1);
+});
 
 it('opens all seven full labels, retains validation counts and focuses the selection', () => {
   render(<Sections />);

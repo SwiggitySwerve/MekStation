@@ -40,7 +40,7 @@ export function AerospaceRecordSheetPreview({
   const unitObject = useAerospaceRecordSheetUnit();
 
   const canvasTestId = 'aerospace-record-sheet-canvas';
-  const canvasRef = useRecordSheetCanvasRenderer({
+  const drawing = useRecordSheetCanvasRenderer({
     unitObject,
     paperSize,
     errorMessage: 'Error rendering aerospace record sheet preview:',
@@ -49,7 +49,7 @@ export function AerospaceRecordSheetPreview({
 
   return (
     <RecordSheetCanvasPreview
-      canvasRef={canvasRef}
+      {...drawing}
       testId={canvasTestId}
       width={width}
       height={height}

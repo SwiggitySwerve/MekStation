@@ -15,6 +15,10 @@ import { StoreApi } from 'zustand';
 
 import { INFANTRY_TABS } from '@/components/customizer/shared/tabRegistry';
 import { toCustomizerTabConfigs } from '@/components/customizer/shared/TabSpec';
+import {
+  editorStatsClass,
+  nonMechPanelProps,
+} from '@/components/customizer/tabs/customizerTabPanel';
 import { CustomizerTabs } from '@/components/customizer/tabs/CustomizerTabs';
 import { useCustomizerTabs } from '@/hooks/useCustomizerTabs';
 import {
@@ -28,7 +32,7 @@ import {
 } from '@/stores/useInfantryStore';
 import { formatTons } from '@/utils/formatting';
 
-import { StatusItem } from '../tabs/StatusItem';
+import { StatusItem, UnitStatusBar } from '../tabs/StatusItem';
 
 // =============================================================================
 // Types
@@ -94,7 +98,7 @@ function InfantryCustomizerInner({
 
   return (
     <div data-testid="infantry-customizer" className="flex h-full flex-col">
-      <div className="bg-surface-base border-border-theme-subtle flex flex-wrap justify-between border-b">
+      <UnitStatusBar fiveColumns className={editorStatsClass(activeTab)}>
         <StatusItem label="Troopers" value={calculatePlatoonStrength(state)} />
         <StatusItem
           label="Transport Wt"
@@ -117,7 +121,7 @@ function InfantryCustomizerInner({
           status={state.bvBreakdown ? 'success' : 'warning'}
           title={state.bvUnavailableReason}
         />
-      </div>
+      </UnitStatusBar>
       {/* Tab Bar */}
       <CustomizerTabs
         tabs={tabConfigs}
@@ -129,12 +133,7 @@ function InfantryCustomizerInner({
       />
 
       {/* Main Content Area */}
-      <div
-        className="flex-1 overflow-auto p-4"
-        role="tabpanel"
-        id={`tabpanel-${activeTab}`}
-        aria-labelledby={activeTab}
-      >
+      <div {...nonMechPanelProps(activeTab)}>
         {TabComponent && <TabComponent readOnly={readOnly} />}
       </div>
     </div>

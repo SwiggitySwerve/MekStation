@@ -220,8 +220,12 @@ describe('ProtoMechEquipmentTab', () => {
     expect(store.getState().equipment.length).toBeGreaterThan(5);
     renderWith(store);
     const listed = screen.getByTestId('protomech-equipment-mounted');
-    expect(listed).toHaveTextContent('CLERMicroLaser');
-    expect(listed).toHaveTextContent('EIInterface');
+    expect(listed).toHaveTextContent('ER Micro Laser (Clan)');
+    expect(listed).toHaveTextContent('Enhanced Imaging (EI) Interface');
+    expect(listed.textContent).not.toMatch(/CLERMicroLaser|EIInterface/);
+    expect(store.getState().equipment.map((item) => item.equipmentId)).toEqual(
+      expect.arrayContaining(['CLERMicroLaser', 'EIInterface']),
+    );
     expect(listed).not.toHaveTextContent(/jump ?jet/i);
     expect(listed).not.toHaveTextContent(/magnetic|partial ?wing|masc|umu/i);
     expect(within(listed).getAllByRole('listitem')).toHaveLength(

@@ -1,3 +1,4 @@
+/** @spec openspec/specs/vehicle-unit-system/spec.md — Motion Type System */
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
@@ -12,6 +13,7 @@ import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { getVehicleArmorProfile } from '@/utils/construction/vehicle/armorLimits';
 import { formatTons } from '@/utils/formatting';
 
 import { createVehicleStore, VehicleStoreContext } from '../useVehicleStore';
@@ -50,12 +52,97 @@ function mountVehicle(
 
 afterEach(() => localStorage.clear());
 
+it('keeps an incomplete decimal local while entering a support vehicle weight', () => {
+  const store = mountVehicle(GroundMotionType.VTOL, true, false, 0.04);
+  const field = screen.getByLabelText('Tonnage');
+  field.focus();
+  fireEvent.change(field, { target: { value: '' } });
+  expect(store.getState().tonnage).toBe(0.04);
+  fireEvent.change(field, { target: { value: '0' } });
+  expect(store.getState().tonnage).toBe(0.04);
+  fireEvent.change(field, { target: { value: '0.042' } });
+  expect(store.getState().tonnage).toBe(0.042);
+  fireEvent.change(field, { target: { value: '' } });
+  fireEvent.blur(field);
+  expect(field).toHaveValue(0.042);
+});
+
+it('leaves absent support fuel untouched on focus and refuses incomplete or negative edits', () => {
+  const store = mountVehicle(GroundMotionType.WHEELED, true, false);
+  const input = screen.getByRole('spinbutton', { name: 'Fuel mass (t)' });
+  expect(input).toHaveValue(null);
+  fireEvent.focus(input);
+  fireEvent.blur(input);
+  expect(store.getState().fuelTonnage).toBeUndefined();
+  fireEvent.change(input, { target: { value: '0.375' } });
+  fireEvent.change(input, { target: { value: '-1' } });
+  expect(input).toBeInvalid();
+  expect(store.getState().fuelTonnage).toBe(0.375);
+  fireEvent.change(input, { target: { value: '' } });
+  fireEvent.blur(input);
+  expect(input).toHaveValue(0.375);
+});
+
+it('does not offer a support-only fuel edit on a combat vehicle', () => {
+  mountVehicle(GroundMotionType.TRACKED, false, false);
+  expect(
+    screen.queryByRole('spinbutton', { name: 'Fuel mass (t)' }),
+  ).toBeNull();
+});
+it.each([
+  [false, 'Superheavy vehicle'],
+  [true, 'Large support vehicle'],
+] as const)(
+  'shows the correct hull label below 100 t (support=%s)',
+  (support, label) => {
+    mountVehicle(GroundMotionType.HOVER, support, false, 60);
+    expect(screen.getByText(label)).toBeVisible();
+    fireEvent.change(screen.getByTestId('vehicle-tonnage-input'), {
+      target: { value: '50' },
+    });
+    expect(screen.queryByText(label)).toBeNull();
+  },
+);
+
+// MegaMek 48fcb2f64a1b, BLKTankFile.java:94-123 and EntityWeightClass.java:80-97,229-255.
+// The editor and sheet must follow the armor owner's layout even below 100 t.
+it.each([UnitType.VEHICLE, UnitType.SUPPORT_VEHICLE] as const)(
+  'uses the same hull on creation, tonnage changes and motion changes for %s',
+  (unitType) => {
+    const draft = createDefaultVehicleState({
+      name: 'Hull transitions',
+      tonnage: 60,
+      techBase: TechBase.INNER_SPHERE,
+      unitType,
+      motionType: GroundMotionType.HOVER,
+    });
+    expect(draft.isSuperheavy).toBe(true);
+    const store = createVehicleStore(draft);
+    const expectTier = (large: boolean) => {
+      const current = store.getState();
+      expect(getVehicleArmorProfile(current).isSuperheavy).toBe(large);
+      expect(current.isSuperheavy).toBe(large);
+    };
+    store.getState().setTonnage(50);
+    expectTier(false);
+    store.getState().setTonnage(51);
+    expectTier(true);
+    store.getState().setMotionType(GroundMotionType.TRACKED);
+    expectTier(false);
+    store.getState().setMotionType(GroundMotionType.HOVER);
+    expectTier(true);
+  },
+);
+
 describe.each([false, true])('vehicle bounds: support=%s', (support) => {
   describe.each([false, true])('initial superheavy=%s', (isSuperheavy) => {
     it.each(Object.values(GroundMotionType))(
       '%s input bounds and stored clamps equal the construction owner',
       (motionType) => {
         const store = mountVehicle(motionType, support, isSuperheavy);
+        expect(screen.getByTestId('vehicle-motion-type-select')).toHaveValue(
+          motionType,
+        );
         const input = screen.getByTestId('vehicle-tonnage-input');
         const minimum = getVehicleMinTonnage(support);
         const maximum = getVehicleMaxTonnage(motionType, support);

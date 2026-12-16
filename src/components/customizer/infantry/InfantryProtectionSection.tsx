@@ -32,13 +32,21 @@ export function InfantryProtectionSection({
   setSpecialization,
   setAntiMechTraining,
 }: InfantryProtectionSectionProps): React.ReactElement {
+  const protection = React.useId(),
+    specializationId = React.useId(),
+    hint = React.useId();
   return (
     <div className={cs.panel.main}>
       <h3 className={cs.text.sectionTitle}>Protection & Specialization</h3>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <div>
-          <label className={cs.text.label}>Armor Kit</label>
+          <label htmlFor={protection} className={cs.text.label}>
+            Armor Kit
+          </label>
           <select
+            id={protection}
+            aria-invalid={showSneakSuitError || undefined}
+            aria-describedby={showSneakSuitError ? hint : undefined}
             value={armorKit}
             onChange={(event) =>
               !readOnly && setArmorKit(event.target.value as InfantryArmorKit)
@@ -46,6 +54,11 @@ export function InfantryProtectionSection({
             disabled={readOnly}
             className={cs.select.full}
           >
+            {showSneakSuitError && (
+              <option value={armorKit} disabled>
+                {armorKit}
+              </option>
+            )}
             {armorKitOptions.map((kit) => (
               <option key={kit} value={kit}>
                 {kit}
@@ -53,14 +66,18 @@ export function InfantryProtectionSection({
             ))}
           </select>
           {showSneakSuitError && (
-            <p className="mt-1 text-xs text-red-400">
-              Sneak suits require Foot motive (VAL-INF-ARMOR-KIT)
+            <p role="alert" id={hint} className="mt-1 text-sm text-red-400">
+              Sneak suits require Foot movement. Choose another armor kit or
+              change Motive Type on the Platoon tab.
             </p>
           )}
         </div>
         <div>
-          <label className={cs.text.label}>Specialization</label>
+          <label htmlFor={specializationId} className={cs.text.label}>
+            Specialization
+          </label>
           <select
+            id={specializationId}
             value={specialization}
             onChange={(event) =>
               !readOnly &&

@@ -13,6 +13,10 @@ import React from 'react';
 import { StoreApi, useStore } from 'zustand';
 
 import { BATTLE_ARMOR_TABS } from '@/components/customizer/shared/tabRegistry';
+import {
+  editorStatsClass,
+  nonMechPanelProps,
+} from '@/components/customizer/tabs/customizerTabPanel';
 import { CustomizerTabs } from '@/components/customizer/tabs/CustomizerTabs';
 import { useCustomizerTabShell } from '@/components/customizer/tabs/useCustomizerTabShell';
 import {
@@ -24,7 +28,7 @@ import {
   validateTrooperMass,
 } from '@/utils/construction/battlearmor/mass';
 
-import { StatusItem } from '../tabs/StatusItem';
+import { StatusItem, UnitStatusBar } from '../tabs/StatusItem';
 import { BattleArmorDiagram } from './BattleArmorDiagram';
 
 // =============================================================================
@@ -100,17 +104,32 @@ export function BattleArmorCustomizer({
         data-testid="battlearmor-customizer"
         className={`flex h-full flex-col ${className}`}
       >
-        <div className="bg-surface-base border-border-theme-subtle flex flex-wrap justify-between border-b">
+        <UnitStatusBar fiveColumns className={editorStatsClass(activeTab)}>
           <StatusItem label="Troopers" value={squadSize} />
           <StatusItem
-            label="Weight/Trooper"
+            label={
+              <>
+                Weight/
+                <wbr />
+                Trooper
+              </>
+            }
             value={weightFinite ? `${weightPerTrooper} kg` : 'Unavailable'}
             subValue={
               Number.isFinite(maxMassKg) ? `max ${maxMassKg} kg` : undefined
             }
             status={!trooperMassValidation.isValid ? 'error' : 'normal'}
           />
-          <StatusItem label="Armor/Trooper" value={armor} />
+          <StatusItem
+            label={
+              <>
+                Armor/
+                <wbr />
+                Trooper
+              </>
+            }
+            value={armor}
+          />
           <StatusItem
             label="Movement"
             value={`${groundMP}/${jumpMP}J/${umuMP}U`}
@@ -120,19 +139,14 @@ export function BattleArmorCustomizer({
             value={bv ?? 'Unavailable'}
             status={bv === undefined ? 'warning' : 'success'}
           />
-        </div>
+        </UnitStatusBar>
         {/* Tab Bar */}
         <CustomizerTabs {...tabBarProps} readOnly={readOnly} />
 
         {/* Main Content Area */}
         <div className="flex min-h-0 flex-1 overflow-hidden">
           {/* Tab Content */}
-          <div
-            className="flex-1 overflow-auto p-4"
-            role="tabpanel"
-            id={`tabpanel-${activeTab}`}
-            aria-labelledby={activeTab}
-          >
+          <div {...nonMechPanelProps(activeTab)}>
             {TabComponent && <TabComponent readOnly={readOnly} />}
           </div>
 

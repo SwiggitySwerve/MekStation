@@ -9,6 +9,7 @@ import {
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
 import { formatTons } from '@/utils/formatting';
+import { plural } from '@/utils/formatting/plural';
 import { getTabLabel } from '@/utils/validation/validationNavigation';
 
 import {
@@ -25,12 +26,18 @@ import {
   type ValidationNote,
 } from './buildStatusSummary';
 import { type ValidationIconSeverity } from './ValidationIssueIcon';
-import { formatValidationMessage } from './validationMessageFormatting';
+import {
+  formatValidationMessage,
+  overweightHeading,
+} from './validationMessageFormatting';
 
 export interface ValidationIssue {
   error: IUnitValidationError;
   severity: ValidationIconSeverity;
   critical?: boolean;
+  /** Family adapters can supply values directly from a typed rule result. */
+  description?: ReturnType<typeof describeIssue>;
+  fixTab?: CustomizerTabId;
 }
 
 /** Info-level rule results are listed, and styled, as notes. */
@@ -45,9 +52,7 @@ const ITEM_LABEL = Object.fromEntries(
 export { noteText };
 export type { ValidationNote };
 
-export function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? '' : 's'}`;
-}
+export { plural };
 
 const SEVERITY_ORDER: Record<ValidationIconSeverity, number> = {
   error: 0,
@@ -106,7 +111,7 @@ export function describeIssue(error: IUnitValidationError): {
   const overweight = OVERWEIGHT_MESSAGE.exec(message);
   if (overweight)
     return {
-      heading: `Overweight by ${formatTons(Number(overweight[1]))}`,
+      heading: overweightHeading(formatTons(Number(overweight[1]))),
       fix: OVERWEIGHT_FIX,
     };
   if (
@@ -136,23 +141,37 @@ export function noteHeading(note: ValidationNote): string {
   return note.heading ?? noteText(note);
 }
 
-/**
- * Panel header on two lines: the unit's name small and muted (one line,
- * ellipsis, full name in the tooltip), then the "Build Status" heading. The
- * narrow docked drawer never wraps a separator onto a line of its own.
- */
+/** Preview names the same first issue whether its trigger is in the header or a banner. */
+export function previewIssueHeading(
+  summary: BuildStatusSummary,
+  first: ValidationIssue | undefined,
+  notes: readonly ValidationNote[],
+): string {
+  if (
+    summary.state === 'warning' &&
+    first?.severity !== 'warning' &&
+    notes[0]
+  ) {
+    return noteHeading(notes[0]);
+  }
+  return first ? describeIssue(first.error).heading : 'Validation unavailable';
+}
+
+/** Keep the unit name and Build Status as the dialog name. The visible header leads with the verdict. */
 export function ValidationPanelHeader({
   titleId,
   unitName,
+  children,
   onClose,
 }: {
   titleId: string;
   unitName: string;
+  children: React.ReactNode;
   onClose: () => void;
 }): React.ReactElement {
   return (
-    <div className="border-border-theme flex min-h-11 shrink-0 items-center justify-between gap-2 border-b pl-4">
-      <h3 id={titleId} className="min-w-0 py-1.5">
+    <div className="border-border-theme flex min-h-[44px] shrink-0 items-center justify-between gap-[6px] border-b pl-[16px]">
+      <h3 id={titleId} className="sr-only">
         <span
           title={unitName}
           className="text-text-theme-muted block truncate text-xs leading-4"
@@ -163,12 +182,13 @@ export function ValidationPanelHeader({
           Build Status
         </span>
       </h3>
+      {children}
       <button
         type="button"
         data-validation-close
         aria-label="Close validation issues"
         onClick={onClose}
-        className="focus-visible:outline-text-theme-primary hover:bg-surface-raised min-h-11 min-w-11 shrink-0 rounded text-lg focus-visible:outline-2"
+        className="focus-visible:outline-text-theme-primary hover:bg-surface-raised h-[44px] w-[44px] shrink-0 rounded !p-0 text-lg focus-visible:outline-2"
       >
         <AppIcon name="close" size="inline" aria-hidden="true" />
       </button>
@@ -176,13 +196,11 @@ export function ValidationPanelHeader({
   );
 }
 
-/** The counts after the verdict: each count (or the lone readout) is one unit. */
+/** Always count the issues here. The row below names a lone readout. */
 function summaryChips(
   summary: BuildStatusSummary,
 ): { kind: BuildStatusKind | 'ready'; text: string }[] {
   if (summary.state === 'ready') return [{ kind: 'ready', text: 'Ready' }];
-  if (summary.headlineNote)
-    return [{ kind: summary.state as BuildStatusKind, text: summary.headline }];
   return summary.parts.map(({ kind, text }) => ({ kind, text }));
 }
 
@@ -204,23 +222,22 @@ export function ValidationSummaryLine({
   return (
     <p
       id={id}
-      className="border-border-theme flex flex-wrap items-center gap-x-2 gap-y-2 border-b px-4 py-3"
+      className="flex min-w-0 flex-wrap items-center gap-x-[6px] gap-y-0.5 py-[6px] tabular-nums"
     >
-      <span className="flex items-center gap-2 text-base leading-6 font-semibold">
+      <span className="flex items-center gap-[6px] text-base leading-tight font-semibold">
         <BuildStateIcon
           state={summary.verdict === 'Legal' ? 'ready' : 'error'}
         />
         {summary.verdict}
       </span>
       {summaryChips(summary).map((chip) => (
-        <React.Fragment key={chip.kind}>
-          <span className="sr-only">{BUILD_STATUS_SEPARATOR}</span>
-          <span aria-hidden="true" className="text-text-theme-secondary">
-            {BUILD_STATUS_SEPARATOR.trim()}
+        <span key={chip.kind} className="inline-flex items-center gap-[6px]">
+          <span className="text-text-theme-secondary">
+            {BUILD_STATUS_SEPARATOR}
           </span>
           <span
             data-build-status-part={chip.kind}
-            className={`text-sm leading-6 font-medium whitespace-nowrap ${
+            className={`text-sm leading-tight font-medium whitespace-nowrap ${
               chip.kind === 'ready'
                 ? 'text-green-400'
                 : BUILD_STATUS_KIND_TEXT_CLASS[chip.kind]
@@ -228,7 +245,7 @@ export function ValidationSummaryLine({
           >
             {chip.text}
           </span>
-        </React.Fragment>
+        </span>
       ))}
     </p>
   );
@@ -244,10 +261,7 @@ export function ValidationGroupHeading({
 }): React.ReactElement {
   const group = BUILD_STATUS_GROUPS.find((entry) => entry.kind === kind)!;
   return (
-    <h4
-      data-severity-group={kind}
-      className="border-border-theme bg-surface-deep/40 flex flex-wrap items-baseline gap-x-1.5 border-b px-4 py-1.5 text-[13px] leading-[18px]"
-    >
+    <h4 data-severity-group={kind} className="sr-only">
       <span
         className={`text-xs font-semibold tracking-wider uppercase ${BUILD_STATUS_KIND_TEXT_CLASS[kind]}`}
       >
@@ -283,17 +297,21 @@ function FixButton({
       data-validation-fix={destination.tabId}
       aria-describedby={describedBy}
       onClick={destination.onSelect}
-      className="text-text-theme-secondary hover:border-border-theme-strong hover:bg-surface-raised hover:text-text-theme-primary focus-visible:outline-text-theme-primary inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md border border-transparent !px-1 !py-0 text-sm font-normal whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2"
+      className="text-text-theme-secondary focus-visible:outline-text-theme-primary ml-auto inline-flex min-h-[44px] max-w-full min-w-[44px] shrink-0 items-center justify-end gap-0.5 rounded border border-transparent !p-0 text-right !text-[0.8125rem] font-medium [overflow-wrap:normal] after:absolute after:inset-0 focus-visible:outline-2"
     >
-      Go to {getTabLabel(destination.tabId)}
+      <span className="min-w-0">
+        <span className="sr-only">Go to </span>
+        {getTabLabel(destination.tabId)}
+      </span>
       <AppIcon name="chevron-right" size="inline" aria-hidden="true" />
     </button>
   );
 }
 
 /**
- * One panel item: severity icon, plain heading, explanation, then the tabs
- * that can fix it. The item is not itself a control; its buttons are.
+ * The single correction button extends over the row, including its
+ * explanation. The link can wrap below the text on a narrow screen.
+ * A separate disclosure stays outside the link's hit area.
  */
 function BuildStatusItem({
   kind,
@@ -301,6 +319,7 @@ function BuildStatusItem({
   severityLabel,
   heading,
   explanation,
+  breakdown,
   suggestion,
   destinations,
   headingId,
@@ -310,6 +329,7 @@ function BuildStatusItem({
   severityLabel: string;
   heading: string;
   explanation?: string;
+  breakdown?: ValidationNote['breakdown'];
   suggestion?: string;
   destinations: readonly FixDestination[];
   headingId: string;
@@ -318,35 +338,41 @@ function BuildStatusItem({
     <li
       data-validation-issue={kind === 'issue' ? '' : undefined}
       data-validation-note={kind === 'note' ? '' : undefined}
-      className="border-border-theme flex gap-2 border-b px-4 py-2 last:border-b-0"
+      className="border-border-theme-subtle has-[button]:hover:bg-surface-raised focus-within:bg-surface-raised border-b px-[16px] py-[6px] text-left [overflow-wrap:anywhere] tabular-nums last:border-b-0"
     >
-      <span className="flex h-6 shrink-0 items-center">{icon}</span>
-      <div className="min-w-0 flex-1">
-        <h5
-          id={headingId}
-          className="text-text-theme-primary text-sm leading-5 font-semibold"
-        >
-          <span className="sr-only">{severityLabel}: </span>
-          {heading}
-        </h5>
-        {(explanation || suggestion) && (
-          <p className="text-text-theme-secondary text-sm leading-5">
-            {[explanation, suggestion].filter(Boolean).join(' ')}
-          </p>
-        )}
-        {/* Every fix sits in one row under the text, never mid-sentence. */}
-        {destinations.length > 0 && (
-          <div className="-ml-1 flex flex-wrap gap-x-2">
-            {destinations.map((destination) => (
-              <FixButton
-                key={destination.tabId}
-                destination={destination}
-                describedBy={headingId}
-              />
-            ))}
+      <div className="relative flex min-h-[44px] flex-wrap items-center gap-x-[8px]">
+        <div className="flex min-w-0 flex-1 basis-[10.5rem] items-start gap-[8px]">
+          <span className="flex h-5 shrink-0 items-center">{icon}</span>
+          <div className="min-w-0 flex-1">
+            <h5
+              id={headingId}
+              className="text-text-theme-primary text-sm leading-5 font-semibold"
+            >
+              <span className="sr-only">{severityLabel}: </span>
+              {heading}
+            </h5>
+            {(explanation || suggestion) && (
+              <p className="text-text-theme-secondary text-[0.8125rem] leading-[1.125rem]">
+                {breakdown?.figures ??
+                  [explanation, suggestion].filter(Boolean).join(' ')}
+              </p>
+            )}
           </div>
+        </div>
+        {destinations[0] && (
+          <FixButton destination={destinations[0]} describedBy={headingId} />
         )}
       </div>
+      {breakdown && (
+        <details className="ml-[24px] text-[0.8125rem] leading-snug">
+          <summary className="text-text-theme-secondary min-h-[44px] cursor-pointer content-center font-medium">
+            {breakdown.label}
+          </summary>
+          <p className="pb-2">
+            {[explanation, suggestion].filter(Boolean).join(' ')}
+          </p>
+        </details>
+      )}
     </li>
   );
 }
@@ -370,6 +396,7 @@ export function ValidationNoteRow({
       icon={<SeverityIcon kind="warning" />}
       severityLabel={ITEM_LABEL.warning}
       heading={noteHeading(note)}
+      breakdown={note.breakdown}
       explanation={note.message}
       suggestion={note.suggestion}
       destinations={destinations}
@@ -387,7 +414,8 @@ export function ValidationIssueRow({
   headingId: string;
   destinations: readonly FixDestination[];
 }): React.ReactElement {
-  const { heading, explanation, fix } = describeIssue(issue.error);
+  const { heading, explanation, fix } =
+    issue.description ?? describeIssue(issue.error);
   return (
     <BuildStatusItem
       kind="issue"

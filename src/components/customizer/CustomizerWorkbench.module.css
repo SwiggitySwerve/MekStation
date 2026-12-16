@@ -835,6 +835,8 @@
 /* Phone navigation and edit history share one 48px band. */
 @media (max-width: 639px) {
   .sectionBar {
+    --spacing: 4px;
+    container-type: inline-size;
     height: 48px;
     flex-wrap: nowrap;
     padding-block: 0;
@@ -848,7 +850,22 @@
     margin-left: auto;
   }
 
+  /* Keep the history portal mounted so MultiUnitTabs does not add a fallback
+     row. In Preview the section switch and a single status action share it. */
+  .workbench[data-preview] .sectionBar .editStatusSlot {
+    display: none;
+  }
+
+  /* Keep the section name and the warning amount whole at large text sizes.
+     The status button still announces the full warning. */
+  @container (width < 18rem) {
+    .workbench[data-preview] .sectionBar [data-status-label='with-amount'] {
+      display: none;
+    }
+  }
+
   .sectionSelector {
+    container-type: inline-size;
     display: flex;
     width: 100%;
     height: 44px;
@@ -859,10 +876,25 @@
     padding: 0 12px;
     background: var(--surface-raised);
     color: var(--text-primary);
-    font-size: 14px;
+    font-size: 0.875rem;
     font-weight: 600;
     text-align: left;
     cursor: pointer;
+  }
+
+  .sectionSelector > span:first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Keep the section name when enlarged text leaves no room for the
+     position. The accessible name always includes both. */
+  @container (width < 8.5em) {
+    .sectionSelector > span:nth-child(2) {
+      display: none;
+    }
   }
 
   .sectionSelector:focus-visible {
@@ -920,8 +952,13 @@
     scroll-padding-bottom: 0;
   }
 
-  /* The scroll area stops where the Loadout bar starts, on every tab, so
-     no content renders under the bar. */
+  /* Other unit families hide the same mobile navigation without a Loadout dock. */
+  :global(main):has(.familyPanel) {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    scroll-padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  /* Editing tabs stop above the collapsed Loadout dock. */
   .workspaceBody {
     padding-bottom: calc(
       var(--loadout-bar-height) + env(safe-area-inset-bottom, 0px)
@@ -933,6 +970,20 @@
      Critical Slots) then reach the bar with no dead band above it. */
   .workspaceScroll {
     padding-bottom: var(--workspace-bottom-gap);
+  }
+
+  /* Reading a sheet needs neither the editing dock nor its scroll gap.
+     Keep the tray mounted so a correction can still open it on its target tab. */
+  .workbench[data-preview] .mobileLoadoutDock {
+    display: none;
+  }
+
+  .workbench[data-preview] .workspaceBody {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .workbench[data-preview] .workspaceScroll {
+    padding-bottom: 0;
   }
 }
 

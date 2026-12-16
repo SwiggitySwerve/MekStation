@@ -24,7 +24,13 @@ import { useBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { useInfantryStore } from '@/stores/useInfantryStore';
 import { useProtoMechStore } from '@/stores/useProtoMechStore';
 import { useVehicleStore } from '@/stores/useVehicleStore';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
 
+import { AerospaceTonnageField } from '../aerospace/AerospaceStructureTab.ChassisSection';
+import { FixedWingSupportTonnageField } from '../aerospace/FixedWingSupportFields';
+import { useProtoMechTonnageControls } from '../protomech/ProtoMechStructureTab.logic';
+import { ProtoMechTonnageField } from '../protomech/ProtoMechStructureTab.sections';
+import { VehicleTonnageField } from '../vehicle/VehicleTonnageField';
 import { NonMechIdentityPanel } from './NonMechIdentityPanel';
 
 // =============================================================================
@@ -46,15 +52,6 @@ export interface NonMechOverviewWrapperProps {
 }
 
 // =============================================================================
-// Helpers
-// =============================================================================
-
-/** Compose the display name the way every non-mech store's factory does. */
-function composeName(chassis: string, model: string): string {
-  return `${chassis}${model ? ' ' + model : ''}`;
-}
-
-// =============================================================================
 // Vehicle
 // =============================================================================
 
@@ -69,26 +66,24 @@ export function VehicleOverviewTab({
   const year = useVehicleStore((s) => s.year);
   const rulesLevel = useVehicleStore((s) => s.rulesLevel);
   const techBase = useVehicleStore((s) => s.techBase);
-  const tonnage = useVehicleStore((s) => s.tonnage);
   const setChassis = useVehicleStore((s) => s.setChassis);
   const setModel = useVehicleStore((s) => s.setModel);
   const setMulId = useVehicleStore((s) => s.setMulId);
   const setYear = useVehicleStore((s) => s.setYear);
   const setRulesLevel = useVehicleStore((s) => s.setRulesLevel);
-  const setTonnage = useVehicleStore((s) => s.setTonnage);
   const setName = useVehicleStore((s) => s.setName);
 
   const onChassisChange = useCallback(
     (next: string) => {
       setChassis(next);
-      setName(composeName(next, model));
+      setName(composeUnitName(next, model));
     },
     [setChassis, setName, model],
   );
   const onModelChange = useCallback(
     (next: string) => {
       setModel(next);
-      setName(composeName(chassis, next));
+      setName(composeUnitName(chassis, next));
     },
     [setModel, setName, chassis],
   );
@@ -102,13 +97,12 @@ export function VehicleOverviewTab({
       year={year}
       rulesLevel={rulesLevel}
       techBase={techBase}
-      tonnage={tonnage}
+      tonnageField={<VehicleTonnageField readOnly={readOnly} />}
       onChassisChange={onChassisChange}
       onModelChange={onModelChange}
       onMulIdChange={setMulId}
       onYearChange={setYear}
       onRulesLevelChange={setRulesLevel}
-      onTonnageChange={setTonnage}
       readOnly={readOnly}
       className={className}
     />
@@ -130,26 +124,25 @@ export function AerospaceOverviewTab({
   const year = useAerospaceStore((s) => s.year);
   const rulesLevel = useAerospaceStore((s) => s.rulesLevel);
   const techBase = useAerospaceStore((s) => s.techBase);
-  const tonnage = useAerospaceStore((s) => s.tonnage);
+  const fixedWing = useAerospaceStore((s) => s.isFixedWingSupport);
   const setChassis = useAerospaceStore((s) => s.setChassis);
   const setModel = useAerospaceStore((s) => s.setModel);
   const setMulId = useAerospaceStore((s) => s.setMulId);
   const setYear = useAerospaceStore((s) => s.setYear);
   const setRulesLevel = useAerospaceStore((s) => s.setRulesLevel);
-  const setTonnage = useAerospaceStore((s) => s.setTonnage);
   const setName = useAerospaceStore((s) => s.setName);
 
   const onChassisChange = useCallback(
     (next: string) => {
       setChassis(next);
-      setName(composeName(next, model));
+      setName(composeUnitName(next, model));
     },
     [setChassis, setName, model],
   );
   const onModelChange = useCallback(
     (next: string) => {
       setModel(next);
-      setName(composeName(chassis, next));
+      setName(composeUnitName(chassis, next));
     },
     [setModel, setName, chassis],
   );
@@ -163,13 +156,18 @@ export function AerospaceOverviewTab({
       year={year}
       rulesLevel={rulesLevel}
       techBase={techBase}
-      tonnage={tonnage}
+      tonnageField={
+        fixedWing ? (
+          <FixedWingSupportTonnageField readOnly={readOnly} />
+        ) : (
+          <AerospaceTonnageField readOnly={readOnly} />
+        )
+      }
       onChassisChange={onChassisChange}
       onModelChange={onModelChange}
       onMulIdChange={setMulId}
       onYearChange={setYear}
       onRulesLevelChange={setRulesLevel}
-      onTonnageChange={setTonnage}
       readOnly={readOnly}
       className={className}
     />
@@ -201,14 +199,14 @@ export function BattleArmorOverviewTab({
   const onChassisChange = useCallback(
     (next: string) => {
       setChassis(next);
-      setName(composeName(next, model));
+      setName(composeUnitName(next, model));
     },
     [setChassis, setName, model],
   );
   const onModelChange = useCallback(
     (next: string) => {
       setModel(next);
-      setName(composeName(chassis, next));
+      setName(composeUnitName(chassis, next));
     },
     [setModel, setName, chassis],
   );
@@ -258,14 +256,14 @@ export function InfantryOverviewTab({
   const onChassisChange = useCallback(
     (next: string) => {
       setChassis(next);
-      setName(composeName(next, model));
+      setName(composeUnitName(next, model));
     },
     [setChassis, setName, model],
   );
   const onModelChange = useCallback(
     (next: string) => {
       setModel(next);
-      setName(composeName(chassis, next));
+      setName(composeUnitName(chassis, next));
     },
     [setModel, setName, chassis],
   );
@@ -305,26 +303,25 @@ export function ProtoMechOverviewTab({
   const year = useProtoMechStore((s) => s.year);
   const rulesLevel = useProtoMechStore((s) => s.rulesLevel);
   const techBase = useProtoMechStore((s) => s.techBase);
-  const tonnage = useProtoMechStore((s) => s.tonnage);
+  const tonnageControls = useProtoMechTonnageControls(readOnly);
   const setChassis = useProtoMechStore((s) => s.setChassis);
   const setModel = useProtoMechStore((s) => s.setModel);
   const setMulId = useProtoMechStore((s) => s.setMulId);
   const setYear = useProtoMechStore((s) => s.setYear);
   const setRulesLevel = useProtoMechStore((s) => s.setRulesLevel);
-  const setTonnage = useProtoMechStore((s) => s.setTonnage);
   const setName = useProtoMechStore((s) => s.setName);
 
   const onChassisChange = useCallback(
     (next: string) => {
       setChassis(next);
-      setName(composeName(next, model));
+      setName(composeUnitName(next, model));
     },
     [setChassis, setName, model],
   );
   const onModelChange = useCallback(
     (next: string) => {
       setModel(next);
-      setName(composeName(chassis, next));
+      setName(composeUnitName(chassis, next));
     },
     [setModel, setName, chassis],
   );
@@ -338,13 +335,14 @@ export function ProtoMechOverviewTab({
       year={year}
       rulesLevel={rulesLevel}
       techBase={techBase}
-      tonnage={tonnage}
+      tonnageField={
+        <ProtoMechTonnageField controls={tonnageControls} readOnly={readOnly} />
+      }
       onChassisChange={onChassisChange}
       onModelChange={onModelChange}
       onMulIdChange={setMulId}
       onYearChange={setYear}
       onRulesLevelChange={setRulesLevel}
-      onTonnageChange={setTonnage}
       readOnly={readOnly}
       className={className}
     />

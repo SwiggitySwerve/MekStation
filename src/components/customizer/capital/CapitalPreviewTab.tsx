@@ -3,41 +3,91 @@ import React, { useContext, useEffect, useState } from 'react';
 
 import type { ICapitalShipView } from '@/services/units/unitLoaderService/capitalShipView';
 
+import { ServiceError } from '@/services/common/errors';
 import { type ICapitalRecordSheetData } from '@/services/printing/recordsheet/dataExtractors.capital';
 import { getRecordSheetService } from '@/services/printing/RecordSheetService';
 import { loadUnitDefinition } from '@/services/units/unitLoaderService/loadUnitDefinition';
 import { PaperSize, PAPER_DIMENSIONS } from '@/types/printing';
+import { logger } from '@/utils/logger';
 
 import { PreviewTabFrame } from '../preview/PreviewTabFrame';
+import { RecordSheetActionError } from '../preview/RecordSheetActionError';
+import {
+  recordSheetIssue,
+  type IRecordSheetIssue,
+} from '../preview/recordSheetIssue';
 import { RecordSheetPreviewZoomContext } from '../preview/useRecordSheetPreviewZoom';
 
+interface ICapitalPages {
+  readonly data: ICapitalRecordSheetData;
+  readonly paperSize: PaperSize;
+  readonly pages: readonly string[];
+}
+
+/** Mount only for Paper. A failed template must leave the reading view and its data intact. */
 function CapitalPages({
-  pages,
-  name,
+  data,
   paperSize,
-  children,
+  rendered,
+  onRender,
 }: {
-  children?: React.ReactNode;
-  pages: string[];
-  name: string;
+  data: ICapitalRecordSheetData;
   paperSize: PaperSize;
+  rendered?: ICapitalPages;
+  onRender: (pages: ICapitalPages) => void;
 }) {
   const zoom = useContext(RecordSheetPreviewZoomContext);
+  const [failure, setFailure] = useState<IRecordSheetIssue>();
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (rendered) return;
+    let active = true;
+    void getRecordSheetService()
+      .getSVGPages(data, paperSize)
+      .then(
+        (pages) => {
+          if (active) onRender({ data, paperSize, pages });
+        },
+        (error: unknown) => {
+          if (!active) return;
+          logger.warn('Could not draw capital record sheet', error);
+          setFailure(recordSheetIssue(error, 'paper'));
+        },
+      );
+    return () => {
+      active = false;
+    };
+  }, [data, paperSize, rendered, onRender, attempt]);
   return (
     <div
       ref={zoom?.containerRef}
       className="h-full min-h-0 overflow-auto"
       data-testid="capital-record-sheet-pages"
     >
-      {children}
+      {failure && !rendered ? (
+        <div className="p-3">
+          <RecordSheetActionError
+            issue={failure}
+            retryLabel="Retry paper preview"
+            onRetry={() => {
+              setFailure(undefined);
+              setAttempt((value) => value + 1);
+            }}
+          />
+        </div>
+      ) : !rendered ? (
+        <p role="status" className="text-text-theme-secondary p-4">
+          Loading capital record sheet...
+        </p>
+      ) : null}
       <div className="mx-auto flex w-max min-w-full flex-col items-center gap-4 p-2">
-        {pages.map((svg, index) => (
+        {rendered?.pages.map((svg, index) => (
           <Image
             className="bg-white shadow-lg"
             width={PAPER_DIMENSIONS[paperSize].width}
             height={PAPER_DIMENSIONS[paperSize].height}
             key={index}
-            alt={`${name} record sheet page ${index + 1}`}
+            alt={`${rendered.data.header.unitName} record sheet page ${index + 1}`}
             src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`}
             style={{
               width: PAPER_DIMENSIONS[paperSize].width * (zoom?.zoom ?? 1),
@@ -62,85 +112,102 @@ export function CapitalPreviewTab({
 }): React.ReactElement {
   const [selectedPaper, setPaperSize] = useState(PaperSize.LETTER);
   const paperSize = forcedPaper ?? selectedPaper;
-  const key = `${view?.sourceDefinition?.source ?? 'canonical'}:${view?.sourceDefinition?.id ?? view?.sourceId}:${view?.sourceDefinition?.version ?? ''}:${paperSize}`;
+  const key = `${view?.sourceDefinition?.source ?? 'canonical'}:${view?.sourceDefinition?.id ?? view?.sourceId}:${view?.sourceDefinition?.version ?? ''}`;
+  const [rendered, setRendered] = useState<ICapitalPages>();
+  const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{
     key: string;
     data?: ICapitalRecordSheetData;
-    pages?: string[];
-    error?: string;
+    issue?: IRecordSheetIssue;
   }>({ key: '' });
   useEffect(() => {
     let active = true;
     void (async () => {
       try {
         if (!view)
-          throw new Error('Open this capital ship again from the library.');
+          throw new ServiceError(
+            'No capital unit selected',
+            'SHEET_UNIT_UNAVAILABLE',
+          );
         const loaded = await loadUnitDefinition(
           'capital',
           view.sourceDefinition?.id ?? view.sourceId,
           view.sourceDefinition?.source ?? 'canonical',
         );
-        if (!loaded.success) throw new Error(loaded.error);
+        if (!loaded.success)
+          throw new ServiceError(loaded.error, 'SHEET_UNIT_UNAVAILABLE');
         const data = getRecordSheetService().extractCapitalData(
           loaded.definition,
         );
-        const pages = await getRecordSheetService().getSVGPages(
-          data,
-          paperSize,
-        );
-        if (active) setResult({ key, data, pages });
+        if (active) setResult({ key, data });
       } catch (error) {
-        if (active)
-          setResult({
-            key,
-            error: error instanceof Error ? error.message : String(error),
-          });
+        if (!active) return;
+        logger.warn('Could not load capital unit for Preview', error);
+        setResult({ key, issue: recordSheetIssue(error, 'quick') });
       }
     })();
     return () => {
       active = false;
     };
-  }, [key, paperSize, view]);
+  }, [key, view, attempt]);
   const current = result.key === key ? result : undefined;
-  const ready = () => {
-    if (!current?.data)
-      throw new Error(
-        current?.error ?? 'The capital record sheet is still loading.',
-      );
-    return current.data;
-  };
+  const activePaper =
+    rendered &&
+    rendered.data === current?.data &&
+    rendered.paperSize === paperSize
+      ? rendered
+      : undefined;
+  const data = current?.data;
+  const actions = React.useMemo(
+    () =>
+      data && {
+        readSheet: () => data,
+        paperSize,
+        onPaperSizeChange: setPaperSize,
+        onExportPDF: () =>
+          getRecordSheetService().exportPDF(data, {
+            paperSize,
+            includePilotData: false,
+          }),
+        onPrint: () =>
+          getRecordSheetService().printRecordSheet(data, paperSize),
+      },
+    [data, paperSize],
+  );
+  if (!data || !actions)
+    return (
+      <div
+        data-testid="capital-preview-tab"
+        className={`min-h-0 overflow-auto p-3 ${className}`}
+      >
+        {current?.issue ? (
+          <RecordSheetActionError
+            issue={current.issue}
+            retryLabel="Retry loading unit"
+            onRetry={() => {
+              setResult({ key: '' });
+              setAttempt((value) => value + 1);
+            }}
+          />
+        ) : (
+          <p role="status">Loading capital record sheet…</p>
+        )}
+      </div>
+    );
   return (
     <PreviewTabFrame
       className={className}
       testId="capital-preview-tab"
-      pageCount={current?.pages?.length ?? 0}
-      toolbarActions={{
-        paperSize,
-        onPaperSizeChange: setPaperSize,
-        onExportPDF: async () =>
-          getRecordSheetService().exportPDF(ready(), {
-            paperSize,
-            includePilotData: false,
-          }),
-        onPrint: async () =>
-          getRecordSheetService().printRecordSheet(ready(), paperSize),
-      }}
+      pageCount={activePaper?.pages.length ?? 0}
+      toolbarActions={actions}
     >
       <CapitalPages
-        pages={current?.pages ?? []}
-        name={view?.name ?? 'Capital ship'}
+        key={`${key}-${paperSize}`}
+        data={data}
+        rendered={activePaper}
+        onRender={setRendered}
         paperSize={paperSize}
-      >
-        {current?.error ? (
-          <p role="alert" className="text-warning p-4">
-            Capital record sheet unavailable: {current.error}
-          </p>
-        ) : !current?.pages ? (
-          <p role="status" className="text-text-theme-secondary p-4">
-            Loading capital record sheet...
-          </p>
-        ) : null}
-      </CapitalPages>
+      />
     </PreviewTabFrame>
   );
 }

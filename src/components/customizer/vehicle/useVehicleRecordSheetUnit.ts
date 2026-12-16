@@ -21,6 +21,8 @@ export function useVehicleRecordSheetUnit(): IVehicleRecordSheetUnitInput {
       rulesLevel: s.rulesLevel,
       isSuperheavy: s.isSuperheavy,
       flankMP: s.flankMP,
+      engineType: s.engineType,
+      engineRating: s.engineRating,
       usesBarArmor: s.usesBarArmor,
     })),
   );

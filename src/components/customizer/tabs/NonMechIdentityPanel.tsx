@@ -11,9 +11,8 @@
  *
  * `techBase` is rendered read-only: only BattleArmor and Infantry stores have
  * a `setTechBase` action, and editing tech base after construction is a
- * deeper change than this panel covers. `tonnage` renders only when an
- * `onTonnageChange` callback is supplied (BattleArmor / Infantry have no
- * tonnage concept).
+ * deeper change than this panel covers. Weight-bearing families supply their
+ * own Structure field so Overview cannot bypass its limits or refusal messages.
  *
  * @spec openspec/specs/customizer-tabs/spec.md
  */
@@ -46,8 +45,8 @@ export interface NonMechIdentityPanelProps {
   rulesLevel: RulesLevel;
   /** Tech base — rendered read-only (see file header). */
   techBase: TechBase;
-  /** Tonnage — when omitted the tonnage field is not rendered. */
-  tonnage?: number;
+  /** The same control used in the family’s Structure tab. */
+  tonnageField?: React.ReactElement;
 
   // --- Change callbacks ---
   onChassisChange: (chassis: string) => void;
@@ -55,8 +54,6 @@ export interface NonMechIdentityPanelProps {
   onMulIdChange: (mulId: string) => void;
   onYearChange: (year: number) => void;
   onRulesLevelChange: (rulesLevel: RulesLevel) => void;
-  /** When supplied the tonnage field renders and is editable. */
-  onTonnageChange?: (tonnage: number) => void;
 
   /** Read-only mode — disables every input. */
   readOnly?: boolean;
@@ -80,13 +77,12 @@ export function NonMechIdentityPanel({
   year,
   rulesLevel,
   techBase,
-  tonnage,
+  tonnageField,
   onChassisChange,
   onModelChange,
   onMulIdChange,
   onYearChange,
   onRulesLevelChange,
-  onTonnageChange,
   readOnly = false,
   className = '',
 }: NonMechIdentityPanelProps): React.ReactElement {
@@ -124,17 +120,6 @@ export function NonMechIdentityPanel({
     (e: React.ChangeEvent<HTMLSelectElement>) =>
       onRulesLevelChange(e.target.value as RulesLevel),
     [onRulesLevelChange],
-  );
-
-  const handleTonnage = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      if (!onTonnageChange) return;
-      const value = parseInt(e.target.value, 10);
-      if (!isNaN(value) && value > 0) {
-        onTonnageChange(value);
-      }
-    },
-    [onTonnageChange],
   );
 
   return (
@@ -231,41 +216,14 @@ export function NonMechIdentityPanel({
               </select>
             </div>
 
-            {onTonnageChange ? (
-              <div className={cs.layout.field}>
-                <label className={cs.text.label} htmlFor="nonMechTonnage">
-                  Tonnage
-                </label>
-                <input
-                  id="nonMechTonnage"
-                  type="number"
-                  value={tonnage ?? 0}
-                  onChange={handleTonnage}
-                  disabled={readOnly}
-                  min={1}
-                  max={200}
-                  className={`${cs.input.full} ${cs.input.noSpinners}`}
-                />
-              </div>
-            ) : (
-              <div className={cs.layout.field}>
-                <span className={cs.text.label}>Tech Base</span>
-                <p className={cs.text.value} data-testid="non-mech-tech-base">
-                  {techBase}
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Tech Base read-only line — only when tonnage took the 3rd slot */}
-          {onTonnageChange && (
+            {tonnageField}
             <div className={cs.layout.field}>
               <span className={cs.text.label}>Tech Base</span>
               <p className={cs.text.value} data-testid="non-mech-tech-base">
                 {techBase}
               </p>
             </div>
-          )}
+          </div>
         </div>
       </div>
 

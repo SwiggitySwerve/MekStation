@@ -38,7 +38,11 @@ import { formatTons } from '@/utils/formatting';
 import { assessUnitWeight } from '@/utils/validation/unitWeight';
 
 import { formatKilograms } from '../shared/unitMassFormatting';
-import { StatusItem, type StatusLevel } from '../tabs/StatusItem';
+import {
+  StatusItem,
+  UnitStatusBar,
+  type StatusLevel,
+} from '../tabs/StatusItem';
 
 // =============================================================================
 // Constants & Types
@@ -298,9 +302,7 @@ export function ProtoMechStatusBar({
 
   if (compact) {
     return (
-      <div
-        className={`bg-surface-base border-border-theme-subtle flex items-center justify-between gap-2 border-b px-3 py-1.5 text-xs ${className}`}
-      >
+      <UnitStatusBar compact className={className}>
         <span className="text-text-theme-primary font-medium">
           {formatTons(tonnage)} {chassisLabel(chassisType, tonnage)}
         </span>
@@ -325,15 +327,12 @@ export function ProtoMechStatusBar({
               : '(pt unavailable)'}
           </span>
         </span>
-      </div>
+      </UnitStatusBar>
     );
   }
 
   return (
-    <div
-      className={`bg-surface-base border-border-theme-subtle flex items-center justify-between border-b ${className}`}
-      data-testid="proto-status-bar"
-    >
+    <UnitStatusBar className={className} testId="proto-status-bar">
       <StatusItem
         label="Tonnage"
         value={formatTons(tonnage)}
@@ -380,7 +379,7 @@ export function ProtoMechStatusBar({
         status={pointBvStatus}
         title={pointBvTitle}
       />
-    </div>
+    </UnitStatusBar>
   );
 }
 

@@ -1,11 +1,17 @@
+/** @spec openspec/specs/record-sheet-export/spec.md */
 import React from 'react';
 
-import { Button } from '@/components/ui/Button';
-import { SvgIcon } from '@/components/ui/SvgIcon';
 import { PaperSize, PAPER_DIMENSIONS } from '@/types/printing';
+import { BREAKPOINTS, useMediaQuery } from '@/utils/responsive';
 
+import { DismissUnitLoadConfirmation } from '../shared/useUnitLoadFeedback';
 import { PreviewToolbar } from './PreviewToolbar';
-import { RECORD_SHEET_PREVIEW_READABLE_ZOOM } from './recordSheetPreviewZoom';
+import { QuickSheet, type ReadQuickSheet } from './QuickSheet';
+import {
+  DrawDotsContext,
+  SheetExportBlockContext,
+} from './RecordSheetActionError';
+import { PHONE_SHEET_VIEWPORT_PADDING } from './recordSheetPreviewZoom';
 import { RecordSheetPreviewZoomControls } from './RecordSheetPreviewZoomControls';
 import {
   RecordSheetPreviewZoomContext,
@@ -13,6 +19,7 @@ import {
 } from './useRecordSheetPreviewZoom';
 
 export interface PreviewToolbarActions {
+  readSheet: ReadQuickSheet;
   onExportPDF: () => Promise<void>;
   onPrint: () => Promise<void>;
   paperSize: PaperSize;
@@ -24,6 +31,8 @@ interface PreviewTabFrameProps {
   testId?: string;
   pageCount?: number;
   toolbarActions: PreviewToolbarActions;
+  onDrawDots?: () => void;
+  onUsePublished?: () => void;
   children: React.ReactNode;
 }
 
@@ -32,73 +41,78 @@ export function PreviewTabFrame({
   testId,
   pageCount: pageTotal = 1,
   toolbarActions,
+  onDrawDots,
+  onUsePublished,
   children,
 }: PreviewTabFrameProps): React.ReactElement {
-  // The toolbar owns the zoom controls; the sheet viewer below follows them.
+  // Every family enters this frame, including editors with local section state.
+  const dismissLoadConfirmation = React.useContext(DismissUnitLoadConfirmation);
+  React.useEffect(() => {
+    dismissLoadConfirmation?.();
+  }, [dismissLoadConfirmation]);
+  const phone = useMediaQuery(`(max-width: ${BREAKPOINTS.sm - 1}px)`);
+  const [phoneView, setPhoneView] = React.useState<'quick' | 'paper'>('quick');
+  const [exportBlocked, setExportBlocked] = React.useState(false);
+  const showPaper = !phone || phoneView === 'paper';
   const { width, height } = PAPER_DIMENSIONS[toolbarActions.paperSize];
-  const zoomState = useRecordSheetPreviewZoom(width, height);
-  const pageCount = `${pageTotal} ${pageTotal === 1 ? 'page' : 'pages'}`;
+  const zoomState = useRecordSheetPreviewZoom(
+    width,
+    height,
+    showPaper,
+    phone ? PHONE_SHEET_VIEWPORT_PADDING : undefined,
+  );
+  const pageCount =
+    pageTotal > (phone ? 1 : 0)
+      ? `${pageTotal} ${pageTotal === 1 ? 'page' : 'pages'}`
+      : undefined;
+  const { readSheet, ...actions } = toolbarActions;
+  const drawDots = React.useCallback(() => {
+    onDrawDots?.();
+    setPhoneView('paper');
+  }, [onDrawDots]);
 
   return (
     <div
-      className={`preview-tab bg-surface-base flex h-full min-h-0 flex-col ${className}`}
+      className={`preview-tab bg-surface-base flex h-full min-h-0 min-w-0 flex-col ${className}`}
       data-testid={testId}
     >
-      <PreviewToolbar
-        {...toolbarActions}
-        pageCount={pageCount}
-        sheetWidth={Math.round(width * zoomState.zoom)}
-        zoomControls={
-          <RecordSheetPreviewZoomControls
-            zoom={zoomState.zoom}
-            mode={zoomState.mode}
-            onZoomIn={zoomState.zoomIn}
-            onZoomOut={zoomState.zoomOut}
-            onFitToWidth={zoomState.fitToWidth}
-            onFitToPage={zoomState.fitToPage}
-            onActualSize={zoomState.actualSize}
-          />
-        }
-      />
-
-      <RecordSheetPreviewZoomContext.Provider value={zoomState}>
-        <div className="min-h-0 flex-1">{children}</div>
-      </RecordSheetPreviewZoomContext.Provider>
-
-      {/* Phones only: the one-row toolbar has no room for the page count,
-          so a footer in the toolbar's panel tone carries it and, while the
-          fitted sheet is too small to read, says how to read it beside a
-          Zoom In button that opens the sheet at 100%, kept off the sheet so
-          it covers nothing. Wider screens show the page count in the
-          toolbar. */}
-      <div
-        className="border-border-theme-subtle bg-surface-raised/40 text-text-theme-secondary flex shrink-0 flex-wrap items-center justify-between gap-x-3 border-t px-4 py-1 text-xs sm:hidden"
-        data-testid="preview-sheet-footer"
-      >
-        <p data-testid="preview-sheet-caption-phone">{pageCount}</p>
-        {zoomState.zoom < RECORD_SHEET_PREVIEW_READABLE_ZOOM ? (
-          <div className="flex items-center gap-2">
-            <p data-testid="preview-sheet-hint">
-              Zoom in or pinch to read details
-            </p>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={zoomState.actualSize}
-              aria-label="Zoom in to 100%"
-              data-testid="preview-sheet-zoom-in"
-              className="shrink-0 !gap-1.5 !px-3 !py-0"
-            >
-              {/* The toolbar's zoom-in magnifier. */}
-              <SvgIcon size="inline" aria-hidden="true">
-                <circle cx="10" cy="10" r="7" />
-                <path d="m15 15 7 7M7 10h6M10 7v6" />
-              </SvgIcon>
-              Zoom In
-            </Button>
-          </div>
-        ) : null}
-      </div>
+      <DrawDotsContext.Provider value={onDrawDots ? drawDots : undefined}>
+        <PreviewToolbar
+          {...actions}
+          exportBlocked={exportBlocked}
+          onUsePublished={onUsePublished}
+          phoneView={phone ? phoneView : undefined}
+          onPhoneViewChange={setPhoneView}
+          pageCount={
+            onUsePublished
+              ? [pageCount, 'Local dots'].filter(Boolean).join(' · ')
+              : pageCount
+          }
+          sheetWidth={Math.round(width * zoomState.zoom)}
+          zoomControls={
+            showPaper && (
+              <RecordSheetPreviewZoomControls
+                zoom={zoomState.zoom}
+                mode={zoomState.mode}
+                onZoomIn={zoomState.zoomIn}
+                onZoomOut={zoomState.zoomOut}
+                onFitToWidth={zoomState.fitToWidth}
+                onFitToPage={zoomState.fitToPage}
+                onActualSize={zoomState.actualSize}
+              />
+            )
+          }
+        />
+        <SheetExportBlockContext.Provider value={setExportBlocked}>
+          {showPaper ? (
+            <RecordSheetPreviewZoomContext.Provider value={zoomState}>
+              <div className="min-h-0 flex-1">{children}</div>
+            </RecordSheetPreviewZoomContext.Provider>
+          ) : (
+            <QuickSheet readSheet={readSheet} />
+          )}
+        </SheetExportBlockContext.Provider>
+      </DrawDotsContext.Provider>
     </div>
   );
 }

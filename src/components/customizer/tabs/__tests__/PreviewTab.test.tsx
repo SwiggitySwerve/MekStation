@@ -25,6 +25,9 @@ import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import { PreviewTab } from '../PreviewTab';
 
+let mockOwner = {};
+let mockPreviewDrawing: unknown;
+let mockToolbarDrawing: unknown;
 let mockRegistryReady = false;
 let mockRegistryError: Error | null = null;
 const mockRegistryRetry = jest.fn();
@@ -56,14 +59,37 @@ jest.mock('@/services/construction/CalculationService', () => ({
 
 jest.mock('@/stores/useUnitStore', () => ({
   useUnitStore: jest.fn(),
+  useUnitStoreApi: () => mockOwner,
 }));
 
 jest.mock('../../preview/PreviewTabFrame', () => ({
-  PreviewTabFrame: ({ children }: { children: React.ReactNode }) => children,
+  PreviewTabFrame: ({
+    children,
+    onDrawDots,
+    onUsePublished,
+  }: {
+    children: React.ReactNode;
+    onDrawDots?: () => void;
+    onUsePublished?: () => void;
+  }) => (
+    <>
+      {onDrawDots && <button onClick={onDrawDots}>Draw dots</button>}
+      {onUsePublished && (
+        <button onClick={onUsePublished}>Use published dots</button>
+      )}
+      {children}
+    </>
+  ),
 }));
 
 jest.mock('../../preview/RecordSheetCanvasPreview', () => ({
-  useRecordSheetToolbarActions: (unitConfig: IUnitConfig) => {
+  useRecordSheetToolbarActions: (
+    unitConfig: IUnitConfig,
+    _size: unknown,
+    _set: unknown,
+    service: unknown,
+  ) => {
+    mockToolbarDrawing = service;
     mockToolbarUnitConfig = unitConfig;
     return {
       onExportPDF: jest.fn(),
@@ -75,7 +101,14 @@ jest.mock('../../preview/RecordSheetCanvasPreview', () => ({
 }));
 
 jest.mock('../../preview/RecordSheetPreview', () => ({
-  RecordSheetPreview: ({ unitConfig }: { unitConfig: IUnitConfig }) => {
+  RecordSheetPreview: ({
+    unitConfig,
+    service,
+  }: {
+    unitConfig: IUnitConfig;
+    service?: unknown;
+  }) => {
+    mockPreviewDrawing = service;
     mockCanvasUnitConfig = unitConfig;
     return <div data-testid="preview-bv">{unitConfig.battleValue}</div>;
   },
@@ -109,6 +142,28 @@ const storeState = {
 };
 
 describe('PreviewTab', () => {
+  it('keeps local drawing with the open editor through edits and tab switches, never the saved id', () => {
+    const original = (mockOwner = {});
+    const { rerender, unmount } = render(<PreviewTab />);
+    fireEvent.click(screen.getByRole('button', { name: 'Draw dots' }));
+    expect(mockToolbarDrawing).toBeDefined();
+    storeState.role = 'Brawler';
+    rerender(<PreviewTab />);
+    expect(mockCanvasUnitConfig?.role).toBe('Brawler');
+    expect(mockPreviewDrawing).toBeDefined();
+    expect(mockToolbarDrawing).toBe(mockPreviewDrawing);
+    unmount();
+    const other = render(<PreviewTab />);
+    expect(mockPreviewDrawing).toBeDefined();
+    mockOwner = {};
+    other.rerender(<PreviewTab />);
+    expect(mockToolbarDrawing).toBeUndefined();
+    mockOwner = original;
+    other.rerender(<PreviewTab />);
+    fireEvent.click(screen.getByRole('button', { name: 'Use published dots' }));
+    expect(mockPreviewDrawing).toBeUndefined();
+    expect(mockToolbarDrawing).toBeUndefined();
+  });
   it('updates the shared preview/export role when Fluff changes', () => {
     const { rerender } = render(<PreviewTab />);
     expect(mockCanvasUnitConfig).toMatchObject({ role: 'Juggernaut' });
@@ -118,6 +173,7 @@ describe('PreviewTab', () => {
     expect(mockCanvasUnitConfig).toBe(mockToolbarUnitConfig);
   });
   beforeEach(() => {
+    mockOwner = {};
     storeState.techBaseMode = TechBaseMode.INNER_SPHERE;
     storeState.componentTechBases = createDefaultComponentTechBases(
       TechBase.INNER_SPHERE,
@@ -156,7 +212,8 @@ describe('PreviewTab', () => {
 
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent('Record sheet preview unavailable');
-    expect(alert).toHaveTextContent('weapons/energy-ppc.json failed');
+    expect(alert).toHaveTextContent("Can't load equipment data");
+    expect(alert).not.toHaveTextContent('weapons/energy-ppc.json failed');
     expect(screen.queryByTestId('preview-bv')).not.toBeInTheDocument();
 
     fireEvent.click(

@@ -92,7 +92,7 @@ export function ProtoMechRecordSheetPreview({
     ],
   );
 
-  const canvasRef = useRecordSheetCanvasRenderer({
+  const drawing = useRecordSheetCanvasRenderer({
     unitObject,
     paperSize,
     errorMessage: 'Error rendering protomech record sheet preview:',
@@ -101,7 +101,7 @@ export function ProtoMechRecordSheetPreview({
 
   return (
     <RecordSheetCanvasPreview
-      canvasRef={canvasRef}
+      {...drawing}
       testId="protomech-record-sheet-canvas"
       width={width}
       height={height}

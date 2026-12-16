@@ -19,6 +19,7 @@
 
 import type { IHeatGeneration } from '@/services/construction/CalculationService';
 
+import { formatTons } from '@/utils/formatting';
 import { tonnageDifference } from '@/utils/physical/tonnage';
 import { isValidWeight } from '@/utils/physical/weightUtils';
 
@@ -29,6 +30,7 @@ import {
   BUILD_STATUS_KIND_TEXT_CLASS,
 } from './BuildStatusLabel';
 import { COOLING_CARD_ID } from './tabIssueTargets';
+import { overweightHeading } from './validationMessageFormatting';
 
 /** Readout state: in budget, legal but high (a warning), or over its cap. */
 export type StatStatus = 'normal' | 'warning' | 'error';
@@ -55,11 +57,21 @@ export const STAT_STATUS_FILL_COLOR: Record<StatStatus, string | undefined> = {
  * 0.01 t precision boundary is a problem (local contract). Negative used
  * mass or non-positive/non-finite design capacity fails closed as an error.
  */
-export function getWeightStatus(used: number, max: number): StatStatus {
+export function getWeightReadout(
+  used: number,
+  max: number,
+): { status: StatStatus; title?: string } {
   if (!isValidWeight(used) || !Number.isFinite(max) || max <= 0) {
-    return 'error';
+    return { status: 'error' };
   }
-  return tonnageDifference(used, max) <= 0 ? 'normal' : 'error';
+  const excess = tonnageDifference(used, max);
+  return excess <= 0
+    ? { status: 'normal' }
+    : { status: 'error', title: overweightHeading(formatTons(excess)) };
+}
+
+export function getWeightStatus(used: number, max: number): StatStatus {
+  return getWeightReadout(used, max).status;
 }
 
 /** Used beyond the maximum (slots, armor) is an error; anything else is in budget. */
@@ -272,6 +284,10 @@ export function getHeatNote(
     label: 'Runs Hot',
     amount: `+${excess}`,
     heading: `Runs ${excess} heat over dissipation`,
+    breakdown: {
+      label: 'Heat breakdown',
+      figures: `${generated} heat, ${dissipation} dissipation`,
+    },
     message: `Heat ${generated} at full fire${generation ? ` (${describeHeatSources(generation)})` : ''} vs ${dissipation} dissipation: ${excess} over.`,
     suggestion:
       'Legal; add heat sinks in Structure to run cool, or fire fewer weapons each turn.',

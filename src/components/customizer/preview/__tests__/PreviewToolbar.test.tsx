@@ -2,6 +2,8 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
+import { ServiceError } from '@/services/common/errors';
+import { RecordSheetArmorValueError } from '@/services/printing/recordsheet/armorValueGuard';
 import { PaperSize } from '@/types/printing';
 import { logger } from '@/utils/logger';
 
@@ -51,7 +53,9 @@ describe('PreviewToolbar', () => {
     const errorLog = jest.spyOn(logger, 'error');
     const onPrint = jest
       .fn()
-      .mockRejectedValueOnce(new Error('Could not open print window'))
+      .mockRejectedValueOnce(
+        new ServiceError('window.open returned null', 'PRINT_WINDOW_BLOCKED'),
+      )
       .mockResolvedValueOnce(undefined);
 
     renderToolbar({ onPrint });
@@ -59,7 +63,10 @@ describe('PreviewToolbar', () => {
     await user.click(screen.getByRole('button', { name: 'Print' }));
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Could not open print window');
+    expect(alert).toHaveTextContent(
+      'Could not open print window. Allow pop-ups for MekStation.',
+    );
+    expect(alert).not.toHaveTextContent('window.open');
     expect(alertSpy).not.toHaveBeenCalled();
     expect(warning).toHaveBeenCalledWith('Error printing:', expect.any(Error));
     expect(errorLog).not.toHaveBeenCalled();
@@ -95,12 +102,15 @@ describe('PreviewToolbar', () => {
     expect(onExportPDF).toHaveBeenCalledTimes(1);
 
     await act(async () => {
-      rejectExport?.(new Error('Failed to export PDF. Please try again.'));
+      rejectExport?.(
+        new Error('Tainted canvases may not be exported. /internal/file'),
+      );
     });
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Failed to export PDF. Please try again.',
+      'Could not create the PDF.',
     );
+    expect(screen.getByRole('alert')).not.toHaveTextContent(/Tainted|internal/);
     expect(alertSpy).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Download PDF' })).toBeEnabled();
 
@@ -108,6 +118,53 @@ describe('PreviewToolbar', () => {
     await user.click(screen.getByRole('button', { name: 'Retry PDF export' }));
     await waitFor(() => expect(onExportPDF).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('explains the bad armor field without offering a futile retry', async () => {
+    renderToolbar({
+      onExportPDF: jest
+        .fn()
+        .mockRejectedValue(
+          new RecordSheetArmorValueError('mech', 'Left Torso', Number.NaN),
+        ),
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Download PDF' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Check the armor points for Left Torso.');
+    expect(alert).not.toHaveTextContent('NaN');
+    expect(screen.queryByRole('button', { name: /retry/i })).toBeNull();
+  });
+
+  it('forgets past failures when the paper changes and ignores a late failure for an old draft', async () => {
+    let reject!: (error: Error) => void;
+    const submit = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('private failure'))
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((_, no) => {
+            reject = no;
+          }),
+      );
+    const print = jest.fn();
+    const toolbar = (size: PaperSize, onExportPDF: () => Promise<void>) => (
+      <PreviewToolbar
+        onPrint={print}
+        onExportPDF={onExportPDF}
+        paperSize={size}
+        onPaperSizeChange={jest.fn()}
+      />
+    );
+    const { rerender } = render(toolbar(PaperSize.LETTER, submit));
+    await userEvent.click(screen.getByRole('button', { name: 'Download PDF' }));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    rerender(toolbar(PaperSize.A4, submit));
+    expect(screen.queryByRole('alert')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Download PDF' }));
+    rerender(toolbar(PaperSize.A4, jest.fn()));
+    await act(async () => reject(new Error('late failure')));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Download PDF' })).toBeEnabled();
   });
 
   it('does not start a second print while one is already in flight', async () => {

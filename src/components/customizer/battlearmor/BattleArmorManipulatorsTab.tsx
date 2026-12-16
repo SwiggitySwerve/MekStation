@@ -1,37 +1,21 @@
-/**
- * BattleArmorManipulatorsTab — placeholder
- *
- * Will be wired by `add-battlearmor-construction` to expose per-arm
- * manipulator selection:
- *   - Left arm: Battle Claw / Cargo Lifter / Basic Manipulator / None
- *   - Right arm: same options
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
- * @wiredBy add-battlearmor-construction
- */
-
+/** @spec openspec/specs/multi-unit-tabs/spec.md */
 import React from 'react';
 
-import { PlaceholderTab } from '../tabs/PlaceholderTab';
+import { BattleArmorManipulatorSection } from './BattleArmorManipulatorSection';
 
 export interface BattleArmorManipulatorsTabProps {
   readOnly?: boolean;
   className?: string;
 }
 
-/**
- * Placeholder for the Manipulators tab.
- * Construction proposal `add-battlearmor-construction` will replace the body.
- */
 export function BattleArmorManipulatorsTab({
+  readOnly = false,
   className = '',
 }: BattleArmorManipulatorsTabProps): React.ReactElement {
   return (
-    <PlaceholderTab
-      className={className}
-      testId="ba-manipulators-tab"
-      wiredBy="add-battlearmor-construction"
-    />
+    <div className={className} data-testid="ba-manipulators-tab">
+      <BattleArmorManipulatorSection readOnly={readOnly} />
+    </div>
   );
 }
 

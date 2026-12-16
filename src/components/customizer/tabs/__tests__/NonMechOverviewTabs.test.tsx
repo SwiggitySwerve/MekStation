@@ -15,6 +15,11 @@ import type { StoreApi } from 'zustand';
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
+import { ChassisSection } from '@/components/customizer/aerospace/AerospaceStructureTab.ChassisSection';
+import {
+  getVehicleMaxTonnage,
+  getVehicleMinTonnage,
+} from '@/services/construction/constructionConstants';
 import {
   AerospaceStoreContext,
   createNewAerospaceStore,
@@ -36,6 +41,7 @@ import {
   createNewVehicleStore,
 } from '@/stores/useVehicleStore';
 import { TechBase } from '@/types/enums/TechBase';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import {
@@ -148,6 +154,122 @@ const FIXTURES: WrapperFixture[] = [
 ];
 
 describe('NonMechOverviewTabs — per-type wrappers', () => {
+  it.each([
+    {
+      name: 'Life Boat',
+      tonnage: 5,
+      isSmallCraft: true,
+      isConventional: false,
+    },
+    {
+      name: 'Conventional fighter',
+      tonnage: 35,
+      isSmallCraft: false,
+      isConventional: true,
+    },
+  ])('offers the same tonnage choices in both tabs for $name', (options) => {
+    const store = createNewAerospaceStore({
+      ...options,
+      techBase: TechBase.INNER_SPHERE,
+    });
+    const renderTab = (overview: boolean) => (
+      <AerospaceStoreContext.Provider value={store}>
+        {overview ? (
+          <AerospaceOverviewTab />
+        ) : (
+          <ChassisSection readOnly={false} />
+        )}
+      </AerospaceStoreContext.Provider>
+    );
+    const view = render(renderTab(false));
+    const choices = (field: HTMLSelectElement) =>
+      Array.from(field.options, (option) => Number(option.value));
+    const select = screen.getByTestId<HTMLSelectElement>(
+      'aerospace-tonnage-select',
+    );
+    expect(select).toHaveValue(String(options.tonnage));
+    const available = choices(select);
+    if (options.isConventional) expect(Math.max(...available)).toBe(50);
+    view.rerender(renderTab(true));
+    const overview = screen.getByRole<HTMLSelectElement>('combobox', {
+      name: 'Tonnage',
+    });
+    expect(overview).toHaveValue(String(options.tonnage));
+    expect(choices(overview)).toEqual(available);
+    fireEvent.change(overview, { target: { value: String(available.at(-1)) } });
+    expect(store.getState().tonnage).toBe(available.at(-1));
+  });
+
+  it('keeps kilogram edits and the motion-specific range in vehicle Overview', () => {
+    const motionType = GroundMotionType.VTOL;
+    const store = createNewVehicleStore({
+      name: 'HTE Micro-Copter',
+      tonnage: 0.04,
+      techBase: TechBase.INNER_SPHERE,
+      unitType: UnitType.SUPPORT_VEHICLE,
+      motionType,
+    });
+    render(
+      <VehicleStoreContext.Provider value={store}>
+        <VehicleOverviewTab />
+      </VehicleStoreContext.Provider>,
+    );
+    const field = screen.getByLabelText('Tonnage');
+    fireEvent.change(field, { target: { value: '0.041' } });
+    expect(store.getState().tonnage).toBe(0.041);
+    expect(field).toBeValid();
+    expect(field).toHaveAttribute('step', String(getVehicleMinTonnage(true)));
+    const max = getVehicleMaxTonnage(motionType, true);
+    expect(field).toHaveAttribute('max', String(max));
+    fireEvent.change(field, { target: { value: String(max + 1) } });
+    expect(store.getState().tonnage).toBe(max);
+  });
+
+  it('preserves all three decimals of a fixed-wing support edit', () => {
+    const store = createNewAerospaceStore({
+      name: 'Boomerang Spotter Plane',
+      tonnage: 4.999,
+      techBase: TechBase.INNER_SPHERE,
+      isFixedWingSupport: true,
+      isConventional: true,
+    });
+    render(
+      <AerospaceStoreContext.Provider value={store}>
+        <AerospaceOverviewTab />
+      </AerospaceStoreContext.Provider>,
+    );
+    const field = screen.getByRole('spinbutton', { name: /Tonnage/ });
+    fireEvent.change(field, { target: { value: '4.875' } });
+    expect(store.getState().tonnage).toBe(4.875);
+    expect(field).toBeValid();
+    fireEvent.change(field, { target: { value: '' } });
+    fireEvent.blur(field);
+    expect(store.getState().tonnage).toBe(4.875);
+    expect(field).toHaveValue(4.875);
+  });
+
+  it('shows a ProtoMech engine refusal without throwing or changing the design', () => {
+    const store = createNewProtoMechStore({
+      name: 'Refused weight',
+      tonnage: 2,
+    });
+    store.getState().setWalkMP(40);
+    render(
+      <ProtoMechStoreContext.Provider value={store}>
+        <ProtoMechOverviewTab />
+      </ProtoMechStoreContext.Provider>,
+    );
+    const field = screen.getByLabelText('Tonnage');
+    fireEvent.change(field, { target: { value: '15' } });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /engine rating would be 900/i,
+    );
+    expect(store.getState()).toMatchObject({ tonnage: 2, walkMP: 40 });
+    fireEvent.change(field, { target: { value: '3' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(store.getState()).toMatchObject({ tonnage: 3, walkMP: 40 });
+  });
+
   describe.each(FIXTURES.map((f) => [f.label, f] as const))(
     '%s Overview wrapper',
     (_label, fx) => {

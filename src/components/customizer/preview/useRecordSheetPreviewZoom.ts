@@ -35,6 +35,8 @@ export const RecordSheetPreviewZoomContext =
 export function useRecordSheetPreviewZoom(
   pageWidth: number,
   pageHeight: number,
+  visible = true,
+  padding?: number,
 ): RecordSheetPreviewZoom {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const [mode, setMode] =
@@ -53,23 +55,25 @@ export function useRecordSheetPreviewZoom(
         container.clientHeight,
         pageWidth,
         pageHeight,
+        padding,
       );
       if (nextZoom === null) return;
       setZoom(nextZoom);
     },
-    [pageHeight, pageWidth],
+    [pageHeight, pageWidth, padding],
   );
 
   React.useEffect(() => {
+    if (!visible) return;
     const current = modeRef.current;
     if (current === 'manual') return;
     applyFit(current);
     // `mode` re-runs this when the user picks a fit mode.
-  }, [applyFit, mode]);
+  }, [applyFit, mode, visible]);
 
   React.useEffect(() => {
     const container = containerRef.current;
-    if (!container || typeof ResizeObserver === 'undefined') return;
+    if (!visible || !container || typeof ResizeObserver === 'undefined') return;
 
     const observer = new ResizeObserver(() => {
       const selected = modeRef.current;
@@ -78,7 +82,7 @@ export function useRecordSheetPreviewZoom(
     });
     observer.observe(container);
     return () => observer.disconnect();
-  }, [applyFit]);
+  }, [applyFit, visible]);
 
   const zoomIn = React.useCallback(() => {
     setMode('manual');

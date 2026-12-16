@@ -5,6 +5,7 @@
  * Provides search and filtering capabilities.
  *
  * @spec openspec/specs/customizer-toolbar/spec.md
+ * @spec openspec/specs/multi-unit-tabs/spec.md
  */
 
 import React, {
@@ -51,6 +52,8 @@ export interface UnitLoadDialogProps {
   /** Whether dialog is open */
   isOpen: boolean;
   isLoadingUnit?: boolean;
+  /** A failure for the selected entry. The library can still be searched. */
+  unitLoadError?: string | null;
   onSelectionChange?: () => void;
   onCreateBlankUnit?: () => void;
   onConfigureNewUnit?: () => void;
@@ -132,6 +135,7 @@ function sortUnitsBySourceAndName(a: UnitWithSource, b: UnitWithSource) {
 export function UnitLoadDialog({
   isOpen,
   isLoadingUnit = false,
+  unitLoadError,
   onSelectionChange,
   onCreateBlankUnit,
   onConfigureNewUnit,
@@ -387,10 +391,20 @@ export function UnitLoadDialog({
       <div
         className={`${cs.dialog.footerBetween} bg-surface-base shrink-0 gap-3 max-sm:flex-col max-sm:items-stretch max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]`}
       >
-        <span className="text-text-theme-secondary text-sm max-sm:w-full">
-          {formatNumberWithSeparators(filteredUnits.length)} unit
-          {filteredUnits.length !== 1 ? 's' : ''} found
-        </span>
+        {unitLoadError ? (
+          <p
+            id={`${titleId}-load-error`}
+            role="alert"
+            className="m-0 min-w-0 text-sm [overflow-wrap:anywhere] text-red-400"
+          >
+            {unitLoadError}
+          </p>
+        ) : (
+          <span className="text-text-theme-secondary text-sm max-sm:w-full">
+            {formatNumberWithSeparators(filteredUnits.length)} unit
+            {filteredUnits.length !== 1 ? 's' : ''} found
+          </span>
+        )}
         {/* Cancel, then the disabled Load Unit with its reason right beside
             it (directly above it on phones, at 13px), so the hint reads as
             why the button is off rather than as a separate label. */}
@@ -414,7 +428,11 @@ export function UnitLoadDialog({
             disabled={!selectedUnit || isLoadingUnit}
             aria-busy={isLoadingUnit}
             aria-describedby={
-              !selectedUnit ? `${titleId}-load-hint` : undefined
+              unitLoadError
+                ? `${titleId}-load-error`
+                : !selectedUnit
+                  ? `${titleId}-load-hint`
+                  : undefined
             }
             className={`${cs.dialog.btnPrimary} ${cs.button.disabledVisible} min-h-11 w-full border border-transparent sm:w-auto`}
           >

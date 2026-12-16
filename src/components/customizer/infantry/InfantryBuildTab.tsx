@@ -17,7 +17,6 @@ import {
   useInfantryIdentityControls,
   useInfantryPlatoonControls,
   useInfantryProtectionControls,
-  useInfantryWeaponControls,
 } from './InfantryBuildTab.logic';
 import {
   InfantryIdentitySection,
@@ -31,20 +30,17 @@ import { InfantryStatusBar } from './InfantryStatusBar';
 
 interface InfantryBuildTabProps {
   readOnly?: boolean;
+  platoonOnly?: boolean;
 }
 
 export function InfantryBuildTab({
   readOnly = false,
+  platoonOnly = false,
 }: InfantryBuildTabProps): React.ReactElement {
   const state = useInfantryStore((s) => s);
   const carryingWeight = computeInfantryStateCarryingWeight(state);
   const identityControls = useInfantryIdentityControls(readOnly);
   const platoonControls = useInfantryPlatoonControls(readOnly);
-  const weaponControls = useInfantryWeaponControls(
-    readOnly,
-    platoonControls.platoonStrength,
-    platoonControls.allowHeavyPrimary,
-  );
   const protectionControls = useInfantryProtectionControls(
     platoonControls.infantryMotive,
   );
@@ -63,32 +59,25 @@ export function InfantryBuildTab({
         readOnly={readOnly}
         controls={platoonControls}
       />
-      <InfantryWeaponsSection readOnly={readOnly} controls={weaponControls} />
-
-      <InfantryProtectionSection
-        readOnly={readOnly}
-        armorKit={protectionControls.armorKit}
-        armorKitOptions={protectionControls.armorKitOptions}
-        specialization={protectionControls.specialization}
-        specializationOptions={protectionControls.specializationOptions}
-        hasAntiMechTraining={protectionControls.hasAntiMechTraining}
-        showSneakSuitError={protectionControls.showSneakSuitError}
-        setArmorKit={protectionControls.setArmorKit}
-        setSpecialization={protectionControls.setSpecialization}
-        setAntiMechTraining={protectionControls.setAntiMechTraining}
-      />
-
-      <InfantryFieldGunsSection
-        readOnly={readOnly}
-        canUseFieldGuns={fieldGunControls.canUseFieldGuns}
-        fieldGuns={fieldGunControls.fieldGuns}
-        addedFieldGunIds={fieldGunControls.addedFieldGunIds}
-        catalog={fieldGunControls.catalog}
-        onAddFieldGun={fieldGunControls.handleAddFieldGun}
-        onRemoveFieldGun={fieldGunControls.handleRemoveFieldGun}
-        onFieldGunAmmo={fieldGunControls.handleFieldGunAmmo}
-      />
-
+      {!platoonOnly && (
+        <>
+          <InfantryWeaponsSection readOnly={readOnly} />
+          <InfantryProtectionSection
+            readOnly={readOnly}
+            {...protectionControls}
+          />
+          <InfantryFieldGunsSection
+            readOnly={readOnly}
+            canUseFieldGuns={fieldGunControls.canUseFieldGuns}
+            fieldGuns={fieldGunControls.fieldGuns}
+            addedFieldGunIds={fieldGunControls.addedFieldGunIds}
+            catalog={fieldGunControls.catalog}
+            onAddFieldGun={fieldGunControls.handleAddFieldGun}
+            onRemoveFieldGun={fieldGunControls.handleRemoveFieldGun}
+            onFieldGunAmmo={fieldGunControls.handleFieldGunAmmo}
+          />
+        </>
+      )}
       <InfantryStatusBar
         platoonStrength={platoonControls.platoonStrength}
         groundMP={platoonControls.groundMP}

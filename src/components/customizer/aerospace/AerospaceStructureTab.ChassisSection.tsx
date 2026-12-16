@@ -15,9 +15,8 @@ import { formatTons } from '@/utils/formatting';
 import { customizerStyles as cs } from '../styles';
 import { SelectOptions, toSelectOptions } from '../tabs/SelectOptions';
 import {
-  SMALL_CRAFT_TONNAGE_OPTIONS,
+  getAerospaceTonnageOptions,
   SUBTYPE_OPTIONS,
-  TONNAGE_OPTIONS,
 } from './AerospaceStructureTab.constants';
 import { FixedWingSupportFields } from './FixedWingSupportFields';
 
@@ -25,29 +24,20 @@ interface ChassisSectionProps {
   readOnly: boolean;
 }
 
-export function ChassisSection({
+export function AerospaceTonnageField({
   readOnly,
 }: ChassisSectionProps): React.ReactElement {
+  const id = React.useId();
   const tonnage = useAerospaceStore((s) => s.tonnage);
-  const techBase = useAerospaceStore((s) => s.techBase);
   const aerospaceSubType = useAerospaceStore((s) => s.aerospaceSubType);
-  const isOmni = useAerospaceStore((s) => s.isOmni);
-  const isFixedWingSupport = useAerospaceStore((s) => s.isFixedWingSupport);
-
   const setTonnage = useAerospaceStore((s) => s.setTonnage);
-  const setAerospaceSubType = useAerospaceStore((s) => s.setAerospaceSubType);
-  const setIsOmni = useAerospaceStore((s) => s.setIsOmni);
-
-  const isSmallCraft = aerospaceSubType === AerospaceSubType.SMALL_CRAFT;
-
-  // Which tonnage options to show based on sub-type
-  const tonnageOptions = useMemo(
-    () => (isSmallCraft ? SMALL_CRAFT_TONNAGE_OPTIONS : TONNAGE_OPTIONS),
-    [isSmallCraft],
-  );
   const tonnageSelectOptions = useMemo(
-    () => toSelectOptions(tonnageOptions, formatTons),
-    [tonnageOptions],
+    () =>
+      toSelectOptions(
+        getAerospaceTonnageOptions(aerospaceSubType, tonnage),
+        formatTons,
+      ),
+    [aerospaceSubType, tonnage],
   );
 
   const handleTonnageChange = useCallback(
@@ -56,6 +46,36 @@ export function ChassisSection({
     },
     [setTonnage],
   );
+
+  return (
+    <div className="mb-4">
+      <label className={cs.text.label} htmlFor={id}>
+        Tonnage
+      </label>
+      <select
+        id={id}
+        value={tonnage}
+        onChange={handleTonnageChange}
+        disabled={readOnly}
+        className={`${cs.select.full} mt-1`}
+        data-testid="aerospace-tonnage-select"
+      >
+        <SelectOptions options={tonnageSelectOptions} />
+      </select>
+    </div>
+  );
+}
+
+export function ChassisSection({
+  readOnly,
+}: ChassisSectionProps): React.ReactElement {
+  const techBase = useAerospaceStore((s) => s.techBase);
+  const aerospaceSubType = useAerospaceStore((s) => s.aerospaceSubType);
+  const isOmni = useAerospaceStore((s) => s.isOmni);
+  const isFixedWingSupport = useAerospaceStore((s) => s.isFixedWingSupport);
+
+  const setAerospaceSubType = useAerospaceStore((s) => s.setAerospaceSubType);
+  const setIsOmni = useAerospaceStore((s) => s.setIsOmni);
 
   const handleSubTypeChange = useCallback(
     (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -83,19 +103,7 @@ export function ChassisSection({
       </div>
 
       {isFixedWingSupport && <FixedWingSupportFields readOnly={readOnly} />}
-      {/* Tonnage */}
-      <div hidden={isFixedWingSupport} className="mb-4">
-        <label className={cs.text.label}>Tonnage</label>
-        <select
-          value={tonnage}
-          onChange={handleTonnageChange}
-          disabled={readOnly}
-          className={`${cs.select.full} mt-1`}
-          data-testid="aerospace-tonnage-select"
-        >
-          <SelectOptions options={tonnageSelectOptions} />
-        </select>
-      </div>
+      {!isFixedWingSupport && <AerospaceTonnageField readOnly={readOnly} />}
 
       {/* Tech Base (read-only display) */}
       <div className="mb-4">

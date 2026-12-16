@@ -12,6 +12,7 @@ import {
   isProtoUltraheavyTonnage,
   protoMountTakesSlot,
 } from '@/utils/construction/protomech';
+import { smallUnitEquipmentName } from '@/utils/construction/smallUnitEquipmentName';
 
 export interface ProtoMechMainGunTabControls {
   hasMainGun: boolean;
@@ -46,7 +47,13 @@ export function useProtoMechMainGunTabControls(
 
   const quad = chassisType === ProtoChassis.QUAD;
   const mounts = useMemo(
-    () => equipment.filter((m) => m.location === ProtoMechLocation.MAIN_GUN),
+    () =>
+      equipment
+        .filter((m) => m.location === ProtoMechLocation.MAIN_GUN)
+        .map((mount) => ({
+          ...mount,
+          name: smallUnitEquipmentName(mount.name, mount.equipmentId),
+        })),
     [equipment],
   );
   const slotLimit = getProtoLocationSlotLimit(

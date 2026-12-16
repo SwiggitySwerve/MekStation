@@ -1,35 +1,25 @@
-/**
- * InfantrySpecializationTab — placeholder
- *
- * Will be wired by `add-infantry-construction` to expose specialization
- * selection: Anti-Mech / Marine / SCUBA / Mountain / XCT / Paratroop / Tunnel
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
- * @wiredBy add-infantry-construction
- */
-
+/** @spec openspec/specs/multi-unit-tabs/spec.md */
 import React from 'react';
+
+import { useInfantryStore } from '@/stores/useInfantryStore';
+
+import { useInfantryProtectionControls } from './InfantryBuildTab.logic';
+import { InfantryProtectionSection } from './InfantryProtectionSection';
 
 export interface InfantrySpecializationTabProps {
   readOnly?: boolean;
   className?: string;
 }
 
-/**
- * Placeholder for the Specialization tab.
- * Construction proposal `add-infantry-construction` will replace the body.
- */
 export function InfantrySpecializationTab({
+  readOnly = false,
   className = '',
 }: InfantrySpecializationTabProps): React.ReactElement {
+  const motive = useInfantryStore((s) => s.infantryMotive);
+  const controls = useInfantryProtectionControls(motive);
   return (
-    <div
-      className={`p-4 ${className}`}
-      data-testid="infantry-specialization-tab"
-    >
-      <p className="text-text-theme-secondary text-sm">
-        Coming soon — this tab will be wired up by add-infantry-construction
-      </p>
+    <div className={className} data-testid="infantry-specialization-tab">
+      <InfantryProtectionSection readOnly={readOnly} {...controls} />
     </div>
   );
 }

@@ -157,7 +157,12 @@ export function BuildStatusLabel({
       <>
         <BuildStateIcon state={state} />
         <span className={`contents ${BUILD_STATUS_KIND_TEXT_CLASS[state]}`}>
-          <span className="min-w-0 truncate">{headlineNote.label}</span>
+          <span
+            data-status-label={headlineNote.amount ? 'with-amount' : undefined}
+            className="min-w-0 truncate"
+          >
+            {headlineNote.label}
+          </span>
           {/* A full word space before the amount, also in the tight phone
               chip ("Runs Hot +11", never "Hot+11"). */}
           {headlineNote.amount && (

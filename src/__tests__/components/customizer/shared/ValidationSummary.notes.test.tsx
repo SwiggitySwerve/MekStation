@@ -101,13 +101,20 @@ describe('ValidationSummary readout warnings', () => {
     // A legal build says so in its heading instead of a green line above a
     // warning row.
     const dialog = screen.getByRole('dialog', {
-      name: /Atlas.*Build Status.*Legal · Runs Hot \+11/,
+      name: /Atlas.*Build Status.*Legal · 1 warning/,
     });
     expect(dialog).not.toHaveTextContent('All construction rules pass');
     const heading = screen.getByRole('heading', {
       name: 'Warning: Runs 11 heat over dissipation',
     });
     const note = heading.closest('[data-validation-note]')!;
+    expect(note).toHaveTextContent('33 heat, 22 dissipation');
+    const toggle = within(note as HTMLElement).getByText('Heat breakdown');
+    const breakdown = toggle.closest('details')!;
+    expect(breakdown.open).toBe(false);
+    expect(breakdown).toHaveTextContent(heatNote.message);
+    fireEvent.click(toggle);
+    expect(breakdown.open).toBe(true);
     expect(note).toHaveTextContent(heatNote.message);
     expect(note).toHaveTextContent('Legal; add heat sinks');
     const fix = screen.getByRole('button', { name: /Go to Structure/ });
@@ -195,7 +202,7 @@ describe('ValidationSummary readout warnings', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /show issues/ }));
     const fix = screen.getByRole('button', { name: /Go to Structure/ });
-    expect(fix).toHaveClass('border-transparent', 'min-h-11');
+    expect(fix).toHaveClass('border-transparent', 'min-h-[44px]');
     expect(fix).not.toHaveClass('bg-surface-raised');
   });
 
@@ -423,6 +430,47 @@ describe('ValidationSummary readout warnings', () => {
     expect(trigger).toHaveTextContent('Ready');
     fireEvent.click(trigger);
     expect(screen.getByRole('dialog')).toHaveTextContent('Not in library');
+  });
+
+  describe('phone preview section bar sizing', () => {
+    const busy: UnitValidationState = { ...valid, isValidating: true };
+
+    it.each([
+      ['Checking…', busy],
+      ['Ready', valid],
+    ])(
+      'caps the static "%s" chip like the issue button so the section switch keeps its width',
+      (text, validation) => {
+        render(<ValidationSummary validation={validation} compact preview />);
+        const status = screen.getByRole('status');
+        expect(status).toHaveTextContent(text);
+        expect(status).toHaveClass('max-w-[55%]', 'shrink', 'min-w-0');
+        expect(status).not.toHaveClass('shrink-0');
+        expect(status).not.toHaveClass('w-full');
+      },
+    );
+
+    it('keeps the issue button group on the same preview cap', () => {
+      render(<ValidationSummary validation={withOneError()} compact preview />);
+      const group = screen.getByRole('group', { name: 'Unit validation' });
+      expect(group).toHaveClass('max-w-[55%]', 'shrink');
+      expect(group).not.toHaveClass('shrink-0');
+    });
+
+    it('still fills its stat-strip column on phone outside the preview', () => {
+      render(<ValidationSummary validation={busy} compact />);
+      const status = screen.getByRole('status');
+      expect(status).toHaveClass('w-full', 'shrink-0');
+      expect(status).not.toHaveClass('max-w-[55%]');
+    });
+
+    it('keeps its natural size on desktop even in the preview', () => {
+      render(<ValidationSummary validation={busy} preview />);
+      const status = screen.getByRole('status');
+      expect(status).toHaveClass('shrink-0');
+      expect(status).not.toHaveClass('w-full');
+      expect(status).not.toHaveClass('max-w-[55%]');
+    });
   });
 
   describe('panel presentation', () => {
