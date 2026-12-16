@@ -27,6 +27,7 @@ export const EMPTY_HIGHLIGHT_PATH: NonNullable<
   HexMapDisplayProps['highlightPath']
 > = [];
 
+/** @spec openspec/specs/tactical-map-interface/spec.md */
 export function buildEffectiveHexTerrainFromProjectionFrame(
   hexTerrain: readonly IHexTerrain[],
   tacticalProjectionFrame: ITacticalMapProjectionFrame | undefined,
@@ -37,8 +38,13 @@ export function buildEffectiveHexTerrainFromProjectionFrame(
   for (const terrain of hexTerrain) {
     terrainByKey.set(coordToKey(terrain.coordinate), terrain);
   }
-  tacticalProjectionFrame.lookup.forEach((projection, key) => {
-    terrainByKey.set(key, projection.terrain);
-  });
-  return Array.from(terrainByKey.values());
+  // Hover and log updates rebuild overlays on the same terrain objects.
+  // Keep the projection and token tweens stable unless the board changes.
+  let changed = terrainByKey.size !== hexTerrain.length;
+  for (const [key, { terrain }] of tacticalProjectionFrame.lookup) {
+    if (terrainByKey.get(key) === terrain) continue;
+    terrainByKey.set(key, terrain);
+    changed = true;
+  }
+  return changed ? Array.from(terrainByKey.values()) : hexTerrain;
 }
