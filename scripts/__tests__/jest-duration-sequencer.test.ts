@@ -176,6 +176,41 @@ describe('DurationSequencer', () => {
     },
   });
 
+  it('runs installed-paper suites exactly once on the unit shard with mm-data', () => {
+    // pr-checks.yml, unit-test shard 3 is the only one with fetched artwork.
+    const printing = 'src/__tests__/service/printing/';
+    const assetSuites = [
+      ...[
+        'bipedPipGeometry',
+        'bipedPipFidelity',
+        'smallUnitInventory',
+        'recordSheetPart3',
+        'capitalTemplated',
+      ].map((name) => printing + name + '.test.ts'),
+      'src/services/printing/svgRecordSheetRenderer/vehicle/__tests__/vehicleAdapter.test.ts',
+    ];
+    const suitePaths = assetSuites.map((name) => fake(name).path);
+    const tests = [...assetSuites, ...tail].map((file) => {
+      const test = fake(file);
+      Object.assign(test.context.config, { displayName: { name: 'unit' } });
+      return test;
+    });
+    const seen: string[] = [];
+    for (let shardIndex = 1; shardIndex <= 4; shardIndex++) {
+      const assigned = new DurationSequencer()
+        .shard(shardIndex % 2 ? tests : [...tests].reverse(), {
+          shardIndex,
+          shardCount: 4,
+        })
+        .map((item) => item.path);
+      expect(assigned.filter((p) => suitePaths.includes(p)).sort()).toEqual(
+        shardIndex === 3 ? [...suitePaths].sort() : [],
+      );
+      seen.push(...assigned);
+    }
+    expect(seen.sort()).toEqual(tests.map((item) => item.path).sort());
+  });
+
   it('partitions a unit-only list with the preload, and a mixed-project list in any order', () => {
     const named = (repoPath: string, name: string): FakeTest => {
       const test = fake(repoPath);

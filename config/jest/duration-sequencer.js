@@ -16,6 +16,7 @@
 const Sequencer = require('@jest/test-sequencer').default;
 
 const {
+  fixedShardsFor,
   loadDurations,
   planShards,
   preloadFor,
@@ -28,14 +29,13 @@ class DurationSequencer extends Sequencer {
     if (tests.length === 0) return [];
     const durations = loadDurations();
     const rootDir = tests[0].context.config.rootDir;
+    const projects = tests.map((test) => test.context.config.displayName);
     const { shardOf } = planShards(
       tests.map((test) => toRepoPath(rootDir, test.path)),
       durations,
       shardCount,
-      preloadFor(
-        tests.map((test) => test.context.config.displayName),
-        shardCount,
-      ),
+      preloadFor(projects, shardCount),
+      fixedShardsFor(projects, shardCount),
     );
     return tests.filter(
       (test) => shardOf.get(toRepoPath(rootDir, test.path)) === shardIndex - 1,
