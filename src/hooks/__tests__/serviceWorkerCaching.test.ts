@@ -22,6 +22,7 @@ interface WorkerFetchEvent {
   waitUntil: (promise: Promise<unknown>) => void;
   data?: { type: string; build?: string };
   source?: { id: string };
+  ports?: { postMessage: (message: unknown) => void }[];
 }
 
 interface AssetResponse {
@@ -217,7 +218,18 @@ function workerHarness(
     await Promise.all(kept);
   }
 
+  function sheetCache(build: string) {
+    const postMessage = jest.fn();
+    handlers.get('message')?.({
+      data: { type: 'RECORD_SHEET_CACHE', build },
+      source: { id: 'current-page' },
+      ports: [{ postMessage }],
+      waitUntil: (promise) => kept.push(promise),
+    });
+    return postMessage.mock.calls;
+  }
   return {
+    sheetCache,
     dispatch,
     network,
     caches,
@@ -232,6 +244,17 @@ function workerHarness(
 }
 
 describe('shipped service worker asset delivery', () => {
+  it('identifies the runtime cache for sheet reads only for the matching production build', () => {
+    const active = workerHarness(null, 'build-B');
+    expect(active.sheetCache('build-B')).toEqual([
+      ['mekstation-runtime-build-B'],
+    ]);
+    expect(active.sheetCache('build-A')).toEqual([[null]]);
+    expect(
+      workerHarness(null, 'development').sheetCache('development'),
+    ).toEqual([[null]]);
+    expect(active.network).not.toHaveBeenCalled();
+  });
   it.each([
     ['/_next/static/chunks/pages/_app.js', 'script'],
     ['/_next/static/chunks/webpack.js', 'script'],
