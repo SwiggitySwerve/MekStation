@@ -9,52 +9,58 @@ import type {
 
 import { TerrainType } from '@/types/gameplay';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
+import { viewerKnownTokenPosition } from '@/utils/gameplay/viewerTokenVisibility';
 
-/**
- * SVG transform applied to the whole render layer. Rules and hit targets stay
- * axial/top-down; this only changes the visual presentation.
+/** Shared projection coefficients for the SVG board and its camera.
+ * @spec openspec/specs/tactical-map-interface/spec.md
  */
+export const TABLETOP_DEPTH = 0.76;
+export const TABLETOP_VERTICAL = Math.sqrt(1 - TABLETOP_DEPTH ** 2);
+const LEGACY_OBLIQUE = { shear: 0.28, depth: 0.72 };
+const ORTHOGRAPHIC = { shear: 0, depth: TABLETOP_DEPTH };
+
+function planeFor(mode: Exclude<MapProjectionMode, 'topDown'>) {
+  return mode === 'tabletop' ? ORTHOGRAPHIC : LEGACY_OBLIQUE;
+}
+
 export function getMapProjectionTransform(
   mode: MapProjectionMode,
   rotationStep: MapIsometricRotationStep = 0,
 ): string | undefined {
   if (mode === 'topDown') return undefined;
-  // Audit 2026-06-09 C-15: compose rotate BEFORE shear. SVG applies the
-  // RIGHTMOST transform-list entry to points first, so `matrix(shear)
-  // rotate(θ)` rotates the axial layout and then shears it — matching the
-  // depth/occlusion model (isometricDepthKey/rotateAxialCamera), which
-  // rotates hex coordinates first and projects afterwards. The previous
-  // `rotate(θ) matrix(shear)` order sheared first and visibly distorted the
-  // map at rotation steps 2-4 while the paint order assumed the rotated grid.
-  return `matrix(1 0 0.28 0.72 0 0) rotate(${rotationStep * 60})`;
+  const { shear, depth } = planeFor(mode);
+  // SVG applies transforms from right to left. Rotate the world before
+  // foreshortening it so the camera and ground depth order stay in sync.
+  const plane =
+    shear === 0 ? `scale(1 ${depth})` : `matrix(1 0 ${shear} ${depth} 0 0)`;
+  return `${plane} rotate(${rotationStep * 60})`;
 }
 
 export function isIsometricProjection(mode: MapProjectionMode): boolean {
   return mode === 'isometric2d' || mode === 'isometricPreview';
 }
 
-/**
- * Project a top-down pixel point through the SAME transform the render
- * layer applies via `getMapProjectionTransform` (audit 2026-06-09 G:
- * camera centering must share the layer's projection math).
- *
- * SVG applies the RIGHTMOST transform-list entry first, so
- * `matrix(1 0 0.28 0.72 0 0) rotate(θ)` rotates the point by θ and
- * THEN shears it: x' = xr + 0.28·yr, y' = 0.72·yr. Top-down mode is
- * the identity. Keep this in lockstep with `getMapProjectionTransform`
- * above — they are two views of one projection.
- */
+/** Rotate once in the ground plane before depth sorting or foreshortening. */
+export function rotateMapPoint(
+  point: { readonly x: number; readonly y: number },
+  rotationStep: number,
+): { x: number; y: number } {
+  const theta = (rotationStep * Math.PI) / 3;
+  const cos = Math.cos(theta);
+  const sin = Math.sin(theta);
+  return { x: point.x * cos - point.y * sin, y: point.x * sin + point.y * cos };
+}
+
+/** The camera snaps to whole steps. Animated vertices can pass partial steps. */
 export function projectMapPoint(
   point: { readonly x: number; readonly y: number },
   mode: MapProjectionMode,
-  rotationStep: MapIsometricRotationStep = 0,
+  rotationStep = 0,
 ): { x: number; y: number } {
   if (mode === 'topDown') return { x: point.x, y: point.y };
-  // SVG rotate(θ) maps (x, y) → (x·cosθ − y·sinθ, x·sinθ + y·cosθ).
-  const theta = (rotationStep * 60 * Math.PI) / 180;
-  const rotatedX = point.x * Math.cos(theta) - point.y * Math.sin(theta);
-  const rotatedY = point.x * Math.sin(theta) + point.y * Math.cos(theta);
-  return { x: rotatedX + 0.28 * rotatedY, y: 0.72 * rotatedY };
+  const { shear, depth } = planeFor(mode);
+  const rotated = rotateMapPoint(point, rotationStep);
+  return { x: rotated.x + shear * rotated.y, y: depth * rotated.y };
 }
 
 export function rotateAxialCamera(
@@ -106,13 +112,6 @@ export interface IsometricTerrainOccluderInfo {
   readonly rotationStep: number;
   readonly occludedUnitIds: readonly string[];
   readonly reasons: readonly string[];
-}
-
-function displayPositionForToken(token: IUnitToken): IHexCoordinate {
-  if (token.fogStatus === 'lastKnown' && token.lastKnownPosition) {
-    return token.lastKnownPosition;
-  }
-  return token.position;
 }
 
 function formatSignedElevation(elevation: number): string {
@@ -182,8 +181,9 @@ export function deriveIsometricTerrainOcclusionInfo({
   const info: IsometricTerrainOcclusionInfo[] = [];
 
   for (const token of tokens) {
-    if (token.fogStatus === 'hidden') continue;
-    const position = displayPositionForToken(token);
+    // Only a hex the viewer may know the unit by; never a fogged live hex.
+    const position = viewerKnownTokenPosition(token);
+    if (!position) continue;
     const unitElevation =
       terrainLookup.get(coordToKey(position))?.elevation ?? 0;
 

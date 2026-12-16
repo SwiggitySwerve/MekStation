@@ -1,0 +1,104 @@
+/**
+ * A locked attack target that has dropped into fog (the plan survives a
+ * skipped weapon phase into the next turn) is shown as its last-known ghost.
+ * The command preview must bind to the hex the viewer knows it by, the
+ * ghost hex, and never to the projection on its live hex, whose key the
+ * token's `position` still carries. A visible target binds to its live hex.
+ *
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ */
+import { describe, expect, it } from '@jest/globals';
+
+import type { IGameSession, IUnitToken, IWeaponStatus } from '@/types/gameplay';
+
+import { createRecoveredGridFromSession } from '@/engine/InteractiveSession.recovery';
+import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
+import { GamePhase, GameSide } from '@/types/gameplay';
+import { createGameSession } from '@/utils/gameplay/gameSession';
+import { baseGameUnit } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
+
+import { buildCommandPreviewInputs } from '../GameplayLayout.commandPreview';
+
+const ATTACKER_HEX = { q: 0, r: 0 };
+// The live hex is projected before the ghost hex (projection order is by q).
+const LIVE_HEX = { q: 2, r: 0 };
+const GHOST_HEX = { q: 4, r: 0 };
+
+const weapon = {
+  id: 'laser',
+  name: 'Large Laser',
+  location: 'right_arm',
+  heat: 8,
+  damage: 8,
+  destroyed: false,
+  firedThisTurn: false,
+  ranges: { short: 5, medium: 10, long: 15 },
+} satisfies IWeaponStatus;
+
+function encounter(): IGameSession {
+  const base = createGameSession(
+    { mapRadius: 6, turnLimit: 0, optionalRules: [], victoryConditions: [] },
+    [
+      baseGameUnit({ id: 'attacker' }),
+      baseGameUnit({ id: 'target', side: GameSide.Opponent }),
+    ],
+  );
+  const units = base.currentState.units;
+  return {
+    ...base,
+    currentState: {
+      ...base.currentState,
+      phase: GamePhase.WeaponAttack,
+      units: {
+        attacker: { ...units.attacker, position: ATTACKER_HEX },
+        target: { ...units.target, position: LIVE_HEX },
+      },
+    },
+  };
+}
+
+function tokensFor(
+  session: IGameSession,
+  targetView: 'visible' | 'lastKnown',
+): IUnitToken[] {
+  const token = (unitId: string) => {
+    const state = session.currentState.units[unitId];
+    return unitStateToToken(unitId, state, { name: unitId, side: state.side });
+  };
+  return [
+    { ...token('attacker'), fogStatus: 'visible' },
+    targetView === 'visible'
+      ? { ...token('target'), fogStatus: 'visible' }
+      : {
+          ...token('target'),
+          fogStatus: 'lastKnown',
+          lastKnownPosition: GHOST_HEX,
+        },
+  ];
+}
+
+function previewHex(targetView: 'visible' | 'lastKnown') {
+  const session = encounter();
+  return buildCommandPreviewInputs({
+    currentState: session.currentState,
+    events: session.events,
+    selectedUnitId: 'attacker',
+    activeTargetId: 'target',
+    tokens: tokensFor(session, targetView),
+    unitBindings: session.units,
+    mapRadius: 6,
+    grid: createRecoveredGridFromSession(session),
+    unitWeapons: { attacker: [weapon] },
+    hitChance: null,
+  }).combatInfo?.hex;
+}
+
+describe('command preview for a fogged locked target', () => {
+  it('binds a last-known target to its ghost hex, never its live hex', () => {
+    expect(previewHex('lastKnown')).toEqual(GHOST_HEX);
+  });
+
+  it('binds a visible target to its live hex', () => {
+    expect(previewHex('visible')).toEqual(LIVE_HEX);
+  });
+});

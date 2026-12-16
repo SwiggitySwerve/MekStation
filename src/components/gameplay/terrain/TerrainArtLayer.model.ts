@@ -8,6 +8,8 @@ import {
   visualKeyFor,
 } from '@/utils/terrain/terrainVisualMap';
 
+import { needsIllustratedGround } from './TerrainCartography.model';
+
 export interface TerrainArtStack {
   readonly base: TerrainVisualKey | null;
   readonly secondary: TerrainVisualKey | null;
@@ -95,6 +97,20 @@ export function resolveTerrainStack(
   features: readonly ITerrainFeature[] | undefined,
 ): TerrainArtStack {
   return features && features.length > 0 ? resolveStack(features) : EMPTY_STACK;
+}
+
+/**
+ * Stack drawn on the illustrated SVG board. Roads and textured terrain
+ * without a visual key (fields, sand, swamp, ...) sit on drawn clear
+ * ground instead of a flat colour. `resolveTerrainStack` stays the
+ * shared resolver for other consumers (3D colours, board surround).
+ */
+export function resolveBoardTerrainStack(
+  features: readonly ITerrainFeature[] | undefined,
+): TerrainArtStack {
+  const stack = resolveTerrainStack(features);
+  if (stack.base || !needsIllustratedGround(features)) return stack;
+  return { ...stack, base: 'clear' };
 }
 
 export function flatFillFor(
