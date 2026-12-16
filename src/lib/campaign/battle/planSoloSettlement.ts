@@ -39,6 +39,10 @@ import {
 } from '../processors/planBattleOutcome';
 import { processSettlementRepairQueue } from '../processors/repairQueueBuilderProcessor';
 import { applySalvage } from '../processors/salvageProcessor';
+import {
+  labelSoloSalvage,
+  soloOpponentDesignations,
+} from './soloSalvageDesignation';
 import { soloUnitCondition } from './soloUnitCondition';
 
 interface ISoloDeployment {
@@ -177,8 +181,14 @@ export function planSoloSettlement(
     throw new Error('Cannot attribute the complete battle outcome');
   const salvaged = applySalvage(combat, plan.campaign);
   const allocation = salvaged.campaign.salvageReports?.[matchId];
-  if (!salvaged.summary.allocationCreated || !allocation)
+  const allocated = salvaged.campaign.salvageAllocations?.[matchId];
+  if (!salvaged.summary.allocationCreated || !allocation || !allocated)
     throw new Error('Unable to apply battle salvage');
+  const labelled = labelSoloSalvage(
+    allocated,
+    allocation,
+    soloOpponentDesignations(battle.session.units, combat.unitDeltas),
+  );
   const unitCombatStates = { ...salvaged.campaign.unitCombatStates };
   for (const id of plan.summary.unitsUpdated) {
     unitCombatStates[id] = soloUnitCondition(
@@ -186,7 +196,18 @@ export function planSoloSettlement(
       unitMaxStates[id].maxStructurePerLocation,
     );
   }
-  const applied = { ...salvaged.campaign, unitCombatStates };
+  const applied = {
+    ...salvaged.campaign,
+    salvageAllocations: {
+      ...salvaged.campaign.salvageAllocations,
+      [matchId]: labelled.allocation,
+    },
+    salvageReports: {
+      ...salvaged.campaign.salvageReports,
+      [matchId]: labelled.report,
+    },
+    unitCombatStates,
+  };
   const queued = processSettlementRepairQueue(
     {
       ...applied,

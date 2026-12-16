@@ -177,6 +177,31 @@ describe('solo campaign battles choice', () => {
     expect(useCampaignStore().getState().campaign?.name).toBe('Solo Lance');
   });
 
+  it('describes the mode honestly without calling it development only', () => {
+    render(<CreateCampaignPage />);
+    const toggle = screen.getByRole('checkbox', {
+      name: 'Solo campaign battles',
+    });
+    expect(toggle).not.toBeChecked();
+    expect(toggle).not.toHaveAccessibleDescription(/development only/i);
+    expect(toggle).toHaveAccessibleDescription(/still in development/i);
+    expect(toggle).toHaveAccessibleDescription(
+      /opens solo operations instead of the ordinary campaign dashboard/i,
+    );
+    expect(toggle).toHaveAccessibleDescription(
+      /computer-controlled opponents/i,
+    );
+    expect(toggle).toHaveAccessibleDescription(
+      /at least one unit and one pilot/i,
+    );
+    expect(toggle).toHaveAccessibleDescription(
+      /damage.*carr(y|ies) into later missions/i,
+    );
+    expect(toggle).toHaveAccessibleDescription(
+      /server.*only the browser or app that created it can open it/i,
+    );
+  });
+
   it('is off by default and keeps the ordinary path', async () => {
     render(<CreateCampaignPage />);
     const toggle = screen.getByRole('checkbox', {

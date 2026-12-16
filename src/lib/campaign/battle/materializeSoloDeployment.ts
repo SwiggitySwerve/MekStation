@@ -19,7 +19,7 @@ import {
   selectOpponentUnits,
   type AssignedForceUnit,
 } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
-import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
+import { representativeUnitByRef } from '@/lib/campaign/wizard/representativeUnits';
 import { getEncounterService } from '@/services/encounter/EncounterService';
 import { getForceRepository } from '@/services/forces/ForceRepository';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
@@ -93,7 +93,7 @@ function opponentUnits(
 ): readonly AssignedForceUnit[] {
   if (opponentRef === undefined)
     return selectOpponentUnits({ count, seed: `${campaignId}:${missionId}` });
-  if (!WIZARD_REPRESENTATIVE_UNITS.some((unit) => unit.unitRef === opponentRef))
+  if (!representativeUnitByRef(opponentRef))
     throw new Error('Unsupported opponent design');
   return Array.from({ length: count }, () => ({ unitRef: opponentRef }));
 }

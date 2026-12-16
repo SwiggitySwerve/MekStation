@@ -33,7 +33,7 @@ describe('SoloRosterPanel', () => {
     expect(summary).toHaveTextContent('3 units');
     expect(summary).toHaveTextContent('1 eligible');
     expect(summary).toHaveTextContent('2 not eligible');
-    expect(summary).toHaveTextContent('3 active repairs');
+    expect(summary).toHaveTextContent('3 repair tickets');
     expect(within(region).queryAllByRole('link')).toHaveLength(0);
     expect(within(region).queryAllByRole('button')).toHaveLength(0);
   });
@@ -182,7 +182,91 @@ describe('SoloRosterPanel', () => {
     expect(within(atlas).getByText('No active repairs')).toBeInTheDocument();
     expect(
       screen.getByRole('list', { name: 'Roster Summary' }),
-    ).toHaveTextContent('0 active repairs');
+    ).toHaveTextContent('No open repair tickets');
+  });
+
+  it('names a unit once when its name already carries the chassis and variant, and keeps a differing nickname', () => {
+    render(
+      <SoloRosterPanel
+        desk={desk([
+          rosterUnit(
+            projection('u-mad', 'Marauder MAD-3R', 'Marauder MAD-3R', 'p-ana'),
+          ),
+          rosterUnit(projection('u-bigmac', 'Big Mac', 'Marauder MAD-3R')),
+        ])}
+      />,
+    );
+    const marauder = screen.getByTestId('solo-roster-unit-u-mad');
+    expect(
+      within(marauder).getByRole('heading', { level: 3 }),
+    ).toHaveTextContent(/^Marauder MAD-3R$/);
+    expect(
+      within(screen.getByTestId('solo-roster-unit-u-bigmac')).getByRole(
+        'heading',
+        { level: 3 },
+      ),
+    ).toHaveTextContent(/^Big Mac Marauder MAD-3R$/);
+  });
+
+  it('counts open repairs by their saved status and says they cannot progress here yet', () => {
+    const queued: IRepairTicket[] = Array.from({ length: 13 }, (_, i) => ({
+      ...repairs[0],
+      ticketId: `t-q${i}`,
+      status: 'queued',
+    }));
+    render(
+      <SoloRosterPanel
+        desk={{
+          ...desk([
+            rosterUnit(projection('u-atlas', 'Atlas', 'AS7-D', 'p-ana')),
+          ]),
+          repairs: queued,
+        }}
+      />,
+    );
+    const summary = screen.getByRole('list', { name: 'Roster Summary' });
+    expect(summary).toHaveTextContent('13 repair tickets: 13 queued');
+    expect(summary).not.toHaveTextContent('active repair');
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'Repairs cannot progress in Solo Operations yet. Open tickets keep their status and hours.',
+    );
+  });
+
+  it('breaks mixed repair statuses out with one count each', () => {
+    render(<SoloRosterPanel desk={fullDesk} />);
+    expect(
+      screen.getByRole('list', { name: 'Roster Summary' }),
+    ).toHaveTextContent(
+      '3 repair tickets: 1 queued, 1 in progress, 1 parts needed',
+    );
+  });
+
+  it('says a destroyed unit cannot be restored in Solo Operations yet', () => {
+    const wreck = {
+      ...projection('u-wreck', 'Hunchback', 'HBK-4G'),
+      readiness: 'Destroyed' as const,
+    };
+    render(
+      <SoloRosterPanel desk={{ ...desk([rosterUnit(wreck)]), repairs: [] }} />,
+    );
+    expect(
+      screen.getByRole('list', { name: 'Roster Summary' }),
+    ).toHaveTextContent('No open repair tickets');
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'Repairs cannot progress in Solo Operations yet, so Hunchback HBK-4G cannot be restored.',
+    );
+  });
+
+  it('adds no repair note when nothing is open or destroyed', () => {
+    render(
+      <SoloRosterPanel
+        desk={{
+          ...desk([rosterUnit(projection('u-wasp', 'Wasp', 'WSP-1A'))]),
+          repairs: [],
+        }}
+      />,
+    );
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
   });
 
   it('states an empty roster plainly', () => {

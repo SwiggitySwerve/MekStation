@@ -22,6 +22,7 @@ import {
   repairStatusLabel,
   repairTarget,
   unmatchedParts,
+  variantSuffix,
   type IConditionGroup,
   type IRosterUnitView,
 } from './soloRosterModel';
@@ -241,6 +242,7 @@ export function SoloRosterUnitCard({
   const headingId = useId();
   const { entry, pilot, pilotId, forces, repairs } = view;
   const name = entry.unit.unitName;
+  const variant = variantSuffix(name, entry.unit.chassisVariant);
   return (
     <article
       aria-labelledby={headingId}
@@ -249,10 +251,15 @@ export function SoloRosterUnitCard({
     >
       <header className="flex flex-wrap items-start justify-between gap-2">
         <h3 id={headingId} className="text-text-theme-primary font-semibold">
-          {name}{' '}
-          <span className="text-text-theme-secondary text-sm font-normal">
-            {entry.unit.chassisVariant}
-          </span>
+          {name}
+          {variant ? (
+            <>
+              {' '}
+              <span className="text-text-theme-secondary text-sm font-normal">
+                {variant}
+              </span>
+            </>
+          ) : null}
         </h3>
         <span className="flex flex-wrap gap-1">
           <Badge variant={READINESS_BADGE[entry.readiness]} size="sm">

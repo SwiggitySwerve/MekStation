@@ -1,3 +1,5 @@
+import type { ISalvageCandidate } from '@/types/campaign/Salvage';
+
 /**
  * @spec openspec/specs/campaign-combat-loop/spec.md
  * @spec openspec/specs/campaign-authority/spec.md
@@ -6,6 +8,8 @@ import {
   readSoloSource,
   soloDatabase,
 } from '@/lib/campaign/authority/soloAuthority';
+import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
+import { applySalvage } from '@/lib/campaign/processors/salvageProcessor';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
 import { GameSide } from '@/types/gameplay';
@@ -85,6 +89,44 @@ it.each(['snapshot', 'journal'] as const)(
     );
     expect(body.salvageAllocations![id].processed).toBe(true);
     expect(body.salvageReports![id].matchId).toBe(id);
+    // The session names the Locust after its pilot. Only the unit label
+    // changes: order, shares and every amount match unlabelled salvage.
+    const raw = applySalvage(
+      outcome.combat,
+      deserializeCampaignBody(before.record.body),
+    ).campaign;
+    const named = (candidates: readonly ISalvageCandidate[]) =>
+      candidates.map((c) =>
+        c.source === 'unit' ? { ...c, designation: 'Locust LCT-1V' } : c,
+      );
+    const rawReport = raw.salvageReports![id];
+    const rawAllocation = raw.salvageAllocations![id];
+    expect(
+      rawReport.candidates.filter((c) => c.source === 'unit'),
+    ).toHaveLength(1);
+    expect(
+      final.session.units.find((u) => u.side !== GameSide.Player),
+    ).toMatchObject({ name: 'Derek', unitRef: 'locust-lct-1v' });
+    expect(body.salvageReports![id]).toEqual({
+      ...rawReport,
+      candidates: named(rawReport.candidates),
+    });
+    expect(body.salvageAllocations![id]).toEqual({
+      ...rawAllocation,
+      pool: {
+        ...rawAllocation.pool,
+        candidates: named(rawAllocation.pool.candidates),
+      },
+      mercenaryAward: {
+        ...rawAllocation.mercenaryAward,
+        candidates: named(rawAllocation.mercenaryAward.candidates),
+      },
+      employerAward: {
+        ...rawAllocation.employerAward,
+        candidates: named(rawAllocation.employerAward.candidates),
+      },
+    });
+    expect(receipt.salvageValue).toBe(rawReport.totalValueMercenary);
     expect(body.repairQueue?.some((ticket) => ticket.unitId === unitId)).toBe(
       true,
     );

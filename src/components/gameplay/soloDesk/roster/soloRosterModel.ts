@@ -19,6 +19,7 @@ import {
   repairStatusDisplayLabel,
 } from '@/components/campaign/campaignStatusLabels';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
+import { plural } from '@/utils/formatting/plural';
 import { getLocationDisplayName } from '@/utils/gameplay/hitLocation';
 
 export interface IConditionMeasure {
@@ -72,9 +73,18 @@ export function pilotStatusLabel(pilot: SerializedCampaignRosterEntry): string {
   return pilotStatusDisplayLabel(pilot.status);
 }
 
-export function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+/**
+ * The chassis and variant to show after a unit's name, or empty when the name
+ * already carries them. A nickname that differs keeps its chassis beside it.
+ */
+export function variantSuffix(
+  unitName: string,
+  chassisVariant: string,
+): string {
+  return unitName.includes(chassisVariant) ? '' : chassisVariant;
 }
+
+export { plural };
 
 /** Saved keys are combat locations; other unit types keep their own codes. */
 export function locationLabel(key: string): string {

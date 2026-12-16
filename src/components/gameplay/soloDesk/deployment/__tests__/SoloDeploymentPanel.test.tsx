@@ -437,7 +437,7 @@ describe('SoloDeploymentPanel — reviewing, waiting and playing', () => {
     });
     expect(settings).toHaveTextContent('Rough');
     expect(settings).toHaveTextContent('5 hexes');
-    expect(settings).toHaveTextContent('10 turns');
+    expect(settings).toHaveTextContent('Ends when turn 10 begins');
     expect(settings).toHaveTextContent('Locust LCT-1V');
     expect(
       within(panel).getByRole('region', { name: 'Offered terms' }),
@@ -456,6 +456,38 @@ describe('SoloDeploymentPanel — reviewing, waiting and playing', () => {
     );
     expect(onCancel).toHaveBeenCalledWith('launch-7');
   });
+
+  it('names opposing units by their design name and keeps an unknown reference as sent', () => {
+    renderPanel(
+      desk({ ...review, opponents: ['locust-lct-1v', 'custom-ref-9'] }),
+    );
+    const lineup = screen.getByRole('list', { name: 'Opposing lineup' });
+    const items = within(lineup).getAllByRole('listitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Locust LCT-1V',
+      'custom-ref-9',
+    ]);
+  });
+
+  it.each([
+    [1, 'Ends when turn 1 begins'],
+    [3, 'Ends when turn 3 begins'],
+    [200, 'Ends when turn 200 begins'],
+  ])(
+    'explains the turn limit %i as the turn the battle stops at',
+    (turnLimit, cutoff) => {
+      renderPanel(
+        desk({ ...review, settings: { ...review.settings, turnLimit } }),
+      );
+      const settings = screen.getByRole('region', { name: 'Battle settings' });
+      const label = within(settings).getByText('Turn limit');
+      expect(label.tagName).toBe('DT');
+      expect(label.nextElementSibling).toHaveTextContent(
+        new RegExp(`^${cutoff}$`),
+      );
+      expect(settings).not.toHaveTextContent(/\bturns\b/);
+    },
+  );
 
   it('names the matched opponent when the server chose it', () => {
     const matched = {

@@ -49,6 +49,20 @@ describe('wizard representative units', () => {
       expect(catalogEntry?.weightClass).toBe(representativeUnit.weightClass);
       expect(catalogEntry?.tonnage).toBeGreaterThan(0);
       expect(fullUnit?.tonnage).toBe(catalogEntry?.tonnage);
+      // The wizard's stock cards and enrollment tonnage come from these facts;
+      // they must equal the canonical design, never a generic template.
+      const movement = fullUnit?.movement as
+        | { readonly walk?: number; readonly jump?: number }
+        | undefined;
+      expect({
+        tonnage: representativeUnit.tonnage,
+        walkMP: representativeUnit.walkMP,
+        jumpMP: representativeUnit.jumpMP,
+      }).toEqual({
+        tonnage: fullUnit?.tonnage,
+        walkMP: movement?.walk,
+        jumpMP: movement?.jump ?? 0,
+      });
       expect(catalogEntry?.bv ?? 0).toBeGreaterThan(0);
       expect(catalogEntry?.bv).not.toBe(PLACEHOLDER_BV);
     }

@@ -1,14 +1,25 @@
 /**
  * Read-only roster, readiness and repair overview for the campaign desk.
  * Deployment choices, rules and finances live in their own panels.
+ * Solo Operations has no repair time yet, so open tickets never advance and
+ * destroyed units cannot be restored; the panel says so instead of implying
+ * active work.
  * @spec openspec/specs/campaign-combat-loop/spec.md
  * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import { useId, useMemo, type ReactElement } from 'react';
 
+import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
-import { buildRosterView, plural } from './soloRosterModel';
+import { repairStatusDisplayLabel } from '@/components/campaign/campaignStatusLabels';
+
+import {
+  buildRosterView,
+  plural,
+  variantSuffix,
+  type IRosterView,
+} from './soloRosterModel';
 import {
   PilotFacts,
   RepairItems,
@@ -16,6 +27,48 @@ import {
 } from './SoloRosterUnitCard';
 
 const subheadingClass = 'text-text-theme-primary text-sm font-semibold';
+
+function openTickets(view: IRosterView): readonly IRepairTicket[] {
+  return [
+    ...view.units.flatMap((unit) => unit.repairs),
+    ...view.unlinkedRepairs,
+  ];
+}
+
+/** "13 repair tickets: 13 queued", counted by each ticket's saved status. */
+function repairSummary(tickets: readonly IRepairTicket[]): string {
+  if (tickets.length === 0) return 'No open repair tickets';
+  const counts = new Map<string, number>();
+  for (const ticket of tickets) {
+    const label = repairStatusDisplayLabel(ticket.status).toLowerCase();
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  const parts = [...counts].map(([label, count]) => `${count} ${label}`);
+  return `${plural(tickets.length, 'repair ticket')}: ${parts.join(', ')}`;
+}
+
+function repairNotice(
+  view: IRosterView,
+  ticketCount: number,
+): string | undefined {
+  const wrecks = view.units
+    .filter((unit) => unit.entry.readiness === 'Destroyed')
+    .map(({ entry: { unit } }) =>
+      [unit.unitName, variantSuffix(unit.unitName, unit.chassisVariant)]
+        .filter(Boolean)
+        .join(' '),
+    );
+  if (wrecks.length === 0 && ticketCount === 0) return undefined;
+  const lead = 'Repairs cannot progress in Solo Operations yet';
+  return [
+    wrecks.length > 0
+      ? `${lead}, so ${wrecks.join(', ')} cannot be restored.`
+      : `${lead}.`,
+    ticketCount > 0 ? 'Open tickets keep their status and hours.' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
 
 export function SoloRosterPanel({
   desk,
@@ -26,6 +79,8 @@ export function SoloRosterPanel({
   const reserveId = useId();
   const unlinkedId = useId();
   const view = useMemo(() => buildRosterView(desk), [desk]);
+  const tickets = openTickets(view);
+  const notice = repairNotice(view, tickets.length);
   const summary = [
     plural(view.units.length, 'unit'),
     `${view.counts.eligible} eligible`,
@@ -33,7 +88,7 @@ export function SoloRosterPanel({
       ? [`${view.counts.risky} eligible with risk`]
       : []),
     `${view.counts.blocked} not eligible`,
-    plural(view.activeRepairs, 'active repair'),
+    repairSummary(tickets),
   ];
   return (
     <section
@@ -54,6 +109,12 @@ export function SoloRosterPanel({
           ))}
         </ul>
       </header>
+
+      {notice ? (
+        <p role="note" className="text-text-theme-secondary text-sm">
+          {notice}
+        </p>
+      ) : null}
 
       {view.units.length > 0 ? (
         <ul aria-label="Roster Units" className="grid gap-3 lg:grid-cols-2">

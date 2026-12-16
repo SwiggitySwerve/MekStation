@@ -6,7 +6,7 @@
  * @spec openspec/specs/campaign-combat-loop/spec.md
  * @spec openspec/specs/campaign-presets/spec.md
  */
-import { useMemo, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, type ReactElement } from 'react';
 
 import type { SoloSettlementReceipt } from '@/types/campaign/SoloSettlement';
 import type { IGameSession, IGameState } from '@/types/gameplay';
@@ -17,6 +17,7 @@ import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
 import { Button } from '@/components/ui/Button';
 import { GameStatus } from '@/types/gameplay';
 import { victoryReasonLabel } from '@/utils/gameplay/postBattleReport';
+import { scrollArrivalToTop } from '@/utils/scrollParent';
 
 import { SoloBattleReplay } from './SoloBattleReplay';
 import {
@@ -49,6 +50,22 @@ const OUTCOME_TONE = {
 } as const;
 
 export const BATTLE_RULES_TITLE = 'Rules used in this battle';
+
+/**
+ * The battle can end while the page is scrolled down to the orders, so the
+ * review opens at the top of its scrolling page with the heading focused.
+ * Runs once per arrival; scrubbing, refreshes and applying never move it.
+ */
+function useArrivalFocus() {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const target = heading.current;
+    if (!target) return;
+    scrollArrivalToTop(target);
+    target.focus({ preventScroll: true });
+  }, []);
+  return heading;
+}
 
 function RecordedBattleRules({
   session,
@@ -95,11 +112,16 @@ export function SoloBattleReview({
   const complete = session.currentState.status === GameStatus.Completed;
   const receiptMatches = !receipt || receipt.matchId === report.matchId;
   const canApply = complete && !receipt;
+  const heading = useArrivalFocus();
 
   return (
     <div className="flex flex-col gap-4" data-testid="solo-battle-review">
       <header className={panelClass}>
-        <h1 className="text-text-theme-primary text-xl font-bold">
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="text-text-theme-primary focus-visible:ring-text-theme-primary rounded text-xl font-bold focus-visible:ring-2 focus-visible:outline-none"
+        >
           {complete ? 'Battle complete' : 'Battle not finished'}
         </h1>
         <p
@@ -126,7 +148,9 @@ export function SoloBattleReview({
             </dd>
           </div>
           <div>
-            <dt className="text-text-theme-secondary text-xs">Turns Played</dt>
+            <dt className="text-text-theme-secondary text-xs">
+              {complete ? 'Ended on turn' : 'Current turn'}
+            </dt>
             <dd
               className="text-text-theme-primary text-sm font-medium"
               data-testid="solo-review-turns"

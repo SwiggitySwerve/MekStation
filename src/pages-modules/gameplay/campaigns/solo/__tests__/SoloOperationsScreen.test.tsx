@@ -507,3 +507,182 @@ it('discards a delayed load when the player leaves the battle and only opens rep
   await user.click(button('Replay First contact'));
   expect(onOpen).toHaveBeenCalledWith(matchId);
 });
+const reviewOperation = (launchId: string) => ({
+  kind: 'review',
+  request: {
+    campaignId,
+    launchId,
+    expected: head,
+    selection: { rosterUnitIds: ['one'], forceId: 'alpha' },
+    rulesDigest: rules.digest,
+    rosterDigest: 'roster',
+    scenarioDigest: 'scenario',
+  },
+  settings: {
+    terrain: 'clear',
+    radius: 5,
+    turnLimit: 10,
+    rosterUnitIds: ['one'],
+    forceId: 'alpha',
+  },
+  offer: desk().offers[0],
+  opponents: ['locust-lct-1v'],
+});
+it('retries a deployment review whose reply was lost with the same review id, and mints a new id once the inputs change', async () => {
+  const user = userEvent.setup();
+  request
+    .mockResolvedValueOnce(respond({ desk: desk() }))
+    .mockRejectedValueOnce(new Error('fetch failed'))
+    .mockRejectedValueOnce(new Error('fetch failed'));
+  render(<SoloOperationsScreen campaignId={campaignId} onOpen={jest.fn()} />);
+  await user.click(
+    await screen.findByRole('button', { name: 'Review deployment' }),
+  );
+  expect(await screen.findByRole('alert')).toHaveTextContent(/retry|reload/i);
+  await user.click(button('Review deployment'));
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(3));
+  expect(command(1).kind).toBe('Prepare');
+  expect(command(2)).toEqual(command(1));
+  request.mockRejectedValueOnce(new Error('fetch failed'));
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Terrain' }),
+    'urban',
+  );
+  await waitFor(() => expect(button('Review deployment')).toBeEnabled());
+  await user.click(button('Review deployment'));
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(4));
+  expect(command(3).input.terrain).toBe('urban');
+  expect(command(3).input.commandId).not.toEqual(command(1).input.commandId);
+});
+it.each([
+  ['the review reply was lost but the cancel was saved', 'prepare'],
+  ['the review was saved but the cancel reply was lost', 'cancel'],
+] as const)(
+  'mints a new review id for the same inputs after %s',
+  async (_case, lost) => {
+    const user = userEvent.setup();
+    const reviewed = async () =>
+      respond({
+        desk: {
+          ...desk(),
+          operation: reviewOperation(command(1).input.commandId),
+        },
+      });
+    const failure = () => Promise.reject(new Error('fetch failed'));
+    request
+      .mockResolvedValueOnce(respond({ desk: desk() }))
+      .mockImplementationOnce(lost === 'prepare' ? failure : reviewed)
+      .mockImplementationOnce(lost === 'prepare' ? reviewed : failure)
+      .mockResolvedValueOnce(respond({ desk: desk() }))
+      .mockResolvedValueOnce(respond({ desk: desk() }));
+    render(<SoloOperationsScreen campaignId={campaignId} onOpen={jest.fn()} />);
+    await user.click(
+      await screen.findByRole('button', { name: 'Review deployment' }),
+    );
+    if (lost === 'prepare') {
+      await user.click(
+        await screen.findByRole('button', { name: 'Reload saved state' }),
+      );
+      await user.click(
+        await screen.findByRole('button', { name: 'Cancel deployment' }),
+      );
+    } else {
+      await user.click(
+        await screen.findByRole('button', { name: 'Cancel deployment' }),
+      );
+      await user.click(
+        await screen.findByRole('button', { name: 'Reload saved state' }),
+      );
+    }
+    const cancel = command(lost === 'prepare' ? 3 : 2);
+    expect(cancel).toEqual({
+      kind: 'Cancel',
+      launchId: command(1).input.commandId,
+    });
+    await user.click(
+      await screen.findByRole('button', { name: 'Review deployment' }),
+    );
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(5));
+    expect(command(4)).toMatchObject({
+      kind: 'Prepare',
+      input: { ...command(1).input, commandId: expect.any(String) },
+    });
+    expect(command(4).input.commandId).not.toEqual(command(1).input.commandId);
+  },
+);
+const pendingRefusal = () =>
+  respond(
+    {
+      code: 'CAMPAIGN_CHANGED',
+      error: 'Finish the pending deployment or apply its result first.',
+    },
+    409,
+  );
+const earlierReviewNotice =
+  /saved from your earlier request.*cancel it before changing units/i;
+it.each([
+  ['the earlier lost review was saved', 'earlier', true],
+  ['a review this screen never sent was saved', 'elsewhere', false],
+] as const)(
+  'after a changed proposal is refused, says whether %s',
+  async (_case, saved, notice) => {
+    const user = userEvent.setup();
+    request
+      .mockResolvedValueOnce(respond({ desk: desk() }))
+      .mockRejectedValueOnce(new Error('fetch failed'))
+      .mockResolvedValueOnce(pendingRefusal())
+      .mockImplementationOnce(async () =>
+        respond({
+          desk: {
+            ...desk(),
+            operation: reviewOperation(
+              saved === 'earlier' ? command(1).input.commandId : 'other-tab',
+            ),
+          },
+        }),
+      );
+    render(<SoloOperationsScreen campaignId={campaignId} onOpen={jest.fn()} />);
+    await user.click(
+      await screen.findByRole('button', { name: 'Review deployment' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(/retry|reload/i);
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Terrain' }),
+      'urban',
+    );
+    await user.click(button('Review deployment'));
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(4));
+    expect(command(2).input.commandId).not.toEqual(command(1).input.commandId);
+    expect(
+      await screen.findByRole('button', { name: 'Cancel deployment' }),
+    ).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent(/pending deployment/i);
+    if (notice)
+      expect(screen.getByText(earlierReviewNotice)).toHaveAttribute(
+        'role',
+        'status',
+      );
+    else expect(screen.queryByText(earlierReviewNotice)).toBeNull();
+  },
+);
+it('does not call a review earlier once its own reply confirmed it', async () => {
+  const user = userEvent.setup();
+  request
+    .mockResolvedValueOnce(respond({ desk: desk() }))
+    .mockImplementationOnce(async () =>
+      respond({
+        desk: {
+          ...desk(),
+          operation: reviewOperation(command(1).input.commandId),
+        },
+      }),
+    );
+  render(<SoloOperationsScreen campaignId={campaignId} onOpen={jest.fn()} />);
+  await user.click(
+    await screen.findByRole('button', { name: 'Review deployment' }),
+  );
+  expect(
+    await screen.findByRole('button', { name: 'Cancel deployment' }),
+  ).toBeVisible();
+  expect(screen.queryByText(earlierReviewNotice)).toBeNull();
+});

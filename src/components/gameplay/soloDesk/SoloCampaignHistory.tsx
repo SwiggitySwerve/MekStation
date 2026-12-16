@@ -1,20 +1,29 @@
 /**
  * Past missions may predate the private battle archive. Offer replay only
  * for a receipt on this campaign and match. Salvage values are inventory
- * estimates, separate from the payment credited to the ledger.
+ * estimates, separate from the payment credited to the ledger. Saved codes
+ * from older reports that this view does not know stay readable as raw text.
+ * The saved turn is the report's turn number, so it reads as the turn the
+ * battle ended on, matching the battle review, not as a count of turns.
  * @spec openspec/specs/campaign-combat-loop/spec.md
  * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type { ReactElement } from 'react';
 
-import type { ISalvageReport } from '@/types/campaign/Salvage';
+import type {
+  ISalvageCandidate,
+  ISalvageReport,
+  SalvageDisposition,
+} from '@/types/campaign/Salvage';
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
 import { Button } from '@/components/ui';
+import { DamageLevel } from '@/types/campaign/Salvage';
 import { formatCostFull } from '@/utils/formatting/gameValueFormatters';
 
 import { OUTCOME_LABEL } from '../soloReview/soloReviewModel';
 import { panelClass } from './deployment/SoloDeploymentSections';
+import { plural } from './roster/soloRosterModel';
 
 interface IHistoryProps {
   readonly desk: ISoloOperationDesk;
@@ -22,11 +31,54 @@ interface IHistoryProps {
   readonly onOpen: (matchId: string) => void;
 }
 
+const FINAL_STATUS_LABEL: Readonly<
+  Record<ISalvageCandidate['finalStatus'], string>
+> = {
+  intact: 'Intact',
+  damaged: 'Damaged',
+  crippled: 'Crippled',
+  destroyed: 'Destroyed',
+  ejected: 'Ejected',
+};
+
+const DISPOSITION_LABEL: Readonly<Record<SalvageDisposition, string>> = {
+  mercenary: 'Company share',
+  employer: 'Employer share',
+  'auction-mercenary': 'Company share (auction)',
+  'auction-employer': 'Employer share (auction)',
+};
+
+/** Known codes get a label; an unknown saved code shows as saved. */
+function savedLabel(
+  table: Readonly<Record<string, string>>,
+  code: string | undefined,
+): string | undefined {
+  if (!code) return undefined;
+  return Object.hasOwn(table, code) ? table[code] : code;
+}
+
+function salvageFacts(item: ISalvageCandidate): string {
+  const destroyedWreck =
+    item.damageLevel === DamageLevel.Destroyed && item.recoveredValue === 0;
+  return [
+    item.designation,
+    item.partId,
+    savedLabel(FINAL_STATUS_LABEL, item.finalStatus),
+    savedLabel(DISPOSITION_LABEL, item.disposition),
+    formatCostFull(item.recoveredValue),
+    destroyedWreck
+      ? 'No recoverable value: destroyed beyond salvage'
+      : undefined,
+  ]
+    .filter((part): part is string => Boolean(part))
+    .join(' · ');
+}
+
 function SalvageDetails({ report }: { report: ISalvageReport }): ReactElement {
   return (
     <details>
       <summary className="text-accent min-h-11 cursor-pointer py-3 font-medium">
-        Salvage · {report.candidates.length} items
+        Salvage · {plural(report.candidates.length, 'item')}
       </summary>
       <p>
         Company share {formatCostFull(report.totalValueMercenary)} · Employer
@@ -34,11 +86,7 @@ function SalvageDetails({ report }: { report: ISalvageReport }): ReactElement {
       </p>
       <ul className="my-2 space-y-1">
         {report.candidates.map((item, index) => (
-          <li key={item.unitId + '-' + index}>
-            {item.designation}
-            {item.partId ? ' · ' + item.partId : ''} · {item.finalStatus} ·{' '}
-            {item.disposition} · {formatCostFull(item.recoveredValue)}
-          </li>
+          <li key={item.unitId + '-' + index}>{salvageFacts(item)}</li>
         ))}
       </ul>
     </details>
@@ -115,7 +163,7 @@ export function SoloCampaignHistory({
                     ? 'Pending'
                     : OUTCOME_LABEL[mission.result]}
                   {mission.turnsPlayed !== undefined
-                    ? ' · ' + mission.turnsPlayed + ' turns'
+                    ? ' · Ended on turn ' + mission.turnsPlayed
                     : ''}
                 </p>
                 {receipt ? (

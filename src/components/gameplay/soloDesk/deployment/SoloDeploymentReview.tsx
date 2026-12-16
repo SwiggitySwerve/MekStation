@@ -96,7 +96,7 @@ export function SoloDeploymentReview({
     ['Force', forceName],
     ['Terrain', TERRAIN_LABEL[settings.terrain]],
     ['Map radius', `${settings.radius} hexes`],
-    ['Turn limit', `${settings.turnLimit} turns`],
+    ['Turn limit', `Ends when turn ${settings.turnLimit} begins`],
     ['Opponent', opponentLabel(settings.opponentRef)],
   ];
 
@@ -106,9 +106,9 @@ export function SoloDeploymentReview({
         <Lineup title="Your lineup" items={player} />
         <Lineup
           title="Opposing lineup"
-          items={opponents.map((name, index) => ({
-            key: `${index}-${name}`,
-            name,
+          items={opponents.map((ref, index) => ({
+            key: `${index}-${ref}`,
+            name: opponentLabel(ref),
           }))}
         />
       </div>
