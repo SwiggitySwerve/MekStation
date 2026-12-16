@@ -15,7 +15,12 @@ import {
   getInstalledArmorAllocation,
   syncVehicleArmorTonnageAfterPointEdit,
 } from '@/utils/construction/vehicle/armor';
-import { getVehicleArmorProfile } from '@/utils/construction/vehicle/armorLimits';
+import {
+  convertVehicleHullArmor,
+  getVehicleArmorProfile,
+  hasSixSideVehicleArmor,
+  IVehicleArmorConfiguration,
+} from '@/utils/construction/vehicle/armorLimits';
 import { autoAllocateVehicleArmor } from '@/utils/construction/vehicle/editorArmor';
 import {
   computeStoredVehicleEngineRating,
@@ -114,16 +119,32 @@ export function setCruiseMPLogic(
   };
 }
 
+/**
+ * Armor fields after a hull-tier change; empty when the hull keeps its faces
+ * so unchanged configurations keep their allocation and stated locations.
+ */
+function hullArmorChange(
+  state: VehicleStore,
+  next: IVehicleArmorConfiguration,
+): Partial<VehicleStore> {
+  const toSixSide = hasSixSideVehicleArmor(getVehicleArmorProfile(next));
+  if (toSixSide === hasSixSideVehicleArmor(getVehicleArmorProfile(state))) {
+    return {};
+  }
+  return convertVehicleHullArmor(state, toSixSide);
+}
+
 export function setTonnageLogic(
   state: VehicleStore,
   tonnage: number,
 ): Partial<VehicleStore> {
+  const { motionType, unitType } = state;
   const engineLess = state.engineType === VehicleOnlyEngineType.NONE;
-  const support = state.unitType === UnitType.SUPPORT_VEHICLE;
+  const support = unitType === UnitType.SUPPORT_VEHICLE;
   const newEngineRating = computeStoredVehicleEngineRating(
     tonnage,
     state.cruiseMP,
-    state.motionType,
+    motionType,
     support,
     engineLess,
   );
@@ -136,7 +157,9 @@ export function setTonnageLogic(
   return {
     tonnage,
     engineRating: clampedRating,
-    isSuperheavy: tonnage > 100,
+    isSuperheavy: getVehicleArmorProfile({ tonnage, motionType, unitType })
+      .isSuperheavy,
+    ...hullArmorChange(state, { ...state, tonnage }),
     isModified: true,
     lastModifiedAt: Date.now(),
   };
@@ -182,12 +205,23 @@ export function setMotionTypeLogic(
       state.engineType === VehicleOnlyEngineType.NONE,
     ),
     unitType: nextUnitType,
+    isSuperheavy: getVehicleArmorProfile({
+      tonnage: state.tonnage,
+      motionType,
+      unitType: nextUnitType,
+    }).isSuperheavy,
     armorAllocation,
     ...(nextArmorTonnage === undefined
       ? {}
       : { armorTonnage: nextArmorTonnage }),
     // A new layout has no stated source locations; its save writes them all.
-    ...(armorChanged ? { sourceArmorLocations: undefined } : {}),
+    ...(armorChanged
+      ? { sourceArmorLocations: undefined }
+      : hullArmorChange(state, {
+          ...state,
+          motionType,
+          unitType: nextUnitType,
+        })),
     isModified: true,
     lastModifiedAt: Date.now(),
   };

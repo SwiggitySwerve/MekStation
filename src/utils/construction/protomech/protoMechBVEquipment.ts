@@ -14,7 +14,10 @@ import {
   resolveEquipmentBV,
 } from '../equipmentBVResolver';
 import { isProtoEDPArmorMount } from './armorType';
-import { isProtoMagneticClampMount } from './systemEquipment';
+import {
+  isProtoMagneticClampMount,
+  isProtoQuadMeleeKey,
+} from './systemEquipment';
 
 /** Retain the admitted value and original mount identity without resolution. */
 export function protoMechBVMountValue(
@@ -65,8 +68,7 @@ export function resolveProtoZeroEquipmentMountBV(
 }
 
 function isProtoQuadMeleeMount(equipmentId: string): boolean {
-  const id = normalizeEquipmentId(equipmentId).replace(/[^a-z0-9]/g, '');
-  return id === 'protoquadmeleesystem' || id === 'protomechquadmeleesystem';
+  return isProtoQuadMeleeKey(normalizeEquipmentId(equipmentId));
 }
 
 /** Native misc belongs outside the weapon/ammo-cap pool (BVCalculator:978-1042). */

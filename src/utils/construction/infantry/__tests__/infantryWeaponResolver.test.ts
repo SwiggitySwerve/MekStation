@@ -1,8 +1,14 @@
+/** @spec openspec/specs/infantry-unit-system/spec.md */
 import {
   resolveInfantryWeapon,
   UnresolvedInfantryWeaponError,
 } from '../infantryWeaponResolver';
-import { findWeaponById } from '../weaponTable';
+import {
+  findInfantryBVWeapon,
+  findWeaponById,
+  getInfantryBVWeapon,
+  UnresolvedInfantryBVWeaponError,
+} from '../weaponTable';
 
 function thrown(run: () => unknown): unknown {
   try {
@@ -12,6 +18,19 @@ function thrown(run: () => unknown): unknown {
   }
   return undefined;
 }
+
+describe('catalog weapon BV availability', () => {
+  it('keeps a listed zero BV distinct from an absent weapon price', () => {
+    // MegaMek 48fcb2f64, InfantrySupportSnubNoseSupportPPCWeapon.java:64.
+    const listed = 'Support PPC (Snub-Nose)';
+    expect(findInfantryBVWeapon(listed.toLowerCase())?.bv).toBe(0);
+    expect(getInfantryBVWeapon(listed)).toEqual(findInfantryBVWeapon(listed));
+    expect(findInfantryBVWeapon('SRM Launcher')).toBeUndefined();
+    const error = thrown(() => getInfantryBVWeapon('SRM Launcher'));
+    expect(error).toBeInstanceOf(UnresolvedInfantryBVWeaponError);
+    expect(error).toMatchObject({ weaponName: 'SRM Launcher' });
+  });
+});
 
 describe('resolveInfantryWeapon', () => {
   it('resolves an editor id to its editor table entry', () => {

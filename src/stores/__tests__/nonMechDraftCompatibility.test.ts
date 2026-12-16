@@ -5,7 +5,9 @@ import type { serializeCustomVehicleState } from '@/utils/serialization/CustomUn
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import { TechBase } from '@/types/enums/TechBase';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import type { VehicleState } from '../vehicleState';
 
@@ -16,8 +18,10 @@ import {
 import { hydrateOrCreateAerospace } from '../aerospaceStoreRegistry';
 import { stringifyUnitSaveFingerprint } from '../unitSaveFingerprints';
 import {
+  createEditorLibrarySaveReceipt,
   getEditorDraftFingerprint,
   getEditorLibraryFingerprint,
+  getEditorLibrarySavePatch,
   getEditorSaveState,
 } from '../unitSaveStateAdapters';
 import {
@@ -26,6 +30,8 @@ import {
 } from '../vehicleCrewDerivation';
 import {
   clearAllVehicleStores,
+  createVehicleFromFullState,
+  duplicateVehicle,
   hydrateOrCreateVehicle,
 } from '../vehicleStoreRegistry';
 import fixture from './fixtures/non-mech-drafts-574f6f06f.json';
@@ -160,6 +166,107 @@ function restoreVehicleDraft(sample: DraftCase, rawDraft = sample.rawDraft) {
 const saveState = (state: VehicleState) =>
   getEditorSaveState({ store: 'vehicle', state });
 
+/** @spec openspec/specs/vehicle-unit-system/spec.md */
+it.each([undefined, false, true])(
+  'keeps hasNoControlSystems=%s distinct on duplicate and draft restoration',
+  (hasNoControlSystems) => {
+    const source = mapToVehicleState({
+      ...JSON.parse(
+        fs.readFileSync(
+          'public/data/units/vehicles/Flatbed Railcar.json',
+          'utf8',
+        ),
+      ),
+      hasNoControlSystems,
+    });
+    const original = createVehicleFromFullState(source).getState();
+    const duplicate = duplicateVehicle(original.id)?.getState();
+    expect(duplicate).toBeDefined();
+    expect(duplicate?.hasNoControlSystems).toBe(hasNoControlSystems);
+    clearAllVehicleStores(false);
+    const restored = hydrateOrCreateVehicle(original.id, {
+      name: 'Fallback',
+      tonnage: 1,
+      techBase: TechBase.INNER_SPHERE,
+      hasNoControlSystems: !hasNoControlSystems,
+    }).getState();
+    expect(restored.hasNoControlSystems).toBe(hasNoControlSystems);
+    expect(
+      getEditorLibraryFingerprint({ store: 'vehicle', state: restored }),
+    ).toBe(getEditorLibraryFingerprint({ store: 'vehicle', state: original }));
+  },
+);
+
+/** @spec openspec/specs/vehicle-unit-system/spec.md */
+it('restores a rail draft with a stale hull flag without inventing an edit or losing a real one', () => {
+  const vehicle = mapToVehicleState(
+    JSON.parse(
+      fs.readFileSync(
+        'public/data/units/vehicles/Flatbed Railcar.json',
+        'utf8',
+      ),
+    ),
+  );
+  const stale = { ...vehicle, isSuperheavy: true, isModified: false };
+  const receipt = createEditorLibrarySaveReceipt(
+    { store: 'vehicle', state: stale },
+    { id: 'older-railcar', version: 1 },
+  );
+  // Older writers included the cached flag in both fingerprints. Keep those
+  // bytes in this example even if today's writer omits a derived value.
+  const saved = JSON.parse(receipt.fingerprint);
+  const librarySave = {
+    ...receipt,
+    fingerprint: stringifyUnitSaveFingerprint({
+      ...saved,
+      vehicleEditor: { ...saved.vehicleEditor, isSuperheavy: true },
+    }),
+    draftFingerprint: stringifyUnitSaveFingerprint({
+      ...JSON.parse(receipt.draftFingerprint!),
+      isSuperheavy: true,
+    }),
+  };
+  const rawDraft = JSON.stringify({
+    state: { ...stale, librarySave },
+    version: 0,
+  });
+  const storageKey = `megamek-vehicle-${vehicle.id}`;
+  const { state } = restoreVehicleDraft({
+    label: 'Railcar',
+    rawDraft,
+    storageKey,
+  });
+  expect(state.isSuperheavy).toBe(false);
+  expect(state.librarySave).toEqual(librarySave);
+  expect(localStorage.getItem(storageKey)).toBe(rawDraft);
+  expect(
+    JSON.parse(getEditorLibraryFingerprint({ store: 'vehicle', state })),
+  ).toEqual(saved);
+  expect(
+    JSON.parse(getEditorDraftFingerprint({ store: 'vehicle', state })),
+  ).toEqual(JSON.parse(receipt.draftFingerprint!));
+  expect(saveState(state)).toMatchObject({
+    modification: 'clean',
+    library: { state: 'matched' },
+  });
+  expect(
+    getEditorLibrarySavePatch({ store: 'vehicle', state }, librarySave),
+  ).toEqual({
+    librarySave,
+    isModified: false,
+  });
+  expect(
+    saveState({ ...state, tonnage: 121, isModified: true }).library.state,
+  ).toBe('changed');
+  expect(
+    saveState({
+      ...state,
+      motionType: GroundMotionType.TRACKED,
+      isModified: true,
+    }).library.state,
+  ).toBe('changed');
+});
+
 /** Compare the literal old receipt first, then account for every new writer field
  * using only that receipt. Leave its stale crew and weight class in place. */
 function expectCleanVehicleReceipt(state: VehicleState, label: string) {
@@ -171,7 +278,11 @@ function expectCleanVehicleReceipt(state: VehicleState, label: string) {
   });
   const draft = JSON.parse(receipt.draftFingerprint);
   expect(getEditorDraftFingerprint({ store: 'vehicle', state })).toBe(
-    stringifyUnitSaveFingerprint({ ...draft, crewSize: undefined }),
+    stringifyUnitSaveFingerprint({
+      ...draft,
+      crewSize: undefined,
+      isSuperheavy: undefined,
+    }),
   );
 
   // The old editor already recorded each source ID. Writer 7 also puts

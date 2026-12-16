@@ -5,7 +5,6 @@ import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
   BattleArmorChassisType,
   BattleArmorWeightClass,
-  ManipulatorType,
   type IBattleArmor,
   type IBattleArmorMountedEquipment,
 } from '@/types/unit/PersonnelInterfaces';
@@ -24,8 +23,10 @@ import {
 } from '../battleValueAmmo';
 import { AMMUNITION_CATALOG_FILES } from '../equipmentBVCatalogData';
 import { getEquipmentEntry, resolveEquipmentBV } from '../equipmentBVResolver';
+import { selectedGrips } from './manipulators';
 
-const isMagneticClamp = (name: string) => /magnetic.?clamp/i.test(name);
+export const isMagneticClamp = (name: string): boolean =>
+  /magnetic.?clamp/i.test(name);
 
 // Java internal and lookup names of the BA systems that
 // BattleArmorBVCalculator.java:280-326 values (pin 48fcb2f64).
@@ -139,10 +140,12 @@ const BA_CAP_AMMO_TYPES = new Set([
   'SRM',
   'SRM_ADVANCED',
 ]);
-const nativeParts = (mount: IBattleArmorMountedEquipment) =>
+export const nativeParts = (mount: IBattleArmorMountedEquipment): string[] =>
   mount.equipmentId.split(':');
 /** Native `Trooper N` mounts belong to that trooper alone. */
-const trooperOfMount = (mount: IBattleArmorMountedEquipment) => {
+export const trooperOfMount = (
+  mount: IBattleArmorMountedEquipment,
+): number | undefined => {
   const index = /^Trooper (\d+)$/i.exec(mount.unitLocation ?? '')?.[1];
   return index === undefined ? undefined : Number(index);
 };
@@ -214,23 +217,16 @@ export function canMakeBAAntiMekAttacks(
   )
     return false;
   const names = unit.equipment.map((m) => m.equipmentId.toLowerCase());
-  const selected = [unit.leftManipulator, unit.rightManipulator];
+  const selected = selectedGrips(unit);
   const grip =
     names.some(
       (n) => /basicmanipulator|battleclaw/.test(n) || isMagneticClamp(n),
     ) ||
-    selected.some((m) =>
-      [
-        ManipulatorType.BASIC,
-        ManipulatorType.BATTLE,
-        ManipulatorType.BATTLE_VIBRO,
-        ManipulatorType.HEAVY_BATTLE,
-        ManipulatorType.HEAVY_BATTLE_VIBRO,
-      ].includes(m),
-    );
+    selected.basic > 0 ||
+    selected.claws > 0;
   const gloves = Math.max(
     names.filter((n) => /armoredglove/.test(n)).length,
-    selected.filter((m) => m === ManipulatorType.ARMORED_GLOVE).length,
+    selected.gloves,
   );
   if (!grip && !(wc !== BattleArmorWeightClass.MEDIUM && gloves >= 2))
     return false;

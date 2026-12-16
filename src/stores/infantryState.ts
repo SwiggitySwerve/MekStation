@@ -33,9 +33,12 @@ import {
   normalizeInfantryFieldGun,
   squadMotionTypeForMotive,
   type InfantrySourceConstructionResult,
+  UnresolvedInfantryWeaponError,
 } from '@/utils/construction/infantry';
 import { computeInfantryBVFromState } from '@/utils/construction/infantry/infantryBVAdapter';
 import { infantryLibraryBVInput } from '@/utils/construction/infantry/libraryMapping';
+import { UnresolvedInfantryBVWeaponError } from '@/utils/construction/infantry/weaponTable';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
 import { generateUnitId as generateUUID } from '@/utils/uuid';
 
 import type { IUnitSaveMetadata } from './unitSaveState';
@@ -224,6 +227,9 @@ export interface InfantryState
   /** Why `bvBreakdown` is absent, e.g. the weapon BV could not price. */
   bvUnavailableReason?: string;
 
+  /** The weapon field whose selection BV cannot price, when one is known. */
+  bvUnavailableWeapon?: IInfantryBVUnavailableWeapon;
+
   // =========================================================================
   // Metadata
   // =========================================================================
@@ -347,7 +353,7 @@ export function createDefaultInfantryState(
   return {
     // Identity
     id,
-    name: `${chassis}${model ? ' ' + model : ''}`,
+    name: composeUnitName(chassis, model),
     chassis,
     model,
     mulId: '-1',
@@ -484,23 +490,83 @@ export function computeInfantryStateBV(
   );
 }
 
+export enum InfantryBVWeaponField {
+  Primary = 'primary',
+  Secondary = 'secondary',
+}
+
+export interface IInfantryBVUnavailableWeapon {
+  readonly field: InfantryBVWeaponField;
+}
+
+/** A weapon BV cannot price: the editor or catalog resolver, or the source BV table. */
+export function isInfantryBVWeaponError(
+  error: unknown,
+): error is UnresolvedInfantryWeaponError | UnresolvedInfantryBVWeaponError {
+  return (
+    error instanceof UnresolvedInfantryWeaponError ||
+    error instanceof UnresolvedInfantryBVWeaponError
+  );
+}
+
+function sameWeapon(reference: string | undefined, value: string | undefined) {
+  return (
+    reference !== undefined &&
+    value !== undefined &&
+    reference.toLowerCase() === value.toLowerCase()
+  );
+}
+
+/** Which selected weapon field the typed error's reference names, if any. */
+function unavailableWeaponField(
+  state: InfantryState,
+  error: UnresolvedInfantryWeaponError | UnresolvedInfantryBVWeaponError,
+): IInfantryBVUnavailableWeapon | undefined {
+  const references: readonly (string | undefined)[] =
+    error instanceof UnresolvedInfantryBVWeaponError
+      ? [error.weaponName]
+      : [error.reference.id, error.reference.name];
+  const fields = [
+    [InfantryBVWeaponField.Primary, state.primaryWeaponId, state.primaryWeapon],
+    [
+      InfantryBVWeaponField.Secondary,
+      state.secondaryWeaponId,
+      state.secondaryWeapon,
+    ],
+  ] as const;
+  const match = fields.find(([, id, name]) =>
+    references.some(
+      (reference) => sameWeapon(reference, id) || sameWeapon(reference, name),
+    ),
+  );
+  return match ? { field: match[0] } : undefined;
+}
+
 /**
  * The store's BV fields: the breakdown, or why BV is unavailable. The editor
- * shows an unavailable BV with its cause instead of failing.
+ * shows an unavailable BV with its cause instead of failing; a typed weapon
+ * error also names the weapon field to change.
  */
 export function infantryStateBVForDisplay(
   state: InfantryState,
-): Pick<InfantryState, 'bvBreakdown' | 'bvUnavailableReason'> {
+): Pick<
+  InfantryState,
+  'bvBreakdown' | 'bvUnavailableReason' | 'bvUnavailableWeapon'
+> {
   try {
     return {
       bvBreakdown: computeInfantryStateBV(state),
       bvUnavailableReason: undefined,
+      bvUnavailableWeapon: undefined,
     };
   } catch (error) {
     return {
       bvBreakdown: undefined,
       bvUnavailableReason:
         error instanceof Error ? error.message : String(error),
+      bvUnavailableWeapon: isInfantryBVWeaponError(error)
+        ? unavailableWeaponField(state, error)
+        : undefined,
     };
   }
 }

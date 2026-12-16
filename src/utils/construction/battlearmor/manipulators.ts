@@ -15,7 +15,41 @@ import {
   BA_VALIDATION_RULES,
   IBAWeaponMount,
 } from '@/types/unit/BattleArmorInterfaces';
-import { ManipulatorType } from '@/types/unit/PersonnelInterfaces';
+import {
+  type IBattleArmor,
+  ManipulatorType,
+} from '@/types/unit/PersonnelInterfaces';
+
+interface ISelectedGrips {
+  readonly basic: number;
+  readonly mineClearance: number;
+  readonly claws: number;
+  readonly gloves: number;
+}
+
+// MegaMek 48fcb2f64, MiscType.java:11511,11536,11562,11589,11692,
+// 11720,11748-11751,11779,11807. Keep the mine-clearance adaptation
+// distinct because the existing BV path also consults native mount names.
+export function selectedGrips(
+  unit: Pick<IBattleArmor, 'leftManipulator' | 'rightManipulator'>,
+): ISelectedGrips {
+  const arms = [unit.leftManipulator, unit.rightManipulator];
+  return {
+    basic: arms.filter((arm) => arm === ManipulatorType.BASIC).length,
+    mineClearance: arms.filter(
+      (arm) => arm === ManipulatorType.BASIC_MINE_CLEARANCE,
+    ).length,
+    claws: arms.filter((arm) =>
+      [
+        ManipulatorType.BATTLE,
+        ManipulatorType.BATTLE_VIBRO,
+        ManipulatorType.HEAVY_BATTLE,
+        ManipulatorType.HEAVY_BATTLE_VIBRO,
+      ].includes(arm),
+    ).length,
+    gloves: arms.filter((arm) => arm === ManipulatorType.ARMORED_GLOVE).length,
+  };
+}
 
 export interface ManipulatorValidationResult {
   readonly isValid: boolean;

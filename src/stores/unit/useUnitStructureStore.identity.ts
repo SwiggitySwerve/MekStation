@@ -7,6 +7,8 @@
 
 import type { RulesLevel } from '@/types/enums/RulesLevel';
 
+import { composeUnitName } from '@/utils/unit/composeUnitName';
+
 import type { UnitSliceSetFn } from './unitSliceTypes';
 
 export interface IdentityActions {
@@ -31,7 +33,7 @@ export function createIdentityActions(set: UnitSliceSetFn): IdentityActions {
     setChassis: (chassis) =>
       set((state) => ({
         chassis,
-        name: `${chassis}${state.model ? ' ' + state.model : ''}`,
+        name: composeUnitName(chassis, state.model),
         isModified: true,
         lastModifiedAt: Date.now(),
       })),
@@ -46,7 +48,7 @@ export function createIdentityActions(set: UnitSliceSetFn): IdentityActions {
     setModel: (model) =>
       set((state) => ({
         model,
-        name: `${state.chassis}${model ? ' ' + model : ''}`,
+        name: composeUnitName(state.chassis, model),
         isModified: true,
         lastModifiedAt: Date.now(),
       })),

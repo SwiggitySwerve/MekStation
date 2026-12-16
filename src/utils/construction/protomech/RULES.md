@@ -44,8 +44,9 @@ remain outside this projection. Missing facts remain absent.
 
 The neutral `IProtoMechBVMountValue` owns the shared four-field snapshot shape;
 the existing public weapon type remains an identical alias. The trace uses
-its single location-format map for both weapon abbreviations and native
-location numbers (`ProtoMek.java:87-89,102-108`, pin `48fcb2f64`). Unknown,
+the single location-format map in `nativeLocation.ts` (`getNativeProtoLocation`)
+for both weapon abbreviations and native location numbers
+(`ProtoMek.java:87-89,102-108`, pin `48fcb2f64`). Unknown,
 quad-only and unrepresented Body locations remain unprojected with facts
 retained. Neither equipment admission nor handler location policy changes.
 
@@ -332,6 +333,18 @@ entry syntax through both projections. Its single schema is owned by the BLK
 format types and populated by the shared conversion decoder. It does not
 replace current equipment IDs, locations or effective ammunition state; BV
 and costs continue using their existing inputs until those rules are verified.
+
+## Quad melee identity
+
+`isProtoQuadMeleeKey` (`systemEquipment.ts`) is the one test that a resolved key
+names the variable ProtoMech Quad melee system: the internal name
+`ProtoQuadMeleeSystem` (`EquipmentTypeLookup.java:87`) or the display name
+"ProtoMech Quad Melee System" (`MiscType.java:9439-9446`, pin 48fcb2f64), each
+compared with punctuation and case ignored. BV
+(`protoMechBVEquipment.ts`), weight (`weight.ts`) and the display name
+(`smallUnitEquipmentName.ts`, which shows "ProtoMech Quad Melee System") each pass
+their own resolved key to it. The test is not a shared alias table: a failed
+weight lookup is not a BV alias, and a display name never changes the saved id.
 
 ## Native offensive BV equipment
 

@@ -126,22 +126,21 @@ const DRAFT_METADATA = new Set([
   'bvBreakdown',
 ]);
 
-/**
- * STEP-4-ACCEPTANCE F1 (crew half, 3.2-vd 4a-1): vehicle crew is derived from
- * the design, so neither vehicle save fingerprint compares it (draft root
- * `crewSize`, library `vehicleEditor.crewSize`). The weight class is derived
- * too (3.2.7) and never read back, so `vehicleEditor.weightClass`, present,
- * absent or stale, never marks a save as older (lead's A5 call). Every other
- * key still counts.
- */
-const VEHICLE_DRAFT_CREW_KEY = 'crewSize';
-const VEHICLE_EDITOR_DERIVED = { crewSize: undefined, weightClass: undefined };
+// Exclude only cached results. The inputs (including motion, tonnage and
+// allocated armor) are still compared. Weight class exists only in the library.
+const VEHICLE_DRAFT_DERIVED = { crewSize: undefined, isSuperheavy: undefined };
+const VEHICLE_EDITOR_DERIVED = {
+  ...VEHICLE_DRAFT_DERIVED,
+  weightClass: undefined,
+};
 
 /**
- * A stored vehicle receipt keeps its literal bytes; comparison reads it without
- * its crew. An unparseable receipt is compared as stored, so it stays changed.
+ * Keep the stored receipt intact. An unparseable fingerprint compares as stored.
  */
-function withoutVehicleCrew(fingerprint: string, library: boolean): string {
+function withoutDerivedVehicleFacts(
+  fingerprint: string,
+  library: boolean,
+): string {
   let value: unknown;
   try {
     value = JSON.parse(fingerprint);
@@ -154,7 +153,7 @@ function withoutVehicleCrew(fingerprint: string, library: boolean): string {
   if (!library)
     return stringifyUnitSaveFingerprint({
       ...record,
-      [VEHICLE_DRAFT_CREW_KEY]: undefined,
+      ...VEHICLE_DRAFT_DERIVED,
     });
   const editor = record.vehicleEditor;
   return editor && typeof editor === 'object' && !Array.isArray(editor)
@@ -172,11 +171,14 @@ function comparableReceipt(
   if (editor.store !== 'vehicle') return receipt;
   return {
     ...receipt,
-    fingerprint: withoutVehicleCrew(receipt.fingerprint, true),
+    fingerprint: withoutDerivedVehicleFacts(receipt.fingerprint, true),
     ...(receipt.draftFingerprint === undefined
       ? {}
       : {
-          draftFingerprint: withoutVehicleCrew(receipt.draftFingerprint, false),
+          draftFingerprint: withoutDerivedVehicleFacts(
+            receipt.draftFingerprint,
+            false,
+          ),
         }),
   };
 }
@@ -191,7 +193,10 @@ export function getEditorDraftFingerprint(editor: UnitSaveEditor): string {
       Object.entries(projection).filter(
         ([key]) =>
           !DRAFT_METADATA.has(key) &&
-          !(editor.store === 'vehicle' && key === VEHICLE_DRAFT_CREW_KEY),
+          !(
+            editor.store === 'vehicle' &&
+            Object.hasOwn(VEHICLE_DRAFT_DERIVED, key)
+          ),
       ),
     ),
   );
@@ -244,10 +249,11 @@ export function getEditorLibrarySavePatch(
   current: UnitSaveEditor,
   receipt: ILibrarySaveReceipt,
 ): ReturnType<typeof getUnitLibrarySavePatch> {
-  return getUnitLibrarySavePatch(
+  const { isModified } = getUnitLibrarySavePatch(
     comparableReceipt(current, receipt),
     getEditorDraftFingerprint(current),
   );
+  return { librarySave: receipt, isModified };
 }
 
 export function getEditorSaveState(

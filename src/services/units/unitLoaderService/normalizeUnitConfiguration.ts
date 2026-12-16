@@ -26,6 +26,7 @@ import {
 } from '@/types/pilot/MechCrewSeats';
 import { MechConfiguration, UnitType } from '@/types/unit/BattleMechInterfaces';
 import { cloneSerializedStructure } from '@/utils/serialization/structureMetadata';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 import type { IRawSerializedUnit } from './types';
 
@@ -228,7 +229,7 @@ function deriveIdentityState(
   techBase: TechBase,
 ): UnitIdentityState {
   return {
-    name: `${serialized.chassis}${model ? ' ' + model : ''}`,
+    name: composeUnitName(serialized.chassis, model),
     chassis: serialized.chassis,
     clanName: serialized.clanName ?? '',
     model,

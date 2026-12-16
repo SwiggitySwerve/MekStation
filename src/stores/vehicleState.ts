@@ -32,6 +32,7 @@ import {
   IVehicleMountedEquipment,
   IVehicleAllowanceSourceContext,
 } from '@/types/unit/VehicleInterfaces';
+import { getVehicleArmorProfile } from '@/utils/construction/vehicle/armorLimits';
 import {
   computeFlankMP,
   computeStoredVehicleEngineRating,
@@ -258,7 +259,7 @@ export interface VehicleState
   // Special Features
   // =========================================================================
 
-  /** Is this a superheavy vehicle (>100 tons) */
+  /** Derived hull tier for the current chassis, motion and tonnage. */
   isSuperheavy: boolean;
 
   /** Has environmental sealing */
@@ -439,15 +440,18 @@ export function createDefaultVehicleState(
 ): VehicleState {
   const id = options.id ?? generateVehicleId();
   const now = Date.now();
-  const motionType = options.motionType ?? GroundMotionType.TRACKED;
   const unitType = options.unitType ?? UnitType.VEHICLE;
+  const motionType =
+    unitType === UnitType.VTOL
+      ? GroundMotionType.VTOL
+      : (options.motionType ?? GroundMotionType.TRACKED);
 
   // Derive propulsion from the effective motion type, including VTOL defaults.
   const cruiseMP = options.cruiseMP ?? 4;
   const engineRating = computeStoredVehicleEngineRating(
     options.tonnage,
     cruiseMP,
-    unitType === UnitType.VTOL ? GroundMotionType.VTOL : motionType,
+    motionType,
     unitType === UnitType.SUPPORT_VEHICLE,
   );
 
@@ -457,8 +461,7 @@ export function createDefaultVehicleState(
   const defaultModel = nameParts.slice(1).join(' ') || '';
 
   // Determine if VTOL
-  const isVTOL =
-    unitType === UnitType.VTOL || motionType === GroundMotionType.VTOL;
+  const isVTOL = motionType === GroundMotionType.VTOL;
 
   return {
     // Identity
@@ -479,7 +482,7 @@ export function createDefaultVehicleState(
         : isVTOL
           ? UnitType.VTOL
           : unitType,
-    motionType: isVTOL ? GroundMotionType.VTOL : motionType,
+    motionType,
     isOmni: options.isOmni ?? false,
     baseChassisTurretWeight: options.baseChassisTurretWeight,
     baseChassisSecondaryTurretWeight: options.baseChassisSecondaryTurretWeight,
@@ -508,7 +511,11 @@ export function createDefaultVehicleState(
       : createEmptyVehicleArmorAllocation(),
 
     // Special Features
-    isSuperheavy: options.tonnage > 100,
+    isSuperheavy: getVehicleArmorProfile({
+      tonnage: options.tonnage,
+      motionType,
+      unitType,
+    }).isSuperheavy,
     hasEnvironmentalSealing: false,
     hasFlotationHull: false,
     isAmphibious: false,

@@ -111,18 +111,19 @@ export function effectiveFiringTroopers(
 }
 
 /**
- * Calculate how many secondary weapons the platoon carries.
- * Formula: floor(totalTroopers / ratio)
+ * Default secondary count per squad when an editor item is selected.
+ * Preserve explicit imported counts. MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587,
+ * BLKInfantryFile.java:114-116, ConvInfantry.java:1523-1552.
  *
- * @param platoonStrength - total troopers
+ * @param troopersPerSquad - size of one squad
  * @param ratio - 1 per N troopers from weapon table entry
  */
 export function secondaryWeaponCount(
-  platoonStrength: number,
+  troopersPerSquad: number,
   ratio: number,
 ): number {
   if (ratio <= 0) return 0;
-  return Math.floor(platoonStrength / ratio);
+  return Math.floor(troopersPerSquad / ratio);
 }
 
 // ============================================================================

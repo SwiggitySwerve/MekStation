@@ -311,17 +311,25 @@ export function validateInfantryConstruction(
   return { isValid: errors.length === 0, errors, warnings };
 }
 
-/** Native source rules: TestInfantry:189-273,364-529 at MegaMek 48fcb2f64.
- * Live squad/weapon fields take precedence over source declarations. The source
- * retains motives and field guns which the legacy editor projection cannot express.
- * Secondary crew and prosthetic combinations require additional catalog metadata.
+/** Construction limits resolved by `validateInfantrySource`: squad size,
+ * squad count, platoon strength and secondary weapons per squad
+ * (`maxSecondaryWeapons`, TestInfantry.java:365-394 at MegaMek 48fcb2f64).
+ * `motionType` is the BLK `motion_type` declaration, `spec` the BLK
+ * specialization mask and `augment` the augmentation tokens.
  */
-export function validateInfantrySource(unit: IInfantry): string[] {
-  const tags = unit.constructionSource ?? {};
-  const values = (key: string) => [tags[key] ?? []].flat();
-  const mode = String(tags.motion_type ?? unit.motionType).toLowerCase();
-  const spec = unit.bvOffense?.specializations ?? 0;
-  const augment = unit.bvOffense?.augmentations ?? [];
+export interface InfantryConstructionLimits {
+  readonly maxSquadSize: number;
+  readonly maxSquadCount: number;
+  readonly maxPlatoonStrength: number;
+  readonly maxSecondaryWeapons: number;
+}
+
+export function resolveInfantryConstructionLimits(
+  motionType: string,
+  spec: number,
+  augment: readonly string[],
+): InfantryConstructionLimits {
+  const mode = motionType.toLowerCase();
   const mounted = mode.startsWith('beast:');
   const vtol = /^(vtol|microcopter|microlite)$/.test(mode);
   const scuba = mode.includes('scuba');
@@ -337,7 +345,7 @@ export function validateInfantrySource(unit: IInfantry): string[] {
   };
   // Squad size/count, platoon strength, secondary weapons per squad.
   const mount = mounted
-    ? (parseInfantryMount(String(tags.motion_type ?? unit.motionType)) ??
+    ? (parseInfantryMount(motionType) ??
       findInfantrySampleMountByName(mode.slice(6)))
     : undefined;
   const mountSpec = mount ? INFANTRY_BEAST_SIZE_SPECS[mount.size] : undefined;
@@ -367,6 +375,32 @@ export function validateInfantrySource(unit: IInfantry): string[] {
   weapons += ['dermal_armor', 'tsm_implant'].filter((a) =>
     augment.includes(a),
   ).length;
+  return {
+    maxSquadSize: squad,
+    maxSquadCount: count,
+    maxPlatoonStrength: strength,
+    maxSecondaryWeapons: weapons,
+  };
+}
+
+/** Native source rules: TestInfantry:189-273,364-529 at MegaMek 48fcb2f64.
+ * Live squad/weapon fields take precedence over source declarations. The source
+ * retains motives and field guns which the legacy editor projection cannot express.
+ * Secondary crew and prosthetic combinations require additional catalog metadata.
+ */
+export function validateInfantrySource(unit: IInfantry): string[] {
+  const tags = unit.constructionSource ?? {};
+  const values = (key: string) => [tags[key] ?? []].flat();
+  const {
+    maxSquadSize: squad,
+    maxSquadCount: count,
+    maxPlatoonStrength: strength,
+    maxSecondaryWeapons: weapons,
+  } = resolveInfantryConstructionLimits(
+    String(tags.motion_type ?? unit.motionType),
+    unit.bvOffense?.specializations ?? 0,
+    unit.bvOffense?.augmentations ?? [],
+  );
   const errors: string[] = [];
   if (!isWholeNumber(unit.squadSize) || unit.squadSize < 1)
     errors.push(

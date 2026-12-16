@@ -36,7 +36,7 @@ import {
 } from './armorLimits';
 import { getSupportVehicleSizeClass } from './engine';
 import { getVehicleSourceIdentity } from './equipmentMounts';
-import { getVehicleJumpMP } from './vehicleBVMovement';
+import { getEditorVehicleJumpMP } from './vehicleBVMovement';
 import { isVehicleClanEngine } from './vehicleContractProjection';
 
 export interface EditorVehicleSourceFacts extends IUnitTechBaseIdentity {
@@ -113,10 +113,7 @@ export function projectEditorVehicleSourceRuleInput(
     })),
     movement: {
       cruiseMP: facts.cruiseMP,
-      jumpMP: getVehicleJumpMP({
-        jumpMP: facts.jumpMP,
-        chassisEquipment: facts.equipment.map((m) => m.equipmentId),
-      }),
+      jumpMP: getEditorVehicleJumpMP(facts),
     },
     engineType: Number(encodeBlkEngine(facts.engineType)),
     engineRating: facts.engineRating,

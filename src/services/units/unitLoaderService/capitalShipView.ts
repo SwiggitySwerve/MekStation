@@ -137,15 +137,18 @@ const titleCase = (key: string): string =>
     .split('_')
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(' ');
-const arcLabel = (arc: string): string => ARCS[arc] ?? titleCase(arc);
-const arcRank = (arc: string): number =>
+export const capitalArcLabel = (arc: string): string =>
+  ARCS[arc] ?? titleCase(arc);
+export const capitalArcRank = (arc: string): number =>
   ARC_ORDER.includes(arc) ? ARC_ORDER.indexOf(arc) : ARC_ORDER.length;
 const num = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 const yesNo = (value: unknown): string => (value === true ? 'Yes' : 'No');
 
 /** Count repeated rows, keeping first-seen order. */
-function tally(rows: readonly ICapitalShipRow[]): ICapitalShipRow[] {
+export function tallyCapitalRows(
+  rows: readonly ICapitalShipRow[],
+): ICapitalShipRow[] {
   const out = new Map<string, ICapitalShipRow>();
   for (const row of rows) {
     const key = `${row.label}\u0000${row.detail ?? ''}`;
@@ -220,7 +223,7 @@ export function mapCapitalDefinitionToView(
     location: string;
   }[];
   const arcs = [...new Set(equipment.map((item) => item.location))].sort(
-    (a, b) => arcRank(a) - arcRank(b),
+    (a, b) => capitalArcRank(a) - capitalArcRank(b),
   );
   const core = num(raw.driveCoreType);
   const tonnage = num(definition.tonnage);
@@ -282,18 +285,20 @@ export function mapCapitalDefinitionToView(
           ],
     armorType: titleCase(armor.type ?? 'unknown'),
     armorByArc: Object.entries(armor.byArc ?? {})
-      .sort(([a], [b]) => arcRank(a) - arcRank(b))
-      .map(([arc, points]) => ({ label: arcLabel(arc), count: points })),
+      .sort(([a], [b]) => capitalArcRank(a) - capitalArcRank(b))
+      .map(([arc, points]) => ({ label: capitalArcLabel(arc), count: points })),
     crew: CREW.flatMap(([key, label]) => {
       const count = num(raw[key]);
       return count === undefined || (count === 0 && key !== 'crew')
         ? []
         : [{ label, count }];
     }),
-    transport: tally(((raw.transporters ?? []) as string[]).map(transportRow)),
+    transport: tallyCapitalRows(
+      ((raw.transporters ?? []) as string[]).map(transportRow),
+    ),
     equipmentByArc: arcs.map((arc) => ({
-      arc: arcLabel(arc),
-      items: tally(
+      arc: capitalArcLabel(arc),
+      items: tallyCapitalRows(
         equipment
           .filter((item) => item.location === arc)
           .map((item) => ({ label: item.name ?? item.id, count: 1 })),

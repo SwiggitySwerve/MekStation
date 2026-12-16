@@ -24,11 +24,44 @@ picked, so sizes such as 6.51 occur and some notes upstream prints at 6.76
 print smaller or break differently here.
 `INFANTRY_WEAPON_TABLE` stays the editor's option list. Source-fact BV prices weapons by name through
 `getInfantryBVWeapon` and does not use the editor divisor.
+The editor checks available prices through `findInfantryBVWeapon` in the same
+table when `hasExplicitInfantryCatalogFacts` applies. A missing entry is
+different from a listed price of zero. A missing entry raises
+`UnresolvedInfantryBVWeaponError` during calculation. Its field can be corrected
+while the sheet retains any known weapon statistics and marks BV unavailable.
 
 `infantryBV.ts` owns platoon arithmetic. Field guns and bins use the shared
 `battleValueAmmo.getNativeAmmoBVGroup` type:rack rule before the shared cap;
 unknown and explicit caller keys retain their legacy fallback. Pinned MegaMek
 48fcb2f64 BVCalculator.java:1199,1233 builds the same key for both sides.
+
+## Secondary weapon count is per squad
+
+`secondaryWeaponCount` is the number of secondary weapons in one squad, not in
+the platoon. The BLK tag `secondn` loads into `setSecondaryWeaponsPerSquad`
+(MegaMek 48fcb2f64 `BLKInfantryFile.java:114-116`), and `ConvInfantry.java:1523-1552`
+gives the primary weapon `squadSize - secondaryWeaponsPerSquad` troopers and the
+secondary the rest of that squad. `platoonComposition.secondaryWeaponCount(
+troopersPerSquad, ratio)` is only the editor's default when a secondary weapon
+is chosen: `floor(troopersPerSquad / ratio)`, 0 for a ratio of 0 or less. It
+passes the squad size, never the platoon strength, and an imported or stored
+count is kept. The editor shows the count and has no control to change it; that
+limit is editor policy, not a game rule.
+
+The editor refuses, with its reason, a secondary pick whose default would be 0
+per squad, because a 0 count is not saved (`BlkExportInfantry` and the library
+projection drop it) and the weapon would vanish on reopen; that is editor
+policy. Changing Troopers / Squad keeps the stored count and, for a table
+weapon, states the editor default for the new size when it differs. A squad
+smaller than the stored count is refused, since each secondary weapon needs at
+least one trooper (MegaMek 48fcb2f64 `TestInfantry.java:191-210`). A new pick's
+default is capped at the validator's secondary weapons per squad maximum,
+`validation.resolveInfantryConstructionLimits` (`maxSecondaryWeapons`,
+`TestInfantry.java:185-189,365-394`), when the effective motive resolves; a
+maximum of 0 refuses the pick with its reason, and the stated default uses the
+same cap. Stored and imported counts are never changed, so a later motive,
+specialization or augmentation change that lowers the maximum is reported by
+validation only. The pinned per-weapon crew limit is not applied by the editor.
 
 ## Source weapon stage diagnostics
 

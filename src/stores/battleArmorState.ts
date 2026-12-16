@@ -25,6 +25,7 @@ import {
   IBattleArmorMountedEquipment,
 } from '@/types/unit/PersonnelInterfaces';
 import { deriveBattleArmorSuitMassFromState } from '@/utils/construction/battlearmor/suitMass';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
 import { generateUnitId as generateUUID } from '@/utils/uuid';
 
 import type { IUnitSaveMetadata } from './unitSaveState';
@@ -341,7 +342,7 @@ export function createDefaultBattleArmorState(
   const draft: BattleArmorState = {
     // Identity
     id,
-    name: `${chassis}${model ? ' ' + model : ''}`,
+    name: composeUnitName(chassis, model),
     chassis,
     model,
     mulId: '-1',

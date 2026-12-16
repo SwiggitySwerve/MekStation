@@ -1,5 +1,7 @@
 import { createJSONStorage, type PersistOptions } from 'zustand/middleware';
 
+import { composeUnitName } from '@/utils/unit/composeUnitName';
+
 import { clientSafeStorage } from './utils/clientSafeStorage';
 
 export interface UnitIdentityState {
@@ -61,7 +63,7 @@ export function createUnitIdentityActions<TState extends UnitIdentityState>(
         (state) =>
           modifiedPatch({
             chassis,
-            name: `${chassis}${state.model ? ' ' + state.model : ''}`,
+            name: composeUnitName(chassis, state.model),
           }) as Partial<TState>,
       ),
 
@@ -70,7 +72,7 @@ export function createUnitIdentityActions<TState extends UnitIdentityState>(
         (state) =>
           modifiedPatch({
             model,
-            name: `${state.chassis}${model ? ' ' + model : ''}`,
+            name: composeUnitName(state.chassis, model),
           }) as Partial<TState>,
       ),
 

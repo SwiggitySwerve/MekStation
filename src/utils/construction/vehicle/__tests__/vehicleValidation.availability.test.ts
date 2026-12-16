@@ -8,6 +8,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 
 import { projectEditorVehicleSourceRuleInput } from '../editorSourceRules';
+import { VehicleSourceField } from '../sourceRules';
 import { VehicleStructureType } from '../structure';
 import {
   validateVehicleConstruction,
@@ -149,6 +150,8 @@ it('retains known construction errors when dependent mass is incomplete', () => 
   expect(classTotalErrors(input)).toEqual([
     {
       ruleId: 'VAL-VEHICLE-SOURCE',
+      sourceField: VehicleSourceField.ARMOR,
+      armorExcess: { allocated: 216, limit: 215, excess: 1 },
       message: 'Total armor (216) exceeds maximum (215)',
     },
   ]);
@@ -302,6 +305,8 @@ describe('pinned vehicle armor diagnostics', () => {
       expect(classTotalErrors(at(maximum + 1))).toEqual([
         {
           ruleId: 'VAL-VEHICLE-SOURCE',
+          sourceField: VehicleSourceField.ARMOR,
+          armorExcess: { allocated: maximum + 1, limit: maximum, excess: 1 },
           message: `Total armor (${maximum + 1}) exceeds maximum (${maximum})`,
         },
       ]);
@@ -346,6 +351,8 @@ describe('pinned vehicle armor diagnostics', () => {
     expect(classTotalErrors(at(16))).toEqual([
       {
         ruleId: 'VAL-VEHICLE-SOURCE',
+        sourceField: VehicleSourceField.ARMOR,
+        armorExcess: { allocated: 216, limit: 215, excess: 1 },
         message: 'Total armor (216) exceeds maximum (215)',
       },
     ]);
