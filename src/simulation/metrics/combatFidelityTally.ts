@@ -19,6 +19,7 @@ import type {
 import type { ISimulationRunResult } from '../runner/types';
 
 import { GameEventType } from '../../types/gameplay/GameSessionInterfaces';
+import { criticalHitEventCount } from '../../utils/gameplay/criticalHitEventCount';
 
 /**
  * Per-run combat-fidelity totals. The caller adds these onto each
@@ -52,9 +53,7 @@ export function tallyCombatFidelityForRun(
     switch (event.type) {
       case GameEventType.CriticalHit: {
         const payload = event.payload as ICriticalHitPayload;
-        // Per P3 emission convention: one event per resolved slot with
-        // `count: 1`. Default to 1 when omitted (legacy emitters).
-        criticals += payload.count ?? 1;
+        criticals += criticalHitEventCount(payload);
         break;
       }
       case GameEventType.ComponentDestroyed:
