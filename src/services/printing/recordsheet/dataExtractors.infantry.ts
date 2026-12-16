@@ -79,6 +79,7 @@ export interface IInfantryUnitConfig extends IBaseRecordSheetUnitConfig {
   motiveType?: string;
   /** Store-facing Wave 1 motive field. */
   infantryMotive?: string;
+  movement?: IInfantryRecordSheetData['movement'];
   /** Wave 1 armor kit field. */
   armorKit?: string;
   /** Primary weapon name, catalog id, or sheet-ready payload. */
@@ -317,6 +318,7 @@ export function extractInfantryData(
     platoonSize,
     platoonComposition,
     motiveType: normalizeMotive(unit.motiveType ?? unit.infantryMotive),
+    movement: unit.movement,
     armorKit: unit.armorKit ?? 'None',
     primaryWeapon: buildWeaponSheet(
       unit.primaryWeapon,

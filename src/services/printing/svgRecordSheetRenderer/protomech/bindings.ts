@@ -26,11 +26,13 @@ import type { IProtoMechRecordSheetData } from '@/types/printing';
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { computeProtoStructure } from '@/utils/construction/protomech';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 import type { PipFill, TextBindings } from '../templateRecordSheetRenderer';
 
 import { formatSheetBattleValue } from '../battleValueText';
 import { PROTOMECH_TEMPLATE_IDS } from '../templateElementIds';
+import { protoMechMovementText } from './movement';
 
 /**
  * Per-location armor + structure pip counts for a ProtoMech.
@@ -55,6 +57,9 @@ export interface ProtoMechPipCounts {
 
 /** The result of binding a ProtoMech to its canonical template. */
 export interface ProtoMechBindings {
+  readonly hiddenIds: readonly string[];
+  readonly continuation: readonly [string, string];
+  readonly inventory: IProtoMechRecordSheetData['equipment'];
   /** Text injections keyed by template element ID. */
   readonly texts: TextBindings;
   /** Pip-group fills keyed by template pip-group element ID. */
@@ -153,25 +158,39 @@ export function bindProtoMech(
 ): ProtoMechBindings {
   const { header } = data;
   const pipCounts = computeProtoMechPipCounts(data);
+  const movement = protoMechMovementText(data);
 
   // --- Text bindings (catalogued IDs only) ---
   const texts: Record<string, string> = {
-    [PROTOMECH_TEMPLATE_IDS.type]: `${header.chassis} ${header.model}`,
+    [PROTOMECH_TEMPLATE_IDS.type]: composeUnitName(
+      header.chassis,
+      header.model,
+    ),
+    [PROTOMECH_TEMPLATE_IDS.type2]: '',
+    // MegaMekLab 62bf1936, PrintProtoMek.java:91-108. Sheet indices are one-based.
+    [PROTOMECH_TEMPLATE_IDS.protomekIndex]: `PROTOMEK ${data.protos[0]?.index ?? 1}`,
+    [PROTOMECH_TEMPLATE_IDS.gunnerySkill0]: data.pilot
+      ? String(data.pilot.gunnery)
+      : '',
     [PROTOMECH_TEMPLATE_IDS.tonnage]: String(header.tonnage),
     [PROTOMECH_TEMPLATE_IDS.techBase]: header.techBase,
     [PROTOMECH_TEMPLATE_IDS.rulesLevel]: header.rulesLevel,
     [PROTOMECH_TEMPLATE_IDS.role]: header.role ?? '',
     [PROTOMECH_TEMPLATE_IDS.bv]: formatSheetBattleValue(header.battleValue),
     [PROTOMECH_TEMPLATE_IDS.mpWalk]: String(data.walkMP),
-    [PROTOMECH_TEMPLATE_IDS.mpJump]: String(data.jumpMP),
+    [PROTOMECH_TEMPLATE_IDS.mpRun]: movement.run ?? '-',
+    [PROTOMECH_TEMPLATE_IDS.mpJump]: movement.secondaryMP,
   };
+  if (movement.ground) texts[PROTOMECH_TEMPLATE_IDS.mpGround] = movement.ground;
+  if (data.hasUMU)
+    texts[PROTOMECH_TEMPLATE_IDS.lblJump] = movement.secondaryLabel;
 
-  if (data.pilot) {
-    texts[PROTOMECH_TEMPLATE_IDS.gunnerySkill0] = String(data.pilot.gunnery);
-  }
-  if (data.mainGun) {
-    texts[PROTOMECH_TEMPLATE_IDS.text_MG] = data.mainGun;
-  }
+  // The artwork supplies the Main Gun label. The installed equipment name
+  // belongs in the inventory. Keep empty mounts with structure visible.
+  const ids = PROTOMECH_TEMPLATE_IDS;
+  const hiddenIds = pipCounts.MG
+    ? []
+    : [ids.armor_MG, ids.shadow_MG, ids.text_MG];
 
   // --- Pip fills — armor + structure per location ---
   const pips: PipFill[] = [];
@@ -198,5 +217,12 @@ export function bindProtoMech(
     }
   }
 
-  return { texts, pips, pipCounts };
+  return {
+    texts,
+    pips,
+    pipCounts,
+    inventory: data.equipment,
+    hiddenIds,
+    continuation: [ids.type, ids.type2],
+  };
 }

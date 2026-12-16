@@ -51,7 +51,10 @@ export function createMockCanvas(): MockCanvas {
   return canvas;
 }
 
-export function installSvgImageMock(options?: { fail?: boolean }): {
+export function installSvgImageMock(options?: {
+  fail?: boolean;
+  rejectBlob?: boolean;
+}): {
   createObjectURL: jest.Mock;
   revokeObjectURL: jest.Mock;
 } {
@@ -72,7 +75,10 @@ export function installSvgImageMock(options?: { fail?: boolean }): {
     set src(value: string) {
       this.currentSrc = value;
       queueMicrotask(() => {
-        if (options?.fail) {
+        if (
+          options?.fail ||
+          (options?.rejectBlob && value.startsWith('blob:'))
+        ) {
           this.onerror?.call(
             this as unknown as GlobalEventHandlers,
             new Event('error'),

@@ -6,6 +6,7 @@ import {
   LOCATION_NAMES,
   LOCATION_ABBREVIATIONS,
 } from '@/types/printing';
+import { getMaxHeadArmor } from '@/utils/construction/armorCalculations/limits';
 
 import type { IUnitConfig } from './types';
 
@@ -22,7 +23,8 @@ export function extractArmor(unit: IUnitConfig): IRecordSheetArmor {
       location: LOCATION_NAMES[MechLocation.HEAD],
       abbreviation: LOCATION_ABBREVIATIONS[MechLocation.HEAD],
       current: armor.allocation.head,
-      maximum: 9,
+      // MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587, TestMek.java:685-692, Mek.java:7167-7169.
+      maximum: getMaxHeadArmor(tonnage),
     },
     {
       location: LOCATION_NAMES[MechLocation.CENTER_TORSO],

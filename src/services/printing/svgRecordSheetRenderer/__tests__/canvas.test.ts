@@ -88,6 +88,30 @@ describe('renderToCanvasHighDPI', () => {
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:svg-record-sheet');
   });
 
+  /** @spec openspec/specs/record-sheet-export/spec.md */
+  it('decodes the same SVG inline if a disconnected browser rejects the local blob', async () => {
+    const { revokeObjectURL } = installSvgImageMock({ rejectBlob: true });
+    const canvas = createMockCanvas();
+    const svg = svgMarkup(576, 756).replace(
+      '</svg>',
+      '<text fill="#fff">Mech · 20% &amp; 3</text></svg>',
+    );
+    await renderToCanvasHighDPI(
+      svg,
+      canvas as unknown as HTMLCanvasElement,
+      BOUNDED_DPI,
+    );
+    const [image] = canvas.ctx.drawImage.mock.calls[0] as unknown as [
+      HTMLImageElement,
+    ];
+    expect(image.src).toMatch(/^data:image\/svg\+xml/);
+    expect(
+      decodeURIComponent(image.src.slice(image.src.indexOf(',') + 1)),
+    ).toBe(svg);
+    expect(canvas.ctx.drawImage).toHaveBeenCalledTimes(1);
+    expect(revokeObjectURL).toHaveBeenCalledTimes(1);
+  });
+
   it('revokes the object URL when the SVG image fails to load', async () => {
     const { revokeObjectURL } = installSvgImageMock({ fail: true });
     const canvas = createMockCanvas();

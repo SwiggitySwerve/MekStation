@@ -23,6 +23,8 @@
 
 import type { IBattleArmorRecordSheetData } from '@/types/printing';
 
+import { composeUnitName } from '@/utils/unit/composeUnitName';
+
 import type { BattleArmorTrooperPips } from '../pipEngine';
 import type { TextBindings } from '../templateRecordSheetRenderer';
 
@@ -64,6 +66,27 @@ export interface BattleArmorBindings {
    * squad (MML `PrintBattleArmor.drawArmor`: `hideElement(SUIT + i)`).
    */
   readonly hiddenIds: readonly string[];
+  /** Conditional fields separate from the catalog's suit-column identity list. */
+  readonly hiddenFields: readonly string[];
+}
+
+const squadChecks = [
+  ['mechanized', BATTLEARMOR_TEMPLATE_IDS.checkMechanized, 'Mechanized'],
+  ['swarm', BATTLEARMOR_TEMPLATE_IDS.checkSwarm, 'Swarm'],
+  ['leg', BATTLEARMOR_TEMPLATE_IDS.checkLeg, 'Leg Attack'],
+  ['ap', BATTLEARMOR_TEMPLATE_IDS.checkAP, 'Anti-Personnel'],
+] as const;
+
+export function squadCapabilityText(
+  data: IBattleArmorRecordSheetData,
+): string | undefined {
+  if (!data.capabilities) return undefined;
+  return (
+    squadChecks
+      .filter(([key]) => data.capabilities?.[key])
+      .map(([, , label]) => label)
+      .join(' · ') || 'None'
+  );
 }
 
 /**
@@ -91,7 +114,7 @@ function squadName(squadSize: number): string {
  * squad's movement mode, VTOL printing the jump MP. Payloads without a mode
  * keep the earlier first-non-zero order of jump, VTOL, UMU.
  */
-function secondMovementLine(
+export function battleArmorMovementLine(
   data: IBattleArmorRecordSheetData,
 ): { label: string; mp: number } | undefined {
   switch (data.movementMode) {
@@ -151,17 +174,30 @@ export function bindBattleArmor(
 
   // --- Text bindings (catalogued IDs only) ---
   const texts: Record<string, string> = {
-    [BATTLEARMOR_TEMPLATE_IDS.type]: `${header.chassis} ${header.model}`,
+    [BATTLEARMOR_TEMPLATE_IDS.type]: composeUnitName(
+      header.chassis,
+      header.model,
+    ),
     [BATTLEARMOR_TEMPLATE_IDS.role]: header.role ?? '',
     [BATTLEARMOR_TEMPLATE_IDS.bv]: formatSheetBattleValue(header.battleValue),
     [BATTLEARMOR_TEMPLATE_IDS.squad]: `BATTLE ARMOR: ${squadName(data.squadSize)} 1`,
     [BATTLEARMOR_TEMPLATE_IDS.mpWalk]: String(data.walkMP),
+    [BATTLEARMOR_TEMPLATE_IDS.armorType]: data.armorType ?? '',
   };
 
-  const line = secondMovementLine(data);
+  // MegaMekLab 62bf1936, PrintBattleArmor.java:91-115,135-137.
+  const hiddenFields: string[] = squadChecks
+    .filter(([key]) => !data.capabilities?.[key])
+    .map(([, id]) => id);
+  const line = battleArmorMovementLine(data);
   if (line) {
     texts[BATTLEARMOR_TEMPLATE_IDS.movementMode2] = line.label;
     texts[BATTLEARMOR_TEMPLATE_IDS.mp2] = String(line.mp);
+  } else {
+    hiddenFields.push(
+      BATTLEARMOR_TEMPLATE_IDS.movementMode2,
+      BATTLEARMOR_TEMPLATE_IDS.mp2,
+    );
   }
 
   // Crew skills — bind the first trooper's gunnery / anti-mech skill.
@@ -175,5 +211,5 @@ export function bindBattleArmor(
   for (let i = pipCounts.troopers.length; i < BATTLEARMOR_MAX_TROOPERS; i++)
     hiddenIds.push(`${BATTLEARMOR_TEMPLATE_IDS.suitPrefix}${i}`);
 
-  return { texts, pips: pipCounts, pipCounts, hiddenIds };
+  return { texts, pips: pipCounts, pipCounts, hiddenIds, hiddenFields };
 }

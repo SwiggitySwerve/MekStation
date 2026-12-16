@@ -10,6 +10,7 @@
 
 import type { IPilotAbilityRef } from '@/types/pilot';
 
+import { ServiceError } from '@/services/common/errors';
 import {
   createSingleton,
   type SingletonFactory,
@@ -27,6 +28,9 @@ import {
   IPDFExportOptions,
 } from '@/types/printing';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
+
+import type { BipedPipMode } from './svgRecordSheetRenderer/bipedPips';
 
 import { assertPrintableArmor } from './recordsheet/armorValueGuard';
 import { SVG_TEMPLATES, SVG_TEMPLATES_A4 } from './recordsheet/constants';
@@ -210,8 +214,14 @@ interface BrowserPrintWindow {
   ): void;
 }
 
-function openBrowserPrintWindow(): BrowserPrintWindow | null {
-  return window.open('', '_blank');
+function openBrowserPrintWindow(): BrowserPrintWindow {
+  const popup = window.open('', '_blank');
+  if (!popup)
+    throw new ServiceError(
+      'Could not open print window. Check popup blocker settings.',
+      'PRINT_WINDOW_BLOCKED',
+    );
+  return popup;
 }
 
 /**
@@ -223,6 +233,8 @@ function openBrowserPrintWindow(): BrowserPrintWindow | null {
  * backward compatibility.
  */
 export class RecordSheetService {
+  constructor(private readonly bipedPipMode: BipedPipMode = 'published') {}
+
   extractCapitalData = extractCapitalData;
   // ── Data extraction ──────────────────────────────────────────────────────
 
@@ -410,7 +422,10 @@ export class RecordSheetService {
 
     const pdfFilename =
       filename ||
-      `${data.header.chassis}-${data.header.model}.pdf`.replace(/\s+/g, '-');
+      `${composeUnitName(data.header.chassis, data.header.model)}.pdf`.replace(
+        /\s+/g,
+        '-',
+      );
     pdf.save(pdfFilename);
   };
 
@@ -424,10 +439,14 @@ export class RecordSheetService {
       paperSize === PaperSize.A4 ? SVG_TEMPLATES_A4 : SVG_TEMPLATES;
     const templatePath = templates[data.mechType] || templates.biped;
 
-    const renderer = new SVGRecordSheetRenderer();
+    const renderer = new SVGRecordSheetRenderer(this.bipedPipMode);
     await renderer.loadTemplate(templatePath, paperSize);
     renderer.fillTemplate(data);
-    await renderer.fillArmorPips(data.armor, data.mechType);
+    await renderer.fillArmorPips(
+      data.armor,
+      data.mechType,
+      data.header.tonnage,
+    );
     await renderer.fillStructurePips(
       data.structure,
       data.header.tonnage,
@@ -468,11 +487,6 @@ export class RecordSheetService {
     paperSize: PaperSize,
   ): Promise<void> => {
     const printWindow = openBrowserPrintWindow();
-    if (!printWindow) {
-      throw new Error(
-        'Could not open print window. Check popup blocker settings.',
-      );
-    }
 
     const windowDoc = printWindow.document;
     if (!windowDoc) {
@@ -515,12 +529,7 @@ export class RecordSheetService {
   print = (canvas: HTMLCanvasElement): void => {
     const dataUrl = canvas.toDataURL('image/png');
 
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      throw new Error(
-        'Could not open print window. Check popup blocker settings.',
-      );
-    }
+    const printWindow = openBrowserPrintWindow();
 
     const windowDoc = (printWindow as { document?: Document }).document;
     if (!windowDoc) {

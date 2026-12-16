@@ -1,19 +1,19 @@
+import { processBipedLayout } from './ArmorPipLayout.biped';
 import { processGroupedByFiveLayout } from './ArmorPipLayout.grouped';
 import { processStandardLayout } from './ArmorPipLayout.processing';
-import { Bounds } from './ArmorPipLayout.types';
+import { Bounds, type ProcessLayoutParams } from './ArmorPipLayout.types';
+import { createPipMark, DEFAULT_PIP_STROKE, FILL_WHITE } from './pipMark';
 
 // Re-export Bounds for backward compatibility — historical consumers
 // imported it from './ArmorPipLayout' before the leaf-extraction refactor.
 export { Bounds };
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
 const PRECISION = 0.01;
-const DEFAULT_PIP_STROKE = 0.5;
-const FILL_WHITE = '#FFFFFF';
 const MML_GAP = 'mml-gap';
 const MML_MULTISECTION = 'mml-multisection';
 
 export interface PipOptions {
+  fitBiped?: boolean;
   pipRadius?: number;
   strokeWidth?: number;
   fill?: string;
@@ -74,7 +74,7 @@ export class ArmorPipLayout {
     if (groupByFive) {
       layout.processGroupedByFive(pipCount, staggered);
     } else {
-      layout.process(pipCount, staggered);
+      layout.process(pipCount, staggered, options.fitBiped);
     }
   }
 
@@ -276,8 +276,12 @@ export class ArmorPipLayout {
     );
   }
 
-  private process(pipCount: number, staggered: boolean): void {
-    processStandardLayout({
+  private process(
+    pipCount: number,
+    staggered: boolean,
+    fitBiped = false,
+  ): void {
+    const layout: ProcessLayoutParams = {
       pipCount,
       staggered,
       bounds: this.bounds,
@@ -286,22 +290,25 @@ export class ArmorPipLayout {
       regions: this.regions,
       negativeRegions: this.negativeRegions,
       drawPip: (x, y, radius) => this.drawPip(x, y, radius),
-    });
+    };
+    if (fitBiped) {
+      processBipedLayout(layout, this.group, this.strokeWidth);
+    } else {
+      processStandardLayout(layout);
+    }
   }
 
   private drawPip(x: number, y: number, radius: number): void {
-    const pip = this.svgDoc.createElementNS(SVG_NS, 'circle');
-    pip.setAttribute('cx', String(x + radius));
-    pip.setAttribute('cy', String(y + radius));
-    pip.setAttribute('r', String(radius));
-    pip.setAttribute('fill', this.fill);
-    pip.setAttribute('stroke', '#000000');
-    pip.setAttribute('stroke-width', String(this.strokeWidth));
-
-    if (this.className) {
-      pip.setAttribute('class', this.className);
-    }
-
-    this.group.appendChild(pip);
+    this.group.appendChild(
+      createPipMark(
+        this.svgDoc,
+        x + radius,
+        y + radius,
+        radius,
+        this.fill,
+        this.strokeWidth,
+        this.className,
+      ),
+    );
   }
 }

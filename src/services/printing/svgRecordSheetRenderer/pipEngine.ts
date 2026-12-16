@@ -26,25 +26,20 @@
  *   (Requirement: Shared Dynamic Pip Engine)
  */
 
-import { ArmorPipLayout, Bounds, type PipOptions } from '../ArmorPipLayout';
+import { ArmorPipLayout, Bounds } from '../ArmorPipLayout';
+import { createPipMark, DEFAULT_PIP_STROKE, FILL_WHITE } from '../pipMark';
 import {
   BATTLEARMOR_TEMPLATE_IDS,
   INFANTRY_MAX_TROOPERS,
   INFANTRY_TEMPLATE_IDS,
 } from './templateElementIds';
 
-/** Default pip fill colour — matches the mech path. */
-const DEFAULT_PIP_FILL = '#FFFFFF';
-/** Default pip stroke width — matches the mech path. */
-const DEFAULT_PIP_STROKE = 0.5;
-
-/** SVG namespace — used to create pip / marker elements. */
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
 /**
  * Options controlling a single pip-layout operation.
  */
 export interface PipLayoutOptions {
+  /** Apply the biped artwork constraints to locally drawn regions. */
+  readonly fitBiped?: boolean;
   /** Pip fill colour. Defaults to white. */
   readonly fill?: string;
   /** Pip stroke width. Defaults to 0.5. */
@@ -109,16 +104,7 @@ export function layoutPips(
   if (!group) {
     return false;
   }
-  const pipOptions: PipOptions = {
-    fill: options.fill ?? DEFAULT_PIP_FILL,
-    strokeWidth: options.strokeWidth ?? DEFAULT_PIP_STROKE,
-    className: options.className,
-    staggered: options.staggered ?? false,
-    // The alternate-clustering flag from ArmorPipLayout.java is surfaced
-    // here as `clustered`; ArmorPipLayout names it `groupByFive`.
-    groupByFive: options.clustered ?? false,
-  };
-  ArmorPipLayout.addPips(svgDoc, group, count, pipOptions);
+  layoutPipsInGroup(svgDoc, group, count, options);
   return true;
 }
 
@@ -140,7 +126,8 @@ export function layoutPipsInGroup(
     return;
   }
   ArmorPipLayout.addPips(svgDoc, group, count, {
-    fill: options.fill ?? DEFAULT_PIP_FILL,
+    fitBiped: options.fitBiped,
+    fill: options.fill ?? FILL_WHITE,
     strokeWidth: options.strokeWidth ?? DEFAULT_PIP_STROKE,
     className: options.className,
     staggered: options.staggered ?? false,
@@ -181,8 +168,10 @@ export interface BattleArmorPipGridResult {
   readonly renderedByColumn: ReadonlyMap<number, number>;
 }
 
-/** MegaMek max BA armor (`PrintBattleArmor`: width / 19.0). */
+/** MegaMekLab 62bf1936, PrintBattleArmor.java:135-174. */
 const BA_MAX_ARMOR_DIVISOR = 19;
+const BA_PIP_STROKE_WIDTH = 0.9;
+const TROOPER_FILL = '#3f3f3f'; // PrintRecordSheet.java:116
 /** CSS class applied to each Battle Armor armor pip. */
 const BA_PIP_CLASS = 'pip ba-armor';
 
@@ -219,8 +208,8 @@ export function layoutBattleArmorPipGrid(
   options: PipLayoutOptions = {},
 ): BattleArmorPipGridResult {
   const renderedByColumn = new Map<number, number>();
-  const fill = options.fill ?? DEFAULT_PIP_FILL;
-  const strokeWidth = options.strokeWidth ?? DEFAULT_PIP_STROKE;
+  const fill = options.fill ?? FILL_WHITE;
+  const strokeWidth = options.strokeWidth ?? BA_PIP_STROKE_WIDTH;
   const className = options.className ?? BA_PIP_CLASS;
 
   for (const trooper of troopers) {
@@ -240,20 +229,23 @@ export function layoutBattleArmorPipGrid(
     }
     // MegaMek `PrintBattleArmor`: pip count is `getOArmor(trooper) + 1`.
     const pipCount = trooper.armorPips + 1;
-    // Pip spacing mirrors MegaMek — region width over the 19-pip max.
-    const size = bounds.width / BA_MAX_ARMOR_DIVISOR;
+    // MegaMekLab truncates the template rectangle and uses the top left
+    // of each ring. A draft above 18 armor must still stay inside its row.
+    const size =
+      Math.trunc(bounds.width) / Math.max(BA_MAX_ARMOR_DIVISOR, pipCount);
     const radius = size * 0.36;
-    const cy = bounds.centerY;
+    const cy = Math.trunc(bounds.top) + Math.trunc(bounds.height) / 2;
     for (let p = 0; p < pipCount; p++) {
-      const pip = svgDoc.createElementNS(SVG_NS, 'circle');
-      pip.setAttribute('cx', String(bounds.left + size * (p + 0.5)));
-      pip.setAttribute('cy', String(cy));
-      pip.setAttribute('r', String(radius));
-      pip.setAttribute('fill', fill);
-      pip.setAttribute('stroke-width', String(strokeWidth));
-      pip.setAttribute('class', className);
-      // Append as a sibling of the region rect so the fidelity gate's
-      // `querySelectorAll` parses the pips back out.
+      const cx = Math.trunc(bounds.left) + size * p + radius;
+      const pip = createPipMark(
+        svgDoc,
+        cx,
+        cy,
+        radius,
+        p === 0 ? TROOPER_FILL : fill,
+        strokeWidth,
+        className,
+      );
       region.parentNode?.appendChild(pip);
     }
     renderedByColumn.set(trooper.column, pipCount);
@@ -276,65 +268,55 @@ export interface InfantryPlatoonPipGridResult {
 const INFANTRY_PLATOON_PIP_CLASS = 'pip platoon-trooper';
 
 /**
- * Lay out the infantry platoon pip grid.
- *
- * The `conventional_infantry_platoon` template exposes 30 pre-drawn
- * trooper-icon slots (`soldier_1`..`soldier_30`,
- * `INFANTRY_TEMPLATE_IDS.soldierPrefix`). The platoon "pip grid" marks
- * the first `platoonSize` of those slots as occupied by appending a
- * marker pip `<circle>` (centred on the slot's measured geometry) to
- * each. The count of emitted markers equals the platoon trooper count.
- *
- * `platoonSize` is clamped to `INFANTRY_MAX_TROOPERS` (30) — the
- * template has no slot beyond `soldier_30`. A `platoonSize` of zero or
- * fewer is a no-op.
- *
- * Slot geometry is read from the `soldier_N` element's `x/y/width/
- * height` attributes (`Bounds.fromRect`) so the helper works on an
- * un-mounted parsed document, consistent with the rest of the engine.
- *
- * Additive: this does not touch the per-location layout used by the
- * mech and Wave-1 families.
- *
- * @returns the rendered platoon pip count (the fidelity-gate input).
+ * MegaMekLab 62bf1936, PrintInfantry.java:102-109. Use the paired occupied
+ * and empty soldier artwork when present. Legacy unpaired guides use a ring.
+ * @spec openspec/specs/record-sheet-export/spec.md
  */
 export function layoutInfantryPlatoonPipGrid(
   svgDoc: Document,
   platoonSize: number,
   options: PipLayoutOptions = {},
 ): InfantryPlatoonPipGridResult {
-  if (platoonSize <= 0) {
-    return { renderedCount: 0 };
-  }
   const occupied = Math.min(platoonSize, INFANTRY_MAX_TROOPERS);
-  const fill = options.fill ?? DEFAULT_PIP_FILL;
+  const fill = options.fill ?? FILL_WHITE;
   const strokeWidth = options.strokeWidth ?? DEFAULT_PIP_STROKE;
   const className = options.className ?? INFANTRY_PLATOON_PIP_CLASS;
 
   let renderedCount = 0;
-  for (let slot = 1; slot <= occupied; slot++) {
+  for (let slot = 1; slot <= INFANTRY_MAX_TROOPERS; slot++) {
     const slotId = `${INFANTRY_TEMPLATE_IDS.soldierPrefix}${slot}`;
     const slotElement = svgDoc.getElementById(slotId);
     if (!slotElement) {
       continue;
     }
-    const bounds = Bounds.fromRect(slotElement);
-    if (bounds.width <= 0 || bounds.height <= 0) {
-      // A slot with no measurable geometry still counts as occupied —
-      // but with no resolvable centre we cannot place a marker. Skip the
-      // marker; the slot element itself is the fallback visual.
+    const empty = svgDoc.getElementById(
+      `${INFANTRY_TEMPLATE_IDS.noSoldierPrefix}${slot}`,
+    );
+    const active = slot <= occupied;
+    slotElement.setAttribute('visibility', active ? 'visible' : 'hidden');
+    svgDoc
+      .getElementById(`${INFANTRY_TEMPLATE_IDS.damagePrefix}${slot}`)
+      ?.setAttribute('visibility', active ? 'visible' : 'hidden');
+    if (empty) {
+      empty.setAttribute('visibility', active ? 'hidden' : 'visible');
+      if (active) {
+        slotElement.classList.add(...className.split(/\s+/).filter(Boolean));
+        renderedCount++;
+      }
       continue;
     }
-    const pip = svgDoc.createElementNS(SVG_NS, 'circle');
-    pip.setAttribute('cx', String(bounds.left + bounds.width / 2));
-    pip.setAttribute('cy', String(bounds.top + bounds.height / 2));
-    // Marker radius scaled to the slot — small enough never to overflow.
-    pip.setAttribute('r', String(Math.min(bounds.width, bounds.height) * 0.18));
-    pip.setAttribute('fill', fill);
-    pip.setAttribute('stroke-width', String(strokeWidth));
-    pip.setAttribute('class', className);
-    // Append the marker as a sibling of the slot icon so it is parsed
-    // back out by the fidelity gate's `querySelectorAll`.
+    if (!active) continue;
+    const bounds = Bounds.fromRect(slotElement);
+    if (bounds.width <= 0 || bounds.height <= 0) continue;
+    const pip = createPipMark(
+      svgDoc,
+      bounds.left + bounds.width / 2,
+      bounds.centerY,
+      Math.min(bounds.width, bounds.height) * 0.18,
+      fill,
+      strokeWidth,
+      className,
+    );
     slotElement.parentNode?.appendChild(pip);
     renderedCount++;
   }

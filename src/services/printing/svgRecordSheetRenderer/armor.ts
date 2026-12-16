@@ -1,14 +1,21 @@
 /**
  * Armor pip rendering utilities
- * Handles loading pre-made armor pip SVGs and generating dynamic pips for non-biped mechs
+ * @spec openspec/specs/record-sheet-export/spec.md
  */
 
+import { hasBipedPipAsset } from '@/services/assets/bipedPipAssets';
+import { getMmDataAssetService } from '@/services/assets/MmDataAssetService';
 import { IMechRecordSheetData } from '@/types/printing';
+import { isSuperHeavy } from '@/utils/construction/constructionRules/tonnage';
 import { logger } from '@/utils/logger';
 
 import {
+  drawBipedPips,
+  insertPipPattern,
+  type BipedPipMode,
+} from './bipedPips';
+import {
   SVG_NS,
-  PIPS_BASE_PATH,
   ARMOR_TEXT_IDS,
   LOCATION_TO_PIP_NAME,
   REAR_LOCATIONS,
@@ -29,6 +36,8 @@ export async function fillArmorPips(
   svgRoot: SVGSVGElement,
   armor: IMechRecordSheetData['armor'],
   mechType?: string,
+  tonnage?: number,
+  mode: BipedPipMode = 'published',
 ): Promise<void> {
   // Fill armor text labels with armor point values
   armor.locations.forEach((loc) => {
@@ -51,7 +60,7 @@ export async function fillArmorPips(
   const usePremadePips = PREMADE_PIP_TYPES.includes(mechType || 'biped');
 
   if (usePremadePips) {
-    // Biped: Load pre-made pip SVG files
+    const superheavy = tonnage !== undefined && isSuperHeavy(tonnage);
     let armorPipsGroup = svgDoc.getElementById(ELEMENT_IDS.CANON_ARMOR_PIPS);
 
     if (!armorPipsGroup) {
@@ -68,108 +77,58 @@ export async function fillArmorPips(
         'matrix(0.975,0,0,0.975,-390.621,-44.241)',
       );
       svgRoot.appendChild(rootGroup);
-      await loadAllArmorPips(svgDoc, rootGroup, armor);
+      await fillBipedArmor(svgDoc, rootGroup, armor, superheavy, mode);
       return;
     }
 
-    await loadAllArmorPips(svgDoc, armorPipsGroup, armor);
+    await fillBipedArmor(svgDoc, armorPipsGroup, armor, superheavy, mode);
   } else {
     // Non-biped (quad, tripod, etc.): Generate pips dynamically using template rects
     await generateDynamicArmorPips(svgDoc, armor, mechType || 'quad');
   }
 }
 
-/**
- * Load all armor pips into a parent group (for biped - pre-made SVG files)
+/** Decide independently for each facing. Superheavies use a consistent generated pattern.
+ * MegaMekLab 62bf19360382049e2e6a1e8f24e859e27bdc5878, PrintMek.java:544-562,615-631.
  */
-async function loadAllArmorPips(
-  svgDoc: Document,
-  parentGroup: Element,
+async function fillBipedArmor(
+  doc: Document,
+  parent: Element,
   armor: IMechRecordSheetData['armor'],
+  superheavy: boolean,
+  mode: BipedPipMode,
 ): Promise<void> {
-  // Load pips for each armor location
-  const pipPromises = armor.locations.map(async (loc) => {
-    const pipName = LOCATION_TO_PIP_NAME[loc.abbreviation];
-    if (!pipName) {
-      logger.warn(`Unknown location abbreviation: ${loc.abbreviation}`);
-      return;
+  const assets = getMmDataAssetService();
+  async function facing(
+    code: string,
+    count: number,
+    rear: boolean,
+  ): Promise<void> {
+    if (count <= 0) return;
+    const name = LOCATION_TO_PIP_NAME[code];
+    const area = BIPED_PIP_GROUP_IDS[rear ? `${code}R` : code];
+    if (!name || !area) throw new Error(`Unsupported armor location: ${code}`);
+    const path = assets.getArmorPipPath(code, count, rear);
+    if (mode === 'published' && !superheavy && hasBipedPipAsset(path)) {
+      await insertPipPattern(doc, parent, {
+        kind: 'armor',
+        id: `pips_${name}${rear ? '_R' : ''}`,
+        path,
+        count,
+      });
+    } else {
+      const group = superheavy && code === 'HD' ? `${area}_SH` : area;
+      drawBipedPips(doc, 'armor', group, count, rear);
     }
-
-    // Load front armor pips
-    if (loc.current > 0) {
-      await loadAndInsertPips(svgDoc, parentGroup, pipName, loc.current, false);
-    }
-
-    // Load rear armor pips if applicable
-    if (
-      loc.rear !== undefined &&
-      loc.rear > 0 &&
-      REAR_LOCATIONS.includes(loc.abbreviation)
-    ) {
-      await loadAndInsertPips(svgDoc, parentGroup, pipName, loc.rear, true);
-    }
-  });
-
-  await Promise.all(pipPromises);
-}
-
-/**
- * Load a pip SVG file and insert its paths into the template
- */
-async function loadAndInsertPips(
-  svgDoc: Document,
-  parentGroup: Element,
-  locationName: string,
-  pipCount: number,
-  isRear: boolean,
-): Promise<void> {
-  // Build the pip file path
-  // Format: Armor_<Location>_<Count>_Humanoid.svg or Armor_<Location>_R_<Count>_Humanoid.svg
-  const rearSuffix = isRear ? '_R' : '';
-  const pipFileName = `Armor_${locationName}${rearSuffix}_${pipCount}_Humanoid.svg`;
-  const pipPath = `${PIPS_BASE_PATH}/${pipFileName}`;
-
-  try {
-    const response = await fetch(pipPath);
-    if (!response.ok) {
-      logger.warn(`Pip file not found: ${pipPath}`);
-      return;
-    }
-
-    const pipSvgText = await response.text();
-    const parser = new DOMParser();
-    const pipDoc = parser.parseFromString(pipSvgText, 'image/svg+xml');
-
-    // Extract the path elements from the pip SVG
-    // Pip files have paths inside <switch><g>...</g></switch>
-    const paths = pipDoc.querySelectorAll('path');
-
-    if (paths.length === 0) return;
-
-    // Create a group for this location's pips
-    // MegaMekLab imports pip paths directly - the parent's transform handles positioning
-    // NO additional transform needed on location groups
-    const locationGroup = svgDoc.createElementNS(SVG_NS, 'g');
-    locationGroup.setAttribute('id', `pips_${locationName}${rearSuffix}`);
-    locationGroup.setAttribute('class', 'armor-pips');
-
-    // Clone each path into our template
-    paths.forEach((path) => {
-      const clonedPath = svgDoc.importNode(path, true) as SVGPathElement;
-      // Ensure the path styling is preserved
-      if (!clonedPath.getAttribute('fill')) {
-        clonedPath.setAttribute('fill', '#FFFFFF');
-      }
-      if (!clonedPath.getAttribute('stroke')) {
-        clonedPath.setAttribute('stroke', '#000000');
-      }
-      locationGroup.appendChild(clonedPath);
-    });
-
-    parentGroup.appendChild(locationGroup);
-  } catch (error) {
-    logger.warn(`Failed to load pip SVG: ${pipPath}`, error);
   }
+  await Promise.all(
+    armor.locations.map(async ({ abbreviation, current, rear }) => {
+      await facing(abbreviation, current, false);
+      if (rear && REAR_LOCATIONS.includes(abbreviation)) {
+        await facing(abbreviation, rear, true);
+      }
+    }),
+  );
 }
 
 /**

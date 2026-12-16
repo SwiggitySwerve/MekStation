@@ -37,6 +37,35 @@ export function renderSvgDocument(body: string): string {
 </svg>`;
 }
 
+/**
+ * Shared fallback table. Vehicle sheets insert two mounting summaries above
+ * the column headings. Small units reserve more space below for crew.
+ */
+export function renderEquipmentSection(
+  equipment: readonly IRecordSheetEquipment[],
+  startY: number,
+  layout: 'standard' | 'small' | 'suits',
+  summary = '',
+): string {
+  const wide = layout === 'suits';
+  const small = layout !== 'standard';
+  const cols: EquipmentColumns = {
+    qty: MARGIN + 2,
+    name: MARGIN + 18,
+    loc: MARGIN + 160,
+    dmg: MARGIN + (wide ? 280 : small ? 200 : 195),
+    sht: MARGIN + (wide ? 335 : small ? 240 : 230),
+    med: MARGIN + (wide ? 365 : small ? 270 : 260),
+    lng: MARGIN + (wide ? 395 : small ? 300 : 290),
+  };
+  const hdrY = startY + (summary ? 30 : 12);
+  const maxRows = Math.floor((SVG_H - startY - (small ? 40 : 30)) / 9);
+  return `
+  <!-- Equipment -->
+  <text x="${MARGIN}" y="${startY}" font-family="${FONT}" font-size="8" font-weight="bold" fill="#000">WEAPONS &amp; EQUIPMENT</text>
+  <line x1="${MARGIN}" y1="${startY + 2}" x2="${SVG_W - MARGIN}" y2="${startY + 2}" stroke="#000" stroke-width="0.5"/>${summary}${renderEquipmentColumnHeaders(cols, hdrY)}${renderEquipmentRows(equipment, cols, hdrY, maxRows)}`;
+}
+
 export type EquipmentColumns = {
   qty: number;
   name: number;
@@ -91,7 +120,7 @@ function renderEquipmentRow(
   <text x="${cols.med}" y="${rowY}" font-family="${FONT}" font-size="6" fill="#000">${esc(eq.medium || '-')}</text>
   <text x="${cols.lng}" y="${rowY}" font-family="${FONT}" font-size="6" fill="#000">${esc(eq.long || '-')}</text>`;
   } else if (eq.isAmmo) {
-    out += `<text x="${cols.dmg}" y="${rowY}" font-family="${FONT}" font-size="6" fill="#555">${eq.ammoCount ? `(${esc(eq.ammoCount)} shots)` : '-'}</text>`;
+    out += `<text x="${cols.dmg}" y="${rowY}" font-family="${FONT}" font-size="6" fill="#555">${eq.ammoCount !== undefined ? `(${esc(eq.ammoCount)} shots)` : '-'}</text>`;
   }
 
   return out;

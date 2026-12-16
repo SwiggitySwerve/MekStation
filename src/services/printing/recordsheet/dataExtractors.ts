@@ -14,6 +14,7 @@ import {
   LOCATION_ABBREVIATIONS,
   LOCATION_NAMES,
 } from '@/types/printing';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 import {
   getFixedSlotContent,
@@ -41,6 +42,7 @@ export interface IRecordSheetHeaderSource {
   readonly rulesLevel: string;
   readonly era: string;
   readonly role?: string;
+  readonly engineDescription?: string;
   readonly battleValue?: number;
   readonly cost?: number;
 }
@@ -49,7 +51,7 @@ export function extractHeader(
   unit: IRecordSheetHeaderSource,
 ): IRecordSheetHeader {
   return {
-    unitName: unit.name || `${unit.chassis} ${unit.model}`,
+    unitName: unit.name || composeUnitName(unit.chassis, unit.model),
     chassis: unit.chassis,
     model: unit.model,
     tonnage: unit.tonnage,
@@ -57,6 +59,9 @@ export function extractHeader(
     rulesLevel: unit.rulesLevel,
     era: unit.era,
     role: unit.role,
+    ...(unit.engineDescription !== undefined
+      ? { engineDescription: unit.engineDescription }
+      : {}),
     // A failed or missing BV stays absent like cost; 0 would read as computed.
     ...(typeof unit.battleValue === 'number' &&
     Number.isFinite(unit.battleValue)

@@ -16,7 +16,10 @@ import type {
   IVehicleRecordSheetData,
 } from '@/types/printing';
 
-import { getMmDataAssetService } from '@/services/assets/MmDataAssetService';
+import {
+  recordSheetAssets,
+  serveRecordSheetSVG,
+} from '@/__tests__/service/printing/recordSheetAssets';
 import { PaperSize } from '@/types/printing';
 import { VehicleRecordSheetDataSchema } from '@/types/printing/RecordSheetSchemas';
 
@@ -178,26 +181,20 @@ describe('selectVehicleTemplate', () => {
     ).toBe('vehicle_turret_standard');
   });
 
-  // Opt-in proof against the full read-only pinned SVGs, never downloaded by tests.
-  if (process.env.RECORD_SHEET_PINNED_ASSETS)
+  // Exercise the installed read-only pinned SVGs, never downloaded by tests.
+  if (recordSheetAssets)
     for (const [motionType, , subtype] of layouts.filter((row) => !row[1]))
       for (const paper of [PaperSize.LETTER, PaperSize.A4])
         it(`renders pinned ${motionType} ${paper} through the asset path`, async () => {
           const dir = paper === PaperSize.A4 ? 'templates_iso' : 'templates_us';
           const key = `${subtype}_turret_standard`;
-          const load = jest
-            .spyOn(getMmDataAssetService(), 'loadSVG')
-            .mockImplementation(async (assetPath) => {
-              expect(assetPath).toBe(`/record-sheets/${dir}/${key}.svg`);
-              return fs.readFileSync(
-                path.join(
-                  process.env.RECORD_SHEET_PINNED_ASSETS ?? '',
-                  dir,
-                  `${key}.svg`,
-                ),
-                'utf8',
-              );
-            });
+          const load = serveRecordSheetSVG((assetPath) => {
+            expect(assetPath).toBe(`/record-sheets/${dir}/${key}.svg`);
+            return fs.readFileSync(
+              path.join(recordSheetAssets ?? '', dir, `${key}.svg`),
+              'utf8',
+            );
+          });
           try {
             const svg = await renderVehicleTemplated(
               vehicle({ motionType }),
@@ -240,7 +237,7 @@ describe('bindVehicle — PipCounts', () => {
     expect(counts).toEqual({ FR: 18, LS: 14, RS: 14, RR: 10, RO: 2 });
   });
 
-  it('maps unequal dual-turret armor to rear TU and front FT by identity', () => {
+  it('maps unequal dual-turret armor to rear RT and front FT by identity', () => {
     const dual = vehicle({
       turretConfig: 'Dual',
       armorLocations: [
@@ -250,8 +247,31 @@ describe('bindVehicle — PipCounts', () => {
       ],
     });
     const counts = computeVehiclePipCounts(dual);
-    expect(counts.TU).toBe(30);
+    expect(counts.RT).toBe(30);
     expect(counts.FT).toBe(20);
+  });
+
+  /** @spec openspec/specs/record-sheet-export/spec.md
+   * MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 Tank.java:1607-1615.
+   */
+  it('draws internals for each installed location even at zero armor, excluding the body', () => {
+    const vtol = vehicle({
+      motionType: 'VTOL',
+      header: { ...vehicle().header, tonnage: 21 },
+      armorLocations: [
+        { location: 'Rotor', current: 0 },
+        { location: 'Chin', current: 2 },
+        { location: 'Front', current: 6 },
+        { location: 'Body', current: 0 },
+      ],
+    });
+    expect(
+      bindVehicle(vtol).pips.filter((p) => p.className === 'pip structure'),
+    ).toEqual([
+      { groupId: 'structurePipsRO', count: 3, className: 'pip structure' },
+      { groupId: 'structurePipsTU', count: 3, className: 'pip structure' },
+      { groupId: 'structurePipsFR', count: 3, className: 'pip structure' },
+    ]);
   });
 
   it('binds text only to catalogued template IDs', () => {
@@ -271,6 +291,13 @@ describe('bindVehicle — PipCounts', () => {
     expect(byGroup.armorPipsRS).toBe(32);
     expect(byGroup.armorPipsRR).toBe(24);
     expect(byGroup.armorPipsTU).toBe(40);
+    expect(byGroup).toMatchObject({
+      structurePipsFR: 5,
+      structurePipsLS: 5,
+      structurePipsRS: 5,
+      structurePipsRR: 5,
+      structurePipsTU: 5,
+    });
   });
 
   it('omits Body (no armor diagram region) from pip fills', () => {
@@ -294,6 +321,8 @@ const TURRET_ANCHOR_FRAGMENT = `<svg xmlns="http://www.w3.org/2000/svg" width="5
   <text><tspan id="textArmor_RO">( )</tspan></text>
   <g id="armorPipsTU" transform="translate(86.335001,201.48)"><rect x="-27.37" width="54.74" y="0" height="6.44" id="armorTURow00"/></g>
   <g id="armorPipsFT" transform="translate(86.335,77.98)"><rect x="-20.05" width="42.28" y="0" height="6.44" id="armorFTRow00"/></g>
+  <g id="structurePipsTU"><rect x="10" width="43" y="0" height="6"/></g>
+  <g id="structurePipsFT"><rect x="10" width="43" y="8" height="6"/></g>
   <g id="armorPipsRO" transform="translate(487.3295,184.18)"><rect x="-87.3" width="174.6" y="0" height="6.8" id="armorRORow00"/></g>
 </svg>`;
 
@@ -301,9 +330,7 @@ async function renderTurretAnchors(
   data: IVehicleRecordSheetData,
   template = TURRET_ANCHOR_FRAGMENT,
 ) {
-  const load = jest
-    .spyOn(getMmDataAssetService(), 'loadSVG')
-    .mockResolvedValue(template);
+  const load = serveRecordSheetSVG(() => template);
   try {
     return new DOMParser().parseFromString(
       await renderVehicleTemplated(data),
@@ -362,10 +389,10 @@ describe('vehicle turret SVG identity', () => {
             : armorLocations,
         }),
       );
-      expect(doc.getElementById('textArmor_TU')?.textContent).toBe('7');
+      expect(doc.getElementById('textArmor_RT')?.textContent).toBe('7');
       expect(doc.getElementById('textArmor_FT')?.textContent).toBe('3');
       expect(
-        doc.getElementById('armorPipsTU')?.querySelectorAll('circle'),
+        doc.getElementById('armorPipsRT')?.querySelectorAll('circle'),
       ).toHaveLength(7);
       expect(
         doc.getElementById('armorPipsFT')?.querySelectorAll('circle'),
@@ -406,7 +433,10 @@ describe('vehicle turret SVG identity', () => {
     });
     expect(selectVehicleTemplate(data)).toBe('vehicle_dualturret_standard');
     const doc = await renderTurretAnchors(data);
-    for (const code of ['TU', 'FT']) {
+    for (const code of ['RT', 'FT']) {
+      expect(
+        doc.querySelectorAll(`#structurePips${code} circle.structure`),
+      ).toHaveLength(5);
       expect(doc.getElementById(`textArmor_${code}`)?.textContent).toBe('0');
       expect(
         doc.getElementById(`armorPips${code}`)?.querySelectorAll('circle'),

@@ -1,8 +1,12 @@
+import { ServiceError } from '@/services/common/errors';
 import { PaperSize } from '@/types/printing';
 
 import type { ICapitalRecordSheetData } from '../recordsheet/dataExtractors.capital';
 
-import { selectCapitalTemplate } from '../recordsheet/dataExtractors.capital';
+import {
+  capitalBayLabel,
+  selectCapitalTemplate,
+} from '../recordsheet/dataExtractors.capital';
 import { bindCapital } from './capital/bindings';
 import { layoutPipsInGroup } from './pipEngine';
 import { TemplateRecordSheetRenderer } from './templateRecordSheetRenderer';
@@ -29,7 +33,7 @@ export function capitalInventory(
     })),
     ...data.weaponBays.flatMap((b) => [
       {
-        text: `${b.arc} - ${b.number ? `source bay ${b.number}` : 'equipment'}`,
+        text: capitalBayLabel(data.shipType, b),
       },
       ...b.items.map((i) => ({ text: i.name, sourceIndex: i.sourceIndex })),
     ]),
@@ -74,17 +78,21 @@ export async function renderCapitalSheetPages(
       try {
         await renderer.loadTemplate(
           `/record-sheets/${directory}/${pages.length ? 'advaero_reverse' : key}.svg`,
+          paperSize,
         );
       } catch (error) {
-        throw new Error(
-          'The capital record-sheet template could not be loaded. Reload to try again.',
+        if (error instanceof ServiceError) throw error;
+        throw new ServiceError(
+          'The capital record-sheet template could not be loaded.',
+          'ASSET_LOAD_ERROR',
           { cause: error },
         );
       }
       const region = renderer.document.getElementById('inventory');
       if (!region)
-        throw new Error(
+        throw new ServiceError(
           'The capital sheet cannot be drawn with this template.',
+          'DIAGRAM_INVALID',
         );
       const x = Number(region.getAttribute('x')),
         y = Number(region.getAttribute('y')),
@@ -92,8 +100,9 @@ export async function renderCapitalSheetPages(
         width = Number(region.getAttribute('width'));
       const capacity = Math.floor((height - 8) / 7);
       if (!(capacity > 0 && width > 0))
-        throw new Error(
+        throw new ServiceError(
           'The capital sheet cannot be drawn with this template.',
+          'DIAGRAM_INVALID',
         );
       const chunk = lines.slice(offset, offset + capacity);
       offset += chunk.length;
@@ -113,28 +122,19 @@ export async function renderCapitalSheetPages(
         text.setAttribute('font-size', '6');
         text.setAttribute('font-family', 'Arial, sans-serif');
         text.setAttribute('fill', '#000');
+        text.setAttribute('data-fit-width', String(width - 4));
         if (line.sourceIndex !== undefined)
           text.setAttribute('data-source-index', String(line.sourceIndex));
         text.textContent = line.text;
         group.appendChild(text);
       });
       const bindings = bindCapital(data);
+      renderer.mount();
+      await renderer.awaitFontsReady();
       renderer.applyBindings({
         ...bindings.texts,
         title: `${bindings.texts.title}${pages.length ? ' (CONTINUED)' : ''}`,
       });
-      // Unfilled demonstration names must never reach a published sheet.
-      for (const element of renderer.root.querySelectorAll('text')) {
-        if (element.textContent?.includes('Lorem Ipsum'))
-          element.textContent = '';
-        if (element.textContent?.includes('%s DATA'))
-          element.textContent = `${data.shipType.toUpperCase()} DATA (Cont.)`;
-        if (element.textContent?.includes('%d'))
-          element.textContent = element.textContent.replace(
-            '%d',
-            String(new Date().getFullYear()),
-          );
-      }
       if (!pages.length)
         renderer.applyPips(bindings.pips, (doc, group, fill) =>
           layoutPipsInGroup(doc, group, fill.count, {

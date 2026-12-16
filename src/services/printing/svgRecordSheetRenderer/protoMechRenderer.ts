@@ -9,18 +9,18 @@
  */
 
 import { IProtoMechRecordSheetData } from '@/types/printing';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 import { formatSheetBattleValue } from './battleValueText';
+import { protoMechMovementText } from './protomech/movement';
 import { buildSPASectionString } from './spaSection';
 import {
-  EquipmentColumns,
   FONT,
   MARGIN,
   SVG_H,
   SVG_W,
   esc,
-  renderEquipmentColumnHeaders,
-  renderEquipmentRows,
+  renderEquipmentSection,
   renderFooter,
   renderSvgDocument,
   renderTitleBlock,
@@ -67,26 +67,34 @@ export function renderProtoMechSVG(data: IProtoMechRecordSheetData): string {
     hasUMU,
     isGlider,
     walkMP,
-    jumpMP,
     equipment,
   } = data;
 
   // ── Title block ──────────────────────────────────────────────────────────
   let body = renderTitleBlock(
     '#2e1a3e',
-    `${header.chassis} ${header.model}`,
+    composeUnitName(header.chassis, header.model),
     `ProtoMech · Point Size: ${esc(pointSize)} · ${esc(header.techBase)} · BV ${esc(formatSheetBattleValue(header.battleValue))}`,
   );
 
   // ── Movement + flags ─────────────────────────────────────────────────────
   const moveY = MARGIN + 46;
+  const movement = protoMechMovementText(data);
+  const line = [
+    `Walk: ${walkMP}`,
+    movement.run && `Run: ${movement.run}`,
+    movement.ground && `Ground: ${movement.ground}`,
+    `${movement.secondaryLabel} ${movement.secondaryMP}`,
+  ]
+    .filter(Boolean)
+    .join('  ');
   const flags = [hasUMU && 'UMU', isGlider && 'Glider']
     .filter(Boolean)
     .join(', ');
   body += `
   <!-- Movement -->
   <text x="${MARGIN}" y="${moveY}" font-family="${FONT}" font-size="8" font-weight="bold" fill="#000">MOVEMENT</text>
-  <text x="${MARGIN + 4}" y="${moveY + 13}" font-family="${FONT}" font-size="7" fill="#000">Walk: ${esc(walkMP)}  Jump: ${esc(jumpMP)}${flags ? `  [${esc(flags)}]` : ''}</text>`;
+  <text x="${MARGIN + 4}" y="${moveY + 13}" font-family="${FONT}" font-size="7" fill="#000">${esc(line)}${flags ? `  [${esc(flags)}]` : ''}</text>`;
 
   // ── Main gun block ───────────────────────────────────────────────────────
   const gunY = moveY + 28;
@@ -131,25 +139,7 @@ export function renderProtoMechSVG(data: IProtoMechRecordSheetData): string {
 
   // ── Equipment list ───────────────────────────────────────────────────────
   if (equipment.length > 0) {
-    body += `
-  <!-- Equipment -->
-  <text x="${MARGIN}" y="${afterArmor}" font-family="${FONT}" font-size="8" font-weight="bold" fill="#000">WEAPONS &amp; EQUIPMENT</text>
-  <line x1="${MARGIN}" y1="${afterArmor + 2}" x2="${SVG_W - MARGIN}" y2="${afterArmor + 2}" stroke="#000" stroke-width="0.5"/>`;
-
-    const cols: EquipmentColumns = {
-      qty: MARGIN + 2,
-      name: MARGIN + 18,
-      loc: MARGIN + 160,
-      dmg: MARGIN + 200,
-      sht: MARGIN + 240,
-      med: MARGIN + 270,
-      lng: MARGIN + 300,
-    };
-    const hdrY = afterArmor + 12;
-    body += renderEquipmentColumnHeaders(cols, hdrY);
-
-    const maxEqRows = Math.floor((SVG_H - afterArmor - 40) / 9);
-    body += renderEquipmentRows(equipment, cols, hdrY, maxEqRows);
+    body += renderEquipmentSection(equipment, afterArmor, 'small');
   }
 
   // ── Pilot block ───────────────────────────────────────────────────────────
