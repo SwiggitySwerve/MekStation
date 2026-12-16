@@ -12,20 +12,24 @@
  * `<use>` collapses each hex to a single GPU-compositable reference.
  *
  * Each symbol's viewBox matches the 200x200 viewBox of the source SVG
- * file in `public/sprites/terrain/<key>.svg`. The two must stay in
- * sync — the file-on-disk exists for external consumers (storybook,
+ * file in `public/sprites/terrain/<key>.svg`. The two share a
+ * viewBox — the file-on-disk exists for external consumers (storybook,
  * docs, future exports) per spec "SHALL live under
  * public/sprites/terrain/" while the inline symbol handles runtime
  * rendering.
  *
  * Shape signatures (spec "Accessibility Shape Signatures"):
- * - Woods: triangular canopies (light = sparse, heavy = dense)
- * - Buildings: rectangular outline
+ * - Woods: triangular fir canopies (light = sparse, heavy = dense)
+ * - Buildings: rectangular rooftop outlines with cast shadows
  * - Water: wave pattern (shallow = sparse, deep = dense)
- * - Rough: dotted pattern
- * - Pavement: gridded pattern
+ * - Rough: dotted pattern with faceted stones
+ * - Pavement: gridded slab joints
  * - Rubble: angular debris chunks
- * - Clear: grass-wash cross-hatch
+ * - Clear: grass wash with tufts
+ *
+ * The 200x200 files under public/sprites/terrain/ predate the
+ * illustrated art and are not regenerated here; the inline symbols are
+ * what the board renders.
  */
 
 import React from 'react';
@@ -35,13 +39,27 @@ import {
   symbolIdFor,
 } from '@/utils/terrain/terrainVisualMap';
 
+import { renderBuildingBody } from './TerrainBuildingArt';
+import {
+  BUILDING_VARIANT_COUNT,
+  isBuildingVisualKey,
+  variantSymbolIdFor,
+} from './TerrainCartography.model';
+import { TerrainFeatureTextureDefs } from './TerrainFeatureTextures';
 import { renderSymbolBody } from './TerrainSymbolBodies';
 
+const EXTRA_BUILDING_VARIANTS = Array.from(
+  { length: BUILDING_VARIANT_COUNT - 1 },
+  (_, index) => index + 1,
+);
+
 /**
- * Emits one `<symbol>` per known visual key into a parent SVG tree.
+ * Emits one `<symbol>` per known visual key into a parent SVG tree,
+ * plus the extra building rooftop variants and feature textures.
  *
  * Consumers render this once inside the hex map `<svg>`; downstream
- * hexes reference symbols via `<use href="#terrain-<key>">`.
+ * hexes reference symbols via `<use href="#terrain-<key>">`. The
+ * published `terrain-<key>` ids are stable for every visual key.
  */
 export function TerrainSymbolDefs(): React.ReactElement {
   return (
@@ -59,6 +77,19 @@ export function TerrainSymbolDefs(): React.ReactElement {
           </symbol>
         );
       })}
+      {TERRAIN_VISUAL_KEYS.filter(isBuildingVisualKey).flatMap((key) =>
+        EXTRA_BUILDING_VARIANTS.map((variant) => (
+          <symbol
+            key={`${key}-v${variant}`}
+            id={variantSymbolIdFor(key, variant)}
+            viewBox="0 0 200 200"
+            data-testid={`terrain-symbol-${key}-v${variant}`}
+          >
+            {renderBuildingBody(key, variant)}
+          </symbol>
+        )),
+      )}
+      <TerrainFeatureTextureDefs />
     </>
   );
 }

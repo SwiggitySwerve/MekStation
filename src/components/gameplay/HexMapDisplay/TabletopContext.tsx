@@ -1,0 +1,141 @@
+/**
+ * The map owns one projection. Zoom, the visible rect and occupancy have
+ * separate subscriptions so a camera gesture doesn't rebuild all the terrain:
+ * only the overhead tags read the visible rect, which changes with pan.
+ *
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ */
+import React, { createContext, useContext, useMemo } from 'react';
+
+import type { IUnitToken } from '@/types/gameplay';
+
+import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
+import { tabletopSpacing } from '@/components/gameplay/tabletop/tabletopSpacing';
+import { coordToKey } from '@/utils/gameplay/hexMath';
+
+import type { ITabletopProjection } from './tabletopProjection';
+import type { MapInteractionState } from './useMapInteraction';
+
+import {
+  cameraViewBox,
+  overscanViewBox,
+  type ViewBox,
+} from './useMapInteraction.camera';
+
+export const TabletopProjectionContext =
+  createContext<ITabletopProjection | null>(null);
+export const TabletopOccupiedContext = createContext<ReadonlySet<string>>(
+  new Set(),
+);
+export const TabletopScaleContext = createContext(1);
+const TabletopCompactContext = createContext(false);
+export function useCompactTabletop(): boolean {
+  return useContext(TabletopCompactContext);
+}
+const EMPTY_SPACING: ReadonlyMap<string, number> = new Map();
+const TabletopSpacingContext = createContext(EMPTY_SPACING);
+export function useTabletopSpacing(): ReadonlyMap<string, number> {
+  return useContext(TabletopSpacingContext);
+}
+/** Committed visible viewport in svg world units; null until measured. */
+export const TabletopVisibleRectContext = createContext<ViewBox | null>(null);
+
+export function useTabletopProjection(): ITabletopProjection | null {
+  return useContext(TabletopProjectionContext);
+}
+
+export function useTabletopScale(): number {
+  return useContext(TabletopScaleContext);
+}
+
+export function useTabletopVisibleRect(): ViewBox | null {
+  return useContext(TabletopVisibleRectContext);
+}
+
+/**
+ * The world rect the measured viewport shows: the camera viewBox widened by
+ * the letterbox (xMidYMid meet). The overscan band is drawn but clipped, so
+ * it is not visible and stays out.
+ */
+export function tabletopVisibleRect(
+  interaction: Pick<
+    MapInteractionState,
+    'pan' | 'viewBox' | 'zoom' | 'viewportSize'
+  >,
+): ViewBox | null {
+  const { pan, viewBox, zoom, viewportSize } = interaction;
+  if (
+    !viewportSize ||
+    !(viewportSize.width > 0 && viewportSize.height > 0) ||
+    !(viewBox.width > 0 && viewBox.height > 0 && zoom > 0)
+  ) {
+    return null;
+  }
+  return overscanViewBox(
+    cameraViewBox({ pan, viewBox, zoom }),
+    viewportSize,
+    0,
+  );
+}
+
+export function useTabletopOccupied(): ReadonlySet<string> {
+  return useContext(TabletopOccupiedContext);
+}
+
+export function BoardProjectionProvider({
+  interaction,
+  compactTabletop = false,
+  tokens,
+  moving,
+  children,
+}: {
+  readonly interaction: MapInteractionState;
+  readonly compactTabletop?: boolean;
+  readonly tokens: readonly IUnitToken[];
+  readonly moving?: ReadonlyMap<string, unknown>;
+  readonly children: React.ReactNode;
+}): React.ReactElement {
+  const { tabletop, viewportSize, viewBox, zoom, pan } = interaction;
+  const spacing = useMemo(
+    () =>
+      tabletop ? tabletopSpacing(tokens, tabletop, moving) : EMPTY_SPACING,
+    [tokens, tabletop, moving],
+  );
+  // Avoid invalidating every hex on selection and targeting changes.
+  const positions = tabletop
+    ? viewerKnownTokenHexes(tokens).map(coordToKey).sort().join('|')
+    : '';
+  const occupied = useMemo(
+    () => new Set(positions ? positions.split('|') : []),
+    [positions],
+  );
+  const scale =
+    viewportSize && viewportSize.width > 0 && viewportSize.height > 0
+      ? Math.min(
+          viewportSize.width / viewBox.width,
+          viewportSize.height / viewBox.height,
+        ) * zoom
+      : 1;
+  const visible = useMemo(
+    () =>
+      tabletop
+        ? tabletopVisibleRect({ pan, viewBox, zoom, viewportSize })
+        : null,
+    [tabletop, pan, viewBox, zoom, viewportSize],
+  );
+  return (
+    <TabletopProjectionContext.Provider value={tabletop ?? null}>
+      <TabletopScaleContext.Provider value={scale}>
+        <TabletopVisibleRectContext.Provider value={visible}>
+          <TabletopOccupiedContext.Provider value={occupied}>
+            <TabletopSpacingContext.Provider value={spacing}>
+              <TabletopCompactContext.Provider value={compactTabletop}>
+                {children}
+              </TabletopCompactContext.Provider>
+            </TabletopSpacingContext.Provider>
+          </TabletopOccupiedContext.Provider>
+        </TabletopVisibleRectContext.Provider>
+      </TabletopScaleContext.Provider>
+    </TabletopProjectionContext.Provider>
+  );
+}
