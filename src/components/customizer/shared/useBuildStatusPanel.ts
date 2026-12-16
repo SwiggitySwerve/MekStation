@@ -30,17 +30,22 @@ export interface IBuildStatusPanel {
   readonly panelProps: IBuildStatusPanelProps;
 }
 
+/**
+ * What `panelProps.layout` holds while closed. Never rendered: callers mount
+ * the panel only while `open`, which is measured before it first renders.
+ */
+const CLOSED_LAYOUT: StatusPanelLayout = { mode: 'sheet' };
+
 /** Shared positioning, dismissal and focus return for Build Status triggers. */
-export function useBuildStatusPanel(openRequest = 0): IBuildStatusPanel {
-  const [open, setOpen] = useState(false);
+export function useBuildStatusPanel(
+  openRequest = 0,
+  hasTrigger = true,
+): IBuildStatusPanel {
   const [showAll, setShowAll] = useState(false);
-  const [layout, setLayout] = useState<StatusPanelLayout>({
-    mode: 'popover',
-    left: 0,
-    top: 0,
-    width: 384,
-    maxHeight: 400,
-  });
+  // Open while there is a layout: the panel is measured before it first
+  // renders, so a phone never sees the desktop popover for a frame.
+  const [layout, setLayout] = useState<StatusPanelLayout | null>(null);
+  const open = layout !== null;
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -54,19 +59,28 @@ export function useBuildStatusPanel(openRequest = 0): IBuildStatusPanel {
   };
   const handledOpenRequest = useRef(openRequest);
   useEffect(() => {
-    if (openRequest === handledOpenRequest.current) return;
+    // A request can arrive while the static "Checking" label replaces the
+    // button. Consume it only once the button is back and can be measured.
+    if (
+      !hasTrigger ||
+      openRequest === handledOpenRequest.current ||
+      !trigger.current
+    )
+      return;
     handledOpenRequest.current = openRequest;
     const opener = document.activeElement;
     returnFocus.current =
       opener instanceof HTMLElement && opener !== document.body ? opener : null;
     setShowAll(true);
-    setOpen(true);
-  }, [openRequest]);
+    setLayout(measureStatusPanelLayout(trigger.current));
+  }, [openRequest, hasTrigger]);
 
   useEffect(() => {
     if (!open) return;
     const updatePosition = (): void => {
-      if (trigger.current) setLayout(measureStatusPanelLayout(trigger.current));
+      if (!trigger.current) return;
+      const next = measureStatusPanelLayout(trigger.current);
+      setLayout((current) => current && next);
     };
     updatePosition();
     // First fix action, else the close button (nothing to fix).
@@ -82,12 +96,12 @@ export function useBuildStatusPanel(openRequest = 0): IBuildStatusPanel {
         !(root.current ?? trigger.current)?.contains(target) &&
         !panel.current?.contains(target)
       )
-        setOpen(false);
+        setLayout(null);
     };
     const escape = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        setOpen(false);
+        setLayout(null);
         restoreFocus();
       }
     };
@@ -103,7 +117,7 @@ export function useBuildStatusPanel(openRequest = 0): IBuildStatusPanel {
     };
   }, [open]);
 
-  const close = (): void => setOpen(false);
+  const close = (): void => setLayout(null);
   const closeAndRestore = (): void => {
     close();
     restoreFocus();
@@ -111,7 +125,9 @@ export function useBuildStatusPanel(openRequest = 0): IBuildStatusPanel {
   const toggle = (): void => {
     returnFocus.current = null;
     setShowAll(false);
-    setOpen((value) => !value);
+    if (open) close();
+    else if (trigger.current)
+      setLayout(measureStatusPanelLayout(trigger.current));
   };
   return {
     open,
@@ -123,7 +139,7 @@ export function useBuildStatusPanel(openRequest = 0): IBuildStatusPanel {
     panelProps: {
       id,
       panelRef: panel,
-      layout,
+      layout: layout ?? CLOSED_LAYOUT,
       showAll,
       onShowAll: () => setShowAll(true),
       onDismiss: close,

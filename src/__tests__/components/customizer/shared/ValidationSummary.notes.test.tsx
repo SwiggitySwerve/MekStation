@@ -1,3 +1,4 @@
+/** @spec openspec/specs/unit-info-banner/spec.md */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
@@ -519,6 +520,83 @@ describe('ValidationSummary readout warnings', () => {
       expect(dialog).toHaveClass('inset-x-0', 'bottom-0', 'max-h-[80dvh]');
       expect(dialog.querySelector('.overflow-y-auto')).not.toBeNull();
       expect(document.querySelector('[data-validation-scrim]')).not.toBeNull();
+    });
+
+    describe('first render', () => {
+      // The layout the dialog carried when it first took focus, before any
+      // later render could correct it: a phone must never see the popover.
+      let firstLayouts: (string | null)[];
+      const record = (event: FocusEvent): void => {
+        const dialog = (event.target as Element).closest('[role="dialog"]');
+        if (dialog) firstLayouts.push(dialog.getAttribute('data-panel-layout'));
+      };
+      const setWidth = (value: number): void => {
+        Object.defineProperty(window, 'innerWidth', {
+          configurable: true,
+          value,
+        });
+      };
+      beforeEach(() => {
+        firstLayouts = [];
+        document.addEventListener('focusin', record);
+      });
+      afterEach(() => document.removeEventListener('focusin', record));
+
+      it('reopens as a sheet after switching from desktop to 320px', () => {
+        setWidth(1440);
+        render(
+          <ValidationSummary validation={withOneError()} unitName="Atlas" />,
+        );
+        const trigger = screen.getByRole('button', { name: /show issues/ });
+        fireEvent.click(trigger);
+        expect(firstLayouts[0]).toBe('popover');
+        fireEvent.click(trigger);
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+        setWidth(320);
+        firstLayouts = [];
+        fireEvent.click(trigger);
+        expect(firstLayouts[0]).toBe('sheet');
+        expect(screen.getByRole('dialog')).toHaveAttribute(
+          'data-panel-layout',
+          'sheet',
+        );
+      });
+
+      it('keeps a request made while validation is still checking', () => {
+        setWidth(320);
+        const checking = { ...valid, isValidating: true };
+        const { rerender } = render(
+          <ValidationSummary validation={checking} openRequest={0} />,
+        );
+        rerender(<ValidationSummary validation={checking} openRequest={1} />);
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+        rerender(
+          <ValidationSummary validation={withOneError()} openRequest={1} />,
+        );
+        expect(firstLayouts[0]).toBe('sheet');
+        fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+        rerender(
+          <ValidationSummary validation={withOneError()} openRequest={1} />,
+        );
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+
+      it('opens straight into the sheet from an external request', () => {
+        setWidth(320);
+        const { rerender } = render(
+          <ValidationSummary validation={withOneError()} openRequest={0} />,
+        );
+        rerender(
+          <ValidationSummary validation={withOneError()} openRequest={1} />,
+        );
+        expect(firstLayouts[0]).toBe('sheet');
+        expect(screen.getByRole('dialog')).toHaveAttribute(
+          'data-panel-layout',
+          'sheet',
+        );
+      });
     });
   });
 });

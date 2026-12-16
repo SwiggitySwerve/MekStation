@@ -100,8 +100,6 @@ export function ValidationSummary({
   preview = false,
   openRequest = 0,
 }: ValidationSummaryProps): React.ReactElement | null {
-  const { open, root, trigger, toggle, close, showAll, panelProps } =
-    useBuildStatusPanel(openRequest);
   const issues = useMemo(
     () => flattenErrors(validation.result),
     [validation.result],
@@ -123,16 +121,17 @@ export function ValidationSummary({
       notes,
     ],
   );
-  const shown = showAll ? issues : issues.slice(0, maxItems);
   const hasIssues =
     validation.errorCount + validation.warningCount + validation.infoCount > 0;
   const busy = validation.isLoading || validation.isValidating;
-  if (
+  const staticStatus =
     !hasIssues &&
     (busy ||
       !validation.isValid ||
-      (notes.length === 0 && details === undefined))
-  ) {
+      (notes.length === 0 && details === undefined));
+  const { open, root, trigger, toggle, close, showAll, panelProps } =
+    useBuildStatusPanel(openRequest, !staticStatus);
+  if (staticStatus) {
     // The same chip frame as the status button: green with its check when
     // Ready, neutral while checking.
     const ready = !busy && validation.isValid;
@@ -167,6 +166,7 @@ export function ValidationSummary({
     );
   }
 
+  const shown = showAll ? issues : issues.slice(0, maxItems);
   const state: BuildState = summary.state;
   const noteNames = notes.map(noteText).join(', ');
   // The full summary, the readout warnings by name when the headline only
