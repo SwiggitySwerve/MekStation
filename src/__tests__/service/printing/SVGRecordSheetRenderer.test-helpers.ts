@@ -14,6 +14,8 @@ import { resetMmDataAssetService } from '@/services/assets/MmDataAssetService';
 import { SVGRecordSheetRenderer } from '@/services/printing/svgRecordSheetRenderer';
 import { IMechRecordSheetData } from '@/types/printing';
 
+import { mockBipedPipSVG } from './recordSheetAssets';
+
 // Mock fetch for SVG template loading
 global.fetch = jest.fn();
 
@@ -322,6 +324,12 @@ describe('SVGRecordSheetRenderer', () => {
     });
   });
 
+  function mockPipPatterns(structure?: IMechRecordSheetData['structure']) {
+    (global.fetch as jest.Mock).mockImplementation((url: string) =>
+      createMockSVGResponse(mockBipedPipSVG(url, structure)),
+    );
+  }
+
   describe('fillArmorPips', () => {
     beforeEach(async () => {
       const mockSvg = createMockTemplate('biped');
@@ -331,6 +339,7 @@ describe('SVGRecordSheetRenderer', () => {
       await renderer.loadTemplate(
         '/record-sheets/templates_us/mek_biped_default.svg',
       );
+      mockPipPatterns();
     });
 
     it('should fill armor pips for all biped locations', async () => {
@@ -339,8 +348,12 @@ describe('SVGRecordSheetRenderer', () => {
 
       await renderer.fillArmorPips(armorData, 'biped');
 
-      // Verify method completes without error
-      // Actual pip generation is tested in ArmorPipLayout.test.ts
+      const doc = new DOMParser().parseFromString(
+        renderer.getSVGString(),
+        'image/svg+xml',
+      );
+      expect(doc.querySelectorAll('#pips_Head path')).toHaveLength(9);
+      expect(doc.querySelectorAll('#pips_CT_R path')).toHaveLength(6);
     });
 
     it('should set armor text values', async () => {
@@ -382,9 +395,13 @@ describe('SVGRecordSheetRenderer', () => {
         ],
       };
 
+      mockPipPatterns(structureData);
       await renderer.fillStructurePips(structureData, 50, 'biped');
-
-      // Verify method completes without error
+      const doc = new DOMParser().parseFromString(
+        renderer.getSVGString(),
+        'image/svg+xml',
+      );
+      expect(doc.querySelectorAll('#is_pips_CT path')).toHaveLength(16);
     });
   });
 

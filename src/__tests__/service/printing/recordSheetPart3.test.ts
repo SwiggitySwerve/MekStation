@@ -8,7 +8,6 @@ import type {
 
 import { buildAerospaceUnitObject } from '@/components/customizer/aerospace/buildAerospaceUnitObject';
 import { buildVehicleUnitObject } from '@/components/customizer/vehicle/buildVehicleUnitObject';
-import { getMmDataAssetService } from '@/services/assets/MmDataAssetService';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
 import {
   renderVehicleTemplated,
@@ -29,6 +28,7 @@ import { PaperSize } from '@/types/printing';
 import { VehicleRecordSheetDataSchema } from '@/types/printing/RecordSheetSchemas';
 
 import { catalog, initializeEquipment } from './catalogRecordSheets.helpers';
+import { recordSheetAssets, serveRecordSheetSVG } from './recordSheetAssets';
 
 beforeAll(initializeEquipment);
 const service = new RecordSheetService();
@@ -143,21 +143,15 @@ for (const family of ['vehicle', 'aerospace'] as const)
           ? 'vehicle_turret_standard'
           : 'fighter_aerospace_default';
       const dir = paper === PaperSize.LETTER ? 'templates_us' : 'templates_iso';
-      const load = jest
-        .spyOn(getMmDataAssetService(), 'loadSVG')
-        .mockImplementation(async (asset) => {
-          expect(asset).toBe(`/record-sheets/${dir}/${key}.svg`);
-          return process.env.RECORD_SHEET_PINNED_ASSETS
-            ? fs.readFileSync(
-                path.join(
-                  process.env.RECORD_SHEET_PINNED_ASSETS,
-                  dir,
-                  key + '.svg',
-                ),
-                'utf8',
-              )
-            : fragment;
-        });
+      const load = serveRecordSheetSVG((asset) => {
+        expect(asset).toBe(`/record-sheets/${dir}/${key}.svg`);
+        return recordSheetAssets
+          ? fs.readFileSync(
+              path.join(recordSheetAssets, dir, key + '.svg'),
+              'utf8',
+            )
+          : fragment;
+      });
       try {
         const output =
           family === 'vehicle'
@@ -212,7 +206,7 @@ for (const family of ['vehicle', 'aerospace'] as const)
       }
     });
 
-if (process.env.RECORD_SHEET_PINNED_ASSETS)
+if (recordSheetAssets)
   for (const paper of [PaperSize.LETTER, PaperSize.A4])
     it(`renders heavy unequal turret and six-side pips on pinned ${paper} SVG`, async () => {
       const dir = paper === PaperSize.LETTER ? 'templates_us' : 'templates_iso';
@@ -232,18 +226,16 @@ if (process.env.RECORD_SHEET_PINNED_ASSETS)
         ],
       };
       expect(selectVehicleTemplate(data)).toBe('vehicle_dualturret_superheavy');
-      const load = jest
-        .spyOn(getMmDataAssetService(), 'loadSVG')
-        .mockResolvedValue(
-          fs.readFileSync(
-            path.join(
-              process.env.RECORD_SHEET_PINNED_ASSETS ?? '',
-              dir,
-              'vehicle_dualturret_superheavy.svg',
-            ),
-            'utf8',
+      const load = serveRecordSheetSVG(() =>
+        fs.readFileSync(
+          path.join(
+            recordSheetAssets ?? '',
+            dir,
+            'vehicle_dualturret_superheavy.svg',
           ),
-        );
+          'utf8',
+        ),
+      );
       try {
         const doc = new DOMParser().parseFromString(
           await renderVehicleTemplated(data, paper),
@@ -263,13 +255,21 @@ if (process.env.RECORD_SHEET_PINNED_ASSETS)
           expect(
             doc.getElementById(`armorPips${code}`)?.querySelectorAll('circle'),
           ).toHaveLength(count);
+          expect(
+            doc.querySelectorAll(`#structurePips${code} circle.structure`),
+          ).toHaveLength(5);
         }
       } finally {
         load.mockRestore();
       }
     });
 
-it('keeps standard dual turrets on TU and FT', () => {
+/**
+ * @spec openspec/specs/record-sheet-export/spec.md
+ * MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 Tank.java:174-177,206-210,1607-1615.
+ * mm-data 50f7efef0c9f775b0258f8283525ed4f906e1985 templates_{us,iso}/vehicle_dualturret_standard.svg:2504-2517,2953-2999,3403-3419.
+ */
+it('keeps standard dual turrets on RT and FT', () => {
   const data: IVehicleRecordSheetData = {
     ...vehicle(),
     turretConfig: 'Dual',
@@ -280,9 +280,9 @@ it('keeps standard dual turrets on TU and FT', () => {
     ],
   };
   const bindings = bindVehicle(data);
-  expect(bindings.texts.textArmor_TU).toBe('7');
+  expect(bindings.texts.textArmor_RT).toBe('7');
   expect(bindings.texts.textArmor_FT).toBe('11');
-  expect(bindings.texts.textArmor_RT).toBeUndefined();
+  expect(bindings.texts.textArmor_TU).toBeUndefined();
 });
 
 it('prints the native front equipment location instead of a three-letter truncation', () => {
@@ -328,3 +328,72 @@ it.each([false, true])(
     expect(data.equipment[0].locationAbbr).toBe(isSmallCraft ? 'LS' : 'LWG');
   },
 );
+
+/** @spec openspec/specs/record-sheet-export/spec.md */
+if (recordSheetAssets) {
+  it.each([PaperSize.LETTER, PaperSize.A4])(
+    'prints all armor and structure on every standard dual-turret %s template',
+    async (paper) => {
+      const dir = paper === PaperSize.LETTER ? 'templates_us' : 'templates_iso';
+      const data: IVehicleRecordSheetData = {
+        ...vehicle(),
+        turretConfig: 'Dual',
+        isSuperheavy: false,
+        equipment: [],
+        armorLocations: [
+          { location: 'Front', current: 0 },
+          { location: 'Left Side', current: 2 },
+          { location: 'Right Side', current: 3 },
+          { location: 'Rear', current: 4 },
+          { location: 'Turret 2', current: 7 },
+          { location: 'Turret', current: 11 },
+        ],
+      };
+      const load = serveRecordSheetSVG((url) =>
+        fs.readFileSync(
+          path.join(recordSheetAssets!, url.replace('/record-sheets/', '')),
+          'utf8',
+        ),
+      );
+      try {
+        for (const [motionType, family] of [
+          ['Tracked', 'vehicle'],
+          ['WiGE', 'wige'],
+          ['Naval', 'naval'],
+          ['Submarine', 'submarine'],
+        ] as const) {
+          const doc = new DOMParser().parseFromString(
+            await renderVehicleTemplated({ ...data, motionType }, paper),
+            'image/svg+xml',
+          );
+          expect(load).toHaveBeenLastCalledWith(
+            `/record-sheets/${dir}/${family}_dualturret_standard.svg`,
+            expect.any(Function),
+          );
+          for (const [code, n] of Object.entries({
+            RT: 11,
+            FT: 7,
+            FR: 0,
+            LS: 2,
+            RS: 3,
+            RR: 4,
+          })) {
+            expect([
+              family,
+              code,
+              doc.getElementById(`textArmor_${code}`)?.textContent,
+            ]).toEqual([family, code, String(n)]);
+            expect(
+              doc.querySelectorAll(`#armorPips${code} circle.armor`),
+            ).toHaveLength(n);
+            expect(
+              doc.querySelectorAll(`#structurePips${code} circle.structure`),
+            ).toHaveLength(5);
+          }
+        }
+      } finally {
+        load.mockRestore();
+      }
+    },
+  );
+}

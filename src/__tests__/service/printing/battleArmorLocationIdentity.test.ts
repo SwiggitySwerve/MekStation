@@ -307,6 +307,7 @@ function squadTemplate(): string {
   ).join('');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="576" height="756" viewBox="0 0 576 756">
+  <rect id="inventory" x="200" y="45.966" width="182" height="63.020"/>
   <text id="squad"></text><text id="mp_2"></text><text id="movement_mode_2"></text>${suits}
 </svg>`;
 }
@@ -335,6 +336,12 @@ describe('Battle armor templated render hides unused suit frames', () => {
     if (data.unitType !== 'battlearmor') throw new Error('not battle armor');
     const svg = await renderBattleArmorTemplated(data);
     const doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+    expect(doc.documentElement.getAttribute('data-template-source')).toBe(
+      'mm-data-canonical',
+    );
+    expect(doc.querySelectorAll('#equipment-rows > g')).toHaveLength(
+      data.equipment?.length ?? 0,
+    );
     return Array.from({ length: 6 }, (_, i) => `suit${i}`).filter(
       (suit) =>
         doc.getElementById(suit)?.getAttribute('visibility') === 'hidden',

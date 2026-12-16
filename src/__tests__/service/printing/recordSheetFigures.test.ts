@@ -1,3 +1,4 @@
+/** @spec openspec/specs/record-sheet-export/spec.md */
 import {
   act,
   fireEvent,
@@ -14,12 +15,14 @@ import React from 'react';
 import type { RecordSheetPrintableData } from '@/services/printing/RecordSheetService';
 
 import { buildAerospaceUnitObject } from '@/components/customizer/aerospace/buildAerospaceUnitObject';
+import { selectAerospaceRecordSheetUnitInput } from '@/components/customizer/aerospace/useAerospaceRecordSheetUnit';
 import { BattleArmorPreviewTab } from '@/components/customizer/battlearmor/BattleArmorPreviewTab';
 import { BattleArmorRecordSheetPreview } from '@/components/customizer/battlearmor/BattleArmorRecordSheetPreview';
 import { buildBattleArmorUnitObject } from '@/components/customizer/battlearmor/buildBattleArmorUnitObject';
 import { buildInfantryUnitObject } from '@/components/customizer/infantry/buildInfantryUnitObject';
 import { InfantryPreviewTab } from '@/components/customizer/infantry/InfantryPreviewTab';
 import { InfantryRecordSheetPreview } from '@/components/customizer/infantry/InfantryRecordSheetPreview';
+import { quickSheetVitals } from '@/components/customizer/preview/quickSheetFacts';
 import { buildBattleMechPreviewProjection } from '@/components/customizer/preview/recordSheetPreview.logic';
 import { buildProtoMechUnitObject } from '@/components/customizer/protomech/buildProtoMechUnitObject';
 import { ProtoMechPreviewTab } from '@/components/customizer/protomech/ProtoMechPreviewTab';
@@ -31,8 +34,14 @@ import { extractAerospaceData } from '@/services/printing/recordsheet/dataExtrac
 import { mapSimpleRecordSheetEquipment } from '@/services/printing/recordsheet/simpleEquipmentMapper';
 import { getRecordSheetService } from '@/services/printing/RecordSheetService';
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
+import { bindAerospace } from '@/services/printing/svgRecordSheetRenderer/aerospace/bindings';
 import { selectAerospaceTemplate } from '@/services/printing/svgRecordSheetRenderer/aerospace/selectTemplate';
+import { renderAerospaceSVG } from '@/services/printing/svgRecordSheetRenderer/aerospaceRenderer';
+import { bindInfantry } from '@/services/printing/svgRecordSheetRenderer/infantry/bindings';
+import { VEHICLE_TEMPLATE_IDS } from '@/services/printing/svgRecordSheetRenderer/templateElementIds';
+import { bindVehicle } from '@/services/printing/svgRecordSheetRenderer/vehicle/bindings';
 import { selectVehicleTemplate } from '@/services/printing/svgRecordSheetRenderer/vehicle/selectTemplate';
+import { renderVehicleSVG } from '@/services/printing/svgRecordSheetRenderer/vehicleRenderer';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { unitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
@@ -64,15 +73,22 @@ import {
   VehicleStoreContext,
 } from '@/stores/useVehicleStore';
 import { createDefaultVehicleState } from '@/stores/vehicleState';
+import {
+  EngineType,
+  VehicleOnlyEngineType,
+} from '@/types/construction/EngineType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import {
   AerospaceLocation,
   VehicleLocation,
 } from '@/types/construction/UnitLocation';
-import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
-import { VehicleRecordSheetDataSchema } from '@/types/printing/RecordSheetSchemas';
+import {
+  AerospaceRecordSheetDataSchema,
+  VehicleRecordSheetDataSchema,
+} from '@/types/printing/RecordSheetSchemas';
+import { AerospaceEngineType } from '@/types/unit/AerospaceInterfaces';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { BAArmorType } from '@/types/unit/BattleArmorInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -85,14 +101,59 @@ import {
   buildFieldGun,
   findFieldGunById,
 } from '@/utils/construction/infantry/fieldGuns';
-import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import { computeVehicleBVFromState } from '@/utils/construction/vehicle/vehicleBVAdapter';
 
-import { catalog } from './catalogRecordSheets.helpers';
-import { initializeEquipment } from './catalogRecordSheets.helpers';
+import {
+  catalog,
+  infantrySourceState,
+  initializeEquipment,
+} from './catalogRecordSheets.helpers';
 beforeAll(initializeEquipment);
 
 const service = new RecordSheetService();
+
+it.each([
+  ['Flatbed Railcar', 'Flatbed Railcar', '', 'Flatbed Railcar'],
+  ['Centaur', 'Centaur', '', 'Centaur'],
+  [
+    'Named vehicle',
+    'Manticore Heavy Tank',
+    'Mk II',
+    'Manticore Heavy Tank Mk II',
+  ],
+  ['Legacy Heavy Tank', '', '', 'Legacy Heavy Tank'],
+] as const)(
+  'prints the unit type once for %s',
+  (name, chassis, model, title) => {
+    const state = createDefaultVehicleState({
+      name,
+      tonnage: 60,
+      techBase: TechBase.INNER_SPHERE,
+    });
+    const data = service.extractData(
+      buildVehicleUnitObject({ ...state, name, chassis, model }),
+    );
+    if (data.unitType !== 'vehicle') throw new Error('Wrong sheet');
+    expect(bindVehicle(data).texts.type).toBe(title);
+    if (chassis) expect(data.header).toMatchObject({ chassis, model });
+  },
+);
+
+it('keeps an empty infantry model even if the platoon has a nickname', () => {
+  const source = createDefaultInfantryState();
+  const data = service.extractData(
+    buildInfantryUnitObject({
+      ...source,
+      source,
+      name: 'The First',
+      chassis: 'Jump Infantry',
+      model: '',
+    }),
+  );
+  if (data.unitType !== 'infantry') throw new Error('Wrong sheet');
+  expect(bindInfantry(data).texts.type).toBe('Jump Infantry');
+  expect(data.header.unitName).toBe('The First');
+});
 
 it('resolves mount stats by equipment identity while preserving instance identity', () => {
   const state = createDefaultVehicleState({
@@ -157,23 +218,215 @@ it('prints aerospace BV from the dispatcher', () => {
   expect(data.header.battleValue).toBeGreaterThan(0);
 });
 
-it.each([
-  GroundMotionType.SUBMARINE,
-  GroundMotionType.RAIL,
-  GroundMotionType.HYDROFOIL,
-])('preserves %s motion instead of printing Tracked', (motionType) => {
-  const data = service.extractData(
-    buildVehicleUnitObject({
-      ...createDefaultVehicleState({
-        name: 'Test Vehicle',
-        tonnage: 50,
-        techBase: TechBase.INNER_SPHERE,
-      }),
+it.each(Object.values(GroundMotionType))(
+  'preserves %s motion through the vehicle sheet and its printed label',
+  (motionType) => {
+    const state = createDefaultVehicleState({
+      name: 'Test Vehicle',
+      tonnage: 50,
+      techBase: TechBase.INNER_SPHERE,
       motionType,
       unitType: UnitType.SUPPORT_VEHICLE,
+    });
+    const data = VehicleRecordSheetDataSchema.parse(
+      service.extractData(buildVehicleUnitObject(state)),
+    );
+    expect(data.motionType).toBe(motionType);
+    expect(bindVehicle(data).texts[VEHICLE_TEMPLATE_IDS.movementType]).toBe(
+      motionType,
+    );
+  },
+);
+
+it('keeps both side armor values when editing the Flatbed Railcar within the same hull tier', () => {
+  const source: unknown = JSON.parse(
+    fs.readFileSync('public/data/units/vehicles/Flatbed Railcar.json', 'utf8'),
+  );
+  const store = createVehicleStore(mapToVehicleState(source));
+  const sheet = () =>
+    VehicleRecordSheetDataSchema.parse(
+      service.extractData(buildVehicleUnitObject(store.getState())),
+    );
+  const before = sheet();
+  expect(before.motionType).toBe(GroundMotionType.RAIL);
+  expect(bindVehicle(before).pipCounts).toMatchObject({ LS: 16, RS: 16 });
+  store.getState().setTonnage(store.getState().tonnage + 1);
+  const after = sheet();
+  expect(after.armorLocations).toEqual(before.armorLocations);
+  expect(selectVehicleTemplate(after)).toBe(selectVehicleTemplate(before));
+  expect(bindVehicle(after).pipCounts).toEqual(bindVehicle(before).pipCounts);
+});
+
+// @spec openspec/specs/record-sheet-export/spec.md
+// MegaMekLab 62bf19360382049e2e6a1e8f24e859e27bdc5878, PrintTank.java:169-180,
+// PrintAero.java:158-163. MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587,
+// Engine.java:518-528 and Tank.java:387-418.
+it.each([
+  [0, 0, 0],
+  [3, 1, 3],
+  [undefined, 2, 2],
+] as const)(
+  'uses declared Jump %s or the %i installed vehicle jump jets in every view',
+  (jumpMP, jets, expected) => {
+    const state = createDefaultVehicleState({
+      name: 'Jump vehicle',
+      tonnage: 50,
+      techBase: TechBase.INNER_SPHERE,
+    });
+    const unit = buildVehicleUnitObject({
+      ...state,
+      jumpMP,
+      equipment: Array.from({ length: jets }, (_, i) => ({
+        id: `jet-${i}`,
+        equipmentId: 'VehicleJumpJet',
+        name: 'Jump Jet',
+        location: VehicleLocation.FRONT,
+        isRearMounted: false,
+        isTurretMounted: false,
+        isSponsonMounted: false,
+      })),
+    });
+    const data = VehicleRecordSheetDataSchema.parse(
+      service.extractData({
+        ...unit,
+        crew: [{ role: 'driver', name: 'Kai', piloting: 4, gunnery: 5 }],
+      }),
+    );
+    expect(data.jumpMP).toBe(expected);
+    expect(renderVehicleSVG(data)).toContain('Driver Kai');
+    expect(bindVehicle(data).texts).toMatchObject({
+      pilotName0: 'Kai',
+      mpJump: expected ? String(expected) : '',
+    });
+    expect(bindVehicle(data).texts.lblJump).toBe(expected ? undefined : '');
+    const quick = quickSheetVitals(data);
+    if (expected) {
+      expect(quick).toContainEqual(['Jump', expected]);
+      expect(renderVehicleSVG(data)).toContain(`Jump MP: ${expected}`);
+    } else {
+      expect(quick.map(([label]) => label)).not.toContain('Jump');
+      expect(renderVehicleSVG(data)).not.toContain('Jump MP:');
+    }
+  },
+);
+
+it('keeps personal crew names distinct from repeated role labels on the fallback', () => {
+  const state = createDefaultVehicleState({
+    name: 'Vehicle',
+    tonnage: 50,
+    techBase: TechBase.INNER_SPHERE,
+  });
+  const data = VehicleRecordSheetDataSchema.parse(
+    service.extractData({
+      ...buildVehicleUnitObject(state),
+      crew: [
+        { role: 'driver', name: 'DRIVER', piloting: 4, gunnery: 5 },
+        { role: 'gunner', name: 'Jay', piloting: 4, gunnery: 5 },
+        { role: 'commander', name: 'Cmdr Vance', piloting: 4, gunnery: 5 },
+      ],
     }),
   );
-  expect(data.unitType === 'vehicle' && data.motionType).toBe(motionType);
+  const svg = renderVehicleSVG(data);
+  expect(svg).not.toContain('Driver DRIVER');
+  expect(svg).toContain('Gunner Jay');
+  expect(svg).toContain('Commander Cmdr Vance');
+});
+
+it('the live vehicle sheet follows engine edits and retains the unrated support identity', () => {
+  const store = createVehicleStore(
+    createDefaultVehicleState({
+      name: 'Vehicle',
+      tonnage: 50,
+      techBase: TechBase.INNER_SPHERE,
+    }),
+  );
+  const { result, unmount } = renderHook(useVehicleRecordSheetUnit, {
+    wrapper: ({ children }) =>
+      React.createElement(
+        VehicleStoreContext.Provider,
+        { value: store },
+        children,
+      ),
+  });
+  try {
+    for (const [unitType, engineType, engineRating, name] of [
+      [UnitType.VEHICLE, EngineType.STANDARD, 200, '200 Fusion'],
+      [UnitType.VEHICLE, EngineType.XL_IS, 200, '200 XL'],
+      [UnitType.VEHICLE, EngineType.XL_IS, 250, '250 XL'],
+      [UnitType.SUPPORT_VEHICLE, EngineType.ICE, 0, 'ICE'],
+      [UnitType.SUPPORT_VEHICLE, VehicleOnlyEngineType.NONE, 0, 'None'],
+    ] as const) {
+      act(() => store.setState({ unitType, engineType, engineRating }));
+      const data = VehicleRecordSheetDataSchema.parse(
+        service.extractData(result.current),
+      );
+      expect(data.header.engineDescription).toBe(name);
+      expect(bindVehicle(data).texts.engineType).toBe(name);
+      expect(renderVehicleSVG(data)).toContain(name);
+    }
+  } finally {
+    unmount();
+  }
+});
+
+it('prints the active fighter engine and omits its rating on support craft and the engine on small craft', () => {
+  const state = createDefaultAerospaceState({
+    name: 'Fighter',
+    tonnage: 50,
+    techBase: TechBase.INNER_SPHERE,
+  });
+  for (const [
+    unitType,
+    isFixedWingSupport,
+    engineType,
+    aerospaceEngineType,
+    expected,
+  ] of [
+    [
+      UnitType.AEROSPACE,
+      false,
+      EngineType.STANDARD,
+      AerospaceEngineType.FUSION,
+      '200 Fusion',
+    ],
+    [
+      UnitType.AEROSPACE,
+      false,
+      EngineType.STANDARD,
+      AerospaceEngineType.ICE,
+      '200 ICE',
+    ],
+    [
+      UnitType.CONVENTIONAL_FIGHTER,
+      true,
+      EngineType.ICE,
+      AerospaceEngineType.ICE,
+      'ICE',
+    ],
+    [
+      UnitType.SMALL_CRAFT,
+      false,
+      EngineType.STANDARD,
+      AerospaceEngineType.FUSION,
+      undefined,
+    ],
+  ] as const) {
+    const input = selectAerospaceRecordSheetUnitInput({
+      ...state,
+      unitType,
+      isFixedWingSupport,
+      engineType,
+      aerospaceEngineType,
+      engineRating: 200,
+    });
+    const data = AerospaceRecordSheetDataSchema.parse(
+      service.extractData(buildAerospaceUnitObject(input)),
+    );
+    expect(data.header.engineDescription).toBe(expected);
+    expect(bindAerospace(data).texts.engineType).toBe(expected ?? '');
+    if (expected) expect(renderAerospaceSVG(data)).toContain(expected);
+    else expect(renderAerospaceSVG(data)).not.toContain('200 Fusion');
+  }
 });
 
 it('prints vehicle BV from the construction owner', () => {
@@ -396,20 +649,6 @@ it('keeps a resolved weapon identity when its display name matches ammunition', 
     damage: String(weapon.damage),
   });
 });
-
-function infantrySourceState() {
-  const entry = catalog('infantry')[0];
-  const source = UnitContract.parse(
-    JSON.parse(
-      fs.readFileSync(
-        path.join(process.cwd(), 'public/data/units/infantry', entry.path),
-        'utf8',
-      ),
-    ),
-  );
-  const mapped = mapInfantryDefinition(source);
-  return { ...createDefaultInfantryState(mapped), ...mapped };
-}
 
 it('prints BA dispatcher BV and canonical squad tonnage instead of zero', () => {
   const source = createDefaultBattleArmorState({ squadSize: 5 });

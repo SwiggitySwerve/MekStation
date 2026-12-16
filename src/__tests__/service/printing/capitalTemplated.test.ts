@@ -21,6 +21,7 @@ import { UnitContract } from '@/types/contracts';
 import { PaperSize } from '@/types/printing';
 
 import { initializeEquipment } from './catalogRecordSheets.helpers';
+import { recordSheetAssets, serveRecordSheetSVG } from './recordSheetAssets';
 
 const mockAddImage = jest.fn(),
   mockAddPage = jest.fn(),
@@ -69,16 +70,13 @@ test('all capital bindings retain scope and every source inventory row', () => {
         bindings.pips.find((p) => p.groupId === `armorPips${a.code}`)?.count,
       ).toBe(a.points);
     }
-    if (process.env.RECORD_SHEET_PINNED_ASSETS)
+    if (recordSheetAssets)
       for (const paper of ['templates_us', 'templates_iso']) {
         const key = `${paper}/${selectCapitalTemplate(data)}.svg`;
         let doc = templates.get(key);
         if (!doc) {
           doc = parse(
-            fs.readFileSync(
-              path.join(process.env.RECORD_SHEET_PINNED_ASSETS, key),
-              'utf8',
-            ),
+            fs.readFileSync(path.join(recordSheetAssets, key), 'utf8'),
           );
           templates.set(key, doc);
         }
@@ -116,19 +114,42 @@ test('all capital bindings retain scope and every source inventory row', () => {
   }
 });
 
-const pinned = process.env.RECORD_SHEET_PINNED_ASSETS;
+test('names bay arcs on paper without changing the stored source identifiers', () => {
+  const station = load('crucible-station');
+  const names = capitalInventory(station).map((line) => line.text);
+  expect(names).toContain('Left Front Side · Bay 1');
+  expect(names).toContain('Right Front Side · Bay 1');
+  const ship = load('achilles-2582');
+  expect(
+    capitalInventory({
+      ...ship,
+      weaponBays: [
+        { arc: 'FL', number: 2, items: [] },
+        { arc: 'AL', number: 0, items: [] },
+        { arc: 'HULL', number: 0, items: [] },
+      ],
+    }).map((line) => line.text),
+  ).toEqual(
+    expect.arrayContaining([
+      'Left Side · Bay 2',
+      'Left Side (R) · Equipment',
+      'Hull · Equipment',
+    ]),
+  );
+  expect(station.weaponBays.find((b) => b.arc === 'FL')?.number).toBe(1);
+});
+
+const pinned = recordSheetAssets;
 (pinned ? describe : describe.skip)(
   'original pinned mm-data capital pages',
   () => {
     beforeEach(() =>
-      jest
-        .spyOn(getMmDataAssetService(), 'loadSVG')
-        .mockImplementation(async (url) =>
-          fs.readFileSync(
-            path.join(pinned!, url.replace('/record-sheets/', '')),
-            'utf8',
-          ),
+      serveRecordSheetSVG((url) =>
+        fs.readFileSync(
+          path.join(pinned!, url.replace('/record-sheets/', '')),
+          'utf8',
         ),
+      ),
     );
     afterEach(() => jest.restoreAllMocks());
     test.each([
@@ -146,18 +167,26 @@ const pinned = process.env.RECORD_SHEET_PINNED_ASSETS;
           expect(pages.length).toBeGreaterThan(0);
           const docs = pages.map(parse);
           const dir = paper === PaperSize.A4 ? 'templates_iso' : 'templates_us';
-          expect(getMmDataAssetService().loadSVG).toHaveBeenCalledWith(
+          expect(getMmDataAssetService().loadParsedSVG).toHaveBeenCalledWith(
             `/record-sheets/${dir}/${selectCapitalTemplate(data)}.svg`,
+            expect.any(Function),
           );
           if (pages.length > 1)
-            expect(getMmDataAssetService().loadSVG).toHaveBeenCalledWith(
+            expect(getMmDataAssetService().loadParsedSVG).toHaveBeenCalledWith(
               `/record-sheets/${dir}/advaero_reverse.svg`,
+              expect.any(Function),
             );
           expect(
             docs[0].documentElement.getAttribute('data-template-source'),
           ).toBe('mm-data-canonical');
-          for (const doc of docs)
+          for (const doc of docs) {
             expect(doc.querySelector('parsererror')).toBeNull();
+            expect(doc.documentElement.getAttribute('viewBox')).toBe(
+              paper === PaperSize.LETTER
+                ? '-18 -18 612 792'
+                : '-18 -18 595 842',
+            );
+          }
           expect(docs[0].getElementById('bv')?.textContent).toBe(
             bindCapital(data).texts.bv,
           );
@@ -219,7 +248,7 @@ const pinned = process.env.RECORD_SHEET_PINNED_ASSETS;
     });
     test('asset failures surface an error and leave no mounted template', async () => {
       jest
-        .spyOn(getMmDataAssetService(), 'loadSVG')
+        .spyOn(getMmDataAssetService(), 'loadParsedSVG')
         .mockRejectedValue(new Error('Capital template unavailable'));
       await expect(
         renderCapitalSheetPages(load('crucible-station')),
@@ -242,6 +271,35 @@ describe('capital page export integration', () => {
   });
   const svg =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 612 792" width="612" height="792"/>';
+  // @spec openspec/specs/record-sheet-export/spec.md
+  it('preserves player text and the continuation heading on every page', async () => {
+    const data = load('crucible-station');
+    const name = 'Lorem Ipsum %d';
+    serveRecordSheetSVG(
+      () => `<svg xmlns="http://www.w3.org/2000/svg">
+        <text id="type">Lorem Ipsum</text>
+        <text><tspan id="unitType">%s</tspan> DATA (Cont.)</text>
+        <text><tspan id="tspanCopyright">© %d</tspan></text>
+        <rect id="inventory" x="4" y="8" width="200" height="110"/>
+      </svg>`,
+    );
+    const pages = await renderCapitalSheetPages({
+      ...data,
+      header: { ...data.header, unitName: name },
+    });
+    expect(pages.length).toBeGreaterThan(1);
+    for (const page of pages) {
+      const doc = parse(page);
+      expect(doc.getElementById('type')?.textContent).toBe(name);
+      expect(doc.getElementById('unitType')?.parentElement?.textContent).toBe(
+        `${data.shipType.toUpperCase()} DATA (Cont.)`,
+      );
+      expect(doc.getElementById('tspanCopyright')?.textContent).toBe(
+        `© ${new Date().getFullYear()}`,
+      );
+    }
+  });
+
   it('exports every capital page into one PDF', async () => {
     const service = new RecordSheetService(),
       data = load('crucible-station'),

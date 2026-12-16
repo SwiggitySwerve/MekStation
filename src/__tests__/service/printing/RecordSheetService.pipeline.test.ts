@@ -399,7 +399,10 @@ describe('RecordSheetService unified pipeline', () => {
 
     await expect(
       service.printRecordSheet(data, PaperSize.LETTER),
-    ).rejects.toThrow('Could not open print window');
+    ).rejects.toMatchObject({
+      code: 'PRINT_WINDOW_BLOCKED',
+      message: expect.stringContaining('Could not open print window'),
+    });
   });
 
   it('closes an owned popup without browser event support before printing', async () => {

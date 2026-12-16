@@ -449,6 +449,41 @@ describe('Aerospace arc label owner', () => {
  * the editor stays byte-identical.
  */
 describe('Customizer aerospace arc labels', () => {
+  // MegaMek 48fcb2f64, SmallCraft.java:75-78. The editor keys stay stable.
+  it('prints side and hull names alongside their native inventory codes', () => {
+    const { source } = load('aquarius-escort');
+    if (!isDefinitionForFamily('aerospace', source))
+      throw new Error('Wrong catalog family');
+    const state = mapAerospaceDefinitionToState(source);
+    const locations = [
+      AerospaceLocation.LEFT_WING,
+      AerospaceLocation.RIGHT_WING,
+      AerospaceLocation.FUSELAGE,
+    ];
+    const equipment = locations.map((location, i) => ({
+      ...state.equipment[i],
+      location,
+    }));
+    const data = extractAerospaceData(
+      buildAerospaceUnitObject({ ...state, equipment }),
+    );
+    expect(
+      data.equipment.map(({ location, locationAbbr }) => [
+        location,
+        locationAbbr,
+      ]),
+    ).toEqual([
+      ['Left Side', 'LS'],
+      ['Right Side', 'RS'],
+      ['Hull', 'HULL'],
+    ]);
+    expect(equipment.map((mount) => mount.location)).toEqual([
+      'Left Wing',
+      'Right Wing',
+      'Fuselage',
+    ]);
+  });
+
   const fighterArcs = [
     { arc: 'Nose', label: 'Nose' },
     { arc: 'Left Wing', label: 'Left Wing' },
