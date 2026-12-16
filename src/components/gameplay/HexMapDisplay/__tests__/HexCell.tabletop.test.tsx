@@ -7,7 +7,7 @@
  * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
-import { fireEvent, render } from '@testing-library/react';
+import { fireEvent, render, within } from '@testing-library/react';
 import * as React from 'react';
 
 import type { IHexTerrain, MapProjectionMode } from '@/types/gameplay';
@@ -16,23 +16,12 @@ import { TerrainType } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { HexCell } from '../HexCell';
-import { hexToPixel } from '../renderHelpers';
-import { generateHexesInRadius } from '../renderHelpers';
+import { generateHexesInRadius, hexToPixel } from '../renderHelpers';
 import {
   TabletopOccupiedContext,
   TabletopProjectionContext,
 } from '../TabletopContext';
 import { createTabletopProjection } from '../tabletopProjection';
-
-jest.mock(
-  '../../tabletop/TabletopScenery',
-  () => ({
-    TabletopScenery: ({ hex }: { hex: { q: number; r: number } }) => (
-      <g data-testid={`scenery-${hex.q}-${hex.r}`} />
-    ),
-  }),
-  { virtual: true },
-);
 
 const hexes = generateHexesInRadius(2);
 const upper: IHexTerrain = {
@@ -101,7 +90,15 @@ describe('HexCell tabletop integration', () => {
       `translate(${x} ${y})`,
     );
     expect(tile).toHaveAttribute('data-tabletop-occupied', 'true');
-    expect(getByTestId('scenery-0-0')).toBeInTheDocument();
+    const scenery = within(tile).getByTestId('tabletop-scenery');
+    expect(scenery).toHaveAttribute('pointer-events', 'none');
+    expect(scenery).toHaveAttribute('aria-hidden', 'true');
+    expect(scenery.firstElementChild?.getAttribute('transform')).toBe(
+      projection.upright,
+    );
+    expect(
+      scenery.querySelector('use[href^="#tabletop-scenery-tree-"]'),
+    ).not.toBeNull();
   });
 
   it('keeps the native top polygon as the hit path and lets walls select the upper tile', () => {
@@ -141,5 +138,6 @@ describe('HexCell tabletop integration', () => {
     });
     expect(getByTestId('hex-0-0').getAttribute('transform')).toBeNull();
     expect(queryByTestId('tabletop-tile-0-0')).toBeNull();
+    expect(queryByTestId('tabletop-scenery')).toBeNull();
   });
 });
