@@ -13,6 +13,7 @@ import {
   expectCanonicalAtlasStoredConfiguration,
 } from './fixtures/campaignUnits';
 import { seedCampaignWithRoster } from './helpers/campaignSeeders';
+import { startInteractiveQuickSkirmish } from './helpers/interactiveQuickSkirmish';
 import { assertNoMekStationLoading } from './helpers/wait';
 
 interface HexCoord {
@@ -529,35 +530,6 @@ async function captureGmLedgerScreens(
   }
 }
 
-async function startInteractiveQuickSkirmish(page: Page): Promise<void> {
-  await page.goto('/gameplay/quick', { waitUntil: 'domcontentloaded' });
-  await expect(page).toHaveURL(/\/gameplay\/quick/);
-
-  await page.getByTestId('start-quick-game-btn').click();
-
-  await expect(
-    page.getByRole('heading', { name: /select your units/i }),
-  ).toBeVisible();
-  await page.getByRole('button', { name: /Atlas AS7-D/i }).click();
-  await page.getByRole('button', { name: /Marauder MAD-3R/i }).click();
-  await page.getByTestId('next-step-btn').click();
-
-  await expect(
-    page.getByRole('heading', { name: /configure scenario/i }),
-  ).toBeVisible();
-  await page.getByTestId('generate-scenario-btn').click();
-  await expect(page.getByTestId('interactive-skirmish-btn')).toBeEnabled({
-    timeout: 20_000,
-  });
-  await page.getByTestId('interactive-skirmish-btn').click();
-
-  await page.waitForURL(/\/gameplay\/games\/[^/?]+$/, { timeout: 30_000 });
-  await expect(page.getByTestId('game-session')).toBeVisible({
-    timeout: 20_000,
-  });
-  await expect(page.getByTestId('tactical-action-dock')).toBeVisible();
-}
-
 async function normalizeToPlayerMovementPhase(page: Page): Promise<void> {
   await page.evaluate(() => {
     const stores = window.__ZUSTAND_STORES__;
@@ -728,9 +700,10 @@ async function captureTacticalCommandScreen(
   await expect(page.getByTestId('movement-posture-palette')).toBeVisible();
   await expect(page.getByTestId('movement-cost-ledger')).toBeVisible();
   await expect(page.getByTestId('movement-budget-resolver')).toBeVisible();
-  // The composer never auto-picks: Lock-In is present but disabled until a mode
-  // is chosen against a non-empty affordable set.
-  await expect(page.getByTestId('movement-lock-in-btn')).toBeVisible();
+  // Before the first order, the only immediately available commit is a hold.
+  await expect(page.getByTestId('movement-lock-in-btn')).toHaveText(
+    'Hold position',
+  );
   // Single Movement Authority also gates off the legacy planning panel while the
   // composer owns the unit — its mode/MP/heat readouts were a duplicate movement
   // surface, so the panel (and the mode readout it hosted) is absent, and the
@@ -746,14 +719,30 @@ async function captureTacticalCommandScreen(
   await expect(
     page.locator('[data-testid^="hex-"][data-reachable="true"]').first(),
   ).toBeVisible();
-  await expect(
-    page.getByTestId('command-btn-facing.rotate-right'),
-  ).toContainText('(D)');
+  await expect(page.getByTestId('turn-in-place-toggle')).toBeVisible();
+  await expect(page.getByTestId('command-btn-facing.rotate-right')).toHaveCount(
+    0,
+  );
+  await expect(page.getByTestId('command-btn-facing.rotate-left')).toHaveCount(
+    0,
+  );
   // Single Movement Authority: posture verbs live ONLY in the composer
   // palette while it is active — the dock must NOT render an Evade button,
-  // and the palette's Evade keeps the (E) hotkey hint.
+  // and the palette shows the shared Evade shortcut as a keycap.
   await expect(page.getByTestId('command-btn-movement.evade')).toHaveCount(0);
-  await expect(page.getByTestId('posture-action-EVADE')).toContainText('(E)');
+  const evade = page.getByTestId('posture-action-EVADE');
+  await expect(evade).toHaveAccessibleName(/^Evade, 0 MP/);
+  await expect(evade.locator('kbd')).toHaveText('V');
+  await expect(evade).toBeEnabled();
+  await page.keyboard.press('v');
+  const drafts = page.getByTestId('movement-cost-ledger-rows').getByRole('row');
+  await expect(drafts).toHaveCount(1);
+  await expect(drafts).toContainText('Evade');
+  await page.getByRole('button', { name: 'Remove Evade' }).click();
+  await expect(drafts).toHaveCount(0);
+  await expect(page.getByTestId('movement-lock-in-btn')).toHaveText(
+    'Hold position',
+  );
   await expect(page.getByTestId('command-group-utility-danger')).toBeVisible();
   await expect(page.getByTestId('command-btn-utility.eject')).toHaveAttribute(
     'data-command-danger',

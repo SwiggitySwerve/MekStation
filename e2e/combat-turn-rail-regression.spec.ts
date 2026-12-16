@@ -113,6 +113,68 @@ async function expectOverlayControlsReachable(page: Page): Promise<void> {
   }
 }
 
+/** @spec openspec/specs/tactical-map-interface/spec.md */
+async function expectNarrowRailAndOverview(page: Page): Promise<void> {
+  for (const id of ['turn-number', 'phase-name', 'rail-blocker-badge']) {
+    const label = page.getByTestId(id);
+    await expect(label).toBeInViewport();
+    await expectCenterUnoccluded(label);
+    expect(
+      await label.evaluate((el) => el.scrollWidth - el.clientWidth),
+      id,
+    ).toBeLessThanOrEqual(1);
+  }
+  const actions = page.getByTestId('rail-header-actions');
+  const status = page.getByTestId('rail-header-status');
+  await expectDistinctStackedRows([status, actions]);
+  for (const id of [
+    'projection-rotate-left',
+    'projection-rotate-right',
+    'zoom-in-btn',
+    'zoom-out-btn',
+    'reset-view-btn',
+  ]) {
+    const button = page.getByTestId(id);
+    await expect(button).toBeInViewport({ ratio: 1 });
+    await expectCenterUnoccluded(button);
+  }
+  const minimap = page.getByTestId('minimap-svg');
+  await expect(minimap).toBeVisible();
+  const map = await page.getByTestId('hex-map-container').boundingBox();
+  if (!map) throw new Error('Expected a measured map');
+  await expect
+    .poll(async () => {
+      const box = await minimap.boundingBox();
+      return (
+        !!box &&
+        box.width <= map.width * 0.35 + 1 &&
+        box.height <= map.height / 2 + 1
+      );
+    })
+    .toBe(true);
+  const overview = await minimap.boundingBox();
+  if (!overview) throw new Error('Expected a measured overview');
+  const labels = page.getByTestId('tabletop-label');
+  await expect(labels.first()).toBeVisible();
+  const covered = await labels.evaluateAll(
+    (plates, box) =>
+      plates
+        .filter((p) => {
+          const label = p.querySelector('rect')?.getBoundingClientRect();
+          return (
+            label &&
+            label.left < box.x + box.width &&
+            label.right > box.x &&
+            label.top < box.y + box.height &&
+            label.bottom > box.y
+          );
+        })
+        .map((p) => p.getAttribute('aria-label')),
+    overview,
+  );
+  expect(covered).toEqual([]);
+}
+
 async function seedOverflowingForceLists(page: Page): Promise<void> {
   await page.evaluate(() => {
     const gameplay = window.__ZUSTAND_STORES__?.gameplay;
@@ -212,7 +274,7 @@ async function expectMobileCommandFraming(page: Page): Promise<void> {
   const actionDock = page.getByTestId('tactical-action-dock');
   await expect(actionDock).toBeInViewport();
   await expectReadableMapSurface(page);
-  const phaseCommand = page.getByTestId('command-btn-heat-end.end-phase');
+  const phaseCommand = page.getByTestId('sp-advance-phase-button');
   const mobileNavigation = page.getByRole('navigation', {
     name: 'Mobile navigation',
   });
@@ -288,12 +350,18 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
     const projectionToggle = page.getByTestId('projection-toggle');
     await expectMobileChromeContained(page);
     await expectReadableMapSurface(page);
+    await expectNarrowRailAndOverview(page);
     await expectOverlayControlsReachable(page);
     await projectionToggle.scrollIntoViewIfNeeded();
     await expectCenterUnoccluded(projectionToggle);
     await expectCenterUnoccluded(page.getByTestId('reset-view-btn'));
 
+    const layer = page.getByTestId('map-projection-layer');
+    await expect(layer).toHaveAttribute('data-projection-mode', 'tabletop');
     await projectionToggle.click();
+    await expect(layer).toHaveAttribute('data-projection-mode', 'topDown');
+    await projectionToggle.click();
+    await expect(layer).toHaveAttribute('data-projection-mode', 'isometric2d');
     await expect(projectionToggle).toHaveAttribute('aria-pressed', 'true');
     await expectMobileChromeContained(page);
     await page.getByTestId('projection-rotate-left').scrollIntoViewIfNeeded();
@@ -346,17 +414,11 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
     await expect(page.getByTestId('hex-map-container')).toBeVisible();
     await expectReadableMapSurface(page);
 
-    const layoutScroll = await page
-      .getByTestId('gameplay-layout')
-      .evaluate((layout) => ({
-        clientHeight: layout.clientHeight,
-        scrollHeight: layout.scrollHeight,
-      }));
-    expect(layoutScroll.scrollHeight).toBeGreaterThan(
-      layoutScroll.clientHeight,
-    );
-
-    const phaseCommand = page.getByTestId('command-btn-heat-end.end-phase');
+    // A compact turn rail may fit without scrolling. Check that the controls
+    // are reachable in either layout, including any nested scroll frame.
+    const phaseCommand = page.getByTestId('sp-advance-phase-button');
+    await expectCenterUnoccluded(phaseCommand);
+    await expect(page.getByTestId('tactical-action-dock')).toBeInViewport();
     const mobileNavigation = page.getByRole('navigation', {
       name: 'Mobile navigation',
     });

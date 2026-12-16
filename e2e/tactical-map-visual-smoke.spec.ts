@@ -184,20 +184,121 @@ async function expectBoardRendered(page: Page, label: string): Promise<void> {
   await expectNonBlankRender(map, label, { mask: hexMapNonBoardMask(map) });
 }
 
-async function tapLocatorWithTouchscreen(
-  page: Page,
-  locator: Locator,
-): Promise<void> {
-  const box = await locator.boundingBox();
-  expect(box, 'locator should be visible for touchscreen tap').not.toBeNull();
-  if (!box) return;
-
-  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+// Contacts own their painted centre. Exercise the actual terrain hover target
+// beside them without bypassing the browser's hit testing.
+async function hoverExposedHex(hex: Locator): Promise<void> {
+  const position = await hex.evaluate((cell) => {
+    const rect = cell.getBoundingClientRect();
+    for (const [u, v] of [
+      [0.5, 0.5],
+      [0.16, 0.5],
+      [0.84, 0.5],
+      [0.5, 0.16],
+      [0.5, 0.84],
+    ]) {
+      const x = rect.width * u;
+      const y = rect.height * v;
+      if (
+        cell.contains(document.elementFromPoint(rect.left + x, rect.top + y))
+      ) {
+        return { x, y };
+      }
+    }
+    throw new Error(
+      'No exposed terrain beside ' + cell.getAttribute('data-testid'),
+    );
+  });
+  await hex.hover({ position });
 }
 
 test.describe('Tactical map visual smoke @smoke @game', () => {
   // Each case renders the read-only /e2e/tactical-map harness with no shared
   // mutable state, so cases run safely across parallel workers and CI shards.
+
+  /** @spec openspec/specs/tactical-map-interface/spec.md */
+  test('Tabletop keeps alternate routes on hover and restores full rules with Details', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto('/e2e/tactical-map?scenario=biped-option-projection');
+    await page.getByTestId('projection-tabletop').click();
+    const cell = page.getByTestId('hex-0-1');
+    const badge = page.getByTestId('hex-movement-badge-0-1');
+    const toggle = page.getByRole('button', { name: 'Map details' });
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(cell).toHaveAttribute(
+      'data-movement-option-costs',
+      'walk:3|run:3|jump:1',
+    );
+    await expect(badge.locator('text')).toHaveText('W3');
+    // This fixture mixes legal movement with combat restrictions. Compact
+    // mode keeps that warning while omitting redundant cost-only markers.
+    await expect(
+      page.getByTestId('hex-projection-status-badge-0-1').locator('text'),
+    ).toHaveText('MIX');
+    await hoverExposedHex(cell);
+    const tooltip = page.getByTestId('hex-tactical-tooltip');
+    await expect(tooltip).toHaveAttribute('data-tooltip-density', 'compact');
+    await expect(tooltip).toContainText('Run 3 MP');
+    await expect(tooltip).toContainText('Jump 1 MP');
+    await expect(tooltip).not.toContainText(
+      /Projection detail|Movement channel|Sources:/,
+    );
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(badge.locator('text')).toHaveText('W3/R3/J1 MP');
+    await hoverExposedHex(cell);
+    await expect(tooltip).toContainText('Projection detail');
+    await expect(tooltip).toContainText('Sources:');
+    await toggle.click();
+    await expect(badge.locator('text')).toHaveText('W3');
+    await expect(cell).toHaveAttribute(
+      'data-movement-option-costs',
+      'walk:3|run:3|jump:1',
+    );
+  });
+
+  /** @spec openspec/specs/tactical-map-interface/spec.md */
+  test('the player view fits the urban roster in measured name plates', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto('/e2e/tactical-map?scenario=tabletop-urban&view=play');
+    await expect(page.getByTestId('map-projection-layer')).toHaveAttribute(
+      'data-projection-mode',
+      'tabletop',
+    );
+    const labels = page.getByTestId('tabletop-label');
+    await expect(labels).toHaveCount(24);
+    await expect(page.getByTestId('tabletop-heading-arrow')).toHaveCount(24);
+    await expect(page.getByTestId('tabletop-occupied-rim')).toHaveCount(24);
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+    // Compare the actual SVG glyphs with their plates after the font settles.
+    // Character-count estimates used to clip Commando and crowd Warhammer.
+    await expect
+      .poll(() =>
+        labels.evaluateAll((groups) =>
+          groups.flatMap((group) => {
+            const plate = group.querySelector('rect')?.getBoundingClientRect();
+            const text = group.querySelector('text')?.getBoundingClientRect();
+            if (
+              !plate ||
+              !text ||
+              plate.right - text.right < 4 ||
+              text.left < plate.left ||
+              text.top < plate.top ||
+              text.bottom > plate.bottom
+            ) {
+              return [group.getAttribute('aria-label')];
+            }
+            return [];
+          }),
+        ),
+      )
+      .toEqual([]);
+  });
 
   test('renders top-down labels and rotatable isometric occlusion in browser', async ({
     page,
@@ -749,38 +850,32 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     const hiddenContactHex = page.getByTestId('hex--2-1');
     await expect(hiddenContactHex).toHaveAttribute(
       'data-combat-target-visibility',
-      'hidden',
+      'none',
     );
-    await expect(hiddenContactHex).toHaveAttribute(
+    await expect(hiddenContactHex).not.toHaveAttribute(
       'data-combat-valid-target',
-      'false',
     );
-    await expect(hiddenContactHex).toHaveAttribute(
+    for (const attribute of [
       'data-combat-target-ids',
-      'hidden-contact',
-    );
-    await expect(hiddenContactHex).toHaveAttribute(
       'data-combat-visible-target-ids',
-      '',
-    );
-    await expect(hiddenContactHex).toHaveAttribute(
       'data-combat-obscured-target-ids',
-      'hidden-contact',
-    );
-    await expect(hiddenContactHex).toHaveAttribute(
+    ]) {
+      await expect(hiddenContactHex).toHaveAttribute(attribute, '');
+    }
+    await expect(hiddenContactHex).not.toHaveAttribute(
       'data-combat-visibility-blocked-reason',
-      'Hidden contact is not currently visible',
     );
-    await expect(hiddenContactHex).toHaveAttribute(
+    await expect(hiddenContactHex).not.toHaveAttribute(
       'data-combat-invalid-reason',
       'TargetNotVisible',
     );
     await expect(
       page.getByTestId('hex-combat-visibility-badge--2-1'),
-    ).toHaveAttribute('data-combat-visibility-badge-state', 'hidden');
-    await expect(
-      page.getByTestId('hex-combat-invalid-badge--2-1'),
-    ).toHaveAttribute('data-invalid-badge-code', 'TargetNotVisible');
+    ).toHaveCount(0);
+    await expect(page.getByTestId('hex-combat-invalid-badge--2-1')).toHaveCount(
+      0,
+    );
+    await expect(page.getByTestId('unit-token-hidden-contact')).toHaveCount(0);
     const lastKnownContactHex = page.getByTestId('hex--1-2');
     await expect(lastKnownContactHex).toHaveAttribute(
       'data-combat-target-visibility',
@@ -848,20 +943,23 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     await expect(page.getByTestId('hex--1-0')).not.toHaveAttribute(
       'data-isometric-occludes-units',
     );
-    await expect(page.getByTestId('unit-token-hidden-contact')).toHaveAttribute(
-      'data-isometric-visibility-rule',
-      'hidden',
-    );
-    await expect(page.getByTestId('unit-token-hidden-contact')).toHaveAttribute(
-      'data-isometric-visibility-rule-reason',
-      'Hidden contact is limited by fog or visibility rules',
-    );
+    // Fog left the hidden contact no known hex (it has no last-known
+    // position), so the isometric scene draws no wrapper, token, rule badge
+    // or fog marker that would place it at its live hex (-2,1) or name it.
     await expect(
-      page
-        .getByTestId('isometric-visibility-rule-hidden-contact')
-        .locator('text'),
-    ).toHaveText('FOG');
-    await expect(page.getByTestId('fog-marker-hidden-contact')).toBeVisible();
+      page.getByTestId('isometric-scene-token-hidden-contact'),
+    ).toHaveCount(0);
+    await expect(page.getByTestId('unit-token-hidden-contact')).toHaveCount(0);
+    await expect(
+      page.getByTestId('isometric-visibility-rule-hidden-contact'),
+    ).toHaveCount(0);
+    await expect(page.getByTestId('fog-marker-hidden-contact')).toHaveCount(0);
+    await expect(
+      page.locator('[data-isometric-token-map-position="-2,1"]'),
+    ).toHaveCount(0);
+    await expect(page.getByTestId('isometric-scene-layer')).not.toContainText(
+      'Hidden Contact',
+    );
     await expect(
       page.getByTestId('unit-token-last-known-contact'),
     ).toHaveAttribute('data-isometric-visibility-rule', 'lastKnown');
@@ -1372,8 +1470,35 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       );
 
       const rotateRight = page.getByTestId('projection-rotate-right');
+      // No auto-scroll before the first tap. The whole camera pair must
+      // already be reachable beside the phone's scrollable lens strip.
+      for (const turn of [
+        page.getByTestId('projection-rotate-left'),
+        rotateRight,
+      ]) {
+        await expect(turn).toBeInViewport({ ratio: 1 });
+        expect(
+          await turn.evaluate((button) => {
+            const rect = button.getBoundingClientRect();
+            return (
+              rect.width >= 44 &&
+              rect.height >= 44 &&
+              button.contains(
+                document.elementFromPoint(
+                  rect.x + rect.width / 2,
+                  rect.y + rect.height / 2,
+                ),
+              )
+            );
+          }),
+        ).toBe(true);
+      }
       for (let tap = 0; tap < 3; tap += 1) {
-        await tapLocatorWithTouchscreen(page, rotateRight);
+        await rotateRight.tap();
+        await expect(projectionLayer).toHaveAttribute(
+          'data-isometric-rotation-step',
+          String(tap + 1),
+        );
       }
 
       await expect(projectionLayer).toHaveAttribute(
@@ -4107,7 +4232,7 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       '7',
     );
 
-    await targetHex.hover({ force: true });
+    await hoverExposedHex(targetHex);
     const toHitRows = page.getByTestId('hex-combat-tooltip-to-hit-modifiers');
     await expect(toHitRows).toHaveAttribute(
       'data-combat-to-hit-modifier-names',
@@ -4481,7 +4606,7 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     const targetHex = page.getByTestId('hex-1-2');
     await expect(targetHex).toHaveAttribute(
       'data-combat-target-ids',
-      'medium-target,same-hex-hidden-contact,same-hex-last-known-contact',
+      'medium-target,same-hex-last-known-contact',
     );
     await expect(targetHex).toHaveAttribute(
       'data-combat-visible-target-ids',
@@ -4489,7 +4614,7 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     );
     await expect(targetHex).toHaveAttribute(
       'data-combat-obscured-target-ids',
-      'same-hex-hidden-contact,same-hex-last-known-contact',
+      'same-hex-last-known-contact',
     );
     await expect(targetHex).toHaveAttribute(
       'data-combat-valid-target-ids',
@@ -4520,12 +4645,19 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       'Target visibility mixed',
     );
 
-    await targetHex.hover();
+    await hoverExposedHex(targetHex);
     const tooltipVisibility = page.getByTestId('hex-combat-tooltip-visibility');
     await expect(tooltipVisibility).toContainText('Visibility: mixed');
+    await expect(tooltipVisibility).not.toContainText(
+      'same-hex-hidden-contact',
+    );
     await expect(tooltipVisibility).toContainText('visible medium-target');
-    await expect(tooltipVisibility).toContainText(
-      'obscured same-hex-hidden-contact, same-hex-last-known-contact',
+    await expect(tooltipVisibility).toContainText('unknown contact');
+    await expect(page.getByTestId('hex-combat-tooltip')).not.toContainText(
+      /same-hex-(hidden|last-known)-contact/,
+    );
+    await expect(targetHex).not.toHaveAccessibleName(
+      /same-hex-(hidden|last-known)-contact/,
     );
     await expect(tooltipVisibility).toHaveAttribute(
       'data-tactical-projection-source',
@@ -4545,7 +4677,7 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     );
     await expect(tooltipVisibility).toHaveAttribute(
       'data-combat-visibility-obscured-target-ids',
-      'same-hex-hidden-contact|same-hex-last-known-contact',
+      'same-hex-last-known-contact',
     );
     await expect(tooltipVisibility).toHaveAttribute(
       'data-combat-visibility-source-refs',
@@ -4567,7 +4699,11 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
 
     await expect(page.getByTestId('unit-token-attacker')).toContainText('SHD');
     const targetToken = page.getByTestId('unit-token-fog-los-target');
-    await expect(targetToken).toContainText('WSP');
+    await expect(targetToken).toHaveAccessibleName(
+      'Unknown contact; last known position 3,0; not currently visible',
+    );
+    await expect(targetToken).not.toContainText(/WSP|Wasp/i);
+    await expect(targetToken).toHaveAttribute('data-token-map-position', '3,0');
     await expect(targetToken).toHaveAttribute('data-fog-status', 'lastKnown');
     await expect(page.getByTestId('fog-marker-fog-los-target')).toBeVisible();
 
@@ -4659,10 +4795,17 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       'TargetNotVisible',
     );
 
-    await targetHex.hover();
+    await hoverExposedHex(targetHex);
     await expect(
       page.getByTestId('hex-combat-tooltip-visibility'),
-    ).toContainText('Visibility: last known');
+    ).toContainText('Visibility: last known (unknown contact)');
+    await expect(page.getByTestId('hex-combat-tooltip-target')).toHaveText(
+      /Target: unknown contact/i,
+    );
+    await expect(page.getByTestId('hex-combat-tooltip')).not.toContainText(
+      'fog-los-target',
+    );
+    await expect(targetHex).not.toHaveAccessibleName(/fog-los-target/);
     await expect(page.getByTestId('hex-combat-tooltip-status')).toContainText(
       'Blocked',
     );

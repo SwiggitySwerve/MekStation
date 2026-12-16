@@ -637,6 +637,13 @@ async function expectRouteIdentity(
   page: Page,
   route: RouteProof,
 ): Promise<void> {
+  // Browser titles name the route (or a page's more specific title), never
+  // the bare app name. @spec openspec/specs/app-navigation/spec.md
+  await expect(
+    page,
+    `${route.label} browser title names the route`,
+  ).toHaveTitle(/^.+ [|-] MekStation$/);
+
   if (route.pageTitle) {
     await expect(page.getByTestId('page-title')).toContainText(route.pageTitle);
   }
@@ -668,6 +675,14 @@ async function expectRouteAnchor(page: Page, route: RouteProof): Promise<void> {
 
   for (const affordance of route.affordances ?? []) {
     await expectRouteAffordance(page, affordance);
+  }
+
+  if (route.path === '/compendium/units') {
+    // The first catalog request computes BV for the full family. Search
+    // and filters above must already work while the results are pending.
+    await expect(
+      page.getByRole('status', { name: 'Loading unit database' }),
+    ).toBeHidden({ timeout: 30_000 });
   }
 
   if (route.stateAffordances) {
