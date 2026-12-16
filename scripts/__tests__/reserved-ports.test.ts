@@ -125,6 +125,10 @@ const GUARDED: Record<string, RegExp> = {
     /assertPortNotReserved\(\s*process\.env\.MEKSTATION_E2E_SECOND_PORT/,
   'e2e/helpers/campaignJournalTwoProcess.ts':
     /assertPortNotReserved\(\s*process\.env\.MEKSTATION_E2E_SECOND_PORT/,
+  // Loopback relay: upstream is the project baseURL that playwright.config.ts
+  // guards, and the relay itself takes an OS ephemeral port (never 3773).
+  'e2e/customizer-record-sheet-offline.spec.ts':
+    /new URL\(info\.project\.use\.baseURL!\)[\s\S]*connect\(Number\(target\.port\), '127\.0\.0\.1'\)[\s\S]*relay\.listen\(0, '127\.0\.0\.1'\)/,
 };
 const EXEMPT: Record<string, string> = {
   'e2e/campaign-journal-two-process-convergence.spec.ts':
