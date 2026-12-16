@@ -313,6 +313,62 @@ describe('buildTokens3D', () => {
     expect(contact.dimmed).toBe(true);
   });
 
+  it('draws a withheld contact as a neutral marker with no identity, pose or status', () => {
+    const live = token({
+      unitId: 'c',
+      name: 'Secret Atlas',
+      side: GameSide.Opponent,
+      position: { q: 2, r: 0 },
+      facing: Facing.South,
+      weightClass: WeightClass.ASSAULT,
+      isSelected: true,
+      isValidTarget: true,
+      isActiveTarget: true,
+    } as Partial<IUnitToken>);
+    const [visible] = buildTokens3D([{ ...live, fogStatus: 'visible' }], board);
+    const [contact] = buildTokens3D(
+      [{ ...live, fogStatus: 'lastKnown', lastKnownPosition: { q: 1, r: 1 } }],
+      board,
+    );
+    expect(visible.name).toBe('Secret Atlas');
+    expect(visible.shape).toBe('mech');
+    expect(contact.unitId).toBe('c');
+    expect(contact.hex).toEqual({ q: 1, r: 1 });
+    expect(contact.name).not.toContain('Atlas');
+    expect(contact.shape).toBe('contact');
+    expect(contact.rotationY).toBe(0);
+    expect(contact.scale).not.toBe(visible.scale);
+    expect(contact.hasShoulderPods).toBe(false);
+    expect(contact.bodyColour).not.toBe(visible.bodyColour);
+    expect(contact.selectionRingColour).toBeNull();
+    expect(contact.targetMark).toBeNull();
+    expect(contact.isSelected).toBe(false);
+  });
+
+  it.each([
+    ['hidden', undefined],
+    ['hidden', { q: 1, r: 1 }],
+    ['lastKnown', undefined],
+  ] as const)(
+    'leaves a %s contact with no known hex (recorded: %p) out of the scene',
+    (fogStatus, lastKnownPosition) => {
+      const tokens3d = buildTokens3D(
+        [
+          token({ unitId: 'own', position: { q: 0, r: 0 } }),
+          token({
+            unitId: 'c',
+            side: GameSide.Opponent,
+            position: { q: 2, r: 0 },
+            fogStatus,
+            lastKnownPosition,
+          }),
+        ],
+        board,
+      );
+      expect(tokens3d.map((t) => t.unitId)).toEqual(['own']);
+    },
+  );
+
   it('scales by weight class, adds pods to heavies and turns with facing', () => {
     const [light, assault] = buildTokens3D(
       [

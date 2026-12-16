@@ -22,6 +22,7 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import { getPrimaryTerrainFeature } from '@/utils/gameplay/terrainMovementCost';
 import { TERRAIN_ART_BASE_FILLS } from '@/utils/terrain/terrainVisualMap';
 
+import { fogContactFromToken, isTokenVisibleToViewer } from '../fogVisibility';
 import { generateHexesInRadius } from '../HexMapDisplay/renderHelpers';
 import { resolveTerrainStack } from '../terrain/TerrainArtLayer.model';
 import {
@@ -247,7 +248,8 @@ export function lockedTargetPulse(
   return { grow: 1 + PULSE_GROW * wave, opacity: 1 - PULSE_FADE * wave };
 }
 
-export type TokenShape3D = 'mech' | 'vehicle' | 'small';
+/** `contact`: the neutral marker for a unit fog withholds from the viewer. */
+export type TokenShape3D = 'mech' | 'vehicle' | 'small' | 'contact';
 
 const WEIGHT_SCALE: Partial<Record<WeightClass, number>> = {
   [WeightClass.LIGHT]: 0.72,
@@ -283,9 +285,50 @@ function shapeFor(token: IUnitToken): TokenShape3D {
   return 'small';
 }
 
+/** Neutral colour and size of a withheld contact (no side or weight). */
+const CONTACT_COLOUR = '#64748b';
+const CONTACT_SCALE = 0.8;
+const CONTACT_NAME = 'Unknown contact';
+
+function baseYAt(board: IBoard3D, hex: IHexCoordinate): number {
+  return board.byKey.get(coordToKey(hex))?.topY ?? 0;
+}
+
 /**
- * Project tokens to 3D placements. Last-known contacts render at their last
- * known position, as the SVG board's fog projection does.
+ * A unit the viewer cannot see (`isTokenVisibleToViewer` false) as a neutral
+ * marker at its recorded hex (`fogContactFromToken`), carrying only its id:
+ * no name, type, weight, side, heading, selection or target state. Null when
+ * fog leaves no known hex, so the unit is not drawn at all.
+ */
+function withheldContact3D(
+  token: IUnitToken,
+  board: IBoard3D,
+): IToken3D | null {
+  const { lastKnown } = fogContactFromToken(token);
+  if (!lastKnown) return null;
+  const hex = lastKnown.position;
+  return {
+    unitId: token.unitId,
+    name: CONTACT_NAME,
+    hex,
+    world: hexToWorld(hex),
+    baseY: baseYAt(board, hex),
+    rotationY: 0,
+    scale: CONTACT_SCALE,
+    shape: 'contact',
+    hasShoulderPods: false,
+    bodyColour: CONTACT_COLOUR,
+    selectionRingColour: null,
+    targetMark: null,
+    isSelected: false,
+    dimmed: true,
+  };
+}
+
+/**
+ * Project tokens to 3D placements. A unit the viewer can see is drawn at its
+ * hex with its real model; a withheld contact becomes a neutral marker at
+ * its last known hex, or is left out when it has none (`withheldContact3D`).
  * `validTargetUnitIds` is the SVG board's combat-projection target set; when
  * it is absent each token's own `isValidTarget` applies, as on the SVG board.
  */
@@ -294,20 +337,22 @@ export function buildTokens3D(
   board: IBoard3D,
   validTargetUnitIds?: ReadonlySet<string>,
 ): readonly IToken3D[] {
-  return tokens.map((token) => {
-    const hex =
-      token.fogStatus === 'lastKnown' && token.lastKnownPosition
-        ? token.lastKnownPosition
-        : token.position;
-    const boardHex = board.byKey.get(coordToKey(hex));
+  const placed: IToken3D[] = [];
+  for (const token of tokens) {
+    if (!isTokenVisibleToViewer(token)) {
+      const contact = withheldContact3D(token, board);
+      if (contact) placed.push(contact);
+      continue;
+    }
+    const hex = token.position;
     const weightClass =
       token.unitType === TokenUnitType.Mech ? token.weightClass : undefined;
-    return {
+    placed.push({
       unitId: token.unitId,
       name: token.name,
       hex,
       world: hexToWorld(hex),
-      baseY: boardHex ? boardHex.topY : 0,
+      baseY: baseYAt(board, hex),
       rotationY: (-token.facing * Math.PI) / 3,
       scale: WEIGHT_SCALE[weightClass ?? WeightClass.MEDIUM] ?? 0.86,
       shape: shapeFor(token),
@@ -322,9 +367,10 @@ export function buildTokens3D(
       ),
       targetMark: tokenTargetMark(token),
       isSelected: token.isSelected,
-      dimmed: token.fogStatus === 'hidden' || token.fogStatus === 'lastKnown',
-    };
-  });
+      dimmed: false,
+    });
+  }
+  return placed;
 }
 
 // ---------------------------------------------------------------- camera
