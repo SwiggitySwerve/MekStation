@@ -18,9 +18,12 @@ import type {
   TacticalMapMovementProjectionStatus,
 } from '@/utils/gameplay/tacticalMapProjection';
 
+import { TERRAIN_GRID_STROKE } from '@/components/gameplay/terrain/TerrainArtLayer.layers';
 import { HEX_COLORS } from '@/constants/hexMap';
 import { MovementType } from '@/types/gameplay';
+import { coordToKey } from '@/utils/gameplay/hexMath';
 
+import { TabletopTile } from '../tabletop/TabletopTile';
 import { HexCellBadgeStack } from './HexCell.badgeStack';
 import {
   IsometricElevationStack,
@@ -41,6 +44,20 @@ import {
   type IsometricTerrainOccluderInfo,
 } from './projection';
 import { hexToPixel, hexPath, getTerrainFill } from './renderHelpers';
+import { useTabletopOccupied, useTabletopProjection } from './TabletopContext';
+
+const EMPTY_TERRAIN_LOOKUP: ReadonlyMap<string, IHexTerrain> = new Map();
+
+/** Tabletop labels stand upright at the lifted centre; legacy adds no node. */
+function UprightAnchor({
+  transform,
+  children,
+}: {
+  readonly transform?: string;
+  readonly children: React.ReactNode;
+}): React.ReactElement {
+  return transform ? <g transform={transform}>{children}</g> : <>{children}</>;
+}
 
 function isJumpRangeTile(movementInfo?: IMovementRangeHex): boolean {
   return (
@@ -177,6 +194,18 @@ export const HexCell = React.memo(function HexCell({
 }: HexCellProps): React.ReactElement {
   const { x, y } = hexToPixel(hex);
   const pathD = hexPath(x, y);
+  // Tabletop: the whole cell rides the lifted offset (applied before the
+  // board affine); tile art draws around the axial centre beneath it.
+  const tabletopProjection = useTabletopProjection();
+  const tabletopOccupied = useTabletopOccupied();
+  const tabletop = projectionMode === 'tabletop' ? tabletopProjection : null;
+  const tabletopOffset = tabletop?.offset(hex);
+  // Screen-upright anchor at the lifted centre for labels and badges.
+  const uprightAnchor = tabletop
+    ? `translate(${x} ${y}) ${tabletop.upright}`
+    : undefined;
+  const labelX = uprightAnchor ? 0 : x;
+  const labelY = uprightAnchor ? 0 : y;
 
   const terrainFill = getTerrainFill(terrain);
   const terrainFeatures = terrain?.features ?? [];
@@ -283,28 +312,54 @@ export const HexCell = React.memo(function HexCell({
       onMouseEnter={() => onMouseEnter(hex)}
       onMouseLeave={onMouseLeave}
       style={{ cursor: 'pointer' }}
+      transform={
+        tabletopOffset
+          ? `translate(${tabletopOffset.x} ${tabletopOffset.y})`
+          : undefined
+      }
       {...rootAttributes}
     >
       <title>{hexLabel}</title>
-      <IsometricElevationStack
-        x={x}
-        y={y}
-        hex={hex}
-        stackMetrics={elevationStackMetrics}
-        isometricOccluderInfo={
-          isIsometricOccluder ? isometricOccluderInfo : undefined
-        }
-      />
-      <HexCellTerrainArtLayer
-        hex={hex}
-        terrain={terrain}
-        terrainLookup={terrainLookup}
-      />
+      {tabletop ? (
+        <g transform={`translate(${x} ${y})`}>
+          <TabletopTile
+            hex={hex}
+            terrain={terrain}
+            terrainLookup={terrainLookup ?? EMPTY_TERRAIN_LOOKUP}
+            projection={tabletop}
+            occupied={tabletopOccupied.has(coordToKey(hex))}
+          />
+        </g>
+      ) : (
+        <>
+          <IsometricElevationStack
+            x={x}
+            y={y}
+            hex={hex}
+            stackMetrics={elevationStackMetrics}
+            isometricOccluderInfo={
+              isIsometricOccluder ? isometricOccluderInfo : undefined
+            }
+          />
+          <HexCellTerrainArtLayer
+            hex={hex}
+            terrain={terrain}
+            terrainLookup={terrainLookup}
+          />
+        </>
+      )}
       <path
         d={pathD}
-        fill={polygonFill}
-        stroke={HEX_COLORS.gridLine}
-        strokeWidth={1}
+        fill={tabletop ? 'transparent' : polygonFill}
+        stroke={
+          tabletop
+            ? 'none'
+            : hasTerrainArt
+              ? TERRAIN_GRID_STROKE.color
+              : HEX_COLORS.gridLine
+        }
+        strokeOpacity={hasTerrainArt ? TERRAIN_GRID_STROKE.opacity : undefined}
+        strokeWidth={hasTerrainArt ? TERRAIN_GRID_STROKE.width : 1}
         pointerEvents="all"
         data-terrain={terrainType}
       />
@@ -338,47 +393,51 @@ export const HexCell = React.memo(function HexCell({
         occlusionReasons={occlusionReasons}
         occluderElevationLabel={occluderElevationLabel}
       />
-      <HexCellCoordinateLabel
-        hex={hex}
-        x={x}
-        y={y}
-        showCoordinate={showCoordinate}
-      />
-      <HexCellBadgeStack
-        x={x}
-        y={y}
-        hex={hex}
-        elevation={elevation}
-        elevationLabel={elevationLabel}
-        terrainFeatures={terrainFeatures}
-        showElevationBadge={showElevationBadge}
-        projectionMode={projectionMode}
-        movementInfo={movementInfo}
-        movementOptions={movementOptions}
-        hoverMpCost={hoverMpCost}
-        pathIndex={pathIndex}
-        combatInfo={combatInfo}
-        combatLosBlockerFor={combatLosBlockerFor}
-        tacticalProjectionIntent={tacticalProjectionIntent}
-        tacticalProjectionStatus={tacticalProjectionStatus}
-        tacticalProjectionMovementStatus={tacticalProjectionMovementStatus}
-        tacticalProjectionMovementCostStatus={
-          tacticalProjectionMovementCostStatus
-        }
-        tacticalProjectionMovementCostReasons={
-          tacticalProjectionMovementCostReasons
-        }
-        tacticalProjectionMovementHazardStatus={
-          tacticalProjectionMovementHazardStatus
-        }
-        tacticalProjectionMovementHazardReasons={
-          tacticalProjectionMovementHazardReasons
-        }
-        tacticalProjectionCombatStatus={tacticalProjectionCombatStatus}
-        tacticalProjectionBlockedReasons={tacticalProjectionBlockedReasons}
-        tacticalProjectionSourceReferences={tacticalProjectionSourceReferences}
-        tacticalProjectionExplanation={tacticalProjectionExplanation}
-      />
+      <UprightAnchor transform={uprightAnchor}>
+        <HexCellCoordinateLabel
+          hex={hex}
+          x={labelX}
+          y={labelY}
+          showCoordinate={showCoordinate}
+        />
+        <HexCellBadgeStack
+          x={labelX}
+          y={labelY}
+          hex={hex}
+          elevation={elevation}
+          elevationLabel={elevationLabel}
+          terrainFeatures={terrainFeatures}
+          showElevationBadge={showElevationBadge}
+          projectionMode={projectionMode}
+          movementInfo={movementInfo}
+          movementOptions={movementOptions}
+          hoverMpCost={hoverMpCost}
+          pathIndex={pathIndex}
+          combatInfo={combatInfo}
+          combatLosBlockerFor={combatLosBlockerFor}
+          tacticalProjectionIntent={tacticalProjectionIntent}
+          tacticalProjectionStatus={tacticalProjectionStatus}
+          tacticalProjectionMovementStatus={tacticalProjectionMovementStatus}
+          tacticalProjectionMovementCostStatus={
+            tacticalProjectionMovementCostStatus
+          }
+          tacticalProjectionMovementCostReasons={
+            tacticalProjectionMovementCostReasons
+          }
+          tacticalProjectionMovementHazardStatus={
+            tacticalProjectionMovementHazardStatus
+          }
+          tacticalProjectionMovementHazardReasons={
+            tacticalProjectionMovementHazardReasons
+          }
+          tacticalProjectionCombatStatus={tacticalProjectionCombatStatus}
+          tacticalProjectionBlockedReasons={tacticalProjectionBlockedReasons}
+          tacticalProjectionSourceReferences={
+            tacticalProjectionSourceReferences
+          }
+          tacticalProjectionExplanation={tacticalProjectionExplanation}
+        />
+      </UprightAnchor>
     </g>
   );
 });

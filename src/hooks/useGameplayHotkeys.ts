@@ -16,6 +16,11 @@
 
 import { useEffect } from 'react';
 
+import {
+  hasCommandModifier,
+  isShortcutOwnedElsewhere,
+} from '@/components/gameplay/help/tacticalShortcuts';
+
 import type { CameraControls } from './useCameraControls';
 
 type PanDirection = Parameters<CameraControls['panByHex']>[0];
@@ -27,7 +32,7 @@ export interface UseGameplayHotkeysArgs {
   readonly selectedUnitHex: { q: number; r: number } | null;
   /** Toggle minimap visibility (M hotkey). */
   readonly onToggleMinimap: () => void;
-  /** Toggle firing-arc overlay (A hotkey). */
+  /** Toggle firing-arc overlay (Shift+A hotkey; plain A pans left). */
   readonly onToggleArcs: () => void;
   /** Toggle LOS overlay (L hotkey). */
   readonly onToggleLOS: () => void;
@@ -73,6 +78,8 @@ const PAN_DIRECTION_BY_KEY: Readonly<Record<string, PanDirection>> = {
   S: 'down',
   ArrowDown: 'down',
   a: 'left',
+  // Caps Lock reports 'A' without Shift; only Shift+A toggles arcs.
+  A: 'left',
   ArrowLeft: 'left',
   d: 'right',
   D: 'right',
@@ -91,37 +98,17 @@ const TOGGLE_BY_KEY: Readonly<
 > = {
   m: (context) => context.onToggleMinimap(),
   M: (context) => context.onToggleMinimap(),
-  A: (context) => context.onToggleArcs(),
   l: (context) => context.onToggleLOS(),
   L: (context) => context.onToggleLOS(),
 };
 
 const GAMEPLAY_HOTKEY_HANDLERS: readonly GameplayHotkeyHandler[] = [
+  handleArcToggleHotkey,
   handlePanHotkey,
   handleZoomHotkey,
   handleRecenterHotkey,
   handleToggleHotkey,
 ];
-
-function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  const tag = target.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
-  if (target.isContentEditable) return true;
-  return false;
-}
-
-// The existing shortcuts-help overlay deliberately keeps Escape and ? active.
-// Other rendered modal dialogs own their keyboard events, including button Space.
-const INTERACTION_MODAL_SELECTOR =
-  '[role="dialog"][aria-modal="true"]:not([aria-labelledby="hotkey-help-title"]), [role="alertdialog"][aria-modal="true"], dialog[open][aria-modal="true"]';
-
-function isModalInteraction(target: EventTarget | null): boolean {
-  // Keep ownership even if Escape removes the dialog before window receives it.
-  if (target instanceof Element && target.closest(INTERACTION_MODAL_SELECTOR))
-    return true;
-  return document.querySelector(INTERACTION_MODAL_SELECTOR) !== null;
-}
 
 function preventDefaultAndRun(event: KeyboardEvent, action: () => void): void {
   event.preventDefault();
@@ -147,6 +134,15 @@ function handleAlwaysAvailableHotkey(
   }
 
   return false;
+}
+
+function handleArcToggleHotkey(
+  event: KeyboardEvent,
+  context: GameplayHotkeyContext,
+): boolean {
+  if (!event.shiftKey || event.key.toLowerCase() !== 'a') return false;
+  if (!event.repeat) preventDefaultAndRun(event, context.onToggleArcs);
+  return true;
 }
 
 function handlePanHotkey(
@@ -196,7 +192,8 @@ function handleToggleHotkey(
   const toggle = TOGGLE_BY_KEY[event.key];
   if (!toggle) return false;
 
-  preventDefaultAndRun(event, () => toggle(context));
+  // A held key auto-repeats; an overlay flips once per press.
+  if (!event.repeat) preventDefaultAndRun(event, () => toggle(context));
   return true;
 }
 
@@ -228,12 +225,7 @@ export function useGameplayHotkeys(args: UseGameplayHotkeysArgs): void {
     if (typeof window === 'undefined') return;
 
     const handler = (event: KeyboardEvent): void => {
-      if (
-        event.defaultPrevented ||
-        isTypingTarget(event.target) ||
-        isModalInteraction(event.target)
-      )
-        return;
+      if (isShortcutOwnedElsewhere(event)) return;
 
       const context: GameplayHotkeyContext = {
         camera,
@@ -246,7 +238,8 @@ export function useGameplayHotkeys(args: UseGameplayHotkeysArgs): void {
       };
 
       if (handleAlwaysAvailableHotkey(event, context)) return;
-      if (modalOpen || !boardHotkeysEnabled) return;
+      if (modalOpen || !boardHotkeysEnabled || hasCommandModifier(event))
+        return;
 
       handleGameplayHotkey(event, context);
     };

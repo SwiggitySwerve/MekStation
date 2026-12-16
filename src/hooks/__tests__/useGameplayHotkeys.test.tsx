@@ -1,4 +1,5 @@
 import {
+  createEvent,
   fireEvent,
   render,
   renderHook,
@@ -8,6 +9,7 @@ import {
 import userEvent from '@testing-library/user-event';
 
 import { HotkeyHelpOverlay } from '@/components/gameplay/help/HotkeyHelpOverlay';
+import { POSTURE_SHORTCUTS } from '@/components/gameplay/help/tacticalShortcuts';
 import { TacticalActionDock } from '@/components/gameplay/TacticalActionDock';
 import { Button } from '@/components/ui/Button';
 import { DialogTemplate } from '@/components/ui/DialogTemplate';
@@ -213,15 +215,78 @@ describe('useGameplayHotkeys', () => {
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(camera.centerOn).not.toHaveBeenCalled();
   });
-  it('keeps lowercase a as pan-left and uppercase A as firing-arcs toggle', () => {
+  it('pans left on A in either case and toggles firing arcs only on Shift+A', () => {
     const { camera, callbacks } = renderHotkeys();
 
     fireEvent.keyDown(window, { key: 'a' });
+    // Caps Lock reports 'A' without Shift: it must pan like W, S and D do.
     fireEvent.keyDown(window, { key: 'A' });
+    fireEvent.keyDown(window, { key: 'A', shiftKey: true });
 
-    expect(camera.panByHex).toHaveBeenCalledWith('left');
-    expect(camera.panByHex).toHaveBeenCalledTimes(1);
+    expect(camera.panByHex).toHaveBeenNthCalledWith(1, 'left');
+    expect(camera.panByHex).toHaveBeenNthCalledWith(2, 'left');
+    expect(camera.panByHex).toHaveBeenCalledTimes(2);
     expect(callbacks.onToggleArcs).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves Ctrl, Cmd and Alt chords to the browser', () => {
+    const { camera, callbacks } = renderHotkeys();
+
+    const save = createEvent.keyDown(window, {
+      key: 's',
+      ctrlKey: true,
+      cancelable: true,
+    });
+    fireEvent(window, save);
+    fireEvent.keyDown(window, { key: 'w', metaKey: true });
+    fireEvent.keyDown(window, { key: 'm', altKey: true });
+    fireEvent.keyDown(window, { key: 'A', shiftKey: true, ctrlKey: true });
+
+    expect(save.defaultPrevented).toBe(false);
+    expect(camera.panByHex).not.toHaveBeenCalled();
+    expect(callbacks.onToggleMinimap).not.toHaveBeenCalled();
+    expect(callbacks.onToggleArcs).not.toHaveBeenCalled();
+  });
+
+  it('toggles overlays once per press while a held key auto-repeats', () => {
+    const { camera, callbacks } = renderHotkeys();
+
+    fireEvent.keyDown(window, { key: 'm' });
+    fireEvent.keyDown(window, { key: 'm', repeat: true });
+    fireEvent.keyDown(window, { key: 'l', repeat: true });
+    fireEvent.keyDown(window, { key: 'w' });
+    fireEvent.keyDown(window, { key: 'w', repeat: true });
+
+    expect(callbacks.onToggleMinimap).toHaveBeenCalledTimes(1);
+    expect(callbacks.onToggleLOS).not.toHaveBeenCalled();
+    // A held pan key keeps scrolling the board.
+    expect(camera.panByHex).toHaveBeenCalledTimes(2);
+  });
+
+  it('lists every movement, rotation and overlay key the board answers to', () => {
+    render(<HotkeyHelpOverlay open onClose={jest.fn()} />);
+
+    const movement = within(screen.getByTestId('hotkey-group-movement'));
+    for (const { key, label } of POSTURE_SHORTCUTS) {
+      const row = movement.getByText(label, { exact: false }).closest('li');
+      expect(row).not.toBeNull();
+      expect(within(row as HTMLElement).getByText(key)).toBeInTheDocument();
+    }
+    const pop = movement.getByText(/last waypoint/i).closest('li');
+    expect(
+      within(pop as HTMLElement).getByText('Backspace'),
+    ).toBeInTheDocument();
+
+    const cameraGroup = within(screen.getByTestId('hotkey-group-camera'));
+    const rotate = cameraGroup.getByText(/rotate/i).closest('li');
+    expect(within(rotate as HTMLElement).getByText('Q')).toBeInTheDocument();
+    expect(within(rotate as HTMLElement).getByText('E')).toBeInTheDocument();
+
+    const overlays = within(screen.getByTestId('hotkey-group-overlays'));
+    const arcs = overlays.getByText(/firing arcs/i).closest('li');
+    expect(
+      within(arcs as HTMLElement).getByText('Shift+A'),
+    ).toBeInTheDocument();
   });
 
   it('suppresses gameplay keys while modalOpen but still handles Escape and help', () => {

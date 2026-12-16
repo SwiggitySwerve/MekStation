@@ -10,17 +10,25 @@ import type {
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProjection';
 
-import { isTokenVisibleToViewer } from '@/components/gameplay/fogVisibility';
+import {
+  isTokenVisibleToViewer,
+  viewerKnownTokenPosition,
+} from '@/components/gameplay/fogVisibility';
 import { UnitTokenForType } from '@/components/gameplay/UnitToken/UnitTokenForType';
 import { HEX_SIZE } from '@/constants/hexMap';
 import { GameSide } from '@/types/gameplay';
+import { plural } from '@/utils/formatting/plural';
 import { coordToKey, keyToCoord } from '@/utils/gameplay/hexMath';
 import { gameSideToObjectiveSide } from '@/utils/gameplay/objectives';
 
 import type { MapInteractionState } from './useMapInteraction';
 
 import { MovementCostOverlay, CoverOverlay } from './Overlays';
-import { hexToPixel } from './renderHelpers';
+import {
+  OverlayUpright,
+  overlayHexCenter,
+  useOverlayTabletopProjection,
+} from './Overlays.tabletopAnchor';
 
 type AnimationState = ReturnType<typeof useAnimationQueue.getState>['active'];
 type MovementAnimation = AnimationState[number];
@@ -35,20 +43,19 @@ interface SensorRingProjection {
   readonly fogStatus: 'visible' | NonNullable<IUnitToken['fogStatus']>;
 }
 
-function deriveSensorRingProjection(token: IUnitToken): SensorRingProjection {
-  if (token.fogStatus === 'lastKnown' && token.lastKnownPosition) {
-    return {
-      displayPosition: token.lastKnownPosition,
-      positionSource: 'last-known',
-      fogStatus: 'lastKnown',
-    };
-  }
-
-  return {
-    displayPosition: token.position,
-    positionSource: 'current',
-    fogStatus: token.fogStatus ?? 'visible',
-  };
+/** Null when the viewer knows no hex for the unit: no ring is drawn. */
+function deriveSensorRingProjection(
+  token: IUnitToken,
+): SensorRingProjection | null {
+  const displayPosition = viewerKnownTokenPosition(token);
+  if (!displayPosition) return null;
+  return isTokenVisibleToViewer(token)
+    ? {
+        displayPosition,
+        positionSource: 'current',
+        fogStatus: token.fogStatus ?? 'visible',
+      }
+    : { displayPosition, positionSource: 'last-known', fogStatus: 'lastKnown' };
 }
 
 function describeSensorRing(
@@ -57,8 +64,8 @@ function describeSensorRing(
   sensorRange: number,
 ): string {
   return [
-    `${token.name} sensor ring`,
-    `range ${sensorRange} hexes`,
+    `${isTokenVisibleToViewer(token) ? token.name : 'Unknown contact'} sensor ring`,
+    `range ${plural(sensorRange, 'hex', 'hexes')}`,
     `displayed at ${coordToKey(projection.displayPosition)}`,
     isTokenVisibleToViewer(token)
       ? `source ${coordToKey(token.position)}`
@@ -73,19 +80,18 @@ function describeSensorRing(
 export function SensorRingsLayer({
   orderedTokens,
 }: SensorRingsLayerProps): React.ReactElement {
+  const tabletop = useOverlayTabletopProjection();
   return (
     <g data-testid="sensor-rings-layer">
       {orderedTokens
-        .filter(
-          (token) =>
-            token.sensorRange != null &&
-            token.sensorRange > 0 &&
-            token.fogStatus !== 'hidden',
-        )
+        .filter((token) => token.sensorRange != null && token.sensorRange > 0)
         .map((token) => {
           const sensorRange = token.sensorRange ?? 0;
           const projection = deriveSensorRingProjection(token);
-          const center = hexToPixel(projection.displayPosition);
+          if (!projection) return null;
+          // A ground ring: the lifted centre translates the ring and the
+          // parent transform foreshortens it with the board.
+          const center = overlayHexCenter(tabletop, projection.displayPosition);
           const radius = sensorRange * HEX_SIZE * 1.5;
           const description = describeSensorRing(
             token,
@@ -169,18 +175,23 @@ export function ObjectiveMarkersLayer({
   friendlySide,
 }: ObjectiveMarkersLayerProps): React.ReactElement {
   const friendlyObjectiveSide = gameSideToObjectiveSide(friendlySide);
+  const projection = useOverlayTabletopProjection();
 
   return (
     <g data-testid="objective-markers-layer">
       {Object.values(objectives).map((marker) => {
         const coord = keyToCoord(marker.hexKey);
-        const center = hexToPixel(coord);
+        const center = overlayHexCenter(projection, coord);
 
         // Contested = both sides have at least one token on the hex.
         let hasFriendly = false;
         let hasEnemy = false;
         for (const token of tokens) {
-          if (coordToKey(token.position) !== marker.hexKey) continue;
+          if (
+            !isTokenVisibleToViewer(token) ||
+            coordToKey(token.position) !== marker.hexKey
+          )
+            continue;
           if (token.side === friendlySide) hasFriendly = true;
           else hasEnemy = true;
         }
@@ -213,35 +224,41 @@ export function ObjectiveMarkersLayer({
               stroke={style.stroke}
               strokeWidth={3}
             />
-            <text
-              x={center.x}
-              y={center.y - HEX_SIZE * 0.1}
-              textAnchor="middle"
-              dominantBaseline="middle"
-              fontSize={HEX_SIZE * 0.4}
-              fontWeight="bold"
-              fill={style.stroke}
-            >
-              {marker.objectiveType === 'breakthrough'
-                ? '⮞'
-                : marker.objectiveType === 'defend'
-                  ? '⛨'
-                  : '◎'}
-            </text>
-            {marker.objectiveType === 'capture' && (
-              <text
-                x={center.x}
-                y={center.y + HEX_SIZE * 0.32}
-                textAnchor="middle"
-                dominantBaseline="middle"
-                fontSize={HEX_SIZE * 0.28}
-                fontWeight="bold"
-                fill={style.stroke}
-                data-testid={`objective-progress-${marker.id}`}
-              >
-                {marker.holdProgress}/{marker.holdTurnsRequired}
-              </text>
-            )}
+            <OverlayUpright projection={projection} anchor={center}>
+              {({ x, y }) => (
+                <>
+                  <text
+                    x={x}
+                    y={y - HEX_SIZE * 0.1}
+                    textAnchor="middle"
+                    dominantBaseline="middle"
+                    fontSize={HEX_SIZE * 0.4}
+                    fontWeight="bold"
+                    fill={style.stroke}
+                  >
+                    {marker.objectiveType === 'breakthrough'
+                      ? '⮞'
+                      : marker.objectiveType === 'defend'
+                        ? '⛨'
+                        : '◎'}
+                  </text>
+                  {marker.objectiveType === 'capture' && (
+                    <text
+                      x={x}
+                      y={y + HEX_SIZE * 0.32}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      fontSize={HEX_SIZE * 0.28}
+                      fontWeight="bold"
+                      fill={style.stroke}
+                      data-testid={`objective-progress-${marker.id}`}
+                    >
+                      {marker.holdProgress}/{marker.holdTurnsRequired}
+                    </text>
+                  )}
+                </>
+              )}
+            </OverlayUpright>
           </g>
         );
       })}

@@ -1,0 +1,154 @@
+/** @spec openspec/specs/tactical-map-interface/spec.md */
+import { fireEvent, render, screen, within } from '@testing-library/react';
+
+import type { IMovementRangeHex } from '@/types/gameplay';
+
+import { MovementType } from '@/types/gameplay';
+
+import { HexMapDisplay } from '../HexMapDisplay';
+import {
+  makeToken,
+  makeWeapon,
+  GameSide,
+} from './HexMapDisplay.combatProjection.test-helpers';
+
+const run: IMovementRangeHex = {
+  hex: { q: 1, r: 0 },
+  mpCost: 7,
+  terrainCost: 1,
+  turningCost: 2,
+  reachable: true,
+  movementType: MovementType.Run,
+  heatGenerated: 2,
+};
+
+function mount() {
+  render(
+    <HexMapDisplay
+      radius={2}
+      projectionMode="tabletop"
+      tokens={[]}
+      selectedHex={null}
+      movementRange={[
+        run,
+        {
+          ...run,
+          hex: { q: 0, r: 1 },
+          automaticLandingRequired: true,
+          automaticLandingMode: 'wige',
+          automaticLandingDistance: 1,
+          automaticLandingMinimumDistance: 5,
+          automaticLandingReason: 'Below minimum airborne distance',
+        },
+      ]}
+      highlightPath={[{ q: 0, r: 0 }, run.hex]}
+      attackRange={[{ q: -1, r: 0 }]}
+    />,
+  );
+}
+
+describe('Tabletop player detail', () => {
+  it('keeps a single route cost, the planned path and warnings without a repeated cost breakdown', () => {
+    mount();
+    const cell = screen.getByTestId('hex-1-0');
+    expect(cell).toHaveAccessibleName(/run reachable: 7 MP/i);
+    expect(
+      within(cell).getByTestId('hex-movement-badge-1-0').querySelector('text'),
+    ).toHaveTextContent('R7');
+    expect(
+      within(cell).getByTestId('hex-path-step-badge-1-0'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByTestId('hex-automatic-landing-badge-0-1'),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('hex-projection-status-badge-1-0')).toBeNull();
+    expect(screen.queryByTestId('hex-heat-badge-1-0')).toBeNull();
+    expect(screen.queryByTestId('hex-movement-cost-badge-1-0')).toBeNull();
+    expect(screen.queryByTestId('hex-projection-status-badge--1-0')).toBeNull();
+  });
+
+  it('restores the full data without changing the map order or the keyboard description', () => {
+    mount();
+    const detail = screen.getByRole('button', { name: 'Map details' });
+    expect(detail).toHaveAttribute('aria-pressed', 'false');
+    const cell = screen.getByTestId('hex-1-0');
+    const original = cell.getAttribute('aria-label');
+    fireEvent.mouseEnter(cell);
+    expect(screen.getByTestId('hex-movement-tooltip')).not.toHaveTextContent(
+      /Projection detail|Movement channel|Sources:/,
+    );
+    fireEvent.click(detail);
+    expect(detail).toHaveAttribute('aria-pressed', 'true');
+    for (const suffix of [
+      'heat-badge',
+      'movement-cost-badge',
+      'projection-status-badge',
+    ]) {
+      expect(
+        within(cell).getByTestId('hex-' + suffix + '-1-0'),
+      ).toBeInTheDocument();
+    }
+    expect(screen.getByTestId('hex-movement-tooltip')).toHaveTextContent(
+      'Projection detail',
+    );
+    expect(
+      screen.getByTestId('hex-projection-status-badge--1-0'),
+    ).toHaveTextContent('RNG');
+    expect(cell.getAttribute('aria-label')).toBe(original);
+    fireEvent.click(detail);
+    expect(screen.queryByTestId('hex-heat-badge-1-0')).toBeNull();
+    fireEvent.click(screen.getByTestId('projection-toggle'));
+    expect(screen.queryByTestId('tabletop-details-toggle')).toBeNull();
+    expect(screen.getByTestId('hex-heat-badge-1-0')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('projection-tabletop'));
+    expect(screen.queryByTestId('hex-heat-badge-1-0')).toBeNull();
+  });
+  it('keeps real target badges, withholds labels from empty cells and restores them on request', () => {
+    const active = makeToken({
+      unitId: 'selected',
+      isSelected: true,
+      position: { q: 0, r: 0 },
+    });
+    const target = makeToken({
+      unitId: 'target',
+      side: GameSide.Opponent,
+      position: { q: 0, r: -1 },
+    });
+    render(
+      <HexMapDisplay
+        projectionMode="tabletop"
+        radius={2}
+        tokens={[active, target]}
+        selectedHex={null}
+        unitWeapons={{ selected: [makeWeapon()] }}
+      />,
+    );
+    expect(screen.getByTestId('hex-combat-badge-0--1')).toBeInTheDocument();
+    expect(screen.queryByTestId('hex-combat-badge-1-0')).toBeNull();
+    expect(screen.queryAllByTestId(/^firing-arc-fill-/)).not.toHaveLength(0);
+    fireEvent.click(screen.getByTestId('tabletop-details-toggle'));
+    expect(screen.getByTestId('hex-combat-badge-1-0')).toBeInTheDocument();
+  });
+
+  it('reserves movement colours for reachable cells and restores full arcs on demand', () => {
+    const active = makeToken({
+      unitId: 'selected',
+      isSelected: true,
+      position: { q: 0, r: 0 },
+    });
+    render(
+      <HexMapDisplay
+        projectionMode="tabletop"
+        radius={2}
+        tokens={[active]}
+        selectedHex={null}
+        movementRange={[run]}
+      />,
+    );
+    const arcs = within(screen.getByTestId('firing-arc-overlay'));
+    expect(arcs.queryAllByTestId(/^firing-arc-fill-/)).toHaveLength(0);
+    expect(arcs.queryAllByTestId(/^firing-arc-shape-/)).not.toHaveLength(0);
+    fireEvent.click(screen.getByTestId('tabletop-details-toggle'));
+    expect(arcs.queryAllByTestId(/^firing-arc-fill-/)).not.toHaveLength(0);
+  });
+});

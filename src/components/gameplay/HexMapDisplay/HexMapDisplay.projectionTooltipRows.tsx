@@ -8,7 +8,7 @@ import {
   formatTacticalProjectionSourceReferences,
 } from '@/utils/gameplay/tacticalMapProjection';
 
-function formatProjectionStatusLabel(
+export function formatProjectionStatusLabel(
   status: ITacticalMapHexProjection['status'],
 ): string {
   switch (status) {

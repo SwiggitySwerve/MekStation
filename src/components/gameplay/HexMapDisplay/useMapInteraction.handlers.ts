@@ -16,6 +16,7 @@ import type { MapGesturePreview } from './useMapInteraction.gesturePreview';
 import type { MapDragRefs } from './useMapInteraction.refs';
 import type { IMapLayerInteractionState } from './useMapLayerState';
 
+import { supportsCameraRotation } from './HexMapDisplay.projectionControls';
 import {
   isometricRotationStepForTouchGesture,
   touchAngleDegrees,
@@ -155,7 +156,7 @@ function useKeyboardHandler(
   return useCallback(
     (e: ReactKeyboardEvent) => {
       const layers = layerInteractionRef.current;
-      if (layers.projectionMode !== 'isometric2d') return;
+      if (!supportsCameraRotation(layers.projectionMode)) return;
 
       if (e.key === 'q' || e.key === 'Q') {
         e.preventDefault();
@@ -236,7 +237,7 @@ function useTouchHandlers({
         preview.show();
 
         const layers = layerInteractionRef.current;
-        if (layers.projectionMode === 'isometric2d') {
+        if (supportsCameraRotation(layers.projectionMode)) {
           layers.setIsometricRotationStep(
             isometricRotationStepForTouchGesture(
               touchStart.rotationStep,

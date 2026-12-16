@@ -6,6 +6,7 @@ import {
   HexCellSvgTextBadge,
   type MovementProjectionBadgeProps,
 } from './HexCell.badgePrimitives';
+import { compactMovementChip } from './HexCell.compactMovementChip';
 import {
   formatMovementModeLabel,
   formatMovementModeTitleLabel,
@@ -31,6 +32,7 @@ import {
   movementProjectionSourceMetadata,
   tacticalProjectionDataAttributes,
 } from './HexMapDisplay.tacticalProjectionAttributes';
+import { useTabletopOccupied, useTabletopProjection } from './TabletopContext';
 
 export function formatMovementReachBadgeLabel(
   movementInfo: IMovementRangeHex,
@@ -136,19 +138,35 @@ function movementOptionAttributes(
 }
 
 export function MovementReachBadge({
+  compact = false,
   x,
   y,
   hex,
   movementInfo,
   projectionExplanation,
   sourceReferences,
-}: MovementProjectionBadgeProps): React.ReactElement | null {
+}: MovementProjectionBadgeProps & {
+  readonly compact?: boolean;
+}): React.ReactElement | null {
+  const projection = useTabletopProjection();
+  const occupied = useTabletopOccupied();
   if (!movementInfo?.reachable) return null;
 
-  const label = formatMovementReachBadgeLabel(movementInfo);
+  // Compact geometry has one owner; the tabletop tag layout reads it too.
+  const chip = compact
+    ? compactMovementChip(
+        movementInfo,
+        x,
+        y,
+        projection
+          ? { rotationStep: projection.rotationStep, occupied }
+          : undefined,
+      )
+    : null;
+  const label = chip ? chip.label : formatMovementReachBadgeLabel(movementInfo);
   const title = formatMovementReachBadgeTitle(movementInfo);
   const movementOptions = movementInfo.movementModeOptions ?? [];
-  const width = Math.max(34, label.length * 5.6 + 10);
+  const width = chip ? chip.rect.width : Math.max(34, label.length * 5.6 + 10);
   const source = movementProjectionSourceMetadata(sourceReferences);
 
   return (
@@ -191,18 +209,18 @@ export function MovementReachBadge({
         ...movementOptionAttributes(movementOptions),
       }}
       rect={{
-        x: x - width / 2,
-        y: y + 7,
+        x: chip ? chip.rect.x : x - width / 2,
+        y: chip ? chip.rect.y : y + 7,
         width,
-        height: 12,
-        rx: 3,
-        fill: '#14532d',
+        height: chip ? chip.rect.height : 12,
+        rx: compact ? 5 : 3,
+        fill: compact ? '#0f202a' : '#14532d',
         opacity: 0.9,
       }}
       text={{
         x,
-        y: y + 16,
-        fontSize: 8,
+        y: chip ? chip.textY : y + 16,
+        fontSize: compact ? 10 : 8,
         fontWeight: 'bold',
         fill: '#ecfdf5',
       }}

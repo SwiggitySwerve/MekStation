@@ -145,3 +145,16 @@ export function ResetViewIcon(): React.ReactElement {
     </ControlIcon>
   );
 }
+
+export function LayerNamesIcon(): React.ReactElement {
+  return (
+    <ControlIcon>
+      <path d="M4 6h2" />
+      <path d="M9 6h11" />
+      <path d="M4 12h2" />
+      <path d="M9 12h11" />
+      <path d="M4 18h2" />
+      <path d="M9 18h7" />
+    </ControlIcon>
+  );
+}

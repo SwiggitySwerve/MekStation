@@ -4,6 +4,7 @@ import { HEX_COLORS } from '@/constants/hexMap';
 import { TERRAIN_COLORS, WATER_DEPTH_COLORS } from '@/constants/terrain';
 import { TerrainType } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { viewerKnownTokenPosition } from '@/utils/gameplay/viewerTokenVisibility';
 
 import {
   buildIsometricExtrusionFacePoints,
@@ -154,10 +155,9 @@ export function buildIsometricSceneItems({
   }
 
   for (const token of tokens) {
-    const displayPosition =
-      token.fogStatus === 'lastKnown' && token.lastKnownPosition
-        ? token.lastKnownPosition
-        : token.position;
+    // A contact with no known hex has no place in the scene.
+    const displayPosition = viewerKnownTokenPosition(token);
+    if (!displayPosition) continue;
     const foregroundBoost = foregroundUnitIds.has(token.unitId);
     const depthKey =
       isometricDepthKey(displayPosition, terrainLookup, rotationStep) *

@@ -1,9 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 
-import type { ICombatRangeHex, IHexCoordinate } from '@/types/gameplay';
+import type { ICombatRangeHex } from '@/types/gameplay';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
-import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
+import {
+  viewerKnownTokenHexes,
+  viewerKnownTokenPosition,
+} from '@/components/gameplay/fogVisibility';
 import { useScreenShake } from '@/hooks/useScreenShake';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { GameSide } from '@/types/gameplay';
@@ -13,17 +16,15 @@ import { buildTacticalMapHexProjectionLookup } from '@/utils/gameplay/tacticalMa
 import type { HexMapDisplayState } from './HexMapDisplay.stateTypes';
 import type { HexMapDisplayProps } from './HexMapDisplay.types';
 
+import { useCellInteractions } from './HexMapDisplay.cellInteractions';
 import {
   useHasActiveMovementAnimation,
-  useHoverIsometricOccluderInfo,
-  useHoverUnreachableReason,
   useIsometricForegroundUnitIds,
   useLegacyAttackRangeLookup,
   useRenderedHexes,
   useSelectedToken,
 } from './HexMapDisplay.derivedStateHooks';
 import { buildIsometricSceneItems } from './HexMapDisplay.isometric';
-import { renderHexCell as renderHexCellElement } from './HexMapDisplay.renderHexCell';
 import {
   buildEffectiveHexTerrainFromProjectionFrame,
   EMPTY_ATTACK_RANGE,
@@ -63,7 +64,7 @@ export const ELEVATION_BADGE_MIN_ZOOM = 0.75;
 export function useHexMapDisplayState({
   mapId = 'default-map',
   radius,
-  tokens,
+  tokens: suppliedTokens,
   events = EMPTY_EVENTS,
   selectedHex,
   hexTerrain = EMPTY_HEX_TERRAIN,
@@ -88,21 +89,7 @@ export function useHexMapDisplayState({
   projectionMode = 'topDown',
   showCoordinates = false,
 }: HexMapDisplayProps): HexMapDisplayState {
-  const [hoveredHex, setHoveredHex] = useState<IHexCoordinate | null>(null);
   const activeAnimations = useAnimationQueue((s) => s.active);
-  const screenShake = useScreenShake({ events, tokens });
-  // The default camera frames only what the viewer may know (fog-safe).
-  const cameraFitHexes = useMemo(() => viewerKnownTokenHexes(tokens), [tokens]);
-  const interaction = useMapInteraction(radius, projectionMode, cameraFitHexes);
-  const projectionTransform = getMapProjectionTransform(
-    interaction.projectionMode,
-    interaction.isometricRotationStep,
-  );
-  const isIsometricView = isIsometricProjection(interaction.projectionMode);
-  const showElevationBadges =
-    !isIsometricView &&
-    interaction.showElevationBadges &&
-    interaction.zoom >= ELEVATION_BADGE_MIN_ZOOM;
   const hexes = useMemo(() => generateHexesInRadius(radius), [radius]);
   const effectiveHexTerrain = useMemo(
     () =>
@@ -113,13 +100,44 @@ export function useHexMapDisplayState({
     [hexTerrain, suppliedTacticalProjectionFrame],
   );
   const terrainLookup = useTerrainLookup(effectiveHexTerrain);
+  const cameraFitHexes = useMemo(
+    () => viewerKnownTokenHexes(suppliedTokens),
+    [suppliedTokens],
+  );
+  const interaction = useMapInteraction(
+    radius,
+    projectionMode,
+    cameraFitHexes,
+    { hexes, terrainLookup },
+    onInteractionReady,
+  );
+  const projectionTransform = getMapProjectionTransform(
+    interaction.projectionMode,
+    interaction.isometricRotationStep,
+  );
+  const isIsometricView = isIsometricProjection(interaction.projectionMode);
+  const raised = interaction.tabletop != null;
+  // A ghost may be drawn only at an actually observed position. In
+  // particular, the original token's position can still be its live hex.
+  const tokens = useMemo(
+    () =>
+      suppliedTokens.filter(
+        (token) => viewerKnownTokenPosition(token) !== null,
+      ),
+    [suppliedTokens],
+  );
+  const screenShake = useScreenShake({ events, tokens });
+  const showElevationBadges =
+    !isIsometricView &&
+    interaction.showElevationBadges &&
+    interaction.zoom >= ELEVATION_BADGE_MIN_ZOOM;
   const movementRangeLookup = useMovementRangeLookup(movementRange);
   const highlightPathIndexLookup = useHighlightPathLookup(highlightPath);
   const hexGrid = useHexGrid(effectiveHexTerrain, hexes, radius);
 
   const renderedHexes = useRenderedHexes({
     hexes,
-    isIsometricView,
+    isIsometricView: isIsometricView || raised,
     rotationStep: interaction.isometricRotationStep,
     terrainLookup,
   });
@@ -131,7 +149,7 @@ export function useHexMapDisplayState({
   );
   const orderedTokens = useOrderedTokens({
     tokens,
-    isIsometricView,
+    isIsometricView: isIsometricView || raised,
     terrainLookup,
     rotationStep: interaction.isometricRotationStep,
     movementAnimationsByUnit,
@@ -295,95 +313,22 @@ export function useHexMapDisplayState({
     operationalWeapons,
   });
 
-  const handleHexClick = useCallback(
-    (hex: IHexCoordinate) => {
-      setHoveredHex(null);
-      onHexHover?.(null);
-      onHexClick?.(hex);
-    },
-    [onHexClick, onHexHover],
-  );
-  const handleHexHover = useCallback(
-    (hex: IHexCoordinate | null) => {
-      setHoveredHex(hex);
-      onHexHover?.(hex);
-    },
-    [onHexHover],
-  );
-  // Stable leave handler so HexCell's `onMouseLeave` prop never
-  // churns — pairs with the hex-passing onClick/onMouseEnter contract
-  // (audit 2026-06-09 G, W5.1a).
-  const handleHexLeave = useCallback(() => {
-    handleHexHover(null);
-  }, [handleHexHover]);
-  const handleTokenClick = useCallback(
-    (unitId: string) => onTokenClick?.(unitId),
-    [onTokenClick],
-  );
-  const handleTokenDoubleClick = useCallback(
-    (unitId: string) => onTokenDoubleClick?.(unitId),
-    [onTokenDoubleClick],
-  );
-  const hoverProjectionInfo = useMemo(() => {
-    if (!hoveredHex) return undefined;
-    return tacticalMapProjectionLookup.get(coordToKey(hoveredHex));
-  }, [hoveredHex, tacticalMapProjectionLookup]);
-  const hoverMovementInfo = hoverProjectionInfo?.movement;
-  const hoverCombatInfo =
-    hoverProjectionInfo?.combat &&
-    (hoverProjectionInfo.combat.hasTarget || hoverProjectionInfo.combat.inRange)
-      ? hoverProjectionInfo.combat
-      : undefined;
-  const hoverTerrainInfo = hoverProjectionInfo?.terrain;
-  const hoverIsometricOccluderInfo = useHoverIsometricOccluderInfo({
-    hoveredHex,
-    isIsometricView,
-    isometricTerrainOccluderInfoByHex,
-  });
-  const hoverUnreachableReason = useHoverUnreachableReason({
+  const cellInteractions = useCellInteractions({
+    onHexHover,
+    onHexClick,
+    onTokenClick,
+    onTokenDoubleClick,
     hoverUnreachable,
-    hoverMovementInfo,
+    hoverMpCost,
+    isometricTerrainOccluderInfoByHex,
+    isIsometricView,
+    selectedHex,
+    showCoordinates,
+    showElevationBadges,
+    tacticalMapProjectionLookup,
+    terrainLookup,
+    projectionMode: interaction.projectionMode,
   });
-
-  const renderHexCell = useCallback(
-    (hex: IHexCoordinate): React.ReactElement => {
-      return renderHexCellElement(hex, {
-        handleHexClick,
-        handleHexHover,
-        handleHexLeave,
-        hoverMpCost,
-        hoverUnreachable,
-        hoveredHex,
-        isometricTerrainOccluderInfoByHex,
-        projectionMode: interaction.projectionMode,
-        selectedHex,
-        showCoordinates,
-        showElevationBadges,
-        tacticalMapProjectionLookup,
-        terrainLookup,
-      });
-    },
-    [
-      handleHexClick,
-      handleHexHover,
-      handleHexLeave,
-      hoverMpCost,
-      hoverUnreachable,
-      hoveredHex,
-      interaction.projectionMode,
-      isometricTerrainOccluderInfoByHex,
-      selectedHex,
-      showCoordinates,
-      showElevationBadges,
-      tacticalMapProjectionLookup,
-      terrainLookup,
-    ],
-  );
-
-  useEffect(
-    () => onInteractionReady?.(interaction),
-    [onInteractionReady, interaction],
-  );
 
   return {
     mapId,
@@ -410,19 +355,10 @@ export function useHexMapDisplayState({
     isometricSceneItems,
     selectedWeaponMaxRange,
     visibleFiringArcs,
-    hoveredHex,
-    hoverUnreachableReason,
-    hoverMovementInfo,
-    hoverCombatInfo,
-    hoverTerrainInfo,
-    hoverProjectionInfo,
-    hoverIsometricOccluderInfo,
+    ...cellInteractions,
     tacticalProjectionFrameSource: tacticalMapProjectionFrame.source,
     tacticalProjectionFrameHexCount: tacticalMapProjectionLookup.size,
     tacticalProjectionMissingHexKeys,
     tacticalMapProjectionLookup,
-    renderHexCell,
-    handleTokenClick,
-    handleTokenDoubleClick,
   };
 }

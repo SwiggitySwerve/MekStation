@@ -4,6 +4,7 @@ import type {
   ICombatRangeHex,
   IHexTerrain,
   IMovementRangeHex,
+  IUnitToken,
 } from '@/types/gameplay';
 import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProjection';
 
@@ -13,7 +14,6 @@ import type {
 } from './HexMapDisplay.types';
 import type { IsometricTerrainOccluderInfo } from './projection';
 
-import { formatMovementModeLabel } from './HexCell.labels';
 import { CombatC3ContextRows } from './HexMapDisplay.combatC3Context';
 import { CombatCoverContextRows } from './HexMapDisplay.combatCoverContext';
 import { CombatEnvironmentContextRows } from './HexMapDisplay.combatEnvironmentContext';
@@ -26,6 +26,7 @@ import { CombatVisibilityContextRows } from './HexMapDisplay.combatVisibilityCon
 import { CombatWeaponImpactRows } from './HexMapDisplay.combatWeaponImpacts';
 import { CombatWeaponOptionRows } from './HexMapDisplay.combatWeaponOptions';
 import { CombinedTacticalHoverTooltip } from './HexMapDisplay.combinedTooltip';
+import { CompactTabletopHoverTooltip } from './HexMapDisplay.compactTooltip';
 import { MovementCostContextRows } from './HexMapDisplay.movementCostContext';
 import { MovementModeOptionRows } from './HexMapDisplay.movementOptionRows';
 import { MovementReasonContextRows } from './HexMapDisplay.movementReasonContext';
@@ -39,8 +40,12 @@ import {
 } from './HexMapDisplay.terrainTooltip';
 import { CombatToHitModifierRows } from './HexMapDisplay.toHitModifierRows';
 import {
+  formatCombatHoverStatusLabel,
+  formatCombatHoverTargetLabel,
   formatCombatWeaponImpactLabel,
   formatCombatWeaponLabel,
+  formatMovementHoverCost,
+  formatMovementHoverModeSuffix,
   formatToHitModifierLabel,
 } from './HexMapDisplay.tooltipFormatters';
 
@@ -54,6 +59,13 @@ interface MapHtmlOverlaysProps {
   readonly hoverIsometricOccluderInfo?: IsometricTerrainOccluderInfo;
   readonly mpLegend?: MapMovementPointLegendState;
   readonly onMovementModeSelect?: (mode: MapMovementKind) => void;
+  /**
+   * Tabletop reading: a short player tooltip (choices, cost, heat, terrain,
+   * real block/hazard/target reasons). False keeps the full diagnostics.
+   */
+  readonly compactTabletop?: boolean;
+  /** Map tokens; the compact tooltip names only targets the viewer can see. */
+  readonly tokens?: readonly IUnitToken[];
 }
 
 function renderMapHoverTooltip({
@@ -64,7 +76,23 @@ function renderMapHoverTooltip({
   hoverTerrainInfo,
   hoverProjectionInfo,
   hoverIsometricOccluderInfo,
+  compactTabletop = false,
+  tokens,
 }: MapHtmlOverlaysProps): React.ReactElement | null {
+  if (compactTabletop) {
+    return (
+      <CompactTabletopHoverTooltip
+        hoverUnreachable={hoverUnreachable}
+        hoverUnreachableReason={hoverUnreachableReason}
+        hoverMovementInfo={hoverMovementInfo}
+        hoverCombatInfo={hoverCombatInfo}
+        hoverTerrainInfo={hoverTerrainInfo}
+        hoverProjectionInfo={hoverProjectionInfo}
+        tokens={tokens}
+      />
+    );
+  }
+
   if (hoverProjectionInfo?.movement && hoverProjectionInfo.combat) {
     return (
       <CombinedTacticalHoverTooltip
@@ -128,6 +156,8 @@ export function MapHtmlOverlays({
   hoverIsometricOccluderInfo,
   mpLegend,
   onMovementModeSelect,
+  compactTabletop = false,
+  tokens,
 }: MapHtmlOverlaysProps): React.ReactElement {
   return (
     <>
@@ -141,6 +171,8 @@ export function MapHtmlOverlays({
         hoverIsometricOccluderInfo,
         mpLegend,
         onMovementModeSelect,
+        compactTabletop,
+        tokens,
       })}
       {mpLegend && (
         <MapMovementPointLegend
@@ -208,11 +240,7 @@ function MovementHoverTooltip({
   readonly terrain?: IHexTerrain;
   readonly isometricOccluderInfo?: IsometricTerrainOccluderInfo;
 }): React.ReactElement {
-  const movementMode =
-    movementInfo.movementMode &&
-    movementInfo.movementMode !== movementInfo.movementType
-      ? ` via ${formatMovementModeLabel(movementInfo.movementMode)}`
-      : '';
+  const movementMode = formatMovementHoverModeSuffix(movementInfo);
   const status = movementInfo.reachable ? 'Reachable' : 'Blocked';
 
   return (
@@ -226,7 +254,7 @@ function MovementHoverTooltip({
         {movementMode}
       </div>
       <div data-testid="hex-movement-tooltip-cost">
-        MP: {Number.isFinite(movementInfo.mpCost) ? movementInfo.mpCost : 'X'}
+        MP: {formatMovementHoverCost(movementInfo.mpCost)}
       </div>
       {terrain && (
         <TerrainContextRows
@@ -278,17 +306,7 @@ function CombatHoverTooltip({
   readonly terrain?: IHexTerrain;
   readonly isometricOccluderInfo?: IsometricTerrainOccluderInfo;
 }): React.ReactElement {
-  const targetLabel =
-    combatInfo.targetUnitIds.length > 0
-      ? combatInfo.targetUnitIds.join(', ')
-      : 'No target';
-  const statusLabel = combatInfo.attackable
-    ? 'Attack available'
-    : combatInfo.hasTarget
-      ? 'Blocked'
-      : combatInfo.inRange
-        ? 'In range'
-        : 'Out of range';
+  const targetLabel = formatCombatHoverTargetLabel(combatInfo);
   const weaponLabel = formatCombatWeaponLabel(combatInfo);
   const modifierLabel = formatToHitModifierLabel(combatInfo);
   const weaponImpactLabel = formatCombatWeaponImpactLabel(combatInfo);
@@ -300,10 +318,7 @@ function CombatHoverTooltip({
       role="tooltip"
     >
       <div className="font-semibold" data-testid="hex-combat-tooltip-status">
-        {statusLabel}
-        {combatInfo.toHitNumber !== undefined
-          ? ` - TN${combatInfo.toHitNumber}`
-          : ''}
+        {formatCombatHoverStatusLabel(combatInfo)}
       </div>
       <div data-testid="hex-combat-tooltip-target">Target: {targetLabel}</div>
       <CombatTargetingContextRows

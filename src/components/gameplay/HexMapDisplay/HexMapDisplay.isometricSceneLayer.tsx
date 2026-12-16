@@ -125,10 +125,14 @@ export function IsometricSceneLayer({
           );
         }
 
+        const displayPosition = displayPositionForSceneToken(item.token);
+        // Fog left no known hex: no wrapper may name or place this contact.
+        if (!displayPosition) return null;
+        // A withheld contact shows only the hex it is drawn at.
+        const visibleToViewer = isTokenVisibleToViewer(item.token);
         const occlusionInfo = occlusionInfoByUnit.get(item.token.unitId);
         const occlusionInfos =
           occlusionInfosByUnit.get(item.token.unitId) ?? [];
-        const displayPosition = displayPositionForSceneToken(item.token);
         const projectedTargetState =
           combatProjectionValidTargetUnitIds === undefined
             ? undefined
@@ -170,33 +174,33 @@ export function IsometricSceneLayer({
             data-isometric-occluder-count={
               occlusionInfos.length > 0 ? occlusionInfos.length : undefined
             }
-            data-isometric-token-unit-type={item.token.unitType}
+            data-isometric-token-unit-type={
+              visibleToViewer ? item.token.unitType : undefined
+            }
             data-isometric-token-map-position={coordToKey(displayPosition)}
             data-isometric-token-source-position={
-              isTokenVisibleToViewer(item.token)
-                ? coordToKey(item.token.position)
-                : undefined
+              visibleToViewer ? coordToKey(item.token.position) : undefined
             }
             data-isometric-token-facing={
-              isTokenVisibleToViewer(item.token) ? item.token.facing : undefined
+              visibleToViewer ? item.token.facing : undefined
             }
             data-isometric-vehicle-motion-type={
-              item.token.unitType === TokenUnitType.Vehicle
+              visibleToViewer && item.token.unitType === TokenUnitType.Vehicle
                 ? item.token.vehicleMotionType
                 : undefined
             }
             data-isometric-vehicle-altitude={
-              item.token.unitType === TokenUnitType.Vehicle
+              visibleToViewer && item.token.unitType === TokenUnitType.Vehicle
                 ? item.token.altitude
                 : undefined
             }
             data-isometric-aerospace-altitude={
-              item.token.unitType === TokenUnitType.Aerospace
+              visibleToViewer && item.token.unitType === TokenUnitType.Aerospace
                 ? item.token.altitude
                 : undefined
             }
             data-isometric-aerospace-velocity={
-              item.token.unitType === TokenUnitType.Aerospace
+              visibleToViewer && item.token.unitType === TokenUnitType.Aerospace
                 ? item.token.velocity
                 : undefined
             }

@@ -13,6 +13,7 @@ import {
   resolveGeometry,
   type AttackGeometry,
   type AttackLayerPayload,
+  type EffectHexCenter,
   type PhysicalLayerPayload,
   type ProjectileBreakdown,
 } from './AttackEffectsLayer.geometry';
@@ -84,10 +85,11 @@ export function renderAttackEvent(
   tokenById: ReadonlyMap<string, IUnitToken>,
   reducedMotion: boolean,
   effect: WeaponEffectDescriptor | null,
+  hexCenter?: EffectHexCenter,
 ): React.ReactElement | null {
   if (!effect) return null;
 
-  const geometry = resolveGeometry(entry.payload, tokenById);
+  const geometry = resolveGeometry(entry.payload, tokenById, hexCenter);
   if (!geometry) return null;
 
   const breakdown = projectileBreakdown(entry.payload, effect.projectileCount);

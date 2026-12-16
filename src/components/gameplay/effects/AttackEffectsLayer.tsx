@@ -6,6 +6,7 @@ import {
   useWitnessedEvents,
   visibleUnitIds,
 } from '@/components/gameplay/fogVisibility';
+import { useTabletopProjection } from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { resolveAttackEventEffect } from '@/utils/effects/weaponEffectMap';
@@ -36,6 +37,8 @@ export function AttackEffectsLayer({
   testId = 'attack-effects-layer',
 }: AttackEffectsLayerProps): React.ReactElement {
   const reducedMotion = usePrefersReducedMotion();
+  // Tabletop endpoints sit on the lifted centre; legacy modes keep hexToPixel.
+  const hexCenter = useTabletopProjection()?.center;
   const enqueueAnimation = useAnimationQueue((state) => state.enqueue);
   const completeAnimation = useAnimationQueue((state) => state.complete);
   const tokenById = useMemo(() => {
@@ -78,7 +81,7 @@ export function AttackEffectsLayer({
       const effect = resolveAttackEventEffect(event);
       if (!effect) return;
 
-      const geometry = resolveGeometry(entry.payload, tokenById);
+      const geometry = resolveGeometry(entry.payload, tokenById, hexCenter);
       if (!geometry) return;
 
       const breakdown = projectileBreakdown(
@@ -107,6 +110,7 @@ export function AttackEffectsLayer({
       completeAnimation,
       effectEvents,
       enqueueAnimation,
+      hexCenter,
       mapId,
       reducedMotion,
       tokenById,
@@ -129,6 +133,7 @@ export function AttackEffectsLayer({
           tokenById,
           reducedMotion,
           resolveAttackEventEffect(entry.event),
+          hexCenter,
         ),
       )}
     </g>

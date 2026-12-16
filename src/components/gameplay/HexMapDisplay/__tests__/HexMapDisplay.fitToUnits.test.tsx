@@ -138,6 +138,24 @@ const layerTransform = () =>
   screen.getByTestId('map-camera-layer').style.transform;
 
 describe('HexMapDisplay fit-to-units default camera', () => {
+  it('keeps an automatically framed unit centred through view changes, until the player pans', () => {
+    const { interaction } = renderMap([token({ position: { q: -2, r: 2 } })]);
+    const flat = sizerViewBox();
+    act(() => interaction().setProjectionMode('tabletop'));
+    const tilted = sizerViewBox();
+    expect(tilted).not.toBe(flat);
+    act(() => interaction().rotateIsometricLeft());
+    expect(sizerViewBox()).not.toBe(tilted);
+    act(() => interaction().panBy(24, 30));
+    const panned = sizerViewBox();
+    act(() => interaction().rotateIsometricRight());
+    expect(sizerViewBox()).toBe(panned);
+    act(() => interaction().resetView());
+    expect(sizerViewBox()).toBe(tilted);
+    act(() => interaction().setProjectionMode('topDown'));
+    expect(sizerViewBox()).toBe(flat);
+  });
+
   it('opens fitted to the fog-safe units, with no preview transform left over', () => {
     renderMap(TOKENS);
     expect(sizerViewBox()).toBe(expectedFitViewBox(TOKENS));

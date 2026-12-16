@@ -2,8 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 
 import { HexMapDisplay } from '../HexMapDisplay';
 
-describe('HexMapDisplay 3D View toggle and board override', () => {
-  it('shows no 3D View toggle unless the host opts in', () => {
+describe('HexMapDisplay Orbit toggle and board override', () => {
+  it('shows no Orbit toggle unless the host opts in', () => {
     render(<HexMapDisplay radius={2} tokens={[]} selectedHex={null} />);
     expect(screen.queryByTestId('battle-view-3d-toggle')).toBeNull();
     expect(screen.getByTestId('hex-grid')).not.toHaveStyle({
@@ -11,7 +11,7 @@ describe('HexMapDisplay 3D View toggle and board override', () => {
     });
   });
 
-  it('renders a Title Case "3D View" toggle wired to the host', () => {
+  it('renders a Title Case "Orbit" inspection toggle wired to the host', () => {
     const onToggle = jest.fn();
     const { rerender } = render(
       <HexMapDisplay
@@ -21,7 +21,7 @@ describe('HexMapDisplay 3D View toggle and board override', () => {
         view3dToggle={{ pressed: false, onToggle }}
       />,
     );
-    const toggle = screen.getByRole('button', { name: '3D View' });
+    const toggle = screen.getByRole('button', { name: 'Orbit 3D inspection' });
     expect(toggle).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(toggle);
     expect(onToggle).toHaveBeenCalledTimes(1);
@@ -34,10 +34,9 @@ describe('HexMapDisplay 3D View toggle and board override', () => {
         view3dToggle={{ pressed: true, onToggle }}
       />,
     );
-    expect(screen.getByRole('button', { name: '3D View' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    expect(
+      screen.getByRole('button', { name: 'Orbit 3D inspection' }),
+    ).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('hides the SVG board behind an override but keeps it mounted', () => {
@@ -62,7 +61,7 @@ describe('HexMapDisplay 3D View toggle and board override', () => {
     expect(svg).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('keeps only the 3D View toggle and a hint while the board is overridden', () => {
+  it('keeps only the Orbit toggle, a hint and a return while the board is overridden', () => {
     render(
       <HexMapDisplay
         radius={2}
@@ -72,9 +71,11 @@ describe('HexMapDisplay 3D View toggle and board override', () => {
         boardOverride={() => <div data-testid="board-override" />}
       />,
     );
-    expect(screen.getByRole('button', { name: '3D View' })).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Orbit 3D inspection' }),
+    ).toBeVisible();
     expect(screen.getByTestId('battle-view-3d-overlay-hint')).toHaveTextContent(
-      'Movement and attack overlays show in 2.5D only',
+      'Orbit inspection: no movement or attack overlays',
     );
     for (const testId of [
       'zoom-in-btn',

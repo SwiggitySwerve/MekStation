@@ -50,6 +50,10 @@ import type {
   IWheelEventLike,
 } from './useMapInteraction.events';
 
+import {
+  createTabletopProjection,
+  type ITabletopSurface,
+} from './tabletopProjection';
 import { useMapCameraActions } from './useMapInteraction.actions';
 import {
   buildMapViewBox,
@@ -88,41 +92,6 @@ export type {
   IWheelEventLike,
 } from './useMapInteraction.events';
 
-/**
- * Structural subset shared by React synthetic and native wheel events.
- * The handlers only touch these members, so accepting the subset lets
- * the same callback serve the JSX prop AND the non-passive native
- * listener without unsafe casts.
- */
-
-/** Structural touch point — see `IWheelEventLike` for the rationale. */
-
-/** Structural subset shared by React synthetic and native touch events. */
-
-/**
- * Zoom bounds — per `add-minimap-and-camera-controls` task 1.3. The
- * previous Phase-1 hook clamped to [0.5, 3]; the new spec tightens
- * that so the camera never zooms out so far the minimap becomes
- * redundant nor so far in that a single hex fills the screen.
- */
-
-/**
- * Per task 7.2: double-click focus on a low-zoom camera (< 0.6) bumps
- * zoom to 0.8 before centering, so the focused unit is legible after
- * the camera lands.
- */
-
-/**
- * Per task 7.3 / spec "center animation eases over 200ms". Used by
- * `centerOn` to interpolate pan when the user has not requested
- * reduced motion.
- */
-
-/**
- * Clamp helper — used both for zoom and (indirectly, via
- * `clampPanToMap`) for pan. Keeping this inline avoids pulling in a
- * math utility for a two-line function.
- */
 /**
  * Pure camera-state reducer used by `useCameraControls` unit tests.
  * Exposed so tests can assert on the math without rendering the SVG.
@@ -254,6 +223,8 @@ export function useMapInteraction(
   radius: number,
   initialProjectionMode: MapProjectionMode = 'topDown',
   fitHexes: readonly IHexCoordinate[] = NO_FIT_HEXES,
+  surface?: ITabletopSurface,
+  onInteractionReady?: (controls: MapInteractionState) => void,
 ): MapInteractionState {
   // Derived, not state: the first render already has the board's
   // viewBox (an effect used to set it, costing a second full render).
@@ -262,29 +233,24 @@ export function useMapInteraction(
   const [zoom, setZoomState] = useState(1);
   const svgRef = useRef<SVGSVGElement>(null);
   const layerInteraction = useMapLayerState(initialProjectionMode);
+  const { projectionMode, isometricRotationStep } = layerInteraction;
+  const hexes = surface?.hexes;
+  const terrainLookup = surface?.terrainLookup;
+  const tabletop = useMemo(
+    () =>
+      projectionMode === 'tabletop' && hexes && terrainLookup
+        ? createTabletopProjection(hexes, terrainLookup, isometricRotationStep)
+        : null,
+    [projectionMode, hexes, terrainLookup, isometricRotationStep],
+  );
   const refs = useLatestMapInteractionRefs({
     viewBox,
     pan,
     zoom,
-    layerInteraction,
+    layerInteraction: { ...layerInteraction, tabletop },
   });
   const dragRefs = useMapDragRefs();
   const { easeRafRef } = useCenterEaseRef();
-
-  // ---------------------------------------------------------------
-  // Latest-value refs (audit 2026-06-09 G, W5.1a). Handlers read the
-  // camera through these instead of closing over render-scoped state,
-  // which keeps every returned function identity-stable across
-  // pan/zoom events. The refs are re-synced on every render so an
-  // external `setZoom`/`setPan` (both exposed below) stays visible to
-  // the handlers too.
-  // ---------------------------------------------------------------
-
-  // Drag/gesture bookkeeping is handler-internal and never rendered,
-  // so plain refs (not state) avoid re-render churn during drags.
-
-  // Track mid-flight ease animations so a new centerOn call can
-  // cancel the previous one cleanly.
 
   const preview = useMapGesturePreview({
     pan,
@@ -350,6 +316,7 @@ export function useMapInteraction(
         hexes: fitHexesRef.current,
         layers: {
           projectionMode: layerInteractionRef.current.projectionMode,
+          tabletop: layerInteractionRef.current.tabletop,
           isometricRotationStep,
         },
         viewBox: viewBoxRef.current,
@@ -367,34 +334,45 @@ export function useMapInteraction(
   // the same pre-paint pass that measures the viewport and the whole board
   // never paints first. Unit moves never re-fit, and neither does a new map
   // (a radius change) on the same mount: it keeps the current camera. A
-  // viewport resize does re-fit while the camera is still the fit, so a
+  // viewport resize or projection change re-fits a default camera, so a
   // rotated phone or resized window doesn't keep a framing made for another
   // size (units under the overlays); once the user moves the camera, it's
   // theirs.
   const fittedOnceRef = useRef(false);
   const defaultFitRef = useRef<{
     readonly camera: CameraTarget;
+    readonly projectionMode: MapProjectionMode;
+    readonly rotation: MapIsometricRotationStep;
     readonly width: number;
     readonly height: number;
   } | null>(null);
   const applyFit = useCallback(
-    (target: CameraTarget, rect: { width: number; height: number }) => {
+    (
+      target: CameraTarget,
+      rect: { width: number; height: number },
+      rotation: MapIsometricRotationStep,
+    ) => {
       defaultFitRef.current = {
         camera: target,
+        projectionMode: layerInteractionRef.current.projectionMode,
+        rotation,
         width: rect.width,
         height: rect.height,
       };
       setCamera(target);
     },
-    [setCamera],
+    [setCamera, layerInteractionRef],
   );
   useLayoutEffect(() => {
     if (fittedOnceRef.current) {
       const fit = defaultFitRef.current;
       if (
         !fit ||
-        !viewportSize ||
-        (viewportSize.width === fit.width && viewportSize.height === fit.height)
+        (fit.projectionMode === projectionMode &&
+          fit.rotation === isometricRotationStep &&
+          (!viewportSize ||
+            (viewportSize.width === fit.width &&
+              viewportSize.height === fit.height)))
       ) {
         return;
       }
@@ -415,19 +393,18 @@ export function useMapInteraction(
       return;
     }
     const rect = viewportRect();
-    const target = fittedCamera(
-      layerInteractionRef.current.isometricRotationStep,
-    );
+    const target = fittedCamera(isometricRotationStep);
     if (!target || !rect) return;
     fittedOnceRef.current = true;
-    applyFit(target, rect);
+    applyFit(target, rect, isometricRotationStep);
   }, [
     fitHexes,
+    isometricRotationStep,
+    projectionMode,
     viewportSize,
     viewportRect,
     fittedCamera,
     applyFit,
-    layerInteractionRef,
     panRef,
     zoomRef,
   ]);
@@ -436,7 +413,7 @@ export function useMapInteraction(
     layerInteractionRef.current.setIsometricRotationStep(0);
     const rect = viewportRect();
     const target = fittedCamera(0);
-    if (target && rect) applyFit(target, rect);
+    if (target && rect) applyFit(target, rect, 0);
     else setCamera({ pan: { x: 0, y: 0 }, zoom: 1 });
   }, [applyFit, fittedCamera, layerInteractionRef, setCamera, viewportRect]);
 
@@ -460,18 +437,6 @@ export function useMapInteraction(
     };
   }, [handleWheel, handleTouchMove]);
 
-  // Clean up any pending ease animation on unmount so we don't leak
-  // a RAF callback into a stale component.
-  useEffect(() => {
-    return () => {
-      if (easeRafRef.current !== null) {
-        cancelAnimationFrame(easeRafRef.current);
-        easeRafRef.current = null;
-      }
-    };
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- Mutable RAF-id holder, not a DOM ref; cleanup must cancel the latest frame.
-  }, []);
-
   const transformedViewBox = useMemo(() => {
     return transformedViewBoxForCamera({ pan, viewBox, zoom });
   }, [viewBox, zoom, pan]);
@@ -491,7 +456,7 @@ export function useMapInteraction(
   );
 
   // Memoize the returned object so consumers (e.g. HexMapDisplay's
-  // `onInteractionReady` effect in GameplayLayout) see a stable
+  // `onInteractionReady` callback in GameplayLayout) see a stable
   // identity across renders. Without this, every render produced a
   // fresh object, which caused the parent's `setMapInteraction` effect
   // to fire on every render — an infinite loop that hung the
@@ -499,7 +464,7 @@ export function useMapInteraction(
   // The action/handler entries are individually identity-stable (see
   // the latest-value refs above), so downstream effects can key on
   // them without churning per camera event.
-  return useMemo(
+  const controls = useMemo<MapInteractionState>(
     () => ({
       svgRef,
       cameraLayerRef,
@@ -562,4 +527,12 @@ export function useMapInteraction(
       handleTouchEnd,
     ],
   );
+  // A refreshed terrain lookup changes the drawing, even when the camera
+  // is unchanged. Only publish the controls to the parent. Camera actions
+  // use the current surface through layerInteractionRef.
+  useEffect(
+    () => onInteractionReady?.(controls),
+    [onInteractionReady, controls],
+  );
+  return useMemo(() => ({ ...controls, tabletop }), [controls, tabletop]);
 }

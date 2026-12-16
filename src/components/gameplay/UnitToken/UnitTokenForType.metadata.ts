@@ -169,14 +169,16 @@ function tokenWrapperMetadata(
   displayPosition: IHexCoordinate,
   sourcePosition: IHexCoordinate = token.position,
 ): TokenWrapperMetadata {
-  const visibleToViewer = isTokenVisibleToViewer(token);
+  // An unseen contact exposes only the hex it is drawn at: no type, live
+  // hex, facing or per-type state.
+  if (!isTokenVisibleToViewer(token)) {
+    return { 'data-token-map-position': formatTokenHex(displayPosition) };
+  }
   return {
     'data-unit-type': token.unitType,
     'data-token-map-position': formatTokenHex(displayPosition),
-    'data-token-source-position': visibleToViewer
-      ? formatTokenHex(sourcePosition)
-      : undefined,
-    'data-token-facing': visibleToViewer ? token.facing : undefined,
+    'data-token-source-position': formatTokenHex(sourcePosition),
+    'data-token-facing': token.facing,
     ...tokenTypeStateMetadata(token),
   };
 }

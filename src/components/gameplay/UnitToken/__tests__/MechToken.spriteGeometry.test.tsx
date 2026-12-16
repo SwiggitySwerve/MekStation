@@ -217,14 +217,19 @@ function sideMarkerBox(container: Element): IBox {
  * measure text, so the box assumes 0.7em per bold glyph and a cap height of
  * 0.75em, then adds half the halo stroke on every side.
  */
-function designationBox(container: Element): IBox {
+function designationBox(container: Element, text = 'AS7'): IBox {
   const label = Array.from(container.querySelectorAll('text')).find(
-    (t) => t.textContent === 'AS7',
+    (t) => t.textContent === text,
   )!;
   const fontSize = Number(label.getAttribute('font-size'));
   const halo = Number(label.getAttribute('stroke-width')) / 2;
   const baseline = Number(label.getAttribute('y'));
-  const halfWidth = (label.textContent!.length * 0.7 * fontSize) / 2;
+  const width =
+    label.getAttribute('lengthAdjust') === 'spacingAndGlyphs'
+      ? Number(label.getAttribute('textLength'))
+      : text.length * 0.7 * fontSize;
+  expect(width).toBeGreaterThan(0);
+  const halfWidth = width / 2;
   return {
     left: -halfWidth - halo,
     right: halfWidth + halo,
@@ -257,6 +262,24 @@ const FIT_CASES = [
 ] as const;
 
 describe('MechToken — armor pips fit the flat-top hex', () => {
+  it.each([
+    ['MM3', 1.4],
+    ['GDD1', 0.5],
+    ['GDD1', 1.4],
+  ] as const)(
+    'keeps the %s label clear of a destroyed pip at zoom %s',
+    (text, zoom) => {
+      const container = renderMech(
+        { designation: text, armorPipState: ALL_DESTROYED },
+        zoom,
+      );
+      const label = designationBox(container, text);
+      for (const disc of pipDiscs(container)) {
+        expect(discBoxGap(disc, label)).toBeGreaterThanOrEqual(MIN_GAP);
+      }
+    },
+  );
+
   it.each(FIT_CASES)(
     'keeps every painted pip of a %s inside its own hex edges',
     (_label, overrides, zoom) => {

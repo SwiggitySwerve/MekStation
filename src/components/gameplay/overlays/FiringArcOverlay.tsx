@@ -1,16 +1,24 @@
 import React, { useMemo } from 'react';
 
+import type {
+  IOverlayPoint,
+  ITabletopOverlayProjection,
+} from '@/components/gameplay/HexMapDisplay/Overlays.tabletopAnchor';
 import type { ICombatRangeHex, IHexCoordinate } from '@/types/gameplay';
 import type {
   ArcClassifierUnit,
+  ArcHexClassification,
   ArcMapBounds,
   UiFiringArc,
 } from '@/utils/overlays/arcClassifier';
 
 import {
-  hexPath,
-  hexToPixel,
-} from '@/components/gameplay/HexMapDisplay/renderHelpers';
+  OverlayUpright,
+  overlayHexCenter,
+  useOverlayTabletopProjection,
+} from '@/components/gameplay/HexMapDisplay/Overlays.tabletopAnchor';
+import { rotateMapPoint } from '@/components/gameplay/HexMapDisplay/projection';
+import { hexPath } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import { coordToKey, hexEquals } from '@/utils/gameplay/hexMath';
 import { classifyFiringArcHexes } from '@/utils/overlays/arcClassifier';
 
@@ -30,6 +38,12 @@ export interface FiringArcOverlayProps {
   readonly zoom?: number;
   readonly labelZoomThreshold?: number;
   readonly testId?: string;
+  /**
+   * Quiet presentation for when another layer (the movement range) owns the
+   * cell colours: no fills or text badges, only the directional shape on each
+   * arc's representative hexes, at every zoom.
+   */
+  readonly subdued?: boolean;
 }
 
 interface ArcStyle {
@@ -153,6 +167,7 @@ export function areFiringArcOverlayPropsEqual(
     previous.testId === next.testId &&
     previous.zoom === next.zoom &&
     previous.labelZoomThreshold === next.labelZoomThreshold &&
+    (previous.subdued ?? false) === (next.subdued ?? false) &&
     previous.combatProjectionLookup === next.combatProjectionLookup &&
     mapBoundsEqual(previous.mapHexes, next.mapHexes) &&
     arcListEqual(previous.visibleArcs, next.visibleArcs)
@@ -161,14 +176,14 @@ export function areFiringArcOverlayPropsEqual(
 
 function ArcShape({
   arc,
-  hex,
+  center,
   testId,
 }: {
   readonly arc: Exclude<UiFiringArc, 'out-of-arc'>;
-  readonly hex: IHexCoordinate;
+  readonly center: IOverlayPoint;
   readonly testId: string;
 }): React.ReactElement {
-  const { x, y } = hexToPixel(hex);
+  const { x, y } = center;
 
   if (arc === 'front') {
     return (
@@ -213,12 +228,15 @@ function ArcShape({
 
 function ArcTextBadge({
   hex,
+  center,
   style,
+  projection,
 }: {
   readonly hex: IHexCoordinate;
+  readonly center: IOverlayPoint;
   readonly style: ArcStyle;
+  readonly projection: ITabletopOverlayProjection | null;
 }): React.ReactElement {
-  const { x, y } = hexToPixel(hex);
   const width = style.shortLabel.length * 6 + 10;
   const key = coordToKey(hex);
 
@@ -229,37 +247,39 @@ function ArcTextBadge({
       data-testid={`firing-arc-label-${key}`}
       data-arc-label={style.shortLabel}
     >
-      <rect
-        x={x - width / 2}
-        y={y + 10}
-        width={width}
-        height={13}
-        rx={3}
-        fill="#0f172a"
-        fillOpacity={0.86}
-        stroke={style.stroke}
-        strokeWidth={1}
-      />
-      <text
-        x={x}
-        y={y + 19}
-        textAnchor="middle"
-        fontSize={8}
-        fontWeight="bold"
-        fill="#f8fafc"
-      >
-        {style.shortLabel}
-      </text>
+      <OverlayUpright projection={projection} anchor={center}>
+        {({ x, y }) => (
+          <>
+            <rect
+              x={x - width / 2}
+              y={y + 10}
+              width={width}
+              height={13}
+              rx={3}
+              fill="#0f172a"
+              fillOpacity={0.86}
+              stroke={style.stroke}
+              strokeWidth={1}
+            />
+            <text
+              x={x}
+              y={y + 19}
+              textAnchor="middle"
+              fontSize={8}
+              fontWeight="bold"
+              fill="#f8fafc"
+            >
+              {style.shortLabel}
+            </text>
+          </>
+        )}
+      </OverlayUpright>
     </g>
   );
 }
 
 function representativeLabelKeysForArc(
-  arcHexes: readonly {
-    readonly hex: IHexCoordinate;
-    readonly arc: UiFiringArc;
-    readonly distance: number;
-  }[],
+  arcHexes: readonly ArcHexClassification[],
 ): readonly string[] {
   if (arcHexes.length <= MAX_TEXT_LABELS_PER_ARC) {
     return arcHexes.map(({ hex }) => coordToKey(hex));
@@ -281,28 +301,12 @@ function representativeLabelKeysForArc(
     .map((index) => coordToKey(ordered[index].hex));
 }
 
-function buildRepresentativeArcLabelKeySet({
-  arcHexes,
-  labelZoomThreshold,
-  zoom,
-}: {
-  readonly arcHexes: readonly {
-    readonly hex: IHexCoordinate;
-    readonly arc: UiFiringArc;
-    readonly distance: number;
-  }[];
-  readonly labelZoomThreshold: number;
-  readonly zoom: number;
-}): ReadonlySet<string> {
-  if (zoom < labelZoomThreshold) return new Set();
-
+function buildRepresentativeArcKeySet(
+  arcHexes: readonly ArcHexClassification[],
+): ReadonlySet<string> {
   const labelsByArc = new Map<
     Exclude<UiFiringArc, 'out-of-arc'>,
-    {
-      readonly hex: IHexCoordinate;
-      readonly arc: UiFiringArc;
-      readonly distance: number;
-    }[]
+    ArcHexClassification[]
   >();
   for (const classification of arcHexes) {
     if (classification.arc === 'out-of-arc') continue;
@@ -328,7 +332,9 @@ function FiringArcOverlayComponent({
   zoom = 1,
   labelZoomThreshold = DEFAULT_LABEL_ZOOM_THRESHOLD,
   testId = 'firing-arc-overlay',
+  subdued = false,
 }: FiringArcOverlayProps): React.ReactElement {
+  const projection = useOverlayTabletopProjection();
   const arcHexes = useMemo(() => {
     if (!enabled || !unit) return [];
 
@@ -339,15 +345,28 @@ function FiringArcOverlayComponent({
       visibleArcs,
     }).filter((classification) => classification.arc !== 'out-of-arc');
   }, [enabled, hexes, mapHexes, maxRange, unit, visibleArcs]);
-  const representativeLabelKeys = useMemo(
-    () =>
-      buildRepresentativeArcLabelKeySet({
-        arcHexes,
-        labelZoomThreshold,
-        zoom,
-      }),
-    [arcHexes, labelZoomThreshold, zoom],
+  const representativeKeys = useMemo(
+    () => buildRepresentativeArcKeySet(arcHexes),
+    [arcHexes],
   );
+  // Default mode badges the representative hexes above the text zoom; subdued
+  // mode draws only those hexes' shapes, at every zoom, and never badges.
+  const showBadges = !subdued && zoom >= labelZoomThreshold;
+  const renderedArcHexes = useMemo(
+    () =>
+      subdued
+        ? arcHexes.filter(({ hex }) => representativeKeys.has(coordToKey(hex)))
+        : arcHexes,
+    [arcHexes, representativeKeys, subdued],
+  );
+
+  // Movement costs sit upright at the centre. Offset the symbol into the
+  // right-hand margin of the same tile in every camera view. Only the
+  // anchor shifts, so the shape still turns with the board.
+  const markerOffset =
+    subdued && projection
+      ? rotateMapPoint({ x: 25, y: 0 }, -projection.rotationStep)
+      : null;
 
   return (
     <g
@@ -355,8 +374,9 @@ function FiringArcOverlayComponent({
       data-testid={testId}
       role="group"
       aria-label="Firing arc overlay"
+      data-arc-presentation={subdued ? 'subdued' : undefined}
     >
-      {arcHexes.map(({ hex, arc }) => {
+      {renderedArcHexes.map(({ hex, arc }) => {
         const typedArc = arc as Exclude<UiFiringArc, 'out-of-arc'>;
         const style = ARC_STYLES[typedArc];
         const key = coordToKey(hex);
@@ -368,7 +388,8 @@ function FiringArcOverlayComponent({
         const title = combatSummary
           ? `${style.label} at (${hex.q}, ${hex.r}); ${combatSummary}`
           : `${style.label} at (${hex.q}, ${hex.r})`;
-        const { x, y } = hexToPixel(hex);
+        // Fills are true hex polygons, so the lifted centre only translates.
+        const center = overlayHexCenter(projection, hex);
 
         return (
           <g
@@ -380,23 +401,37 @@ function FiringArcOverlayComponent({
             {...projectionAttributes}
           >
             <title>{title}</title>
-            <path
-              d={hexPath(x, y)}
-              fill={style.fill}
-              fillOpacity={style.fillOpacity}
-              stroke={style.stroke}
-              strokeOpacity={0.35}
-              strokeWidth={1}
-              data-testid={`firing-arc-fill-${key}`}
-              {...projectionAttributes}
-            />
+            {!subdued && (
+              <path
+                d={hexPath(center.x, center.y)}
+                fill={style.fill}
+                fillOpacity={style.fillOpacity}
+                stroke={style.stroke}
+                strokeOpacity={0.35}
+                strokeWidth={1}
+                data-testid={`firing-arc-fill-${key}`}
+                {...projectionAttributes}
+              />
+            )}
             <ArcShape
               arc={typedArc}
-              hex={hex}
+              center={
+                markerOffset
+                  ? {
+                      x: center.x + markerOffset.x,
+                      y: center.y + markerOffset.y,
+                    }
+                  : center
+              }
               testId={`firing-arc-shape-${typedArc}-${key}`}
             />
-            {representativeLabelKeys.has(key) && (
-              <ArcTextBadge hex={hex} style={style} />
+            {showBadges && representativeKeys.has(key) && (
+              <ArcTextBadge
+                hex={hex}
+                center={center}
+                style={style}
+                projection={projection}
+              />
             )}
           </g>
         );

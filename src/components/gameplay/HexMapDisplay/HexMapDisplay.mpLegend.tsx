@@ -131,9 +131,120 @@ function MovementLegendButton({
   );
 }
 
+function movementKeyLabel({
+  disabledReason,
+  label,
+  movementModeLabel,
+  nonColorEncodingLabel,
+  mp,
+}: {
+  readonly disabledReason?: string;
+  readonly label: string;
+  readonly movementModeLabel?: string;
+  readonly nonColorEncodingLabel?: string;
+  readonly mp?: number;
+}): string {
+  const parts = [`${label} movement range`];
+  if (mp !== undefined) parts.push(`${mp} MP`);
+  if (movementModeLabel) parts.push(`motive ${movementModeLabel}`);
+  if (nonColorEncodingLabel) {
+    parts.push(`non-color encoding ${nonColorEncodingLabel}`);
+  }
+  if (disabledReason) parts.push(`unavailable: ${disabledReason}`);
+  return parts.join('; ');
+}
+
+/**
+ * Passive colour key shown while another control (the movement composer) owns
+ * the movement choice: no pressed, current or selectable state, and it never
+ * takes pointer input so it cannot cover map controls.
+ */
+function MapMovementKey({
+  jumpAvailable,
+  movementMode,
+  movementModeLabel,
+  mpByKind,
+}: {
+  readonly jumpAvailable: boolean;
+  readonly movementMode?: string;
+  readonly movementModeLabel?: string;
+  readonly mpByKind: Record<MapMovementKind, number | undefined>;
+}): React.ReactElement {
+  return (
+    <div
+      className="bg-surface-base/80 text-text-theme-secondary pointer-events-none absolute bottom-20 left-2 flex max-w-[calc(100%-12rem)] flex-wrap items-center gap-x-2 gap-y-0.5 rounded px-1.5 py-1 text-[11px] leading-tight shadow lg:bottom-2 lg:max-w-none"
+      data-testid="mp-legend"
+      data-legend-presentation="key"
+      data-non-color-encodings="blocked:cross-hatch|run:dashed-border|jump:diagonal-hatch"
+      data-movement-mode={movementMode}
+      data-walk-mp={mpByKind.walk}
+      data-run-mp={mpByKind.run}
+      data-jump-mp={mpByKind.jump}
+      role="group"
+      aria-label="Movement range key"
+    >
+      {MOVEMENT_LEGEND_KINDS.map(
+        ({
+          kind,
+          label,
+          nonColorEncoding,
+          nonColorEncodingLabel,
+          swatchClassName,
+        }) => {
+          const mp = mpByKind[kind];
+          const disabledReason = movementLegendDisabledReason(
+            kind,
+            jumpAvailable,
+          );
+          return (
+            <span
+              key={kind}
+              className={`flex items-center gap-1 ${disabledReason ? 'opacity-40' : ''}`}
+              data-testid={`mp-legend-${kind}`}
+              data-disabled={disabledReason ? 'true' : undefined}
+              data-disabled-reason={disabledReason}
+              data-non-color-encoding={nonColorEncoding}
+              data-mp={mp}
+              aria-label={movementKeyLabel({
+                disabledReason,
+                label,
+                movementModeLabel,
+                nonColorEncodingLabel,
+                mp,
+              })}
+              title={disabledReason}
+            >
+              <span
+                aria-hidden="true"
+                className={`inline-block h-2.5 w-2.5 rounded-sm ${swatchClassName}`}
+              />
+              <span aria-hidden="true">
+                {mp === undefined ? label : `${label} ${mp}`}
+              </span>
+            </span>
+          );
+        },
+      )}
+      <span
+        className="flex items-center gap-1"
+        data-testid="mp-legend-blocked"
+        data-non-color-encoding="cross-hatch"
+        aria-label="Blocked movement projection; non-color encoding cross-hatch and blocked marker"
+      >
+        <span
+          aria-hidden="true"
+          className="border-border-theme bg-surface-raised inline-block h-2.5 w-2.5 rounded-sm border"
+        />
+        <span aria-hidden="true">Blocked</span>
+      </span>
+    </div>
+  );
+}
+
 export function MapMovementPointLegend({
   active,
   jumpAvailable,
+  keyOnly = false,
   movementMode,
   walkMP,
   runMP,
@@ -148,6 +259,17 @@ export function MapMovementPointLegend({
     run: runMP,
     jump: jumpMP,
   } satisfies Record<MapMovementKind, number | undefined>;
+
+  if (keyOnly) {
+    return (
+      <MapMovementKey
+        jumpAvailable={jumpAvailable}
+        movementMode={movementMode}
+        movementModeLabel={movementModeLabel}
+        mpByKind={mpByKind}
+      />
+    );
+  }
 
   return (
     <div

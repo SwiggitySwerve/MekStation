@@ -1,16 +1,38 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 
 import type { IUnitToken } from '@/types/gameplay';
+import type { UnitFogStatus } from '@/types/gameplay';
 
 import { hexToPixel } from '@/constants/hexMap';
 import { GameSide, TokenUnitType } from '@/types/gameplay';
 
-import { tokenDisplayPosition } from '../UnitToken/UnitTokenForType.state';
 import {
-  MINIMAP_SIZE,
+  isTokenVisibleToViewer,
+  viewerKnownTokenPosition,
+} from '../fogVisibility';
+import { generateHexesInRadius, hexPath } from '../HexMapDisplay/renderHelpers';
+import {
   type IWorldBounds,
+  minimapFrameSize,
+  type MinimapSize,
   worldToMinimapPixel,
 } from './minimapGeometry';
+
+/**
+ * Locator palette: dark steel ground, pale ink, team-coded contacts. Each
+ * entry is a tactical HUD token (globals.css), so skins and print restyle
+ * the minimap with the rest of the HUD.
+ */
+export const MINIMAP_COLORS = {
+  ink: 'var(--tactical-surface)',
+  board: 'var(--tactical-surface-raised)',
+  boardEdge: 'var(--tactical-border)',
+  player: 'var(--tactical-allied)',
+  opponent: 'var(--tactical-opposing)',
+  neutral: 'var(--tactical-text-muted)',
+  selected: 'var(--tactical-primary)',
+  viewport: 'var(--tactical-primary)',
+} as const;
 
 export interface MinimapDotModel {
   readonly unitId: string;
@@ -20,6 +42,7 @@ export interface MinimapDotModel {
   readonly cy: number;
   readonly r: number;
   readonly isSelected: boolean | undefined;
+  readonly fogStatus: UnitFogStatus;
 }
 
 interface MinimapDotsProps {
@@ -53,11 +76,11 @@ function dotRadiusForUnitType(unitType: TokenUnitType | undefined): number {
 function dotColorForSide(side: GameSide): string {
   switch (side) {
     case GameSide.Player:
-      return '#3b82f6';
+      return MINIMAP_COLORS.player;
     case GameSide.Opponent:
-      return '#ef4444';
+      return MINIMAP_COLORS.opponent;
     default:
-      return '#6b7280';
+      return MINIMAP_COLORS.neutral;
   }
 }
 
@@ -72,31 +95,49 @@ function sideLabel(side: GameSide): string {
   }
 }
 
+/** A contact the viewer no longer sees is named only by its side. */
+const CONTACT_NAME = 'Contact';
+
 function tooltipText(dot: MinimapDotModel): string {
-  return `${dot.name} — ${sideLabel(dot.side)}`;
+  const contact = dot.fogStatus !== 'visible' ? ' (last known)' : '';
+  return `${dot.name} — ${sideLabel(dot.side)}${contact}`;
 }
 
+type MinimapPlacement = (hex: { readonly q: number; readonly r: number }) => {
+  readonly x: number;
+  readonly y: number;
+};
+
+const flatPlacement: MinimapPlacement = ({ q, r }) => hexToPixel(q, r);
+
+/**
+ * `place` maps a hex to the locator's world space: flat centres by default,
+ * the shared projection's lifted screen centres under the tabletop camera.
+ */
 export function buildMinimapDots(
   tokens: readonly IUnitToken[],
   bounds: IWorldBounds,
+  frame: MinimapSize = minimapFrameSize(bounds),
+  place: MinimapPlacement = flatPlacement,
 ): MinimapDotModel[] {
-  return tokens
-    .filter((token) => !token.isDestroyed)
-    .map((token) => {
-      // A last-known contact shows at its ghost hex, never its live one.
-      const { q, r } = tokenDisplayPosition(token);
-      const world = hexToPixel(q, r);
-      const { x, y } = worldToMinimapPixel(world, bounds, MINIMAP_SIZE);
-      return {
+  return tokens.flatMap((token): MinimapDotModel[] => {
+    const position = viewerKnownTokenPosition(token);
+    const visible = isTokenVisibleToViewer(token);
+    if (!position || (visible && token.isDestroyed)) return [];
+    const { x, y } = worldToMinimapPixel(place(position), bounds, frame);
+    return [
+      {
         unitId: token.unitId,
-        name: token.name,
+        name: visible ? token.name : CONTACT_NAME,
         side: token.side,
         cx: x,
         cy: y,
-        r: dotRadiusForUnitType(token.unitType),
+        r: dotRadiusForUnitType(visible ? token.unitType : undefined),
         isSelected: token.isSelected,
-      };
-    });
+        fogStatus: visible ? 'visible' : (token.fogStatus ?? 'lastKnown'),
+      },
+    ];
+  });
 }
 
 export function MinimapDots({
@@ -105,23 +146,38 @@ export function MinimapDots({
 }: MinimapDotsProps): React.ReactElement {
   return (
     <g data-testid="minimap-dots">
-      {dots.map((dot) => (
-        <circle
-          key={dot.unitId}
-          cx={dot.cx}
-          cy={dot.cy}
-          r={dot.r}
-          fill={dotColorForSide(dot.side)}
-          stroke={dot.isSelected ? '#fef08a' : '#0f172a'}
-          strokeWidth={dot.isSelected ? 1.5 : 0.5}
-          data-testid={`minimap-dot-${dot.unitId}`}
-          onMouseEnter={() => onHoverUnit(dot.unitId)}
-          onMouseLeave={() => onHoverUnit(null)}
-          style={{ cursor: 'pointer' }}
-        >
-          <title>{tooltipText(dot)}</title>
-        </circle>
-      ))}
+      {dots.map((dot) => {
+        // A contact the viewer no longer sees reads as a hollow ring, so
+        // the locator never implies a live position it does not know.
+        const hollow = dot.fogStatus !== 'visible';
+        const color = dotColorForSide(dot.side);
+        return (
+          <circle
+            key={dot.unitId}
+            cx={dot.cx}
+            cy={dot.cy}
+            r={dot.r}
+            fill={hollow ? 'none' : color}
+            stroke={
+              dot.isSelected
+                ? MINIMAP_COLORS.selected
+                : hollow
+                  ? color
+                  : MINIMAP_COLORS.ink
+            }
+            strokeWidth={dot.isSelected ? 1.75 : hollow ? 1.25 : 0.75}
+            strokeDasharray={hollow ? '2 1.5' : undefined}
+            data-testid={`minimap-dot-${dot.unitId}`}
+            data-fog-status={dot.fogStatus}
+            data-side={dot.side}
+            onMouseEnter={() => onHoverUnit(dot.unitId)}
+            onMouseLeave={() => onHoverUnit(null)}
+            style={{ cursor: 'pointer' }}
+          >
+            <title>{tooltipText(dot)}</title>
+          </circle>
+        );
+      })}
     </g>
   );
 }
@@ -135,7 +191,7 @@ export function MinimapTooltip({
 
   return (
     <div
-      className="pointer-events-none absolute bottom-1 left-1 rounded bg-slate-950/90 px-1.5 py-0.5 text-[10px] font-medium text-slate-100 shadow"
+      className="border-tactical-border bg-tactical-surface/95 text-tactical-text pointer-events-none absolute bottom-1.5 left-1.5 max-w-[calc(100%-0.75rem)] truncate rounded border px-1.5 py-0.5 text-[10px] font-medium shadow"
       data-testid="minimap-tooltip"
       role="tooltip"
     >
@@ -144,23 +200,56 @@ export function MinimapTooltip({
   );
 }
 
-export function MinimapTerrainBackdrop(): React.ReactElement {
+/**
+ * The board's real silhouette: every cell of the radius board as one
+ * path in world units, scaled into the frame. Drawn twice so the first
+ * pass's wide stroke survives only along the outer edge (the second pass
+ * covers the inner seams), giving a crisp board outline.
+ */
+export function MinimapBoard({
+  radius,
+  bounds,
+  frame,
+}: {
+  readonly radius: number;
+  readonly bounds: IWorldBounds;
+  readonly frame: { readonly width: number; readonly height: number };
+}): React.ReactElement {
+  const { d, hexCount } = useMemo(() => {
+    const hexes = generateHexesInRadius(radius);
+    return {
+      d: hexes
+        .map(({ q, r }) => {
+          const { x, y } = hexToPixel(q, r);
+          return hexPath(x, y);
+        })
+        .join(''),
+      hexCount: hexes.length,
+    };
+  }, [radius]);
+  const scale = frame.width / bounds.width;
+  const transform = `scale(${scale}) translate(${-bounds.minX} ${-bounds.minY})`;
   return (
-    <>
-      <defs>
-        <radialGradient id="minimap-bg" cx="50%" cy="50%" r="60%">
-          <stop offset="0%" stopColor="#1e293b" />
-          <stop offset="100%" stopColor="#0f172a" />
-        </radialGradient>
-      </defs>
-      <rect
-        x={0}
-        y={0}
-        width={MINIMAP_SIZE}
-        height={MINIMAP_SIZE}
-        fill="url(#minimap-bg)"
-        data-testid="minimap-backdrop"
+    <g transform={transform} data-testid="minimap-backdrop">
+      <path
+        d={d}
+        fill={MINIMAP_COLORS.boardEdge}
+        stroke={MINIMAP_COLORS.boardEdge}
+        strokeWidth={2}
+        vectorEffect="non-scaling-stroke"
+        strokeLinejoin="round"
       />
-    </>
+      <path
+        d={d}
+        fill={MINIMAP_COLORS.board}
+        stroke={MINIMAP_COLORS.board}
+        strokeWidth={0.75}
+        vectorEffect="non-scaling-stroke"
+        strokeLinejoin="round"
+        data-testid="minimap-board"
+        data-hex-count={hexCount}
+        data-world-width={bounds.width}
+      />
+    </g>
   );
 }

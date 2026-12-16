@@ -1,0 +1,153 @@
+/**
+ * Keyboard equivalent of hover and click on a raised hex. Arrow keys belong
+ * here only when the map has focus. WASD remains available for camera pan.
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ */
+import React, { useState } from 'react';
+
+import type { IHexCoordinate } from '@/types/gameplay';
+
+import {
+  isTokenVisibleToViewer,
+  viewerKnownTokenPosition,
+} from '@/components/gameplay/fogVisibility';
+import { Facing } from '@/types/gameplay';
+import { coordToKey, hexEquals, hexNeighbors } from '@/utils/gameplay/hexMath';
+
+import type { HexMapDisplayState } from './HexMapDisplay.stateTypes';
+
+import { hexPath } from './renderHelpers';
+
+const ORIGIN = { q: 0, r: 0 };
+const HELP =
+  'Arrow keys explore hexes. Left and right move diagonally up. Hold Shift for down. Enter selects a unit or hex. Shift plus Enter selects the ground. Escape clears the cursor. Q and E rotate the view.';
+
+function directionFor(event: React.KeyboardEvent): Facing | null {
+  switch (event.key) {
+    case 'ArrowUp':
+      return Facing.North;
+    case 'ArrowDown':
+      return Facing.South;
+    case 'ArrowLeft':
+      return event.shiftKey ? Facing.Southwest : Facing.Northwest;
+    case 'ArrowRight':
+      return event.shiftKey ? Facing.Southeast : Facing.Northeast;
+    default:
+      return null;
+  }
+}
+
+interface ITabletopCursor {
+  readonly gridProps: {
+    readonly 'aria-description': string | undefined;
+    readonly onKeyDown: React.KeyboardEventHandler<SVGSVGElement>;
+    readonly onBlur: () => void;
+    readonly onPointerDownCapture: () => void;
+  };
+  readonly mark: React.ReactNode;
+  readonly announcement: string;
+}
+
+export function useTabletopCursor({
+  interaction,
+  selectedToken,
+  tokens,
+  terrainLookup,
+  handleTokenClick,
+  handleHexClick,
+  handleHexHover,
+}: HexMapDisplayState): ITabletopCursor {
+  const [hex, setHex] = useState<IHexCoordinate | null>(null);
+  const projection = interaction.tabletop;
+  const active = projection && hex && projection.contains(hex) ? hex : null;
+  const unit =
+    active &&
+    tokens.find((t) => {
+      const position = viewerKnownTokenPosition(t);
+      return position !== null && hexEquals(position, active);
+    });
+  const unitLabel =
+    unit && (isTokenVisibleToViewer(unit) ? unit.name : 'Unknown contact');
+  const reset = () => {
+    if (hex) {
+      setHex(null);
+      handleHexHover(null);
+    }
+  };
+  const handleKeyDown = (event: React.KeyboardEvent<SVGSVGElement>) => {
+    if (
+      !projection ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.target !== event.currentTarget
+    ) {
+      interaction.handleKeyDown(event);
+      return;
+    }
+    const direction = directionFor(event);
+    if (direction !== null) {
+      event.preventDefault();
+      event.stopPropagation();
+      const initial =
+        viewerKnownTokenPosition(selectedToken ?? undefined) ?? ORIGIN;
+      const from = active ?? initial;
+      const next =
+        hexNeighbors(from)[(direction - projection.rotationStep + 6) % 6];
+      const dest = projection.contains(next) ? next : from;
+      setHex(dest);
+      handleHexHover(dest);
+      // Only scroll when the cursor leaves the visible padded frame.
+      const { pan, zoom, viewportSize, viewBox } = interaction;
+      if (viewportSize) {
+        const at = projection.screen(dest);
+        const k = Math.min(
+          viewportSize.width / viewBox.width,
+          viewportSize.height / viewBox.height,
+        );
+        if (
+          Math.abs((at.x * zoom + pan.x) * k) > viewportSize.width / 2 - 64 ||
+          Math.abs((at.y * zoom + pan.y) * k) > viewportSize.height / 2 - 56
+        ) {
+          interaction.centerOn(dest, { animate: false, bumpLowZoom: false });
+        }
+      }
+    } else if (active && event.key === 'Enter') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.repeat) return;
+      if (unit && !event.shiftKey) handleTokenClick(unit.unitId);
+      else handleHexClick(active);
+    } else if (active && event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      reset();
+    } else interaction.handleKeyDown(event);
+  };
+  const center = active && projection?.center(active);
+  const key = active && coordToKey(active);
+  return {
+    gridProps: {
+      'aria-description': projection ? HELP : undefined,
+      onKeyDown: handleKeyDown,
+      onBlur: reset,
+      onPointerDownCapture: reset,
+    },
+    mark: center && (
+      <path
+        data-testid="tabletop-keyboard-cursor"
+        d={hexPath(center.x, center.y)}
+        fill="none"
+        stroke="var(--tactical-primary)"
+        strokeWidth={4}
+        vectorEffect="non-scaling-stroke"
+        paintOrder="stroke"
+        pointerEvents="none"
+        aria-hidden="true"
+      />
+    ),
+    announcement: key
+      ? `Hex ${key}. Elevation ${terrainLookup.get(key)?.elevation ?? 0}.${unitLabel ? ' ' + unitLabel : ''}`
+      : '',
+  };
+}

@@ -1,5 +1,6 @@
 import type { ICombatRangeHex } from '@/types/gameplay';
 
+import { formatDisclosedCombatTargets } from '@/utils/gameplay/combatTargetDisclosure';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 export type CombatProjectionDataAttributes = Readonly<
@@ -13,9 +14,7 @@ function formatRangeBracket(rangeBracket: ICombatRangeHex['rangeBracket']) {
 function combatProjectionTargetLabel(
   combatProjection: ICombatRangeHex,
 ): string {
-  return combatProjection.targetUnitIds.length > 0
-    ? combatProjection.targetUnitIds.join(', ')
-    : 'none';
+  return formatDisclosedCombatTargets(combatProjection) ?? 'none';
 }
 
 export function combatProjectionSummary(

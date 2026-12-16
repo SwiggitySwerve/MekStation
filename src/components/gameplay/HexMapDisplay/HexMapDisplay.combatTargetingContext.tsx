@@ -3,6 +3,8 @@ import React from 'react';
 import type { ICombatRangeHex } from '@/types/gameplay';
 import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProjection';
 
+import { plural } from '@/utils/formatting/plural';
+
 import {
   combatProjectionSourceMetadata,
   tacticalProjectionDataAttributes,
@@ -52,7 +54,7 @@ export function CombatTargetingContextRows({
     <>
       <div data-testid={`${testIdPrefix}-range`} {...sourceAttributes}>
         Range: {combatInfo.rangeBracket.replace(/_/g, ' ')} at{' '}
-        {combatInfo.distance} hexes
+        {plural(combatInfo.distance, 'hex', 'hexes')}
       </div>
       <div data-testid={`${testIdPrefix}-geometry`} {...sourceAttributes}>
         LOS {combatInfo.losState}; {combatInfo.firingArc} arc

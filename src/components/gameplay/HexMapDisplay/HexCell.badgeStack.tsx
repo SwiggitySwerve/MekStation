@@ -46,6 +46,7 @@ import {
   HeatBadge,
   TerrainBadge,
 } from './HexCell.terrainBadges';
+import { useCompactTabletop } from './TabletopContext';
 
 export function HexCellBadgeStack({
   combatInfo,
@@ -102,10 +103,11 @@ export function HexCellBadgeStack({
   readonly x: number;
   readonly y: number;
 }): React.ReactElement {
+  const compact = useCompactTabletop();
   return (
     <>
       {showElevationBadge &&
-        projectionMode === 'topDown' &&
+        (projectionMode === 'topDown' || projectionMode === 'tabletop') &&
         elevation !== 0 && (
           <ElevationBadge
             x={x}
@@ -120,6 +122,7 @@ export function HexCellBadgeStack({
           />
         )}
       <ProjectionStatusBadge
+        compact={compact}
         x={x}
         y={y}
         hex={hex}
@@ -147,6 +150,7 @@ export function HexCellBadgeStack({
       />
       {hoverMpCost === undefined && (
         <MovementReachBadge
+          compact={compact}
           x={x}
           y={y}
           hex={hex}
@@ -163,14 +167,16 @@ export function HexCellBadgeStack({
         projectionExplanation={tacticalProjectionExplanation}
         sourceReferences={tacticalProjectionSourceReferences}
       />
-      <MovementStepCostBadge
-        x={x}
-        y={y}
-        hex={hex}
-        movementInfo={movementInfo}
-        projectionExplanation={tacticalProjectionExplanation}
-        sourceReferences={tacticalProjectionSourceReferences}
-      />
+      {!compact && (
+        <MovementStepCostBadge
+          x={x}
+          y={y}
+          hex={hex}
+          movementInfo={movementInfo}
+          projectionExplanation={tacticalProjectionExplanation}
+          sourceReferences={tacticalProjectionSourceReferences}
+        />
+      )}
       <MovementStandUpBadge x={x} y={y} hex={hex} movementInfo={movementInfo} />
       <MovementAutomaticLandingBadge
         x={x}
@@ -179,15 +185,17 @@ export function HexCellBadgeStack({
         movementInfo={movementInfo}
       />
       <MovementPathStepBadge x={x} y={y} hex={hex} pathIndex={pathIndex} />
-      <HeatBadge
-        x={x}
-        y={y}
-        hex={hex}
-        heatGenerated={movementOptionMaxReachableHeatGenerated(movementInfo)}
-        movementOptionHeats={movementOptionHeatGeneratedAttribute(
-          movementOptions,
-        )}
-      />
+      {!compact && (
+        <HeatBadge
+          x={x}
+          y={y}
+          hex={hex}
+          heatGenerated={movementOptionMaxReachableHeatGenerated(movementInfo)}
+          movementOptionHeats={movementOptionHeatGeneratedAttribute(
+            movementOptions,
+          )}
+        />
+      )}
       <MovementInvalidBadge
         x={x}
         y={y}
@@ -211,7 +219,9 @@ export function HexCellBadgeStack({
         hex={hex}
         blockerRefs={combatLosBlockerFor}
       />
-      <CombatRangeBadge x={x} y={y} hex={hex} combatInfo={combatInfo} />
+      {(!compact || combatInfo?.hasTarget) && (
+        <CombatRangeBadge x={x} y={y} hex={hex} combatInfo={combatInfo} />
+      )}
       <CombatImpactBadge x={x} y={y} hex={hex} combatInfo={combatInfo} />
       <CombatInvalidBadge
         x={x}

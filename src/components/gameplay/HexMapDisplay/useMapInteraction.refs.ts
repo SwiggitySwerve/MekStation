@@ -1,4 +1,4 @@
-import { useRef, type MutableRefObject } from 'react';
+import { useEffect, useRef, type MutableRefObject } from 'react';
 
 import type { CameraPoint, ViewBox } from './useMapInteraction.camera';
 import type { IMapLayerInteractionState } from './useMapLayerState';
@@ -65,5 +65,15 @@ export interface CenterEaseRef {
 }
 
 export function useCenterEaseRef(): CenterEaseRef {
-  return { easeRafRef: useRef<number | null>(null) };
+  const easeRafRef = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (easeRafRef.current !== null) {
+        cancelAnimationFrame(easeRafRef.current);
+        easeRafRef.current = null;
+      }
+    },
+    [],
+  );
+  return { easeRafRef };
 }

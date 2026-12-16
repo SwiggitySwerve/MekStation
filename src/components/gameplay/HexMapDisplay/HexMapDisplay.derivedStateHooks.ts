@@ -7,7 +7,7 @@ import type {
   IUnitToken,
 } from '@/types/gameplay';
 
-import { tokenDisplayPosition } from '@/components/gameplay/UnitToken/UnitTokenForType.state';
+import { viewerKnownTokenPosition } from '@/components/gameplay/fogVisibility';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { IsometricTerrainOccluderInfo } from './projection';
@@ -43,8 +43,8 @@ export function useRenderedHexes({
 
 /**
  * The selected token and the hex its overlays (LOS, weapon range) start
- * from: its displayed hex, so a selected last-known contact's overlays start
- * at its ghost, not its live hex.
+ * from: its known hex, so a selected last-known contact's overlays start at
+ * its ghost, and a withheld contact's start nowhere, never at its live hex.
  */
 export function useSelectedToken(tokens: readonly IUnitToken[]): {
   readonly selectedToken: IUnitToken | null;
@@ -54,9 +54,9 @@ export function useSelectedToken(tokens: readonly IUnitToken[]): {
     const selectedToken = tokens.find((t) => t.isSelected) ?? null;
     return {
       selectedToken,
-      selectedUnitPosition: selectedToken
-        ? tokenDisplayPosition(selectedToken)
-        : null,
+      selectedUnitPosition: viewerKnownTokenPosition(
+        selectedToken ?? undefined,
+      ),
     };
   }, [tokens]);
 }

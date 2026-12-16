@@ -16,16 +16,22 @@
  *
  * The component is pure SVG and positioned inside the HexMapDisplay's
  * `<svg>` root via `<g>` layering — the parent supplies the attacker
- * and target hex coordinates and the variant to render.
+ * and target hex coordinates and the variant to render. In the tabletop
+ * camera endpoints sit on the lifted cell centres, and the DFA arc is
+ * drawn screen-aligned so it always bows upward on screen.
  *
  * @spec openspec/changes/add-physical-attack-phase-ui/specs/tactical-map-interface/spec.md
  */
 
 import React from 'react';
 
+import type { ITabletopOverlayProjection } from '@/components/gameplay/HexMapDisplay/Overlays.tabletopAnchor';
 import type { IHexCoordinate } from '@/types/gameplay';
 
-import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
+import {
+  overlayHexCenter,
+  useOverlayTabletopProjection,
+} from '@/components/gameplay/HexMapDisplay/Overlays.tabletopAnchor';
 import { GameSide } from '@/types/gameplay';
 
 export type PhysicalAttackIntentVariant = 'charge' | 'dfa' | 'push';
@@ -66,16 +72,16 @@ function sideStroke(side: GameSide | undefined): string {
  * clip the unit token visual.
  */
 function arrowGeometry(
-  from: IHexCoordinate,
-  to: IHexCoordinate,
+  source: { readonly x: number; readonly y: number },
+  target: { readonly x: number; readonly y: number },
 ): {
   startX: number;
   startY: number;
   endX: number;
   endY: number;
 } {
-  const { x: sx, y: sy } = hexToPixel(from);
-  const { x: tx, y: ty } = hexToPixel(to);
+  const { x: sx, y: sy } = source;
+  const { x: tx, y: ty } = target;
   const dx = tx - sx;
   const dy = ty - sy;
   const length = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -129,10 +135,15 @@ function ArrowheadMarker({
  * arrowhead.
  */
 function ChargeArrow(
-  props: PhysicalAttackIntentArrowProps,
+  props: PhysicalAttackIntentArrowProps & {
+    readonly projection: ITabletopOverlayProjection | null;
+  },
 ): React.ReactElement {
-  const { from, to, side, testId } = props;
-  const { startX, startY, endX, endY } = arrowGeometry(from, to);
+  const { from, to, side, testId, projection } = props;
+  const { startX, startY, endX, endY } = arrowGeometry(
+    overlayHexCenter(projection, from),
+    overlayHexCenter(projection, to),
+  );
   const color = sideStroke(side);
   const markerId = `charge-arrow-${side ?? 'player'}`;
   return (
@@ -158,9 +169,17 @@ function ChargeArrow(
  * pattern is intentionally long-short (8-4) to be distinguishable
  * from any future dashed style we add later.
  */
-function DFAArrow(props: PhysicalAttackIntentArrowProps): React.ReactElement {
-  const { from, to, side, testId } = props;
-  const { startX, startY, endX, endY } = arrowGeometry(from, to);
+function DFAArrow(
+  props: PhysicalAttackIntentArrowProps & {
+    readonly projection: ITabletopOverlayProjection | null;
+  },
+): React.ReactElement {
+  const { from, to, side, testId, projection } = props;
+  // Tabletop: work in screen-aligned lifted coordinates under the upright
+  // group so the lift below is screen-up whatever the camera rotation.
+  const { startX, startY, endX, endY } = projection
+    ? arrowGeometry(projection.screen(from), projection.screen(to))
+    : arrowGeometry(overlayHexCenter(null, from), overlayHexCenter(null, to));
   const color = sideStroke(side);
   const markerId = `dfa-arrow-${side ?? 'player'}`;
   // Arc control point: halfway between start and end, lifted 40px up
@@ -170,18 +189,27 @@ function DFAArrow(props: PhysicalAttackIntentArrowProps): React.ReactElement {
   const midX = (startX + endX) / 2;
   const midY = (startY + endY) / 2 - 40;
   const path = `M ${startX} ${startY} Q ${midX} ${midY} ${endX} ${endY}`;
+  const arc = (
+    <path
+      d={path}
+      stroke={color}
+      strokeWidth={3}
+      strokeOpacity={0.85}
+      strokeDasharray="8,4"
+      fill="none"
+      markerEnd={`url(#${markerId})`}
+    />
+  );
   return (
     <g pointerEvents="none" data-testid={testId ?? 'intent-arrow-dfa'}>
       <ArrowheadMarker id={markerId} color={color} />
-      <path
-        d={path}
-        stroke={color}
-        strokeWidth={3}
-        strokeOpacity={0.85}
-        strokeDasharray="8,4"
-        fill="none"
-        markerEnd={`url(#${markerId})`}
-      />
+      {projection ? (
+        <g transform={projection.upright} data-tabletop-upright="true">
+          {arc}
+        </g>
+      ) : (
+        arc
+      )}
     </g>
   );
 }
@@ -193,11 +221,22 @@ function DFAArrow(props: PhysicalAttackIntentArrowProps): React.ReactElement {
  * so the player sees the attempted push would fail (off-map,
  * blocked).
  */
-function PushGhost(props: PhysicalAttackIntentArrowProps): React.ReactElement {
-  const { pushDestination, pushDestinationValid = true, testId } = props;
+function PushGhost(
+  props: PhysicalAttackIntentArrowProps & {
+    readonly projection: ITabletopOverlayProjection | null;
+  },
+): React.ReactElement {
+  const {
+    pushDestination,
+    pushDestinationValid = true,
+    testId,
+    projection,
+  } = props;
   if (!pushDestination)
     return <g data-testid={testId ?? 'intent-arrow-push'} />;
-  const { x, y } = hexToPixel(pushDestination);
+  // The ghost lies on the ground plane, so the lifted centre is a pure
+  // translation of the flat outline.
+  const { x, y } = overlayHexCenter(projection, pushDestination);
   // Flat-top hex vertex layout matching HexCell — six points around
   // the center at 30° increments starting at the right edge.
   const hexSize = 26;
@@ -251,13 +290,14 @@ function PushGhost(props: PhysicalAttackIntentArrowProps): React.ReactElement {
 export function PhysicalAttackIntentArrow(
   props: PhysicalAttackIntentArrowProps,
 ): React.ReactElement {
+  const projection = useOverlayTabletopProjection();
   switch (props.variant) {
     case 'charge':
-      return <ChargeArrow {...props} />;
+      return <ChargeArrow {...props} projection={projection} />;
     case 'dfa':
-      return <DFAArrow {...props} />;
+      return <DFAArrow {...props} projection={projection} />;
     case 'push':
-      return <PushGhost {...props} />;
+      return <PushGhost {...props} projection={projection} />;
   }
 }
 

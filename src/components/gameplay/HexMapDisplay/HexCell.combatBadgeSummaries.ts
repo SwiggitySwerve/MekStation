@@ -1,6 +1,7 @@
 import type { ICombatRangeHex } from '@/types/gameplay';
 
 import { CoverLevel, RangeBracket } from '@/types/gameplay';
+import { plural } from '@/utils/formatting/plural';
 
 export function formatRangeBracketLabel(bracket: RangeBracket): string {
   switch (bracket) {
@@ -78,7 +79,7 @@ export function formatCombatBadgeSummary(combatInfo: ICombatRangeHex): string {
     blockedOptions.length > 0
       ? `; blocked weapons ${blockedOptions.join(', ')}`
       : '';
-  return `${formatRangeBracketName(combatInfo.rangeBracket)} range at ${combatInfo.distance} hexes; ${status}; weapons available ${formatWeaponList(combatInfo.weaponIdsAvailable)}${optionSummary}`;
+  return `${formatRangeBracketName(combatInfo.rangeBracket)} range at ${plural(combatInfo.distance, 'hex', 'hexes')}; ${status}; weapons available ${formatWeaponList(combatInfo.weaponIdsAvailable)}${optionSummary}`;
 }
 
 export function weaponOptionAvailabilityCount(combatInfo: ICombatRangeHex): {

@@ -55,6 +55,14 @@ describe('HexMapDisplay combat projection', () => {
     );
     expect(emptyInRangeHex).not.toHaveAttribute('data-combat-valid-target');
     expect(screen.getByTestId('hex-combat-badge-1-0')).toHaveTextContent('S1');
+    expect(screen.getByTestId('hex-combat-badge-1-0')).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('short range at 1 hex; '),
+    );
+    expect(emptyInRangeHex).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('combat short at 1 hex, LOS'),
+    );
     expect(screen.queryByTestId('hex-combat-los-badge-1-0')).toBeNull();
     expect(screen.queryByTestId('hex-combat-arc-badge-1-0')).toBeNull();
 
@@ -67,7 +75,8 @@ describe('HexMapDisplay combat projection', () => {
       'No target',
     );
     const emptyRange = screen.getByTestId('hex-combat-tooltip-range');
-    expect(emptyRange).toHaveTextContent('short at 1 hexes');
+    expect(emptyRange).toHaveTextContent('Range: short at 1 hex');
+    expect(emptyRange).not.toHaveTextContent('1 hexes');
     expect(emptyRange).toHaveAttribute('data-combat-has-target', 'false');
     expect(emptyRange).toHaveAttribute('data-combat-in-range', 'true');
     expect(emptyRange).toHaveAttribute('data-combat-target-ids', '');

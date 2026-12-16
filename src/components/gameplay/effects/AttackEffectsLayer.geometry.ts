@@ -48,6 +48,13 @@ export interface AttackGeometry {
   readonly overshoot: EffectPoint;
 }
 
+/**
+ * Local anchor for a hex inside the projection layer. Defaults to the flat
+ * centre; the tabletop camera passes its lifted `projection.center`. The
+ * parent group applies the camera transform, so this never projects.
+ */
+export type EffectHexCenter = (hex: IHexCoordinate) => EffectPoint;
+
 export interface ProjectileBreakdown {
   readonly hitCount: number;
   readonly missCount: number;
@@ -65,6 +72,7 @@ const HEX_DIRECTIONS: readonly IHexCoordinate[] = [
 export function resolveGeometry(
   payload: AttackLayerPayload | PhysicalLayerPayload,
   tokenById: ReadonlyMap<string, IUnitToken>,
+  hexCenter: EffectHexCenter = hexToPixel,
 ): AttackGeometry | null {
   const fromHex =
     payload.from ??
@@ -78,9 +86,9 @@ export function resolveGeometry(
   return {
     fromHex,
     toHex,
-    start: hexToPixel(fromHex),
-    target: hexToPixel(toHex),
-    overshoot: hexToPixel(overshootHexCoord),
+    start: hexCenter(fromHex),
+    target: hexCenter(toHex),
+    overshoot: hexCenter(overshootHexCoord),
   };
 }
 

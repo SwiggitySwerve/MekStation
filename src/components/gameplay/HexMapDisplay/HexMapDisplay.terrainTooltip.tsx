@@ -93,6 +93,12 @@ function terrainCoverLabel(terrain: IHexTerrain): CoverLevel {
   return bestCover;
 }
 
+function terrainBlocksLos(terrain: IHexTerrain): boolean {
+  return terrain.features.some(
+    (feature) => TERRAIN_PROPERTIES[feature.type].blocksLOS,
+  );
+}
+
 export function IsometricOccluderContextRows({
   info,
   testIdPrefix,
@@ -145,9 +151,7 @@ export function TerrainHoverTooltip({
     terrainBuildingConstructionFactorsAttribute(terrain);
   const buildingDetailLabel = terrainBuildingDetailLabel(terrain);
   const cliffExitDetailLabel = terrainCliffExitDetailLabel(terrain);
-  const blocksLos = terrain.features.some(
-    (feature) => TERRAIN_PROPERTIES[feature.type].blocksLOS,
-  );
+  const blocksLos = terrainBlocksLos(terrain);
   const heatEffect = terrain.features.reduce(
     (total, feature) => total + TERRAIN_PROPERTIES[feature.type].heatEffect,
     0,
@@ -279,6 +283,92 @@ export function TerrainContextRows({
           {...sourceAttributes}
         >
           {cliffExitDetailLabel}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Row tokens shared by the compact tabletop hover tooltips. */
+export const COMPACT_ROW_CLASS = 'text-text-theme-secondary text-[11px]';
+export const COMPACT_SECTION_CLASS =
+  'border-border-theme/70 mt-1 border-t pt-1';
+
+export function capitalizeHoverLabel(label: string): string {
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+/** Compact tabletop terrain reading: features, elevation, block and hazard. */
+export function CompactTerrainRows({
+  terrain,
+  projection,
+  testIdPrefix,
+  terrainTestId,
+  showCover,
+  isTitle = false,
+}: {
+  readonly terrain?: IHexTerrain;
+  readonly projection?: ITacticalMapHexProjection;
+  readonly testIdPrefix: string;
+  readonly terrainTestId: string;
+  readonly showCover: boolean;
+  readonly isTitle?: boolean;
+}): React.ReactElement | null {
+  const hazards = projection?.movementHazardReasons ?? [];
+  if (!terrain && hazards.length === 0) return null;
+
+  const building = terrain ? terrainBuildingDetailLabel(terrain) : undefined;
+  const cliffExits = terrain ? terrainCliffExitDetailLabel(terrain) : undefined;
+  const cover = terrain && showCover ? terrainCoverLabel(terrain) : undefined;
+  const blocksLos = terrain && showCover ? terrainBlocksLos(terrain) : false;
+
+  return (
+    <div
+      className={
+        isTitle ? undefined : `${COMPACT_SECTION_CLASS} ${COMPACT_ROW_CLASS}`
+      }
+    >
+      {terrain && (
+        <div
+          className={isTitle ? 'font-semibold' : undefined}
+          data-testid={terrainTestId}
+        >
+          {capitalizeHoverLabel(
+            formatTerrainFeaturesLabel(
+              terrain.features.map((feature) => feature.type),
+            ),
+          )}{' '}
+          · Elevation {formatElevationLabel(terrain.elevation)}
+        </div>
+      )}
+      {building && (
+        <div data-testid={`${testIdPrefix}-building-context`}>
+          Building: {building}
+        </div>
+      )}
+      {cliffExits && (
+        <div data-testid={`${testIdPrefix}-cliff-exits-context`}>
+          {cliffExits}
+        </div>
+      )}
+      {(cover !== undefined && cover !== CoverLevel.None) || blocksLos ? (
+        <div data-testid={`${testIdPrefix}-cover`}>
+          {[
+            cover !== undefined && cover !== CoverLevel.None
+              ? `Cover: ${cover}`
+              : undefined,
+            blocksLos ? 'Blocks LOS' : undefined,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </div>
+      ) : null}
+      {hazards.length > 0 && (
+        <div
+          className="text-text-theme-primary"
+          data-testid={`${testIdPrefix}-hazard`}
+        >
+          Mines: {hazards.join('; ')}
         </div>
       )}
     </div>

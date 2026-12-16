@@ -73,52 +73,18 @@ describe('HexMapDisplay tactical visual layers', () => {
     expect(
       screen.queryByTestId('isometric-visibility-rule-hidden-contact'),
     ).toBeNull();
-    expect(screen.getByTestId('fog-marker-hidden-contact')).toBeInTheDocument();
+    expect(screen.queryByTestId('fog-marker-hidden-contact')).toBeNull();
+    expect(screen.queryByTestId('unit-token-hidden-contact')).toBeNull();
 
     fireEvent.click(screen.getByTestId('projection-toggle'));
 
-    const hiddenToken = screen.getByTestId('unit-token-hidden-contact');
-    expect(hiddenToken).toHaveAttribute(
-      'data-isometric-visibility-rule',
-      'hidden',
-    );
-    expect(hiddenToken).toHaveAttribute(
-      'data-isometric-visibility-rule-reason',
-      'Hidden contact is limited by fog or visibility rules',
-    );
-    expect(hiddenToken).toHaveAttribute(
-      'aria-label',
-      expect.stringContaining(
-        'Hidden contact is limited by fog or visibility rules',
-      ),
-    );
-    expect(hiddenToken).not.toHaveAttribute('data-visibility-boost', 'true');
-    expect(hiddenToken).not.toHaveAttribute('data-isometric-occlusion-reason');
-    const hiddenSceneToken = screen.getByTestId(
-      'isometric-scene-token-hidden-contact',
-    );
-    expect(hiddenSceneToken).not.toHaveAttribute(
-      'data-isometric-foreground-boost',
-      'true',
-    );
-    expect(hiddenSceneToken).toHaveAttribute(
-      'data-isometric-token-map-position',
-      '0,0',
-    );
-    expect(hiddenSceneToken).not.toHaveAttribute(
-      'data-isometric-token-source-position',
-    );
-    expect(hiddenSceneToken).toHaveAttribute(
-      'aria-label',
-      expect.stringContaining('Isometric token Hidden contact'),
-    );
-    expect(hiddenSceneToken).toHaveAttribute(
-      'aria-label',
-      expect.stringContaining('visibility hidden'),
-    );
-    expect(hiddenSceneToken.querySelector('title')).toHaveTextContent(
-      'visibility hidden',
-    );
+    // Fog left the hidden contact no known hex: the isometric scene draws no
+    // wrapper, token, rule badge or marker for it, so nothing sits at its
+    // live hex (0,0) or names it.
+    expect(
+      screen.queryByTestId('isometric-scene-token-hidden-contact'),
+    ).toBeNull();
+    expect(screen.queryByTestId('unit-token-hidden-contact')).toBeNull();
     expect(
       screen.queryByTestId('isometric-visibility-halo-hidden-contact'),
     ).toBeNull();
@@ -126,17 +92,18 @@ describe('HexMapDisplay tactical visual layers', () => {
       screen.queryByTestId('isometric-visibility-reason-hidden-contact'),
     ).toBeNull();
     expect(
-      screen.getByTestId('isometric-visibility-rule-hidden-contact'),
-    ).toHaveTextContent('FOG');
-    expect(screen.getByTestId('fog-marker-hidden-contact')).toBeInTheDocument();
+      screen.queryByTestId('isometric-visibility-rule-hidden-contact'),
+    ).toBeNull();
+    expect(screen.queryByTestId('fog-marker-hidden-contact')).toBeNull();
+    expect(document.body.innerHTML).not.toContain('Hidden scout');
 
     const lastKnownToken = screen.getByTestId('unit-token-last-known-contact');
     const lastKnownSceneToken = screen.getByTestId(
       'isometric-scene-token-last-known-contact',
     );
-    expect(lastKnownSceneToken).toHaveAttribute(
+    // A withheld contact's type is not the viewer's to know.
+    expect(lastKnownSceneToken).not.toHaveAttribute(
       'data-isometric-token-unit-type',
-      TokenUnitType.Mech,
     );
     expect(lastKnownSceneToken).toHaveAttribute(
       'data-isometric-token-map-position',
@@ -151,7 +118,13 @@ describe('HexMapDisplay tactical visual layers', () => {
     );
     expect(lastKnownSceneToken).toHaveAttribute(
       'aria-label',
-      expect.stringContaining('Isometric token Last known scout'),
+      expect.stringContaining('Isometric token Unknown contact'),
+    );
+    expect(lastKnownSceneToken.getAttribute('aria-label')).not.toContain(
+      'Last known scout',
+    );
+    expect(lastKnownSceneToken.getAttribute('aria-label')).not.toContain(
+      `type ${TokenUnitType.Mech}`,
     );
     expect(lastKnownSceneToken).toHaveAttribute(
       'aria-label',

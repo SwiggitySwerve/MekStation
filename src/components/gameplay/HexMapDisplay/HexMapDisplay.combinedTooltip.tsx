@@ -10,7 +10,6 @@ import {
 
 import type { IsometricTerrainOccluderInfo } from './projection';
 
-import { formatMovementModeLabel } from './HexCell.labels';
 import { CombatC3ContextRows } from './HexMapDisplay.combatC3Context';
 import { CombatCoverContextRows } from './HexMapDisplay.combatCoverContext';
 import { CombatEnvironmentContextRows } from './HexMapDisplay.combatEnvironmentContext';
@@ -26,31 +25,21 @@ import { MovementCostContextRows } from './HexMapDisplay.movementCostContext';
 import { MovementModeOptionRows } from './HexMapDisplay.movementOptionRows';
 import { MovementReasonContextRows } from './HexMapDisplay.movementReasonContext';
 import { MovementStandUpContextRows } from './HexMapDisplay.movementStandUpContext';
+import { formatProjectionStatusLabel } from './HexMapDisplay.projectionTooltipRows';
 import {
   IsometricOccluderContextRows,
   TerrainContextRows,
 } from './HexMapDisplay.terrainTooltip';
 import { CombatToHitModifierRows } from './HexMapDisplay.toHitModifierRows';
 import {
+  formatCombatHoverStatusLabel,
+  formatCombatHoverTargetLabel,
   formatCombatWeaponImpactLabel,
   formatCombatWeaponLabel,
+  formatMovementHoverCost,
+  formatMovementHoverModeSuffix,
   formatToHitModifierLabel,
 } from './HexMapDisplay.tooltipFormatters';
-
-function formatProjectionStatusLabel(
-  status: ITacticalMapHexProjection['status'],
-): string {
-  switch (status) {
-    case 'mixed':
-      return 'Mixed';
-    case 'blocked':
-      return 'Blocked';
-    case 'legal':
-      return 'Legal';
-    case 'neutral':
-      return 'Neutral';
-  }
-}
 
 export function CombinedTacticalHoverTooltip({
   projection,
@@ -63,22 +52,8 @@ export function CombinedTacticalHoverTooltip({
   const combatInfo = projection.combat;
   if (!movementInfo || !combatInfo) return null;
 
-  const movementMode =
-    movementInfo.movementMode &&
-    movementInfo.movementMode !== movementInfo.movementType
-      ? ` via ${formatMovementModeLabel(movementInfo.movementMode)}`
-      : '';
-  const combatStatus = combatInfo.attackable
-    ? 'Attack available'
-    : combatInfo.hasTarget
-      ? 'Blocked'
-      : combatInfo.inRange
-        ? 'In range'
-        : 'Out of range';
-  const targetLabel =
-    combatInfo.targetUnitIds.length > 0
-      ? combatInfo.targetUnitIds.join(', ')
-      : 'No target';
+  const movementMode = formatMovementHoverModeSuffix(movementInfo);
+  const targetLabel = formatCombatHoverTargetLabel(combatInfo);
   const weaponLabel = formatCombatWeaponLabel(combatInfo);
   const weaponImpactLabel = formatCombatWeaponImpactLabel(combatInfo);
   const modifierLabel = formatToHitModifierLabel(combatInfo);
@@ -128,8 +103,7 @@ export function CombinedTacticalHoverTooltip({
       >
         Movement: {movementInfo.reachable ? 'reachable' : 'blocked'} -{' '}
         {movementInfo.movementType}
-        {movementMode};{' '}
-        {Number.isFinite(movementInfo.mpCost) ? movementInfo.mpCost : 'X'} MP
+        {movementMode}; {formatMovementHoverCost(movementInfo.mpCost)} MP
       </div>
       <MovementModeOptionRows
         movementInfo={movementInfo}
@@ -155,10 +129,7 @@ export function CombinedTacticalHoverTooltip({
         className="border-border-theme/70 mt-1 border-t pt-1"
         data-testid="hex-tactical-tooltip-combat"
       >
-        Combat: {combatStatus}
-        {combatInfo.toHitNumber !== undefined
-          ? ` - TN${combatInfo.toHitNumber}`
-          : ''}
+        Combat: {formatCombatHoverStatusLabel(combatInfo)}
       </div>
       <div data-testid="hex-tactical-tooltip-combat-target">
         Target: {targetLabel}

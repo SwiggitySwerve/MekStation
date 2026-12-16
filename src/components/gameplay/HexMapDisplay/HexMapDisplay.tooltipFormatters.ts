@@ -1,12 +1,77 @@
 import type { ICombatRangeHex, IMovementRangeHex } from '@/types/gameplay';
 
 import { CoverLevel } from '@/types/gameplay/TerrainTypes';
+import {
+  discloseCombatTargets,
+  formatDisclosedCombatTargets,
+  formatUnknownContactCount,
+} from '@/utils/gameplay/combatTargetDisclosure';
 import { formatCombatAmmoImpact } from '@/utils/gameplay/tacticalMapProjection.combatExplanation';
 
 import { appliedCombatCoverModifier } from './HexCell.combatBadgeSummaries';
+import { formatMovementModeLabel } from './HexCell.labels';
+
+/**
+ * Hover labels shared by the detailed, combined and compact tabletop
+ * tooltips, so every view reads the same status and target wording.
+ */
+export function formatCombatHoverStatusLabel(
+  combatInfo: ICombatRangeHex,
+): string {
+  const status = combatInfo.attackable
+    ? 'Attack available'
+    : combatInfo.hasTarget
+      ? 'Blocked'
+      : combatInfo.inRange
+        ? 'In range'
+        : 'Out of range';
+  return combatInfo.toHitNumber !== undefined
+    ? `${status} - TN${combatInfo.toHitNumber}`
+    : status;
+}
+
+/**
+ * Detailed-view target reading: visible target ids, with fogged or unlisted
+ * contacts only counted (`combatTargetDisclosure`).
+ */
+export function formatCombatHoverTargetLabel(
+  combatInfo: ICombatRangeHex,
+): string {
+  return formatDisclosedCombatTargets(combatInfo) ?? 'No target';
+}
+
+export function formatMovementHoverModeSuffix(
+  movementInfo: Pick<IMovementRangeHex, 'movementMode' | 'movementType'>,
+): string {
+  return movementInfo.movementMode &&
+    movementInfo.movementMode !== movementInfo.movementType
+    ? ` via ${formatMovementModeLabel(movementInfo.movementMode)}`
+    : '';
+}
+
+export function formatMovementHoverCost(mpCost: number): string {
+  return Number.isFinite(mpCost) ? `${mpCost}` : 'X';
+}
+
+/** How the weapon label lists weapons: raw ids (detailed) or counts (compact). */
+export enum CombatWeaponListing {
+  Ids = 'ids',
+  Counts = 'counts',
+}
+
+function listWeapons(
+  weaponIds: readonly string[],
+  listing: CombatWeaponListing,
+  countSuffix: string,
+): string {
+  return listing === CombatWeaponListing.Counts
+    ? `${weaponIds.length}${countSuffix}`
+    : weaponIds.join(', ');
+}
 
 export function formatCombatWeaponLabel(
   combatInfo: ICombatRangeHex,
+  listing: CombatWeaponListing = CombatWeaponListing.Ids,
 ): string | null {
   if (combatInfo.attackInvalidReason === 'OutOfAmmo') {
     return 'Weapons: no ammunition';
@@ -18,11 +83,13 @@ export function formatCombatWeaponLabel(
     return 'Weapons: none operational';
   }
   if (combatInfo.weaponIdsAvailable.length > 0) {
-    return `Weapons: ${combatInfo.weaponIdsAvailable.join(', ')}`;
+    return `Weapons: ${listWeapons(combatInfo.weaponIdsAvailable, listing, ' ready')}`;
   }
   if (combatInfo.weaponIdsInRange.length > 0) {
-    return `Weapons in range: ${combatInfo.weaponIdsInRange.join(
-      ', ',
+    return `Weapons in range: ${listWeapons(
+      combatInfo.weaponIdsInRange,
+      listing,
+      '',
     )}; none in arc`;
   }
   if (combatInfo.hasTarget) return 'Weapons: none in range';
@@ -67,15 +134,16 @@ export function formatCombatVisibilityLabel(
   const stateLabel = formatCombatVisibilityStateLabel(
     combatInfo.targetVisibilityState,
   );
+  const { disclosedUnitIds, unknownContactCount } =
+    discloseCombatTargets(combatInfo);
   const visibleLabel =
-    combatInfo.visibleTargetUnitIds.length > 0
-      ? `visible ${combatInfo.visibleTargetUnitIds.join(', ')}`
+    disclosedUnitIds.length > 0
+      ? `visible ${disclosedUnitIds.join(', ')}`
       : null;
-  const obscuredLabel =
-    combatInfo.obscuredTargetUnitIds.length > 0
-      ? `obscured ${combatInfo.obscuredTargetUnitIds.join(', ')}`
-      : null;
-  const contactLabels = [visibleLabel, obscuredLabel].filter(Boolean);
+  const contactLabels = [
+    visibleLabel,
+    formatUnknownContactCount(unknownContactCount),
+  ].filter(Boolean);
   return `Visibility: ${stateLabel}${
     contactLabels.length > 0 ? ` (${contactLabels.join('; ')})` : ''
   }`;

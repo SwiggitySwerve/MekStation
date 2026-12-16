@@ -79,6 +79,8 @@ export interface HexMapDisplayState {
     ITacticalMapHexProjection
   >;
   readonly renderHexCell: (hex: IHexCoordinate) => ReactElement;
+  readonly handleHexClick: (hex: IHexCoordinate) => void;
+  readonly handleHexHover: (hex: IHexCoordinate | null) => void;
   readonly handleTokenClick: (unitId: string) => void;
   readonly handleTokenDoubleClick: (unitId: string) => void;
 }
