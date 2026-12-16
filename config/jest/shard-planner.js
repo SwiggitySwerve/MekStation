@@ -86,6 +86,7 @@ const PAPER_SUITES = new Map([
     'recordSheetPart3',
     'smallUnitInventory',
   ].map((name) => [`src/__tests__/service/printing/${name}.test.ts`, 2]),
+  ['src/__tests__/service/printing/recordSheetCrafts.test.tsx', 2],
   [
     'src/services/printing/svgRecordSheetRenderer/vehicle/__tests__/vehicleAdapter.test.ts',
     2,

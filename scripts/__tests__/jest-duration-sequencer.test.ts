@@ -187,6 +187,7 @@ describe('DurationSequencer', () => {
         'recordSheetPart3',
         'capitalTemplated',
       ].map((name) => printing + name + '.test.ts'),
+      printing + 'recordSheetCrafts.test.tsx',
       'src/services/printing/svgRecordSheetRenderer/vehicle/__tests__/vehicleAdapter.test.ts',
     ];
     const suitePaths = assetSuites.map((name) => fake(name).path);

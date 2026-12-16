@@ -9,8 +9,7 @@ import { getMmDataAssetService } from '@/services/assets/MmDataAssetService';
 import assetConfig from '../../../../config/mm-data-assets.json';
 
 /** Tests never download artwork. An explicit override also supports a read-only reference checkout. */
-function installedArtwork(): string | undefined {
-  const directory = path.resolve('public/record-sheets');
+export function installedArtwork(directory: string): string | undefined {
   const stamp = path.join(directory, 'mm-data-version.json');
   if (!fs.existsSync(stamp)) return undefined;
   const manifest: unknown = JSON.parse(fs.readFileSync(stamp, 'utf8'));
@@ -18,14 +17,19 @@ function installedArtwork(): string | undefined {
     manifest &&
     typeof manifest === 'object' &&
     'version' in manifest &&
-    manifest.version === assetConfig.version
+    manifest.version === assetConfig.version &&
+    // Git tracks the stamp alone. A partial install must still expose missing files.
+    assetConfig.directories.some((dir) =>
+      fs.existsSync(path.join(directory, dir)),
+    )
   )
     return directory;
   return undefined;
 }
 
 export const recordSheetAssets =
-  process.env.RECORD_SHEET_PINNED_ASSETS ?? installedArtwork();
+  process.env.RECORD_SHEET_PINNED_ASSETS ??
+  installedArtwork(path.resolve('public/record-sheets'));
 
 /** Minimal count-correct listed artwork for tests that do not need real contours. */
 export function mockBipedPipSVG(
@@ -49,7 +53,9 @@ export function mockBipedPipSVG(
  */
 export function serveRecordSheetSVG(
   read: (assetPath: string) => string | Promise<string> | undefined,
-) {
+): jest.SpiedFunction<
+  ReturnType<typeof getMmDataAssetService>['loadParsedSVG']
+> {
   const service = getMmDataAssetService();
   const real = service.loadParsedSVG.bind(service);
   return jest
