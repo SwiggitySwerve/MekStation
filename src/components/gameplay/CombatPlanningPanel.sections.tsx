@@ -307,29 +307,29 @@ export function PhysicalAttackPlanningSection({
       aria-label="Physical attack planning"
       data-testid="combat-planning-panel-physical"
     >
-      {weapons.length > 0 && (
-        <div
-          className="pointer-events-none opacity-50 select-none"
-          aria-disabled="true"
-          data-testid="weapon-list-locked"
-        >
-          <p className="text-text-theme-muted mb-1 text-xs font-semibold uppercase">
-            {'Weapons locked \u2014 Physical Attack phase'}
-          </p>
-          <WeaponSelector
-            weapons={weapons}
-            rangeToTarget={0}
-            selectedWeaponIds={attackPlan.selectedWeapons}
-            weaponModesByWeaponId={selectedWeaponModes}
-            ammo={ammoMap}
-            onToggle={() => undefined}
-          />
-        </div>
-      )}
+      {/* Usable physical actions (targets, Declare, Skip) come first; the
+          locked weapon list stays available below for reference. */}
       <PhysicalAttackPanel
         attackerTonnage={attackerTonnage}
         onIntentChange={onIntentChange}
       />
+      {weapons.length > 0 && (
+        <details className="border-border-theme-subtle border-t">
+          <summary className="text-text-theme-secondary focus-visible:outline-accent min-h-11 cursor-pointer py-3 text-xs font-medium focus-visible:outline-2">
+            {'Weapons locked \u2014 Physical Attack phase'}
+          </summary>
+          <div aria-disabled="true" inert data-testid="weapon-list-locked">
+            <WeaponSelector
+              weapons={weapons}
+              rangeToTarget={0}
+              selectedWeaponIds={attackPlan.selectedWeapons}
+              weaponModesByWeaponId={selectedWeaponModes}
+              ammo={ammoMap}
+              onToggle={() => undefined}
+            />
+          </div>
+        </details>
+      )}
     </section>
   );
 }

@@ -429,6 +429,14 @@ describe('unit token effects under fog', () => {
     ).not.toBeNull();
   });
 
+  it('draws no destroyed cross on a last-known contact from the live token flag alone', () => {
+    const contact = { ...fogged('enemy', 'lastKnown'), isDestroyed: true };
+    const { container } = renderToken(contact, []);
+    expect(
+      container.querySelector('[data-testid="unit-destroyed-overlay"]'),
+    ).toBeNull();
+  });
+
   it('keeps the live hex and facing of a last-known contact out of its accessible text', () => {
     renderToken(fogged('enemy', 'lastKnown'), []);
     const token = screen.getByTestId('unit-token-enemy');
@@ -709,7 +717,7 @@ describe('hidden attacker, visible defender', () => {
 });
 
 describe('last-known facing on the SVG board', () => {
-  it('rotates the sprite to the token’s projected (last observed) facing', () => {
+  it('points a neutral wedge at the last observed facing without a silhouette', () => {
     renderToken(
       mechToken('enemy', {
         fogStatus: 'lastKnown',
@@ -718,9 +726,19 @@ describe('last-known facing on the SVG board', () => {
       }),
       [],
     );
-    expect(screen.getByTestId('mech-sprite')).toHaveAttribute(
-      'data-facing',
-      `${Facing.Northeast}`,
-    );
+    const wedge = screen.getByTestId('last-observed-wedge-enemy');
+    expect(wedge).toHaveAttribute('transform', 'rotate(60)');
+    expect(wedge).toHaveAttribute('aria-hidden', 'true');
+    expect(wedge).not.toHaveAttribute('data-facing');
+    expect(screen.queryByTestId('mech-sprite')).toBeNull();
+    const token = screen.getByTestId('unit-token-enemy');
+    expect(token).not.toHaveAttribute('data-unit-type');
+    expect(token).not.toHaveAttribute('data-token-facing');
+    expect(token.getAttribute('aria-label') ?? '').not.toMatch(/mech|facing/i);
+  });
+
+  it('draws no wedge for a hidden contact with no last observation', () => {
+    renderToken(fogged('enemy', 'hidden'), []);
+    expect(screen.queryByTestId('last-observed-wedge-enemy')).toBeNull();
   });
 });

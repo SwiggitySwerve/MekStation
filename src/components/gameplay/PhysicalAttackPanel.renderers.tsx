@@ -145,13 +145,22 @@ function optionReasonTooltip(option: IPhysicalAttackOption): string {
     .join('; ');
 }
 
+/**
+ * Blocked attacks carry a non-finite TN (no roll can hit), so show
+ * "TN blocked" rather than "TN Infinity+".
+ */
+function optionTargetNumberLabel(option: IPhysicalAttackOption): string {
+  const tn = option.toHit.finalToHit;
+  return Number.isFinite(tn) ? `TN ${tn}+` : 'TN blocked';
+}
+
 function optionAriaLabel(
   option: IPhysicalAttackOption,
   isEligible: boolean,
   reasonTooltip: string,
 ): string {
   const label = attackTypeLabel(option.attackType, option.limb);
-  return `${label} — TN ${option.toHit.finalToHit}+, ${option.damage.targetDamage} damage${
+  return `${label} — ${optionTargetNumberLabel(option)}, ${option.damage.targetDamage} damage${
     isEligible ? '' : ` (disabled: ${reasonTooltip})`
   }`;
 }
@@ -163,7 +172,7 @@ function optionDamageSummary(option: IPhysicalAttackOption): string {
       : '';
   const missFall =
     option.selfRisk.onMiss === 'AttackerFalls' ? ' · fall on miss' : '';
-  return `TN ${option.toHit.finalToHit}+ — ${option.damage.targetDamage} dmg${selfDamage}${missFall}`;
+  return `${optionTargetNumberLabel(option)} — ${option.damage.targetDamage} dmg${selfDamage}${missFall}`;
 }
 
 interface OptionRowProps {

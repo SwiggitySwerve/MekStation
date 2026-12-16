@@ -12,6 +12,7 @@ import {
   Facing,
   GamePhase,
   GameSide,
+  type IBudgetOption,
   type IGameSession,
   type IHexCoordinate,
   type ILocomotionLeg,
@@ -39,6 +40,7 @@ import {
   selectMovementPlan,
   shouldClearPlannedMovement,
 } from './GameSessionPage.movement.helpers';
+import { composerHoverMovementInfo } from './GameSessionPage.movementIntent.followOn';
 import { useIntentComposerMap } from './GameSessionPage.movementIntent.hook';
 import {
   appendHoveredMovementProjection,
@@ -81,10 +83,12 @@ interface MovementPlanningResult {
    * legacy path is untouched.
    */
   readonly composerActive: boolean;
+  readonly budgetOptions: readonly IBudgetOption[] | undefined;
   /** The composed Locomotion Path legs so the Waypoint Layer can render markers. */
   readonly composedLegs: readonly ILocomotionLeg[];
   /** The current last waypoint hex, or `null` when the path is empty. */
   readonly lastWaypointHex: IHexCoordinate | null;
+  readonly finalFacing: Facing | null;
   /** Pop the final leg (Backspace / last-waypoint-click). */
   readonly handleWaypointBackspace: () => void;
   /** Set the final facing at the last waypoint (Facing Picker Overlay). */
@@ -283,6 +287,7 @@ export function useGameMovementPlanning({
   );
   const intentComposer = useIntentComposerMap({
     active: composerActive,
+    session,
     unitId: selectedUnitId,
     unit: selectedUnitState,
     capability,
@@ -295,7 +300,7 @@ export function useGameMovementPlanning({
   // Effective map outputs: intent-first when the composer owns the map, legacy
   // single-mode projection otherwise (so the legacy dock / legend still work
   // until phase 4 removes them).
-  const { envelopeHexes, resolveHoverPreview } = intentComposer;
+  const { envelopeHexes, resolveHoverPreview, composedLegs } = intentComposer;
   const envelopeRangeLookup = useMemo(
     () => buildMovementRangeLookup(envelopeHexes),
     [envelopeHexes],
@@ -313,12 +318,17 @@ export function useGameMovementPlanning({
         };
       }
       const hoverPreview = resolveHoverPreview(hoveredHex);
-      const hoverMovementInfo = !hoveredHex
-        ? undefined
-        : hoverPreview && !hoverPreview.unreachable
-          ? (getHoveredMovementRangeHex(hoveredHex, envelopeRangeLookup) ??
-            resolveLegacyHover(hoveredHex).hoveredMovementRangeHex)
-          : resolveLegacyHover(hoveredHex).hoveredMovementRangeHex;
+      const hoverMovementInfo = composerHoverMovementInfo({
+        hoveredHex,
+        hoverReachable: Boolean(hoverPreview && !hoverPreview.unreachable),
+        envelopeCell: getHoveredMovementRangeHex(
+          hoveredHex,
+          envelopeRangeLookup,
+        ),
+        hasWaypoint: composedLegs.length > 0,
+        resolveLegacyInfo: () =>
+          resolveLegacyHover(hoveredHex).hoveredMovementRangeHex,
+      });
       return {
         movementRange: envelopeHexes,
         hoverMovementInfo,
@@ -332,6 +342,7 @@ export function useGameMovementPlanning({
     },
     [
       composerActive,
+      composedLegs,
       envelopeHexes,
       envelopeRangeLookup,
       resolveHoverPreview,
@@ -341,13 +352,10 @@ export function useGameMovementPlanning({
 
   const handleHexClick = useCallback(
     (hex: IHexCoordinate) => {
-      // Intent-first: a reachable-hex click appends a Waypoint; clicking the last
-      // waypoint pops it (handled inside `handleComposerHexClick`). A `false`
-      // return means the click was not a composer edit — fall through to the
-      // legacy plan / interactive path.
+      // The composer owns even ignored clicks. Falling through on the unit's
+      // own hex or an unreachable hex can commit a walk outside Lock In.
       if (composerActive) {
-        if (intentComposer.handleComposerHexClick(hex)) return;
-        if (interactiveSession) handleInteractiveHexClick(hex);
+        intentComposer.handleComposerHexClick(hex);
         return;
       }
 
@@ -431,8 +439,10 @@ export function useGameMovementPlanning({
     handleHexClick,
     handleMovementModeSelect,
     composerActive,
+    budgetOptions: intentComposer.budgetOptions,
     composedLegs: intentComposer.composedLegs,
     lastWaypointHex: intentComposer.lastWaypointHex,
+    finalFacing: intentComposer.finalFacing,
     handleWaypointBackspace: intentComposer.handleBackspace,
     handleFacingSelect: intentComposer.handleFacingSelect,
   };

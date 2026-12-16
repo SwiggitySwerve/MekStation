@@ -21,6 +21,10 @@ import { Facing, GamePhase, GameSide } from '@/types/gameplay';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import { filterEventsForMovementAnimations } from '@/utils/gameplay/movement/eventLogSync';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
+import {
+  buildViewerVisibility,
+  isUnitHiddenFromViewer,
+} from '@/utils/gameplay/viewerVisibility';
 
 import type { IAttackComposerContext } from './AttackIntentComposer';
 import type { GameplayFogContactMemory } from './GameplayLayout.tokens';
@@ -52,15 +56,11 @@ import {
 import { useGameplayTacticalProjection } from './GameplayLayout.tacticalProjection';
 import {
   buildGameplayTokenProjection,
-  buildGameplayVisibilityState,
   resolveFogContactMemory,
-  resolveLocalFogPlayerId,
 } from './GameplayLayout.tokens';
 import {
   buildEventActorLookup,
   buildEventWeaponLookup,
-  buildUnitInfoLookup,
-  isUnitHiddenFromViewer,
 } from './GameplayLayout.viewModel';
 import { recordSheetHeatDissipation } from './recordSheetLiveFacts';
 
@@ -71,6 +71,7 @@ export type { GameplayLayoutProps } from './GameplayLayout.types';
  */
 export function GameplayLayout({
   session,
+  planningPanel,
   selectedUnitId,
   onUnitSelect,
   onAction,
@@ -79,6 +80,7 @@ export function GameplayLayout({
   canUndo = false,
   isPlayerTurn = true,
   unitWeapons = {},
+  unitTonnageFallback,
   maxArmor = {},
   maxStructure = {},
   pilotNames = {},
@@ -146,7 +148,6 @@ export function GameplayLayout({
   const { isNarrow, drawerOpen, handleToggleDrawer } =
     useResponsiveRecordSheet();
 
-  const unitInfoLookup = useMemo(() => buildUnitInfoLookup(units), [units]);
   const eventActorLookup = useMemo(() => buildEventActorLookup(units), [units]);
   const eventWeaponLookup = useMemo(
     () => buildEventWeaponLookup(unitWeapons),
@@ -156,23 +157,16 @@ export function GameplayLayout({
     () => interactiveSession?.getGrid() ?? null,
     [interactiveSession],
   );
-  const visibilityState = useMemo(
+  const viewer = useMemo(
     () =>
-      buildGameplayVisibilityState(
-        {
-          currentState,
-          sideOwners: session.sideOwners,
-          config,
-          units,
-        },
+      buildViewerVisibility(
+        { currentState, sideOwners: session.sideOwners, config, units },
         combatGrid,
+        playerSide,
       ),
-    [combatGrid, config, currentState, session.sideOwners, units],
+    [combatGrid, config, currentState, playerSide, session.sideOwners, units],
   );
-  const localFogPlayerId = resolveLocalFogPlayerId(
-    session.sideOwners,
-    playerSide,
-  );
+  const { unitInfoLookup, visibilityState, localFogPlayerId } = viewer;
   // Every reader of the list (log, record sheet, map effects) gets the
   // viewer's fog-of-war view; the stored events stay untouched.
   const fogEvents = useFogRedactedEvents(session, localFogPlayerId, combatGrid);
@@ -191,18 +185,8 @@ export function GameplayLayout({
     session.id,
   );
   const isHiddenFromViewer = useCallback(
-    (unitId: string) =>
-      isUnitHiddenFromViewer(
-        {
-          config,
-          playerSide,
-          localFogPlayerId,
-          visibilityState,
-          unitInfoLookup,
-        },
-        unitId,
-      ),
-    [config, localFogPlayerId, playerSide, unitInfoLookup, visibilityState],
+    (unitId: string) => isUnitHiddenFromViewer(viewer, unitId),
+    [viewer],
   );
   // A fogged enemy stays selected for inspection, but no command, preview or
   // target marker is derived from its live state.
@@ -308,6 +292,7 @@ export function GameplayLayout({
         selectedWeaponIds,
         hasInteractiveSession: Boolean(interactiveSession),
         activeUnitId: phaseQueueProjection.activeUnitId,
+        tonnageFallbackByUnitId: unitTonnageFallback,
       }),
     [
       activeTargetId,
@@ -328,6 +313,7 @@ export function GameplayLayout({
       selectedWeaponIds,
       session,
       unitInfoLookup,
+      unitTonnageFallback,
       unitWeapons,
       validPhysicalTargetIds,
       validTargetIds,
@@ -491,12 +477,20 @@ export function GameplayLayout({
     () =>
       buildPhaseAdvanceControl({
         actionContext,
+        commandGate,
         shellMode,
         phaseQueueProjection,
         units,
         onAction,
       }),
-    [actionContext, onAction, phaseQueueProjection, shellMode, units],
+    [
+      actionContext,
+      commandGate,
+      onAction,
+      phaseQueueProjection,
+      shellMode,
+      units,
+    ],
   );
   const controls = useGameplayLayoutControls({
     tokens,
@@ -520,6 +514,7 @@ export function GameplayLayout({
       active: Boolean(
         intentComposer?.composerActive && actionContext.activeUnitId,
       ),
+      budgetOptions: intentComposer?.budgetOptions,
       capability: selectedMovementCapability,
       unit: selectedUnitModel.selectedUnit,
       commandContext: actionContext,
@@ -532,6 +527,7 @@ export function GameplayLayout({
     }),
     [
       intentComposer?.composerActive,
+      intentComposer?.budgetOptions,
       selectedMovementCapability,
       selectedUnitModel.selectedUnit,
       actionContext,
@@ -596,6 +592,7 @@ export function GameplayLayout({
   return (
     <GameplayLayoutView
       className={className}
+      planningPanel={planningPanel}
       session={session}
       interactiveSession={interactiveSession}
       phaseQueueProjection={phaseQueueProjection}
@@ -623,7 +620,11 @@ export function GameplayLayout({
       hexTerrain={hexTerrain}
       tacticalProjectionFrame={tacticalProjectionFrame}
       movementRange={movementRange}
-      activeTargetId={activeTargetId}
+      // The tag follows the target under consideration. The lock rings
+      // continue to identify already assigned groups in the volley.
+      activeTargetId={
+        attackComposerActive ? attackIntent.focusedTargetId : activeTargetId
+      }
       unitWeapons={unitWeapons}
       selectedWeaponIds={selectedWeaponIds}
       highlightPath={highlightPath}
@@ -632,7 +633,7 @@ export function GameplayLayout({
       mpLegend={mpLegend}
       onMovementModeSelect={onMovementModeSelect}
       onHexHover={onHexHover}
-      intentComposer={intentComposer}
+      intentComposer={composerDockContext.active ? intentComposer : undefined}
       onInteractionReady={setMapInteraction}
       controls={controls}
       physicalAttackIntent={physicalAttackIntent}

@@ -193,6 +193,17 @@ it('advances a completed physical activation queue to Heat after confirmation', 
   render(<GameSessionPage />);
   await waitFor(() => expect(battle.getState().activationIndex).toBe(1));
   expect(screen.getByTestId('sp-advance-phase-button')).toBeDisabled();
+  const tray = screen.getByTestId('record-sheet-panel');
+  expect(tray).toContainElement(
+    screen.getByTestId('physical-attack-skip-button'),
+  );
+  expect(tray).toContainElement(screen.getByTestId('record-sheet-unit-name'));
+  expect(
+    screen
+      .getByTestId('physical-attack-skip-button')
+      .compareDocumentPosition(screen.getByTestId('record-sheet-unit-name')) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
   fireEvent.click(screen.getByTestId('physical-attack-skip-button'));
   await waitFor(() => expect(battle.getState().activationIndex).toBe(3));
   expect(screen.getByTestId('sp-advance-phase-button')).toBeEnabled();
@@ -203,7 +214,7 @@ it('advances a completed physical activation queue to Heat after confirmation', 
   expect(screen.queryByTestId('physical-attack-panel')).not.toBeInTheDocument();
 });
 
-it('keeps physical dock confirmation through animation-only parent recomposition', async () => {
+it('keeps physical phase confirmation through animation-only parent recomposition', async () => {
   const battle = await createBattle();
   battle.advancePhase();
   battle.advancePhase();
@@ -219,7 +230,7 @@ it('keeps physical dock confirmation through animation-only parent recomposition
   const nativeConfirm = jest.spyOn(window, 'confirm').mockImplementation(() => {
     throw new Error('Native confirmation must not block the physical phase');
   });
-  fireEvent.click(screen.getByTestId('command-btn-heat-end.end-phase'));
+  fireEvent.click(screen.getByTestId('sp-advance-phase-button'));
   expect(screen.getByRole('dialog', { name: 'End Phase?' })).toBeVisible();
 
   act(() => {
@@ -237,7 +248,7 @@ it('keeps physical dock confirmation through animation-only parent recomposition
   );
   fireEvent.click(screen.getByRole('button', { name: /^Cancel$/ }));
   expect(battle.getSession().events).toHaveLength(before);
-  fireEvent.click(screen.getByTestId('command-btn-heat-end.end-phase'));
+  fireEvent.click(screen.getByTestId('sp-advance-phase-button'));
   fireEvent.click(screen.getByRole('button', { name: 'Confirm End Phase' }));
 
   expect(battle.getState().phase).toBe(GamePhase.Heat);
@@ -255,7 +266,7 @@ it('uses the composer forecast without a separate placeholder hit-chance card', 
   expect(screen.queryByTestId('hit-chance-panel')).not.toBeInTheDocument();
 });
 
-it('advances once from the dock app dialog while cancellation preserves the real battle', async () => {
+it('advances once from the phase confirmation dialog while cancellation preserves the real battle', async () => {
   const battle = await createBattle();
   battle.advancePhase();
   expect(battle.getState().phase).toBe(GamePhase.WeaponAttack);
@@ -269,12 +280,12 @@ it('advances once from the dock app dialog while cancellation preserves the real
   });
   const before = battle.getSession().events.length;
 
-  fireEvent.click(screen.getByTestId('command-btn-heat-end.end-phase'));
+  fireEvent.click(screen.getByTestId('sp-advance-phase-button'));
   expect(screen.getByRole('dialog', { name: 'End Phase?' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: /^Cancel$/ }));
   expect(battle.getState().phase).toBe(GamePhase.WeaponAttack);
   expect(battle.getSession().events).toHaveLength(before);
-  fireEvent.click(screen.getByTestId('command-btn-heat-end.end-phase'));
+  fireEvent.click(screen.getByTestId('sp-advance-phase-button'));
   fireEvent.click(screen.getByRole('button', { name: 'Confirm End Phase' }));
 
   expect(battle.getState().phase).toBe(GamePhase.PhysicalAttack);

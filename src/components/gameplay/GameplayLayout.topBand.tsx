@@ -14,6 +14,18 @@ type PhaseQueueProjection = React.ComponentProps<
   typeof TacticalTurnRail
 >['projection'];
 
+/**
+ * Morale renders inside the compact battle header but still owns the named
+ * `morale-band` slot, so slot elections and viewport reallocation keep working.
+ */
+function wrapInMoraleBand(morale: React.ReactNode): React.ReactNode {
+  return (
+    <ShellSlot id="morale-band" ownerId="MoraleIndicator">
+      {morale}
+    </ShellSlot>
+  );
+}
+
 export function GameplayTopBand({
   projection,
   session,
@@ -61,11 +73,17 @@ export function GameplayTopBand({
             : undefined
         }
         phaseAdvanceControl={phaseAdvanceControl}
+        battleMorale={session.currentState.battleMorale}
+        wrapMorale={wrapInMoraleBand}
       />
     </ShellSlot>
   );
 }
 
+/**
+ * @deprecated Standalone morale band kept for compatibility; GameplayTopBand
+ * now mounts the `morale-band` slot inside the turn rail. Do not render both.
+ */
 export function GameplayMoraleBand({
   session,
 }: {

@@ -511,14 +511,21 @@ describe('a picked final facing never charges Jump (TurnStep.java:76-79)', () =>
       optionalRules: [],
     });
 
-    expect(maxCostForMode(hexes, MovementType.Jump)).toBe(2);
-    expect(maxCostForMode(hexes, MovementType.Run)).toBe(0);
+    // Follow-on cells carry the draft's cumulative MP: Jump ledger 1 plus up
+    // to its 2 remaining MP, so the full 3 MP Jump stays offered. The next
+    // click replaces the picked turn, so ground modes plan from ledger 1 too.
+    expect(maxCostForMode(hexes, MovementType.Jump)).toBe(3);
+    expect(maxCostForMode(hexes, MovementType.Run)).toBe(3);
+    expect(maxCostForMode(hexes, MovementType.Walk)).toBe(2);
   });
 
   it('routes the next leg with the Jump MP the facing turn leaves untouched', () => {
-    // Ground ledger 3 leaves Run 0 MP; Jump still has 3 - 1 = 2 for North 2 more.
+    // Jump has 3 - 1 = 2 MP for North 2 more; the turn never touched it.
     const click = resolveWaypointClick({
-      intent: composeWithFacing({ q: 0, r: -1 }, Facing.Southeast),
+      intent: {
+        ...composeWithFacing({ q: 0, r: -1 }, Facing.Southeast),
+        lockedMode: MovementType.Jump,
+      },
       unit,
       unitId: 'unit-a',
       capability: jumper,

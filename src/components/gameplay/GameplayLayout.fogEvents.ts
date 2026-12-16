@@ -1,16 +1,71 @@
 import { useMemo, useRef } from 'react';
 
-import type { IGameEvent, IGameSession, IHexGrid } from '@/types/gameplay';
+import type { IMovementInvalidPayload } from '@/types/gameplay/GameSessionMovementEvents';
 
+import {
+  GameEventType,
+  type IGameEvent,
+  type IGameSession,
+  type IHexGrid,
+} from '@/types/gameplay';
 import {
   redactEventsForViewer,
   type IFogEventCheckpoint,
 } from '@/utils/gameplay/fogEventProjection';
+import { isOccupancyDisclosingMovementRejection } from '@/utils/gameplay/movementRejectionDisclosure';
+
+const SAFE_MOVEMENT_REJECTION_REASON: IMovementInvalidPayload['reason'] =
+  'InvalidPath';
+const SAFE_MOVEMENT_REJECTION_DETAILS =
+  'Movement is not legal. Change the route or destination and try again.';
+
+// Copies keyed by the stored event, so every render shows the same object.
+const displayCopies = new WeakMap<IGameEvent, IGameEvent>();
+
+/**
+ * A display-only copy of a movement rejection that could name a hidden
+ * occupant's hex. It keeps the move the viewer asked for and drops the
+ * reason, details and path cost; the stored event is never touched.
+ */
+function displayMovementRejection(event: IGameEvent): IGameEvent {
+  if (event.type !== GameEventType.MovementInvalid) return event;
+  const payload = event.payload as IMovementInvalidPayload;
+  if (!isOccupancyDisclosingMovementRejection(payload.reason, payload.details))
+    return event;
+  const cached = displayCopies.get(event);
+  if (cached) return cached;
+  const safePayload: IMovementInvalidPayload = {
+    unitId: payload.unitId,
+    from: payload.from,
+    to: payload.to,
+    facing: payload.facing,
+    movementType: payload.movementType,
+    reason: SAFE_MOVEMENT_REJECTION_REASON,
+    details: SAFE_MOVEMENT_REJECTION_DETAILS,
+  };
+  const copy: IGameEvent = { ...event, payload: safePayload };
+  displayCopies.set(event, copy);
+  return copy;
+}
+
+function displayMovementRejections(
+  events: readonly IGameEvent[],
+): readonly IGameEvent[] {
+  let shown: IGameEvent[] | null = null;
+  events.forEach((event, index) => {
+    const display = displayMovementRejection(event);
+    if (display === event) return;
+    shown ??= events.slice();
+    shown[index] = display;
+  });
+  return shown ?? events;
+}
 
 /**
  * The event list the live battle page may show its viewer. Fog off: the
  * session's events, unchanged. Fog on: `redactEventsForViewer`, with the
- * same viewer, side owners and grid as the token projection.
+ * same viewer, side owners and grid as the token projection, and movement
+ * rejections that could disclose a hidden occupant shown as a safe copy.
  */
 export function useFogRedactedEvents(
   session: Pick<IGameSession, 'id' | 'events' | 'config' | 'sideOwners'>,
@@ -37,7 +92,7 @@ export function useFogRedactedEvents(
     // A pure function of the event prefix and viewer, so keeping it from a
     // render React discards is still correct for the next one.
     checkpointRef.current = checkpoint;
-    return checkpoint.delivered;
+    return displayMovementRejections(checkpoint.delivered);
   }, [
     events,
     fogOfWar,

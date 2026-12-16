@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { useTacticalLensState } from '@/hooks/gameplay/useTacticalLensState';
 
@@ -11,9 +11,14 @@ export function useGameplayLayoutLensState(
   const { applyLensLayers } = lensState;
   const setMapLayerVisibility = mapInteraction?.setLayerVisibility;
 
+  // Switching camera modes preserves manual layer choices. A lens reset
+  // uses the projection active at the time it is cleared.
+  const projection = useRef(mapInteraction?.projectionMode);
+  projection.current = mapInteraction?.projectionMode;
+
   useEffect(() => {
     if (!setMapLayerVisibility) return;
-    applyLensLayers(setMapLayerVisibility);
+    applyLensLayers(setMapLayerVisibility, projection.current);
   }, [applyLensLayers, setMapLayerVisibility]);
 
   return lensState;

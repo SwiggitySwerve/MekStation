@@ -369,7 +369,7 @@ describe('turn rail with a fogged enemy', () => {
     // Turn order stays public; posture and condition do not.
     const token = railToken(ENEMY);
     expect(token).toHaveAttribute('data-status', 'upcoming');
-    expect(token).toHaveAttribute('aria-label', `${ENEMY_NAME} — Ready`);
+    expect(token).toHaveAttribute('aria-label', `${ENEMY_NAME} — Pending`);
     expect(token).not.toHaveTextContent('Prone');
     expect(token).toBeEnabled();
   });

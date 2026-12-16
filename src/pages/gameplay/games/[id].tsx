@@ -7,7 +7,7 @@ import Head from 'next/head';
  * @spec openspec/changes/add-movement-phase-ui/specs/tactical-map-interface/spec.md
  */
 import { useRouter } from 'next/router';
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 
 import { GameplayLayout } from '@/components/gameplay/GameplayLayout';
 import { useGameSessionLifecycle } from '@/components/gameplay/pages/gameSession/GameSessionPage.lifecycle';
@@ -22,6 +22,7 @@ import {
   GameError,
   GameLoading,
 } from '@/components/gameplay/pages/GameSessionPage.states';
+import { buildQuickGameTonnageFallback } from '@/components/gameplay/quickGameTokenTonnage';
 import { SpectatorView } from '@/components/gameplay/SpectatorView';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { usePhaseQueueProjection } from '@/hooks/gameplay';
@@ -39,6 +40,7 @@ import {
   useGmTacticalInterventionSurface,
 } from '@/pages-modules/gameplay/games/gmTacticalInterventionSurface';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
+import { useQuickGameStore } from '@/stores/useQuickGameStore';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
 
 function useGameplayBindings() {
@@ -223,6 +225,14 @@ export default function GameSessionPage(): React.ReactElement {
   // battle gets no gate at all (umbrella 19.2, finding #61).
   const commandGate = useP2PCommandGate(routeContext.matchId);
   const isInteractive = Boolean(interactiveSession);
+  const quickGame = useQuickGameStore((state) => state.game);
+  const unitTonnageFallback = useMemo(
+    () =>
+      isInteractive
+        ? buildQuickGameTonnageFallback(quickGame, session)
+        : undefined,
+    [isInteractive, quickGame, session],
+  );
   const phase = session?.currentState.phase;
   const phaseQueueProjection = usePhaseQueueProjection();
   useEffect(() => {
@@ -333,6 +343,15 @@ export default function GameSessionPage(): React.ReactElement {
         <div className="flex-1 overflow-hidden">
           <GameplayLayout
             session={session}
+            planningPanel={
+              <GameSessionPlanningPanel
+                movement={movement}
+                onPhysicalAttackIntentChange={setPhysicalAttackIntent}
+                selectedPlanningWeapons={selectedPlanningWeapons}
+                selectedUnitId={ui.selectedUnitId}
+                showPlanningPanel={showPlanningPanel}
+              />
+            }
             selectedUnitId={ui.selectedUnitId}
             onUnitSelect={handleGameplayUnitSelect}
             onAction={handleInteractiveAction}
@@ -343,6 +362,7 @@ export default function GameSessionPage(): React.ReactElement {
               phaseQueueProjection.activeSide === GameSide.Player
             }
             unitWeapons={unitWeapons}
+            unitTonnageFallback={unitTonnageFallback}
             maxArmor={maxArmor}
             maxStructure={maxStructure}
             pilotNames={pilotNames}
@@ -356,8 +376,10 @@ export default function GameSessionPage(): React.ReactElement {
             onMovementModeSelect={movement.handleMovementModeSelect}
             intentComposer={{
               composerActive: movement.composerActive,
+              budgetOptions: movement.budgetOptions,
               composedLegs: movement.composedLegs,
               lastWaypointHex: movement.lastWaypointHex,
+              finalFacing: movement.finalFacing,
               onPopLastWaypoint: movement.handleWaypointBackspace,
               onFacingSelect: movement.handleFacingSelect,
             }}
@@ -369,20 +391,6 @@ export default function GameSessionPage(): React.ReactElement {
             commandGate={commandGate}
           />
         </div>
-        {/*
-         * The legacy planning panel is superseded by the Movement Intent
-         * Composer while it is active (Single Movement Authority — the
-         * composer's ledger/resolver carry the mode + MP + heat readouts the
-         * panel duplicated, and its step pad would be a second movement
-         * surface). Non-movement phases (weapons/physical planning) keep it.
-         */}
-        <GameSessionPlanningPanel
-          movement={movement}
-          onPhysicalAttackIntentChange={setPhysicalAttackIntent}
-          selectedPlanningWeapons={selectedPlanningWeapons}
-          selectedUnitId={ui.selectedUnitId}
-          showPlanningPanel={showPlanningPanel}
-        />
       </div>
     </>
   );

@@ -17,8 +17,13 @@ import type {
 } from '@/types/gameplay';
 
 import { GameplayMapPanel } from '@/components/gameplay/GameplayLayout.mapPanel';
-import { buildMinimapDots } from '@/components/gameplay/minimap/MinimapDots';
-import { worldBoundsForRadius } from '@/components/gameplay/minimap/minimapGeometry';
+import { generateHexesInRadius } from '@/components/gameplay/HexMapDisplay/renderHelpers';
+import { createTabletopProjection } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
+import {
+  minimapFrameSize,
+  worldToMinimapPixel,
+} from '@/components/gameplay/minimap/minimapGeometry';
+import { buildTabletopMinimapBoard } from '@/components/gameplay/minimap/minimapTabletop';
 import { TacticalCommandShell } from '@/components/gameplay/TacticalCommandShell';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import {
@@ -177,11 +182,15 @@ describe('3D board under fog of war', () => {
 
 describe('minimap under fog of war', () => {
   function dotAt(hex: { readonly q: number; readonly r: number }) {
-    const [dot] = buildMinimapDots(
-      [mechToken('probe', GameSide.Opponent, { position: hex })],
-      worldBoundsForRadius(3),
+    const hexes = generateHexesInRadius(3);
+    const projection = createTabletopProjection(hexes, new Map(), 0);
+    const { bounds } = buildTabletopMinimapBoard(projection, hexes);
+    const point = worldToMinimapPixel(
+      projection.screen(hex),
+      bounds,
+      minimapFrameSize(bounds),
     );
-    return { cx: String(dot.cx), cy: String(dot.cy) };
+    return { cx: String(point.x), cy: String(point.y) };
   }
 
   it('shows a last-known contact at its ghost hex and withholds an unmarked one', () => {

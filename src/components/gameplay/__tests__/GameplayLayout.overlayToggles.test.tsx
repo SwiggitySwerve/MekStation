@@ -69,10 +69,10 @@ describe('overlay hotkey toggles survive lens effect re-runs', () => {
       'true',
     );
 
-    // Uppercase A toggles the firing-arc overlay off. With the buggy
+    // Shift+A toggles the firing-arc overlay off. With the buggy
     // dep array the lens effect re-ran on the resulting re-render and
     // immediately reset the layer back to its default (visible).
-    fireEvent.keyDown(window, { key: 'A' });
+    fireEvent.keyDown(window, { key: 'A', shiftKey: true });
     expect(screen.getByTestId('overlay-toggle-arcs')).toHaveAttribute(
       'aria-pressed',
       'false',

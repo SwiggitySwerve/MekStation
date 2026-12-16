@@ -52,7 +52,7 @@ import {
   type GameplayLayoutLensState,
 } from './GameplayLayout.mainContent';
 import { RecordSheetBody } from './GameplayLayout.sections';
-import { GameplayMoraleBand, GameplayTopBand } from './GameplayLayout.topBand';
+import { GameplayTopBand } from './GameplayLayout.topBand';
 import { TacticalCommandShell } from './TacticalCommandShell';
 import { TacticalTurnRail } from './TacticalTurnRail';
 
@@ -62,6 +62,7 @@ type PhaseQueueProjection = React.ComponentProps<
 
 interface GameplayLayoutViewProps {
   readonly className: string;
+  readonly planningPanel?: React.ReactNode;
   readonly session: IGameSession;
   readonly interactiveSession:
     | (IGameplaySessionPort & IGameplaySessionIntents)
@@ -126,6 +127,7 @@ interface GameplayLayoutViewProps {
 
 export function GameplayLayoutView({
   className,
+  planningPanel,
   session,
   interactiveSession,
   phaseQueueProjection,
@@ -183,6 +185,16 @@ export function GameplayLayoutView({
   phaseAdvanceControl,
   onEventLogCollapsedChange,
 }: GameplayLayoutViewProps): React.ReactElement {
+  const eventLog = (
+    <GameplayEventLogSlot
+      visibleEvents={visibleEvents}
+      collapsed={layout.eventLogCollapsed}
+      onCollapsedChange={onEventLogCollapsedChange}
+      actorLookup={eventActorLookup}
+      weaponLookup={eventWeaponLookup}
+      floating={!isNarrow}
+    />
+  );
   const recordSheetBody = (
     <RecordSheetBody
       selectedUnitId={selectedUnitId}
@@ -207,7 +219,7 @@ export function GameplayLayoutView({
       sessionId={session.id}
     >
       <div
-        className={`bg-surface-base flex h-full flex-col overflow-y-auto ${className}`}
+        className={`bg-surface-base flex h-full min-h-0 flex-col overflow-x-hidden overflow-y-auto ${className}`}
         data-testid="gameplay-layout"
       >
         <GameplayTopBand
@@ -223,8 +235,10 @@ export function GameplayLayoutView({
           onToggleDrawer={onToggleDrawer}
           phaseAdvanceControl={phaseAdvanceControl}
         />
-        <GameplayMoraleBand session={session} />
         <GameplayMainContentArea
+          planningPanel={planningPanel}
+          eventLog={eventLog}
+          onEventLogCollapsedChange={onEventLogCollapsedChange}
           containerRef={containerRef}
           isNarrow={isNarrow}
           lensState={lensState}
@@ -285,7 +299,14 @@ export function GameplayLayoutView({
             friendlyRecordSheet={recordSheetBody}
           />
         </GameplayMobileRecordSheetDrawer>
+        {isNarrow && planningPanel}
         <GameplayActionDockSlot
+          hasPhaseAdvanceControl={phaseAdvanceControl !== undefined}
+          pendingUnitCount={
+            phaseQueueProjection.phase === actionContext.phase
+              ? phaseQueueProjection.unresolvedUnits.length
+              : undefined
+          }
           actionContext={actionContext}
           shellMode={shellMode}
           gmIntervention={gmIntervention}
@@ -302,13 +323,7 @@ export function GameplayLayoutView({
           playerSide={playerSide}
           selectedUnit={selectedUnitModel.selectedUnit}
         />
-        <GameplayEventLogSlot
-          visibleEvents={visibleEvents}
-          collapsed={layout.eventLogCollapsed}
-          onCollapsedChange={onEventLogCollapsedChange}
-          actorLookup={eventActorLookup}
-          weaponLookup={eventWeaponLookup}
-        />
+        {isNarrow && eventLog}
       </div>
     </TacticalCommandShell>
   );

@@ -444,9 +444,11 @@ export function PhysicalAttackPanel({
         <h3 className="text-text-theme-primary text-sm font-semibold">
           Physical Attacks
         </h3>
-        <p className="text-text-theme-muted text-xs">
-          Pick an adjacent enemy, then declare an attack from the row list.
-        </p>
+        {meleeTargets.length > 0 && (
+          <p className="text-text-theme-muted text-xs">
+            Pick an adjacent enemy, then declare an attack from the row list.
+          </p>
+        )}
       </header>
 
       {/* Per task 9.4: aria-live phase announcement. `aria-live=polite`

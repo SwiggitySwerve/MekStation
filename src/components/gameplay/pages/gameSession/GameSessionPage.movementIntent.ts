@@ -24,19 +24,23 @@
  *    from the current anchor to the clicked hex via `routeLegMemoized`; a click
  *    on the current last waypoint is a pop signal.
  *
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import { withSameHexMovementOptions } from '@/components/gameplay/HexMapDisplay/HexCell.movementOptionSummaries';
 import {
-  selectAffordableBudgets,
+  selectIntentWithoutSameHexTurn,
   selectLedgerTotalMp,
   selectLedgerTotalMpForMode,
+  selectRouteCheckedAffordableBudgets,
+  selectRouteCheckedBudgetOptions,
   type IBudgetProjectionContext,
 } from '@/stores/useGameplayStore.movementIntent';
 import {
   Facing,
   MovementType,
+  type IBudgetOption,
   type IEnvironmentalConditions,
   type IHexCoordinate,
   type IHexGrid,
@@ -51,13 +55,13 @@ import {
   calculateGroundPathTurningMpCost,
   facingForPathEnd,
 } from '@/utils/gameplay/movement/eventPath';
+import { facingForHexTransition } from '@/utils/gameplay/movement/groundTurnPricing';
 import { groundTurnRulesForUnit } from '@/utils/gameplay/movement/groundTurnRules';
 import {
   remainingMpForMode,
   routeLegMemoized,
   withSingleStepForwardLateralEnvelopeHexes,
   type IRouteAnchor,
-  type IRouteLegRequest,
 } from '@/utils/gameplay/movement/intentRouting';
 import {
   maneuveringAceLateralShiftDirection,
@@ -67,10 +71,17 @@ import { deriveReachableHexes } from '@/utils/gameplay/movement/reachable';
 import { resolveStandingPostureAccounting } from '@/utils/gameplay/movement/standaloneStandUp';
 
 import {
+  buildFollowOnEnvelopeHexes,
+  cumulativeIntentMpCost,
+  pricedIntentLeg,
+  resolveIntentModeLegContext,
+  type IIntentModeLegContext,
+  type IIntentModeLegInputs,
+} from './GameSessionPage.movementIntent.followOn';
+import {
   buildIntentMovementContext,
   envelopeRangeCostAgainstRemaining,
   hasStandUpPostureBeforeLocomotion,
-  implicitStandingMpCostForIntent,
   intentStartsAfterStanding,
   resolveIntentBudgetInputs,
   resolveIntentCapability,
@@ -130,8 +141,10 @@ function composedPath(
 /**
  * The turning MP a final facing adds past the end of the composed path,
  * priced by the shared turning and single-step forward lateral shift owners
- * with the unit's turn rules — exactly what Lock In adds for that facing. 0
- * when no locomotion path is composed.
+ * with the unit's turn rules — exactly what Lock In adds for that facing.
+ *
+ * With no waypoint it prices a same-hex turn at the start hex as a ground
+ * move (`sameHexTurnMpCost`), never as a free Jump turn.
  */
 export function finalFacingTurningMpCost(
   intent: IMovementIntentState,
@@ -141,7 +154,15 @@ export function finalFacingTurningMpCost(
   hasJustStood = false,
 ): number {
   const legs = composedLegs(intent);
-  if (legs.length === 0) return 0;
+  if (legs.length === 0) {
+    return sameHexTurnMpCost(
+      intent,
+      unit,
+      capability,
+      finalFacing,
+      hasJustStood,
+    );
+  }
   if (intent.lockedMode === MovementType.Jump) return 0;
   const mode = intent.lockedMode ?? MovementType.Walk;
   const resolvedCapability = resolveIntentCapability(unit, capability);
@@ -193,6 +214,40 @@ export function finalFacingTurningMpCost(
   return Math.max(0, committedTurning - alreadyChargedTurning);
 }
 
+/**
+ * The turning MP of a same-hex turn from the unit's facing to `finalFacing`:
+ * the shared ground turning owner over the path `[position]`, with the unit's
+ * turn rules. Turns right after standing (an explicit or implicit stand, or a
+ * hull-down exit) are free (MegaMek 48fcb2f64 `GetUpStep.java:63`,
+ * `TurnStep.java:78`); the stand itself is charged by the budget owner.
+ */
+function sameHexTurnMpCost(
+  intent: IMovementIntentState,
+  unit: IUnitGameState,
+  capability: IMovementCapability | null,
+  finalFacing: Facing,
+  hasJustStood: boolean,
+): number {
+  const mode =
+    intent.lockedMode === MovementType.Run
+      ? MovementType.Run
+      : MovementType.Walk;
+  const resolvedCapability = resolveIntentCapability(unit, capability);
+  return calculateGroundPathTurningMpCost({
+    path: [unit.position],
+    fromFacing: unit.facing,
+    toFacing: finalFacing,
+    startsAfterStanding: intentStartsAfterStanding(
+      selectIntentWithoutSameHexTurn(intent),
+      unit,
+      resolvedCapability,
+      mode,
+      hasJustStood,
+    ),
+    turnRules: groundTurnRulesForUnit(unit, resolvedCapability),
+  });
+}
+
 /** The current last waypoint hex, or `null` when the path is empty. */
 export function lastWaypointHex(
   intent: IMovementIntentState,
@@ -212,23 +267,80 @@ export function restoredFacingAfterPop(
 ): Facing {
   const legs = composedLegs(intent);
   if (legs.length <= 1) return unit.facing;
-  // The facing arriving at the new last waypoint is the direction of travel of
-  // the leg that will become last (its `to.facingChange` records the hexsides
-  // turned; a single-step forward lateral leg keeps `unit.facing`).
-  const priorLeg = legs[legs.length - 2];
+  return legArrivalFacing(legs, legs.length - 2, unit);
+}
+
+/**
+ * The facing the unit arrives at `legs[index]`'s waypoint with, as appending
+ * that leg recorded it: the direction of travel into the waypoint (its
+ * `to.facingChange` records the hexsides turned), except that a single-step
+ * forward lateral first leg keeps `unit.facing`.
+ */
+function legArrivalFacing(
+  legs: readonly ILocomotionLeg[],
+  index: number,
+  unit: IUnitGameState,
+): Facing {
+  const leg = legs[index];
   if (
-    legs.length === 2 &&
-    priorLeg.path.length === 1 &&
-    priorLeg.to.facingChange === 0 &&
+    index === 0 &&
+    leg.path.length === 1 &&
+    leg.to.facingChange === 0 &&
     maneuveringAceLateralShiftDirection({
       from: unit.position,
-      to: priorLeg.to.hex,
+      to: leg.to.hex,
       facing: unit.facing,
     }) !== null
   ) {
     return unit.facing;
   }
-  return facingFromLegPath(priorLeg, unit.facing);
+  return facingFromLegPath(leg, unit.facing);
+}
+
+/**
+ * The draft as the next waypoint click leaves it before adding its leg: a
+ * drafted same-hex turn is replaced, and a final facing picked at the last
+ * waypoint resets to the arrival facing with no turning MP
+ * (`appendWaypointReducer`). Hover, the follow-on envelope, click routing and
+ * the budgets they route under all plan from this view, so a turn the click
+ * discards is never charged, never shortens a mode's range and never hides a
+ * mode it alone puts over budget. The stored draft keeps the turn until a
+ * click. Returns `intent` itself when nothing would be replaced.
+ */
+export function selectIntentForNextWaypoint(
+  intent: IMovementIntentState,
+  unit: IUnitGameState,
+): IMovementIntentState {
+  const withoutSameHexTurn = selectIntentWithoutSameHexTurn(intent);
+  const index = withoutSameHexTurn.items.findIndex(
+    (item) => item.kind === 'locomotion',
+  );
+  const locomotion = withoutSameHexTurn.items[index];
+  if (locomotion?.kind !== 'locomotion' || locomotion.legs.length === 0) {
+    return withoutSameHexTurn;
+  }
+  const arrivalFacing = legArrivalFacing(
+    locomotion.legs,
+    locomotion.legs.length - 1,
+    unit,
+  );
+  if (
+    locomotion.finalFacingMpCost === undefined &&
+    locomotion.finalFacing === arrivalFacing
+  ) {
+    return withoutSameHexTurn;
+  }
+  const replaced = {
+    kind: 'locomotion' as const,
+    legs: locomotion.legs,
+    finalFacing: arrivalFacing,
+  };
+  return {
+    ...withoutSameHexTurn,
+    items: withoutSameHexTurn.items.map((item, i) =>
+      i === index ? replaced : item,
+    ),
+  };
 }
 
 /**
@@ -240,30 +352,7 @@ function facingFromLegPath(leg: ILocomotionLeg, fallback: Facing): Facing {
   if (path.length === 0) return fallback;
   const to = path[path.length - 1];
   const from = path.length >= 2 ? path[path.length - 2] : leg.from.hex;
-  return facingBetween(from, to, fallback);
-}
-
-/** Axial direction → `Facing` index (flat-top hex, matches the engine). */
-function facingBetween(
-  from: IHexCoordinate,
-  to: IHexCoordinate,
-  fallback: Facing,
-): Facing {
-  const dq = to.q - from.q;
-  const dr = to.r - from.r;
-  // Axial neighbour deltas ordered N, NE, SE, S, SW, NW (Facing enum order).
-  const deltas: readonly (readonly [number, number])[] = [
-    [0, -1],
-    [1, -1],
-    [1, 0],
-    [0, 1],
-    [-1, 1],
-    [-1, 0],
-  ];
-  for (let i = 0; i < deltas.length; i++) {
-    if (deltas[i][0] === dq && deltas[i][1] === dr) return i as Facing;
-  }
-  return fallback;
+  return facingForHexTransition(from, to) ?? fallback;
 }
 
 // ---------------------------------------------------------------------------
@@ -279,6 +368,55 @@ export interface IIntentEnvelopeParams {
   readonly environmentalConditions: IEnvironmentalConditions | undefined;
   readonly optionalRules: readonly string[];
   readonly hasJustStood?: boolean;
+  /**
+   * Affordable subset of the map's checked budget options, if available,
+   * derived from `selectIntentForNextWaypoint(intent, unit)`.
+   */
+  readonly affordableBudgets?: readonly IBudgetOption[];
+  /** Follow-on legs: the occupant id routing may re-enter (default `unit.id`). */
+  readonly unitId?: string;
+  /** Follow-on legs: the caller's route memo, shared with hover and click. */
+  readonly routeCache?: Map<string, ILocomotionLeg | null>;
+  readonly terrainRevision?: number | string;
+}
+
+export interface IIntentAffordableBudgetParams {
+  readonly intent: IMovementIntentState;
+  readonly unit: IUnitGameState;
+  readonly capability: IMovementCapability;
+  readonly grid: IHexGrid;
+  readonly budgetContext: IBudgetProjectionContext;
+  readonly environmentalConditions: IEnvironmentalConditions | undefined;
+  readonly optionalRules?: readonly string[];
+  readonly hasJustStood?: boolean;
+}
+
+/**
+ * All modes for the dock's ledger, checked once on the visible grid. The map
+ * and the resolver use the affordable subset of this result.
+ */
+export function selectIntentBudgetOptions({
+  intent,
+  unit,
+  capability,
+  grid,
+  budgetContext,
+  environmentalConditions,
+  optionalRules,
+  hasJustStood = false,
+}: IIntentAffordableBudgetParams): readonly IBudgetOption[] {
+  const resolvedCapability =
+    resolveIntentCapability(unit, capability) ?? capability;
+  const resolved = resolveIntentBudgetInputs({
+    unit,
+    budgetContext: { ...budgetContext, capability: resolvedCapability },
+    environmentalConditions,
+    hasJustStood,
+  });
+  return selectRouteCheckedBudgetOptions(intent, resolved.budgetContext, {
+    grid,
+    optionalRules,
+  });
 }
 
 /**
@@ -288,9 +426,13 @@ export interface IIntentEnvelopeParams {
  * simultaneously (Walk cyan / Run yellow / Jump red). A budget whose remaining
  * MP is 0 contributes no hexes — "a budget made entirely unaffordable SHALL
  * have no envelope rendered".
+ *
+ * Before the first waypoint the envelope is the unit's own projection. After
+ * it, each mode is projected from the last waypoint exactly as a click routes
+ * the next leg (`buildFollowOnEnvelopeHexes`), carrying cumulative MP.
  */
 export function buildIntentEnvelopeHexes({
-  intent,
+  intent: draft,
   unit,
   capability,
   grid,
@@ -298,7 +440,12 @@ export function buildIntentEnvelopeHexes({
   environmentalConditions,
   optionalRules,
   hasJustStood = false,
+  affordableBudgets,
+  unitId,
+  routeCache,
+  terrainRevision,
 }: IIntentEnvelopeParams): readonly IMovementRangeHex[] {
+  const intent = selectIntentForNextWaypoint(draft, unit);
   const resolvedCapability =
     resolveIntentCapability(unit, capability) ?? capability;
   const resolved = resolveIntentBudgetInputs({
@@ -307,8 +454,41 @@ export function buildIntentEnvelopeHexes({
     environmentalConditions,
     hasJustStood,
   });
-  const affordable = selectAffordableBudgets(intent, resolved.budgetContext);
+  const affordable =
+    affordableBudgets ??
+    selectRouteCheckedAffordableBudgets(intent, resolved.budgetContext, {
+      grid,
+      optionalRules,
+    });
   if (affordable.length === 0) return [];
+
+  if (composedLegs(intent).length > 0) {
+    const { legInputs } = intentLegInputs({
+      intent,
+      unit,
+      unitId: unitId ?? resolved.budgetContext.unitId ?? unit.id,
+      capability,
+      grid,
+      budgetContext,
+      environmentalConditions,
+      optionalRules,
+      hasJustStood,
+      terrainRevision,
+      anchor: currentPathAnchor(intent, unit),
+    });
+    const contexts: IIntentModeLegContext[] = [];
+    for (const budget of affordable) {
+      if (intent.lockedMode && budget.mode !== intent.lockedMode) continue;
+      const context = resolveIntentModeLegContext(legInputs, budget.mode);
+      if (context) contexts.push(context);
+    }
+    return buildFollowOnEnvelopeHexes({
+      unit,
+      contexts,
+      environmentalConditions: resolved.environmentalConditions,
+      routeCache: routeCache ?? new Map(),
+    });
+  }
 
   const ruleOptions = {
     environmentalConditions: resolved.environmentalConditions,
@@ -316,7 +496,6 @@ export function buildIntentEnvelopeHexes({
     hasJustStood: resolved.hasJustStood,
   };
   const standUpAlreadyInLedger = hasStandUpPostureBeforeLocomotion(intent);
-  const isFirstLeg = composedLegs(intent).length === 0;
   const byHex = new Map<string, IMovementRangeHex[]>();
 
   for (const budget of affordable) {
@@ -361,17 +540,15 @@ export function buildIntentEnvelopeHexes({
       'normal',
       ruleOptions,
     );
-    const envelope = isFirstLeg
-      ? withSingleStepForwardLateralEnvelopeHexes({
-          envelope: rawEnvelope,
-          unit,
-          mode: budget.mode,
-          grid,
-          capability: resolvedCapability,
-          standUpMode: 'normal',
-          ruleOptions,
-        })
-      : rawEnvelope;
+    const envelope = withSingleStepForwardLateralEnvelopeHexes({
+      envelope: rawEnvelope,
+      unit,
+      mode: budget.mode,
+      grid,
+      capability: resolvedCapability,
+      standUpMode: 'normal',
+      ruleOptions,
+    });
     for (const rangeHex of envelope) {
       const effectiveRangeCost = envelopeRangeCostAgainstRemaining(
         rangeHex,
@@ -416,6 +593,13 @@ interface IRouteIntentBaseParams {
   readonly environmentalConditions?: IEnvironmentalConditions;
   readonly optionalRules?: readonly string[];
   readonly hasJustStood?: boolean;
+  /**
+   * The still-affordable budgets whose composed route Lock In accepts, when
+   * the caller already derived them for `selectIntentForNextWaypoint` of this
+   * intent (the hook memoizes them once per composition so hover does not
+   * re-check the route per hex).
+   */
+  readonly affordableBudgets?: readonly IBudgetOption[];
 }
 
 export interface IResolveHoverParams extends IRouteIntentBaseParams {
@@ -435,13 +619,18 @@ export function resolveIntentHoverPreview(
   const { intent, unit, hoveredHex } = params;
   if (!hoveredHex) return null;
   const anchor = currentPathAnchor(intent, unit);
-  const ledgerTotal = selectLedgerTotalMp(intent);
+  // Under a locked mode the ledger is that mode's price (a Jump pays hex
+  // distance and no turn); otherwise the ground total.
+  const ledgerTotal = intent.lockedMode
+    ? selectLedgerTotalMpForMode(intent, intent.lockedMode)
+    : selectLedgerTotalMp(intent);
 
   // Hovering the anchor itself is a no-op (facing-only) — no leg to preview.
   if (hexEquals(anchor.hex, hoveredHex)) return null;
 
   const routed = routeCheapestLeg({
     ...params,
+    intent: selectIntentForNextWaypoint(intent, unit),
     anchor,
     to: hoveredHex,
   });
@@ -452,11 +641,7 @@ export function resolveIntentHoverPreview(
 
   return {
     path: [anchor.hex, ...routed.leg.path],
-    cumulativeMpCost:
-      selectLedgerTotalMpForMode(intent, routed.mode) -
-      routed.replacedFinalFacingCost +
-      routed.implicitStandingCost +
-      routed.leg.mpCost,
+    cumulativeMpCost: cumulativeIntentMpCost(routed.context, routed.leg.mpCost),
     unreachable: false,
   };
 }
@@ -503,6 +688,7 @@ export function resolveWaypointClick(
 
   const routed = routeCheapestLeg({
     ...params,
+    intent: selectIntentForNextWaypoint(intent, unit),
     anchor,
     to: clickedHex,
   });
@@ -526,10 +712,9 @@ interface RouteCheapestLegParams extends IRouteIntentBaseParams {
 
 interface RoutedLegMatch {
   readonly leg: ILocomotionLeg;
-  readonly implicitStandingCost: number;
+  readonly context: IIntentModeLegContext;
   readonly mode: MovementType;
   readonly finalFacing: Facing;
-  readonly replacedFinalFacingCost: number;
 }
 
 /**
@@ -552,104 +737,44 @@ function routeCheapestLeg({
   environmentalConditions,
   optionalRules,
   hasJustStood = false,
+  affordableBudgets,
 }: RouteCheapestLegParams): RoutedLegMatch | null {
-  const resolvedCapability =
-    resolveIntentCapability(unit, capability) ?? capability;
-  const resolved = resolveIntentBudgetInputs({
+  const { resolvedCapability, resolved, legInputs } = intentLegInputs({
+    intent,
     unit,
-    budgetContext: { ...budgetContext, capability: resolvedCapability },
+    unitId,
+    capability,
+    grid,
+    budgetContext,
     environmentalConditions,
+    optionalRules,
     hasJustStood,
+    terrainRevision,
+    anchor,
   });
+  // Only modes whose composed route Lock In accepts may extend it: a leg
+  // appended under a mode the route so far cannot commit in would offer
+  // budgets the engine rejects.
   const modes: readonly MovementType[] = intent.lockedMode
     ? [intent.lockedMode]
-    : selectAffordableBudgets(intent, resolved.budgetContext).map(
-        (budget) => budget.mode,
-      );
-  const legs = composedLegs(intent);
-  const startsMove = legs.length === 0;
-  const turnRules = groundTurnRulesForUnit(unit, resolvedCapability);
-  const locomotion = intent.items.find((item) => item.kind === 'locomotion');
-  const existingFinalFacingCost =
-    locomotion?.kind === 'locomotion' ? (locomotion.finalFacingMpCost ?? 0) : 0;
+    : (
+        affordableBudgets ??
+        selectRouteCheckedAffordableBudgets(intent, resolved.budgetContext, {
+          grid,
+          optionalRules,
+        })
+      ).map((budget) => budget.mode);
+  const startsMove = legInputs.legs.length === 0;
 
   for (const mode of modes) {
-    if (
-      mode === MovementType.Jump &&
-      (unit.prone === true ||
-        unit.hullDown === true ||
-        resolved.hasJustStood === true)
-    ) {
-      continue;
-    }
-    const implicitStandingCost = implicitStandingMpCostForIntent(
-      intent,
-      unit,
-      resolvedCapability,
+    const context = resolveIntentModeLegContext(
+      { ...legInputs, capability: resolvedCapability },
       mode,
-      resolved.hasJustStood,
     );
-    const intentStartsAfterStand = intentStartsAfterStanding(
-      intent,
-      unit,
-      resolvedCapability,
-      mode,
-      resolved.hasJustStood,
-    );
-    const startsAfterStanding = startsMove && intentStartsAfterStand;
-    const movementContext = buildIntentMovementContext(
-      mode,
-      unit,
-      resolvedCapability,
-      {
-        environmentalConditions: resolved.environmentalConditions,
-        optionalRules,
-      },
-    );
-    const forfeitedLateralDiscount =
-      !startsMove && mode !== MovementType.Jump && legs.length === 1
-        ? singleStepLateralTurningPricing({
-            legs,
-            path: composedPath(intent, unit),
-            unit,
-            capability: resolvedCapability,
-            mode,
-            startsAfterStanding: intentStartsAfterStand,
-            turnRules,
-            movementContext,
-          }).forfeitedDiscountOnNextLeg
-        : 0;
-    const extraConsumedForForfeited =
-      forfeitedLateralDiscount > 0
-        ? Math.max(0, forfeitedLateralDiscount - existingFinalFacingCost)
-        : 0;
-    const request: IRouteLegRequest = {
-      unitId,
-      grid,
-      from: anchor,
-      to,
-      mode,
-      capability: resolvedCapability,
-      currentHeat: resolved.budgetContext.currentHeat,
-      consumedMp:
-        selectLedgerTotalMpForMode(intent, mode) +
-        implicitStandingCost +
-        extraConsumedForForfeited,
-      startsMove,
-      movementContext,
-      turnRules,
-      startsAfterStanding,
-      terrainRevision,
-    };
-    const routedLeg = routeLegMemoized(request, routeCache);
+    if (!context) continue;
+    const routedLeg = routeLegMemoized({ ...context.request, to }, routeCache);
     if (routedLeg) {
-      const leg =
-        forfeitedLateralDiscount > 0
-          ? {
-              ...routedLeg,
-              mpCost: routedLeg.mpCost + forfeitedLateralDiscount,
-            }
-          : routedLeg;
+      const leg = pricedIntentLeg(context, routedLeg);
       const isSingleStepLateral =
         startsMove &&
         mode !== MovementType.Jump &&
@@ -662,15 +787,63 @@ function routeCheapestLeg({
         }) !== null;
       return {
         leg,
-        implicitStandingCost,
+        context,
         mode,
         finalFacing: isSingleStepLateral
           ? anchor.facing
           : facingFromLegPath(leg, anchor.facing),
-        replacedFinalFacingCost:
-          forfeitedLateralDiscount > 0 ? existingFinalFacingCost : 0,
       };
     }
   }
   return null;
+}
+
+interface IIntentLegInputsParams {
+  readonly intent: IMovementIntentState;
+  readonly unit: IUnitGameState;
+  readonly unitId: string;
+  readonly capability: IMovementCapability;
+  readonly grid: IHexGrid;
+  readonly budgetContext: IBudgetProjectionContext;
+  readonly environmentalConditions: IEnvironmentalConditions | undefined;
+  readonly optionalRules?: readonly string[];
+  readonly hasJustStood: boolean;
+  readonly terrainRevision?: number | string;
+  readonly anchor: IRouteAnchor;
+}
+
+/** Resolve the draft's routing inputs once for click, hover and envelope. */
+function intentLegInputs(params: IIntentLegInputsParams): {
+  readonly resolvedCapability: IMovementCapability;
+  readonly resolved: ReturnType<typeof resolveIntentBudgetInputs>;
+  readonly legInputs: IIntentModeLegInputs;
+} {
+  const { intent, unit, capability } = params;
+  const resolvedCapability =
+    resolveIntentCapability(unit, capability) ?? capability;
+  const resolved = resolveIntentBudgetInputs({
+    unit,
+    budgetContext: { ...params.budgetContext, capability: resolvedCapability },
+    environmentalConditions: params.environmentalConditions,
+    hasJustStood: params.hasJustStood,
+  });
+  return {
+    resolvedCapability,
+    resolved,
+    legInputs: {
+      intent,
+      unit,
+      unitId: params.unitId,
+      capability: resolvedCapability,
+      grid: params.grid,
+      currentHeat: resolved.budgetContext.currentHeat,
+      environmentalConditions: resolved.environmentalConditions,
+      optionalRules: params.optionalRules,
+      hasJustStood: resolved.hasJustStood,
+      anchor: params.anchor,
+      legs: composedLegs(intent),
+      composedPath: composedPath(intent, unit),
+      terrainRevision: params.terrainRevision,
+    },
+  };
 }

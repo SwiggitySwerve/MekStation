@@ -10,19 +10,18 @@ describe('tactical map combat scenarios', () => {
       rangeBracket: 'medium',
       attackable: true,
       targetVisibilityState: 'mixed',
-      targetUnitIds: [
-        'medium-target',
-        'same-hex-hidden-contact',
-        'same-hex-last-known-contact',
-      ],
+      // The hidden contact really stands on this hex, but the viewer has
+      // never observed it there: only the visible target and the
+      // last-known ghost recorded on this hex may be listed.
+      targetUnitIds: ['medium-target', 'same-hex-last-known-contact'],
       visibleTargetUnitIds: ['medium-target'],
-      obscuredTargetUnitIds: [
-        'same-hex-hidden-contact',
-        'same-hex-last-known-contact',
-      ],
+      obscuredTargetUnitIds: ['same-hex-last-known-contact'],
       validTargetUnitIds: ['medium-target'],
       weaponIdsAvailable: ['medium-laser', 'extreme-lrm'],
     });
+    expect(
+      JSON.stringify(combatScenario.tacticalMapMixedVisibilityCombatProjection),
+    ).not.toContain('same-hex-hidden-contact');
     expect(
       combatScenario.tacticalMapMixedVisibilityCombatProjection
         .attackInvalidReason,

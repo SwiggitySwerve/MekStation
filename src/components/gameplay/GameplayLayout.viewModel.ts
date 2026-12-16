@@ -3,7 +3,6 @@ import type {
   IGameCreatedPayload,
   IGameSession,
   IHexCoordinate,
-  IHexGrid,
   IUnitToken,
   IWeaponStatus,
 } from '@/types/gameplay';
@@ -15,7 +14,16 @@ import {
 } from '@/lib/gameplay/unitStateToToken';
 import { Facing, GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { readBattleDeployment } from '@/utils/gameplay/deployPlacement';
-import { canPlayerSeeUnit } from '@/utils/gameplay/visibility';
+import {
+  deriveTokenVisibility,
+  type ITokenVisibility,
+  type IViewerVisibility,
+} from '@/utils/gameplay/viewerVisibility';
+
+export {
+  buildUnitInfoLookup,
+  isUnitHiddenFromViewer,
+} from '@/utils/gameplay/viewerVisibility';
 
 const DEFAULT_FOG_SENSOR_RANGE = 10;
 
@@ -23,16 +31,6 @@ const DEFAULT_FOG_SENSOR_RANGE = 10;
 export interface IFogContactObservation {
   readonly position: IHexCoordinate;
   readonly facing: Facing;
-}
-
-export function buildUnitInfoLookup(
-  units: IGameSession['units'],
-): Record<string, { name: string; side: GameSide }> {
-  const lookup: Record<string, { name: string; side: GameSide }> = {};
-  for (const unit of units) {
-    lookup[unit.id] = { name: unit.name, side: unit.side };
-  }
-  return lookup;
 }
 
 export function buildEventActorLookup(
@@ -59,18 +57,9 @@ export function buildEventWeaponLookup(
   return lookup;
 }
 
-interface ITokenVisibility {
-  readonly isHidden: boolean;
-  readonly isOwnedSide: boolean;
-  readonly isVisibleEnemy: boolean;
-  readonly canBeTargetedByViewer: boolean;
-}
-
-export interface IBuildGameplayTokensParams {
+export interface IBuildGameplayTokensParams extends IViewerVisibility {
   readonly currentState: IGameSession['currentState'];
-  readonly config: IGameSession['config'];
   readonly session: IGameSession;
-  readonly unitInfoLookup: Record<string, { name: string; side: GameSide }>;
   readonly selectedUnitId: string | null;
   readonly validTargetIds: readonly string[];
   readonly activeTargetId: string | null;
@@ -88,12 +77,6 @@ export interface IBuildGameplayTokensParams {
    * rules-backed reason NO weapon of the composing unit can engage it.
    */
   readonly attackInfeasibleReasonByUnitId?: Readonly<Record<string, string>>;
-  readonly playerSide: GameSide;
-  readonly localFogPlayerId: string;
-  readonly visibilityState: IGameSession['currentState'] & {
-    readonly sideOwners: IGameSession['sideOwners'] | null;
-    readonly grid?: IHexGrid;
-  };
   /**
    * Audit 2026-06-09 G (W5.1a): per-session fog contact memory,
    * threaded in by the host component (GameplayLayout keeps it in a
@@ -106,57 +89,14 @@ export interface IBuildGameplayTokensParams {
   readonly fogContactMemory?: Map<string, IFogContactObservation>;
   /** Unit whose activation it is (phase queue projection); marked on the board. */
   readonly activeUnitId?: string | null;
+  /**
+   * Display-only tonnage by session unit id for units whose session record
+   * omits it. Sizes map miniatures only; the session's own tonnage wins.
+   */
+  readonly tonnageFallbackByUnitId?: Readonly<Record<string, number>>;
 }
-
-type ViewerFogParams = Pick<
-  IBuildGameplayTokensParams,
-  'config' | 'playerSide' | 'localFogPlayerId' | 'visibilityState'
->;
 
 const UNKNOWN_UNIT_INFO = { name: 'Unknown', side: GameSide.Player } as const;
-
-/**
- * Whether fog hides a unit's live state from the viewer: the rule every
- * token's `fogStatus` comes from (hidden ⇔ not `'visible'`). Panels and
- * commands that read a unit's live state use it, so they agree with the map.
- * Fails closed: under fog, a unit with no live state, or one the roster does
- * not list (unknown owner), counts as hidden.
- */
-export function isUnitHiddenFromViewer(
-  params: ViewerFogParams & Pick<IBuildGameplayTokensParams, 'unitInfoLookup'>,
-  unitId: string,
-): boolean {
-  const state = params.visibilityState.units[unitId];
-  if (!state) return params.config.fogOfWar === true;
-  return deriveTokenVisibility(
-    params,
-    unitId,
-    params.unitInfoLookup[unitId],
-    state,
-  ).isHidden;
-}
-
-function deriveTokenVisibility(
-  params: ViewerFogParams,
-  unitId: string,
-  unitInfo: { readonly name: string; readonly side: GameSide } | undefined,
-  state: IGameSession['currentState']['units'][string],
-): ITokenVisibility {
-  const isFogActive = params.config.fogOfWar === true;
-  // A unit the roster does not list has no known owner: under fog it is a
-  // hidden enemy, never the viewer's own or a visible contact.
-  const isOwnedSide = unitInfo?.side === params.playerSide;
-  const isVisibleEnemy =
-    unitInfo !== undefined &&
-    canPlayerSeeUnit(params.localFogPlayerId, unitId, params.visibilityState);
-  const isHidden = isFogActive && !isOwnedSide && !isVisibleEnemy;
-  return {
-    isHidden,
-    isOwnedSide,
-    isVisibleEnemy,
-    canBeTargetedByViewer: !isHidden && !state.destroyed,
-  };
-}
 
 function recordVisibleFogContact(
   params: IBuildGameplayTokensParams,
@@ -280,6 +220,9 @@ export function buildGameplayTokens(
     params.config.fogOfWar === true
       ? deployObservationsFor(params.session)
       : new Map<string, IFogContactObservation>();
+  const sessionUnits = new Map(
+    params.session.units.map((unit) => [unit.id, unit]),
+  );
   return Object.entries(params.currentState.units).flatMap(
     ([unitId, state]) => {
       const unitInfo = params.unitInfoLookup[unitId] || UNKNOWN_UNIT_INFO;
@@ -302,11 +245,19 @@ export function buildGameplayTokens(
       );
       if (!fog) return [];
 
+      const sessionUnit = sessionUnits.get(unitId);
       return [
         unitStateToToken(
           unitId,
           state,
-          unitInfo,
+          {
+            ...unitInfo,
+            unitType: sessionUnit?.unitType,
+            tonnage: sessionUnit
+              ? (sessionUnit.tonnage ??
+                params.tonnageFallbackByUnitId?.[unitId])
+              : undefined,
+          },
           buildTokenFlags(params, unitId, unitInfo, visibility),
           fog,
           visibility.isHidden,

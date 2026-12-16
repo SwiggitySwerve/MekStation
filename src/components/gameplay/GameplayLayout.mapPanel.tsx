@@ -35,9 +35,22 @@ import { WaypointLayer } from './overlays/WaypointLayer';
 import { PhaseChangeAnnouncer } from './PhaseChangeAnnouncer';
 import { ShellSlot } from './TacticalCommandShell';
 
+/**
+ * While the movement composer owns the movement choice, the map legend is a
+ * passive colour key: it must not show the legacy planned mode as current.
+ */
+export function composerMapLegendState(
+  mpLegend: MapMovementPointLegendState | undefined,
+  composerActive: boolean,
+): MapMovementPointLegendState | undefined {
+  if (!mpLegend || !composerActive) return mpLegend;
+  return { ...mpLegend, keyOnly: true };
+}
+
 export function GameplayMapPanel({
   isNarrow,
   mapPanelWidth,
+  mapTools,
   session,
   tokens,
   visibleEvents,
@@ -64,6 +77,7 @@ export function GameplayMapPanel({
 }: {
   readonly isNarrow: boolean;
   readonly mapPanelWidth: number;
+  readonly mapTools?: React.ReactNode;
   readonly session: IGameSession;
   readonly tokens: readonly IUnitToken[];
   readonly visibleEvents: readonly IGameEvent[];
@@ -106,6 +120,7 @@ export function GameplayMapPanel({
   });
   const composerActive = Boolean(intentComposer?.composerActive);
   const composedLegs = intentComposer?.composedLegs ?? [];
+  const facingAnchor = intentComposer?.lastWaypointHex ?? selectedHex;
   const view3d = controls.view3d;
   const view3dToggleRef = useRef<HTMLButtonElement>(null);
   // A lost context unmounts the 3D view; keep keyboard focus on the toggle
@@ -126,12 +141,12 @@ export function GameplayMapPanel({
   return (
     <ShellSlot id="map-center" ownerId="HexMapDisplay">
       <div
-        className="relative flex-shrink-0"
-        style={{ width: isNarrow ? '100%' : `${mapPanelWidth}%` }}
+        className="relative min-w-0 flex-1"
         data-testid="map-panel"
         data-map-panel-width={mapPanelWidth}
       >
         <HexMapDisplay
+          projectionMode="tabletop"
           radius={session.config.mapRadius}
           tokens={mapTokens}
           mapId={session.id}
@@ -150,11 +165,10 @@ export function GameplayMapPanel({
           highlightPath={highlightPath}
           hoverMpCost={hoverMpCost}
           hoverUnreachable={hoverUnreachable}
-          mpLegend={mpLegend}
+          mpLegend={composerMapLegendState(mpLegend, composerActive)}
           // Single Movement Authority: when the composer owns the HUD the in-map
-          // MP legend is a NON-INTERACTIVE readout — the composer is the sole
-          // movement selector, so we withhold the mode-select callback (the
-          // legend then renders its swatches with no clickable affordance).
+          // MP legend is a passive key — the composer is the sole movement
+          // selector, so we withhold the mode-select callback as well.
           onMovementModeSelect={
             composerActive ? undefined : onMovementModeSelect
           }
@@ -206,6 +220,16 @@ export function GameplayMapPanel({
           }
           overlayChildren={
             <>
+              {!isNarrow && (
+                <>
+                  <div
+                    aria-hidden="true"
+                    data-map-fit-inset
+                    className="pointer-events-none absolute inset-y-0 right-0 w-(--tactical-tray-width)"
+                  />
+                  {mapTools}
+                </>
+              )}
               <MapOverlayChildren
                 mapRadius={session.config.mapRadius}
                 tokens={mapTokens}
@@ -220,9 +244,12 @@ export function GameplayMapPanel({
                 helpOpen={controls.helpOpen}
                 onCloseHelp={controls.handleCloseHelp}
               />
-              {composerActive && intentComposer?.lastWaypointHex && (
+              {intentComposer?.composerActive && facingAnchor && (
                 <FacingPickerOverlay
-                  anchorHex={intentComposer.lastWaypointHex}
+                  key={selectedUnit?.id}
+                  anchorHex={facingAnchor}
+                  inPlace={!intentComposer.lastWaypointHex}
+                  selected={intentComposer.finalFacing}
                   onSelect={intentComposer.onFacingSelect}
                 />
               )}

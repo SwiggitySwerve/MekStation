@@ -8,6 +8,7 @@ import type { InteractivePhase } from '@/stores/useGameplayStore';
 import type {
   Facing,
   GameSide,
+  IBudgetOption,
   IGameSession,
   IHexCoordinate,
   ILocomotionLeg,
@@ -29,15 +30,18 @@ import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
  * Inert when the composer is not active for the selected unit.
  */
 export interface IntentComposerMapProps {
+  /** Per-mode costs and legality, checked on the same visible grid as the map. */
+  readonly budgetOptions?: readonly IBudgetOption[];
   /** `true` when the composer owns the map for the selected unit. */
   readonly composerActive: boolean;
   /** The composed Locomotion Path legs (Waypoint Layer markers + chips). */
   readonly composedLegs: readonly ILocomotionLeg[];
   /** The current last waypoint hex (Facing Picker anchor), or `null`. */
   readonly lastWaypointHex: IHexCoordinate | null;
+  readonly finalFacing?: Facing | null;
   /** Pop the final leg (Backspace / last-waypoint-click). */
   readonly onPopLastWaypoint: () => void;
-  /** Set the final facing at the last waypoint. */
+  /** Draft a turn at the unit's current hex or the final waypoint. */
   readonly onFacingSelect: (facing: Facing) => void;
 }
 
@@ -53,6 +57,8 @@ export interface IGameplayMovementHover {
 export interface GameplayLayoutProps {
   /** Game session data */
   session: IGameSession;
+  /** Phase-specific orders shown above the selected unit on desktop. */
+  readonly planningPanel?: React.ReactNode;
   /** Currently selected unit ID */
   selectedUnitId: string | null;
   /** Callback when unit is selected */
@@ -67,6 +73,11 @@ export interface GameplayLayoutProps {
   isPlayerTurn?: boolean;
   /** Unit weapon data for record sheet */
   unitWeapons?: Record<string, readonly IWeaponStatus[]>;
+  /**
+   * Display-only tonnage by session unit id for units whose session record
+   * omits it; sizes map miniatures only and never reaches a rule.
+   */
+  readonly unitTonnageFallback?: Readonly<Record<string, number>>;
   /** Max armor values per unit */
   maxArmor?: Record<string, Record<string, number>>;
   /** Max structure values per unit */

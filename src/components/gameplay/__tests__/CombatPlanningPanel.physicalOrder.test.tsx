@@ -1,0 +1,147 @@
+/**
+ * Physical Attack planning layout: usable physical actions come before the
+ * locked weapon list, and the empty state gives one direction only.
+ *
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ */
+import '@testing-library/jest-dom';
+import { render, screen } from '@testing-library/react';
+import React from 'react';
+
+import type { ISelectedUnitProjection } from '@/stores/useGameplayStore.selectors';
+import type { IGameSession, IUnitGameState } from '@/types/gameplay';
+
+import { useGameplayStore } from '@/stores/useGameplayStore';
+import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
+import {
+  Facing,
+  GamePhase,
+  GameSide,
+  LockState,
+  MovementType,
+} from '@/types/gameplay';
+
+import { PhysicalAttackPlanningSection } from '../CombatPlanningPanel.sections';
+import { lrm10 } from './addWhatIfToHitPreview.smoke.test-helpers';
+
+function unitState(
+  id: string,
+  side: GameSide,
+  position: { q: number; r: number },
+): IUnitGameState {
+  return {
+    id,
+    side,
+    position,
+    facing: Facing.North,
+    heat: 0,
+    movementThisTurn: MovementType.Stationary,
+    hexesMovedThisTurn: 0,
+    armor: {},
+    structure: {},
+    destroyedLocations: [],
+    destroyedEquipment: [],
+    ammo: {},
+    pilotWounds: 0,
+    pilotConscious: true,
+    destroyed: false,
+    lockState: LockState.Pending,
+  };
+}
+
+function seed(enemyPosition: {
+  q: number;
+  r: number;
+}): ISelectedUnitProjection {
+  const attackerState = unitState('attacker', GameSide.Player, { q: 0, r: 0 });
+  const unit = {
+    id: 'attacker',
+    name: 'Attacker',
+    side: GameSide.Player,
+    unitRef: 'attacker-ref',
+    pilotRef: 'attacker-pilot',
+    gunnery: 4,
+    piloting: 5,
+  };
+  const session = {
+    id: 'session',
+    units: [
+      unit,
+      { ...unit, id: 'enemy', name: 'Enemy', side: GameSide.Opponent },
+    ],
+    events: [],
+    currentState: {
+      phase: GamePhase.PhysicalAttack,
+      units: {
+        attacker: attackerState,
+        enemy: unitState('enemy', GameSide.Opponent, enemyPosition),
+      },
+    },
+  } as unknown as IGameSession;
+  useGameplayStore.setState({
+    session,
+    ui: { ...useGameplayStore.getState().ui, selectedUnitId: 'attacker' },
+  });
+  return { id: 'attacker', unit, state: attackerState };
+}
+
+function renderSection(selected: ISelectedUnitProjection): void {
+  render(
+    <PhysicalAttackPlanningSection
+      className=""
+      selected={selected}
+      attackPlan={{
+        targetUnitId: null,
+        selectedWeapons: [],
+        weaponModeError: null,
+      }}
+      selectedWeaponModes={{}}
+      weapons={[lrm10]}
+    />,
+  );
+}
+
+function precedes(first: HTMLElement, second: HTMLElement): boolean {
+  return Boolean(
+    first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+}
+
+describe('PhysicalAttackPlanningSection layout', () => {
+  beforeEach(() => {
+    useGameplayStore.getState().reset();
+    usePhysicalAttackPlanStore.getState().clearPhysicalAttackPlan();
+  });
+
+  it('puts Skip ahead of the locked weapons and gives one empty-state direction', () => {
+    renderSection(seed({ q: 5, r: 0 }));
+
+    const skip = screen.getByTestId('physical-attack-skip-button');
+    const locked = screen.getByTestId('weapon-list-locked');
+    expect(precedes(skip, locked)).toBe(true);
+    expect(locked).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText(/Weapons locked/)).toBeInTheDocument();
+    expect(screen.getByTestId('physical-attack-empty')).toHaveTextContent(
+      'No valid melee targets in adjacent hexes',
+    );
+    expect(
+      screen.queryByText(/Pick an adjacent enemy/),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByTestId('physical-attack-phase-announcement'),
+    ).toHaveTextContent('no eligible targets in adjacent hexes');
+  });
+
+  it('keeps the pick-a-target direction and target list ahead of the locked weapons when an enemy is adjacent', () => {
+    renderSection(seed({ q: 1, r: 0 }));
+
+    expect(screen.getByText(/Pick an adjacent enemy/)).toBeInTheDocument();
+    const targets = screen.getByTestId('physical-attack-target-list');
+    expect(precedes(targets, screen.getByTestId('weapon-list-locked'))).toBe(
+      true,
+    );
+    expect(
+      screen.queryByTestId('physical-attack-empty'),
+    ).not.toBeInTheDocument();
+  });
+});

@@ -30,7 +30,7 @@ import {
   recordSheetHeatDissipation,
   recordSheetHeatSinkCount,
 } from './recordSheetLiveFacts';
-import { WithdrawControl } from './WithdrawControl';
+import { WithdrawControl, WithdrawDisclosure } from './WithdrawControl';
 
 export const noopInteraction: MapInteractionState = {
   svgRef: { current: null },
@@ -338,9 +338,11 @@ export interface WithdrawalTrailingActionsProps {
 
 /**
  * Per `add-combat-morale-and-withdrawal` § 4.1: the action-bar trailing
- * actions. Renders the withdraw control for the player's selected,
- * still-in-play unit alongside the concede button. Extracted into the
- * sections module so `GameplayLayout` stays under the file-size cap.
+ * actions. A declared withdrawal shows as a status badge. On the player's
+ * turn, a selected, still-in-play friendly unit gets a compact Withdraw
+ * disclosure that opens the edge picker. Concede is always present. Off
+ * turn there is no withdraw control: a disabled one explains nothing that
+ * the instruction line does not already say.
  */
 export function WithdrawalTrailingActions({
   interactiveSession,
@@ -349,17 +351,23 @@ export function WithdrawalTrailingActions({
   selectedUnit,
   isPlayerTurn,
 }: WithdrawalTrailingActionsProps): React.ReactElement {
-  const showWithdraw =
+  const ownedInPlay =
     isPhaseActivationEligible(selectedUnit ?? undefined) &&
     selectedUnit?.side === playerSide;
 
   return (
-    <div className="flex items-center gap-2">
-      {showWithdraw && (
+    <div className="flex items-center gap-1.5">
+      {ownedInPlay && selectedUnit.isWithdrawing && (
         <WithdrawControl
           unitId={selectedUnit.id}
-          isWithdrawing={Boolean(selectedUnit.isWithdrawing)}
-          enabled={isPlayerTurn}
+          isWithdrawing
+          enabled={false}
+          onDeclareWithdrawal={() => {}}
+        />
+      )}
+      {ownedInPlay && !selectedUnit.isWithdrawing && isPlayerTurn && (
+        <WithdrawDisclosure
+          unitId={selectedUnit.id}
           onDeclareWithdrawal={(unitId, edge) => {
             interactiveSession.declareWithdrawal(unitId, edge);
           }}

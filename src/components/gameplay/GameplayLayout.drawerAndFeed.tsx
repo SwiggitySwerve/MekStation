@@ -33,7 +33,9 @@ export function GameplayEventLogSlot({
   onCollapsedChange,
   actorLookup,
   weaponLookup,
+  floating,
 }: {
+  readonly floating: boolean;
   readonly visibleEvents: readonly IGameEvent[];
   readonly collapsed: boolean;
   readonly onCollapsedChange: (collapsed: boolean) => void;
@@ -46,7 +48,8 @@ export function GameplayEventLogSlot({
         events={visibleEvents}
         collapsed={collapsed}
         onCollapsedChange={onCollapsedChange}
-        maxHeight={150}
+        floating={floating}
+        maxHeight={floating ? 240 : 150}
         actorLookup={actorLookup}
         weaponLookup={weaponLookup}
       />

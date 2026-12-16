@@ -22,7 +22,10 @@ import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GamePhase, type ITacticalCommandContext } from '@/types/gameplay';
 
 import { CombatPlanningPanel } from '../CombatPlanningPanel';
-import { buildWeaponAttackCommands } from '../TacticalActionDock';
+import {
+  buildCommandRegistry,
+  buildWeaponAttackCommands,
+} from '../TacticalActionDock';
 
 function ctx(
   overrides: Partial<ITacticalCommandContext> = {},
@@ -64,6 +67,19 @@ describe('Single Attack Authority (D9)', () => {
       'weapon.fire-volley',
       'weapon.clear-attacks',
     ]);
+  });
+
+  it('registry withholds the immediate torso twist while the composer drafts the twist', () => {
+    const composerIds = buildCommandRegistry(
+      ctx({ attackComposerActive: true }),
+      'combat',
+    ).map((command) => command.id);
+    expect(composerIds).not.toContain('facing.torso-twist');
+
+    // Legacy (composer inactive) keeps the dock twist — regression guard.
+    expect(
+      buildCommandRegistry(ctx(), 'combat').map((command) => command.id),
+    ).toContain('facing.torso-twist');
   });
 
   it('composer-focus-target action focuses the working target and never touches attackPlan', () => {
