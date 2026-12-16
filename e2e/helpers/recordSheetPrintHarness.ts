@@ -8,7 +8,7 @@
  * system print dialog and without importing product code.
  */
 
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
 /** A paper size in PDF points. */
@@ -178,13 +178,18 @@ export async function printCount(page: Page): Promise<number> {
   );
 }
 
+interface IPrintHold {
+  waitForDrawing(): Promise<void>;
+  release(): Promise<void>;
+}
+
 /** Keep the reserved print async independently of asset caching or pip strategy. */
-export async function holdNextPrint(page: Page) {
+export async function holdNextPrint(page: Page): Promise<IPrintHold> {
   await page.evaluate(() => {
     (window as unknown as HarnessWindow).__printHarness.holdNextPrint = true;
   });
   return {
-    async waitForDrawing() {
+    async waitForDrawing(): Promise<void> {
       await expect
         .poll(() =>
           page.evaluate(
@@ -198,7 +203,7 @@ export async function holdNextPrint(page: Page) {
         Reflect.deleteProperty(document.fonts, 'ready'),
       );
     },
-    async release() {
+    async release(): Promise<void> {
       await page.evaluate(() => {
         Reflect.deleteProperty(document.fonts, 'ready');
         const state = (window as unknown as HarnessWindow).__printHarness;
@@ -224,7 +229,7 @@ export async function failNextCanvasExport(page: Page): Promise<void> {
   });
 }
 
-export function printButton(page: Page) {
+export function printButton(page: Page): Locator {
   return page.getByRole('button', { name: 'Print', exact: true });
 }
 

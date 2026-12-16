@@ -1,10 +1,10 @@
 /** @spec openspec/specs/record-sheet-export/spec.md */
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { activate, tabTo } from './keyboardNavigation';
 
 /** Include controls that share a row and labels that previously spilled out of the center button. */
-export async function expectPreviewControlsFit(page: Page) {
+export async function expectPreviewControlsFit(page: Page): Promise<void> {
   const toolbar = page.locator('.preview-toolbar');
   await expect(toolbar).toBeVisible();
   const issues = await toolbar.evaluate((bar) => {
@@ -60,7 +60,7 @@ export async function expectPreviewControlsFit(page: Page) {
   expect(issues).toEqual([]);
 }
 
-export async function expectQuickSheet(page: Page) {
+export async function expectQuickSheet(page: Page): Promise<Locator> {
   const quick = page.getByRole('region', { name: 'Quick Sheet' });
   await expect(quick).toBeVisible();
   await expect(
@@ -92,7 +92,10 @@ export async function expectQuickSheet(page: Page) {
   return quick;
 }
 
-export async function openPaperView(page: Page, keyboard = false) {
+export async function openPaperView(
+  page: Page,
+  keyboard = false,
+): Promise<void> {
   if ((page.viewportSize()?.width ?? 0) >= 640) return;
   const quick = await expectQuickSheet(page);
   const paper = page.getByRole('radio', { name: 'Paper', exact: true });
@@ -110,7 +113,10 @@ export async function openPaperView(page: Page, keyboard = false) {
   await expectPreviewControlsFit(page);
 }
 
-export async function openPrintOptions(page: Page, keyboard = false) {
+export async function openPrintOptions(
+  page: Page,
+  keyboard = false,
+): Promise<void> {
   if ((page.viewportSize()?.width ?? 0) >= 640) return;
   const trigger = page.getByRole('button', { name: 'Print and paper options' });
   if ((await trigger.getAttribute('aria-expanded')) !== 'true')
@@ -121,12 +127,32 @@ export async function openPrintOptions(page: Page, keyboard = false) {
   await expectPreviewControlsFit(page);
 }
 
+interface ISmallUnitPaper {
+  readonly clipped: (string | null)[];
+  readonly overlap: (string | null)[];
+  readonly markers: {
+    readonly x: number;
+    readonly y: number;
+    readonly radius: number;
+    readonly trooper: boolean;
+  }[];
+  readonly rows: (string | null)[];
+  readonly armor: string | null | undefined;
+  readonly squadFlags: string[];
+  readonly soldiers: string[];
+  readonly empty: string[];
+  readonly damage: string[];
+  readonly overlays: number;
+}
+
 /**
  * Measure the actual print document after the browser has laid out its fonts.
  * Page sizes are in points, while rectangles here are CSS pixels.
  * @spec openspec/specs/record-sheet-export/spec.md
  */
-export async function inspectSmallUnitPaper(popup: Page) {
+export async function inspectSmallUnitPaper(
+  popup: Page,
+): Promise<ISmallUnitPaper> {
   const root = popup.locator('body > svg');
   await expect(root).toHaveCount(1);
   const result = await root.evaluate(async (svg) => {
@@ -199,8 +225,8 @@ export async function inspectSmallUnitPaper(popup: Page) {
 /** Count the painted rims, including marks with white interiors on white paper. */
 export async function expectPaintedSquadRings(
   page: Page,
-  markers: Awaited<ReturnType<typeof inspectSmallUnitPaper>>['markers'],
-) {
+  markers: ISmallUnitPaper['markers'],
+): Promise<void> {
   const problems = await page
     .getByTestId('battlearmor-record-sheet-canvas')
     .evaluate((el, positions) => {
@@ -238,7 +264,7 @@ export async function openCanonicalSheetUnit(
   page: Page,
   chassis: string,
   variant: string,
-) {
+): Promise<void> {
   await page.goto('/customizer');
   await page.getByRole('button', { name: 'Load from Library' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add Unit', exact: true });

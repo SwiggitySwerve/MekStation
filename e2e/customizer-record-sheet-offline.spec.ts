@@ -21,7 +21,7 @@ import {
 const test = base.extend<{
   link: { origin: string; setOffline: (offline: boolean) => void };
 }>({
-  link: async ({}, use, info) => {
+  link: async ({}, provide, info) => {
     const target = new URL(info.project.use.baseURL!);
     expect(target.hostname).toBe('localhost');
     const sockets = new Set<Socket>();
@@ -53,13 +53,13 @@ const test = base.extend<{
       const address = relay.address();
       if (!address || typeof address === 'string')
         throw new Error('Expected a loopback port');
-      await use({ origin: 'http://127.0.0.1:' + address.port, setOffline });
+      await provide({ origin: 'http://127.0.0.1:' + address.port, setOffline });
     } finally {
       setOffline(true);
       await new Promise<void>((resolve) => relay.close(() => resolve()));
     }
   },
-  baseURL: async ({ link }, use) => use(link.origin),
+  baseURL: async ({ link }, provide) => provide(link.origin),
 });
 
 test.use({ serviceWorkers: 'allow', viewport: { width: 390, height: 844 } });
