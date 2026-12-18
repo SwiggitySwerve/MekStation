@@ -1,0 +1,327 @@
+/**
+ * Keep the map live while composing a volley. The temporary selection before
+ * the first target is UI state. Once aimed, only the attack intent owns shots.
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+ */
+import React, { useEffect, useRef, useState } from 'react';
+
+import type {
+  IAttackIntentState,
+  IUnitGameState,
+  WeaponFireMode,
+} from '@/types/gameplay';
+
+import { AppIcon } from '@/components/ui/AppIcon';
+import { useGameplaySelector } from '@/stores/useGameplayStore';
+
+import type { ILedgerModel } from './AttackIntentComposer.model';
+import type {
+  IAttackComposerContext,
+  IResolverGroupLine,
+  IWeaponPaletteRow,
+} from './composer.types';
+import type { TwistControlProps } from './TwistControl';
+
+import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { shortUnitLabels } from '../TacticalTurnRail/TacticalTurnRail.labels';
+import styles from './CompactShooting.module.css';
+import { nextMount, weaponStamp } from './compactShotFlow';
+import { CompactShotStats, CompactVolleyLedger } from './CompactShotStats';
+import { CompactTorsoControl } from './CompactTorsoControl';
+import { WeaponWheel } from './WeaponWheel';
+
+interface ICompactShootingProps extends TwistControlProps {
+  readonly context: IAttackComposerContext;
+  readonly unit: IUnitGameState;
+  readonly intent: IAttackIntentState;
+  readonly rows: readonly IWeaponPaletteRow[];
+  readonly ledger: ILedgerModel;
+  readonly groups: readonly IResolverGroupLine[];
+  readonly onToggle: (id: string) => void;
+  readonly onMode: (id: string, mode: WeaponFireMode) => void;
+  readonly onFire: () => void;
+  readonly onHold: () => void;
+  readonly fireEnabled: boolean;
+  readonly fireHint: string | null;
+  readonly refusal: string | null;
+}
+
+/** A deliberate tap on the closed mount pins it for a group shot. The
+ * wheel contributes one replaceable choice. Apply either only when the
+ * store accepts a visible target, using its fresh legality and forecasts. */
+function useStagedMounts(
+  target: string | null,
+  rows: readonly IWeaponPaletteRow[],
+  onToggle: (id: string) => void,
+) {
+  const clearFocus = useGameplaySelector((s) => s.focusAttackTarget);
+  const [pinned, pin] = useState<readonly string[]>([]);
+  const [armed, arm] = useState<string | null>(null);
+  const waiting = React.useMemo(
+    () => (armed && !pinned.includes(armed) ? [...pinned, armed] : pinned),
+    [pinned, armed],
+  );
+  const applied = useRef<readonly string[] | null>(null);
+  useEffect(() => {
+    if (!target || !waiting.length || applied.current === waiting) return;
+    applied.current = waiting;
+    pin([]);
+    arm(null);
+    for (const id of waiting) {
+      const row = rows.find((r) => r.weaponId === id);
+      if (
+        row &&
+        !row.toggleDisabled &&
+        row.assignedTargetId !== target &&
+        (row.assignedTargetId ||
+          (row.preview && row.preview.hitProbability > 0))
+      )
+        onToggle(id);
+    }
+  }, [waiting, target, rows, onToggle]);
+  const toggle = (id: string) => {
+    if (target) onToggle(id);
+    else {
+      arm(null);
+      pin(
+        waiting.includes(id)
+          ? waiting.filter((old) => old !== id)
+          : [...waiting, id],
+      );
+    }
+  };
+  const aim = (id: string) => {
+    // A new wheel pick is an invitation to tap any enemy, including the
+    // last one. Clearing only working focus keeps all assigned shots intact.
+    clearFocus(null);
+    arm(id);
+  };
+  return { waiting, toggle, aim };
+}
+
+export function CompactShooting(
+  props: ICompactShootingProps,
+): React.ReactElement {
+  const {
+    context,
+    unit,
+    intent,
+    rows,
+    groups,
+    ledger,
+    options,
+    onSetTwist,
+    onToggle,
+    onMode,
+    fireEnabled,
+    fireHint,
+    refusal,
+    onFire,
+    onHold,
+  } = props;
+  const surface = useBattleSurface();
+  const shooting = surface?.shooting;
+  const undo = useGameplaySelector((s) => s.undoLastWeapon);
+  const visible = new Set(shooting?.targets.map((t) => t.unitId));
+  if (shooting) visible.add(shooting.id);
+  const names = shortUnitLabels(
+    context.session?.units.filter((u) => !shooting || visible.has(u.id)) ?? [],
+    'pill',
+  );
+  const focused = intent.focusedTargetId;
+  const target =
+    focused && (!shooting || visible.has(focused)) ? focused : null;
+  const { waiting, toggle, aim } = useStagedMounts(target, rows, onToggle);
+  const last = intent.assignments.at(-1);
+  // The live surface also owns the map preview. A standalone composer has
+  // no map, so keep its last local pick while a blocked shot is inspected.
+  const [localMount, setLocalMount] = useState<string | undefined>();
+  const selectedId =
+    shooting?.weaponId ?? localMount ?? waiting.at(-1) ?? last?.weaponId;
+  const selected = rows.find((r) => r.weaponId === selectedId) ?? rows[0];
+
+  const status = context.weapons.find((w) => w.id === selected?.weaponId);
+  const quad = unit.isQuad ?? false;
+  const next = target ? nextMount(rows, last?.weaponId) : undefined;
+  const upcoming = next && weaponStamp(next, rows, quad);
+  const allKnown = groups.every((g) => names.has(g.targetId));
+  const canFire = fireEnabled && allKnown;
+  const disabledReason = !allKnown
+    ? 'Target no longer visible. Undo that shot.'
+    : fireHint;
+  const pick = (id: string) => {
+    if (shooting) shooting.chooseWeapon(id);
+    else setLocalMount(id);
+  };
+  const choose = (id: string) => {
+    pick(id);
+    toggle(id);
+  };
+
+  const covered = !!surface?.panel;
+  return (
+    <div
+      role="group"
+      aria-label="Attack intent composer"
+      data-testid="attack-intent-composer"
+      className={styles.shooting}
+      hidden={covered}
+    >
+      <CompactShotStats
+        shooting={shooting}
+        targetId={target}
+        names={names}
+        selected={selected}
+        status={status}
+        rows={rows}
+        quad={quad}
+        staged={waiting.length}
+      />
+      <WeaponWheel
+        key={covered ? 'hidden' : 'visible'}
+        onPreview={shooting?.previewWeapon}
+        rows={rows}
+        weapons={context.weapons}
+        selected={selected}
+        target={target}
+        staleTarget={!!focused && !target}
+        numbers={shooting?.targetNumbers}
+        names={names}
+        waiting={waiting}
+        quad={quad}
+        onQuick={choose}
+        onAim={(id) => {
+          pick(id);
+          aim(id);
+        }}
+      />
+      <CompactVolleyLedger
+        ledger={ledger}
+        groups={groups}
+        names={names}
+        numbers={shooting?.targetNumbers}
+      />
+
+      <CompactTorsoControl
+        unit={unit}
+        options={options}
+        onSetTwist={onSetTwist}
+      />
+      <div className={styles.queue} data-map-fit-inset>
+        {selected?.supportsIndirectMode && selected.assignedTargetId && (
+          <button
+            type="button"
+            data-testid={'weapon-mode-' + selected.weaponId}
+            aria-label={selected.weaponName + ' fire mode · ' + selected.mode}
+            aria-pressed={selected.mode === 'Indirect'}
+            onClick={() =>
+              onMode(
+                selected.weaponId,
+                selected.mode === 'Direct' ? 'Indirect' : 'Direct',
+              )
+            }
+          >
+            {selected.mode}
+          </button>
+        )}
+        {next && upcoming && (
+          <button
+            type="button"
+            data-testid="compact-add-shot"
+            aria-label={'Add ' + upcoming.label}
+            data-weapon-id={next.weaponId}
+            onClick={() => choose(next.weaponId)}
+          >
+            <span>+ {upcoming.name}</span>
+            <strong>{next.preview?.hitProbability}%</strong>
+          </button>
+        )}
+      </div>
+      <div
+        className={styles.commit}
+        role="group"
+        aria-label="Volley resolver"
+        data-map-fit-inset
+      >
+        {last ? (
+          <button
+            type="button"
+            aria-label="Undo last shot"
+            title="Undo last shot"
+            onClick={() => {
+              pick(last.weaponId);
+              undo();
+            }}
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              aria-hidden="true"
+            >
+              <path d="m8 4-5 5 5 5M4 9h10a6 6 0 0 1 0 12H9" />
+            </svg>
+          </button>
+        ) : (
+          <button
+            type="button"
+            aria-label="Hold Fire"
+            title="Hold Fire"
+            data-testid="volley-hold-fire-button"
+            disabled={surface?.commandGate?.available === false}
+            aria-describedby={
+              surface?.commandGate?.available === false
+                ? 'volley-fire-hint'
+                : undefined
+            }
+            onClick={onHold}
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              fill="none"
+              strokeWidth="2"
+              aria-hidden="true"
+            >
+              <path d="M5 4h4v16H5zM15 4h4v16h-4z" />
+            </svg>
+          </button>
+        )}
+        <button
+          type="button"
+          className={styles.fire}
+          data-testid="volley-fire-button"
+          aria-label="Fire"
+          data-primary-action="true"
+          disabled={!canFire}
+          aria-describedby={!canFire ? 'volley-fire-hint' : undefined}
+          onClick={onFire}
+        >
+          Fire{last ? ' ' + intent.assignments.length : ''}
+        </button>
+      </div>
+      {disabledReason && (
+        <span
+          className="sr-only"
+          id="volley-fire-hint"
+          data-testid="volley-fire-hint"
+        >
+          {disabledReason}
+        </span>
+      )}
+      {(refusal || !allKnown) && (
+        <span className={styles.notice} role="alert">
+          <AppIcon name="warning" size="inline" />
+          {refusal ?? disabledReason}
+        </span>
+      )}
+    </div>
+  );
+}

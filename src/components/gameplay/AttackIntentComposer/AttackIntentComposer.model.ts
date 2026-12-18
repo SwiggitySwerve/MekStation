@@ -91,10 +91,10 @@ function toggleDisabledReason({
   readonly focusedTargetId: string | null;
   readonly blockedReason?: string;
 }): string | undefined {
-  if (!toggleDisabled) return undefined;
-  return focusedTargetId === null
-    ? 'Pick a target to assign against'
-    : (blockedReason ?? 'Not assignable to this target');
+  // Without a focused target there is nothing to judge the weapon against;
+  // the palette gives one instruction instead of repeating it per row.
+  if (!toggleDisabled || focusedTargetId === null) return undefined;
+  return blockedReason ?? 'Not assignable to this target';
 }
 
 function isListedNumber(value: unknown): value is number {
@@ -200,6 +200,7 @@ function buildWeaponPaletteRow(
       focusedTargetId: intent.focusedTargetId,
       blockedReason: legality?.blockedReason,
     }),
+    awaitingTarget: toggleDisabled && intent.focusedTargetId === null,
     blockedDestinationName:
       toggleDisabled && intent.focusedTargetId !== null
         ? (unitName(context, intent.focusedTargetId) ?? undefined)
@@ -222,8 +223,8 @@ function buildWeaponPaletteRow(
  * Build the Weapon Palette rows: identity + assignment + forecast vs the
  * assigned target + toggle legality vs the FOCUSED working target
  * (block-at-source with the rules-backed reason). Without a focused
- * target every toggle is disabled with the "pick a target" hint — the
- * reducer would no-op anyway, but the palette says why (D6 target-first).
+ * target every toggle is disabled and marked `awaitingTarget` — the
+ * reducer would no-op anyway; the palette says why once (D6 target-first).
  */
 export function buildWeaponPaletteRows(
   intent: IAttackIntentState,
@@ -316,6 +317,7 @@ export function buildLedgerModel(
     {
       id: 'shutdown',
       label: 'Shutdown',
+      targetNumber: shutdownTN,
       state:
         shutdownTN === Infinity ? 'auto' : shutdownTN > 0 ? 'risk' : 'safe',
       detail:
@@ -328,6 +330,7 @@ export function buildLedgerModel(
     {
       id: 'ammo',
       label: 'Ammo',
+      targetNumber: ammoTN,
       state: ammoTN === Infinity ? 'auto' : ammoTN > 0 ? 'risk' : 'safe',
       detail:
         ammoTN === Infinity

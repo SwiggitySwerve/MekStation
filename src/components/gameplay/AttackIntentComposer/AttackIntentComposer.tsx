@@ -26,17 +26,19 @@
  * @spec openspec/changes/attack-phase-intent-composer/specs/tactical-attack-intent/spec.md
  */
 
-import React, { useCallback, useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 
 import { useGameplaySelector } from '@/stores/useGameplayStore';
-import { Facing } from '@/types/gameplay';
+import {
+  Facing,
+  GameEventType,
+  type IAttackInvalidPayload,
+} from '@/types/gameplay';
 
 import type { IAttackComposerContext } from './composer.types';
 
-import {
-  projectComposerAssignments,
-  projectFocusedTargetPreview,
-} from './AttackIntentComposer.forecast';
+import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { composerReadings } from './AttackIntentComposer.forecast';
 import {
   anyLegalAssignment,
   buildLedgerModel,
@@ -46,7 +48,8 @@ import {
   buildWeaponPaletteRows,
   type IFocusedTargetReadout,
 } from './AttackIntentComposer.model';
-import { SECTION_LABEL } from './composer.theme';
+import { CompactShooting } from './CompactShooting';
+import { SECTION_LABEL, worstChipState } from './composer.theme';
 import { HeatEffectLedger } from './HeatEffectLedger';
 import { TwistControl } from './TwistControl';
 import { VolleyResolver } from './VolleyResolver';
@@ -54,10 +57,12 @@ import { WeaponPalette } from './WeaponPalette';
 
 export interface AttackIntentComposerProps {
   readonly context: IAttackComposerContext;
+  readonly compact?: boolean;
 }
 
 export function AttackIntentComposer({
   context,
+  compact = false,
 }: AttackIntentComposerProps): React.ReactElement | null {
   const attackIntent = useGameplaySelector((state) => state.attackIntent);
   const toggleWeaponAssignment = useGameplaySelector(
@@ -76,13 +81,18 @@ export function AttackIntentComposer({
 
   const { active, unit } = context;
 
-  const projection = useMemo(
-    () => projectComposerAssignments(attackIntent, context),
-    [attackIntent, context],
-  );
-  const preview = useMemo(
-    () => projectFocusedTargetPreview(attackIntent, context),
-    [attackIntent, context],
+  const surface = useBattleSurface();
+  const aim = surface?.aim;
+  const blocked =
+    surface?.commandGate?.available === false
+      ? surface.commandGate.reason
+      : null;
+  const { projection, preview } = useMemo(
+    () =>
+      aim?.intent === attackIntent && aim.context === context
+        ? aim
+        : composerReadings(attackIntent, context),
+    [aim, attackIntent, context],
   );
   const paletteRows = useMemo(
     () => buildWeaponPaletteRows(attackIntent, context, projection, preview),
@@ -100,7 +110,8 @@ export function AttackIntentComposer({
     () => buildFocusedTargetReadout(attackIntent, context),
     [attackIntent, context],
   );
-  const fireEnabled = anyLegalAssignment(attackIntent, context, projection);
+  const fireEnabled =
+    blocked === null && anyLegalAssignment(attackIntent, context, projection);
   const twistOptions = useMemo(
     () =>
       buildTwistOptions(
@@ -110,64 +121,132 @@ export function AttackIntentComposer({
     [unit?.facing, attackIntent.composedTwist],
   );
 
-  const handleFire = useCallback(() => {
-    if (fireEnabled) commitComposedVolley();
-  }, [fireEnabled, commitComposedVolley]);
+  // A refusal belongs to one attempt at one draft. The engine retains the
+  // draft on refusal and replaces it on an edit or a completed activation.
+  const [attempt, setAttempt] = useState<{
+    readonly draft: typeof attackIntent;
+    readonly offset: number;
+    readonly actor: string | null;
+    readonly sessionId: string | undefined;
+  } | null>(null);
+  const submit = (action: () => void) => {
+    setAttempt({
+      draft: attackIntent,
+      offset: context.session?.events?.length ?? 0,
+      actor: context.attackerId,
+      sessionId: context.session?.id,
+    });
+    action();
+  };
+  const refusal =
+    attempt &&
+    attempt.draft === attackIntent &&
+    attempt.actor === context.attackerId &&
+    attempt.sessionId === context.session?.id
+      ? context.session?.events
+          ?.slice(attempt.offset)
+          .find(
+            (event) =>
+              event.type === GameEventType.AttackInvalid &&
+              (event.payload as IAttackInvalidPayload).attackerId ===
+                attempt.actor,
+          )
+      : undefined;
+  // Only print the reason code. Diagnostic details may include hidden
+  // coordinates or identifiers the viewer cannot inspect.
+  const reason = refusal
+    ? (refusal.payload as IAttackInvalidPayload).reason
+        .replace(/([a-z])([A-Z])/g, '$1 $2')
+        .toLowerCase()
+    : null;
 
   if (!active) return null;
 
   const fireHint =
-    attackIntent.assignments.length === 0
+    blocked ??
+    (attackIntent.assignments.length === 0
       ? 'Assign at least one weapon to fire.'
       : fireEnabled
         ? null
-        : 'No legal assignment in the volley — adjust targets, fire mode or twist.';
+        : 'No legal assignment in the volley — adjust targets, fire mode or twist.');
 
+  if (compact && unit)
+    return (
+      <CompactShooting
+        context={context}
+        unit={unit}
+        intent={attackIntent}
+        rows={paletteRows}
+        ledger={ledgerModel}
+        groups={resolverGroups}
+        options={twistOptions}
+        onSetTwist={setComposedTwist}
+        onToggle={toggleWeaponAssignment}
+        onMode={setAssignmentMode}
+        fireEnabled={fireEnabled}
+        fireHint={fireHint}
+        refusal={reason}
+        onFire={() => {
+          if (fireEnabled) submit(commitComposedVolley);
+        }}
+        onHold={() => submit(holdFire)}
+      />
+    );
   return (
     // One horizontal planning band on desktop: weapons (with target and
     // twist in its header) | heat & effect | volley resolution. Only the
     // weapon and target lists scroll; below `lg` the panels stack and the
     // dock's own scroll keeps every control reachable.
-    <div
-      className="border-tactical-border bg-tactical-surface text-tactical-text grid w-full min-w-0 grid-cols-1 gap-3 rounded-md border p-2.5 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,18rem)_minmax(14rem,16.5rem)] lg:gap-0 lg:p-0"
-      data-testid="attack-intent-composer"
-      role="group"
-      aria-label="Attack intent composer"
-    >
-      <section
-        className="flex min-w-0 flex-col gap-1.5 lg:px-3 lg:py-2"
-        data-testid="attack-weapons-section"
-        aria-label="Weapons and target"
+    // Columns also need a panel wide enough for them: the expanded desktop
+    // battle hosts this band in a narrow side panel at desktop widths.
+    <div className="@container w-full min-w-0">
+      <div
+        className="border-tactical-border bg-tactical-surface text-tactical-text grid w-full min-w-0 grid-cols-1 gap-3 rounded-md border p-2.5 lg:@min-[36rem]:grid-cols-[minmax(0,1fr)_minmax(15rem,18rem)_minmax(14rem,16.5rem)] lg:@min-[36rem]:gap-0 lg:@min-[36rem]:p-0"
+        data-testid="attack-intent-composer"
+        role="group"
+        aria-label="Attack intent composer"
       >
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 xl:flex-nowrap">
-          <span className={SECTION_LABEL}>Weapons</span>
-          <FocusedTarget readout={focusedTarget} />
-          <div className="ml-auto">
-            <TwistControl
-              options={twistOptions}
-              onSetTwist={setComposedTwist}
-            />
+        <section
+          className="flex min-w-0 flex-col gap-1.5 lg:@min-[36rem]:px-3 lg:@min-[36rem]:py-2"
+          data-testid="attack-weapons-section"
+          aria-label="Weapons and target"
+        >
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 xl:flex-nowrap">
+            <span className={SECTION_LABEL}>Weapons</span>
+            <FocusedTarget readout={focusedTarget} />
+            <div className="ml-auto max-w-full min-w-0">
+              <TwistControl
+                options={twistOptions}
+                onSetTwist={setComposedTwist}
+              />
+            </div>
           </div>
-        </div>
-        <WeaponPalette
-          rows={paletteRows}
-          isQuad={unit?.isQuad ?? false}
-          onToggleWeapon={toggleWeaponAssignment}
-          onSetMode={setAssignmentMode}
-        />
-      </section>
-      <section className="border-tactical-border min-w-0 border-t pt-2.5 lg:border-t-0 lg:border-l lg:px-3 lg:py-2">
-        <HeatEffectLedger model={ledgerModel} />
-      </section>
-      <section className="border-tactical-border bg-tactical-surface-raised flex min-w-0 flex-col border-t pt-2.5 lg:rounded-r-md lg:border-t-0 lg:border-l lg:px-3 lg:py-2">
-        <VolleyResolver
-          groups={resolverGroups}
-          fireEnabled={fireEnabled}
-          fireHint={fireHint}
-          onFire={handleFire}
-          onHoldFire={holdFire}
-        />
-      </section>
+          <WeaponPalette
+            rows={paletteRows}
+            isQuad={unit?.isQuad ?? false}
+            onToggleWeapon={toggleWeaponAssignment}
+            onSetMode={setAssignmentMode}
+          />
+        </section>
+        <section className="border-tactical-border min-w-0 border-t pt-2.5 lg:@min-[36rem]:border-t-0 lg:@min-[36rem]:border-l lg:@min-[36rem]:px-3 lg:@min-[36rem]:py-2">
+          <HeatEffectLedger model={ledgerModel} />
+        </section>
+        <section className="border-tactical-border bg-tactical-surface-raised flex min-w-0 flex-col border-t pt-2.5 lg:@min-[36rem]:rounded-r-md lg:@min-[36rem]:border-t-0 lg:@min-[36rem]:border-l lg:@min-[36rem]:px-3 lg:@min-[36rem]:py-2">
+          <VolleyResolver
+            groups={resolverGroups}
+            fireEnabled={fireEnabled}
+            fireHint={fireHint}
+            targetName={focusedTarget?.targetName ?? null}
+            projectedHeat={ledgerModel.projectedHeat}
+            heatState={worstChipState(ledgerModel.chips)}
+            refusal={reason}
+            onFire={() => {
+              if (fireEnabled) submit(commitComposedVolley);
+            }}
+            onHoldFire={() => submit(holdFire)}
+          />
+        </section>
+      </div>
     </div>
   );
 }

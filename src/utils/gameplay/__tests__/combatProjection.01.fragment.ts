@@ -195,6 +195,7 @@ describe('deriveCombatRangeHexes', () => {
       attackable: true,
       targetPartialCover: true,
       targetCoverModifier: 0,
+      targetCoverHex: { q: 1, r: 0 },
       targetCoverReason: 'Target behind building partial cover at (1, 0)',
       targetHullDown: true,
       targetHullDownModifier: 2,

@@ -1,0 +1,227 @@
+/* @spec openspec/changes/immersive-mobile-battle/specs/mobile-interaction-patterns/spec.md */
+.wheel {
+  --blade: clamp(114px, 32cqw, 126px);
+  --grip: 47px;
+  width: max-content;
+  height: 44px;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  isolation: isolate;
+  pointer-events: none;
+}
+.wheel[data-single] {
+  --grip: 0px;
+}
+.wheel:not([data-single]) {
+  /* Reserve the arc at the opening fit so a drag never moves the field. */
+  height: 178px;
+  width: calc(var(--blade) + var(--grip));
+  justify-content: flex-end;
+}
+.wheel .grip {
+  order: 1;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  cursor: grab;
+  color: var(--tactical-allied);
+  touch-action: none;
+  user-select: none;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.grip svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.wheel button.grip::before {
+  inset: 0;
+  border-radius: 0;
+  pointer-events: auto;
+}
+.grip span {
+  font-size: 11px;
+  font-weight: 740;
+}
+.wheel .grip:active {
+  cursor: grabbing;
+}
+.wheel .grip[aria-expanded='true'] {
+  color: var(--tactical-primary);
+  background: var(--tactical-surface);
+}
+.wheel .arc {
+  position: absolute;
+  top: 50%;
+  right: -1px;
+  transform: translateY(-50%);
+  color: var(--tactical-primary);
+  filter: drop-shadow(0 1px 2px var(--tactical-surface));
+  pointer-events: none;
+  z-index: -1;
+}
+.wheel .step {
+  position: absolute;
+  top: calc(50% - 54px);
+  right: 0;
+  min-height: 28px;
+  min-width: 28px;
+  padding: 0;
+}
+.wheel .step[data-step='1'] {
+  top: calc(50% + 26px);
+}
+.wheel[data-expanded='true'] .grip,
+.wheel[data-expanded='true'] .mount {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  right: 0;
+}
+.wheel .mount button {
+  /* Do not interpolate the touch area between the closed pill and the arc. */
+  transition: none;
+  max-width: var(--blade);
+  min-width: 76px;
+  padding-inline: 7px;
+  gap: 3px;
+  font-size: 12px;
+  line-height: 1;
+  touch-action: none;
+  user-select: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.wheel[data-expanded='true'] .mount button {
+  width: var(--blade);
+  min-height: 28px;
+  background: color-mix(in srgb, var(--tactical-surface) 92%, transparent);
+}
+.wheel[data-expanded='true'] .mount {
+  right: var(--grip);
+  transform: translateY(calc(-50% + var(--offset, 0) * var(--rise)));
+}
+.wheel .mount[data-wheel-offset='-2'] {
+  --offset: -2;
+  right: 6px;
+}
+.wheel .mount[data-wheel-offset='2'] {
+  --offset: 2;
+  right: 6px;
+}
+.wheel .mount[data-wheel-offset='-1'] {
+  --offset: -1;
+  right: 36px;
+}
+.wheel .mount[data-wheel-offset='1'] {
+  --offset: 1;
+  right: 36px;
+}
+.wheel .mount button[data-current] {
+  box-shadow: inset 0 0 0 1.5px var(--tactical-allied);
+}
+.wheel[data-expanded='true'] .mount button[data-current] {
+  color: var(--tactical-surface);
+  background: var(--tactical-primary);
+  text-shadow: none;
+  box-shadow: none;
+}
+.wheel[data-expanded='true'] .mount button[data-current] * {
+  color: inherit;
+}
+.wheel .mount button:disabled {
+  color: var(--tactical-text-secondary);
+  cursor: default;
+}
+.wheel .mount button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--tactical-primary);
+}
+.wheel .mount[data-weapon-assigned] button {
+  /* Fit the mount, arm, odds and assignment together on a narrow phone. */
+  padding-inline: 5px;
+  gap: 2px;
+}
+.wheel .mount button[data-staged] {
+  outline: 1px dashed var(--tactical-primary);
+  outline-offset: -3px;
+}
+.name {
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-weight: 720;
+}
+.part,
+.contact,
+.mount strong {
+  flex: none;
+  font-size: 11px;
+}
+.part {
+  color: var(--tactical-text-secondary);
+}
+.contact {
+  color: var(--tactical-opposing);
+}
+.blocked {
+  color: var(--tactical-warning);
+}
+@container battle (width < 380px) {
+  .wheel .mount button {
+    font-size: 11.5px;
+    padding-inline: 5px;
+  }
+  .wheel .mount[data-weapon-assigned] .part {
+    font-size: 10.5px;
+  }
+}
+@container battle (orientation:landscape) and (height < 365px) {
+  .wheel {
+    top: calc(50% - 11px);
+  }
+}
+@container battle (orientation:portrait) and (height < 560px) {
+  .wheel[data-expanded='true'] {
+    top: calc(50% + 12px);
+  }
+}
+/* Desktop keeps the same wheel. A wider blade shows whole weapon names. */
+.wheel[data-desktop] {
+  --blade: 150px;
+}
+.wheel[data-desktop] .mount button {
+  font-size: 13px;
+  padding-inline: 9px;
+}
+.wheel[data-desktop] :is(.part, .contact, .mount strong) {
+  font-size: 12px;
+}
+/* A scroll that starts between two blades must still turn the wheel
+   instead of zooming the map behind the gap. */
+.wheel[data-desktop][data-expanded='true'] .mount {
+  padding-block: calc((var(--rise) - 28px) / 2);
+  pointer-events: auto;
+}
+@media (hover: hover) and (pointer: fine) {
+  .wheel .grip:hover {
+    color: var(--tactical-primary);
+    background: var(--tactical-surface);
+  }
+  .wheel .mount button:enabled:hover {
+    box-shadow: inset 0 0 0 1.5px var(--tactical-primary);
+  }
+  .wheel[data-expanded='true'] .mount button[data-current]:hover {
+    background: var(--tactical-primary);
+    box-shadow: none;
+  }
+  .wheel .step:hover {
+    color: var(--tactical-primary);
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .wheel[data-expanded='true'] .mount button {
+    background: var(--tactical-surface);
+  }
+}

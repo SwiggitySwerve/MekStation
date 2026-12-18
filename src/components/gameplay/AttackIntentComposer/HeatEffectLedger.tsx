@@ -22,12 +22,13 @@
 
 import React from 'react';
 
-import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { ILedgerModel } from './AttackIntentComposer.model';
 import type { IThresholdChip } from './composer.types';
 
 import {
+  CONSEQUENCE_GLYPH,
   CONSEQUENCE_TEXT,
   SECTION_LABEL,
   worstChipState,
@@ -41,13 +42,6 @@ const CHIP_STATE_CLASSES: Record<IThresholdChip['state'], string> = {
   safe: 'border-tactical-border text-tactical-text-secondary',
   risk: 'border-tactical-allied/60 bg-tactical-allied/12 text-tactical-allied',
   auto: 'border-tactical-opposing/70 bg-tactical-opposing/12 text-tactical-opposing',
-};
-
-/** Non-color-only state glyphs so chip states survive CVD / grayscale. */
-const CHIP_STATE_GLYPHS: Record<IThresholdChip['state'], AppIconName> = {
-  safe: 'info',
-  risk: 'warning',
-  auto: 'close',
 };
 
 function ThresholdChip({
@@ -65,7 +59,7 @@ function ThresholdChip({
       title={chip.detail}
     >
       <AppIcon
-        name={CHIP_STATE_GLYPHS[chip.state]}
+        name={CONSEQUENCE_GLYPH[chip.state]}
         size="inline"
         aria-hidden="true"
       />

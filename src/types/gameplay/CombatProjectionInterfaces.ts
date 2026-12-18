@@ -109,6 +109,8 @@ export interface ICombatRangeHex {
   readonly targetCoverModifier: number;
   /** Player-facing explanation for target hex cover, when any */
   readonly targetCoverReason?: string;
+  /** True intervening cover, independent of woods or smoke on the line. */
+  readonly targetCoverHex?: IHexCoordinate;
   /** Target unit is represented as hull-down. */
   readonly targetHullDown?: boolean;
   /** To-hit modifier contributed by represented hull-down state. */

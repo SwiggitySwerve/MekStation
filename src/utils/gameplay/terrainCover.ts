@@ -43,6 +43,8 @@ import {
 } from '@/utils/unit/mekUnitTypeTokens';
 
 export interface IHexCoverInfo {
+  /** Intervening hex supplying horizontal cover on the selected LOS. */
+  readonly providerHex?: IHexCoordinate;
   readonly terrain?: TerrainType;
   readonly coverLevel: CoverLevel;
   readonly partialCover: boolean;
@@ -235,6 +237,7 @@ function horizontalCoverInfoFromLOS(
       ? 'building'
       : `elevation ${formatElevation(hex.elevation)}`;
   return {
+    providerHex: coord,
     terrain: building ? TerrainType.Building : undefined,
     coverLevel: CoverLevel.Partial,
     partialCover: true,
