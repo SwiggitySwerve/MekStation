@@ -5,7 +5,7 @@
  * @spec openspec/specs/audit-timeline/spec.md
  */
 
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 
 import type { IGameEvent } from '@/types/gameplay';
 
@@ -14,6 +14,7 @@ import { EventCategory } from '@/types/events';
 
 import { KeyMomentMarkers } from './KeyMomentMarkers';
 import { PhaseChangeMarkers } from './PhaseChangeMarkers';
+import { replayMarkerScale } from './replayMarkerScale';
 
 // =============================================================================
 // Types
@@ -65,43 +66,6 @@ const CATEGORY_HOVER_COLORS: Record<EventCategory, string> = {
 };
 
 // =============================================================================
-// Sequence-range helpers
-// =============================================================================
-
-/**
- * Compute the lowest sequence across the union of `primary` and
- * `secondary` event arrays. Used to align the key-moment + phase-change
- * overlays to a common timeline range so badges and dotted lines line
- * up with each other (and with the underlying audit-style markers).
- */
-function resolveMinSequence(
-  primary: readonly IGameEvent[],
-  secondary: readonly IGameEvent[] | undefined,
-): number {
-  let min = Infinity;
-  for (const e of primary) if (e.sequence < min) min = e.sequence;
-  if (secondary !== undefined) {
-    for (const e of secondary) if (e.sequence < min) min = e.sequence;
-  }
-  return min === Infinity ? 0 : min;
-}
-
-/**
- * Mirror of `resolveMinSequence` for the upper bound.
- */
-function resolveMaxSequence(
-  primary: readonly IGameEvent[],
-  secondary: readonly IGameEvent[] | undefined,
-): number {
-  let max = -Infinity;
-  for (const e of primary) if (e.sequence > max) max = e.sequence;
-  if (secondary !== undefined) {
-    for (const e of secondary) if (e.sequence > max) max = e.sequence;
-  }
-  return max === -Infinity ? 0 : max;
-}
-
-// =============================================================================
 // Component
 // =============================================================================
 
@@ -117,6 +81,11 @@ export function ReplayTimeline({
   const pointer = useRef<number | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [hoveredMarker, setHoveredMarker] = useState<IEventMarker | null>(null);
+
+  const scale = useMemo(
+    () => replayMarkerScale(markers, keyMoments, phaseChanges),
+    [markers, keyMoments, phaseChanges],
+  );
 
   function seekAt(event: React.PointerEvent<HTMLDivElement>) {
     const { left, width } = event.currentTarget.getBoundingClientRect();
@@ -206,11 +175,7 @@ export function ReplayTimeline({
             badges; subtle dotted lines). Only present when the
             consumer passed gameplay events. */}
           {phaseChanges !== undefined && phaseChanges.length > 0 && (
-            <PhaseChangeMarkers
-              events={phaseChanges}
-              minSequence={resolveMinSequence(phaseChanges, keyMoments)}
-              maxSequence={resolveMaxSequence(phaseChanges, keyMoments)}
-            />
+            <PhaseChangeMarkers events={phaseChanges} {...scale} />
           )}
 
           {/* Event Markers */}
@@ -259,12 +224,7 @@ export function ReplayTimeline({
         {/* Key-moment overlay (kills / crits / ammo / pilot hits /
             falls). Click a badge to seek to that event. */}
         {keyMoments !== undefined && keyMoments.length > 0 && (
-          <KeyMomentMarkers
-            events={keyMoments}
-            minSequence={resolveMinSequence(keyMoments, phaseChanges)}
-            maxSequence={resolveMaxSequence(keyMoments, phaseChanges)}
-            onSeek={onSeek}
-          />
+          <KeyMomentMarkers events={keyMoments} {...scale} onSeek={onSeek} />
         )}
       </div>
 

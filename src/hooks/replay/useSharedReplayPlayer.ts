@@ -205,10 +205,7 @@ export function useSharedReplayPlayer(
   );
 
   // Create markers
-  const markers = useMemo(
-    () => createMarkers(events, minSequence, maxSequence),
-    [events, minSequence, maxSequence],
-  );
+  const markers = useMemo(() => createMarkers(events), [events]);
 
   // State
   const [playbackState, setPlaybackState] = useState<PlaybackState>(
@@ -316,6 +313,7 @@ export function useSharedReplayPlayer(
   }, [playbackState, play, pause]);
 
   const stepForward = useCallback(() => {
+    if (events.length === 0) return;
     setPlaybackState('paused');
     setCurrentIndex((prev) => Math.min(prev + 1, events.length - 1));
   }, [events.length]);

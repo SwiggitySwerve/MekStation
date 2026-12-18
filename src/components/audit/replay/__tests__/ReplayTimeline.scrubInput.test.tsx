@@ -18,7 +18,7 @@ import {
   makeEvent,
 } from '@/hooks/replay/__tests__/useHexMapStateFromEvents.test-helpers';
 import { useGameReplayProjection } from '@/pages-modules/gameplay/games/useGameReplayProjection';
-import { GameEventType } from '@/types/gameplay';
+import { GameEventType, type IGameEvent } from '@/types/gameplay';
 
 import { useReplayKeyboardShortcuts } from '../ReplayKeyboardHandler';
 import { ReplayTimeline } from '../ReplayTimeline';
@@ -95,10 +95,12 @@ const events = [
 
 function TimelineHarness({
   spies,
+  recording,
 }: {
   readonly spies: IShortcutSpies;
+  readonly recording: readonly IGameEvent[];
 }): React.ReactElement {
-  const { replay } = useGameReplayProjection('test-game', events);
+  const { replay } = useGameReplayProjection('test-game', recording);
 
   useReplayKeyboardShortcuts({
     onPlay: replay.play,
@@ -134,6 +136,8 @@ function TimelineHarness({
           replay.seek(progress);
         }}
         currentSequence={replay.currentSequence}
+        phaseChanges={recording}
+        keyMoments={recording}
       />
       <button type="button">Select replay speed</button>
       <output data-testid="harness-playback">{replay.playbackState}</output>
@@ -143,12 +147,12 @@ function TimelineHarness({
   );
 }
 
-function renderHarness(): {
+function renderHarness(recording: readonly IGameEvent[] = events): {
   readonly spies: IShortcutSpies;
   readonly slider: HTMLElement;
 } {
   const spies = makeSpies();
-  render(<TimelineHarness spies={spies} />);
+  render(<TimelineHarness spies={spies} recording={recording} />);
   const slider = screen.getByRole('slider', { name: 'Timeline scrubber' });
   slider.getBoundingClientRect = () =>
     ({
@@ -180,6 +184,43 @@ function clientXForIndex(index: number): number {
 const touch = { pointerType: 'touch', pointerId: 7, isPrimary: true };
 
 describe('ReplayTimeline scrubber input', () => {
+  // @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
+  it('aligns ordinary, turn and damage markers with the visible events when sequences have gaps', () => {
+    const recording = [
+      { ...events[0], sequence: 10 },
+      { ...events[1], id: 'turn', sequence: 11 },
+      makeEvent({
+        id: 'loss',
+        sequence: 12,
+        turn: 1,
+        type: GameEventType.UnitDestroyed,
+        payload: { unitId: 'opponent-2', cause: 'damage' },
+      }),
+      { ...events[3], sequence: 90 },
+      { ...events[4], sequence: 100 },
+    ];
+    const { slider } = renderHarness(recording);
+    const damage = screen.getByTestId('key-moment-marker-loss');
+    fireEvent.click(damage);
+    expect(currentIndex()).toBe(2);
+    expect(screen.getByTestId('harness-sequence')).toHaveTextContent(/^12$/);
+    expect(slider).toHaveAttribute('aria-valuenow', '50');
+    expect(damage.style.left).toBe('50%');
+    expect(screen.getByTestId('phase-change-marker-turn').style.left).toBe(
+      '25%',
+    );
+    const markers = slider.querySelectorAll('[data-replay-marker]');
+    expect(markers).toHaveLength(recording.length);
+    for (let index = 0; index < markers.length; index++) {
+      fireEvent.pointerDown(markers[index], { ...touch, button: 0 });
+      fireEvent.pointerUp(slider, touch);
+      expect(currentIndex()).toBe(index);
+      expect(screen.getByTestId('harness-sequence').textContent).toBe(
+        String(recording[index].sequence),
+      );
+    }
+  });
+
   describe('touch pointer drag', () => {
     it('seeks to the event under the finger for the whole drag and stops on release', () => {
       const { slider } = renderHarness();

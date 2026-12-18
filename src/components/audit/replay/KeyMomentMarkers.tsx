@@ -13,25 +13,18 @@ import React, { useMemo } from 'react';
 
 import { GameEventType, IGameEvent } from '@/types/gameplay';
 
+import {
+  replayMarkerPosition,
+  type IReplayMarkerScale,
+} from './replayMarkerScale';
+
 // =============================================================================
 // Types
 // =============================================================================
 
-export interface KeyMomentMarkersProps {
+export interface KeyMomentMarkersProps extends IReplayMarkerScale {
   /** Gameplay event log used to derive key moments. */
   readonly events: readonly IGameEvent[];
-  /**
-   * Lower bound of the timeline range (inclusive). Used to project an
-   * event's `sequence` onto a 0–1 horizontal position. Typically the
-   * sequence of the first event in the visible range.
-   */
-  readonly minSequence: number;
-  /**
-   * Upper bound of the timeline range (inclusive). When `minSequence
-   * === maxSequence` (single-event log), all badges collapse to
-   * position 0.
-   */
-  readonly maxSequence: number;
   /**
    * Seek callback invoked when the user clicks a badge. Receives the
    * 0–1 relative position of the clicked event.
@@ -80,38 +73,33 @@ const TARGET_TYPES: ReadonlySet<GameEventType> = new Set(
 
 /**
  * Render a colored badge per key-moment event. Memoizes the filtered
- * marker list on `[events, minSequence, maxSequence]` so re-renders
+ * marker list on the event log and timeline scale so re-renders
  * during scrubbing don't re-walk the full event log.
  */
 export function KeyMomentMarkers({
   events,
   minSequence,
   maxSequence,
+  positions,
   onSeek,
   className = '',
 }: KeyMomentMarkersProps): React.ReactElement | null {
   const moments = useMemo<readonly KeyMoment[]>(() => {
     if (events.length === 0) return [];
-    const range = maxSequence - minSequence;
-    // Guard against divide-by-zero — single-event ranges collapse to 0.
-    const denom = range > 0 ? range : 1;
+    const scale = { minSequence, maxSequence, positions };
     const out: KeyMoment[] = [];
     for (const event of events) {
       if (!TARGET_TYPES.has(event.type)) continue;
-      const position = (event.sequence - minSequence) / denom;
-      // Clamp out-of-range events to [0, 1] so a stray event with
-      // `sequence < minSequence` doesn't render at a negative offset.
-      const clamped = Math.max(0, Math.min(1, position));
       out.push({
         id: event.id,
         sequence: event.sequence,
-        position: clamped,
+        position: replayMarkerPosition(event.sequence, scale),
         type: event.type,
         label: formatLabel(event),
       });
     }
     return out;
-  }, [events, minSequence, maxSequence]);
+  }, [events, minSequence, maxSequence, positions]);
 
   if (moments.length === 0) return null;
 
