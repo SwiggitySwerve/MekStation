@@ -23,6 +23,10 @@ export type NetworkedIntentSender = (intent: IGameIntent) => void;
 /** The id every gate-refused control names as its description. */
 export const NETWORKED_ACTION_REFUSAL_ID = 'networked-action-refusal';
 
+/** The description a paused match gives its disabled controls. */
+export const NETWORKED_PAUSE_REASON =
+  'The match is paused. Orders return when play resumes.';
+
 export interface IActionControlContext {
   readonly session: IGameSession;
   readonly enabled: boolean;
@@ -34,9 +38,12 @@ export interface IActionControlContext {
   readonly onSendIntent: NetworkedIntentSender;
   /** True while the lifecycle gate refuses commands on this surface. */
   readonly refused: boolean;
-  /** The refusal text, or `null` when the gate allows. */
+  /**
+   * Why the controls are disabled: the lifecycle refusal when the gate
+   * refuses, else the pause reason while paused, else `null`.
+   */
   readonly refusalReason: string | null;
-  /** `aria-describedby` for a refused control; `undefined` otherwise. */
+  /** `aria-describedby` while `refusalReason` is set; `undefined` otherwise. */
   readonly describedBy: string | undefined;
   /** Server recoveryAction, verbatim, or null when the frame named none. */
   readonly recoveryAction: string | null;
@@ -48,6 +55,11 @@ export interface IActionControlContextInput {
   readonly enabled: boolean;
   /** Pre-gate phase-advance enablement. */
   readonly canAdvancePhase: boolean;
+  /**
+   * Whether the match is paused. Describes the disabled controls only;
+   * `enabled` / `canAdvancePhase` already carry the pause itself.
+   */
+  readonly paused?: boolean;
   readonly authorPeerId: string;
   readonly selectedUnitId: string | null;
   readonly selectedHex: { readonly q: number; readonly r: number } | null;
@@ -75,9 +87,12 @@ export function buildActionControlContext(
   input: IActionControlContextInput,
 ): IActionControlContext {
   const gate = input.commandGate;
+  const gateReason = gate !== undefined && !gate.available ? gate.reason : null;
+  const refused = gateReason !== null;
+  // A lifecycle refusal is the more specific answer, so it wins. A pause
+  // only adds a description: the sender stays as the caller gave it.
   const refusalReason =
-    gate !== undefined && !gate.available ? gate.reason : null;
-  const refused = refusalReason !== null;
+    gateReason ?? (input.paused === true ? NETWORKED_PAUSE_REASON : null);
   return {
     session: input.session,
     enabled:
@@ -96,7 +111,8 @@ export function buildActionControlContext(
     onSendIntent: refused ? () => {} : input.onSendIntent,
     refused,
     refusalReason,
-    describedBy: refused ? NETWORKED_ACTION_REFUSAL_ID : undefined,
+    describedBy:
+      refusalReason !== null ? NETWORKED_ACTION_REFUSAL_ID : undefined,
     recoveryAction:
       input.recoveryAction === undefined || input.recoveryAction === ''
         ? null

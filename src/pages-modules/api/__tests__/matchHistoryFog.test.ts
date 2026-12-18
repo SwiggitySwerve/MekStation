@@ -819,8 +819,9 @@ describe('fog of war on the HTTP match-history chain', () => {
  * the capability module, each with the canonical comment and overrides.
  * B14-0A owns the first four; B14-0B adds the rest; B14-0 pins equality.
  * P9 adds the fog-join equivalence suite (same seam, byte-exact).
+ * V4 adds the version-4 movement reveal host suite (same seam).
  */
-type B14SeamOwner = 'B14-0A' | 'B14-0B' | 'P9';
+type B14SeamOwner = 'B14-0A' | 'B14-0B' | 'P9' | 'V4';
 const B14_SEAM_ALLOWLIST: Readonly<Record<string, B14SeamOwner>> = {
   'src/lib/multiplayer/server/__tests__/CoopOpponentDriver.test.ts': 'B14-0A',
   'src/lib/multiplayer/server/__tests__/customCombatRecovery.recoveryDelivery.test.ts':
@@ -852,6 +853,9 @@ const B14_SEAM_ALLOWLIST: Readonly<Record<string, B14SeamOwner>> = {
   // P9 fog-join equivalence; uses the required seam byte-exact.
   'src/lib/multiplayer/server/__tests__/fogJoinReplayFold.equivalence.test.ts':
     'P9',
+  // Version-4 per-unit movement reveal through a fog-on host.
+  'src/lib/multiplayer/server/__tests__/ServerMatchHost.v4FogMovementReveal.test.ts':
+    'V4',
 };
 
 describe('B14 legacy-filter seam allowlist', () => {

@@ -3,6 +3,7 @@
  * the real campaign command path so every phase and activation is one the
  * server can produce.
  * @spec openspec/specs/game-engine-orchestration/spec.md
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
@@ -23,14 +24,20 @@ import {
   FiringArc,
   GameEventType,
   GamePhase,
+  GameSide,
   GameStatus,
   MovementType,
 } from '@/types/gameplay';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
+import { createPhaseChangedEvent } from '@/utils/gameplay/gameEvents';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 
 import { SoloBattleBoard } from '../SoloBattleBoard';
-import { unitNames } from '../soloBattleBoard.model';
+import {
+  unitNames,
+  physicalOptionsByTarget,
+  soloBattleGrid,
+} from '../soloBattleBoard.model';
 
 type Stop = (battle: ICampaignBattle) => boolean;
 
@@ -119,6 +126,94 @@ beforeAll(() => {
   );
 });
 
+// @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
+describe('alternating solo battles', () => {
+  it.each([GameSide.Player, GameSide.Opponent])(
+    'sends only the winning %s side’s order command',
+    (winner) => {
+      const rolled = resolveCampaignAction(open({ sequencedTurns: true }), {
+        kind: 'AdvancePhase',
+      });
+      const session = {
+        ...rolled.session,
+        currentState: {
+          ...rolled.session.currentState,
+          initiativeWinner: winner,
+        },
+      };
+      const { onAction, onOpponent } = renderBoard(rolled, { session });
+      expect(
+        screen.queryByRole('button', { name: 'Advance Phase' }),
+      ).toBeNull();
+      if (winner === GameSide.Player) {
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Let the enemy go first' }),
+        );
+        expect(onAction).toHaveBeenCalledWith({
+          kind: 'AdvancePhase',
+          firstMover: GameSide.Opponent,
+        });
+        expect(onOpponent).not.toHaveBeenCalled();
+      } else {
+        expect(screen.queryByRole('button', { name: 'Go first' })).toBeNull();
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Resolve enemy choice' }),
+        );
+        expect(onOpponent).toHaveBeenCalledTimes(1);
+        expect(onAction).not.toHaveBeenCalled();
+      }
+    },
+  );
+  it('projects only movement attacks for a runner before shooting and never offers them in regular melee', () => {
+    const source = adjacentPhysicalSession(playerPhysical);
+    const earlyEntry = createPhaseChangedEvent(
+      source.id,
+      40,
+      1,
+      GamePhase.Movement,
+      GamePhase.PhysicalAttack,
+    );
+    const lateEntry = createPhaseChangedEvent(
+      source.id,
+      70,
+      1,
+      GamePhase.WeaponAttack,
+      GamePhase.PhysicalAttack,
+    );
+    const base = source.currentState;
+    const units = {
+      ...base.units,
+      [playerId]: {
+        ...base.units[playerId],
+        movementThisTurn: MovementType.Run,
+        hexesMovedThisTurn: 3,
+      },
+    };
+    const types = (early: boolean) => {
+      const currentState = {
+        ...base,
+        sequencedTurns: true as const,
+        units,
+        turnEvents: early ? [earlyEntry] : [earlyEntry, lateEntry],
+      };
+      const options = physicalOptionsByTarget(
+        { ...source, currentState },
+        new Map([
+          [playerId, 80],
+          [opponentId, 20],
+        ]),
+        playerId,
+        soloBattleGrid(source),
+      );
+      return options[opponentId].map((o) => o.attackType);
+    };
+    expect(types(true)).toEqual(['charge']);
+    expect(types(false)).toContain('punch');
+    expect(types(false)).not.toContain('charge');
+    expect(types(false)).not.toContain('dfa');
+  });
+});
+
 describe('SoloBattleBoard', () => {
   it('renders nothing once the battle is no longer active', () => {
     const session = {
@@ -162,6 +257,19 @@ describe('SoloBattleBoard', () => {
     expect(screen.getByText('Armor').nextElementSibling).toHaveTextContent(
       /^13$/,
     );
+  });
+
+  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+  it('opens on the terrain and lets the player add firing arcs independently', () => {
+    renderBoard(initial);
+    const arcs = screen.getByRole('button', { name: 'Firing arcs' });
+    expect(arcs).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByTestId('firing-arc-overlay')).toBeNull();
+    fireEvent.click(arcs);
+    expect(screen.getByTestId('firing-arc-overlay')).toBeInTheDocument();
+    expect(arcs).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(arcs);
+    expect(screen.queryByTestId('firing-arc-overlay')).toBeNull();
   });
 
   it('offers only Advance Phase when no unit is waiting at the opening', () => {
@@ -264,8 +372,18 @@ describe('SoloBattleBoard', () => {
       '1 hex along path · 3 of 3 MP with final facing SE',
     );
     expect(move).toBeEnabled();
+    const map = screen.getByTestId('hex-map-container');
+    const heading = map.querySelector('[data-route-facing]');
+    expect(heading).toHaveAttribute('data-route-facing', '2');
+    expect(
+      heading?.closest('[data-testid^="waypoint-marker-"]'),
+    ).toHaveAttribute('data-testid', `waypoint-marker-${to.q}-${to.r}`);
+    expect(
+      map.querySelector(`[data-testid="hex-movement-badge-${to.q}-${to.r}"]`),
+    ).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'S' }));
+    expect(map.querySelector('[data-route-facing]')).toBeNull();
     expect(screen.getByText(/along path/)).toHaveTextContent(
       '1 hex along path · 4 of 3 MP with final facing S',
     );
@@ -404,6 +522,43 @@ describe('SoloBattleBoard', () => {
     expect(screen.getAllByText('Out of range')).toHaveLength(outOfRange.length);
   });
 
+  // @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
+  it('explains Evade and passes the activation with no declaration', () => {
+    const session = adjacentPhysicalSession(playerPhysical);
+    const state = session.currentState;
+    const { onAction } = renderBoard(playerPhysical, {
+      activeUnitId: playerId,
+      session: {
+        ...session,
+        currentState: {
+          ...state,
+          sequencedTurns: true,
+          units: {
+            ...state.units,
+            [playerId]: { ...state.units[playerId], isEvading: true },
+          },
+        },
+      },
+    });
+    const status = screen.getByTestId('compact-status');
+    expect(screen.getByTestId('compact-pass')).toHaveTextContent('Evading');
+    fireEvent.click(status);
+    const panel = screen.getByTestId('compact-panel');
+    expect(panel).toHaveAttribute('data-battle-panel', 'roster');
+    expect(
+      within(panel).getByText(/Evading units cannot attack.*Pass/),
+    ).toBeVisible();
+    fireEvent.click(status);
+    expect(panel).not.toHaveAttribute('data-battle-panel');
+    expect(screen.queryByText(/No enemy is within reach/)).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Declare Physical Attack' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Pass activation' }));
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(onAction).toHaveBeenCalledWith({ kind: 'Pass', unitId: playerId });
+  });
+
   it('declares a legal physical attack chosen by the player', () => {
     const session = adjacentPhysicalSession(playerPhysical);
     const { onAction } = renderBoard(playerPhysical, { session });
@@ -429,8 +584,9 @@ describe('SoloBattleBoard', () => {
   it('concedes only after confirmation', () => {
     const { onAction } = renderBoard(playerMovement);
     fireEvent.click(screen.getByRole('button', { name: 'Concede Battle' }));
-    const dialog = screen.getByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    const review = screen.getByRole('group', { name: 'Concede Battle?' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(within(review).getByRole('button', { name: 'Cancel' }));
     expect(onAction).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Concede Battle' }));
@@ -470,7 +626,7 @@ describe('SoloBattleBoard', () => {
     expect(onSimulate).not.toHaveBeenCalled();
   });
 
-  it('shows recent combat but withholds unrevealed enemy declarations', () => {
+  it('opens searchable solo history behind one icon and withholds sealed orders', () => {
     const base = playerWeapons.session;
     const last = base.events[base.events.length - 1];
     const sealed = {
@@ -489,14 +645,33 @@ describe('SoloBattleBoard', () => {
         modifiers: [],
       },
     };
-    const session = { ...base, events: [...base.events, sealed] };
-    renderBoard(playerWeapons, { session });
-    const feed = screen.getByRole('region', { name: 'Recent Combat' });
-    expect(within(feed).getAllByRole('listitem').length).toBeGreaterThan(0);
-    expect(feed).not.toHaveTextContent('TN 7');
+    const { onAction } = renderBoard(playerWeapons, {
+      session: { ...base, events: [...base.events, sealed] },
+    });
+    const trigger = screen.getByRole('button', { name: 'Event log' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveTextContent(/^$/);
+    expect(screen.queryByRole('region', { name: 'Recent Combat' })).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(trigger);
+    const drawer = screen.getByRole('dialog', { name: 'Event Log' });
+    const search = within(drawer).getByLabelText('Search Event Log');
+    expect(search).toHaveFocus();
+    expect(within(drawer).getAllByRole('listitem').length).toBeGreaterThan(0);
+    expect(drawer).not.toHaveTextContent('TN 7');
+    fireEvent.change(search, { target: { value: 'TN 7' } });
+    expect(
+      within(drawer).getByTestId('event-log-search-count'),
+    ).toHaveTextContent('No Matches');
+    fireEvent.keyDown(search, { key: 'Escape' });
+    expect(search).toHaveValue('');
+    fireEvent.keyDown(search, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(trigger).toHaveFocus();
+    expect(onAction).not.toHaveBeenCalled();
   });
 
-  it('reads recent combat as plain sentences with public names and locations', () => {
+  it('finds a shot older than the eight most recent hits and names both units', () => {
     const base = playerWeapons.session;
     const last = base.events[base.events.length - 1];
     const turn = base.currentState.turn;
@@ -553,20 +728,40 @@ describe('SoloBattleBoard', () => {
         locationDestroyed: false,
       },
     });
+    const later = Array.from({ length: 12 }, (_, i) =>
+      event(5 + i, {
+        type: GameEventType.DamageApplied,
+        payload: damaged.payload,
+      }),
+    );
     const session = {
       ...base,
-      events: [...base.events, declared, revealed, resolved, damaged],
+      events: [...base.events, declared, revealed, resolved, damaged, ...later],
     };
     renderBoard(playerWeapons, { session });
-    const items = within(
-      screen.getByRole('region', { name: 'Recent Combat' }),
-    ).getAllByRole('listitem');
-    const text = items.map((item) => item.textContent);
-    expect(text).toContain(
-      `T${turn} ${names[playerId]} took 5 damage to Right Torso (3 armor / 8 structure remaining)`,
+    fireEvent.click(screen.getByRole('button', { name: 'Event log' }));
+    const drawer = screen.getByRole('dialog', { name: 'Event Log' });
+    const latest = within(drawer).getAllByTestId('event-row')[0];
+    expect(within(latest).getByTestId('event-actor')).toHaveTextContent(
+      names[playerId],
     );
-    expect(text).toContain(
-      `T${turn} ${names[opponentId]}: Medium Laser hit ${names[playerId]} (7 vs 6): 5 damage to Right Torso, front arc`,
+    expect(within(latest).getByTestId('event-text')).toHaveTextContent(
+      'took 5 damage to Right Torso (3 armor / 8 structure remaining)',
+    );
+    const search = within(drawer).getByLabelText('Search Event Log');
+    fireEvent.change(search, { target: { value: 'Medium Laser hit' } });
+    expect(
+      within(drawer).getByTestId('event-log-search-count'),
+    ).toHaveTextContent('1 of 1');
+    const shot = drawer.querySelector<HTMLElement>('[data-event-id="feed-3"]')!;
+    expect(within(shot).getByTestId('event-actor')).toHaveTextContent(
+      names[opponentId],
+    );
+    expect(within(shot).getByTestId('event-turn')).toHaveTextContent(
+      `T${turn}`,
+    );
+    expect(within(shot).getByTestId('event-text')).toHaveTextContent(
+      `Medium Laser hit ${names[playerId]} (rolled 7, needed 6+): 5 damage to Right Torso, front arc`,
     );
   });
 

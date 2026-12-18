@@ -47,14 +47,23 @@ function renderMovement(pathLength: number): void {
       unit={unit}
       movementType={MovementType.Walk}
       destinations={[destination]}
-      destination={`${destination.hex.q},${destination.hex.r}`}
-      facing={null}
+      chosen={destination}
+      facing={unit.facing}
       busy={false}
       onMovementType={noop}
       onDestination={noop}
       onFacing={noop}
       onAction={noop}
-      previewOrder={() => ({ kind: 'accepted', mpCost: pathLength - 1 })}
+      order={{
+        kind: 'accepted',
+        mpCost: pathLength - 1,
+        forecast: {
+          heatGenerated: 1,
+          attackerToHitModifier: 1,
+          evasion: 0,
+          checks: [],
+        },
+      }}
     />,
   );
 }

@@ -6,21 +6,18 @@ import React, { useId } from 'react';
 
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
 import type { IWeaponOption } from '@/lib/gameplay/soloBattleWeaponForecast';
-import type {
-  IHexCoordinate,
-  IMovementRangeHex,
-  IUnitGameState,
-} from '@/types/gameplay';
+import type { IMovementRangeHex, IUnitGameState } from '@/types/gameplay';
 import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
 import { Button } from '@/components/ui/Button';
-import { Facing } from '@/types/gameplay';
+import { Facing, GamePhase } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
 
 import { FacingPicker } from '../FacingPicker';
 import { FACING_LABELS } from '../FacingPicker.model';
 import { attackTypeLabel } from '../PhysicalAttackPanel.helpers';
+import { SHOTS_LOCK_GUIDANCE } from '../turnSequence/turnPresentation';
 import {
   ADVANCE_PHASE_ACTION,
   attackAction,
@@ -40,37 +37,32 @@ import {
   PassButton,
   RadioGroup,
 } from './SoloBattleFormParts';
+import { MoveConsequences } from './SoloMoveConsequences';
 
 export interface IMovementControlsProps {
   readonly movement: IMovementCapability;
   readonly unit: IUnitGameState;
   readonly movementType: SoloMovementType;
   readonly destinations: readonly IMovementRangeHex[];
-  readonly destination: string | null;
-  readonly facing: Facing | null;
+  readonly chosen?: IMovementRangeHex;
+  readonly facing: Facing;
   readonly busy: boolean;
   readonly onMovementType: (type: SoloMovementType) => void;
   readonly onDestination: (key: string | null) => void;
   readonly onFacing: (facing: Facing) => void;
   readonly onAction: (action: CampaignAction) => void;
   /** The whole order, final facing included, as the commit check prices it. */
-  readonly previewOrder: (
-    to: IHexCoordinate,
-    facing: Facing,
-  ) => MoveOrderPreview;
+  readonly order: MoveOrderPreview | null;
 }
 
 export function MovementControls(
   props: IMovementControlsProps,
 ): React.ReactElement {
   const selectId = useId();
-  const { movement, unit, destinations, destination, busy } = props;
-  const chosen = destinations.find((hex) => hexKey(hex.hex) === destination);
-  const facing = props.facing ?? unit.facing;
+  const { movement, unit, destinations, chosen, facing, order, busy } = props;
   const mode = movementModeOptions(movement).find(
     (option) => option.type === props.movementType,
   );
-  const order = chosen ? props.previewOrder(chosen.hex, facing) : null;
   const facingLabel = FACING_LABELS[facing];
   return (
     <div className="flex flex-col gap-4">
@@ -95,7 +87,7 @@ export function MovementControls(
         </label>
         <select
           id={selectId}
-          value={destination ?? ''}
+          value={chosen ? hexKey(chosen.hex) : ''}
           onChange={(event) => props.onDestination(event.target.value || null)}
           className="border-border-theme bg-surface-base text-text-theme-primary focus-visible:ring-text-theme-primary min-h-[44px] rounded-lg border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none"
         >
@@ -127,20 +119,27 @@ export function MovementControls(
         <span className={legendClass}>Final Facing</span>
         <FacingPicker selected={facing} onSelect={props.onFacing} />
       </div>
+      {order?.kind === 'accepted' && mode && (
+        <MoveConsequences
+          mode={props.movementType}
+          budgetMp={mode.mp}
+          mpCost={order.mpCost}
+          forecast={order.forecast}
+        />
+      )}
       {order && order.kind !== 'accepted' && (
         <p role="status" className="text-text-theme-secondary text-sm">
           {order.kind === 'insufficientMp'
             ? `With final facing ${facingLabel} this order costs ${order.mpCost} MP, more than ${mode?.label ?? 'this mode'} allows. Choose another facing or a closer hex.`
-            : 'This order is not legal from your view of the board. Choose another hex or facing.'}
+            : (order.details ??
+              'This order is not legal from your view of the board. Choose another hex or facing.')}
         </p>
       )}
       <div className={actionRowClass}>
         <Button
           variant="primary"
           size="sm"
-          disabled={
-            busy || !chosen || (order !== null && order.kind !== 'accepted')
-          }
+          disabled={busy || !chosen || order?.kind !== 'accepted'}
           onClick={() =>
             chosen &&
             props.onAction(
@@ -169,7 +168,7 @@ export interface IWeaponControlsProps {
 }
 
 export function WeaponControls(
-  props: IWeaponControlsProps,
+  props: IWeaponControlsProps & { readonly declaring?: boolean },
 ): React.ReactElement {
   const { targets, targetId, weapons, weaponIds, busy } = props;
   const legal = weaponIds.filter((id) =>
@@ -238,7 +237,7 @@ export function WeaponControls(
             props.onAction(attackAction(props.unitId, targetId, legal))
           }
         >
-          Fire Weapons
+          {props.declaring ? 'Declare shots' : 'Fire Weapons'}
         </Button>
         <PassButton
           unitId={props.unitId}
@@ -336,19 +335,41 @@ export function PhysicalControls(
   );
 }
 
+/**
+ * When the enemy's choices become visible. Legacy turns seal every
+ * declaration until its phase closes. A version-4 move is public once its
+ * unit locks, firing orders once every shooting unit locks (they then
+ * resolve together), and physical attacks when their window closes.
+ * @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
+ */
+export function opponentRevealGuidance(sequencedPhase?: GamePhase): string {
+  switch (sequencedPhase) {
+    case GamePhase.Movement:
+      return 'Each enemy move shows on the map as soon as that unit locks.';
+    case GamePhase.WeaponAttack:
+      return `Enemy firing orders show once every shooting unit locks. ${SHOTS_LOCK_GUIDANCE}`;
+    case GamePhase.PhysicalAttack:
+      return 'Enemy physical attacks stay sealed until this phase ends.';
+    default:
+      return 'Moves and physical attacks stay sealed until their phase ends; weapon attacks stay sealed until all attacks are revealed.';
+  }
+}
+
 export function OpponentControls({
   busy,
   onOpponent,
+  sequencedPhase,
 }: {
   readonly busy: boolean;
   readonly onOpponent: () => void;
+  /** The phase of a version-4 sequenced turn; omit for legacy turns. */
+  readonly sequencedPhase?: GamePhase;
 }): React.ReactElement {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-text-theme-secondary text-sm">
-        The enemy commander decides this activation. Moves and physical attacks
-        stay sealed until their phase ends; weapon attacks stay sealed until all
-        attacks are revealed.
+        The enemy commander decides this activation.{' '}
+        {opponentRevealGuidance(sequencedPhase)}
       </p>
       <div className={actionRowClass}>
         <Button
@@ -367,15 +388,17 @@ export function OpponentControls({
 export function AdvanceControls({
   busy,
   detail,
+  label,
   onAction,
 }: {
   readonly busy: boolean;
-  readonly detail: string;
+  readonly detail?: string;
+  readonly label?: string;
   readonly onAction: (action: CampaignAction) => void;
 }): React.ReactElement {
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-text-theme-secondary text-sm">{detail}</p>
+      {detail && <p className="text-text-theme-secondary text-sm">{detail}</p>}
       <div className={actionRowClass}>
         <Button
           variant="primary"
@@ -383,7 +406,7 @@ export function AdvanceControls({
           disabled={busy}
           onClick={() => onAction(ADVANCE_PHASE_ACTION)}
         >
-          Advance Phase
+          {label ?? 'Advance Phase'}
         </Button>
       </div>
     </div>

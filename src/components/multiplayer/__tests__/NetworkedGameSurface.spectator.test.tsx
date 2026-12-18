@@ -9,7 +9,7 @@
  */
 
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 
 import type { IMatchPausedInfo } from '@/hooks/useMultiplayerSession';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
@@ -88,7 +88,10 @@ const SEATS: readonly IMatchSeat[] = [
   },
 ];
 
-function renderSpectator(pausedInfo: IMatchPausedInfo | null = null) {
+function renderSpectator(
+  pausedInfo: IMatchPausedInfo | null = null,
+  fitViewport = false,
+) {
   const authoritative = buildSession();
   render(
     <NetworkedGameSurface
@@ -102,6 +105,12 @@ function renderSpectator(pausedInfo: IMatchPausedInfo | null = null) {
       intentError={null}
       onClearIntentError={jest.fn()}
       onSendGameIntent={jest.fn(() => true)}
+      fitViewport={fitViewport}
+      roomHeader={
+        fitViewport ? (
+          <a href="/multiplayer">Back to multiplayer hub</a>
+        ) : undefined
+      }
       spectator
     />,
   );
@@ -126,6 +135,26 @@ describe('NetworkedGameSurface — spectator mode', () => {
     expect(
       screen.queryByTestId('match-pause-countdown'),
     ).not.toBeInTheDocument();
+  });
+
+  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+  it('keeps the exit usable while the board and menu are inert', () => {
+    renderSpectator(
+      {
+        reason: 'peer-pending',
+        pendingSlots: ['bravo-1'],
+        graceRemainingMs: 8000,
+        pendingExpiresAtMs: null,
+      },
+      true,
+    );
+    const notice = screen.getByRole('alertdialog');
+    const exit = within(notice).getByRole('link', {
+      name: 'Back to multiplayer hub',
+    });
+    expect(exit).toHaveAttribute('href', '/multiplayer');
+    expect(exit.closest('[inert]')).toBeNull();
+    expect(screen.getAllByText('Back to multiplayer hub')).toHaveLength(1);
   });
 
   it('shows the spectator indicator', () => {

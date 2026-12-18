@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { axe } from 'jest-axe';
 /**
  * NetworkedGameSurface component tests.
@@ -13,7 +19,6 @@ import { axe } from 'jest-axe';
  * @spec openspec/changes/complete-multiplayer-game-surface/specs/multiplayer-game-surface/spec.md
  */
 import '@testing-library/jest-dom';
-import type { IMatchPausedInfo } from '@/hooks/useMultiplayerSession';
 import type { IClientLifecycleState } from '@/lib/multiplayer/client';
 import type { ICommandCommitResult } from '@/types/command-screen';
 import type {
@@ -22,18 +27,35 @@ import type {
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
+import {
+  IntentNoticeKind,
+  type IMatchPausedInfo,
+  type IMultiplayerError,
+} from '@/hooks/useMultiplayerSession';
 import { buildPlayerSafeCommandResultEvent } from '@/lib/command-screen';
+import { toServerIntent } from '@/lib/multiplayer/gameIntentMap';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import { modeAvailability } from '@/lib/multiplayer/modeAvailability';
-import { GamePhase, GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import {
+  GamePhase,
+  GameSide,
+  GameStatus,
+} from '@/types/gameplay/GameSessionInterfaces';
+import {
+  createAttackResolvedEvent,
+  createGameEndedEvent,
+  createPhaseChangedEvent,
+} from '@/utils/gameplay/gameEvents';
 import {
   advancePhase,
   createGameSession,
   rollInitiative,
   startGame,
 } from '@/utils/gameplay/gameSessionCore';
+import { chooseFirstMover } from '@/utils/gameplay/turnSequence';
 
 import { NetworkedGameSurface } from '../NetworkedGameSurface';
+import { useNativeDialogStub } from './nativeDialog.test-support';
 
 // =============================================================================
 // Fixtures
@@ -77,7 +99,7 @@ function buildAuthoritativeSession(): IGameSession {
   return session;
 }
 
-function buildServerPhaseSession(): IGameSession {
+function buildServerPhaseSession(sequencedTurns = false): IGameSession {
   return startGame(
     createGameSession(
       {
@@ -106,7 +128,11 @@ function buildServerPhaseSession(): IGameSession {
           piloting: 5,
         },
       ],
-      { id: 'match-fixture', createdAt: '2026-05-19T00:00:00.000Z' },
+      {
+        sequencedTurns,
+        id: 'match-fixture',
+        createdAt: '2026-05-19T00:00:00.000Z',
+      },
     ),
     GameSide.Player,
   );
@@ -132,11 +158,12 @@ const SEATS: readonly IMatchSeat[] = [
 ];
 
 interface IRenderOptions {
+  readonly fitViewport?: boolean;
   readonly session?: IGameSession | null;
   readonly events?: readonly IGameEvent[];
   readonly playerId?: string;
   readonly status?: 'connecting' | 'ready' | 'paused' | 'closed' | 'error';
-  readonly intentError?: { code?: string; reason?: string } | null;
+  readonly intentError?: IMultiplayerError | null;
   readonly pausedInfo?: IMatchPausedInfo | null;
   readonly closedInfo?: { code?: string; reason?: string } | null;
   readonly onSendGameIntent?: jest.Mock;
@@ -157,6 +184,7 @@ function renderSurface(opts: IRenderOptions = {}) {
   const onClearIntentError = jest.fn();
   render(
     <NetworkedGameSurface
+      fitViewport={opts.fitViewport}
       mirrorSession={session}
       mirrorEvents={opts.events ?? authoritative.events}
       seats={SEATS}
@@ -311,7 +339,9 @@ describe('NetworkedGameSurface — command authority projection', () => {
     await act(async () => {
       fireEvent.click(screen.getByTestId('networked-gm-preview-btn'));
     });
-    fireEvent.click(screen.getByTestId('networked-gm-approve-btn'));
+    const approve = screen.getByTestId('networked-gm-approve-btn');
+    fireEvent.click(approve);
+    await waitFor(() => expect(approve).toBeEnabled());
 
     expect(onPreviewHostGmCorrection).toHaveBeenCalledTimes(1);
     expect(onApproveHostGmCorrection).toHaveBeenCalledTimes(1);
@@ -364,6 +394,18 @@ describe('NetworkedGameSurface — command authority projection', () => {
 // =============================================================================
 
 describe('NetworkedGameSurface — rejected intent', () => {
+  it('announces orders cleared by a rewind as a notice on the board', () => {
+    renderSurface({
+      intentError: {
+        kind: IntentNoticeKind.PendingOrdersCleared,
+        reason: 'Pending orders cleared',
+      },
+    });
+    const notice = screen.getByTestId('intent-notice-toast');
+    expect(notice).toHaveAttribute('role', 'status');
+    expect(notice).toHaveTextContent(/^Pending orders cleared$/);
+  });
+
   it('shows a non-fatal toast for a server Error envelope', () => {
     renderSurface({
       intentError: { code: 'INVALID_INTENT', reason: 'wrong phase' },
@@ -507,6 +549,93 @@ describe('NetworkedGameSurface — lifecycle', () => {
     expect(screen.queryByTestId('match-pause-overlay')).not.toBeInTheDocument();
   });
 
+  // @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
+  it.each(['ready', 'closed'] as const)(
+    'keeps the last delivered volley readable on a completed %s match',
+    (status) => {
+      const game = buildServerPhaseSession(true);
+      let sequence = game.events.at(-1)!.sequence + 1;
+      const turn = game.currentState.turn;
+      const events = [
+        ...game.events,
+        createPhaseChangedEvent(
+          game.id,
+          sequence++,
+          turn,
+          GamePhase.Initiative,
+          GamePhase.Movement,
+        ),
+        createPhaseChangedEvent(
+          game.id,
+          sequence++,
+          turn,
+          GamePhase.Movement,
+          GamePhase.WeaponAttack,
+        ),
+        createAttackResolvedEvent(
+          game.id,
+          sequence++,
+          turn,
+          'opponent-1',
+          'player-1',
+          'PPC',
+          4,
+          7,
+          false,
+        ),
+        createAttackResolvedEvent(
+          game.id,
+          sequence++,
+          turn,
+          'player-1',
+          'opponent-1',
+          'AC/20',
+          10,
+          6,
+          true,
+          'center_torso',
+          20,
+        ),
+        createGameEndedEvent(
+          game.id,
+          sequence++,
+          turn,
+          GamePhase.WeaponAttack,
+          GameSide.Player,
+          'destruction',
+        ),
+      ];
+      const session = buildMirrorSession(events);
+      expect(session?.currentState.status).toBe(GameStatus.Completed);
+      const { onSendGameIntent } = renderSurface({
+        fitViewport: true,
+        session,
+        events,
+        status,
+        closedInfo: status === 'closed' ? { reason: 'Match closed' } : null,
+      });
+      if (status !== 'closed') {
+        const banner = screen.getByTestId('phase-banner');
+        expect(banner).toHaveTextContent('Complete');
+        expect(screen.getByTestId('phase-name')).toHaveTextContent(
+          /^Player wins$/,
+        );
+        expect(banner).not.toHaveTextContent(/Shooting|Melee|turn$/i);
+        expect(banner).not.toHaveTextContent(/Complete.*complete/i);
+      }
+      const review = screen.getByRole('region', { name: 'Shooting results' });
+      expect(review).toHaveTextContent(
+        /1 of 2.*PPC missed.*rolled 4, needed 7\+/i,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Next shot' }));
+      expect(review).toHaveTextContent(
+        /2 of 2.*AC\/20 hit.*rolled 10, needed 6\+.*20 damage/i,
+      );
+      expect(screen.getByRole('button', { name: 'Next shot' })).toBeDisabled();
+      expect(onSendGameIntent).not.toHaveBeenCalled();
+    },
+  );
+
   it('renders the terminal panel with a hub link on Close', () => {
     renderSurface({
       status: 'closed',
@@ -523,6 +652,8 @@ describe('NetworkedGameSurface — lifecycle', () => {
 // =============================================================================
 
 describe('NetworkedGameSurface — intent emission', () => {
+  useNativeDialogStub();
+
   it('forwards an advance-phase intent through onSendGameIntent', () => {
     const onSendGameIntent = jest.fn(() => true);
     renderSurface({ playerId: 'pid_host', onSendGameIntent });
@@ -533,10 +664,12 @@ describe('NetworkedGameSurface — intent emission', () => {
     );
   });
 
-  it('forwards a concede intent even during the opponent turn', () => {
+  it('forwards a confirmed concede intent even during the opponent turn', () => {
     const onSendGameIntent = jest.fn(() => true);
     renderSurface({ playerId: 'pid_guest', onSendGameIntent });
     fireEvent.click(screen.getByTestId('concede-button'));
+    expect(onSendGameIntent).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('concede-button-confirm'));
     expect(onSendGameIntent).toHaveBeenCalledTimes(1);
     expect(onSendGameIntent).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'concede' }),
@@ -579,4 +712,81 @@ it('keeps the standalone hosted board notice accessible', async () => {
     (await axe(document.body, { rules: { region: { enabled: false } } }))
       .violations,
   ).toEqual([]);
+});
+
+// @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
+describe('hosted alternating turns', () => {
+  function pending() {
+    const dice = [6, 6, 1, 1];
+    return rollInitiative(
+      buildServerPhaseSession(true),
+      undefined,
+      () => dice.shift()!,
+    );
+  }
+  function display({ events }: IGameSession, options: IRenderOptions = {}) {
+    const session = buildMirrorSession(events);
+    expect(session?.currentState.sequencedTurns).toBe(true);
+    return renderSurface({ events, session, ...options }).onSendGameIntent;
+  }
+  it('shows the roll and sends only the chosen order without advancing the mirror', () => {
+    const rolled = pending();
+    const send = display(rolled);
+    expect(screen.getByLabelText('Initiative order')).toHaveTextContent(
+      /Allied 12.*Enemy 2/,
+    );
+    expect(screen.queryByTestId('advance-phase-button')).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Let the enemy go first' }),
+    );
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(toServerIntent(send.mock.calls[0][0])).toEqual({
+      kind: 'AdvancePhase',
+      firstMover: GameSide.Opponent,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Go first' }));
+    expect(toServerIntent(send.mock.calls[1][0])).toEqual({
+      kind: 'AdvancePhase',
+      firstMover: GameSide.Player,
+    });
+    expect(screen.getByLabelText('Initiative order')).toBeInTheDocument();
+    expect(rolled.currentState.firstMover).toBeUndefined();
+    expect(
+      toServerIntent({
+        ...send.mock.calls[0][0],
+        payload: { firstMover: 'both' },
+      }),
+    ).toBeNull();
+  });
+  it('never offers the decision to the losing seat', () => {
+    const send = display(pending(), { playerId: 'pid_guest' });
+    expect(screen.queryByRole('button', { name: 'Go first' })).toBeNull();
+    expect(screen.getByTestId('waiting-for-opponent')).toBeInTheDocument();
+    expect(send).not.toHaveBeenCalled();
+  });
+  it('honors a pause even while choosing the order', () => {
+    const send = display(pending(), { status: 'paused' });
+    const choose = screen.getByRole('button', { name: 'Go first' });
+    expect(choose).toBeDisabled();
+    fireEvent.click(choose);
+    expect(send).not.toHaveBeenCalled();
+  });
+  it('passes the active unit only without relying on a token click', () => {
+    const session = advancePhase(
+      chooseFirstMover(pending(), GameSide.Player, GameSide.Player),
+    );
+    const send = display(session);
+    expect(screen.queryByTestId('advance-phase-button')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Pass activation' }));
+    expect(toServerIntent(send.mock.calls[0][0])).toEqual({
+      kind: 'Pass',
+      unitId: 'player-1',
+    });
+    expect(
+      toServerIntent({ ...send.mock.calls[0][0], payload: { unitId: '' } }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('combobox', { name: 'Movement mode' }),
+    ).toBeInTheDocument();
+  });
 });

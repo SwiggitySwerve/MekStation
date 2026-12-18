@@ -22,7 +22,7 @@ import {
 import {
   buildSoloTokens,
   enemyTargets,
-  recentCombat,
+  formatSoloHistoryEvent,
   unitNames,
 } from '../soloBattle/soloBattleBoard.model';
 import { reviewUnitRows } from '../soloReview/soloReviewModel';
@@ -196,32 +196,32 @@ describe('solo unit presentation', () => {
       'Atlas AS7-D (Opposing Pilot 2)',
     ]);
 
-    const feed = recentCombat(
-      [
-        {
-          id: 'e1',
-          gameId: 'solo',
-          sequence: 1,
-          timestamp: '2026-12-16T00:00:00.000Z',
-          type: GameEventType.AttackResolved,
-          turn: 1,
-          phase: GamePhase.WeaponAttack,
-          actorId: PLAYER.id,
-          payload: {
-            attackerId: PLAYER.id,
-            targetId: ENEMY.id,
-            weaponId: 'w1',
-            roll: 9,
-            toHitNumber: 7,
-            hit: false,
-          },
+    const names = unitNames(session);
+    const row = formatSoloHistoryEvent(
+      {
+        id: 'e1',
+        gameId: 'solo',
+        sequence: 1,
+        timestamp: '2026-12-16T00:00:00.000Z',
+        type: GameEventType.AttackResolved,
+        turn: 1,
+        phase: GamePhase.WeaponAttack,
+        actorId: PLAYER.id,
+        payload: {
+          attackerId: PLAYER.id,
+          targetId: ENEMY.id,
+          weaponId: 'w1',
+          roll: 9,
+          toHitNumber: 7,
+          hit: false,
         },
-      ],
-      unitNames(session),
+      },
       { w1: 'Medium Laser' },
+      names,
     );
-    expect(feed[0].actor).toBe('Locust LCT-1V (MechWarrior 1)');
-    expect(feed[0].text).toContain('Locust LCT-1V (Opposing Pilot 1)');
+    expect(row.unitId).toBe(PLAYER.id);
+    expect(names[row.unitId!]).toBe('Locust LCT-1V (MechWarrior 1)');
+    expect(row.text).toContain('Locust LCT-1V (Opposing Pilot 1)');
   });
 
   it('names replay rows by design', () => {

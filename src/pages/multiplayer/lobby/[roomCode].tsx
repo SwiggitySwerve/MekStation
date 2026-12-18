@@ -3,17 +3,21 @@
  *
  * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
-import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';
 
 import type { MultiplayerTokenState } from '@/pages-modules/multiplayer/multiplayerPage.helpers';
 
 import { LobbyPanel } from '@/components/multiplayer/LobbyPanel';
-import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
 import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
+import {
+  BackToMultiplayerLink,
+  LobbyMatchFrame,
+  LobbyMatchHeader,
+  sessionErrorNotice,
+} from '@/pages-modules/multiplayer/LobbyMatchFrame';
 import {
   clearMultiplayerTokenCredential,
   readMultiplayerMatchId,
@@ -26,6 +30,7 @@ import {
 } from '@/pages-modules/multiplayer/multiplayerPage.helpers';
 import { useGmCorrectionProducers } from '@/pages-modules/multiplayer/useGmCorrectionProducers';
 import { useGmRewindProducers } from '@/pages-modules/multiplayer/useGmRewindProducers';
+import { useLobbyBattleRoster } from '@/pages-modules/multiplayer/useLobbyMovementCapabilities';
 
 interface IInviteResolution {
   readonly matchId: string;
@@ -102,20 +107,6 @@ function useAutoOccupySeat(
     session.sendIntent({ kind: 'OccupySeat', slotId: target.slotId });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session.lobbyState?.seats.length, tokenState?.token.playerId]);
-}
-
-function BackToMultiplayerLink(): React.ReactElement {
-  return (
-    <div>
-      <Link
-        href="/multiplayer"
-        className="text-text-theme-secondary hover:text-text-theme-primary text-sm"
-      >
-        Back to multiplayer hub
-      </Link>
-      <ModeAvailabilityNotice mode="hosted" />
-    </div>
-  );
 }
 
 function LobbyResolveError({
@@ -334,6 +325,11 @@ export default function LobbyPage(): React.ReactElement {
     wireToken: tokenState?.wireToken ?? null,
     mirrorEvents: session.mirrorEvents,
   });
+  const roster = useLobbyBattleRoster(
+    session.mirrorSession,
+    session.lobbyState?.seats,
+    tokenState?.token.playerId,
+  );
 
   if (!roomCode) {
     return (
@@ -384,33 +380,17 @@ export default function LobbyPage(): React.ReactElement {
     return <LobbyJoiningState status={session.status} error={session.error} />;
   }
 
-  const isActive = session.lobbyState.status === 'active';
+  const sessionNotice = sessionErrorNotice(session);
 
-  return (
-    <div className="text-text-theme-primary mx-auto max-w-4xl px-4 py-8">
-      <header className="mb-6 flex items-center justify-between">
-        <BackToMultiplayerLink />
-        <span className="border-border-theme bg-surface-deep text-text-theme-secondary rounded border px-2 py-1 font-mono text-xs">
-          {roomCode}
-        </span>
-      </header>
-
-      {session.error && session.status !== 'ready' && (
-        <div className="mb-4 rounded border border-rose-700 bg-rose-900/20 p-3 text-sm text-rose-200">
-          {session.error.code}: {session.error.reason}
-        </div>
-      )}
-
-      {!isActive ? (
-        <LobbyPanel
-          compactAvailability
-          lobbyState={session.lobbyState}
-          myPlayerId={tokenState.token.playerId}
-          onIntent={session.sendIntent}
-        />
-      ) : (
+  // Room navigation lives in the menu while the map fills the viewport. Pregame
+  // keeps the narrow lobby column and the application navigation.
+  if (session.lobbyState.status === 'active') {
+    return (
+      <LobbyMatchFrame notice={sessionNotice}>
         <NetworkedGameSurface
+          roomHeader={<LobbyMatchHeader roomCode={roomCode} />}
           compactAvailability
+          fitViewport
           mirrorSession={session.mirrorSession}
           mirrorEvents={session.mirrorEvents}
           seats={session.lobbyState.seats}
@@ -430,8 +410,32 @@ export default function LobbyPage(): React.ReactElement {
           onConfirmRewind={onConfirmRewind}
           clientLifecycle={session.clientLifecycle}
           projectionSignal={session.projectionSignal}
+          movementCapabilities={roster?.capabilities}
+          playerAdapted={roster?.playerAdapted}
         />
-      )}
+      </LobbyMatchFrame>
+    );
+  }
+
+  return (
+    <div
+      data-testid="multiplayer-lobby-page"
+      data-layout="lobby"
+      className="text-text-theme-primary mx-auto max-w-4xl px-4 py-8"
+    >
+      <header className="mb-6 flex items-center justify-between">
+        <BackToMultiplayerLink />
+        <span className="border-border-theme bg-surface-deep text-text-theme-secondary rounded border px-2 py-1 font-mono text-xs">
+          {roomCode}
+        </span>
+      </header>
+      {sessionNotice && <div className="mb-4">{sessionNotice}</div>}
+      <LobbyPanel
+        compactAvailability
+        lobbyState={session.lobbyState}
+        myPlayerId={tokenState.token.playerId}
+        onIntent={session.sendIntent}
+      />
     </div>
   );
 }

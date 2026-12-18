@@ -2,24 +2,23 @@
  * Read-only panels and the two confirmed battle-level proposals
  * (concede and finish with AI) for the solo battle board.
  */
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 
 import type { IGameSession, IUnitGameState } from '@/types/gameplay';
 import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 
 import { Button } from '@/components/ui/Button';
-import { DialogTemplate } from '@/components/ui/DialogTemplate';
 import { HEX6_LABELS } from '@/lib/gameplay/facingRules';
-import { GamePhase } from '@/types/gameplay';
+import { GamePhase, GameSide } from '@/types/gameplay';
 import { sumLocationValues } from '@/types/gameplay/CombatLocationHelpers';
 import { plural } from '@/utils/formatting/plural';
 
+import type { SoloActivationOwner } from './soloBattleBoard.model';
+
+import { InlineOrderConfirmation } from '../compactBattle/InlineOrderConfirmation';
 import { getPhaseDisplayName } from '../EventLogDisplay.helpers';
 import { panelClass, remainingStructure } from '../soloUnitDisplay';
-import {
-  type ICombatFeedEntry,
-  type SoloActivationOwner,
-} from './soloBattleBoard.model';
+import { turnInstruction, turnStage } from '../turnSequence/turnPresentation';
 
 export { panelClass } from '../soloUnitDisplay';
 const headingClass = 'text-text-theme-primary text-sm font-semibold';
@@ -43,7 +42,10 @@ export function BattleStatus({
   return (
     <div className={`rounded-xl border p-4 ${OWNER_TONE[owner]}`}>
       <h2 className="text-text-theme-primary text-lg font-semibold">
-        Turn {turn} · {getPhaseDisplayName(phase)}
+        Turn {turn} ·{' '}
+        {session.currentState.sequencedTurns
+          ? turnStage(session.currentState)
+          : getPhaseDisplayName(phase)}
       </h2>
       <p
         className="text-text-theme-secondary mt-1 text-sm"
@@ -62,7 +64,16 @@ export function BattleStatus({
             <strong className="text-text-theme-primary">{activeName}</strong>
           </>
         )}
-        {owner === 'none' && 'No activation pending'}
+        {owner === 'none' &&
+          (!session.currentState.sequencedTurns
+            ? 'No activation pending'
+            : session.currentState.phase !== GamePhase.Initiative &&
+              'All activations complete')}
+        {session.currentState.sequencedTurns && (
+          <span className="block">
+            {turnInstruction(session.currentState, GameSide.Player)}
+          </span>
+        )}
       </p>
     </div>
   );
@@ -207,42 +218,6 @@ export function UnitInspector({
   );
 }
 
-export function RecentCombat({
-  entries,
-}: {
-  readonly entries: readonly ICombatFeedEntry[];
-}): React.ReactElement {
-  const headingId = useId();
-  return (
-    <section aria-labelledby={headingId} className={panelClass}>
-      <h3 id={headingId} className={headingClass}>
-        Recent Combat
-      </h3>
-      {entries.length === 0 ? (
-        <p className="text-text-theme-secondary mt-2 text-sm">No combat yet.</p>
-      ) : (
-        <ol className="mt-2 flex flex-col gap-1.5 text-sm">
-          {entries.map((entry) => (
-            <li key={entry.id} className="text-text-theme-secondary">
-              <span className="text-text-theme-muted text-xs tabular-nums">
-                T{entry.turn}
-              </span>{' '}
-              {entry.actor && (
-                <span className="text-text-theme-primary font-medium">
-                  {entry.actor}
-                  {entry.actorLeads ? '' : ':'}
-                </span>
-              )}
-              {entry.actor && ' '}
-              {entry.text}
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
-  );
-}
-
 type PendingConfirm = 'concede' | 'simulate' | null;
 
 export function BattleMenu({
@@ -255,10 +230,31 @@ export function BattleMenu({
   readonly onSimulate: () => void;
 }): React.ReactElement {
   const [pending, setPending] = useState<PendingConfirm>(null);
-  const close = () => setPending(null);
-  const confirm = () => {
-    const chosen = pending;
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const reviewId = useId();
+  const close = () => {
     setPending(null);
+    trigger.current = null;
+  };
+  useEffect(() => {
+    if (busy) close();
+  }, [busy]);
+  const cancel = () => {
+    const restore = trigger.current;
+    close();
+    restore?.focus();
+  };
+  const choose = (
+    choice: NonNullable<PendingConfirm>,
+    button: HTMLButtonElement,
+  ) => {
+    trigger.current = button;
+    setPending(choice);
+  };
+  const confirm = () => {
+    if (busy || !trigger.current) return;
+    const chosen = pending;
+    close();
     if (chosen === 'concede') onConcede();
     if (chosen === 'simulate') onSimulate();
   };
@@ -269,7 +265,9 @@ export function BattleMenu({
         variant="secondary"
         size="sm"
         disabled={busy}
-        onClick={() => setPending('simulate')}
+        aria-expanded={pending === 'simulate'}
+        aria-controls={pending === 'simulate' ? reviewId : undefined}
+        onClick={(event) => choose('simulate', event.currentTarget)}
       >
         Finish with AI
       </Button>
@@ -277,42 +275,27 @@ export function BattleMenu({
         variant="ghost"
         size="sm"
         disabled={busy}
-        onClick={() => setPending('concede')}
+        aria-expanded={concede}
+        aria-controls={concede ? reviewId : undefined}
+        onClick={(event) => choose('concede', event.currentTarget)}
         className="text-red-600 dark:text-red-400"
       >
         Concede Battle
       </Button>
-      <DialogTemplate
-        isOpen={pending !== null}
-        onClose={close}
-        title={concede ? 'Concede Battle?' : 'Finish with AI?'}
-        subtitle={
-          concede
-            ? 'The battle ends with your side conceding.'
-            : 'Every remaining activation, yours included, is played automatically.'
-        }
-        footer={
-          <>
-            <Button variant="secondary" size="sm" onClick={close}>
-              Cancel
-            </Button>
-            <Button
-              variant={concede ? 'danger' : 'primary'}
-              size="sm"
-              disabled={busy}
-              onClick={confirm}
-            >
-              {concede ? 'Confirm Concede' : 'Confirm Finish with AI'}
-            </Button>
-          </>
-        }
-      >
-        <p className="text-text-theme-secondary text-sm">
+      {pending && !busy && (
+        <InlineOrderConfirmation
+          id={reviewId}
+          title={concede ? 'Concede Battle?' : 'Finish with AI?'}
+          confirmLabel={concede ? 'Confirm Concede' : 'Confirm Finish with AI'}
+          onCancel={cancel}
+          onDismiss={close}
+          onConfirm={confirm}
+        >
           {concede
-            ? 'Conceding cannot be undone.'
-            : 'You will not be able to take control back in this battle.'}
-        </p>
-      </DialogTemplate>
+            ? 'The battle ends with your side conceding. This cannot be undone.'
+            : 'The AI will play every remaining activation, including yours. You cannot take control back in this battle.'}
+        </InlineOrderConfirmation>
+      )}
     </div>
   );
 }

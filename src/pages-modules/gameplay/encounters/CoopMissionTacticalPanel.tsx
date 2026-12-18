@@ -21,11 +21,14 @@ import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurf
 import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
 import { Button } from '@/components/ui/Button';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
+import { useCoopAssignedCatalogUnits } from '@/pages-modules/multiplayer/coopAssignedCatalogUnits';
 import { buildWsUrl } from '@/pages-modules/multiplayer/multiplayerPage.helpers';
+import { useHostedBattleRoster } from '@/pages-modules/multiplayer/useHostedMovementCapabilities';
 
 import type { CoopMissionRefusalReason } from './coopMissionEntry';
 
 import {
+  DEFAULT_COOP_MISSION_ENTRY_PORTS,
   useCoopMissionEntry,
   type ICoopMissionEntryInput,
   type ICoopMissionCredential,
@@ -120,6 +123,7 @@ function CoopMissionTacticalSession({
   campaignId,
   missionId,
   onRetry,
+  fetchImpl,
 }: IRejoinLinksProps & {
   readonly matchId: string;
   readonly credential: ICoopMissionCredential;
@@ -128,6 +132,7 @@ function CoopMissionTacticalSession({
     typeof NetworkedGameSurface
   >[0]['verifiedLocalSide'];
   readonly onRetry: () => void;
+  readonly fetchImpl: typeof fetch;
 }): ReactElement {
   const auth = useMemo(
     () => ({ playerId: credential.playerId, token: credential.wireToken }),
@@ -143,6 +148,20 @@ function CoopMissionTacticalSession({
         : undefined,
     [session.mirrorEvents],
   );
+  // Built-ins bound to campaign copies are adapted from those copies, read
+  // with this player's bearer; the list is fetched only once an
+  // alternating mirror exists for the planner to use it.
+  const assigned = useCoopAssignedCatalogUnits({
+    matchId,
+    wireToken: credential.wireToken,
+    enabled: session.mirrorSession?.currentState.sequencedTurns === true,
+    fetchImpl,
+  });
+  const roster = useHostedBattleRoster({
+    session: session.mirrorSession,
+    viewer: localSide ?? null,
+    assigned,
+  });
 
   if (session.status === 'reload-required') return <ReplayReloadRequired />;
   if (
@@ -184,6 +203,8 @@ function CoopMissionTacticalSession({
         onSendGameIntent={session.sendGameIntent}
         clientLifecycle={session.clientLifecycle}
         projectionSignal={session.projectionSignal}
+        movementCapabilities={roster?.capabilities}
+        playerAdapted={roster?.playerAdapted}
       />
     </section>
   );
@@ -249,6 +270,9 @@ export function CoopMissionTacticalPanel(
           campaignId={campaignId}
           missionId={missionId}
           onRetry={retry}
+          fetchImpl={
+            (props.ports ?? DEFAULT_COOP_MISSION_ENTRY_PORTS).fetchImpl
+          }
         />
       );
   }

@@ -18,10 +18,12 @@
 
 import React from 'react';
 
+import type { IUnitToken } from '@/types/gameplay';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterfaces';
 
 import {
+  ALL_AVAILABLE_WEAPONS,
   concedeIntent,
   declareAttackIntent,
   declareMovementIntent,
@@ -31,10 +33,15 @@ import {
   standIntent,
   type IDeclareMovementPayload,
 } from '@/lib/multiplayer/gameIntentMap';
-import { type ITurnOwnership } from '@/lib/multiplayer/turnOwnership';
+import {
+  activeLocalOrderId,
+  type ITurnOwnership,
+} from '@/lib/multiplayer/turnOwnership';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
+import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 
+import { ConfirmedOrder } from './NetworkedConfirmedOrder';
 import {
   buildActionControlContext,
   NETWORKED_ACTION_REFUSAL_ID,
@@ -42,12 +49,19 @@ import {
 } from './NetworkedGameSurface.actionContext';
 import { BranchRecoveryInstruction } from './NetworkedGameSurface.branchRecovery';
 import { WaitingForOpponentIndicator } from './NetworkedGameSurface.overlays';
+import { MenuOutlet } from './NetworkedMenuOutlet';
+import {
+  EjectOrder,
+  NetworkedTurnOrders,
+  type IMoveDraftControl,
+} from './NetworkedTurnOrders';
 
 // =============================================================================
 // Types
 // =============================================================================
 
 export interface INetworkedActionBarProps {
+  readonly detailsOnly?: boolean;
   /** The read-only mirror session driving the surface. */
   readonly session: IGameSession;
   /** The turn-ownership gate result — controls are enabled by `canAct`. */
@@ -60,6 +74,10 @@ export interface INetworkedActionBarProps {
   readonly targetUnitId: string | null;
   /** Whether the match is paused (disables every control while true). */
   readonly paused: boolean;
+  readonly tokens?: readonly IUnitToken[];
+  readonly onTargetChange?: (unitId: string | null) => void;
+  /** Controlled movement mode and facing, so the surface can forecast them. */
+  readonly moveDraft?: IMoveDraftControl;
   /**
    * The tactical lifecycle's answer to "may this client command at all"
    * (umbrella 19.2). Refused in the postures where the client knows its
@@ -72,6 +90,13 @@ export interface INetworkedActionBarProps {
    * Absent or empty means the bar names no recovery of its own.
    */
   readonly recoveryAction?: string | null;
+  /**
+   * The edge-to-edge match's menu element. Absent keeps every order in
+   * the bar. Present (null while it mounts) makes the bar immersive:
+   * Concede and the sequenced Eject render once, in this menu, and the
+   * acting controls stay in the bar.
+   */
+  readonly menuHost?: HTMLElement | null;
   /** Forward an intent to the server. The bar never resolves locally. */
   readonly onSendIntent: (
     intent: ReturnType<typeof declareMovementIntent>,
@@ -85,8 +110,8 @@ export interface INetworkedActionBarProps {
 /** Stable button styling for an enabled / disabled intent control. */
 function controlClass(enabled: boolean): string {
   return enabled
-    ? 'rounded bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-500'
-    : 'rounded bg-surface-raised px-3 py-1.5 text-sm font-medium text-text-theme-secondary cursor-not-allowed';
+    ? 'min-h-11 rounded bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-500'
+    : 'min-h-11 rounded bg-surface-raised px-3 py-1.5 text-sm font-medium text-text-theme-secondary cursor-not-allowed';
 }
 
 // =============================================================================
@@ -99,16 +124,22 @@ function controlClass(enabled: boolean): string {
  * `ownership.canAct` (D4) and by `paused` (D6).
  */
 export function NetworkedActionBar({
+  detailsOnly,
   session,
   ownership,
   selectedUnitId,
   selectedHex,
   targetUnitId,
   paused,
+  tokens = [],
+  onTargetChange,
+  moveDraft,
   commandGate,
   recoveryAction = null,
+  menuHost,
   onSendIntent,
 }: INetworkedActionBarProps): React.ReactElement {
+  const immersive = menuHost !== undefined;
   const phase = session.currentState.phase;
   const localSide = ownership.localSide ?? GameSide.Player;
   // `authorPeerId` for the intent is the local side owner — the server
@@ -133,14 +164,44 @@ export function NetworkedActionBar({
     session,
     enabled,
     canAdvancePhase,
+    paused,
     authorPeerId,
-    selectedUnitId,
+    selectedUnitId: session.currentState.sequencedTurns
+      ? getActivePhaseUnitId(session)
+      : selectedUnitId,
     selectedHex,
     targetUnitId,
     onSendIntent,
     commandGate,
     recoveryAction,
   });
+
+  const concede = (
+    <ConcedeControl
+      enabled={!paused && !controlContext.refused}
+      describedBy={controlContext.describedBy}
+      authorityKey={session.id + ':' + localSide}
+      onConcede={() =>
+        controlContext.onSendIntent(
+          concedeIntent(authorPeerId, { side: localSide }),
+        )
+      }
+    />
+  );
+
+  if (detailsOnly) {
+    const actor = activeLocalOrderId(session, ownership.localSide);
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        {actor && <EjectOrder context={controlContext} id={actor} />}
+        {concede}
+        <GateRefusalDescription context={controlContext} />
+        <BranchRecoveryInstruction
+          recoveryAction={controlContext.recoveryAction}
+        />
+      </div>
+    );
+  }
 
   // When the gate is closed and the match is live, show the passive
   // indicator instead of dead controls (D4).
@@ -155,15 +216,7 @@ export function NetworkedActionBar({
         className="flex items-center gap-3"
       >
         <WaitingForOpponentIndicator />
-        <ConcedeControl
-          enabled={!paused && !controlContext.refused}
-          describedBy={controlContext.describedBy}
-          onConcede={() =>
-            controlContext.onSendIntent(
-              concedeIntent(authorPeerId, { side: localSide }),
-            )
-          }
-        />
+        <MenuOutlet host={menuHost}>{concede}</MenuOutlet>
         <GateRefusalDescription context={controlContext} />
         <BranchRecoveryInstruction
           recoveryAction={controlContext.recoveryAction}
@@ -172,34 +225,48 @@ export function NetworkedActionBar({
     );
   }
 
+  // Immersive: the bar keeps the acting controls and the menu owns the
+  // irreversible orders, each rendered exactly once.
+  const ejectId = immersive
+    ? activeLocalOrderId(session, ownership.localSide)
+    : null;
+
   return (
     <div
       data-testid="networked-action-bar"
       className="flex flex-wrap items-center gap-2"
     >
-      {phase === GamePhase.Movement && (
-        <MovementPhaseControls context={controlContext} />
+      {session.currentState.sequencedTurns ? (
+        <NetworkedTurnOrders
+          context={controlContext}
+          viewer={ownership.localSide}
+          tokens={tokens}
+          onTargetChange={onTargetChange}
+          moveDraft={moveDraft}
+          immersive={immersive}
+        />
+      ) : (
+        <>
+          {phase === GamePhase.Movement && (
+            <MovementPhaseControls context={controlContext} />
+          )}
+
+          {phase === GamePhase.WeaponAttack && (
+            <WeaponAttackPhaseControls context={controlContext} />
+          )}
+
+          {phase === GamePhase.PhysicalAttack && (
+            <PhysicalAttackPhaseControls context={controlContext} />
+          )}
+
+          <CommonPhaseControls context={controlContext} />
+        </>
       )}
 
-      {phase === GamePhase.WeaponAttack && (
-        <WeaponAttackPhaseControls context={controlContext} />
-      )}
-
-      {phase === GamePhase.PhysicalAttack && (
-        <PhysicalAttackPhaseControls context={controlContext} />
-      )}
-
-      <CommonPhaseControls context={controlContext} />
-
-      <ConcedeControl
-        enabled={!paused && !controlContext.refused}
-        describedBy={controlContext.describedBy}
-        onConcede={() =>
-          controlContext.onSendIntent(
-            concedeIntent(authorPeerId, { side: localSide }),
-          )
-        }
-      />
+      <MenuOutlet host={menuHost}>
+        {ejectId && <EjectOrder context={controlContext} id={ejectId} />}
+        {concede}
+      </MenuOutlet>
 
       <GateRefusalDescription context={controlContext} />
       <BranchRecoveryInstruction
@@ -225,7 +292,10 @@ function GateRefusalDescription({
 }): React.ReactElement | null {
   if (context.refusalReason === null) return null;
   return (
-    <span id={NETWORKED_ACTION_REFUSAL_ID} className="sr-only">
+    <span
+      id={NETWORKED_ACTION_REFUSAL_ID}
+      className="text-text-theme-secondary text-sm"
+    >
       {context.refusalReason}
     </span>
   );
@@ -331,18 +401,20 @@ function CommonPhaseControls({
         End phase
       </button>
 
-      <button
-        type="button"
-        data-testid="eject-button"
-        aria-describedby={context.describedBy}
-        className={controlClass(
+      <ConfirmedOrder
+        testId="eject-button"
+        label="Eject"
+        enabled={context.enabled && context.selectedUnitId !== null}
+        describedBy={context.describedBy}
+        authorityKey={context.session.id + ':' + context.selectedUnitId}
+        title="Eject the selected unit?"
+        body="The pilot abandons this unit for the rest of the battle. This cannot be undone."
+        confirmLabel="Eject pilot"
+        triggerClassName={controlClass(
           context.enabled && context.selectedUnitId !== null,
         )}
-        disabled={!context.enabled || !context.selectedUnitId}
-        onClick={() => sendEjectIntent(context)}
-      >
-        Eject
-      </button>
+        onConfirm={() => sendEjectIntent(context)}
+      />
     </>
   );
 }
@@ -374,7 +446,7 @@ function sendWeaponAttackIntent(context: IActionControlContext): void {
       targetId: context.targetUnitId,
       // Wave-3 M1: fire every weapon the engine recognizes for
       // the unit; the server resolves per-weapon hit/miss.
-      weaponIds: ['all-weapons'],
+      weaponIds: [ALL_AVAILABLE_WEAPONS],
     }),
   );
 }
@@ -404,6 +476,8 @@ function sendEjectIntent(context: IActionControlContext): void {
 interface IConcedeControlProps {
   readonly enabled: boolean;
   readonly describedBy?: string | undefined;
+  /** Session and seat the forfeit is sent for; a change closes the dialog. */
+  readonly authorityKey: string;
   readonly onConcede: () => void;
 }
 
@@ -414,27 +488,31 @@ interface IConcedeControlProps {
  * lifecycle gate (19.2): a forfeit is an engine-mutating command like
  * any other, and the server refuses it while history is rebuilding.
  * Leaving it live would offer the player the one irreversible action on
- * a board the client already knows is not the server's.
+ * a board the client already knows is not the server's. The tap only
+ * opens a confirmation; the forfeit is sent once, from its confirm button.
  */
 function ConcedeControl({
   enabled,
   describedBy,
+  authorityKey,
   onConcede,
 }: IConcedeControlProps): React.ReactElement {
   return (
-    <button
-      type="button"
-      data-testid="concede-button"
-      aria-describedby={describedBy}
-      className={
+    <ConfirmedOrder
+      testId="concede-button"
+      label="Concede"
+      enabled={enabled}
+      describedBy={describedBy}
+      authorityKey={authorityKey}
+      title="Concede match?"
+      body="Your forces withdraw and the battle ends as a loss for every unit on your side. This cannot be undone."
+      confirmLabel="Concede match"
+      triggerClassName={
         enabled
-          ? 'rounded border border-rose-700 px-3 py-1.5 text-sm font-medium text-rose-300 hover:bg-rose-900/30'
-          : 'border-border-theme text-text-theme-muted cursor-not-allowed rounded border px-3 py-1.5 text-sm font-medium'
+          ? 'min-h-11 rounded border border-rose-700 px-3 py-1.5 text-sm font-medium text-rose-300 hover:bg-rose-900/30'
+          : 'border-border-theme text-text-theme-muted min-h-11 cursor-not-allowed rounded border px-3 py-1.5 text-sm font-medium'
       }
-      disabled={!enabled}
-      onClick={onConcede}
-    >
-      Concede
-    </button>
+      onConfirm={onConcede}
+    />
   );
 }

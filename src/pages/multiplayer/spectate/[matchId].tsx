@@ -1,14 +1,19 @@
-import Link from 'next/link';
+/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';
 
 import type { MultiplayerTokenState } from '@/pages-modules/multiplayer/multiplayerPage.helpers';
 
-import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
 import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import { useSpectatorRegistration } from '@/hooks/useSpectatorRegistration';
+import {
+  BackToMultiplayerLink,
+  LobbyMatchFrame,
+  LobbyMatchHeader,
+  sessionErrorNotice,
+} from '@/pages-modules/multiplayer/LobbyMatchFrame';
 import {
   buildWsUrl,
   mintToken,
@@ -27,13 +32,7 @@ function SpectatorAuthPrompt({
 }): React.ReactElement {
   return (
     <div className="text-text-theme-primary mx-auto max-w-md px-4 py-8">
-      <Link
-        href="/multiplayer"
-        className="text-text-theme-secondary hover:text-text-theme-primary text-sm"
-      >
-        Back to multiplayer hub
-      </Link>
-      <ModeAvailabilityNotice mode="hosted" />
+      <BackToMultiplayerLink />
       <h1 className="mt-2 text-2xl font-bold">Unlock vault to spectate</h1>
       <p className="text-text-theme-secondary mt-2 text-xs">
         Watching a match requires a signed identity. Enter your vault password
@@ -70,13 +69,7 @@ function SpectatorRegisterError({
 }): React.ReactElement {
   return (
     <div className="text-text-theme-primary mx-auto max-w-2xl px-4 py-8">
-      <Link
-        href="/multiplayer"
-        className="text-text-theme-secondary hover:text-text-theme-primary text-sm"
-      >
-        Back to multiplayer hub
-      </Link>
-      <ModeAvailabilityNotice mode="hosted" />
+      <BackToMultiplayerLink />
       <h1 className="mt-2 text-2xl font-bold">Cannot spectate</h1>
       <p className="mt-2 text-sm text-rose-400" role="alert">
         {error}
@@ -163,27 +156,10 @@ export default function SpectatePage(): React.ReactElement {
   if (session.status === 'reload-required') return <ReplayReloadRequired />;
 
   return (
-    <div className="text-text-theme-primary mx-auto max-w-4xl px-4 py-8">
-      <header className="mb-6 flex items-center justify-between">
-        <Link
-          href="/multiplayer"
-          className="text-text-theme-secondary hover:text-text-theme-primary text-sm"
-        >
-          Back to multiplayer hub
-        </Link>
-        <ModeAvailabilityNotice mode="hosted" />
-        <span className="rounded border border-sky-700 bg-sky-900/30 px-2 py-1 text-xs font-medium text-sky-300">
-          Spectator
-        </span>
-      </header>
-
-      {session.error && session.status !== 'ready' && (
-        <div className="mb-4 rounded border border-rose-700 bg-rose-900/20 p-3 text-sm text-rose-200">
-          {session.error.code}: {session.error.reason}
-        </div>
-      )}
-
+    <LobbyMatchFrame notice={sessionErrorNotice(session)}>
       <NetworkedGameSurface
+        roomHeader={<LobbyMatchHeader spectator />}
+        fitViewport
         compactAvailability
         mirrorSession={session.mirrorSession}
         mirrorEvents={session.mirrorEvents}
@@ -200,6 +176,6 @@ export default function SpectatePage(): React.ReactElement {
         projectionSignal={session.projectionSignal}
         spectator
       />
-    </div>
+    </LobbyMatchFrame>
   );
 }

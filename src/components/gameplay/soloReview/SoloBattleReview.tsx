@@ -19,6 +19,8 @@ import { GameStatus } from '@/types/gameplay';
 import { victoryReasonLabel } from '@/utils/gameplay/postBattleReport';
 import { scrollArrivalToTop } from '@/utils/scrollParent';
 
+import { unitNames } from '../soloUnitDisplay';
+import { VolleyReview } from '../turnSequence/TurnReadout';
 import { SoloBattleReplay } from './SoloBattleReplay';
 import {
   panelClass,
@@ -166,6 +168,11 @@ export function SoloBattleReview({
         )}
       </header>
 
+      <VolleyReview
+        state={session.currentState}
+        events={session.events}
+        names={unitNames(session)}
+      />
       {receipt &&
         (receiptMatches ? (
           <SettlementReceiptPanel receipt={receipt} />

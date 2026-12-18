@@ -4,10 +4,11 @@ import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
-import { GameSide, MovementType } from '@/types/gameplay';
+import { GamePhase, GameSide, MovementType } from '@/types/gameplay';
 import { canAdvancePhase } from '@/utils/gameplay/gameSession';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { generateGameLog } from '@/utils/gameplay/gameSessionReplay';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { IMatchMeta } from '../IMatchStore';
 
@@ -64,7 +65,28 @@ it('exposes the raw pre-existing stamp residue while actual display, activation 
       });
       expect(frames.filter((frame) => frame.kind === 'Error')).toEqual([]);
     };
-    await send({ kind: 'AdvancePhase' });
+    // v4 sequenced opening: roll initiative, then the pending winner's own
+    // player chooses the player side to move first.
+    for (
+      let guard = 0;
+      guard < 4 &&
+      host.getSessionForTests().currentState.phase !== GamePhase.Movement;
+      guard++
+    ) {
+      const winner = pendingInitiativeWinner(host.getSessionForTests());
+      await send(
+        winner === null
+          ? { kind: 'AdvancePhase' }
+          : { kind: 'AdvancePhase', firstMover: GameSide.Player },
+        winner ?? GameSide.Player,
+      );
+    }
+    expect(host.getSessionForTests().currentState.phase).toBe(
+      GamePhase.Movement,
+    );
+    expect(host.getSessionForTests().currentState.firstMover).toBe(
+      GameSide.Player,
+    );
     for (let index = 0; index < 2; index++) {
       const unitId = getActivePhaseUnitId(host.getSessionForTests())!;
       const unit = host.getSessionForTests().currentState.units[unitId];

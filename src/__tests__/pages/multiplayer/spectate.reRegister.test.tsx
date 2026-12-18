@@ -1,4 +1,5 @@
 /**
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  * A spectator watching across a server restart resumes without a page reload.
  *
  * The REAL page, session hook and client run over a mock socket. A restart
@@ -19,6 +20,7 @@ import {
 import type { IClientWebSocket } from '@/lib/multiplayer/client';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
+import { BattleViewportContext } from '@/components/common/BattleViewport';
 import SpectatePage from '@/pages/multiplayer/spectate/[matchId]';
 
 class MockSocket implements IClientWebSocket {
@@ -59,13 +61,20 @@ jest.mock('@/pages-modules/multiplayer/multiplayerPage.helpers', () => ({
 jest.mock('@/components/multiplayer/NetworkedGameSurface', () => ({
   NetworkedGameSurface: (props: {
     status: string;
+    spectator?: boolean;
+    fitViewport?: boolean;
+    roomHeader?: React.ReactNode;
     closedInfo?: { code?: string } | null;
   }) => (
     <div
       data-testid="surface"
       data-status={props.status}
+      data-fit={props.fitViewport}
+      data-spectator={props.spectator}
       data-closed={props.closedInfo?.code ?? ''}
-    />
+    >
+      {props.roomHeader}
+    </div>
   ),
 }));
 
@@ -156,8 +165,15 @@ describe('the spectate page after the server drops the spectator seat', () => {
   });
 
   /** Unlock, register, connect and drain the first replay. */
-  async function watch(): Promise<void> {
-    render(<SpectatePage />);
+  async function watch() {
+    const release = jest.fn();
+    const acquire = jest.fn(() => release);
+    const view = render(
+      <BattleViewportContext.Provider value={{ acquire }}>
+        <SpectatePage />
+      </BattleViewportContext.Provider>,
+    );
+    expect(acquire).not.toHaveBeenCalled();
     fireEvent.change(screen.getByPlaceholderText('Vault password'), {
       target: { value: 'vault-password' },
     });
@@ -171,7 +187,25 @@ describe('the spectate page after the server drops the spectator seat', () => {
         'ready',
       ),
     );
+    return { view, acquire, release };
   }
+
+  it('uses the full window for watching and releases it and the socket on exit', async () => {
+    const { view, acquire, release } = await watch();
+    const surface = screen.getByTestId('surface');
+    expect(surface).toHaveAttribute('data-fit', 'true');
+    expect(surface).toHaveAttribute('data-spectator', 'true');
+    expect(acquire).toHaveBeenCalledTimes(1);
+    const exit = screen.getByRole('link', { name: 'Back to multiplayer hub' });
+    expect(surface).toContainElement(exit);
+    expect(exit).toHaveAttribute('href', '/multiplayer');
+    expect(surface).toHaveTextContent('Spectator');
+    expect(surface).toHaveTextContent('Preview');
+    expect(release).not.toHaveBeenCalled();
+    view.unmount();
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(mockSockets[0].readyState).toBe(3);
+  });
 
   const refuseAdmission = (socket: MockSocket) =>
     act(() => refusal().forEach((message) => socket.emit(message)));

@@ -1,3 +1,25 @@
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+
+import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
+import type { ISoloCombatProfile } from '@/lib/gameplay/soloRoster';
+import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
+
+import { revealedWeaponNames } from '@/lib/gameplay/battleWeaponNames';
+import { weaponOptions } from '@/lib/gameplay/soloBattleWeaponForecast';
+import { projectSoloRoster } from '@/lib/gameplay/soloRoster';
+import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
+import { hexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
+import { scrollArrivalToTop } from '@/utils/scrollParent';
+
+import { EventLogDisplay } from '../EventLogDisplay';
+import { HexMapDisplay } from '../HexMapDisplay/HexMapDisplay';
 /**
  * SoloBattleBoard — the human side of an active solo campaign battle.
  *
@@ -8,26 +30,10 @@
  * feedback, rules, outcomes and resume.
  * @spec openspec/specs/game-engine-orchestration/spec.md
  */
-import React, {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-
-import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
-import type { ISoloCombatProfile } from '@/lib/gameplay/soloRoster';
-import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
-
-import { weaponOptions } from '@/lib/gameplay/soloBattleWeaponForecast';
-import { projectSoloRoster } from '@/lib/gameplay/soloRoster';
-import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
-import { hexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
-import { scrollArrivalToTop } from '@/utils/scrollParent';
-
-import { HexMapDisplay } from '../HexMapDisplay/HexMapDisplay';
+import { physicalTargetHiddenPredicate } from '../PhysicalAttackPanel.visibility';
+import { ServerBattle } from '../serverBattle/ServerBattle';
+import { attackPassReason } from '../turnSequence/turnPresentation';
+import { VolleyReview } from '../turnSequence/TurnReadout';
 import {
   activationOwner,
   buildSoloTokens,
@@ -39,30 +45,29 @@ import {
   previewMoveOrder,
   publicEvents,
   reachableDestinations,
-  recentCombat,
+  formatSoloHistoryEvent,
   soloBattleGrid,
   unitNames,
 } from './soloBattleBoard.model';
 import {
-  AdvanceControls,
   MovementControls,
-  OpponentControls,
   PhysicalControls,
   WeaponControls,
 } from './SoloBattleControls';
 import { PassActivationOnly } from './SoloBattleFormParts';
 import {
-  advanceDetail,
   BattleMenu,
   BattleStatus,
-  panelClass,
-  RecentCombat,
   UnitInspector,
   UnitRoster,
 } from './SoloBattlePanels';
+import { SoloMovementOverlay } from './soloMovementOverlay';
+import { SoloTurnPanel } from './SoloTurnPanel';
 import { useSoloBattlePlan } from './useSoloBattlePlan';
 
 export interface ISoloBattleBoardProps {
+  readonly campaignControls?: React.ReactNode;
+  readonly notice?: React.ReactNode;
   /** Server-authoritative session. Only an active battle renders. */
   readonly session: IGameSession;
   /** The player's adapted units: weapons and movement for the planners. */
@@ -97,13 +102,81 @@ function useArrivalScroll() {
   return board;
 }
 
-const CONTROL_TITLE: Partial<Record<GamePhase, string>> = {
-  [GamePhase.Movement]: 'Movement Orders',
-  [GamePhase.WeaponAttack]: 'Weapon Attack',
-  [GamePhase.PhysicalAttack]: 'Physical Attack',
-};
+export function SoloBattleBoard(
+  props: ISoloBattleBoardProps,
+): React.ReactElement | null {
+  if (props.session.currentState.status !== GameStatus.Active) return null;
+  return props.session.currentState.sequencedTurns ? (
+    <LiveCampaignBattle {...props} />
+  ) : (
+    <LegacySoloBoard {...props} />
+  );
+}
 
-export function SoloBattleBoard({
+function LiveCampaignBattle({
+  session,
+  activeUnitId,
+  playerAdapted,
+  busy,
+  onAction,
+  onOpponent,
+  onSimulate,
+  campaignControls,
+  notice,
+}: ISoloBattleBoardProps) {
+  const board = useArrivalScroll();
+  const visible = useMemo(() => {
+    const { playerIds, tonnageByUnit } = projectSoloRoster(playerAdapted);
+    const names = unitNames(session, tonnageByUnit);
+    return {
+      ...session,
+      events: publicEvents(session, playerIds),
+      units: session.units.map((unit) => ({
+        ...unit,
+        name: names[unit.id] ?? unit.name,
+      })),
+    };
+  }, [session, playerAdapted]);
+  return (
+    <section
+      ref={board}
+      aria-label="Solo Battle"
+      aria-busy={busy}
+      data-testid="solo-battle-board"
+      className="relative h-full min-h-0 w-full"
+    >
+      <h1 className="sr-only">Campaign battle</h1>
+      <ServerBattle
+        session={visible}
+        playerSide={GameSide.Player}
+        playerAdapted={playerAdapted}
+        activeUnitId={activeUnitId}
+        gate={
+          busy
+            ? { available: false, reason: 'Waiting for the campaign.' }
+            : { available: true }
+        }
+        onOrder={onAction}
+        onOpponent={onOpponent}
+        notice={notice}
+        mode="campaign"
+        details={
+          <>
+            <BattleMenu
+              busy={busy}
+              onConcede={() => onAction(CONCEDE_ACTION)}
+              onSimulate={onSimulate}
+            />
+            {campaignControls}
+          </>
+        }
+      />
+    </section>
+  );
+}
+
+/** Older simultaneous-order saves still use their original phase workflow. */
+function LegacySoloBoard({
   session,
   playerAdapted,
   activeUnitId,
@@ -112,7 +185,6 @@ export function SoloBattleBoard({
   onOpponent,
   onSimulate,
 }: ISoloBattleBoardProps): React.ReactElement | null {
-  const controlsHeadingId = useId();
   const { phase, units, status } = session.currentState;
   const isActive = status === GameStatus.Active;
   const { playerIds, movementByUnit, tonnageByUnit, weaponNames } = useMemo(
@@ -121,6 +193,11 @@ export function SoloBattleBoard({
   );
   const owner = activationOwner(session, playerIds, activeUnitId);
   const playerUnitId = owner === 'player' ? activeUnitId : null;
+  const passReason = attackPassReason(
+    session.currentState,
+    playerUnitId,
+    GameSide.Player,
+  );
   const adapted = playerAdapted.find((unit) => unit.id === playerUnitId);
   const movement = playerUnitId ? movementByUnit.get(playerUnitId) : undefined;
   const attacker = playerUnitId ? units[playerUnitId] : undefined;
@@ -140,9 +217,9 @@ export function SoloBattleBoard({
     () => publicEvents(session, playerIds),
     [session, playerIds],
   );
-  const feed = useMemo(
-    () => recentCombat(visibleEvents, names, weaponNames),
-    [visibleEvents, names, weaponNames],
+  const historyWeapons = useMemo(
+    () => ({ ...revealedWeaponNames(visibleEvents), ...weaponNames }),
+    [visibleEvents, weaponNames],
   );
 
   const destinations = useMemo(
@@ -166,25 +243,46 @@ export function SoloBattleBoard({
       grid,
     ],
   );
+  /** Only the active local mover, and only while its orders are open. */
+  const moverId =
+    isActive &&
+    playerUnitId &&
+    phase === GamePhase.Movement &&
+    !pendingInitiativeWinner(session)
+      ? playerUnitId
+      : null;
   const targets = useMemo(
     () =>
-      isActive && playerUnitId
+      isActive && playerUnitId && !passReason
         ? enemyTargets(session, playerUnitId, playerIds)
         : [],
-    [isActive, playerUnitId, session, playerIds],
+    [isActive, playerUnitId, session, playerIds, passReason],
   );
   const physicalByTarget = useMemo(
     () =>
-      isActive && playerUnitId && phase === GamePhase.PhysicalAttack
-        ? physicalOptionsByTarget(session, tonnageByUnit, playerUnitId, grid)
+      isActive &&
+      playerUnitId &&
+      !passReason &&
+      phase === GamePhase.PhysicalAttack
+        ? physicalOptionsByTarget(
+            session,
+            tonnageByUnit,
+            playerUnitId,
+            grid,
+            physicalTargetHiddenPredicate(session, grid),
+          )
         : {},
-    [isActive, playerUnitId, phase, session, tonnageByUnit, grid],
+    [isActive, playerUnitId, phase, session, tonnageByUnit, grid, passReason],
   );
   const physicalTargets = targets.filter(
     (target) => legalPhysicalOptions(physicalByTarget[target.unitId]).length,
   );
   const weaponPhase = Boolean(
-    isActive && adapted && attacker && phase === GamePhase.WeaponAttack,
+    isActive &&
+    adapted &&
+    attacker &&
+    !passReason &&
+    phase === GamePhase.WeaponAttack,
   );
   const weapons = useMemo(
     () =>
@@ -247,6 +345,21 @@ export function SoloBattleBoard({
   const destination = destinations.find(
     (hex) => hexKey(hex.hex) === plan.destination,
   );
+  // The panel and the destination marker must agree on the price of the
+  // complete order, including a final turn away from the direction of travel.
+  const finalFacing = plan.facing ?? attacker?.facing;
+  const order =
+    moverId && destination && finalFacing !== undefined
+      ? previewMoveOrder(
+          session,
+          movementByUnit,
+          moverId,
+          destination.hex,
+          finalFacing,
+          plan.movementType,
+          grid,
+        )
+      : null;
   const tokens = buildSoloTokens(session, {
     playerIds,
     inspectedUnitId,
@@ -257,15 +370,17 @@ export function SoloBattleBoard({
   });
 
   const controls = (() => {
-    if (owner === 'opponent')
-      return <OpponentControls busy={busy} onOpponent={onOpponent} />;
-    if (owner === 'none' || !playerUnitId)
+    if (!playerUnitId) return null;
+    if (passReason)
       return (
-        <AdvanceControls
-          busy={busy}
-          detail={advanceDetail(phase)}
-          onAction={onAction}
-        />
+        <>
+          <p>{passReason}</p>
+          <PassActivationOnly
+            unitId={playerUnitId}
+            busy={busy}
+            onAction={onAction}
+          />
+        </>
       );
     if (phase === GamePhase.Movement && movement && attacker)
       return (
@@ -274,8 +389,8 @@ export function SoloBattleBoard({
           unit={attacker}
           movementType={plan.movementType}
           destinations={destinations}
-          destination={plan.destination}
-          facing={plan.facing}
+          chosen={destination}
+          facing={finalFacing ?? attacker.facing}
           busy={busy}
           onMovementType={(movementType) =>
             updatePlan({ movementType, destination: null })
@@ -283,17 +398,7 @@ export function SoloBattleBoard({
           onDestination={(key) => updatePlan({ destination: key })}
           onFacing={(facing) => updatePlan({ facing })}
           onAction={onAction}
-          previewOrder={(to, facing) =>
-            previewMoveOrder(
-              session,
-              movementByUnit,
-              playerUnitId,
-              to,
-              facing,
-              plan.movementType,
-              grid,
-            )
-          }
+          order={order}
         />
       );
     if (phase === GamePhase.WeaponAttack)
@@ -302,6 +407,7 @@ export function SoloBattleBoard({
           unitId={playerUnitId}
           targets={targets}
           targetId={plan.targetId}
+          declaring={session.currentState.sequencedTurns}
           weapons={weapons}
           weaponIds={plan.weaponIds}
           busy={busy}
@@ -335,14 +441,7 @@ export function SoloBattleBoard({
     );
   })();
 
-  const controlsTitle =
-    owner === 'opponent'
-      ? 'Enemy Turn'
-      : owner === 'player'
-        ? (CONTROL_TITLE[phase] ?? 'Orders')
-        : 'Phase Complete';
-
-  return (
+  const surface = (
     <section
       ref={board}
       aria-label="Solo Battle"
@@ -360,11 +459,42 @@ export function SoloBattleBoard({
       <div className="flex min-w-0 flex-col gap-2">
         <div className="border-border-theme bg-surface-deep relative h-[56vh] min-h-[320px] overflow-hidden rounded-xl border lg:h-[calc(100dvh-20rem)] lg:min-h-[420px]">
           <HexMapDisplay
+            edgeControls="wide"
+            initialFiringArcs={false}
+            draftFacing={order?.kind === 'accepted' ? finalFacing : undefined}
             projectionMode="tabletop"
             mapId={`solo-battle-${session.id}`}
             radius={session.config.mapRadius}
             tokens={tokens}
             events={visibleEvents}
+            overlayChildren={
+              <div
+                data-map-fit-inset
+                className="text-tactical-text-strong bg-tactical-surface/85 border-tactical-border absolute top-3 left-3 z-10 rounded-xl border shadow-lg backdrop-blur-sm"
+              >
+                <EventLogDisplay
+                  key={session.id}
+                  events={visibleEvents}
+                  actorLookup={names}
+                  weaponLookup={historyWeapons}
+                  formatRow={formatSoloHistoryEvent}
+                  floating
+                  collapsed
+                />
+              </div>
+            }
+            svgOverlayChildren={
+              <SoloMovementOverlay
+                session={session}
+                capabilities={movementByUnit}
+                grid={grid}
+                events={visibleEvents}
+                tokens={tokens}
+                moverId={moverId}
+                previewPath={destination?.path}
+                previewMode={plan.movementType}
+              />
+            }
             hexTerrain={hexTerrain}
             selectedHex={destination?.hex ?? null}
             movementRange={destinations}
@@ -378,23 +508,31 @@ export function SoloBattleBoard({
           />
         </div>
         <p className="text-text-theme-muted text-xs">
-          Click a highlighted hex to move or an enemy to aim. Every order is
-          also available from the panel.
+          {passReason
+            ? 'Select a unit to inspect it.'
+            : 'Click a highlighted hex to move or an enemy to aim. Every order is also available from the panel.'}
         </p>
       </div>
       {/* On desktop the orders rail scrolls within the map's height, so the
           status, map and current orders stay on one screen. Phones keep the
           single page scroll. */}
       <div className="flex min-w-0 flex-col gap-3 lg:max-h-[max(420px,calc(100dvh-20rem))] lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
-        <section aria-labelledby={controlsHeadingId} className={panelClass}>
-          <h3
-            id={controlsHeadingId}
-            className="text-text-theme-primary mb-3 text-sm font-semibold"
-          >
-            {controlsTitle}
-          </h3>
+        <VolleyReview
+          state={session.currentState}
+          events={visibleEvents}
+          names={names}
+          weaponNames={weaponNames}
+        />
+        <SoloTurnPanel
+          session={session}
+          visibleEvents={visibleEvents}
+          owner={owner}
+          busy={busy}
+          onAction={onAction}
+          onOpponent={onOpponent}
+        >
           {controls}
-        </section>
+        </SoloTurnPanel>
         <UnitRoster
           session={session}
           names={names}
@@ -412,7 +550,6 @@ export function SoloBattleBoard({
             movement={movementByUnit.get(inspectedUnitId)}
           />
         )}
-        <RecentCombat entries={feed} />
         <BattleMenu
           busy={busy}
           onConcede={() => onAction(CONCEDE_ACTION)}
@@ -421,6 +558,7 @@ export function SoloBattleBoard({
       </div>
     </section>
   );
+  return surface;
 }
 
 export default SoloBattleBoard;
