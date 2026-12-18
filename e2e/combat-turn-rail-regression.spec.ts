@@ -250,6 +250,9 @@ async function expectNarrowRailAndOverview(page: Page): Promise<void> {
   }
 
   // The overview is off until asked for. Turn it on from the View tools.
+  const viewport = page.getByTestId('map-viewport-sizer');
+  const before = await viewport.getAttribute('viewBox');
+  expect(before).toBeTruthy();
   const minimap = page.getByTestId('minimap-svg');
   await expect(minimap).toBeHidden();
   const tools = await mapTools(page, 'View');
@@ -276,7 +279,12 @@ async function expectNarrowRailAndOverview(page: Page): Promise<void> {
   const overview = await minimap.boundingBox();
   if (!overview) throw new Error('Expected a measured overview');
   const labels = page.getByTestId('tabletop-label');
-  await expect(labels.first()).toBeVisible();
+  await expect(labels).toHaveCount(2);
+  for (const name of ['Hunchback', 'Atlas']) {
+    await expect(
+      labels.locator('text').filter({ hasText: name }),
+    ).toBeInViewport({ ratio: 1 });
+  }
   const covered = await labels.evaluateAll(
     (plates, box) =>
       plates
@@ -294,6 +302,8 @@ async function expectNarrowRailAndOverview(page: Page): Promise<void> {
     overview,
   );
   expect(covered).toEqual([]);
+  expect(await viewport.getAttribute('viewBox')).toEqual(before);
+  await page.screenshot({ path: test.info().outputPath('minimap-320.png') });
 }
 
 async function seedForceLists(page: Page, extraPerSide = 11): Promise<void> {
@@ -691,8 +701,7 @@ test.describe('combat turn rail narrow framing @game @combat', () => {
   });
 });
 
-/** @spec openspec/changes/compact-battle-header/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/compact-battle-header/specs/application-shell/spec.md
+/** @spec openspec/specs/app-navigation/spec.md
  * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 test('turn order and wordmark stay on screen at every width @game', async ({
@@ -719,8 +728,10 @@ test('turn order and wordmark stay on screen at every width @game', async ({
     .getByTestId('app-top-bar')
     .getByRole('link', { name: 'MekStation', exact: true });
   await expect(brand).toBeVisible();
-  await expect(brand.locator('img')).toHaveCSS('width', '40px');
-  await expect(brand.locator('svg')).toBeVisible();
+  await expect(brand).toHaveAttribute('href', '/');
+  await expect(brand.locator('img')).toBeVisible();
+  await expect(brand).toBeInViewport({ ratio: 1 });
+  expect((await brand.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
   for (const width of [1440, 1280, 1024, 1018, 768, 390, 320]) {
     const wide = width >= 1024;
@@ -950,7 +961,7 @@ test.describe('touch battle header', () => {
  * Keyboard: Tab walks every allied cell in order. Focus scrolling inside the
  * panel brings each one fully into view with a visible ring that stays inside
  * the panel, and moving focus selects nothing. Expects the turn order open.
- * @spec openspec/changes/compact-battle-header/specs/tactical-map-interface/spec.md
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 async function expectTabRevealsWithoutSelecting(page: Page): Promise<void> {
   const cells = railCells(page, 'allied');

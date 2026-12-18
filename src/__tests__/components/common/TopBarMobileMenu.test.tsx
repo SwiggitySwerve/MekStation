@@ -42,6 +42,15 @@ describe('TopBar phone menu', () => {
     act(() => useMobileSidebarStore.getState().close());
   });
 
+  it('names the home link once even when its icon and wordmark are both visible', () => {
+    render(<TopBar />);
+    const home = within(screen.getByTestId('app-top-bar')).getByRole('link', {
+      name: 'MekStation',
+    });
+    expect(home).toHaveAttribute('href', '/');
+    expect(within(home).queryByRole('img')).toBeNull();
+  });
+
   it('opens as a labelled modal dialog and moves focus into it', () => {
     render(<TopBar />);
     openMenu();

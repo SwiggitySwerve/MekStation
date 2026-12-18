@@ -123,12 +123,15 @@ const TopBar: React.FC = () => {
           {/* Left: Logo + Brand */}
           <Link
             href="/"
-            className="flex flex-shrink-0 items-center gap-3 transition-opacity hover:opacity-90"
+            className="flex min-h-11 min-w-11 flex-shrink-0 items-center gap-3 transition-opacity hover:opacity-90"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border-b-2 border-cyan-400/60 bg-[#3a3a3c] shadow-lg shadow-cyan-900/30">
+            <div
+              aria-hidden="true"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border-b-2 border-cyan-400/60 bg-[#3a3a3c] shadow-lg shadow-cyan-900/30"
+            >
               <MekStationIcon />
             </div>
-            <div className="hidden sm:block">
+            <div className="sr-only sm:not-sr-only">
               <span className="text-text-theme-primary text-base font-bold tracking-tight">
                 MekStation
               </span>
