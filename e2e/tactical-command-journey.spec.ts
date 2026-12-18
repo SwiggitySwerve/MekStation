@@ -1414,9 +1414,7 @@ function expectTabletopPicks(probe: ITabletopProbe, step: number): void {
 }
 
 test.describe('tabletop picks and facing @game @command-screen @tabletop', () => {
-  test('raised tops, walls, units and fog pick their owners through six camera turns', async ({
-    page,
-  }, testInfo) => {
+  test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/e2e/tactical-map', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('tactical-map-e2e-harness')).toBeVisible({
@@ -1430,7 +1428,70 @@ test.describe('tabletop picks and facing @game @command-screen @tabletop', () =>
     await expect(tabletop).toHaveAttribute('aria-pressed', 'true');
     await expect(layer).toHaveAttribute('data-projection-mode', 'tabletop');
     await expect(page.getByTestId('tabletop-labels')).toBeVisible();
+  });
 
+  test('keeps an inspected hilltop centred through all six board headings', async ({
+    page,
+  }) => {
+    const hill = page
+      .getByTestId(hexTestId(TABLETOP_RAISED_HEX))
+      .locator(':scope > path[pointer-events="all"]');
+    const layer = page.getByTestId('map-projection-layer');
+    const frame = page.getByTestId('map-viewport-sizer');
+    const measure = async () => {
+      await waitForStableBoard(page, TABLETOP_RAISED_HEX);
+      // Measure the drawn top, excluding walls, labels and scenery.
+      const top = await hill.boundingBox();
+      const board = await page.getByTestId('hex-map-container').boundingBox();
+      if (!top || !board) throw new Error('Expected the hilltop and map');
+      const x = board.x + board.width / 2;
+      const y = board.y + board.height / 2;
+      return {
+        x,
+        y,
+        dx: top.x + top.width / 2 - x,
+        dy: top.y + top.height / 2 - y,
+      };
+    };
+    await page.getByTestId('zoom-in-btn').click();
+    await page.getByTestId('zoom-in-btn').click();
+    const start = await measure();
+    const drag = async (dx: number, dy: number) => {
+      await page.mouse.move(start.x, start.y);
+      await page.mouse.down({ button: 'middle' });
+      await page.mouse.move(start.x + dx, start.y + dy, { steps: 5 });
+      await page.mouse.up({ button: 'middle' });
+      await page.mouse.move(0, 0);
+      return measure();
+    };
+    // Measure the browser's pan scale instead of duplicating map projection math.
+    const shifted = await drag(40, 0);
+    const scale = (shifted.dx - start.dx) / 40;
+    expect(scale).toBeGreaterThan(0);
+    const centred = await drag(-shifted.dx / scale, -shifted.dy / scale);
+    expect(Math.hypot(centred.dx, centred.dy)).toBeLessThan(2);
+    const zoom = () =>
+      frame.evaluate((node) => {
+        const { width, height } = (node as SVGSVGElement).viewBox.baseVal;
+        return { width, height };
+      });
+    const size = await zoom();
+    for (let i = 1; i <= 6; i++) {
+      await page.getByTestId('projection-rotate-right').click();
+      await expect(layer).toHaveAttribute(
+        'data-isometric-rotation-step',
+        String(i % 6),
+      );
+      const { dx, dy } = await measure();
+      expect(Math.hypot(dx, dy), 'hilltop at heading ' + i).toBeLessThan(2);
+      expect(await zoom()).toEqual(size);
+    }
+  });
+
+  test('raised tops, walls, units and fog pick their owners through six camera turns', async ({
+    page,
+  }, testInfo) => {
+    const layer = page.getByTestId('map-projection-layer');
     const request = {
       raisedHex: TABLETOP_RAISED_HEX,
       wallHex: TABLETOP_RAISED_HEX,
