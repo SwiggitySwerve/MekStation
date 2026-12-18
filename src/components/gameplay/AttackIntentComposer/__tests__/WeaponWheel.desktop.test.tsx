@@ -209,6 +209,17 @@ it('previews the mount under a resting mouse and ignores a touch that passes ove
 it('picks with Space once and does not let the released key reopen the wheel', () => {
   const { onAim } = setup();
   grip().focus();
+  expect(grip().getAttribute('aria-keyshortcuts')?.split(' ')).toEqual(
+    expect.arrayContaining([
+      'ArrowUp',
+      'ArrowDown',
+      'Home',
+      'End',
+      'Enter',
+      'Space',
+      'Escape',
+    ]),
+  );
   fireEvent.keyDown(grip(), { key: 'ArrowDown' });
   expect(fireEvent.keyDown(grip(), { key: ' ' })).toBe(false);
   expect(onAim).toHaveBeenCalledWith('laser');

@@ -91,7 +91,7 @@ export function WeaponWheel({
           aria-label={'Weapon wheel · ' + number + ' · ' + stamp?.label}
           aria-expanded={expanded}
           aria-controls={id}
-          aria-keyshortcuts="ArrowUp ArrowDown Home End Enter Escape"
+          aria-keyshortcuts="ArrowUp ArrowDown Home End Enter Space Escape"
           title={
             desktop
               ? 'Click to open the weapon wheel. Scroll, drag or use the arrow keys to turn it.'
