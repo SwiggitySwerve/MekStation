@@ -21,7 +21,7 @@ The round and phase button opens turn order at the top centre. Both forces, rema
 - Fullscreen where supported, zoom and reset sit on the left. The board rotation buttons sit together at the bottom centre when the projection can rotate.
 - Battle menu, Map, Terrain and Targeting use one column on the right. Open icons extend down that edge in portrait and left from the selected group in landscape. Choosing a different group replaces the previous one. The controls leave the map interactive between them.
 - The lower-left name pill opens the team roster. It fits Thunderbolt and BattleMaster in portrait. Desktop gives the full name more space and offers direct inspection of a known unit. A pair of arrows and a swipe cycle available allies, preserving the original actor and draft. The arrows sit below the name in portrait and together beside it in landscape.
-- The lower right holds movement, melee or the phase action. A wide board keeps a separate Pass during the player's activation. Refusals and the checks for a planned action stay reachable from the board.
+- The lower right holds movement, melee or the phase action. A wide board keeps Pass available during movement and melee. The weapon wheel offers Hold Fire until a shot is assigned, then Undo. A unit without shooting controls can still pass. Refusals and the checks for a planned action stay reachable from the board.
 - One shared panel hosts the open group. Orientation and breakpoint changes retain the group, current order, camera and enabled layers. A long list scrolls within the available height. History and Help own focus while open. Shooting uses direct edge controls.
 
 ### Movement order

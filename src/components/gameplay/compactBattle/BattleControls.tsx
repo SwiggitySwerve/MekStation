@@ -112,15 +112,15 @@ export function BattleControls({
   const moving = !!decision && !passOnly;
   const checks = moving ? decision.rollCount : 0;
   const warningLabel = `Review ${checks} piloting roll${checks === 1 ? '' : 's'}`;
-  // Wide screens keep the alternate action in reach through movement and
-  // shooting. Phones keep it in Orders, except while evading or without data.
+  // The firing wheel owns Hold Fire and Undo. Show Pass as a fallback
+  // when the actor cannot shoot, and for movement and melee on desktop.
   const wide = surface?.desktop === true;
   const showPass =
     !choosing &&
     !!passControl &&
+    !shooting &&
     (wide ||
       (firingPhase &&
-        !shooting &&
         local &&
         (passOnly || !!view.serverBattle?.missingProfile)));
   return (

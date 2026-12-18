@@ -24,7 +24,8 @@ The mobile interaction system SHALL define how tactical shell slots reallocate a
 - **AND** the name pill SHALL open the allied roster, with adjacent ally controls when more than one ally is available
 - **AND** players SHALL be able to browse weapons by scrolling or hovering and pick a mount with a click, Enter or Space
 - **AND** the movement controls, firing controls and phase advance SHALL appear in their respective phases, each with one commit action
-- **AND** the wide screen SHALL keep a separate Pass reachable during the player's activation
+- **AND** the wide screen SHALL keep Pass reachable for movement, melee and any shooting activation without a weapon wheel
+- **AND** an empty weapon wheel SHALL offer Hold Fire as the only way to pass, replacing it with Undo while shots are assigned
 - **AND** the Battle menu SHALL expose only actions available to the session and the viewer
 
 #### Scenario: Phone map tools choose one group

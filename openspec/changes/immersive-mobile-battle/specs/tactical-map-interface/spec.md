@@ -167,7 +167,7 @@ Live sequenced skirmishes, campaign battles and hosted player seats SHALL use th
 - **AND** the upper left holds available fullscreen, zoom and reset actions and the bottom centre holds the camera rotation pair
 - **AND** the lower-left name pill shows the full name when space permits and opens the allied roster with no separate Team button
 - **AND** previous and next ally controls sit together, and inspection appears only for a known unit
-- **AND** the lower-right corner offers the current action and a distinct Pass when the player can pass
+- **AND** the lower-right corner offers the current action and a single way to decline it, using Hold Fire while the firing wheel is active and empty
 - **AND** the phase advance control appears once when applicable and describes any blocked reason
 
 #### Scenario: Draft a desktop movement order

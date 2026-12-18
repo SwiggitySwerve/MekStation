@@ -294,11 +294,6 @@
   color: var(--tactical-text);
   background: var(--tool-glass);
 }
-.battle[data-shooting] .bottom .passTurn {
-  position: absolute;
-  bottom: 0;
-  right: calc(2 * var(--shot-group-width) + 6px);
-}
 .controls .bottom .advance:has([data-confirming]) {
   background: transparent;
   border: 0;

@@ -479,9 +479,10 @@ it('shows the same firing wheel, edge tools and roster on the full desktop in bo
     expect(screen.getByTestId('volley-fire-button')).toBeDisabled();
     expect(screen.getByTestId('compact-terrain')).toBeVisible();
     expect(screen.getByTestId('compact-targeting')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Hold Fire' })).toBeEnabled();
     expect(
-      screen.getByRole('button', { name: 'Pass activation' }),
-    ).toBeVisible();
+      screen.queryByRole('button', { name: 'Pass activation' }),
+    ).toBeNull();
     fireEvent.click(screen.getByTestId('compact-focus'));
     expect(screen.getByTestId('compact-panel')).toHaveAttribute(
       'data-battle-panel',
@@ -535,6 +536,37 @@ it.each(['solo', 'host'])(
     expect(
       resolveCampaignAction(battle, order).session.events.length,
     ).toBeGreaterThan(battle.session.events.length);
+  },
+);
+
+it.each(['solo', 'hosted'])(
+  'sends one Pass for Hold Fire in the %s shooting controls',
+  (mode) => {
+    size(1380, 860);
+    const battle = reach(GamePhase.WeaponAttack);
+    const own = solo(battle);
+    const peer = hosted(battle);
+    render(
+      mode === 'solo' ? (
+        <SoloBattleBoard {...own} />
+      ) : (
+        <NetworkedGameSurface {...peer} />
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Hold Fire' }));
+    const expected = { kind: 'Pass', unitId: playerId };
+    if (mode === 'solo') {
+      expect(own.onAction.mock.calls).toEqual([[expected]]);
+    } else {
+      expect(peer.onSendGameIntent).toHaveBeenCalledTimes(1);
+      expect(
+        toServerIntent(
+          (
+            peer.onSendGameIntent.mock.calls[0] as unknown[]
+          )[0] as import('@/types/gameplay').IGameIntent,
+        ),
+      ).toEqual(expected);
+    }
   },
 );
 

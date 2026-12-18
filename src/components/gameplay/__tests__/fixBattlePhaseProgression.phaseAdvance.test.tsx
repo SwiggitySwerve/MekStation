@@ -577,7 +577,14 @@ describe('fix-battle-phase-progression Task Group 2', () => {
         /All shots take effect together/,
       );
       expectSharedBattle(WIDE);
-      fireEvent.click(boardPass());
+      const beforeHold = host.getSession().events.length;
+      fireEvent.click(screen.getByRole('button', { name: 'Hold Fire' }));
+      expect(
+        host
+          .getSession()
+          .events.slice(beforeHold)
+          .map((event) => event.type),
+      ).toEqual([GameEventType.AttackLocked]);
       expect(host.getState().units['atlas-as7-d'].lockState).toBe(
         LockState.Locked,
       );
@@ -685,9 +692,12 @@ describe('fix-battle-phase-progression Task Group 2', () => {
         const fire = () => screen.getByTestId('volley-fire-button');
         expect(fire()).toHaveAccessibleName('Fire');
         expect(fire()).toBeDisabled();
-        // Only a wide board keeps Pass beside the wheel.
-        if (width === WIDE) expect(boardPass()).toBeEnabled();
-        else expect(screen.queryByTestId('compact-pass')).toBeNull();
+        // Hold Fire already ends an empty activation. A second Pass here
+        // would let a miss on the torso controls throw the shot away.
+        expect(screen.getByRole('button', { name: 'Hold Fire' })).toBeEnabled();
+        expect(
+          screen.queryByRole('button', { name: 'Pass activation' }),
+        ).toBeNull();
 
         fireEvent.click(screen.getByTestId('weapon-wheel-grip'));
         const mount = screen
@@ -715,6 +725,14 @@ describe('fix-battle-phase-progression Task Group 2', () => {
         ).toHaveLength(0);
         expect(fire()).toBeEnabled();
         expect(fire()).toHaveTextContent('Fire 1');
+        expect(
+          screen.getByRole('button', { name: 'Undo last shot' }),
+        ).toBeEnabled();
+        expect(
+          screen.queryByRole('button', {
+            name: /^(Hold Fire|Pass activation)$/,
+          }),
+        ).toBeNull();
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(host.getState().units[id].lockState).not.toBe(LockState.Locked);
 
