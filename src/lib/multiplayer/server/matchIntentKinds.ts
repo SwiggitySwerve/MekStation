@@ -20,6 +20,7 @@ export const MATCH_INTENT_KINDS = {
   Attack: { route: 'engine' },
   Physical: { route: 'engine' },
   RequestSpot: { route: 'engine' },
+  Pass: { route: 'engine' },
   AdvancePhase: { route: 'engine' },
   Concede: { route: 'engine' },
   Eject: { route: 'engine' },

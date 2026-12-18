@@ -14,9 +14,15 @@ import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { MAX_TURNS } from '@/simulation/runner/SimulationRunnerConstants';
 import { GamePhase, GameStatus } from '@/types/gameplay';
+import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
+import {
+  isEarlyPhysical,
+  movementAttack,
+} from '@/utils/gameplay/physicalTiming';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { deriveBattleSeed } from '../fastForward/deriveBattleSeed';
 import { campaignActivation, type CampaignAction } from './campaignAction';
@@ -29,6 +35,8 @@ import {
 export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
   const { session, deployment } = battle;
   const unitId = campaignActivation(session);
+  const winner = pendingInitiativeWinner(session);
+  if (winner) return { kind: 'AdvancePhase', firstMover: opposingSide(winner) };
   if (!unitId) return { kind: 'AdvancePhase' };
   const { phase, units } = session.currentState;
   const unit = units[unitId];
@@ -62,7 +70,13 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
       weapons,
       gunnery,
       botPlayer,
-      grid: gridWithUnitOccupants(grid, units, unit, maps.movementByUnit),
+      grid: gridWithUnitOccupants(
+        grid,
+        units,
+        unit,
+        maps.movementByUnit,
+        session.currentState,
+      ),
       capability: resolveRuntimeMovementCapability(unit, raw) ?? raw,
     });
     if (!proposal) return pass;
@@ -87,7 +101,15 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
   );
   if (!proposal) return pass;
   const { targetId, attackType } = proposal.payload;
-  return { kind: 'Physical', attackerId: unitId, targetId, attackType };
+  const earlyMove = isEarlyPhysical(session.currentState)
+    ? movementAttack(unit)
+    : null;
+  return {
+    kind: 'Physical',
+    attackerId: unitId,
+    targetId,
+    attackType: earlyMove ?? attackType,
+  };
 }
 
 export function stepCampaignAutomation(

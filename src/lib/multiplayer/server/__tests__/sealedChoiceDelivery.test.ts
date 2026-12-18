@@ -3,12 +3,16 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { createMocks } from 'node-mocks-http';
 
 import type { IAdaptedUnit } from '@/engine/types';
+import type { IWeapon } from '@/simulation/ai/types';
 import type { IGameUnit } from '@/types/gameplay';
+import type { IGameEvent } from '@/types/gameplay';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
+import { createSealedChoiceReveal } from '@/lib/gameplay/sealedChoices';
+import { filterSealedChoices } from '@/lib/gameplay/sealedChoices';
 import spectateHandler from '@/pages/api/multiplayer/matches/[id]/spectate';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
@@ -23,6 +27,14 @@ import {
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { nowIso } from '@/types/multiplayer/Protocol';
+import {
+  createPhaseChangedEvent,
+  createPhysicalAttackDeclaredEvent,
+} from '@/utils/gameplay/gameEvents';
+import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
+
+import type { IAuthorizedViewer } from '../authorization/AuthorizedViewer';
 
 import {
   AuthorizedViewerResolver,
@@ -54,6 +66,15 @@ import {
   openRouteFixture,
   post,
 } from './coopMissionCreate.harness';
+import {
+  activeUnit,
+  createIntentSender,
+  createSequencedHost,
+  errorCodes,
+  flushDrop,
+  SEAT_OF,
+  socket as sequencedSocket,
+} from './sequencedHost.test-helpers';
 
 const MATCH_ID = 'sealed-choice-delivery';
 
@@ -209,6 +230,7 @@ async function makeHost(
   options: {
     readonly spectator?: 'player' | 'gm';
     readonly teammates?: boolean;
+    readonly sequencedTurns?: boolean;
   } = {},
 ): Promise<{
   readonly host: ServerMatchHost;
@@ -305,6 +327,7 @@ async function makeHost(
       gameUnit('unit-two', GameSide.Opponent),
     ],
     diceSeed: 11,
+    ...(options.sequencedTurns ? { sequencedTurns: true } : {}),
   });
   await Promise.resolve();
   await Promise.resolve();
@@ -713,6 +736,18 @@ describe('mission match membership after spectating', () => {
       await host.revalidateAttachedViewers();
       expect(close).not.toHaveBeenCalled();
       expect(await host.admitSocket(socket(), actor.playerId)).not.toBeNull();
+    }
+    // Both teammates must be online for the AI to answer a won roll.
+    for (const actor of [fixture.host, fixture.guest]) {
+      // The second participant either chooses the order, or takes the
+      // opening activation if the server opponent won and deferred.
+      const live = host.getSessionForTests();
+      const active = getActivePhaseUnitId(live);
+      const next: IIntent['intent'] = pendingInitiativeWinner(live)
+        ? { kind: 'AdvancePhase', firstMover: GameSide.Player }
+        : active
+          ? { kind: 'Pass', unitId: active }
+          : { kind: 'AdvancePhase' };
       const result = await host.handleIntent(
         {
           kind: 'Intent',
@@ -720,7 +755,7 @@ describe('mission match membership after spectating', () => {
           ts: nowIso(),
           playerId: actor.playerId,
           intentId: `after-spectate-${actor.playerId}`,
-          intent: { kind: 'AdvancePhase' },
+          intent: next,
         },
         'test',
         actor.playerId,
@@ -1170,5 +1205,700 @@ describe('same-side sealed declarations on replay and reconnect', () => {
           (event) => event.id === move.id,
         ),
       ).toHaveLength(1);
+  });
+});
+
+// @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
+it('reveals each physical declaration only with the lock of its own window', () => {
+  const early = createPhysicalAttackDeclaredEvent(
+    'two',
+    1,
+    1,
+    'red',
+    'blue',
+    'charge',
+    7,
+  );
+  const openFire = createPhaseChangedEvent(
+    'two',
+    2,
+    1,
+    GamePhase.PhysicalAttack,
+    GamePhase.WeaponAttack,
+  );
+  const openMelee = createPhaseChangedEvent(
+    'two',
+    3,
+    1,
+    GamePhase.WeaponAttack,
+    GamePhase.PhysicalAttack,
+  );
+  const late = createPhysicalAttackDeclaredEvent(
+    'two',
+    4,
+    1,
+    'blue',
+    'red',
+    'kick',
+    6,
+  );
+  const heat = createPhaseChangedEvent(
+    'two',
+    5,
+    1,
+    GamePhase.PhysicalAttack,
+    GamePhase.Heat,
+  );
+  const events = [early, openFire, openMelee, late, heat];
+  const beforeLock = createSealedChoiceReveal(events, 4);
+  expect(beforeLock(early)).toBe(true);
+  expect(beforeLock(late)).toBe(false);
+  expect(sealedDeclarationsRevealedBy(events, openFire)).toEqual([early]);
+  expect(sealedDeclarationsRevealedBy(events, heat)).toEqual([late]);
+});
+
+/**
+ * Version-4 alternating movement: a unit's lock commits its move, so an
+ * opponent entitled to see that unit gets the committed declaration for
+ * the rest of movement. Unlocked declarations, hidden contacts and
+ * pre-version-4 matches keep the phase-close reveal.
+ * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
+ */
+describe('version-4 movement reveal at each unit lock', () => {
+  const SIDES = [
+    { playerId: 'player-one', side: GameSide.Player },
+    { playerId: 'player-two', side: GameSide.Opponent },
+  ];
+
+  function viewerOf(principalId: string): IAuthorizedViewer {
+    return {
+      kind: 'viewer',
+      principalId,
+      campaignId: 'camp',
+      campaignSessionId: MATCH_ID,
+      matchId: MATCH_ID,
+      participantId: principalId,
+      role: 'player',
+      ownedForceIds: [],
+      membershipRevision: 1,
+    };
+  }
+
+  async function driveToV4Movement(host: ServerMatchHost): Promise<void> {
+    for (let step = 0; step < 6; step += 1) {
+      const live = host.getSessionForTests();
+      if (live.currentState.phase === GamePhase.Movement) return;
+      const winner = pendingInitiativeWinner(live);
+      await intent(
+        host,
+        winner === GameSide.Opponent ? 'player-two' : 'player-one',
+        `v4-open-${step}`,
+        winner === null
+          ? { kind: 'AdvancePhase' }
+          : { kind: 'AdvancePhase', firstMover: GameSide.Player },
+      );
+    }
+    throw new Error('version-4 match never reached movement');
+  }
+
+  /** Move and lock the active unit one hex toward the enemy. */
+  async function moveActive(host: ServerMatchHost): Promise<IGameEvent> {
+    const live = host.getSessionForTests();
+    const unitId = getActivePhaseUnitId(live);
+    if (unitId === null || unitId === undefined)
+      throw new Error('no active unit');
+    const position = live.currentState.units[unitId]?.position;
+    if (position === undefined) throw new Error('active unit has no position');
+    const own = unitId === 'unit-one';
+    const messages = await intent(
+      host,
+      own ? 'player-one' : 'player-two',
+      `v4-move-${unitId}`,
+      {
+        kind: 'Move',
+        unitId,
+        to: { q: position.q, r: position.r + (own ? -1 : 1) },
+        facing: own ? Facing.North : Facing.South,
+        movementType: 'walk',
+      },
+    );
+    expect(messages.filter((message) => message.kind === 'Error')).toEqual([]);
+    const move = host
+      .getSessionForTests()
+      .events.findLast(
+        (event) =>
+          event.type === GameEventType.MovementDeclared &&
+          declarationUnit(event) === unitId,
+      );
+    if (move === undefined) throw new Error(`no declaration for ${unitId}`);
+    return move;
+  }
+
+  function declarationUnit(event: IGameEvent): string | undefined {
+    return (event.payload as { readonly unitId?: string }).unitId;
+  }
+
+  function lockOf(events: readonly IGameEvent[], unitId: string): IGameEvent {
+    const lock = events.find(
+      (event) =>
+        event.type === GameEventType.MovementLocked &&
+        declarationUnit(event) === unitId,
+    );
+    if (lock === undefined) throw new Error(`no lock for ${unitId}`);
+    return lock;
+  }
+
+  function framesFor(target: IRecordedSocket, id: string) {
+    return eventFrames(target).filter((frame) => frame.event?.id === id);
+  }
+
+  it('delivers each committed move to the deferring opponent at its lock, once, and closes the phase without duplicates', async () => {
+    const { host, playerOne, playerTwo, store } = await makeHost({
+      sequencedTurns: true,
+    });
+    await driveToV4Movement(host);
+    expect(host.getSessionForTests().currentState.sequencedTurns).toBe(true);
+    expect(getActivePhaseUnitId(host.getSessionForTests())).toBe('unit-one');
+    playerOne.sent.length = 0;
+    playerTwo.sent.length = 0;
+
+    const moveOne = await moveActive(host);
+    expect(host.getSessionForTests().currentState.phase).toBe(
+      GamePhase.Movement,
+    );
+    const committedOne = (await store.getEvents(MATCH_ID)).find(
+      (event) => event.id === moveOne.id,
+    );
+    expect(framesFor(playerTwo, moveOne.id)).toHaveLength(1);
+    expect(framesFor(playerTwo, moveOne.id)[0]?.event?.payload).toEqual(
+      committedOne?.payload,
+    );
+    expect(framesFor(playerOne, moveOne.id)).toHaveLength(1);
+
+    const moveTwo = await moveActive(host);
+    expect(framesFor(playerOne, moveTwo.id)).toHaveLength(1);
+
+    for (let step = 0; step < 2; step += 1) {
+      if (host.getSessionForTests().currentState.phase !== GamePhase.Movement)
+        break;
+      await intent(host, 'player-one', `v4-close-${step}`, {
+        kind: 'AdvancePhase',
+      });
+    }
+    expect(host.getSessionForTests().currentState.phase).toBe(
+      GamePhase.WeaponAttack,
+    );
+    for (const [target, id] of [
+      [playerTwo, moveOne.id],
+      [playerOne, moveOne.id],
+      [playerOne, moveTwo.id],
+      [playerTwo, moveTwo.id],
+    ] as const)
+      expect(framesFor(target, id)).toHaveLength(1);
+    for (const target of [playerOne, playerTwo]) {
+      // A reconnect reads these same committed rows in authority order.
+      // Gapless stamps alone could still number each lock before its move.
+      const expected = [
+        moveOne,
+        lockOf(host.getSessionForTests().events, 'unit-one'),
+        moveTwo,
+        lockOf(host.getSessionForTests().events, 'unit-two'),
+      ].map((event) => event.id);
+      expect(
+        eventFrames(target)
+          .map((frame) => frame.event?.id)
+          .filter((id) => id && expected.includes(id)),
+      ).toEqual(expected);
+      const delivery = eventFrames(target).map(
+        (frame) => frame.deliverySequence,
+      );
+      expect(delivery).toEqual(
+        delivery.map((_value, index) => (delivery[0] ?? 0) + index),
+      );
+    }
+  });
+
+  it('reconnect and replay serve a locked move once while movement is still open', async () => {
+    const { host } = await makeHost({
+      sequencedTurns: true,
+      spectator: 'player',
+    });
+    await driveToV4Movement(host);
+    const moveOne = await moveActive(host);
+    for (const playerId of ['player-two', 'watcher']) {
+      const rejoin = socket();
+      host.attachSocket(rejoin, playerId);
+      await host.handleSessionJoin(
+        rejoin,
+        playerId,
+        undefined,
+        MATCH_ID,
+        0,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
+      expect(
+        replayedEvents(rejoin).filter((event) => event.id === moveOne.id),
+      ).toHaveLength(1);
+      const deliveries = rejoin.sent.flatMap((frame) =>
+        frame.kind === 'ReplayChunk' ? (frame.deliverySequences ?? []) : [],
+      );
+      expect(deliveries.length).toBeGreaterThan(1);
+      // Joining with the opening event already seen resumes after it.
+      expect(deliveries).toEqual(
+        deliveries.map((_, index) => deliveries[0] + index),
+      );
+      const replay = socket();
+      await host.sendReplay(replay, 0, playerId);
+      expect(
+        replayedEvents(replay).filter((event) => event.id === moveOne.id),
+      ).toHaveLength(1);
+    }
+  });
+
+  it('keeps unlocked declarations and other units sealed and reveals only the locking unit', async () => {
+    const { host } = await makeHost({ sequencedTurns: true });
+    await driveToV4Movement(host);
+    const moveOne = await moveActive(host);
+    const moveTwo = await moveActive(host);
+    const all = host.getSessionForTests().events;
+    const lockOne = lockOf(all, 'unit-one');
+    const lockTwo = lockOf(all, 'unit-two');
+    // Unit two's declaration is on record but its lock is not yet visible.
+    const reveal = createSealedChoiceReveal(all, lockTwo.sequence - 1);
+    const everyone = () => true;
+    expect(reveal(moveOne, everyone)).toBe(true);
+    expect(reveal(moveTwo, everyone)).toBe(false);
+    // Before unit one's own lock its committed declaration is still sealed.
+    expect(
+      createSealedChoiceReveal(all, lockOne.sequence - 1)(moveOne, everyone),
+    ).toBe(false);
+    // Without an audience entitlement no early reveal is made.
+    expect(reveal(moveOne)).toBe(false);
+    expect(sealedDeclarationsRevealedBy(all, lockOne)).toEqual([moveOne]);
+    expect(sealedDeclarationsRevealedBy(all, lockTwo)).toEqual([moveTwo]);
+
+    // The open-information solo view uses the same rule.
+    const sealedTwo = all.filter((event) => event.sequence < lockTwo.sequence);
+    const solo = filterSealedChoices(
+      { events: sealedTwo },
+      new Set(['unit-two']),
+    );
+    expect(solo.map((event) => event.id)).toContain(moveOne.id);
+    const soloOther = filterSealedChoices(
+      { events: sealedTwo },
+      new Set(['unit-one']),
+    );
+    expect(soloOther.map((event) => event.id)).not.toContain(moveTwo.id);
+  });
+
+  it('leaves pre-version-4 openings on the phase-close reveal', async () => {
+    const { host } = await makeHost({ sequencedTurns: true });
+    await driveToV4Movement(host);
+    const moveOne = await moveActive(host);
+    const legacy = host.getSessionForTests().events.map((event) => {
+      if (event.type !== GameEventType.GameCreated) return event;
+      const { turnSequence: _sequence, ...payload } =
+        event.payload as unknown as Record<string, unknown>;
+      return {
+        ...event,
+        payload: { ...payload, replayFidelityVersion: 3 },
+      } as unknown as IGameEvent;
+    });
+    const lockOne = lockOf(legacy, 'unit-one');
+    expect(
+      createSealedChoiceReveal(legacy, lockOne.sequence)(moveOne, () => true),
+    ).toBe(false);
+    expect(sealedDeclarationsRevealedBy(legacy, lockOne)).toEqual([]);
+  });
+
+  it('judges an early reveal by the state after the lock and withholds it from spectators', async () => {
+    // The fog policy is passed to the audience directly; the host only
+    // supplies a real version-4 history and seats.
+    const { host, store } = await makeHost({
+      sequencedTurns: true,
+      spectator: 'player',
+    });
+    await driveToV4Movement(host);
+    const moveOne = await moveActive(host);
+    const { events, currentState } = host.getSessionForTests();
+    const seats = (await store.getMatchMeta(MATCH_ID)).seats ?? [];
+    const visible = { ...currentState, sideAssignments: SIDES };
+    const blindTwo = {
+      ...visible,
+      units: {
+        ...visible.units,
+        'unit-two': { ...visible.units['unit-two'], sensorRange: 0 },
+      },
+    } as typeof visible;
+    const fog = { fogOfWar: true };
+    const context = (
+      state: typeof visible,
+      config?: { readonly fogOfWar: boolean },
+    ) =>
+      createMatchWireSealedChoiceAudienceContext(
+        events,
+        state,
+        Number.MAX_SAFE_INTEGER,
+        seats,
+        config,
+      );
+
+    expect(
+      context(visible, fog).isSealedChoiceRevealed(
+        moveOne,
+        viewerOf('player-two'),
+      ),
+    ).toBe(true);
+    // The recorded state right after the lock decides, not the state at
+    // read time, so live delivery and reconnect agree. A later loss of
+    // contact does not retract a route already delivered at the lock.
+    // ServerMatchHost.v4FogMovementReveal.test.ts drives the hidden cases.
+    expect(
+      context(blindTwo, fog).isSealedChoiceRevealed(
+        moveOne,
+        viewerOf('player-two'),
+      ),
+    ).toBe(true);
+    // A fogged spectator keeps the most-redacted view.
+    expect(
+      context(visible, fog).isSealedChoiceRevealed(
+        moveOne,
+        viewerOf('watcher'),
+      ),
+    ).toBe(false);
+    // Unknown fog policy and a viewerless check fail closed.
+    expect(
+      context(visible).isSealedChoiceRevealed(moveOne, viewerOf('player-two')),
+    ).toBe(false);
+    expect(context(visible, fog).isSealedChoiceRevealed(moveOne)).toBe(false);
+    // Fog off: every opponent and spectator is entitled.
+    expect(
+      context(blindTwo, { fogOfWar: false }).isSealedChoiceRevealed(
+        moveOne,
+        viewerOf('watcher'),
+      ),
+    ).toBe(true);
+  });
+});
+
+/**
+ * Version-4 sealed shot across a cursor resume. The second seat is sent
+ * frames authored after the opponent's sealed order, then the order
+ * itself late, at the last lock. Rejoining from a delivery cursor that
+ * falls between them returns every unseen frame once under its issued
+ * number, no frame the seat already holds, and no authority number.
+ * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/multiplayer-sync/spec.md
+ * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
+ */
+describe('version-4 sealed shot resumed from a partial delivery cursor', () => {
+  const SHOT_MATCH = 'v4-sealed-shot-cursor';
+  const UNIT_SIDE: Readonly<Record<string, GameSide>> = {
+    'unit-A': GameSide.Player,
+    'unit-foe': GameSide.Opponent,
+  };
+  const seatOfUnit = (unitId: string) => SEAT_OF[UNIT_SIDE[unitId]];
+  const otherUnit = (unitId: string) =>
+    Object.keys(UNIT_SIDE).find((id) => id !== unitId) ?? unitId;
+  const act = createIntentSender(SHOT_MATCH, 'shot-cursor', true);
+
+  function laser(unitId: string): IWeapon {
+    return {
+      id: `${unitId}-laser`,
+      name: 'Laser',
+      damage: 5,
+      heat: 3,
+      minRange: 0,
+      shortRange: 14,
+      mediumRange: 16,
+      longRange: 18,
+      ammoPerTon: -1,
+      destroyed: false,
+    };
+  }
+
+  function fire(attackerId: string): IIntent['intent'] {
+    return {
+      kind: 'Attack',
+      attackerId,
+      targetId: otherUnit(attackerId),
+      weaponIds: [`${attackerId}-laser`],
+    };
+  }
+
+  /** Initiative, first-mover choice, one-hex walks, then the weapon phase. */
+  async function driveToWeaponPhase(host: ServerMatchHost): Promise<void> {
+    let winner: GameSide | null = null;
+    for (let step = 0; step < 4 && winner === null; step += 1) {
+      winner = pendingInitiativeWinner(host.getSessionForTests());
+      if (winner === null)
+        expect(
+          errorCodes(await act(host, 'pA', { kind: 'AdvancePhase' })),
+        ).toEqual([]);
+    }
+    if (winner === null) throw new Error('no pending initiative choice');
+    expect(
+      errorCodes(
+        await act(host, SEAT_OF[winner], {
+          kind: 'AdvancePhase',
+          firstMover: GameSide.Player,
+        }),
+      ),
+    ).toEqual([]);
+    for (let step = 0; step < 2; step += 1) {
+      if (host.getSessionForTests().currentState.phase === GamePhase.Movement)
+        break;
+      await act(host, 'pA', { kind: 'AdvancePhase' });
+    }
+    for (
+      let id = getActivePhaseUnitId(host.getSessionForTests()), guard = 0;
+      id;
+      id = getActivePhaseUnitId(host.getSessionForTests()), guard += 1
+    ) {
+      if (guard > 2) throw new Error(`${id} stays active`);
+      const at = host.getSessionForTests().currentState.units[id]?.position;
+      if (at === undefined) throw new Error(`${id} has no position`);
+      const forward = UNIT_SIDE[id] === GameSide.Player ? -1 : 1;
+      expect(
+        errorCodes(
+          await act(host, seatOfUnit(id), {
+            kind: 'Move',
+            unitId: id,
+            to: { q: at.q, r: at.r + forward },
+            facing: forward < 0 ? Facing.North : Facing.South,
+            movementType: 'walk',
+          }),
+        ),
+      ).toEqual([]);
+    }
+    for (let step = 0; step < 2; step += 1) {
+      if (
+        host.getSessionForTests().currentState.phase === GamePhase.WeaponAttack
+      )
+        break;
+      expect(
+        errorCodes(await act(host, 'pA', { kind: 'AdvancePhase' })),
+      ).toEqual([]);
+    }
+    expect(host.getSessionForTests().currentState.phase).toBe(
+      GamePhase.WeaponAttack,
+    );
+  }
+
+  interface IReceivedFrame {
+    readonly id: string | undefined;
+    readonly delivery: number | undefined;
+  }
+
+  /** Every event a socket was sent, live or replayed, in arrival order. */
+  function received(target: {
+    readonly sent: readonly unknown[];
+  }): IReceivedFrame[] {
+    return target.sent.flatMap((raw): IReceivedFrame[] => {
+      const frame = raw as {
+        readonly kind?: string;
+        readonly event?: { readonly id?: string };
+        readonly deliverySequence?: number;
+        readonly events?: ReadonlyArray<{ readonly id?: string }>;
+        readonly deliverySequences?: readonly number[];
+      };
+      if (frame.kind === 'Event' && frame.event !== undefined)
+        return [{ id: frame.event.id, delivery: frame.deliverySequence }];
+      if (frame.kind === 'ReplayChunk' && Array.isArray(frame.events))
+        return frame.events.map((event, index) => ({
+          id: event.id,
+          delivery: frame.deliverySequences?.[index],
+        }));
+      return [];
+    });
+  }
+
+  const byDelivery = (a: IReceivedFrame, b: IReceivedFrame) =>
+    (a.delivery ?? -1) - (b.delivery ?? -1);
+
+  async function sealedShot() {
+    act.reset();
+    const { host, sockets } = await createSequencedHost({
+      matchId: SHOT_MATCH,
+      createdAt: '2026-12-17T00:00:00.000Z',
+      units: Object.entries(UNIT_SIDE).map(([id, side]) => ({
+        id,
+        side,
+        position: { q: 0, r: side === GameSide.Player ? 0 : 3 },
+        weapons: [laser(id)],
+        armored: true,
+      })),
+    });
+    await driveToWeaponPhase(host);
+    const events = () => host.getSessionForTests().events;
+
+    const shooter = activeUnit(host);
+    const replier = otherUnit(shooter);
+    const viewerId = seatOfUnit(replier);
+    const viewer = sockets.get(viewerId);
+    if (viewer === undefined) throw new Error('no viewer socket');
+
+    // The opponent's order commits sealed: the viewer is not sent it.
+    expect(
+      errorCodes(await act(host, seatOfUnit(shooter), fire(shooter))),
+    ).toEqual([]);
+    const shot = events().find(
+      (event) => event.type === GameEventType.AttackDeclared,
+    );
+    if (shot === undefined) throw new Error('no committed shot');
+    expect((shot.payload as { readonly attackerId?: string }).attackerId).toBe(
+      shooter,
+    );
+    expect(received(viewer).map((frame) => frame.id)).not.toContain(shot.id);
+
+    return { host, viewer, viewerId, events, replier, shot };
+  }
+
+  it('does not release an unseen declaration while catching up before its reveal', async () => {
+    const { host, viewer, viewerId, shot, events } = await sealedShot();
+    const last = received(viewer).at(-1);
+    expect(
+      events().find((event) => event.id === last?.id)?.sequence,
+    ).toBeGreaterThan(shot.sequence);
+    const rejoin = sequencedSocket();
+    await host.handleSessionJoin(
+      rejoin,
+      viewerId,
+      undefined,
+      SHOT_MATCH,
+      host.viewerIssued(viewerId) - 2,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
+    expect(received(rejoin)).toEqual([last]);
+    expect(received(rejoin).map((frame) => frame.id)).not.toContain(shot.id);
+  });
+
+  it('recovers a shot first revealed offline when a later public event was also lost', async () => {
+    const { host, viewer, viewerId, replier, shot, events } =
+      await sealedShot();
+    // The last frame went out, but the viewer dropped before applying it.
+    // The host commits the rest of the batch without this socket attached.
+    const send = viewer.send.bind(viewer);
+    const drop = jest.spyOn(viewer, 'send').mockImplementation((data) => {
+      send(data);
+      const frame = JSON.parse(data) as { kind: string };
+      if (frame.kind === 'Event') host.detachSocket(viewer);
+    });
+    expect(errorCodes(await act(host, viewerId, fire(replier)))).toEqual([]);
+    expect(drop).toHaveBeenCalled();
+    await flushDrop();
+    const issued = host.viewerIssued(viewerId);
+    const lost = received(viewer).at(-1);
+    expect(lost?.delivery).toBe(issued - 1);
+    expect(
+      events().find((event) => event.id === lost?.id)?.sequence,
+    ).toBeGreaterThan(shot.sequence);
+    expect(
+      events().some((event) => event.type === GameEventType.AttacksRevealed),
+    ).toBe(true);
+    expect(received(viewer).map((frame) => frame.id)).not.toContain(shot.id);
+
+    const rejoin = sequencedSocket();
+    await host.handleSessionJoin(
+      rejoin,
+      viewerId,
+      undefined,
+      SHOT_MATCH,
+      issued - 2,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
+    await flushDrop();
+    const resumed = received(rejoin);
+    expect(resumed).toContainEqual(lost);
+    expect(resumed.filter((frame) => frame.id === shot.id)).toEqual([
+      { id: shot.id, delivery: issued },
+    ]);
+    expect(resumed.map((frame) => frame.id).slice(0, 2)).toEqual([
+      shot.id,
+      lost?.id,
+    ]);
+    expect(resumed.every((frame) => (frame.delivery ?? -1) >= issued - 1)).toBe(
+      true,
+    );
+  });
+
+  it('rejoins between a held later frame and the late shot and receives each unseen frame once', async () => {
+    const { host, viewer, viewerId, replier, shot, events } =
+      await sealedShot();
+    // The viewer's own order is the last lock, which reveals the shot.
+    expect(activeUnit(host)).toBe(replier);
+    expect(errorCodes(await act(host, viewerId, fire(replier)))).toEqual([]);
+    expect(
+      events().some((event) => event.type === GameEventType.AttacksRevealed),
+    ).toBe(true);
+
+    // The live socket is the viewer's whole delivery record: 0..n-1.
+    const record = received(viewer);
+    const issued = host.viewerIssued(viewerId);
+    expect(
+      record
+        .map((frame) => frame.delivery)
+        .sort((a, b) => (a ?? -1) - (b ?? -1)),
+    ).toEqual(Array.from({ length: issued }, (_unused, index) => index));
+    const authorityOf = new Map(
+      events().map((event) => [event.id, event.sequence]),
+    );
+    const shotFrames = record.filter((frame) => frame.id === shot.id);
+    expect(shotFrames).toHaveLength(1);
+    const cursor = (shotFrames[0]?.delivery ?? 0) - 1;
+    // Partial cursor: a frame authored after the shot is already held at
+    // it, so the shot arrived late and the resume interval overlaps held
+    // frames that must not come back.
+    const heldLater = record.filter(
+      (frame) =>
+        (frame.delivery ?? Infinity) <= cursor &&
+        (authorityOf.get(frame.id ?? '') ?? -1) > shot.sequence,
+    );
+    expect(heldLater.length).toBeGreaterThan(0);
+    const unseen = record.filter((frame) => (frame.delivery ?? -1) > cursor);
+    expect(unseen.map((frame) => frame.id)).toContain(shot.id);
+
+    host.detachSocket(viewer);
+    await flushDrop();
+    const rejoin = sequencedSocket();
+    host.attachSocket(rejoin, viewerId);
+    await host.handleSessionJoin(
+      rejoin,
+      viewerId,
+      undefined,
+      SHOT_MATCH,
+      cursor,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
+    await flushDrop();
+
+    const resumed = received(rejoin);
+    // Every unseen frame once, under the number it was issued; none held.
+    expect([...resumed].sort(byDelivery)).toEqual([...unseen].sort(byDelivery));
+    expect(resumed.filter((frame) => frame.id === shot.id)).toHaveLength(1);
+    for (const frame of heldLater)
+      expect(resumed.map((other) => other.id)).not.toContain(frame.id);
+    // Replay runs in authority order, not delivery order.
+    const authorities = resumed.map((frame) => authorityOf.get(frame.id ?? ''));
+    expect(authorities.every((value) => typeof value === 'number')).toBe(true);
+    expect(authorities).toEqual(
+      [...authorities].sort((a, b) => (a ?? -1) - (b ?? -1)),
+    );
+    expect(new Set(authorities).size).toBe(authorities.length);
+    // Resume reuses issued numbers and never mints new ones.
+    expect(host.viewerIssued(viewerId)).toBe(issued);
+    // No authority number reaches the seat.
+    for (const frame of rejoin.sent as unknown as Array<{
+      readonly kind?: string;
+      readonly events?: readonly object[];
+      readonly event?: object;
+    }>) {
+      if (frame.kind === 'ReplayStart')
+        expect(frame).not.toHaveProperty('fromSeq');
+      if (frame.kind === 'ReplayEnd') expect(frame).not.toHaveProperty('toSeq');
+      for (const event of frame.events ?? [])
+        expect(event).not.toHaveProperty('sequence');
+      if (frame.event !== undefined)
+        expect(frame.event).not.toHaveProperty('sequence');
+    }
   });
 });

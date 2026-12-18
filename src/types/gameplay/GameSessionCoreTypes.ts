@@ -414,6 +414,7 @@ export const GAME_INTENT_TYPES = [
   'requestSpot',
   'confirmHeat',
   'endPhase',
+  'passActivation',
   'eject',
   'withdraw',
   'concede',

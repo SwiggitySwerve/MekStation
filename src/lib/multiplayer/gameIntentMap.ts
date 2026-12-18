@@ -19,7 +19,8 @@
  * @spec openspec/changes/complete-multiplayer-game-surface/specs/multiplayer-game-surface/spec.md
  */
 
-import type { IIntentPayload } from '@/types/multiplayer/Protocol';
+import type { IVolleyGroup } from '@/engine/InteractiveSession.actions.attack';
+import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type {
   PhysicalAttackLimb,
   PhysicalAttackType,
@@ -31,6 +32,11 @@ import {
   type IGameIntent,
   type MovementEnhancementActivationKind,
 } from '@/types/gameplay/GameSessionInterfaces';
+import {
+  AttackIntentSchema,
+  MoveIntentSchema,
+  type IIntentPayload,
+} from '@/types/multiplayer/Protocol';
 import { isSupportedPhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
 
 // =============================================================================
@@ -45,6 +51,7 @@ import { isSupportedPhysicalAttackType } from '@/utils/gameplay/physicalAttacks/
 export interface IDeclareMovementPayload {
   readonly unitId: string;
   readonly to: { readonly q: number; readonly r: number };
+  readonly path?: readonly IHexCoordinate[];
   readonly facing: number;
   readonly movementType: string;
   readonly hullDownEntryAttempt?: boolean;
@@ -79,6 +86,9 @@ export interface IDeclareAttackPayload {
   readonly attackerId: string;
   readonly targetId: string;
   readonly weaponIds: readonly string[];
+  readonly modesByWeaponId?: IVolleyGroup['modesByWeaponId'];
+  readonly secondaryFacing?: number;
+  readonly secondaryTargets?: readonly IVolleyGroup[];
 }
 
 /**
@@ -184,9 +194,26 @@ export function requestSpotIntent(
   return { type: 'requestSpot', payload, authorPeerId };
 }
 
-export function endPhaseIntent(authorPeerId: string): IGameIntent {
-  return { type: 'endPhase', payload: {}, authorPeerId };
+export function endPhaseIntent(
+  authorPeerId: string,
+  firstMover?: GameSide,
+): IGameIntent {
+  return {
+    type: 'endPhase',
+    payload: firstMover === undefined ? {} : { firstMover },
+    authorPeerId,
+  };
 }
+
+export function passActivationIntent(
+  authorPeerId: string,
+  unitId: string,
+): IGameIntent {
+  return { type: 'passActivation', payload: { unitId }, authorPeerId };
+}
+
+/** The authenticated host expands this selection against the current target. */
+export const ALL_AVAILABLE_WEAPONS = 'all-weapons';
 
 export function ejectIntent(
   authorPeerId: string,
@@ -245,16 +272,24 @@ const SERVER_INTENT_MAPPERS: Partial<
   Record<GameIntentType, ServerIntentMapper>
 > = {
   declareMovement: toMoveIntent,
-  stand: toStandIntent,
-  goProne: toGoProneIntent,
+  stand: (payload) => toUnitIntent(payload, 'Stand'),
+  goProne: (payload) => toUnitIntent(payload, 'GoProne'),
   activateMovementEnhancement: toActivateMovementEnhancementIntent,
   torsoTwist: toTorsoTwistIntent,
   declareAttack: toAttackIntent,
   declarePhysical: toPhysicalIntent,
   requestSpot: toRequestSpotIntent,
-  endPhase: advancePhaseIntent,
+  endPhase: (payload) => {
+    if (!isRecord(payload) || payload.firstMover === undefined)
+      return advancePhaseIntent();
+    const { firstMover } = payload;
+    return firstMover === GameSide.Player || firstMover === GameSide.Opponent
+      ? { kind: 'AdvancePhase', firstMover }
+      : null;
+  },
+  passActivation: (payload) => toUnitIntent(payload, 'Pass'),
   confirmHeat: advancePhaseIntent,
-  eject: toEjectIntent,
+  eject: (payload) => toUnitIntent(payload, 'Eject'),
   withdraw: toWithdrawIntent,
   concede: toConcedeIntent,
 };
@@ -279,30 +314,28 @@ function toMoveIntent(payload: unknown): IIntentPayload | null {
   ) {
     return null;
   }
-  return {
+  const result = MoveIntentSchema.safeParse({
     kind: 'Move',
     unitId,
     to: { q: Math.trunc(to.q), r: Math.trunc(to.r) },
+    ...(payload.path !== undefined ? { path: payload.path } : {}),
     // The wire schema clamps facing to 0-5; normalize a hex facing into
     // range so a wrapped value (e.g. 6) still sends a valid envelope.
     facing: ((Math.trunc(facing) % 6) + 6) % 6,
     movementType,
     ...(hullDownEntryAttempt !== undefined ? { hullDownEntryAttempt } : {}),
-  };
+  });
+  return result.success ? result.data : null;
 }
 
-function toStandIntent(payload: unknown): IIntentPayload | null {
+function toUnitIntent(
+  payload: unknown,
+  kind: 'Stand' | 'Pass' | 'GoProne' | 'Eject',
+): IIntentPayload | null {
   if (!isRecord(payload)) return null;
   const { unitId } = payload;
   if (typeof unitId !== 'string' || unitId.length === 0) return null;
-  return { kind: 'Stand', unitId };
-}
-
-function toGoProneIntent(payload: unknown): IIntentPayload | null {
-  if (!isRecord(payload)) return null;
-  const { unitId } = payload;
-  if (typeof unitId !== 'string' || unitId.length === 0) return null;
-  return { kind: 'GoProne', unitId };
+  return { kind, unitId };
 }
 
 function toActivateMovementEnhancementIntent(
@@ -329,15 +362,8 @@ function toTorsoTwistIntent(payload: unknown): IIntentPayload | null {
 
 function toAttackIntent(payload: unknown): IIntentPayload | null {
   if (!isRecord(payload)) return null;
-  const { attackerId, targetId, weaponIds } = payload;
-  if (typeof attackerId !== 'string' || attackerId.length === 0) return null;
-  if (typeof targetId !== 'string' || targetId.length === 0) return null;
-  if (!Array.isArray(weaponIds) || weaponIds.length === 0) return null;
-  const ids = weaponIds.filter(
-    (id): id is string => typeof id === 'string' && id.length > 0,
-  );
-  if (ids.length === 0) return null;
-  return { kind: 'Attack', attackerId, targetId, weaponIds: ids };
+  const result = AttackIntentSchema.safeParse({ ...payload, kind: 'Attack' });
+  return result.success ? result.data : null;
 }
 
 function toPhysicalIntent(payload: unknown): IIntentPayload | null {
@@ -367,13 +393,6 @@ function toRequestSpotIntent(payload: unknown): IIntentPayload | null {
   if (typeof unitId !== 'string' || unitId.length === 0) return null;
   if (typeof targetId !== 'string' || targetId.length === 0) return null;
   return { kind: 'RequestSpot', unitId, targetId };
-}
-
-function toEjectIntent(payload: unknown): IIntentPayload | null {
-  if (!isRecord(payload)) return null;
-  const { unitId } = payload;
-  if (typeof unitId !== 'string' || unitId.length === 0) return null;
-  return { kind: 'Eject', unitId };
 }
 
 function isWithdrawalEdge(value: unknown): value is WithdrawalEdge {

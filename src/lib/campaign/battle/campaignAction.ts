@@ -13,10 +13,14 @@ import {
   AttackIntentSchema,
   ConcedeIntentSchema,
   MoveIntentSchema,
+  PassIntentSchema,
   PhysicalIntentSchema,
 } from '@/types/multiplayer/Protocol';
-import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
-import { lockAttack, lockMovement } from '@/utils/gameplay/gameSessionCore';
+import {
+  getActivePhaseUnitId,
+  GameplayActionRefused as CampaignActionRefused,
+} from '@/utils/gameplay/gameSessionActivation';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 export const campaignActionSchema = z.discriminatedUnion('kind', [
   MoveIntentSchema.extend({
@@ -27,13 +31,13 @@ export const campaignActionSchema = z.discriminatedUnion('kind', [
   PhysicalIntentSchema.strict(),
   AdvancePhaseIntentSchema.strict(),
   ConcedeIntentSchema.strict(),
-  z.strictObject({ kind: z.literal('Pass'), unitId: z.string().min(1) }),
+  PassIntentSchema.strict(),
 ]);
 
 export type CampaignAction = z.infer<typeof campaignActionSchema>;
 
 /** Proposal errors allow an automated Pass. Integrity and engine errors propagate. */
-export class CampaignActionRefused extends Error {}
+export { CampaignActionRefused };
 
 export function campaignActivation(session: IGameSession): string | null {
   const { phase, status } = session.currentState;
@@ -60,6 +64,13 @@ export function parseCampaignAction(
   const active = campaignActivation(session);
   if (action.kind === 'Concede') return action;
   if (action.kind === 'AdvancePhase') {
+    if (
+      Boolean(pendingInitiativeWinner(session)) !==
+      (action.firstMover !== undefined)
+    )
+      throw new CampaignActionRefused(
+        'Expected an initiative choice only after a roll',
+      );
     if (active)
       throw new CampaignActionRefused('An activation is still pending');
     return action;
@@ -88,26 +99,12 @@ export function parseCampaignAction(
   return action;
 }
 
-/** Pass is local to this command path. Use the engine's locks, including
- * the final declaration reveal. There is no new multiplayer wire intent. */
+/** Keep the original campaign callback for passes in older battles. */
 export function campaignIntent(
   action: CampaignAction,
 ):
   | Exclude<CampaignAction, { kind: 'Pass' }>
   | ((scratch: InteractiveSession) => void) {
   if (action.kind !== 'Pass') return action;
-  return (scratch: InteractiveSession) => {
-    const session = scratch.getSession();
-    if (session.currentState.phase === GamePhase.PhysicalAttack) {
-      scratch.completePhysicalAttack(action.unitId);
-      return;
-    }
-    const lock =
-      session.currentState.phase === GamePhase.Movement
-        ? lockMovement
-        : lockAttack;
-    const locked = lock(session, action.unitId);
-    for (const event of locked.events.slice(session.events.length))
-      scratch.appendEvent(event);
-  };
+  return (scratch: InteractiveSession) => scratch.passActivation(action.unitId);
 }

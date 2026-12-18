@@ -240,3 +240,92 @@ describe('fog-of-war unit visibility helpers', () => {
     ]);
   });
 });
+
+/**
+ * Co-op: two seats assigned to one side observe through every unit on it.
+ * Observation only; command authority and actor-only delivery are separate.
+ * @spec openspec/specs/fog-of-war/spec.md
+ * @spec openspec/specs/coop-campaign-sync/spec.md
+ * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
+ */
+describe('shared-side observation from side assignments', () => {
+  const sharedSideUnits = () => [
+    makeUnit('host-unit', GameSide.Player, { q: 0, r: 0 }, { sensorRange: 3 }),
+    makeUnit('guest-unit', GameSide.Player, { q: 1, r: 0 }, { sensorRange: 3 }),
+    makeUnit(
+      'enemy-near',
+      GameSide.Opponent,
+      { q: 4, r: 0 },
+      { sensorRange: 1 },
+    ),
+    makeUnit(
+      'enemy-far',
+      GameSide.Opponent,
+      { q: 9, r: 0 },
+      { sensorRange: 1 },
+    ),
+  ];
+
+  function assignedState(
+    sideAssignments: readonly { playerId: string; side: string }[],
+    units = sharedSideUnits(),
+  ): IGameState {
+    const { sideOwners: _sideOwners, ...base } = makeState(units);
+    return { ...base, sideAssignments } as IGameState;
+  }
+
+  const coop = [
+    { playerId: 'host', side: GameSide.Player },
+    { playerId: 'guest', side: GameSide.Player },
+    { playerId: 'rival', side: GameSide.Opponent },
+  ];
+
+  it('lets the second seat see its own and its teammate units', () => {
+    const state = assignedState(coop);
+    expect(canPlayerSeeUnit('guest', 'guest-unit', state)).toBe(true);
+    expect(canPlayerSeeUnit('guest', 'host-unit', state)).toBe(true);
+  });
+
+  it('grants each seat a contact any unit on the side observes, and nothing more', () => {
+    const state = assignedState(coop);
+    // Only guest-unit (distance 3) has enemy-near in range; host-unit is at 4.
+    for (const seat of ['host', 'guest']) {
+      expect(canPlayerSeeUnit(seat, 'enemy-near', state)).toBe(true);
+      expect(canPlayerSeeUnit(seat, 'enemy-far', state)).toBe(false);
+    }
+    expect(visibleUnitsForPlayer('guest', state)).toEqual([
+      'enemy-near',
+      'guest-unit',
+      'host-unit',
+    ]);
+  });
+
+  it('gives the other side, a spectator and an unassigned id no shared view', () => {
+    const state = assignedState(coop);
+    expect(visibleUnitsForPlayer('rival', state)).toEqual([
+      'enemy-far',
+      'enemy-near',
+    ]);
+    for (const outsider of ['__spectator__', 'watcher']) {
+      expect(visibleUnitsForPlayer(outsider, state)).toEqual([]);
+    }
+  });
+
+  it("uses only a player's first assignment", () => {
+    const state = assignedState([
+      ...coop,
+      { playerId: 'rival', side: GameSide.Player },
+    ]);
+    expect(canPlayerSeeUnit('rival', 'host-unit', state)).toBe(false);
+    expect(canPlayerSeeUnit('rival', 'guest-unit', state)).toBe(false);
+  });
+
+  it('keeps an explicit side owner exclusive', () => {
+    const state = {
+      ...assignedState(coop),
+      sideOwners: { [GameSide.Player]: 'host' },
+    } as IGameState;
+    expect(canPlayerSeeUnit('host', 'guest-unit', state)).toBe(true);
+    expect(canPlayerSeeUnit('guest', 'guest-unit', state)).toBe(false);
+  });
+});

@@ -32,6 +32,8 @@ import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing } from '@/types/gameplay/HexGridInterfaces';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
+import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { logger } from '@/utils/logger';
 
 import type { IMatchMeta } from '../IMatchStore';
@@ -235,6 +237,28 @@ it.each(PRODUCERS)(
   },
 );
 
+/**
+ * One phase step as release 4 plays it. The initiative winner chooses the
+ * order once the roll is pending; it sends the player side first so the
+ * host's later Move is the active activation and only the receipt fence
+ * can refuse it. A sequenced phase advances only after every pending
+ * activation is passed. Unsequenced (legacy) sessions advance directly.
+ */
+function advanceSequenced(engine: InteractiveSession): void {
+  if (pendingInitiativeWinner(engine.getSession()) !== null) {
+    engine.advancePhase(GameSide.Player);
+    return;
+  }
+  if (engine.getState().sequencedTurns)
+    for (
+      let unitId = getActivePhaseUnitId(engine.getSession());
+      unitId !== null;
+      unitId = getActivePhaseUnitId(engine.getSession())
+    )
+      engine.passActivation(unitId);
+  engine.advancePhase();
+}
+
 async function concededFor(m: IMatchMeta): Promise<InteractiveSession> {
   const engine = await engineFor(m, 'current');
   engine.concede(GameSide.Opponent);
@@ -251,11 +275,15 @@ it.each(PRODUCERS)(
       i < 6 && engine.getState().phase !== GamePhase.Movement;
       i++
     )
-      engine.advancePhase();
+      advanceSequenced(engine);
     expect(engine.getState().phase).toBe(GamePhase.Movement);
+    if (engine.getState().sequencedTurns)
+      expect(engine.getState().firstMover).toBe(GameSide.Player);
     const prefix = [...logOf(engine, producer)],
       targetRevision = prefix.length;
-    engine.advancePhase();
+    advanceSequenced(engine);
+    expect(engine.getState().phase).not.toBe(GamePhase.Movement);
+    expect(logOf(engine, producer).length).toBeGreaterThan(targetRevision);
     _setCombatJournalAuthorityModeForTests('enabled');
     await store.createMatch(m);
     expect(

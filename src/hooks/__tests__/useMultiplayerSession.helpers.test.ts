@@ -7,7 +7,51 @@
  * toasted. These rows pin the helpers admission point itself.
  */
 
-import { mapClientErrorToProjectionSignal } from '../useMultiplayerSession.helpers';
+import {
+  createStreamReplacedHandler,
+  IntentNoticeKind,
+  mapClientErrorToProjectionSignal,
+  PENDING_ORDERS_CLEARED_NOTICE,
+} from '../useMultiplayerSession.helpers';
+
+describe('useMultiplayerSession helpers rewind notice', () => {
+  function makeHandler() {
+    const mirrorReplacement = { pending: false };
+    const setIntentError = jest.fn();
+    const handler = createStreamReplacedHandler({
+      mirrorReplacement,
+      setIntentError,
+    });
+    return { handler, mirrorReplacement, setIntentError };
+  }
+
+  it('tells the player their pending orders were cleared by a rewind', () => {
+    const { handler, mirrorReplacement, setIntentError } = makeHandler();
+
+    handler({ matchId: 'm1', clearedPendingIntentCount: 2 });
+
+    expect(mirrorReplacement.pending).toBe(true);
+    expect(setIntentError).toHaveBeenCalledTimes(1);
+    expect(setIntentError).toHaveBeenCalledWith({
+      kind: IntentNoticeKind.PendingOrdersCleared,
+      reason:
+        'Match rewound. Pending orders were cleared. Check the current turn before submitting again.',
+    });
+    expect(PENDING_ORDERS_CLEARED_NOTICE).toBe(
+      'Match rewound. Pending orders were cleared. Check the current turn before submitting again.',
+    );
+  });
+
+  it('posts no notice when the rewind cleared nothing', () => {
+    const { handler, mirrorReplacement, setIntentError } = makeHandler();
+
+    handler({ matchId: 'm1', clearedPendingIntentCount: 0 });
+    handler({ matchId: 'm1' });
+
+    expect(mirrorReplacement.pending).toBe(true);
+    expect(setIntentError).not.toHaveBeenCalled();
+  });
+});
 
 describe('useMultiplayerSession helpers error mapping', () => {
   it('does not map a STALE_BRANCH frame to null', () => {

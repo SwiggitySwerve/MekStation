@@ -11,6 +11,10 @@ import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import {
+  RECORDED_BATTLE_RELEASE,
+  REPLAY_FIDELITY_READER_MAX_VERSION,
+} from '@/types/gameplay/ReplayFidelityVersion';
+import {
   advancePhase,
   createGameSession,
   rollInitiative,
@@ -89,11 +93,16 @@ function mountLifecycleSession() {
 }
 
 describe('useMultiplayerSession terminal lifecycle', () => {
-  it('advertises reader 3 and terminates on the server reload-required error', () => {
+  it('advertises the reader max and terminates on the server reload-required error', () => {
     const { result, sockets, unmount } = mountLifecycleSession();
     expect(JSON.parse(sockets[0].sent[0])).toHaveProperty(
       'replayFidelityReaderMaxVersion',
-      3,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
+    // Old-client boundary: this build reads past the recorded-battle
+    // producer, so a reader-3 client is the one the server must refuse.
+    expect(REPLAY_FIDELITY_READER_MAX_VERSION).toBeGreaterThan(
+      RECORDED_BATTLE_RELEASE.writer,
     );
     act(() =>
       sockets[0].emit({
@@ -116,7 +125,13 @@ describe('useMultiplayerSession terminal lifecycle', () => {
     const { result, sockets, unmount } = mountLifecycleSession();
     const events = buildEventLog().events.map((event, index) =>
       index === 0
-        ? { ...event, payload: { ...event.payload, replayFidelityVersion: 4 } }
+        ? {
+            ...event,
+            payload: {
+              ...event.payload,
+              replayFidelityVersion: REPLAY_FIDELITY_READER_MAX_VERSION + 1,
+            },
+          }
         : event,
     );
     act(() => emitReplay(sockets[0], events));
@@ -128,18 +143,29 @@ describe('useMultiplayerSession terminal lifecycle', () => {
     unmount();
   });
 
-  it('keeps malformed unrelated history distinct from an unsupported version', () => {
-    const { result, sockets, unmount } = mountLifecycleSession();
-    const events = buildEventLog().events.map((event, index) =>
-      index === 0
-        ? { ...event, payload: { ...event.payload, extraInvalid: true } }
-        : event,
-    );
-    act(() => emitReplay(sockets[0], events));
-    expect(result.current.status).toBe('error');
-    expect(result.current.error?.code).toBe('INVALID_HISTORY');
-    unmount();
-  });
+  it.each([RECORDED_BATTLE_RELEASE.writer, REPLAY_FIDELITY_READER_MAX_VERSION])(
+    'keeps a malformed producer %i opening distinct from an unsupported version',
+    (version) => {
+      const { result, sockets, unmount } = mountLifecycleSession();
+      const events = buildEventLog().events.map((event, index) =>
+        index === 0
+          ? {
+              ...event,
+              payload: {
+                ...event.payload,
+                replayFidelityVersion: version,
+                extraInvalid: true,
+              },
+            }
+          : event,
+      );
+      act(() => emitReplay(sockets[0], events));
+      expect(result.current.status).toBe('error');
+      expect(result.current.error?.code).toBe('INVALID_HISTORY');
+      expect(result.current.error?.reason).not.toContain('Reload');
+      unmount();
+    },
+  );
   beforeEach(() => useGameplayStore.getState().reset());
   afterEach(() => useGameplayStore.getState().reset());
 

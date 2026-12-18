@@ -197,6 +197,8 @@ export function fogMatchHistoryProjection(
           events,
           withSideAssignments(finalState, meta),
           Number.MAX_SAFE_INTEGER,
+          meta.seats ?? [],
+          meta.config,
         );
   // The sealed rule reads `role` and `principalId` only; the role it
   // sees is the seat role, not the caller's brand. A spectator owns no
@@ -214,7 +216,7 @@ export function fogMatchHistoryProjection(
     let visible: IGameEvent | null;
     if (isMatchWireSealedDeclaration(event)) {
       visible =
-        sealed?.isSealedChoiceRevealed?.(event) === true ||
+        sealed?.isSealedChoiceRevealed?.(event, sealedAudience) === true ||
         (!spectator &&
           sealed?.isActorOwnedByViewer?.(sealedAudience, event) === true)
           ? event

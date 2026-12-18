@@ -140,7 +140,7 @@ function isVisibleToViewer(
   }
   if (decision.kind === 'sealed-to-actor-until-revealed') {
     return (
-      context?.isSealedChoiceRevealed?.(event) === true ||
+      context?.isSealedChoiceRevealed?.(event, viewer) === true ||
       context?.isActorOwnedByViewer?.(viewer, event) === true
     );
   }

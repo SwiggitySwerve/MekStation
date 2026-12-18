@@ -13,6 +13,7 @@ import {
 } from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
 import { soloPlayerView } from '@/lib/campaign/battle/soloPlayerView';
 
+import { shotWeaponName, mountKey } from '../battleWeaponNames';
 import { projectSoloRoster } from '../soloRoster';
 
 let battle: ICampaignBattle;
@@ -40,12 +41,32 @@ describe('projectSoloRoster', () => {
       movement: [playerId],
       tonnage: [playerId],
       weaponNames: {
-        'awesome-aws-8q-ppc-1': 'PPC',
-        'awesome-aws-8q-ppc-2': 'PPC',
-        'awesome-aws-8q-ppc-3': 'PPC',
-        'awesome-aws-8q-small-laser-1': 'Small Laser',
+        [mountKey(playerId, 'awesome-aws-8q-ppc-1')]: 'PPC',
+        [mountKey(playerId, 'awesome-aws-8q-ppc-2')]: 'PPC',
+        [mountKey(playerId, 'awesome-aws-8q-ppc-3')]: 'PPC',
+        [mountKey(playerId, 'awesome-aws-8q-small-laser-1')]: 'Small Laser',
       },
     });
+  });
+
+  it('keeps the names of identically numbered mounts separate for each owner', () => {
+    const [unit] = battle.deployment.playerAdapted;
+    const [weapon] = unit.weapons;
+    const names = projectSoloRoster([
+      {
+        ...unit,
+        id: 'p1',
+        weapons: [{ ...weapon, id: 'mount-1', name: 'PPC' }],
+      },
+      {
+        ...unit,
+        id: 'p2',
+        weapons: [{ ...weapon, id: 'mount-1', name: 'Medium Laser' }],
+      },
+    ]).weaponNames;
+    expect(shotWeaponName(names, 'p1', 'mount-1')).toBe('PPC');
+    expect(shotWeaponName(names, 'p2', 'mount-1')).toBe('Medium Laser');
+    expect(shotWeaponName(names, 'unrevealed', 'mount-1')).toBe('mount-1');
   });
 
   it('reads the movement and tonnage the engine starts the session with', () => {

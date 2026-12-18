@@ -50,11 +50,13 @@ import {
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
+import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import {
   firedWeaponIdsFromMountedArm,
   firedWeaponIdsFromMountedLeg,
 } from '@/utils/gameplay/gameSessionPhysicalHelpers';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { IMatchMeta } from '../IMatchStore';
 import type { IMatchHostBootstrap } from '../ServerMatchHostBootstrap';
@@ -159,17 +161,45 @@ function makeSyntheticAdaptedUnit(
   };
 }
 
+/**
+ * Drive a v4 sequenced turn to the attacker's weapon activation: roll
+ * initiative, let the pending winner choose the player side to move first,
+ * pass each movement activation in order, then pass any weapon activation
+ * that precedes the attacker.
+ */
 function advanceToWeaponAttack(
   session: ReturnType<typeof buildHostSession>['session'],
+  attackerId: string,
 ): void {
   for (
     let guard = 0;
-    guard < 8 && session.getState().phase !== GamePhase.WeaponAttack;
+    guard < 16 && session.getState().phase !== GamePhase.WeaponAttack;
     guard += 1
   ) {
-    session.advancePhase();
+    const live = session.getSession();
+    const activeUnitId =
+      live.currentState.phase === GamePhase.Movement
+        ? getActivePhaseUnitId(live)
+        : undefined;
+    if (activeUnitId) {
+      session.passActivation(activeUnitId);
+      continue;
+    }
+    session.advancePhase(
+      pendingInitiativeWinner(live) ? GameSide.Player : undefined,
+    );
   }
   expect(session.getState().phase).toBe(GamePhase.WeaponAttack);
+  for (
+    let guard = 0;
+    guard < 8 && getActivePhaseUnitId(session.getSession()) !== attackerId;
+    guard += 1
+  ) {
+    const activeUnitId = getActivePhaseUnitId(session.getSession());
+    if (!activeUnitId) break;
+    session.passActivation(activeUnitId);
+  }
+  expect(getActivePhaseUnitId(session.getSession())).toBe(attackerId);
 }
 
 describe('A9c server host bootstrap unit-type, weapon-location, and environmental-condition preservation', () => {
@@ -410,8 +440,8 @@ describe('A9c server host bootstrap unit-type, weapon-location, and environmenta
     // Behavioral rules check (MegaMek 48fcb2f64 ComputeEnvironmentalToHitMods.java:61-127):
     // Default deploy places units 10 hexes apart ((-2,5) vs (-2,-5)), in LRM-20 medium range;
     // Dusk (+1) + Heavy Rain (+1) raises LRM-20 TN vs clear daylight.
-    advanceToWeaponAttack(clearSession);
-    advanceToWeaponAttack(envSession);
+    advanceToWeaponAttack(clearSession, 'p-atlas');
+    advanceToWeaponAttack(envSession, 'p-atlas');
 
     const lrmId = 'atlas-as7-d-lrm-20-1';
     clearSession.applyAttack('p-atlas', 'o-atlas', [lrmId]);

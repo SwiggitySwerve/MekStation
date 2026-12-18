@@ -195,7 +195,7 @@ async function seatedHost() {
 
   const sockA = makeSocket();
   expect(await host.admitSocket(sockA, 'pA')).not.toBeNull();
-  return { host, matchId: MATCH, sockA };
+  return { host, matchId: MATCH, sockA, store };
 }
 
 async function advance(
@@ -307,4 +307,125 @@ describe('resuming a viewer from their delivery cursor', () => {
     expect(seqs.length).toBeGreaterThan(0);
     expect(Math.min(...seqs)).toBe(0);
   });
+});
+
+/**
+ * A sealed declaration (authority a8) is held until a later reveal.
+ * The viewer receives the intervening public events before that declaration,
+ * so the viewer's record is d0..7->a0..7, d8->a9, d9->a10, d10->a11,
+ * d11->a8, d12+->a12+. The record is restored through the host's real
+ * persisted-delivery port, then the viewer resumes on its own cursor.
+ *
+ * Resuming must return exactly the delivery stamps the viewer lacks,
+ * each once, under the numbers already issued - never a frame it holds,
+ * never a fresh number, and never an authority number on a player frame.
+ * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/multiplayer-sync/spec.md
+ */
+describe('resuming across an out-of-order sealed reveal', () => {
+  const REVEAL_DELIVERY_TO_AUTHORITY_INDEX: Record<number, number> = {
+    8: 9,
+    9: 10,
+    10: 11,
+    11: 8,
+  };
+
+  async function revealOrderedHost() {
+    const seated = await seatedHost();
+    for (let n = 0; n < 40 && deliveredEvents(seated.sockA).length < 16; n += 1)
+      await advance(seated.host, n);
+    const live = deliveredEvents(seated.sockA);
+    expect(live.length).toBeGreaterThanOrEqual(14);
+
+    // Live delivery is in authority order; index i is "a<i>".
+    const stored = await seated.store.getEvents(MATCH, 0);
+    const authorityById = new Map(stored.map((e) => [e.id, e.sequence]));
+    const authorityByIndex = live.map((e) => {
+      const authority = authorityById.get(e.id as string);
+      expect(typeof authority).toBe('number');
+      return { id: e.id as string, authority: authority as number };
+    });
+    const record = authorityByIndex.map(
+      (_, delivery) =>
+        authorityByIndex[
+          REVEAL_DELIVERY_TO_AUTHORITY_INDEX[delivery] ?? delivery
+        ],
+    );
+
+    Object.assign(seated.store, {
+      appendViewerDeliveryRecord: async () => {},
+      listViewerDeliveryRecords: async () =>
+        record.map((slot, deliverySequence) => ({
+          matchId: MATCH,
+          playerId: 'pA',
+          deliverySequence,
+          authoritySequence: slot.authority,
+        })),
+    });
+    await seated.host.restorePersistedViewerDeliveries();
+    expect(seated.host.viewerIssued('pA')).toBe(record.length);
+    return { ...seated, record };
+  }
+
+  it.each([7, 8, 10])(
+    'resuming after delivery %i sends every missing stamp exactly once',
+    async (cursor) => {
+      const { host, matchId, record } = await revealOrderedHost();
+      const resumeSocket = makeSocket();
+      await host.handleSessionJoin(
+        resumeSocket as never,
+        'pA',
+        undefined,
+        matchId,
+        cursor,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
+
+      const replayed = deliveredEvents(resumeSocket);
+      const expectedStamps = record
+        .map((_, delivery) => delivery)
+        .filter((delivery) => delivery > cursor);
+      const stamps = replayed.map((e) => e.deliverySequence);
+      // Every missing stamp, once; nothing the viewer already holds.
+      expect([...stamps].sort((a, b) => (a ?? -1) - (b ?? -1))).toEqual(
+        expectedStamps,
+      );
+      // Each stamp carries the event the record says it carried.
+      for (const event of replayed) {
+        expect(event.id).toBe(record[event.deliverySequence as number].id);
+      }
+      // Replay reuses issued numbers; it never mints new ones.
+      expect(host.viewerIssued('pA')).toBe(record.length);
+    },
+  );
+
+  it.each([7, 8, 10])(
+    'resuming after delivery %i discloses no authority number',
+    async (cursor) => {
+      const { host, matchId } = await revealOrderedHost();
+      const resumeSocket = makeSocket();
+      await host.handleSessionJoin(
+        resumeSocket as never,
+        'pA',
+        undefined,
+        matchId,
+        cursor,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
+
+      for (const frame of resumeSocket.sent as {
+        kind?: string;
+        events?: object[];
+        event?: object;
+      }[]) {
+        if (frame.kind === 'ReplayStart')
+          expect(frame).not.toHaveProperty('fromSeq');
+        if (frame.kind === 'ReplayEnd')
+          expect(frame).not.toHaveProperty('toSeq');
+        for (const event of frame.events ?? [])
+          expect(event).not.toHaveProperty('sequence');
+        if (frame.event !== undefined)
+          expect(frame.event).not.toHaveProperty('sequence');
+      }
+    },
+  );
 });

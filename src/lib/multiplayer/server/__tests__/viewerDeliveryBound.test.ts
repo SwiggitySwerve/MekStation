@@ -71,6 +71,18 @@ describe('ViewerDeliveryCursors unacked bound', () => {
     expect(cursors.isIsolated('p1')).toBe(false);
   });
 
+  it('includes a delayed declaration refused behind a later lock during isolation', () => {
+    const cursors = new ViewerDeliveryCursors();
+    for (let n = 0; n < MAX_VIEWER_UNACKED; n++) cursors.assign('p2', n + 2);
+    expect(cursors.admit('p2', MAX_VIEWER_UNACKED + 2)).toBe(false);
+    expect(cursors.admit('p2', 1)).toBe(false);
+    cursors.acknowledge('p2', 0);
+    expect(cursors.firstMissedAuthoritySequence('p2', 0)).toBe(1);
+    expect(
+      cursors.firstMissedAuthoritySequence('p2', MAX_VIEWER_UNACKED - 1),
+    ).toBe(1);
+  });
+
   it('a fresh ack below the bound clears the isolation', () => {
     const cursors = new ViewerDeliveryCursors();
     for (let index = 0; index < MAX_VIEWER_UNACKED; index += 1) {

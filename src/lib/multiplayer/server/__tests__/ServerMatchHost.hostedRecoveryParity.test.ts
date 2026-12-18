@@ -21,7 +21,6 @@ import type {
   IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
-import type { IIntent } from '@/types/multiplayer/Protocol';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { BranchCheckpointCache } from '@/lib/events/checkpoints/BranchCheckpointCache';
@@ -39,12 +38,13 @@ import { recoverBattleDice } from '@/simulation/core/recoverBattleDice';
 import {
   GameEventType,
   GamePhase,
+  GameSide,
   GameStatus,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
-import { nowIso } from '@/types/multiplayer/Protocol';
 import { isOwnedGameSession } from '@/utils/gameplay/gameSession';
+import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 
 import type { IMatchMeta } from '../IMatchStore';
 
@@ -61,6 +61,7 @@ import {
   buildMatchHostBootstrapFromMeta,
 } from '../matchUnitBootstrap';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+import { createHostedTurnDriver } from './hostedRecoveryTurn.test-helpers';
 
 jest.mock('@/simulation/core/recoverBattleDice', () => {
   const actual = jest.requireActual<
@@ -138,20 +139,8 @@ function hostedMeta(): IMatchMeta {
   };
 }
 
-function intentOf(
-  intentId: string,
-  intent: IIntent['intent'],
-  playerId = 'host',
-): IIntent {
-  return {
-    kind: 'Intent',
-    matchId: MATCH_ID,
-    ts: nowIso(),
-    playerId,
-    intentId,
-    intent,
-  } as IIntent;
-}
+/** Real seat owners: `host` holds the Player side, `guest` the Opponent. */
+const turns = createHostedTurnDriver(MATCH_ID);
 
 /** Deep copy minus what a wall clock or a random UUID writes. */
 function scrub<T>(value: T): unknown {
@@ -196,6 +185,44 @@ function runtimeContextOf(
       };
     }
   ).session.runtimeContext;
+}
+
+/**
+ * On the legacy authority only, the server stamps a command id on the
+ * first persisted event of each batch. The live turn list keeps the
+ * pre-publication event. The cold host folds the stored copy instead.
+ * The v4 movement close is a one-event batch. Expect that exact persisted
+ * marker on restart and leave every other field of the live reference alone.
+ * See hostStampState.observability.test.ts for the cross-surface contract.
+ */
+function afterMovementReload<
+  T extends { currentState: unknown; stored: unknown[] },
+>(baseline: T, journalAuthority: boolean) {
+  if (journalAuthority) return baseline;
+  const state = baseline.currentState as IGameSession['currentState'];
+  const marker = state.turnEvents.find(
+    (event) =>
+      event.type === GameEventType.PhaseChanged &&
+      event.phase === GamePhase.WeaponAttack,
+  );
+  if (!marker) throw new Error('Missing live shooting opener');
+  expect(marker.payload).not.toHaveProperty('intentId');
+  const stored = (baseline.stored as IGameEvent[]).find(
+    (event) => event.sequence === marker.sequence,
+  );
+  expect(stored).toEqual({
+    ...marker,
+    payload: { ...marker.payload, intentId: 'p-t1-movement-advance' },
+  });
+  return {
+    ...baseline,
+    currentState: {
+      ...state,
+      turnEvents: state.turnEvents.map((event) =>
+        event === marker ? stored : event,
+      ),
+    },
+  };
 }
 
 interface IOutcome {
@@ -293,25 +320,17 @@ describe('Phase 5 hosted recovery parity', () => {
     return host;
   }
 
-  async function send(host: ServerMatchHost, intent: IIntent): Promise<void> {
-    const before = host.getSessionForTests().events.length;
-    await host.handleIntent(intent);
-    expect(host.getSessionForTests().events.length).toBeGreaterThan(before);
-  }
-
-  /** Initiative (rolls), then movement, leaving the weapon-attack phase open. */
+  /**
+   * Initiative (rolls, then the winner hands the first move to the Player
+   * side), then every unit passes its movement, leaving the weapon-attack
+   * phase open with the attacker active.
+   */
   async function playToWeaponAttack(
     host: ServerMatchHost,
     tag: string,
   ): Promise<void> {
-    await send(host, intentOf(`${tag}-initiative`, { kind: 'AdvancePhase' }));
-    expect(host.getSessionForTests().currentState.phase).toBe(
-      GamePhase.Movement,
-    );
-    await send(host, intentOf(`${tag}-movement`, { kind: 'AdvancePhase' }));
-    expect(host.getSessionForTests().currentState.phase).toBe(
-      GamePhase.WeaponAttack,
-    );
+    await turns.playToWeaponAttack(host, tag);
+    expect(getActivePhaseUnitId(host.getSessionForTests())).toBe(ATTACKER);
   }
 
   /** The next action: a declared attack and its resolution, with dice. */
@@ -329,17 +348,23 @@ describe('Phase 5 hosted recovery parity', () => {
       .slice(0, 2)
       .map((weapon) => weapon.id);
     expect(weaponIds).toHaveLength(2);
-    await send(
-      host,
-      intentOf('next-attack', {
+    // The attacker shoots first; its seat orders the fire.
+    expect(getActivePhaseUnitId(host.getSessionForTests())).toBe(ATTACKER);
+    await turns.submit(host, {
+      intentId: 'next-attack',
+      playerId: turns.seatOf(GameSide.Player),
+      intent: {
         kind: 'Attack',
         attackerId: ATTACKER,
         targetId: TARGET,
         weaponIds,
-      } as IIntent['intent']),
-    );
-    await send(host, intentOf('next-resolve', { kind: 'AdvancePhase' }));
+      },
+    });
+    // The target holds its fire, and the phase close resolves the attack.
+    expect(getActivePhaseUnitId(host.getSessionForTests())).toBe(TARGET);
+    await turns.finishPhase(host, 'next');
     const session = host.getSessionForTests();
+    expect(session.currentState.phase).not.toBe(GamePhase.WeaponAttack);
     expect(session.currentState.status).not.toBe(GameStatus.Completed);
     // The bound choices still drive the rules, not just the config record.
     expect(session.currentState.rangedRules).toEqual(RECORDED.values);
@@ -356,7 +381,7 @@ describe('Phase 5 hosted recovery parity', () => {
   }
 
   /** What a recovery must reproduce at the weapon-attack crash point. */
-  async function crashPoint(host: ServerMatchHost): Promise<unknown> {
+  async function crashPoint(host: ServerMatchHost) {
     const session = host.getSessionForTests();
     return {
       config: session.config,
@@ -368,7 +393,9 @@ describe('Phase 5 hosted recovery parity', () => {
 
   async function uninterrupted(
     journalAuthority: boolean,
-  ): Promise<IOutcome & { readonly atCrash: unknown }> {
+  ): Promise<
+    IOutcome & { readonly atCrash: Awaited<ReturnType<typeof crashPoint>> }
+  > {
     const host = await openHostedMatch(journalAuthority);
     await playToWeaponAttack(host, 'p');
     const atCrash = await crashPoint(host);
@@ -384,11 +411,7 @@ describe('Phase 5 hosted recovery parity', () => {
     const drawsBefore = dice.draws;
     const head = host.getSessionForTests().events.length;
     const headSequence = host.getSessionForTests().events.at(-1)!.sequence;
-    for (let step = 0; step < 6; step += 1) {
-      const state = host.getSessionForTests().currentState;
-      if (state.turn === 2 && state.phase === GamePhase.Movement) break;
-      await send(host, intentOf(`follow-${step}`, { kind: 'AdvancePhase' }));
-    }
+    await turns.driveTo(host, 'follow', GamePhase.Movement, 2);
     const session = host.getSessionForTests();
     expect(session.currentState.turn).toBe(2);
     expect(session.currentState.phase).toBe(GamePhase.Movement);
@@ -501,11 +524,11 @@ describe('Phase 5 hosted recovery parity', () => {
       await resetWorld();
 
       const live = await openHostedMatch(journalAuthority);
-      await send(live, intentOf('p-initiative', { kind: 'AdvancePhase' }));
+      await turns.driveTo(live, 'p', GamePhase.Movement);
       // An earlier recovery pass records the checkpoint the next boot offers.
       const pass = await recoverActiveMatches(store, undefined, MATCH_ID);
       expect(pass.failed).toEqual([]);
-      await send(live, intentOf('p-movement', { kind: 'AdvancePhase' }));
+      await playToWeaponAttack(live, 'p');
 
       const drawsAtCrash = dice.draws;
       let reads: jest.SpyInstance | undefined;
@@ -517,7 +540,9 @@ describe('Phase 5 hosted recovery parity', () => {
       );
       expect(dice.draws).toBe(drawsAtCrash);
       expectHostedSettings(recovered.getSessionForTests().config);
-      expect(await crashPoint(recovered)).toEqual(baseline.atCrash);
+      expect(await crashPoint(recovered)).toEqual(
+        afterMovementReload(baseline.atCrash, journalAuthority),
+      );
       const roller = runtimeContextOf(recovered).d6Roller!;
       expect([roller(), roller()]).toEqual(dice.valuesFrom(drawsAtCrash, 2));
     });
@@ -578,7 +603,7 @@ describe('Phase 5 hosted recovery parity', () => {
       await resetWorld();
 
       const first = await openHostedMatch(journalAuthority);
-      await send(first, intentOf('p-initiative', { kind: 'AdvancePhase' }));
+      await turns.driveTo(first, 'p', GamePhase.Movement);
       const drawsAtFirstCrash = dice.draws;
       const replayed = await coldRestartReading();
       // No checkpoint existed yet: the first boot replayed the whole log.
@@ -592,13 +617,7 @@ describe('Phase 5 hosted recovery parity', () => {
         (await consultMatchRecoveryJournalHead(store, MATCH_ID)).kind,
       ).toBe(journalAuthority ? 'journal' : 'legacy');
       expectHostedSettings(replayed.host.getSessionForTests().config);
-      await send(
-        replayed.host,
-        intentOf('p-movement', { kind: 'AdvancePhase' }),
-      );
-      expect(replayed.host.getSessionForTests().currentState.phase).toBe(
-        GamePhase.WeaponAttack,
-      );
+      await playToWeaponAttack(replayed.host, 'p');
       expect(isOwnedGameSession(replayed.host.getSessionForTests())).toBe(true);
 
       const drawsAtSecondCrash = dice.draws;
@@ -612,7 +631,9 @@ describe('Phase 5 hosted recovery parity', () => {
 
       const resumed = await nextAction(tailed.host);
       expectHostedSettings(resumed.config);
-      expect(resumed).toEqual(baseline.next);
+      expect(resumed).toEqual(
+        afterMovementReload(baseline.next, journalAuthority),
+      );
       expectServerRolls(resumed);
 
       // Recurrence: the third boot reads the second boot's checkpoint plus
@@ -646,8 +667,8 @@ describe('Phase 5 hosted recovery parity', () => {
       host.getSessionForTests().events.at(-1)!.sequence,
     );
     // A different first attempt: the rewind must discard it entirely.
-    await send(host, intentOf('abandoned-resolve', { kind: 'AdvancePhase' }));
-    await send(host, intentOf('abandoned-next', { kind: 'AdvancePhase' }));
+    await turns.step(host, 'abandoned');
+    await turns.step(host, 'abandoned');
 
     const db = getSQLiteService().getDatabase();
     const branches = new SQLiteEventHistoryBranchStore(db);

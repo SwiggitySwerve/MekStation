@@ -199,7 +199,8 @@ describe('hosted opening: server-resolved house rules', () => {
     const opening = openingOf(live.events);
     expect(live.id).toBe(createdMeta().matchId);
     expect(live.events.every((e) => e.gameId === live.id)).toBe(true);
-    expect(opening.replayFidelityVersion).toBe(3);
+    expect(opening.replayFidelityVersion).toBe(CURRENT_REPLAY_FIDELITY_VERSION);
+    expect(opening.turnSequence).toBe('alternating');
     expect(opening.config).toMatchObject({
       houseRules: RECORDED,
       optionalRules: ['terrain:clear'],

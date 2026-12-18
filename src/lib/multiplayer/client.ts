@@ -21,6 +21,7 @@
  *     consumer to avoid drowning the UI in malformed-frame noise).
  *
  * @spec openspec/specs/multiplayer-server/spec.md
+ * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/multiplayer-sync/spec.md
  */
 
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
@@ -258,9 +259,17 @@ const SERVER_MESSAGE_HANDLERS: Record<
     // A replay that replaces the stream (a committed GM rewind) makes
     // everything applied so far void: forget it before the first
     // replayed item is admitted, and tell listeners to drop their copy.
+    // Unanswered commands were issued against the voided stream, so they
+    // are dropped too rather than resent into the rebuilt timeline; the
+    // count lets the surface tell the player their orders were cleared.
     if (start.replacesStream === true) {
       forgetAppliedStream(state);
-      emit('streamReplaced', { matchId: start.matchId });
+      const clearedPendingIntentCount = state.pendingIntents.size;
+      state.pendingIntents.clear();
+      emit('streamReplaced', {
+        matchId: start.matchId,
+        clearedPendingIntentCount,
+      });
     }
     state.replayBuffer = [];
     state.ready = false;
@@ -311,7 +320,13 @@ const SERVER_MESSAGE_HANDLERS: Record<
     // Whatever asked for this replay has been served - including a gap
     // recovery, so the next hole is allowed to ask again.
     const answeredGapRecovery = state.recoveringFromGap;
+    const cursorBeforeReplay = state.deliveryResumeCursor;
     state.recoveringFromGap = false;
+    if (completesNumberedReplay && state.lastDeliverySequence === null) {
+      // The first replayed item may be a late reveal with a high stamp.
+      // Only a contiguous receipt can establish this connection's cursor.
+      state.lastDeliverySequence = cursorBeforeReplay ?? -1;
+    }
     // Legacy bound-only recovery retains its envelope evidence. A numbered
     // replay must instead prove receipt from successful applications after
     // both queues drain; its upper bound alone cannot prove a hole filled.
@@ -356,6 +371,16 @@ const SERVER_MESSAGE_HANDLERS: Record<
         acknowledgeDelivery,
         replayAppliedIdentityByDelivery,
       );
+      // Authority order can interleave delivery numbers. Request a tail
+      // only for a real hole after both queues drain. An incomplete reply
+      // to the same request must not start an endless cycle of joins.
+      if (
+        state.recoveringFromGap &&
+        (!answeredGapRecovery ||
+          state.deliveryResumeCursor !== cursorBeforeReplay)
+      ) {
+        reportDeliveryGap(emit, requestResync);
+      }
     }
     // Caught up, so anything still unanswered can be asked again - with
     // the id it originally carried, which is what lets authority
@@ -544,7 +569,7 @@ function applyQueuedEvents({
         code: 'PROTOCOL_VIOLATION',
         reason: 'delivery-apply-failed',
       });
-      if (!state.recoveringFromGap) {
+      if (!state.recoveringFromGap || replayAppliedIdentityByDelivery) {
         state.recoveringFromGap = true;
         requestResync();
       }
@@ -561,6 +586,7 @@ function applyQueuedEvents({
       state,
       event: current.event,
       deliverySequence: current.deliverySequence,
+      reconcilingReplay: replayAppliedIdentityByDelivery !== undefined,
       emit,
       requestResync,
       acknowledgeDelivery,
@@ -576,10 +602,16 @@ function emitSequenceCollision(emit: ClientEmit): void {
   });
 }
 
+function reportDeliveryGap(emit: ClientEmit, requestResync?: () => void): void {
+  emit('error', { code: 'PROTOCOL_VIOLATION', reason: 'delivery-gap' });
+  requestResync?.();
+}
+
 function completeDeliveryApplication({
   state,
   event,
   deliverySequence,
+  reconcilingReplay,
   emit,
   requestResync,
   acknowledgeDelivery,
@@ -587,19 +619,16 @@ function completeDeliveryApplication({
   readonly state: IClientState;
   readonly event: unknown;
   readonly deliverySequence: number | undefined;
+  readonly reconcilingReplay: boolean;
   readonly emit: ClientEmit;
   readonly requestResync: () => void;
   readonly acknowledgeDelivery: () => void;
 }): void {
   if (noteDeliveryGap(state, deliverySequence, sequenceOf(event))) {
-    emit('error', {
-      code: 'PROTOCOL_VIOLATION',
-      reason: 'delivery-gap',
-    });
-    if (!state.recoveringFromGap) {
-      state.recoveringFromGap = true;
-      requestResync();
-    }
+    const requested = state.recoveringFromGap;
+    state.recoveringFromGap = true;
+    if (!reconcilingReplay)
+      reportDeliveryGap(emit, requested ? undefined : requestResync);
   }
   acknowledgeAppliedDelivery(state, acknowledgeDelivery);
 }
@@ -1141,9 +1170,10 @@ const APPLIED_IDENTITY_WINDOW = 256;
  * Return the delivery admission state to the values `connect()` starts
  * a client with, because a replace-stream replay supersedes every frame
  * applied so far. Live frames queued before the marker belong to the
- * superseded stream and are dropped with it. Commands still awaiting an
- * answer, the socket and its timers, and an in-flight gap recovery (the
- * replay's own ReplayEnd answers it) are kept.
+ * superseded stream and are dropped with it. The socket, its timers and
+ * an in-flight gap recovery (the replay's own ReplayEnd answers it) are
+ * kept. Commands still awaiting an answer are cleared separately by the
+ * ReplayStart handler, which reports how many it dropped.
  */
 function forgetAppliedStream(state: IClientState): void {
   state.pendingLiveEvents = [];
@@ -1252,7 +1282,7 @@ function noteDeliveryGap(
     // discontiguous) and re-pinned a cursor the release had just moved.
     // If it fills exactly the delivery the cursor waits on, the cursor
     // steps across it; anything else about it is already recorded.
-    if (state.deliveryResumeCursor === deliverySequence - 1) {
+    if ((state.deliveryResumeCursor ?? -1) === deliverySequence - 1) {
       state.deliveryResumeCursor = deliverySequence;
     }
     return false;
@@ -1283,7 +1313,7 @@ function noteDeliveryGap(
     // and quoting past them tells the server to resume after events
     // this client does not hold. Un-pinning is evidence-based instead
     // and happens when the requested replay has successfully drained.
-    if (state.deliveryResumeCursor === previous) {
+    if ((state.deliveryResumeCursor ?? -1) === previous) {
       state.deliveryResumeCursor = deliverySequence;
     }
     return false;

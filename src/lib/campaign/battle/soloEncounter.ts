@@ -46,6 +46,7 @@ import {
   reviewHouseRules,
   type IHouseRuleReview,
 } from '@/utils/gameplay/houseRules';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { campaignActivation } from './campaignAction';
 import {
@@ -217,6 +218,7 @@ async function launch(
         encounter.mapConfig.terrain,
       );
       const battle = createCampaignBattle({
+        sequencedTurns: true,
         deployment,
         matchId: DEVELOPMENT_MATCH_PREFIX + randomUUID(),
         startedAt: new Date().toISOString(),
@@ -350,6 +352,8 @@ export function stepSoloOpponent(
   expectedEvents: number,
 ): ICampaignBattle {
   return play(access, matchId, expectedEvents, (battle) => {
+    if (pendingInitiativeWinner(battle.session) === GameSide.Opponent)
+      return stepCampaignAutomation(battle);
     const active = campaignActivation(battle.session);
     if (
       !active ||

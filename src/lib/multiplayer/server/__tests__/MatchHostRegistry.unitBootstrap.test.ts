@@ -7,12 +7,14 @@ import path from 'node:path';
 import type { IGameCreatedPayload } from '@/types/gameplay';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
-import { GameEventType, GameSide } from '@/types/gameplay';
+import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import {
   type IIntent,
   type IServerMessage,
   nowIso,
 } from '@/types/multiplayer/Protocol';
+import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 jest.mock('@/engine/adapters/CompendiumAdapter', () => {
   const gameplay = jest.requireActual('@/types/gameplay/GameSessionInterfaces');
@@ -306,26 +308,62 @@ describe('MP-HOST-DEDUPE-1 concurrent first socket connections', () => {
         expect(await store.getEvents(meta.matchId, 0)).toHaveLength(2);
       });
 
-      const advance = (playerId: string, intentId: string): IIntent => ({
-        kind: 'Intent',
-        matchId: meta.matchId,
-        ts: nowIso(),
-        playerId,
-        intentId,
-        intent: { kind: 'AdvancePhase' },
-      });
+      const seats = {
+        pid_host: first!,
+        pid_guest: second!,
+      } as const;
+      const command = (
+        playerId: keyof typeof seats,
+        intentId: string,
+        intent: IIntent['intent'],
+      ) =>
+        seats[playerId].host.handleIntent(
+          {
+            kind: 'Intent',
+            matchId: meta.matchId,
+            ts: nowIso(),
+            playerId,
+            intentId,
+            intent,
+          },
+          seats[playerId].connectionKey,
+          playerId,
+        );
+      const errorsOf = (messages: readonly IServerMessage[]) =>
+        messages.filter((message) => message.kind === 'Error');
       // Await real command completion, so the first durable commit precedes
       // the second command. Client *connections* above remain concurrent.
-      const firstResult = await first!.host.handleIntent(
-        advance('pid_host', 'dedupe-first'),
-        first!.connectionKey,
-        'pid_host',
+      const firstResult = await command('pid_host', 'dedupe-first', {
+        kind: 'AdvancePhase',
+      });
+      // The v4 launch rolls initiative; the seeded winner is not pinned
+      // here, so the winner's own seat orders the guest side first.
+      const [host] = createdHosts;
+      expect(host).toBe(first!.host);
+      const winner = pendingInitiativeWinner(host.getSessionForTests());
+      expect(winner).not.toBeNull();
+      expect(
+        errorsOf(
+          await command(
+            winner === GameSide.Opponent ? 'pid_guest' : 'pid_host',
+            'dedupe-order',
+            { kind: 'AdvancePhase', firstMover: GameSide.Opponent },
+          ),
+        ),
+      ).toEqual([]);
+      const opened = host.getSessionForTests();
+      expect(opened.currentState.phase).toBe(GamePhase.Movement);
+      const guestUnit = getActivePhaseUnitId(opened);
+      expect(guestUnit).not.toBeNull();
+      expect(opened.currentState.units[guestUnit!]?.side).toBe(
+        GameSide.Opponent,
       );
-      const secondResult = await second!.host.handleIntent(
-        advance('pid_guest', 'dedupe-second'),
-        second!.connectionKey,
-        'pid_guest',
-      );
+      // The second connected seat acts on its own active unit through the
+      // same authority after the first seat's committed command.
+      const secondResult = await command('pid_guest', 'dedupe-second', {
+        kind: 'Pass',
+        unitId: guestUnit!,
+      });
       const events = await store.getEvents(meta.matchId, 0);
       expect({
         hostsCreated: createdHosts.length,

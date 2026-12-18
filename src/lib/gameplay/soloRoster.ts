@@ -12,6 +12,8 @@ import {
   type IAdaptedUnitFacts,
 } from '@/utils/gameplay/adaptedUnitProjection';
 
+import { buildEventWeaponLookup } from './battleWeaponNames';
+
 /** One of the player's own combat profiles, as the solo board reads it. */
 export interface ISoloCombatProfile extends IAdaptedUnitFacts {
   readonly weapons: readonly IWeapon[];
@@ -28,10 +30,8 @@ export function projectSoloRoster(
   playerAdapted: readonly ISoloCombatProfile[],
 ): ISoloRoster {
   const { movementByUnit, tonnageByUnit } = projectAdaptedUnits(playerAdapted);
-  const weaponNames = Object.fromEntries(
-    playerAdapted.flatMap((unit) =>
-      unit.weapons.map((weapon) => [weapon.id, weapon.name]),
-    ),
+  const weaponNames = buildEventWeaponLookup(
+    Object.fromEntries(playerAdapted.map((unit) => [unit.id, unit.weapons])),
   );
   return {
     playerIds: new Set(playerAdapted.map((unit) => unit.id)),

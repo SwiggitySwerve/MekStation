@@ -8,6 +8,7 @@ import {
   declarePhysicalIntent,
   ejectIntent,
   endPhaseIntent,
+  passActivationIntent,
   goProneIntent,
   requestSpotIntent,
   standIntent,
@@ -80,6 +81,8 @@ it('keeps game intent support mapped to authoritative server wire kinds', () => 
     )?.kind,
     confirmHeat: toServerIntent(confirmHeatIntent)?.kind,
     endPhase: toServerIntent(endPhaseIntent(peer))?.kind,
+    passActivation: toServerIntent(passActivationIntent(peer, 'player-1'))
+      ?.kind,
     eject: toServerIntent(ejectIntent(peer, { unitId: 'player-1' }))?.kind,
     withdraw: toServerIntent(
       withdrawIntent(peer, { unitId: 'player-1', edge: 'north' }),
@@ -231,6 +234,7 @@ it('keeps legacy P2P intent support aligned with game intent coverage', () => {
     'eject',
     'endPhase',
     'goProne',
+    'passActivation',
     'requestSpot',
     'stand',
     'torsoTwist',

@@ -70,6 +70,7 @@ import {
   translateEndPhase,
   translateGoProne,
   translateStand,
+  translatePassActivation,
 } from './intentTranslationCommandTranslators';
 import {
   asEjectPayload,
@@ -237,6 +238,7 @@ const INTENT_TRANSLATORS: Partial<
 > = {
   declareMovement: translateDeclareMovement,
   stand: translateStand,
+  passActivation: translatePassActivation,
   goProne: translateGoProne,
   activateMovementEnhancement: translateActivateMovementEnhancement,
   torsoTwist: translateTorsoTwist,

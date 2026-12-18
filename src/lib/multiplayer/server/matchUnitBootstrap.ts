@@ -279,6 +279,7 @@ export async function buildMatchHostBootstrapFromMeta(
     .map((entry) => entry.adapted);
 
   return {
+    sequencedTurns: true,
     mapRadius: meta.config.mapRadius,
     turnLimit: meta.config.turnLimit,
     random: new SeededRandom(DEFAULT_SERVER_RANDOM_SEED),

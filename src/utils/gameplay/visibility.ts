@@ -6,6 +6,7 @@
 
 import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 
+import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 import {
   GameSide,
   type IGameSession,
@@ -257,12 +258,26 @@ export function visibleUnitsForPlayer(
   return visibleIds.sort((a, b) => a.localeCompare(b));
 }
 
+/**
+ * Whether the player observes through this unit: an explicit side owner is
+ * exclusive; otherwise every player whose first assignment is the unit's
+ * side shares it (team vision, on by default in pinned MegaMek 48fcb2f64:
+ * `GameOptions.java:142`, applied at `TWGameManager.java:25841-25847`).
+ * Observation only: command authority and owner-only fog events keep their
+ * single-owner checks.
+ */
 function isUnitOwnedByPlayer(
   playerId: string,
   unit: IUnitGameState,
   state: VisibilityState,
 ): boolean {
-  return getOwnerIdForSide(unit.side, state) === playerId;
+  const explicitOwner = state.sideOwners?.[unit.side];
+  if (explicitOwner !== undefined) return explicitOwner === playerId;
+  const assignments = state.sideAssignments;
+  if (assignments?.some((assignment) => assignment.side === unit.side)) {
+    return sideOfPlayer(assignments, playerId) === unit.side;
+  }
+  return unit.side === playerId;
 }
 
 export function getOwnerIdForSide(

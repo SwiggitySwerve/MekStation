@@ -1,6 +1,7 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
+import { weaponOptions } from '@/lib/gameplay/soloBattleWeaponForecast';
 import {
   GameSide,
   type IGameEvent,
@@ -8,9 +9,13 @@ import {
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 import {
   COMMITTED_DECLARATION_REASON,
+  GameplayActionRefused,
   isActivationComplete,
 } from '@/utils/gameplay/gameSessionActivation';
+import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
+import { ALL_AVAILABLE_WEAPONS } from '../gameIntentMap';
+import { dispatchComposedAttack } from './dispatchComposedAttack';
 import { isLobbyIntentKind, type EngineIntent } from './matchIntentKinds';
 
 type EngineIntentHandler<K extends EngineIntent['kind']> = (
@@ -35,18 +40,23 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
         { q: intent.to.q, r: intent.to.r },
         facing,
         movementType,
-        undefined,
+        intent.path,
         undefined,
         { hullDownEntryAttempt: true },
       );
       return;
     }
-    session.applyMovement(
-      intent.unitId,
-      { q: intent.to.q, r: intent.to.r },
-      facing,
-      movementType,
-    );
+    if (intent.path) {
+      session.applyMovement(
+        intent.unitId,
+        intent.to,
+        facing,
+        movementType,
+        intent.path,
+      );
+    } else {
+      session.applyMovement(intent.unitId, intent.to, facing, movementType);
+    }
   },
   Stand: (session, intent) => {
     session.attemptStandUp(intent.unitId);
@@ -62,22 +72,75 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
   },
   Attack: (session, intent) => {
     assertDeclarationOpen(session, intent.attackerId);
-    session.applyAttack(intent.attackerId, intent.targetId, intent.weaponIds);
+    if (
+      intent.secondaryTargets ||
+      intent.modesByWeaponId ||
+      intent.secondaryFacing !== undefined
+    ) {
+      dispatchComposedAttack(session, intent);
+      return;
+    }
+    const { attackerId, targetId, weaponIds } = intent;
+    const sessionState = session.getSession();
+    if (
+      sessionState.currentState.sequencedTurns &&
+      weaponIds.includes(ALL_AVAILABLE_WEAPONS)
+    ) {
+      const { units } = sessionState.currentState;
+      const target = units[targetId];
+      const attacker = units[attackerId];
+      if (
+        weaponIds.length !== 1 ||
+        !attacker ||
+        !target ||
+        target.side === attacker.side ||
+        !getUnitOperability(target).onField
+      )
+        throw new Error('Invalid target or selection');
+      const available = weaponOptions(
+        sessionState,
+        session.getGrid(),
+        { id: attackerId, weapons: session.getUnitWeapons(attackerId) },
+        targetId,
+      )
+        .filter((w) => w.available)
+        .map((w) => w.id);
+      if (!available.length) throw new Error('No available shots');
+      session.applyAttack(attackerId, targetId, available);
+      return;
+    }
+    session.applyAttack(attackerId, targetId, weaponIds);
   },
   Physical: (session, intent) => {
     assertDeclarationOpen(session, intent.attackerId);
+    const before = session.getSession();
     session.applyPhysicalAttack(
       intent.attackerId,
       intent.targetId,
       intent.attackType,
       intent.limb,
     );
+    // @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
+    if (
+      before.currentState.sequencedTurns &&
+      session.getSession().events.length === before.events.length
+    ) {
+      throw new GameplayActionRefused(
+        'This unit cannot declare that melee attack now',
+      );
+    }
   },
   RequestSpot: (session, intent) => {
     session.requestSpot(intent.unitId, intent.targetId);
   },
-  AdvancePhase: (session) => {
-    session.advancePhase();
+  Pass: (session, intent) => {
+    if (!session.getState().sequencedTurns)
+      throw new Error('Pass requires alternating turns');
+    session.passActivation(intent.unitId);
+  },
+  AdvancePhase: (session, intent) => {
+    if (intent.firstMover === undefined) session.advancePhase();
+    else session.advancePhase(intent.firstMover);
   },
   Eject: (session, intent) => {
     session.ejectUnit(intent.unitId);

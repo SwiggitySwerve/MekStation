@@ -8,10 +8,12 @@
  * @spec openspec/specs/multiplayer-server/spec.md
  */
 
-import * as fs from 'fs';
-import * as path from 'path';
-
-import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
+import type {
+  IGameCreatedPayload,
+  IGameEvent,
+  IInitiativeOrderSetPayload,
+  IInitiativeRolledPayload,
+} from '@/types/gameplay';
 
 import { toMovementCapability } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
@@ -24,6 +26,7 @@ import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { nowIso, type IServerMessage } from '@/types/multiplayer/Protocol';
 import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBattle';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { IMatchMeta } from '../IMatchStore';
 
@@ -35,6 +38,7 @@ import {
   buildMatchHostBootstrapFromMeta,
 } from '../matchUnitBootstrap';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { publicCatalogFetch } from './publicCatalogFetch.test-helpers';
 
 const RECOVERY_MATCH_ID = 'boot-recovery-canonical-units';
 const SKIP_WARNING = /not found in the (server )?canonical catalog/;
@@ -42,28 +46,6 @@ const SKIP_WARNING = /not found in the (server )?canonical catalog/;
 async function flushInitialEventPersist(): Promise<void> {
   await Promise.resolve();
   await Promise.resolve();
-}
-
-/** Serves public/ like the listening server does (post-listen HTTP). */
-function mockListeningCatalogFetch(): typeof fetch {
-  return (async (input: string | URL | Request) => {
-    const raw = typeof input === 'string' ? input : input.toString();
-    const pathname = raw.startsWith('http') ? new URL(raw).pathname : raw;
-    // A static server decodes the URL path; catalog file names are encoded
-    // per segment because they may contain spaces and `#`.
-    const file = path.join(
-      process.cwd(),
-      'public',
-      decodeURIComponent(pathname),
-    );
-    const found = fs.existsSync(file);
-    const body = found ? fs.readFileSync(file, 'utf8') : '';
-    return {
-      ok: found,
-      status: found ? 200 : 404,
-      json: async () => JSON.parse(body) as unknown,
-    } as Response;
-  }) as typeof fetch;
 }
 
 /** The listener is not bound yet: every HTTP-to-self request fails. */
@@ -125,31 +107,119 @@ function errorsIn(broadcasts: readonly IServerMessage[]): IServerMessage[] {
   return broadcasts.filter((message) => message.kind === 'Error');
 }
 
+/** The seated player the server assigned to a side. */
+function controllerOf(meta: IMatchMeta, side: GameSide): string {
+  const playerId = meta.sideAssignments?.find(
+    (assignment) => assignment.side === side,
+  )?.playerId;
+  if (playerId === undefined) throw new Error(`No player seated on ${side}`);
+  return playerId;
+}
+
+/**
+ * A release 2 producer wrote InitiativeOrderSet right after its
+ * InitiativeRolled, repeating that roll's winner and movesFirst. A
+ * rewritten log holding any other order marker was never producible
+ * under the six-phase rules, so the legacy comparisons would prove
+ * nothing about real legacy recordings.
+ */
+function expectSixPhaseInitiativeOrder(events: readonly IGameEvent[]): void {
+  const markers = events.flatMap((event, index) =>
+    event.type === GameEventType.InitiativeOrderSet ? [index] : [],
+  );
+  expect(markers.length).toBeGreaterThan(0);
+  for (const index of markers) {
+    const rolled = events[index - 1];
+    expect(rolled?.type).toBe(GameEventType.InitiativeRolled);
+    const roll = rolled!.payload as IInitiativeRolledPayload;
+    const order = events[index].payload as IInitiativeOrderSetPayload;
+    expect(order).toEqual({
+      winner: roll.winner,
+      firstMover: roll.movesFirst,
+      secondMover:
+        roll.movesFirst === GameSide.Player
+          ? GameSide.Opponent
+          : GameSide.Player,
+    });
+  }
+}
+
 /**
  * Process one: launch the match while the listener answers HTTP, then
  * advance into Movement. Returns the durable store a restart reopens.
+ *
+ * `legacy` launches the same meta six-phase (`sequencedTurns: false`), so
+ * its played suffix is one a release 2 producer wrote and a
+ * `historicalBattleEvents` rewrite of it is a genuine legacy log. The
+ * release 4 launch is never rewritten.
  */
-async function launchedStoreInMovement(): Promise<InMemoryMatchStore> {
-  global.fetch = mockListeningCatalogFetch();
+async function launchedStoreInMovement(
+  producer: 'current' | 'legacy' = 'current',
+): Promise<InMemoryMatchStore> {
+  global.fetch = publicCatalogFetch();
   const store = new InMemoryMatchStore({ quiet: true });
   const meta = activeRecoveryMeta();
   await store.createMatch(meta);
+  const bootstrap = await buildMatchHostBootstrapFromMeta(meta, {
+    diceSeed: 7,
+  });
+  expect(bootstrap.sequencedTurns).toBe(true);
   const host = ServerMatchHost.create(
     meta.matchId,
     store,
-    await buildMatchHostBootstrapFromMeta(meta, { diceSeed: 7 }),
+    producer === 'legacy' ? { ...bootstrap, sequencedTurns: false } : bootstrap,
   );
   await flushInitialEventPersist();
+  expect(host.getSessionForTests().currentState.sequencedTurns ?? false).toBe(
+    producer === 'current',
+  );
+  if (producer === 'legacy') {
+    for (let guard = 0; guard < 6; guard += 1) {
+      if (host.getSessionForTests().currentState.phase === GamePhase.Movement)
+        break;
+      const broadcasts = await host.handleIntent(
+        hostIntent('pid_host', { kind: 'AdvancePhase' }),
+      );
+      expect(errorsIn(broadcasts)).toEqual([]);
+    }
+    expect(host.getSessionForTests().currentState.phase).toBe(
+      GamePhase.Movement,
+    );
+    const events = await store.getEvents(RECOVERY_MATCH_ID, 0);
+    expect(events[0].payload).not.toHaveProperty('turnSequence');
+    expect(events.at(-1)?.type).not.toBe(GameEventType.GameCreated);
+    return store;
+  }
+  let chosenFirstMover: GameSide | null = null;
   for (let guard = 0; guard < 6; guard += 1) {
     if (host.getSessionForTests().currentState.phase === GamePhase.Movement) {
       break;
     }
+    // Release 4: once initiative is rolled, only the winner's controller
+    // may advance, and only by choosing the order (here the loser first).
+    const winner = pendingInitiativeWinner(host.getSessionForTests());
+    const firstMover =
+      winner === null
+        ? undefined
+        : winner === GameSide.Player
+          ? GameSide.Opponent
+          : GameSide.Player;
     const broadcasts = await host.handleIntent(
-      hostIntent('pid_host', { kind: 'AdvancePhase' }),
+      hostIntent(
+        winner === null ? 'pid_host' : controllerOf(meta, winner),
+        firstMover === undefined
+          ? { kind: 'AdvancePhase' }
+          : { kind: 'AdvancePhase', firstMover },
+      ),
     );
     expect(errorsIn(broadcasts)).toEqual([]);
+    if (firstMover !== undefined) chosenFirstMover = firstMover;
   }
   expect(host.getSessionForTests().currentState.phase).toBe(GamePhase.Movement);
+  expect(chosenFirstMover).not.toBeNull();
+  expect(host.getSessionForTests().currentState.firstMover).toBe(
+    chosenFirstMover,
+  );
   // Process one dies here (no closeMatch: that would mark the match closed).
   return store;
 }
@@ -259,13 +329,14 @@ describe('boot recovery resolves canonical units before the listener is up', () 
   });
 
   it('rebuilds the same adapted units from disk as the listening HTTP catalog (legacy producer)', async () => {
-    const store = await launchedStoreInMovement();
+    const store = await launchedStoreInMovement('legacy');
     // The hosted log as every match stored it before activation.
     const events = historicalBattleEvents(
       await store.getEvents(RECOVERY_MATCH_ID, 0),
     );
+    expectSixPhaseInitiativeOrder(events);
 
-    global.fetch = mockListeningCatalogFetch();
+    global.fetch = publicCatalogFetch();
     resetCanonicalUnitService();
     const viaHttp = await InteractiveSession.fromSessionAsync(
       hydrateGameSessionFromEvents(RECOVERY_MATCH_ID, events),
@@ -307,7 +378,7 @@ describe('boot recovery resolves canonical units before the listener is up', () 
     expect(session.config.houseRules).toBeDefined();
 
     // The HTTP adapter fromSessionAsync uses, against the listening catalog.
-    global.fetch = mockListeningCatalogFetch();
+    global.fetch = publicCatalogFetch();
     resetCanonicalUnitService();
     const viaHttp = await deriveAdaptedUnitsFromSession(
       session,
@@ -337,15 +408,16 @@ describe('boot recovery resolves canonical units before the listener is up', () 
   });
 
   it('keeps the fromSessionAsync reseed rule for a seeded recovered session (legacy producer)', async () => {
-    const store = await launchedStoreInMovement();
+    const store = await launchedStoreInMovement('legacy');
     // A seeded producer 2 opening. A current opening's seed is part of its
     // frozen record, so only a legacy one can be given a seed here.
     const events = withRecoverySeed(
       historicalBattleEvents(await store.getEvents(RECOVERY_MATCH_ID, 0)),
       4242,
     );
+    expectSixPhaseInitiativeOrder(events);
 
-    global.fetch = mockListeningCatalogFetch();
+    global.fetch = publicCatalogFetch();
     resetCanonicalUnitService();
     const viaHttp = await InteractiveSession.fromSessionAsync(
       hydrateGameSessionFromEvents(RECOVERY_MATCH_ID, events),

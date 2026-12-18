@@ -7,10 +7,15 @@ import type {
 import type { IClientLifecycleState } from '@/lib/multiplayer/client';
 
 import {
+  isMatchWireSealedDeclaration,
+  movementLockLookup,
+} from '@/lib/gameplay/sealedChoices';
+import {
   GameEventType,
   GamePhase,
   type GameSide,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { TURN_STAGE_NAMES } from '@/utils/gameplay/turnStageNames';
 
 /**
  * Aliased to the shared vocabulary (umbrella 19.1) rather than redeclared.
@@ -110,6 +115,8 @@ export interface ITacticalLifecycleInput {
   readonly client: IClientLifecycleState;
   readonly sealedChoiceAwaitingReveal: boolean;
   readonly finalizationLanded: boolean;
+  /** The sealed phase whose declarations just finalized, when known. */
+  readonly finalizedPhase?: FinalizedTacticalPhase | null;
   readonly projectionSignal: TacticalLifecycleProjectionSignal | null;
 }
 
@@ -124,9 +131,15 @@ export interface ITacticalLifecycleWireEvent {
   readonly type: GameEventType;
 }
 
+export type FinalizedTacticalPhase =
+  | GamePhase.Movement
+  | GamePhase.WeaponAttack
+  | GamePhase.PhysicalAttack;
+
 export interface ITacticalWireFacts {
   readonly sealedChoiceAwaitingReveal: boolean;
   readonly finalizationLanded: boolean;
+  readonly finalizedPhase?: FinalizedTacticalPhase;
 }
 
 const MESSAGES: Readonly<Record<TacticalLifecycleState, string>> = {
@@ -153,7 +166,12 @@ export function deriveTacticalLifecyclePosture(
   return {
     state,
     commandsEnabled: state === 'live' || state === 'finalized',
-    message: MESSAGES[state],
+    message:
+      state === 'finalized' && input.finalizedPhase
+        ? // The notice outlives its phase, so it names the phase it means
+          // with the turn strip's own name rather than implying the current one.
+          `${TURN_STAGE_NAMES[input.finalizedPhase]} declarations have been finalized.`
+        : MESSAGES[state],
     recoveryAction: branch?.recoveryAction ?? null,
     conflictHead: branch?.conflictHead ?? null,
   };
@@ -161,7 +179,9 @@ export function deriveTacticalLifecyclePosture(
 
 /**
  * Reads actor-visible declaration/reveal facts from the mirror. A player's
- * sealed declaration remains sealed only until its phase finalization lands.
+ * own move can lock before phase close in a sequenced game. That commits
+ * the unit's move without claiming that the whole phase has finalized.
+ * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 export function deriveTacticalWireFacts(
   events: readonly ITacticalLifecycleWireEvent[],
@@ -175,11 +195,19 @@ export function deriveTacticalWireFacts(
     (left, right) => right.sequence - left.sequence,
   );
   for (const event of ordered) {
-    if (isFinalization(event)) {
-      return { sealedChoiceAwaitingReveal: false, finalizationLanded: true };
+    const finalization = finalizationOf(event);
+    if (finalization) {
+      return {
+        sealedChoiceAwaitingReveal: false,
+        finalizationLanded: true,
+        ...(finalization.phase ? { finalizedPhase: finalization.phase } : {}),
+      };
     }
-    if (isOwnSealedDeclaration(event, localSide)) {
-      return { sealedChoiceAwaitingReveal: true, finalizationLanded: false };
+    if (event.side === localSide && isMatchWireSealedDeclaration(event)) {
+      const locked =
+        event.type === GameEventType.MovementDeclared &&
+        movementLockLookup(events, ordered[0].sequence)(event) !== undefined;
+      return { sealedChoiceAwaitingReveal: !locked, finalizationLanded: false };
     }
   }
   return { sealedChoiceAwaitingReveal: false, finalizationLanded: false };
@@ -207,29 +235,27 @@ function deriveState(input: ITacticalLifecycleInput): TacticalLifecycleState {
   return 'live';
 }
 
-function isOwnSealedDeclaration(
+/** A reveal always finalizes; its phase is named only when it is sealed. */
+function finalizationOf(
   event: ITacticalLifecycleWireEvent,
-  localSide: GameSide,
-): boolean {
-  return event.side === localSide && isSealedDeclarationType(event.type);
-}
-
-function isSealedDeclarationType(type: GameEventType): boolean {
-  return (
-    type === GameEventType.MovementDeclared ||
-    type === GameEventType.AttackDeclared ||
-    type === GameEventType.PhysicalAttackDeclared
-  );
-}
-
-function isFinalization(event: ITacticalLifecycleWireEvent): boolean {
-  if (event.type === GameEventType.AttacksRevealed) return true;
-  if (event.type !== GameEventType.PhaseChanged) return false;
+): { readonly phase: FinalizedTacticalPhase | null } | null {
+  if (event.type === GameEventType.AttacksRevealed) {
+    return {
+      phase: isFinalizedTacticalPhase(event.phase) ? event.phase : null,
+    };
+  }
+  if (event.type !== GameEventType.PhaseChanged) return null;
   const fromPhase = stringField(event.payload, 'fromPhase');
+  return isFinalizedTacticalPhase(fromPhase) ? { phase: fromPhase } : null;
+}
+
+function isFinalizedTacticalPhase(
+  phase: string | null,
+): phase is FinalizedTacticalPhase {
   return (
-    fromPhase === GamePhase.Movement ||
-    fromPhase === GamePhase.WeaponAttack ||
-    fromPhase === GamePhase.PhysicalAttack
+    phase === GamePhase.Movement ||
+    phase === GamePhase.WeaponAttack ||
+    phase === GamePhase.PhysicalAttack
   );
 }
 

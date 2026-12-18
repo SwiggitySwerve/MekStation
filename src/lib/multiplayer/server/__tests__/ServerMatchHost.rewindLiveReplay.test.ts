@@ -19,29 +19,19 @@
 
 import type Database from 'better-sqlite3';
 import type { NextApiRequest, NextApiResponse } from 'next';
-import type { SetStateAction } from 'react';
 
 import { createMocks } from 'node-mocks-http';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import type {
-  IClientLifecycleState,
-  IClientWebSocket,
-} from '@/lib/multiplayer/client';
-import type {
-  IGameEvent,
-  IGameSession,
-} from '@/types/gameplay/GameSessionInterfaces';
+import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 import type { IVaultIdentity } from '@/types/vault';
 
-import { connectMultiplayerSession } from '@/hooks/useMultiplayerSession.helpers';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
-import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
 import { buildGmCombatRewindCommitDeps } from '@/pages-modules/api/rewindCommitDeps';
 import commitHandler from '@/pages/api/matches/[id]/rewind-commit';
 import {
@@ -56,7 +46,6 @@ import {
   GamePhase,
   GameSide,
 } from '@/types/gameplay/GameSessionInterfaces';
-import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import {
   buildSpectatorSlotId,
   defaultSeats,
@@ -92,7 +81,12 @@ import { recoverActiveMatches } from '../MatchRecovery';
 import { foldMatchSession } from '../MatchSessionProjector';
 import { recoverServerInteractiveSession } from '../matchUnitBootstrap';
 import { SeededDiceRoller } from '../RollCapture';
-import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+import { ServerMatchHost } from '../ServerMatchHost';
+import {
+  joinViewer,
+  wireViewer,
+  type IWiredViewer,
+} from './lobbyWiredViewer.test-helpers';
 
 // B14 seam: this suite pins the existing per-viewer fog filter beneath the
 // B14 refusal. Production has no per-viewer reveal projection and refuses.
@@ -427,14 +421,7 @@ describe('ServerMatchHost rewind reaches connected players', () => {
     ): Promise<string[]> {
       const viewer = wireViewer(host, playerId);
       opened.push(viewer);
-      await host.handleSessionJoin(
-        viewer.serverSocket,
-        playerId,
-        lastSeq,
-        undefined,
-        undefined,
-        REPLAY_FIDELITY_READER_MAX_VERSION,
-      );
+      await joinViewer(host, viewer, playerId, { lastSeq });
       return replayedIds(viewer.sent);
     }
 
@@ -851,137 +838,10 @@ describe('ServerMatchHost rewind reaches connected players', () => {
   ): Promise<IWiredViewer> {
     const viewer = wireViewer(host, playerId);
     opened.push(viewer);
-    await host.handleSessionJoin(
-      viewer.serverSocket,
-      playerId,
-      undefined,
-      undefined,
-      undefined,
-      REPLAY_FIDELITY_READER_MAX_VERSION,
-    );
+    await joinViewer(host, viewer, playerId);
     return viewer;
   }
 });
-
-// ---------------------------------------------------------------------------
-// The client half, wired the way the lobby page wires it
-// ---------------------------------------------------------------------------
-
-interface IWiredViewer {
-  readonly serverSocket: IMatchSocket;
-  readonly sent: IServerMessage[];
-  readonly phase: () => GamePhase | null;
-  readonly mirrorEventIds: () => string[];
-  readonly mirrorEventTypes: () => GameEventType[];
-  readonly lifecycle: () => IClientLifecycleState;
-  readonly close: () => void;
-}
-
-/** A setter for hook state these rows never read. */
-const ignoreState = (): void => undefined;
-
-/** A React-state stand-in: holds one value and applies SetStateAction to it. */
-function cell<T>(initial: T): {
-  readonly get: () => T;
-  readonly set: (action: SetStateAction<T>) => void;
-} {
-  let value = initial;
-  return {
-    get: () => value,
-    set: (action) => {
-      value =
-        typeof action === 'function'
-          ? (action as (previous: T) => T)(value)
-          : action;
-    },
-  };
-}
-
-/**
- * Attaches a host socket whose every frame is delivered to a real
- * client connected through connectMultiplayerSession. The client's own
- * SessionJoin is not sent (its socket never opens); the test drives
- * joins through the host, as the upgrade handler does.
- */
-function wireViewer(host: ServerMatchHost, playerId: string): IWiredViewer {
-  let clientSocket: IClientWebSocket | null = null;
-  const sent: IServerMessage[] = [];
-  const serverSocket = {
-    send(data: string) {
-      sent.push(JSON.parse(data) as IServerMessage);
-      clientSocket?.onmessage?.({ data });
-    },
-    close() {},
-    get readyState() {
-      return 1;
-    },
-  } as unknown as IMatchSocket;
-  const mirrorLog = cell<readonly unknown[]>([]);
-  const lifecycle = cell<IClientLifecycleState>({
-    blockedBySequenceCollision: false,
-    pendingIntentCount: 0,
-    ready: false,
-    reconnectScheduled: false,
-    recoveringFromGap: false,
-  });
-  const disconnect = connectMultiplayerSession({
-    auth: { playerId, token: 'u22a-token' },
-    clientRef: { current: null },
-    lobbyStateRef: { current: null },
-    matchId: host.matchId,
-    options: {
-      reconnect: false,
-      socketFactory: () => {
-        const socket: IClientWebSocket = {
-          send() {},
-          close() {},
-          readyState: 1,
-          onopen: null,
-          onmessage: null,
-          onerror: null,
-          onclose: null,
-        };
-        clientSocket = socket;
-        return socket;
-      },
-    },
-    url: 'ws://u22a.test/socket',
-    setClosedInfo: ignoreState,
-    setClientLifecycle: lifecycle.set,
-    setError: ignoreState,
-    setEvents: cell<readonly unknown[]>([]).set,
-    setIntentError: ignoreState,
-    setLastSeq: cell(-1).set,
-    setLobbyState: ignoreState,
-    setMirrorLog: mirrorLog.set,
-    setPausedInfo: ignoreState,
-    setProjectionSignal: ignoreState,
-    setStatus: ignoreState,
-  });
-  host.attachSocket(serverSocket, playerId);
-  const mirror = () => buildMirrorSessionGated(mirrorLog.get());
-  const mirrored = (): readonly IGameEvent[] => {
-    const gated = mirror();
-    return gated.kind === 'session' ? gated.events : [];
-  };
-  return {
-    serverSocket,
-    sent,
-    phase: () => {
-      const gated = mirror();
-      return gated.kind === 'session'
-        ? (gated.session as IGameSession).currentState.phase
-        : null;
-    },
-    mirrorEventIds: () => mirrored().map((event) => event.id),
-    mirrorEventTypes: () => mirrored().map((event) => event.type),
-    lifecycle: lifecycle.get,
-    close: () => {
-      disconnect();
-      host.detachSocket(serverSocket);
-    },
-  };
-}
 
 function eventsOf(frame: IServerMessage): readonly unknown[] {
   if (frame.kind === 'ReplayChunk') return frame.events;

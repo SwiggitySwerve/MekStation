@@ -1,4 +1,7 @@
-/** @spec openspec/specs/multiplayer-server/spec.md */
+/**
+ * @spec openspec/specs/multiplayer-server/spec.md
+ * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-server/spec.md
+ */
 import { createHash } from 'node:crypto';
 
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
@@ -14,6 +17,7 @@ import {
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionCore';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { logger } from '@/utils/logger';
 
 import type { IServerMatchHostIntentContext } from './ServerMatchHostIntent';
@@ -42,6 +46,24 @@ function opposingActivation(session: IGameSession): string | null {
     state.units[activeUnitId]?.side ??
     session.units.find((unit) => unit.id === activeUnitId)?.side;
   return side === GameSide.Opponent ? activeUnitId : null;
+}
+
+/**
+ * Release 4 alternates one activation at a time, so a decision that leaves
+ * the opponent's order choice or activation open would stall the turn. It
+ * is refused like any engine rejection instead of committing silently.
+ * Legacy battles keep their recorded behavior.
+ */
+function assertOpponentDecisionComplete(
+  after: IGameSession,
+  unitId: string | null,
+  pickingOrder: boolean,
+): void {
+  if (!after.currentState.sequencedTurns) return;
+  const open = pickingOrder
+    ? pendingInitiativeWinner(after) === GameSide.Opponent
+    : unitId !== null && getActivePhaseUnitId(after) === unitId;
+  if (open) throw new Error('opponent-decision-incomplete');
 }
 
 function acceptedHead(ctx: IServerMatchHostIntentContext) {
@@ -107,7 +129,11 @@ export async function driveCoopOpponent(input: {
       const ctx = input.context();
       if (ctx.closed || ctx.isPaused || ctx.rollbackBlockReason) break;
       const unitId = opposingActivation(ctx.session.getSession());
-      if (unitId === null) break;
+      // Release 4 waits on the initiative winner's order choice before any
+      // unit is active; the opponent's own pending choice is its work.
+      const pickingOrder =
+        pendingInitiativeWinner(ctx.session.getSession()) === GameSide.Opponent;
+      if (unitId === null && !pickingOrder) break;
       const head = acceptedHead(ctx);
       const identity = JSON.stringify([ctx.matchId, ...head, unitId]);
       const digest = createHash('sha256').update(identity).digest('hex');
@@ -137,7 +163,17 @@ export async function driveCoopOpponent(input: {
           return decideCommandBatch(
             ctx.session,
             (scratch) => {
-              scratch.runAITurn(GameSide.Opponent, unitId);
+              if (pickingOrder) {
+                // An automated initiative winner defers: the players lead.
+                scratch.advancePhase(GameSide.Player);
+              } else if (unitId !== null) {
+                scratch.runAITurn(GameSide.Opponent, unitId);
+              }
+              assertOpponentDecisionComplete(
+                scratch.getSession(),
+                unitId,
+                pickingOrder,
+              );
             },
             { ...deps, randomSeed: parseInt(digest.slice(0, 8), 16) },
           );

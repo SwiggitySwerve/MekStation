@@ -157,21 +157,7 @@ export function filterEventForPlayer(
 
   const cache = options.cache ?? getStateCache(state);
   invalidateCacheForEvent(event, cache);
-
-  const { visibilityState, optionalRules } =
-    resolveVisibilityStateWithOptionalRules(
-      state,
-      options.config?.optionalRules,
-    );
-
-  const context: IFilterContext = {
-    playerId,
-    state,
-    visibilityState,
-    optionalRules,
-    cache,
-    canSeeUnit: options.canSeeUnit ?? canPlayerSeeUnit,
-  };
+  const context = createFilterContext(playerId, state, options, cache);
 
   switch (classifyEventVisibility(event)) {
     case 'public':
@@ -183,6 +169,47 @@ export function filterEventForPlayer(
     case 'target-visible':
       return filterTargetVisibleEvent(event, context);
   }
+}
+
+/**
+ * Whether this audience knows the unit under the fog rules in `state`: it
+ * owns the unit, or one of its units has it in sensor range and line of
+ * sight. This is the rule an observer-visible event about the unit uses.
+ * Fog off: every audience knows every unit.
+ */
+export function canFogAudienceSeeUnit(
+  playerId: string,
+  unitId: string,
+  state: IGameState,
+  options: IFogOfWarFilterOptions = {},
+): boolean {
+  if (!isFogEnabled(options)) return true;
+  const cache = options.cache ?? getStateCache(state);
+  return isUnitKnown(
+    createFilterContext(playerId, state, options, cache),
+    unitId,
+  );
+}
+
+function createFilterContext(
+  playerId: string,
+  state: IGameState,
+  options: IFogOfWarFilterOptions,
+  cache: FogOfWarVisibilityCache,
+): IFilterContext {
+  const { visibilityState, optionalRules } =
+    resolveVisibilityStateWithOptionalRules(
+      state,
+      options.config?.optionalRules,
+    );
+  return {
+    playerId,
+    state,
+    visibilityState,
+    optionalRules,
+    cache,
+    canSeeUnit: options.canSeeUnit ?? canPlayerSeeUnit,
+  };
 }
 
 interface IFilterContext {

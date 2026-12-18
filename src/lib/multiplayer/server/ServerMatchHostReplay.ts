@@ -74,6 +74,8 @@ export interface IServerMatchHostReplayContext {
   readonly pauseSnapshot: () => IMatchPaused | null;
   readonly viewerResolver: AuthorizedViewerResolver;
   readonly deliveryCursors: ViewerDeliveryCursors;
+  /** Only on a participant's cursor resume, scoped to this specific join. */
+  readonly heldAuthorities?: ReadonlySet<number>;
   /**
    * Last authority sequence still on the activated branch. Null when
    * no rewind rebuilt this host — ReplayChunk then reads the store
@@ -110,11 +112,30 @@ export async function sendReplay(
     refuseFogSocket(socket, ctx.matchId, refusal);
     return false;
   }
-  const events =
+  // A declaration may predate the first lost public frame and have no
+  // delivery number yet if its reveal occurred while this viewer was away.
+  // Include it as a candidate. Only the publication guard can release it.
+  const held = ctx.heldAuthorities;
+  const earlierChoice =
+    held && fromSeq > 0
+      ? ctx.session
+          .getSession()
+          .events.find(
+            (event) =>
+              event.sequence < fromSeq &&
+              isMatchWireSealedDeclaration(event) &&
+              !held.has(event.sequence),
+          )
+      : undefined;
+  const readFrom = earlierChoice?.sequence ?? fromSeq;
+  const history =
     playerId != null
-      ? await getReplayEventsForPlayer(ctx, playerId, fromSeq)
-      : await getEventsFromSeq(ctx, fromSeq);
-  const frames = streamReplay(ctx.matchId, events, fromSeq);
+      ? await getReplayEventsForPlayer(ctx, playerId, readFrom)
+      : await getEventsFromSeq(ctx, readFrom);
+  const events = held
+    ? history.filter((event) => !held.has(event.sequence))
+    : history;
+  const frames = streamReplay(ctx.matchId, events, readFrom);
   if (viewer !== null) {
     const audienceContext = await sealedChoiceAudienceContext(ctx);
     const guarded = MATCH_WIRE_PUBLICATION_BOUNDARY.guardReplayFrames(
@@ -603,6 +624,7 @@ async function sealedChoiceAudienceContext(ctx: IServerMatchHostReplayContext) {
       ),
       Number.MAX_SAFE_INTEGER,
       meta.seats ?? [],
+      meta.config,
     );
   } catch {
     return undefined;
