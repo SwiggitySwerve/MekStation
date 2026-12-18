@@ -15,10 +15,16 @@ import {
 import type { ITabletopProjection } from './tabletopProjection';
 
 import { projectMapPoint } from './projection';
+import { COMPACT_ZOOM_MAX, ZOOM_MAX } from './useMapInteraction.constants';
 import {
   insetFitViewport,
   type ViewportFrame,
 } from './useMapInteraction.fitInsets';
+import {
+  focusPlacement,
+  isClearOnlyFitHex,
+  type ICameraFitHex,
+} from './useMapInteraction.focusPlacement';
 
 export interface ViewBox {
   x: number;
@@ -40,7 +46,7 @@ export interface CameraLayerProjection {
 
 /** The fit can request a new heading before React commits its new layer,
  * particularly on reset. Lift is independent of that heading. */
-function cameraHexCenter(
+export function cameraHexCenter(
   hex: IHexCoordinate,
   layers: CameraLayerProjection,
 ): CameraPoint {
@@ -96,6 +102,19 @@ export function cameraViewBox({ pan, viewBox, zoom }: CameraState): ViewBox {
   const x = viewBox.x - pan.x * scale + (viewBox.width - width) / 2;
   const y = viewBox.y - pan.y * scale + (viewBox.height - height) / 2;
   return { x, y, width, height };
+}
+
+/** Convert a world point using the same view box as the board SVG. */
+export function worldToScreen(
+  world: CameraPoint,
+  camera: CameraState,
+  viewportSize: { width: number; height: number },
+): { x: number; y: number } {
+  const box = cameraViewBox(camera);
+  return {
+    x: ((world.x - box.x) / box.width) * viewportSize.width,
+    y: ((world.y - box.y) / box.height) * viewportSize.height,
+  };
 }
 
 export function transformedViewBoxForCamera(camera: CameraState): string {
@@ -251,24 +270,39 @@ export function fitCameraToHexes({
   viewBox,
   viewport,
   insets = [],
+  compact = false,
+  focus = false,
+  aiming = false,
 }: {
-  readonly hexes: readonly IHexCoordinate[];
+  readonly hexes: readonly ICameraFitHex[];
   readonly layers: CameraLayerProjection;
   readonly viewBox: ViewBox;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly insets?: readonly ViewportFrame[];
+  readonly compact?: boolean;
+  readonly focus?: boolean;
+  /** Reserve space for screen-sized shot badges at the viewport edge. */
+  readonly aiming?: boolean;
 }): { readonly pan: CameraPoint; readonly zoom: number } | null {
-  if (hexes.length === 0 || !(viewport.width > 0 && viewport.height > 0)) {
+  const framed = hexes.filter((hex) => !isClearOnlyFitHex(hex));
+  if (framed.length === 0 || !(viewport.width > 0 && viewport.height > 0)) {
     return null;
   }
-  const frame = insetFitViewport(viewport, insets);
+  // A wheel midway up one side leaves all the space above and below it
+  // playable. Use individual control rectangles instead of losing a column.
+  const frame = insetFitViewport(viewport, focus || aiming ? [] : insets);
   if (!frame) return { pan: { x: 0, y: 0 }, zoom: 1 };
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
   let maxY = -Infinity;
-  for (const hex of hexes) {
-    const p = cameraHexCenter(hex, layers);
+  const points = framed.map((hex) => cameraHexCenter(hex, layers));
+  const clearPoints = focus
+    ? hexes
+        .filter((hex) => isClearOnlyFitHex(hex))
+        .map((hex) => cameraHexCenter(hex, layers))
+    : [];
+  for (const p of points) {
     minX = Math.min(minX, p.x);
     maxX = Math.max(maxX, p.x);
     minY = Math.min(minY, p.y);
@@ -279,34 +313,142 @@ export function fitCameraToHexes({
     viewport.width / viewBox.width,
     viewport.height / viewBox.height,
   );
+  // Keep one complete neighboring hex available at phone scale. The HUD
+  // rectangles have already been taken out of the usable frame.
+  const padding = aiming
+    ? FIT_PADDING
+    : focus
+      ? HEX_SIZE + 4
+      : compact
+        ? HEX_HEIGHT + HEX_SIZE / 2
+        : FIT_PADDING;
   const fitZoom = Math.min(
-    frame.width / (k * (maxX - minX + 2 * FIT_PADDING)),
-    frame.height / (k * (maxY - minY + 2 * FIT_PADDING)),
+    frame.width / (k * (maxX - minX + 2 * padding)),
+    frame.height / (k * (maxY - minY + 2 * padding)),
   );
-  // Units that need the whole board get exactly the whole-board view, which
-  // already shows every hex; zooming out further would only add blank edge.
-  if (fitZoom <= 1) return { pan: { x: 0, y: 0 }, zoom: 1 };
+  if (fitZoom <= 1) {
+    // A landscape dock can hide a reachable cell even at whole-board zoom.
+    // Keep the scale and slide into free space between the actual controls.
+    // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+    const whole = { pan: { x: 0, y: 0 }, zoom: 1 };
+    if (!compact || !insets.length) return whole;
+    const preferred = {
+      x: ((minX + maxX) / 2 - viewBox.x - viewBox.width / 2) * k,
+      y: ((minY + maxY) / 2 - viewBox.y - viewBox.height / 2) * k,
+    };
+    const placed = focusPlacement({
+      points,
+      clearPoints,
+      insets,
+      viewport,
+      scale: k,
+      edge: HEX_SIZE * k,
+      preferred,
+    });
+    if (!placed || placed === preferred) return whole;
+    return {
+      zoom: 1,
+      pan: clampPanToViewBox(
+        {
+          x: (placed.x - preferred.x) / k,
+          y: (placed.y - preferred.y) / k,
+        },
+        1,
+        viewBox,
+      ),
+    };
+  }
   // The token cap limits zooming in; it never zooms out past the board.
   // Allow a little more room for the miniature and its name at normal play zoom.
   const tokenCapZoom = layers.tabletop
     ? 112 / (HEX_WIDTH * k)
     : FIT_MAX_TOKEN_PX / (MECH_SPRITE_DIAMETER * k);
-  const zoom = clamp(Math.min(fitZoom, tokenCapZoom), 1, FIT_MAX_ZOOM);
+  let zoom = clamp(
+    Math.min(fitZoom, tokenCapZoom),
+    1,
+    focus ? COMPACT_ZOOM_MAX : compact ? ZOOM_MAX : FIT_MAX_ZOOM,
+  );
+  let offset: CameraPoint = { x: 0, y: 0 };
+  if (focus || aiming) {
+    // Preserve the full centre of the screen. A destination or an adjacent
+    // teammate under a measured corner control first slides the view within
+    // the room the destinations leave; only then does the view shrink.
+    const placement = (candidate: number, reserveBadges = aiming) =>
+      focusPlacement({
+        points,
+        clearPoints,
+        insets,
+        viewport,
+        scale: candidate * k,
+        edge: Math.max(reserveBadges ? 34 : 0, padding * candidate * k),
+        minimumClearance: reserveBadges ? 28 : 0,
+      });
+    let placed = placement(zoom);
+    if (!placed) {
+      let lo = 1,
+        hi = zoom;
+      for (let n = 0; n < 12; n++) {
+        const trial = (lo + hi) / 2;
+        if (placement(trial)) lo = trial;
+        else hi = trial;
+      }
+      zoom = lo;
+      // On the tightest phones there may be no room for a badge beside
+      // every miniature. Keep the pieces themselves clear first.
+      placed = placement(zoom) ?? (aiming ? placement(zoom, false) : null);
+    }
+    offset = placed ?? offset;
+  }
   // Centre the units on the clear frame: its offset from the viewport's
   // centre, in screen px, is offset / k in pan units.
   const pan = clampPanToViewBox(
     {
       x:
         (viewBox.x + viewBox.width / 2 - (minX + maxX) / 2) * zoom +
-        (frame.x + frame.width / 2 - viewport.width / 2) / k,
+        (frame.x + frame.width / 2 - viewport.width / 2 + offset.x) / k,
       y:
         (viewBox.y + viewBox.height / 2 - (minY + maxY) / 2) * zoom +
-        (frame.y + frame.height / 2 - viewport.height / 2) / k,
+        (frame.y + frame.height / 2 - viewport.height / 2 + offset.y) / k,
     },
     zoom,
     viewBox,
   );
   return { pan, zoom };
+}
+
+/**
+ * A fresh phone camera may turn one hexside in either direction. This moves
+ * opposing deployments onto the long axis without turning the home force
+ * upside down. Ties favor north. Keep a player's own heading once they turn.
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+ */
+export type BoardFraming = 'standard' | 'adaptive' | 'fixed' | 'focus';
+interface IBoardFit {
+  readonly rotation: MapIsometricRotationStep;
+  readonly target: NonNullable<ReturnType<typeof fitCameraToHexes>>;
+}
+
+export function fitBoardCamera(
+  input: Parameters<typeof fitCameraToHexes>[0],
+  mode: BoardFraming,
+): IBoardFit | null {
+  const rotate =
+    mode === 'adaptive' && input.layers.projectionMode === 'tabletop';
+  const candidates = rotate
+    ? ([0, 1, 5] as const)
+    : [input.layers.isometricRotationStep];
+  let best: IBoardFit | null = null;
+  for (const rotation of candidates) {
+    const target = fitCameraToHexes({
+      ...input,
+      layers: { ...input.layers, isometricRotationStep: rotation },
+      compact: mode !== 'standard',
+      focus: mode === 'focus',
+    });
+    if (target && (!best || target.zoom > best.target.zoom + 1e-6))
+      best = { rotation, target };
+  }
+  return best;
 }
 
 export function panForCenteredHex({

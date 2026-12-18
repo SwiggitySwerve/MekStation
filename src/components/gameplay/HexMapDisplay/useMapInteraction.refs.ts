@@ -1,7 +1,19 @@
 import { useEffect, useRef, type MutableRefObject } from 'react';
 
+import type { CameraTarget } from './useMapInteraction.actions';
 import type { CameraPoint, ViewBox } from './useMapInteraction.camera';
+import type { ViewportFrame } from './useMapInteraction.fitInsets';
 import type { IMapLayerInteractionState } from './useMapLayerState';
+
+export interface IDefaultCameraFit {
+  readonly camera: CameraTarget;
+  readonly key: string | null;
+  readonly insets: readonly ViewportFrame[] | undefined;
+  readonly projectionMode: IMapLayerInteractionState['projectionMode'];
+  readonly rotation: IMapLayerInteractionState['isometricRotationStep'];
+  readonly width: number;
+  readonly height: number;
+}
 
 export interface MapInteractionLatestRefs {
   readonly viewBoxRef: MutableRefObject<ViewBox>;

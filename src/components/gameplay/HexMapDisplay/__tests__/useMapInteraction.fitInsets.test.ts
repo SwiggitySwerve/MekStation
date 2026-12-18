@@ -1,4 +1,7 @@
-import { insetFitViewport } from '../useMapInteraction.fitInsets';
+import {
+  insetFitViewport,
+  measureFitInsets,
+} from '../useMapInteraction.fitInsets';
 
 // The 375 px layout's map panel: the shortcut hint sits top-left and the
 // control row spans the bottom.
@@ -76,4 +79,31 @@ describe('insetFitViewport', () => {
     const bottom = { x: 0, y: 28, width: 120, height: 32 };
     expect(insetFitViewport(tiny, [top, bottom])).toBeNull();
   });
+});
+
+// @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+it('reserves the painted parts of a grouped order instead of the empty corner of its grid', () => {
+  const root = document.createElement('div');
+  root.innerHTML =
+    '<div data-map-fit-inset="group"><div id="effects"></div><div style="display:contents"><button>Move</button><div id="dial"></div></div></div>';
+  const measured = (
+    selector: string,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+  ) => {
+    const node = root.querySelector(selector)!;
+    node.getBoundingClientRect = () =>
+      ({ left: x, top: y, width, height }) as DOMRect;
+  };
+  measured('[data-map-fit-inset]', 10, 210, 720, 140);
+  measured('#effects', 552, 247, 178, 53);
+  measured('button', 552, 306, 178, 44);
+  measured('#dial', 405, 210, 140, 140);
+  expect(measureFitInsets(root, { left: 0, top: 0 })).toEqual([
+    { x: 552, y: 247, width: 178, height: 53 },
+    { x: 552, y: 306, width: 178, height: 44 },
+    { x: 405, y: 210, width: 140, height: 140 },
+  ]);
 });

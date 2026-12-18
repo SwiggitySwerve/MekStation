@@ -19,7 +19,7 @@
  *   - Every action/handler reads volatile camera state through
  *     latest-value refs, so the function identities are stable across
  *     pan/zoom events. Identity churn used to re-fire downstream
- *     effects (lens applicator, hotkey re-attach) on every camera
+ *     effects (map integration, hotkey re-attach) on every camera
  *     event and defeated the HexCell memo chain.
  *   - `centerOn` projects the target hex through the SAME transform
  *     the render layer applies (`projectMapPoint`), so isometric
@@ -45,10 +45,7 @@ import type {
 } from '@/types/gameplay';
 
 import type { CameraTarget } from './useMapInteraction.actions';
-import type {
-  ITouchEventLike,
-  IWheelEventLike,
-} from './useMapInteraction.events';
+import type { ViewportFrame } from './useMapInteraction.fitInsets';
 
 import {
   createTabletopProjection,
@@ -58,7 +55,8 @@ import { useMapCameraActions } from './useMapInteraction.actions';
 import {
   buildMapViewBox,
   cameraViewBox,
-  fitCameraToHexes,
+  fitBoardCamera,
+  type BoardFraming,
   formatViewBox,
   overscanViewBox,
   transformedViewBoxForCamera,
@@ -67,19 +65,28 @@ import {
 } from './useMapInteraction.camera';
 import {
   CENTER_EASE_MS,
+  COMPACT_ZOOM_MAX,
   FOCUS_BUMP_ZOOM,
   FOCUS_MIN_ZOOM,
   ZOOM_MAX,
   ZOOM_MIN,
 } from './useMapInteraction.constants';
-import { measureFitInsets } from './useMapInteraction.fitInsets';
-import { useMapGesturePreview } from './useMapInteraction.gesturePreview';
-import { useMapInteractionHandlers } from './useMapInteraction.handlers';
 import {
+  useMapControlInsets,
+  type IControlInsetOptions,
+} from './useMapInteraction.controlInsets';
+import { useMapGesturePreview } from './useMapInteraction.gesturePreview';
+import {
+  useMapInteractionHandlers,
+  type MapInteractionHandlers,
+} from './useMapInteraction.handlers';
+import {
+  type IDefaultCameraFit,
   useCenterEaseRef,
   useLatestMapInteractionRefs,
   useMapDragRefs,
 } from './useMapInteraction.refs';
+import { useHeadingPivot } from './useMapInteraction.rotationPivot';
 import {
   useMapLayerState,
   type IMapLayerInteractionState,
@@ -92,47 +99,13 @@ export type {
   IWheelEventLike,
 } from './useMapInteraction.events';
 
-/**
- * Pure camera-state reducer used by `useCameraControls` unit tests.
- * Exposed so tests can assert on the math without rendering the SVG.
- *
- * Given the current viewBox (in world units), zoom, and pan (in
- * screen pixels), compute the world-space origin the SVG `viewBox`
- * attribute will report. The main map uses this same math via
- * `transformedViewBox` below.
- */
-export interface ICameraState {
-  readonly viewBox: ViewBox;
-  readonly zoom: number;
-  readonly pan: CameraPoint;
-}
+export {
+  worldToScreen,
+  type CameraState as ICameraState,
+} from './useMapInteraction.camera';
 
-/**
- * Compute the screen-space location of the SVG's logical origin
- * given a camera state. Helper for `zoomTo` cursor-anchoring math.
- */
-export function worldToScreen(
-  world: { x: number; y: number },
-  camera: ICameraState,
-  viewportSize: { width: number; height: number },
-): { x: number; y: number } {
-  const scale = 1 / camera.zoom;
-  const renderedWidth = camera.viewBox.width * scale;
-  const renderedHeight = camera.viewBox.height * scale;
-  const originX =
-    camera.viewBox.x -
-    camera.pan.x * scale +
-    (camera.viewBox.width - renderedWidth) / 2;
-  const originY =
-    camera.viewBox.y -
-    camera.pan.y * scale +
-    (camera.viewBox.height - renderedHeight) / 2;
-  const sx = ((world.x - originX) / renderedWidth) * viewportSize.width;
-  const sy = ((world.y - originY) / renderedHeight) * viewportSize.height;
-  return { x: sx, y: sy };
-}
-
-export interface MapInteractionState extends IMapLayerInteractionState {
+export interface MapInteractionState
+  extends IMapLayerInteractionState, MapInteractionHandlers {
   svgRef: React.RefObject<SVGSVGElement | null>;
   /**
    * Wrapper `<div>` around the svg, on its own compositor layer. Camera
@@ -144,6 +117,8 @@ export interface MapInteractionState extends IMapLayerInteractionState {
   viewportSizerRef: React.RefObject<SVGSVGElement | null>;
   /** Laid-out viewport size; null until measured (and always in jsdom). */
   viewportSize: { readonly width: number; readonly height: number } | null;
+  /** Control bounds in screen pixels, including after a manual pan. */
+  readonly controlInsets?: readonly ViewportFrame[];
   /** The camera's viewBox for a viewport-sized svg. */
   transformedViewBox: string;
   /**
@@ -195,23 +170,16 @@ export interface MapInteractionState extends IMapLayerInteractionState {
    * units the viewer may know about, or the whole board with none.
    */
   resetView: () => void;
-  handleWheel: (e: IWheelEventLike) => void;
-  /** Records the mouse/pen pointer id so a drag can capture it. */
-  handlePointerDown: (e: React.PointerEvent) => void;
-  handleMouseDown: (e: React.MouseEvent) => void;
-  handleMouseMove: (e: React.MouseEvent) => void;
-  handleMouseUp: () => void;
-  /** Ends an uncaptured drag; a captured one continues off the map. */
-  handleMouseLeave: () => void;
-  /** pointercancel / lostpointercapture: end the mouse or pen gesture. */
-  handlePointerEnd: (e: React.PointerEvent) => void;
-  handleKeyDown: (e: React.KeyboardEvent) => void;
-  handleTouchStart: (e: ITouchEventLike) => void;
-  handleTouchMove: (e: ITouchEventLike) => void;
-  handleTouchEnd: () => void;
 }
 
 const NO_FIT_HEXES: readonly IHexCoordinate[] = [];
+
+interface IMapInteractionOptions extends IControlInsetOptions {
+  readonly framing?: BoardFraming;
+  readonly focusId?: string | null;
+  readonly defaultFrameKey?: string | null;
+  readonly initialFiringArcs?: boolean;
+}
 
 /**
  * Hook — owns camera state for the hex map. `radius` is the map
@@ -225,6 +193,13 @@ export function useMapInteraction(
   fitHexes: readonly IHexCoordinate[] = NO_FIT_HEXES,
   surface?: ITabletopSurface,
   onInteractionReady?: (controls: MapInteractionState) => void,
+  {
+    framing = 'standard',
+    focusId = null,
+    defaultFrameKey = null,
+    initialFiringArcs,
+    ...insetOptions
+  }: IMapInteractionOptions = {},
 ): MapInteractionState {
   // Derived, not state: the first render already has the board's
   // viewBox (an effect used to set it, costing a second full render).
@@ -232,7 +207,11 @@ export function useMapInteraction(
   const [pan, setPanState] = useState<CameraPoint>({ x: 0, y: 0 });
   const [zoom, setZoomState] = useState(1);
   const svgRef = useRef<SVGSVGElement>(null);
-  const layerInteraction = useMapLayerState(initialProjectionMode);
+  const {
+    layers: layerInteraction,
+    fitHeading,
+    manualHeading,
+  } = useMapLayerState(initialProjectionMode, initialFiringArcs);
   const { projectionMode, isometricRotationStep } = layerInteraction;
   const hexes = surface?.hexes;
   const terrainLookup = surface?.terrainLookup;
@@ -263,6 +242,7 @@ export function useMapInteraction(
     setZoom: setZoomState,
   });
   const { cameraLayerRef, viewportSizerRef } = preview;
+  const zoomLimit = framing === 'standard' ? ZOOM_MAX : COMPACT_ZOOM_MAX;
 
   const {
     clampPan,
@@ -276,24 +256,14 @@ export function useMapInteraction(
     zoomedCamera,
     centerOn,
   } = useMapCameraActions({
+    zoomLimit,
     preview,
     dragRefs,
     ...refs,
     easeRafRef,
   });
-  const {
-    handleWheel,
-    handlePointerDown,
-    handleMouseDown,
-    handleMouseMove,
-    handleMouseUp,
-    handleMouseLeave,
-    handlePointerEnd,
-    handleKeyDown,
-    handleTouchStart,
-    handleTouchMove,
-    handleTouchEnd,
-  } = useMapInteractionHandlers({
+  const handlers = useMapInteractionHandlers({
+    zoomLimit,
     preview,
     panRef: refs.panRef,
     zoomRef: refs.zoomRef,
@@ -304,29 +274,46 @@ export function useMapInteraction(
     moveLiveCamera,
   });
 
+  const { handleWheel, handleTouchMove } = handlers;
   const fitHexesRef = useRef(fitHexes);
   fitHexesRef.current = fitHexes;
   const { viewportRect, viewportSize } = preview;
   const { layerInteractionRef, panRef, viewBoxRef, zoomRef } = refs;
+  const { controlInsets, fitInsets, insetsForFit } = useMapControlInsets(
+    preview,
+    fitHexes.length > 0,
+    insetOptions,
+  );
+
   const fittedCamera = useCallback(
-    (isometricRotationStep: MapIsometricRotationStep) => {
+    (isometricRotationStep: MapIsometricRotationStep, reset = false) => {
       const rect = viewportRect();
       if (!rect) return null;
-      return fitCameraToHexes({
-        hexes: fitHexesRef.current,
-        layers: {
-          projectionMode: layerInteractionRef.current.projectionMode,
-          tabletop: layerInteractionRef.current.tabletop,
-          isometricRotationStep,
+      return fitBoardCamera(
+        {
+          hexes: fitHexesRef.current,
+          layers: {
+            projectionMode: layerInteractionRef.current.projectionMode,
+            tabletop: layerInteractionRef.current.tabletop,
+            isometricRotationStep,
+          },
+          viewBox: viewBoxRef.current,
+          viewport: rect,
+          insets: insetsForFit(rect),
+          aiming: !!insetOptions.fitActivation && framing !== 'focus',
         },
-        viewBox: viewBoxRef.current,
-        viewport: rect,
-        // The overlays over the map (its container holds the camera layer)
-        // as laid out now, so the fit follows the layout at every size.
-        insets: measureFitInsets(cameraLayerRef.current?.parentElement, rect),
-      });
+        framing === 'adaptive' && manualHeading && !reset ? 'fixed' : framing,
+      );
     },
-    [cameraLayerRef, layerInteractionRef, viewBoxRef, viewportRect],
+    [
+      layerInteractionRef,
+      viewBoxRef,
+      viewportRect,
+      framing,
+      insetsForFit,
+      insetOptions.fitActivation,
+      manualHeading,
+    ],
   );
 
   // The default camera fits the units once: on mount, or when units (or a
@@ -334,18 +321,14 @@ export function useMapInteraction(
   // the same pre-paint pass that measures the viewport and the whole board
   // never paints first. Unit moves never re-fit, and neither does a new map
   // (a radius change) on the same mount: it keeps the current camera. A
-  // viewport resize or projection change re-fits a default camera, so a
+  // viewport or control resize, projection change or new order re-fits a
+  // default camera, so a
   // rotated phone or resized window doesn't keep a framing made for another
   // size (units under the overlays); once the user moves the camera, it's
   // theirs.
   const fittedOnceRef = useRef(false);
-  const defaultFitRef = useRef<{
-    readonly camera: CameraTarget;
-    readonly projectionMode: MapProjectionMode;
-    readonly rotation: MapIsometricRotationStep;
-    readonly width: number;
-    readonly height: number;
-  } | null>(null);
+  const lastFocus = useRef<string | null>(null);
+  const defaultFitRef = useRef<IDefaultCameraFit | null>(null);
   const applyFit = useCallback(
     (
       target: CameraTarget,
@@ -354,6 +337,8 @@ export function useMapInteraction(
     ) => {
       defaultFitRef.current = {
         camera: target,
+        key: defaultFrameKey,
+        insets: fitInsets,
         projectionMode: layerInteractionRef.current.projectionMode,
         rotation,
         width: rect.width,
@@ -361,61 +346,96 @@ export function useMapInteraction(
       };
       setCamera(target);
     },
-    [setCamera, layerInteractionRef],
+    [setCamera, layerInteractionRef, defaultFrameKey, fitInsets],
   );
+  // A camera the player moved turns about its subject. An untouched fit reframes.
+  const headingTurn = useHeadingPivot(hexes, refs, easeRafRef, setCamera);
   useLayoutEffect(() => {
-    if (fittedOnceRef.current) {
+    const keepCamera = headingTurn(projectionMode, isometricRotationStep);
+    // Tapping a named piece or a roster entry is an explicit framing request.
+    // A camera change is independent of selection and of the route draft.
+    const focusChanged = lastFocus.current !== focusId;
+    if (!focusChanged && fittedOnceRef.current) {
       const fit = defaultFitRef.current;
-      if (
-        !fit ||
-        (fit.projectionMode === projectionMode &&
-          fit.rotation === isometricRotationStep &&
-          (!viewportSize ||
-            (viewportSize.width === fit.width &&
-              viewportSize.height === fit.height)))
-      ) {
+      if (!fit) {
+        keepCamera();
         return;
+      }
+      if (
+        fit.key === defaultFrameKey &&
+        fit.insets === fitInsets &&
+        fit.projectionMode === projectionMode &&
+        fit.rotation === isometricRotationStep
+      ) {
+        if (
+          !viewportSize ||
+          (viewportSize.width === fit.width &&
+            viewportSize.height === fit.height)
+        )
+          return;
+        // Entering battle removes navigation in a layout pass. The live
+        // rect may already be fitted while ResizeObserver still reports
+        // the previous page size. A second commit would notify the parent
+        // again before the observer can catch up.
+        const live = viewportRect();
+        if (live?.width === fit.width && live.height === fit.height) return;
       }
       if (
         panRef.current !== fit.camera.pan ||
         zoomRef.current !== fit.camera.zoom
       ) {
         defaultFitRef.current = null;
+        keepCamera();
         return;
       }
     } else if (
+      !focusChanged &&
       // A camera the user already moved stays where they put it.
-      panRef.current.x !== 0 ||
-      panRef.current.y !== 0 ||
-      zoomRef.current !== 1
+      (panRef.current.x !== 0 ||
+        panRef.current.y !== 0 ||
+        zoomRef.current !== 1)
     ) {
       fittedOnceRef.current = true;
+      keepCamera();
       return;
     }
     const rect = viewportRect();
-    const target = fittedCamera(isometricRotationStep);
-    if (!target || !rect) return;
+    const fit = fittedCamera(isometricRotationStep);
+    if (!fit || !rect) return;
+    if (focusChanged && easeRafRef.current !== null) {
+      cancelAnimationFrame(easeRafRef.current);
+      easeRafRef.current = null;
+    }
+    lastFocus.current = focusId;
     fittedOnceRef.current = true;
-    applyFit(target, rect, isometricRotationStep);
+    if (fit.rotation !== isometricRotationStep) fitHeading(fit.rotation);
+    applyFit(fit.target, rect, fit.rotation);
   }, [
+    focusId,
+    fitInsets,
+    defaultFrameKey,
+    easeRafRef,
     fitHexes,
     isometricRotationStep,
     projectionMode,
     viewportSize,
     viewportRect,
     fittedCamera,
+    layerInteractionRef,
     applyFit,
     panRef,
     zoomRef,
+    headingTurn,
+    fitHeading,
   ]);
 
   const resetView = useCallback(() => {
-    layerInteractionRef.current.setIsometricRotationStep(0);
     const rect = viewportRect();
-    const target = fittedCamera(0);
-    if (target && rect) applyFit(target, rect, 0);
+    const fit = fittedCamera(0, true);
+    fitHeading(fit?.rotation ?? 0);
+    if (fit && rect) applyFit(fit.target, rect, fit.rotation);
     else setCamera({ pan: { x: 0, y: 0 }, zoom: 1 });
-  }, [applyFit, fittedCamera, layerInteractionRef, setCamera, viewportRect]);
+  }, [applyFit, fittedCamera, fitHeading, setCamera, viewportRect]);
 
   // Audit 2026-06-09 G (W5.1a): React 17+ registers its synthetic
   // wheel/touch listeners as PASSIVE at the root, so calling
@@ -470,6 +490,7 @@ export function useMapInteraction(
       cameraLayerRef,
       viewportSizerRef,
       viewportSize,
+      controlInsets,
       transformedViewBox,
       renderedViewBox,
       overscan,
@@ -484,22 +505,13 @@ export function useMapInteraction(
       zoomBy,
       centerOn,
       resetView,
-      handleWheel,
-      handlePointerDown,
-      handleMouseDown,
-      handleMouseMove,
-      handleMouseUp,
-      handleMouseLeave,
-      handlePointerEnd,
-      handleKeyDown,
-      handleTouchStart,
-      handleTouchMove,
-      handleTouchEnd,
+      ...handlers,
     }),
     [
       cameraLayerRef,
       viewportSizerRef,
       viewportSize,
+      controlInsets,
       transformedViewBox,
       renderedViewBox,
       overscan,
@@ -514,17 +526,7 @@ export function useMapInteraction(
       zoomBy,
       centerOn,
       resetView,
-      handleWheel,
-      handlePointerDown,
-      handleMouseDown,
-      handleMouseMove,
-      handleMouseUp,
-      handleMouseLeave,
-      handlePointerEnd,
-      handleKeyDown,
-      handleTouchStart,
-      handleTouchMove,
-      handleTouchEnd,
+      handlers,
     ],
   );
   // A refreshed terrain lookup changes the drawing, even when the camera
