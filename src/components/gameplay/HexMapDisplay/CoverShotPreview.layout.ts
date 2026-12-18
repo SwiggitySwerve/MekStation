@@ -1,0 +1,156 @@
+/**
+ * Put prices around the same silhouettes and name plates the map drew.
+ * All placements are local to one render, in projected CSS pixels.
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+ */
+import { useContext } from 'react';
+
+import type { IHexCoordinate } from '@/types/gameplay';
+
+import type { ILabelRect } from '../tabletop/labelTypes';
+import type {
+  IOverlayPoint,
+  ITabletopOverlayProjection,
+} from './Overlays.tabletopAnchor';
+
+import { liftClear, rectsOverlap } from '../tabletop/labelReserve';
+import { rectInside } from '../tabletop/labelSlots';
+import { useOverlayTabletopProjection } from './Overlays.tabletopAnchor';
+import { hexToPixel } from './renderHelpers';
+import { TabletopFootprintsContext, useTabletopScale } from './TabletopContext';
+
+export const CHIP_HEIGHT = 18;
+export const CHIP_GAP = 3;
+const BELOW = 22;
+const ABOVE = -38;
+
+type BadgeKind = 'cover' | 'roll' | 'odds';
+
+/** Stay on the cover hex if possible. The backup positions leave room
+ * for a short leader to the actual hex. Keep comparison odds close. */
+function offsets(kind: BadgeKind, width: number): IOverlayPoint[] {
+  const slots =
+    kind === 'cover'
+      ? [{ x: 0, y: 0 }]
+      : [
+          { x: 0, y: BELOW },
+          { x: 0, y: ABOVE },
+        ];
+  for (const gap of [14, 25, 38]) {
+    const side = width / 2 + gap;
+    const y = kind === 'cover' ? 0 : -6;
+    slots.push({ x: -side, y }, { x: side, y });
+    if (kind === 'odds') break;
+    if (kind === 'cover' || gap > 14)
+      slots.push({ x: 0, y: gap + 10 }, { x: 0, y: -gap - 10 });
+  }
+  return slots;
+}
+
+/** Try the closest free gap bounded by nearby labels or HUD controls. A
+ * centre or an obstacle edge defines each axis of the closest rectangle.
+ * Cap the length of the leader so the association stays unambiguous. */
+function nearbyGap(
+  anchor: IOverlayPoint,
+  width: number,
+  obstacles: readonly ILabelRect[],
+  viewport?: ILabelRect | null,
+): ILabelRect | undefined {
+  const cx = width / 2,
+    cy = CHIP_HEIGHT / 2;
+  const xs = new Set([0]),
+    ys = new Set([0]);
+  for (const r of obstacles) {
+    const left = r.x - anchor.x - cx - CHIP_GAP;
+    const right = r.x + r.width - anchor.x + cx + CHIP_GAP;
+    const above = r.y - anchor.y - cy - CHIP_GAP;
+    const below = r.y + r.height - anchor.y + cy + CHIP_GAP;
+    if (Math.abs(left) <= cx + 44) xs.add(left);
+    if (Math.abs(right) <= cx + 44) xs.add(right);
+    if (Math.abs(above) <= 65) ys.add(above);
+    if (Math.abs(below) <= 65) ys.add(below);
+  }
+  let best: ILabelRect | undefined;
+  let distance = Infinity;
+  for (const x of xs) {
+    for (const y of ys) {
+      const d = x * x + y * y;
+      if (d >= distance || d < 14 ** 2) continue;
+      const rect = {
+        x: anchor.x + x - cx,
+        y: anchor.y + y - cy,
+        width,
+        height: CHIP_HEIGHT,
+      };
+      if (viewport && !rectInside(rect, viewport)) continue;
+      if (obstacles.some((r) => rectsOverlap(r, rect))) continue;
+      best = rect;
+      distance = d;
+    }
+  }
+  return best;
+}
+
+export function useShotPlacement(occupied: readonly IHexCoordinate[] = []): {
+  readonly projection: ITabletopOverlayProjection | null;
+  readonly place: (
+    hex: IHexCoordinate,
+    width: number,
+    kind: BadgeKind,
+  ) => IOverlayPoint | undefined;
+} {
+  const projection = useOverlayTabletopProjection();
+  const scale = useTabletopScale();
+  const scene = useContext(TabletopFootprintsContext);
+  const screen = projection?.screen ?? hexToPixel;
+  // In the flat view there are no tabletop plates or measured silhouettes.
+  const obstacles =
+    scene?.occupied ??
+    occupied.map((hex) => {
+      const p = screen(hex);
+      return {
+        x: p.x * scale - 10,
+        y: p.y * scale - 16,
+        width: 20,
+        height: 20,
+      };
+    });
+  const placed: ILabelRect[] = [];
+  function place(hex: IHexCoordinate, width: number, kind: BadgeKind) {
+    const p = screen(hex);
+    const avoid = [...obstacles, ...placed];
+    let highSlot: ILabelRect | undefined;
+    for (const offset of offsets(kind, width)) {
+      const preferred = {
+        x: p.x * scale + offset.x - width / 2,
+        y: p.y * scale + offset.y - CHIP_HEIGHT / 2,
+        width,
+        height: CHIP_HEIGHT,
+      };
+      // Allow the upper reading to move just past a heading disc.
+      const rect = offset.y === ABOVE ? liftClear(preferred, avoid) : preferred;
+      if (!rect || (scene?.viewport && !rectInside(rect, scene.viewport)))
+        continue;
+      if (rect === preferred && avoid.some((r) => rectsOverlap(rect, r)))
+        continue;
+      // A distant roll above another Mech looks like that Mech's price.
+      // Prefer a nearby side with a leader, retaining this slot as a fallback.
+      if (kind === 'roll' && preferred.y - rect.y > CHIP_HEIGHT) {
+        highSlot = rect;
+        continue;
+      }
+      placed.push(rect);
+      return { x: offset.x, y: offset.y + (rect.y - preferred.y) };
+    }
+    const anchor = { x: p.x * scale, y: p.y * scale };
+    const rect = nearbyGap(anchor, width, avoid, scene?.viewport) ?? highSlot;
+    // The complete numbers remain available along the edge of the board.
+    if (!rect) return undefined;
+    placed.push(rect);
+    return {
+      x: rect.x + width / 2 - anchor.x,
+      y: rect.y + CHIP_HEIGHT / 2 - anchor.y,
+    };
+  }
+  return { projection, place };
+}

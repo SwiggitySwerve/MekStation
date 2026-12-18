@@ -5,7 +5,11 @@ import type {
 } from '@/utils/gameplay/tacticalMapProjection';
 
 import { HEX_COLORS } from '@/constants/hexMap';
-import { MovementType } from '@/types/gameplay';
+
+import {
+  resolveMovementBandMode,
+  type MovementBandMode,
+} from '../turnSequence/movementBands';
 
 export type HexOverlayKind =
   | 'selected'
@@ -83,13 +87,23 @@ export function deriveHexOverlayState({
   }
 
   if (movementInfo) {
+    // Overlapping legal options decide the band, so a walkable hex keeps the
+    // walk tint inside a merged run overlay.
+    const band = resolveMovementBandMode(movementInfo);
+    const legal = band !== null || movementInfo.reachable;
     return createOverlayState({
-      fill: movementInfo.reachable
-        ? colorForMovementType(movementInfo.movementType)
-        : HEX_COLORS.movementRangeUnreachable,
+      fill: band
+        ? colorForBand(band)
+        : legal
+          ? HEX_COLORS.movementRange
+          : HEX_COLORS.movementRangeUnreachable,
       isLegacyAttackRangeFallback,
-      kind: movementInfo.reachable ? 'movement-legal' : 'movement-blocked',
-      movementNonColorEncoding: movementNonColorEncodingFor(movementInfo),
+      kind: legal ? 'movement-legal' : 'movement-blocked',
+      movementNonColorEncoding: !legal
+        ? 'blocked-cross-hatch'
+        : band === 'run'
+          ? 'run-dashed-border'
+          : undefined,
       opacity: 0.5,
     });
   }
@@ -140,32 +154,14 @@ export function deriveHexOverlayState({
   });
 }
 
-function colorForMovementType(type: MovementType): string {
-  switch (type) {
-    case MovementType.Walk:
+function colorForBand(band: MovementBandMode): string {
+  switch (band) {
+    case 'walk':
       return HEX_COLORS.movementRangeWalk;
-    case MovementType.Run:
-    case MovementType.Sprint:
-    case MovementType.Evade:
+    case 'run':
       return HEX_COLORS.movementRangeRun;
-    case MovementType.Jump:
+    case 'jump':
       return HEX_COLORS.movementRangeJump;
-    default:
-      return HEX_COLORS.movementRange;
-  }
-}
-
-function movementNonColorEncodingFor(
-  movementInfo: IMovementRangeHex,
-): HexOverlayState['movementNonColorEncoding'] {
-  if (!movementInfo.reachable) return 'blocked-cross-hatch';
-  switch (movementInfo.movementType) {
-    case MovementType.Run:
-    case MovementType.Sprint:
-    case MovementType.Evade:
-      return 'run-dashed-border';
-    default:
-      return undefined;
   }
 }
 

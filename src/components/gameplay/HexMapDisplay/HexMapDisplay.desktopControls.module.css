@@ -1,0 +1,381 @@
+/*
+ * Desktop local play: the map view controls are a 48px strip of four 44px
+ * targets (View, Layers, Zoom in, Zoom out) at the map's right edge, on a
+ * translucent tactical surface so the board reads through it. Maps shorter
+ * than 560px use the same four buttons as one 48px top-right row, leaving
+ * the bottom right to the movement stack. View opens a flyout to
+ * the strip's left (below the row) that scrolls inside the map.
+ * These rules are unlayered, so they beat the shared buttons' layered
+ * Tailwind utilities (the `lg:` column grid) and the unlayered `button`
+ * padding in globals.css, without forking the shared controls.
+ */
+.cluster {
+  position: absolute;
+  top: calc(var(--map-controls-top, 0px) + max(12px, env(safe-area-inset-top)));
+  right: max(12px, env(safe-area-inset-right));
+  /* Above the minimap and other later overlays, so an open flyout wins. */
+  z-index: 20;
+  /* The cluster is the strip's box; the flyouts sit outside it. */
+  pointer-events: none;
+}
+
+.strip,
+.flyout {
+  pointer-events: auto;
+}
+
+.strip {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 48px;
+  padding: 2px;
+  border: 1px solid color-mix(in srgb, var(--tactical-border) 60%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--tactical-surface) 56%, transparent);
+  backdrop-filter: blur(2px);
+  color: var(--tactical-text-secondary);
+  transition:
+    background-color 0.15s ease-in-out,
+    border-color 0.15s ease-in-out;
+}
+
+/* Hover or keyboard focus lifts the contrast for reading the icons. */
+.strip:hover,
+.strip:focus-within {
+  background: color-mix(in srgb, var(--tactical-surface) 86%, transparent);
+  border-color: var(--tactical-border);
+}
+
+.strip button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+}
+
+/*
+ * Resting buttons stay clear. The transparent rest is unlayered, so it also
+ * beats the shared tone utilities; hover and an open toggle restate theirs.
+ */
+.strip button:hover {
+  background: color-mix(
+    in srgb,
+    var(--tactical-surface-raised) 80%,
+    transparent
+  );
+  color: var(--tactical-text-strong);
+}
+.strip button[data-control-tone='layer-active'] {
+  background: color-mix(in srgb, var(--tactical-primary) 15%, transparent);
+}
+
+/* Short maps: one top-right row of the same four buttons. */
+.row {
+  flex-direction: row;
+  width: auto;
+  height: 48px;
+}
+
+/* The View toggle carries the camera heading under its icon. */
+.viewButton {
+  flex-direction: column;
+  gap: 0;
+}
+
+.heading {
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.flyout {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 6px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 184px;
+  max-height: calc(
+    var(--map-controls-room, 70vh) - var(--map-controls-top, 0px)
+  );
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Below the row, right-aligned, so it never covers the row itself. */
+.row ~ .flyout {
+  top: calc(100% + 6px);
+  right: 0;
+  max-height: calc(
+    var(--map-controls-room, 70vh) - var(--map-controls-top, 0px) - 54px
+  );
+}
+
+.flyout button {
+  flex: none;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.divider {
+  flex: none;
+  height: 1px;
+  margin: 2px 4px;
+}
+
+.zoomRow {
+  display: flex;
+}
+
+.zoomRow button {
+  flex: 1;
+  justify-content: center;
+}
+
+/* Every view choice shows its name beside the icon. */
+.flyout [data-testid='projection-tabletop'] > span {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip: auto;
+  white-space: nowrap;
+}
+.flyout [data-testid='projection-toggle']::after {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.flyout
+  [data-testid='projection-toggle'][data-map-projection-target-mode='isometric2d']::after {
+  content: '2.5D';
+}
+.flyout
+  [data-testid='projection-toggle'][data-map-projection-target-mode='topDown']::after {
+  content: '2D';
+}
+
+/* Rotate left, heading, rotate right: one row, never the lg grid. */
+.flyout [data-testid='isometric-rotation-controls'] {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 2px;
+}
+.flyout [data-testid='isometric-rotation-controls'] button {
+  flex: 1 1 0;
+  justify-content: center;
+  width: auto;
+}
+.flyout [data-testid='projection-rotate-left'] {
+  order: 0;
+}
+.flyout [data-testid='isometric-rotation-heading'] {
+  display: flex;
+  order: 1;
+  min-width: 40px;
+  padding: 0 2px;
+}
+.flyout [data-testid='projection-rotate-right'] {
+  order: 2;
+}
+/* Tabletop shows the compass needle alone; its label stays in the turns. */
+.flyout [data-testid='tabletop-compass'] + span {
+  display: none;
+}
+
+/* Orbit: the toggle, the hint and the way back, in one top-right bar. */
+.orbitBar {
+  position: absolute;
+  top: calc(var(--map-controls-top, 0px) + max(12px, env(safe-area-inset-top)));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 20;
+  box-sizing: border-box;
+  max-width: calc(100% - 24px);
+  padding: 3px;
+}
+
+.orbitRow {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+}
+
+.orbitRow button {
+  flex: none;
+  height: 44px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+/* Orbit: the hint wraps to two lines inside the bar instead of clipping. */
+.hint {
+  max-width: 220px;
+  padding: 0 6px;
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: normal;
+}
+
+.layersButton {
+  position: relative;
+}
+.activeCount {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  color: var(--tactical-surface);
+  background: var(--tactical-primary);
+  font-size: 10px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+/* The short-map row leaves 10px between layers and the camera. */
+.layers {
+  position: absolute;
+  z-index: 15;
+  top: calc(var(--map-controls-top, 0px) + max(12px, env(safe-area-inset-top)));
+  right: calc(max(12px, env(safe-area-inset-right)) + 58px);
+  display: flex;
+  align-items: center;
+  border-radius: 12px;
+  padding: 2px;
+  background: color-mix(in srgb, var(--tactical-surface) 56%, transparent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--tactical-border) 60%, transparent);
+  backdrop-filter: blur(2px);
+  pointer-events: none;
+}
+@media (min-width: 640px) {
+  .layers[data-layer-layout='row'][data-camera-layout='row'] {
+    right: calc(max(12px, env(safe-area-inset-right)) + 198px);
+  }
+}
+.layers button {
+  position: relative;
+  isolation: isolate;
+  padding: 0;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--tactical-text-strong);
+  background: transparent;
+  pointer-events: auto;
+  border: none;
+  border-radius: 8px;
+}
+.layers button::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  z-index: -1;
+  border-radius: inherit;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--tactical-surface) 32%, transparent);
+}
+.layers button[aria-pressed='true'] {
+  color: var(--tactical-primary);
+}
+.layers button[aria-pressed='true']::before {
+  border-color: var(--tactical-primary);
+  background: color-mix(in srgb, var(--tactical-primary) 13%, transparent);
+}
+.layers button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  bottom: 6px;
+  width: 9px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+/* Wide map. The layer rail starts below the menu. Keep each target
+   full-size, with one translucent backing and a left mark when enabled. */
+.layers[data-layer-layout='rail'] {
+  left: max(12px, env(safe-area-inset-left));
+  right: auto;
+  top: calc(max(12px, env(safe-area-inset-top)) + 60px);
+  flex-direction: column;
+  padding: 0;
+  background: color-mix(in srgb, var(--tactical-surface) 58%, transparent);
+  box-shadow: inset 0 0 0 1px #ffffff40;
+}
+.layers[data-layer-layout='rail'] button::before {
+  border: 0;
+  background: transparent;
+}
+.layers[data-layer-layout='rail'] button[aria-pressed='true']::before {
+  border-left: 3px solid currentColor;
+  border-radius: 3px 7px 7px 3px;
+  background: color-mix(in srgb, var(--tactical-primary) 19%, transparent);
+}
+.layers[data-layer-layout='rail'] button[aria-pressed='true']::after {
+  display: none;
+}
+.layers button:is(:hover, :focus-visible)::before {
+  background: var(--tactical-surface-raised);
+  border-color: currentColor;
+}
+.layers button[aria-pressed='true']:is(:hover, :focus-visible)::before {
+  background: color-mix(in srgb, var(--tactical-primary) 24%, transparent);
+  border-color: currentColor;
+}
+.layers button:focus-visible {
+  outline: 2px solid var(--tactical-primary);
+  outline-offset: -1px;
+}
+/* Keep the sides clear for unit names and destinations on a phone. At
+   320px, five layer targets and two camera targets fit the second row. */
+@media (max-width: 639px) {
+  .cluster {
+    top: calc(
+      var(--map-controls-top, 0px) + max(10px, env(safe-area-inset-top))
+    );
+    right: max(6px, env(safe-area-inset-right));
+  }
+  .strip:not(.row, [data-camera-only]) {
+    display: grid;
+    grid-template-columns: 44px 44px;
+    gap: 4px 0;
+    width: 88px;
+    padding: 0;
+    border: 0;
+  }
+  .layers {
+    left: max(6px, env(safe-area-inset-left));
+    right: calc(max(6px, env(safe-area-inset-right)) + 88px);
+    top: calc(max(10px, env(safe-area-inset-top)) + 48px);
+    flex-wrap: wrap;
+    padding: 0;
+    width: fit-content;
+    max-width: calc(
+      100% - max(6px, env(safe-area-inset-left)) -
+        max(6px, env(safe-area-inset-right)) - 88px
+    );
+  }
+}

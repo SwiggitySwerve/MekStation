@@ -4,6 +4,10 @@
  * The reach badge draws from it and the tabletop tag layout keeps names off
  * it, so the two cannot drift.
  *
+ * The chip keeps a readable on-screen size: its font holds 10 to 13 screen
+ * pixels across camera zoom. When that size no longer fits inside the hex,
+ * the cell shows no chip and the movement band outlines carry the range.
+ *
  * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type {
@@ -11,9 +15,13 @@ import type {
   MapIsometricRotationStep,
 } from '@/types/gameplay';
 
-import { HEX_HEIGHT } from '@/constants/hexMap';
+import { HEX_HEIGHT, HEX_SIZE } from '@/constants/hexMap';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
+import {
+  cameraWorldSize,
+  type IScreenSizeBounds,
+} from '../turnSequence/movementTraceModel';
 import { movementCostCode } from './HexCell.movementOptionSummaries';
 import { TABLETOP_DEPTH } from './projection';
 import { tabletopFrontNeighbour } from './tabletopProjection';
@@ -22,11 +30,24 @@ export const COMPACT_MOVEMENT_CHIP_HEIGHT = 14;
 const MIN_WIDTH = 24;
 const GLYPH_PX = 7;
 const PAD_PX = 8;
+const TEXT_BASELINE = 3.5;
+/** Design font in world units at 1:1, and its on-screen pixel bounds. */
+export const COMPACT_MOVEMENT_CHIP_FONT = 10;
+const FONT_BOUNDS: IScreenSizeBounds = {
+  min: 10,
+  max: 13,
+  maxWorld: Number.POSITIVE_INFINITY,
+};
+/** Largest chip, in world units, that still leaves the hex readable. */
+const FIT_WIDTH = HEX_SIZE * 1.5;
+const FIT_HEIGHT = TABLETOP_DEPTH * HEX_HEIGHT * 0.6;
 
 /** Occupancy is already filtered to positions the viewer knows about. */
 export interface IChipView {
   readonly rotationStep: MapIsometricRotationStep;
   readonly occupied: ReadonlySet<string>;
+  /** Screen pixels per world unit (TabletopScaleContext); 1 when absent. */
+  readonly scale?: number;
 }
 
 export interface ICompactMovementChip {
@@ -39,21 +60,31 @@ export interface ICompactMovementChip {
   };
   /** Text baseline y (the badge's text is centred on x). */
   readonly textY: number;
+  /** Font size in world units. */
+  readonly fontSize: number;
 }
 
 export function compactMovementChip(
   movementInfo: Pick<IMovementRangeHex, 'hex' | 'mpCost' | 'movementType'>,
   x: number,
   y: number,
-  view?: IChipView,
-): ICompactMovementChip {
+  view?: Partial<IChipView>,
+): ICompactMovementChip | null {
   const label = movementCostCode(movementInfo);
-  const width = Math.max(MIN_WIDTH, label.length * GLYPH_PX + PAD_PX);
-  const height = COMPACT_MOVEMENT_CHIP_HEIGHT;
+  const fontSize = cameraWorldSize(
+    COMPACT_MOVEMENT_CHIP_FONT,
+    view?.scale ?? 1,
+    FONT_BOUNDS,
+  );
+  const k = fontSize / COMPACT_MOVEMENT_CHIP_FONT;
+  const width = k * Math.max(MIN_WIDTH, label.length * GLYPH_PX + PAD_PX);
+  const height = k * COMPACT_MOVEMENT_CHIP_HEIGHT;
+  if (width > FIT_WIDTH || height > FIT_HEIGHT) return null;
   // The next token's head can cover the middle of this tile. Put its cost
   // just inside the back edge and keep the whole hit area on the same hex.
   const behindUnit =
-    view?.occupied.size &&
+    view?.occupied?.size &&
+    view.rotationStep !== undefined &&
     view.occupied.has(
       coordToKey(tabletopFrontNeighbour(movementInfo.hex, view.rotationStep)),
     );
@@ -63,6 +94,7 @@ export function compactMovementChip(
   return {
     label,
     rect: { x: x - width / 2, y: centerY - height / 2, width, height },
-    textY: centerY + 3.5,
+    textY: centerY + TEXT_BASELINE * k,
+    fontSize,
   };
 }

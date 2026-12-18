@@ -7,30 +7,40 @@ import React from 'react';
 
 import type { MapLayerId } from '@/types/gameplay';
 
+import type { IOverlayLayerAvailability } from './HexMapDisplay.optionalLayers';
 import type { MapInteractionState } from './useMapInteraction';
 
+import { COVER_LAYER_GUIDE } from './coverLayerGuide';
 import {
   CoverIcon,
   ElevationIcon,
   FiringArcIcon,
   LosIcon,
   MovementIcon,
+  ObjectivesIcon,
+  SensorsIcon,
 } from './HexMapDisplay.controlIcons';
 import { controlButtonClass } from './HexMapDisplay.controlParts';
+
+export type { IOverlayLayerAvailability } from './HexMapDisplay.optionalLayers';
 
 type OverlayToggleProjectionChannel =
   | 'movement'
   | 'terrain-elevation'
   | 'cover'
   | 'firing-arc'
-  | 'line-of-sight';
+  | 'line-of-sight'
+  | 'objectives'
+  | 'sensors';
 
 type OverlayToggleRulesSurface =
   | 'movement-cost'
   | 'terrain-elevation'
   | 'cover-level'
   | 'firing-arc'
-  | 'line-of-sight';
+  | 'line-of-sight'
+  | 'objective-control'
+  | 'sensor-range';
 
 function layerToggleProjectionAttributes(
   interaction: MapInteractionState,
@@ -58,28 +68,23 @@ function layerToggleProjectionAttributes(
   };
 }
 
-function formatLayerToggleLabel(
-  actionLabel: string,
-  visible: boolean,
-  projectionChannel: OverlayToggleProjectionChannel,
-  rulesSurface: OverlayToggleRulesSurface,
-): string {
-  return [
-    actionLabel,
-    visible ? 'visible' : 'hidden',
-    `projection channel ${projectionChannel}`,
-    `rules surface ${rulesSurface}`,
-  ].join('; ');
-}
-
-interface ILayerToggleSpec {
+export interface ILayerToggleSpec {
   readonly testId: string;
   readonly layerId: MapLayerId;
+  readonly group: 'Terrain' | 'Targeting';
   readonly channel: OverlayToggleProjectionChannel;
   readonly surface: OverlayToggleRulesSurface;
-  readonly actionLabel: string;
+  /** Hover tooltip: what the layer shows, in a few words. */
   readonly title: string;
-  /** Short name the layer-names disclosure shows beside the icon. */
+  /**
+   * Accessible description (and the fuller hint behind the tooltip): what
+   * the layer marks and how to read or use it, in one or two sentences.
+   */
+  readonly description: string;
+  /**
+   * Short name the layer-names disclosure shows beside the icon, and the
+   * accessible name whether the label is shown or hidden.
+   */
   readonly name: string;
   readonly Icon: () => React.ReactElement;
   readonly visible: (interaction: MapInteractionState) => boolean;
@@ -91,10 +96,12 @@ export const LAYER_TOGGLES: readonly ILayerToggleSpec[] = [
   {
     testId: 'overlay-toggle-movement',
     layerId: 'movement',
+    group: 'Terrain',
     channel: 'movement',
     surface: 'movement-cost',
-    actionLabel: 'Toggle movement cost overlay',
-    title: 'Toggle movement cost overlay',
+    title: 'Extra terrain MP',
+    description:
+      'Shows extra MP to enter terrain above the normal cost. Plan a move to see the total MP for the route.',
     name: 'Movement',
     Icon: MovementIcon,
     visible: (i) => i.showMovementOverlay,
@@ -103,10 +110,12 @@ export const LAYER_TOGGLES: readonly ILayerToggleSpec[] = [
   {
     testId: 'overlay-toggle-elevation',
     layerId: 'elevation',
+    group: 'Terrain',
     channel: 'terrain-elevation',
     surface: 'terrain-elevation',
-    actionLabel: 'Toggle terrain elevation badges',
-    title: 'Toggle terrain elevation badges',
+    title: 'Elevation change',
+    description:
+      'Zoom in to see climbs and drops from the selected unit’s elevation. With no selection, heights are relative to level zero.',
     name: 'Elevation',
     Icon: ElevationIcon,
     visible: (i) => i.showElevationBadges,
@@ -115,10 +124,11 @@ export const LAYER_TOGGLES: readonly ILayerToggleSpec[] = [
   {
     testId: 'overlay-toggle-cover',
     layerId: 'cover',
+    group: 'Terrain',
     channel: 'cover',
     surface: 'cover-level',
-    actionLabel: 'Toggle cover level overlay',
-    title: 'Toggle cover level overlay',
+    title: 'Cover from terrain',
+    description: COVER_LAYER_GUIDE,
     name: 'Cover',
     Icon: CoverIcon,
     visible: (i) => i.showCoverOverlay,
@@ -127,10 +137,12 @@ export const LAYER_TOGGLES: readonly ILayerToggleSpec[] = [
   {
     testId: 'overlay-toggle-arcs',
     layerId: 'firingArcs',
+    group: 'Targeting',
     channel: 'firing-arc',
     surface: 'firing-arc',
-    actionLabel: 'Toggle firing arc overlay',
-    title: 'Toggle firing arc overlay',
+    title: 'Facing arcs',
+    description:
+      "Shows the selected friendly unit's front, side and rear arcs. A separate range check determines which weapons can fire.",
     name: 'Firing arcs',
     Icon: FiringArcIcon,
     visible: (i) => i.showFiringArcOverlay,
@@ -139,16 +151,70 @@ export const LAYER_TOGGLES: readonly ILayerToggleSpec[] = [
   {
     testId: 'overlay-toggle-los',
     layerId: 'los',
+    group: 'Targeting',
     channel: 'line-of-sight',
     surface: 'line-of-sight',
-    actionLabel: 'Toggle line-of-sight overlay',
-    title: 'Toggle LOS overlay',
+    title: 'Line of sight',
+    description:
+      'While moving, yellow shows sight from your planned hex. Dots mean partial sight. When shooting, hover or tap to check a blocked line.',
     name: 'Line of sight',
     Icon: LosIcon,
     visible: (i) => i.showLOSOverlay,
     toggle: (i) => i.setShowLOSOverlay((v) => !v),
   },
 ];
+
+/** Layers offered only when the board has their content, after LOS. */
+const OBJECTIVES_TOGGLE: ILayerToggleSpec = {
+  testId: 'overlay-toggle-objectives',
+  layerId: 'objectives',
+  group: 'Targeting',
+  channel: 'objectives',
+  surface: 'objective-control',
+  title: 'Objective markers',
+  description: 'Shows objective hexes and which side controls each one.',
+  name: 'Objectives',
+  Icon: ObjectivesIcon,
+  visible: (i) => i.layerState.objectives.visible,
+  toggle: (i) => i.setLayerVisibility('objectives', (v) => !v),
+};
+
+const SENSORS_TOGGLE: ILayerToggleSpec = {
+  testId: 'overlay-toggle-sensors',
+  layerId: 'sensors',
+  group: 'Targeting',
+  channel: 'sensors',
+  surface: 'sensor-range',
+  title: 'Sensor ranges',
+  description: "Rings show how far each visible unit's sensors reach.",
+  name: 'Sensors',
+  Icon: SensorsIcon,
+  visible: (i) => i.layerState.sensors.visible,
+  toggle: (i) => i.setLayerVisibility('sensors', (v) => !v),
+};
+
+const NO_OPTIONAL_LAYERS: IOverlayLayerAvailability = {
+  objectives: false,
+  sensors: false,
+};
+
+/**
+ * The toggles to show: the five rules overlays always, then Objectives and
+ * Sensors only when `availability` says the board has that content.
+ * `interaction` is part of the signature so callers pass one source of
+ * truth; the specs read it when rendered and toggled.
+ */
+export function availableLayerToggles(
+  _interaction: MapInteractionState,
+  availability: IOverlayLayerAvailability = NO_OPTIONAL_LAYERS,
+): readonly ILayerToggleSpec[] {
+  if (!availability.objectives && !availability.sensors) return LAYER_TOGGLES;
+  return [
+    ...LAYER_TOGGLES,
+    ...(availability.objectives ? [OBJECTIVES_TOGGLE] : []),
+    ...(availability.sensors ? [SENSORS_TOGGLE] : []),
+  ];
+}
 
 export function LayerToggle({
   spec,
@@ -159,40 +225,44 @@ export function LayerToggle({
   readonly interaction: MapInteractionState;
   readonly showName: boolean;
 }): React.ReactElement {
+  const descriptionId = React.useId();
   const visible = spec.visible(interaction);
   const tone = visible ? 'layer-active' : 'idle';
   const { Icon } = spec;
   return (
-    <button
-      type="button"
-      onClick={() => spec.toggle(interaction)}
-      className={controlButtonClass(
-        tone,
-        showName ? 'lg:col-span-2 lg:justify-start' : '',
-      )}
-      title={spec.title}
-      aria-label={formatLayerToggleLabel(
-        spec.actionLabel,
-        visible,
-        spec.channel,
-        spec.surface,
-      )}
-      aria-pressed={visible}
-      data-testid={spec.testId}
-      data-control-tone={tone}
-      {...layerToggleProjectionAttributes(
-        interaction,
-        spec.layerId,
-        spec.channel,
-        spec.surface,
-      )}
-    >
-      <Icon />
-      {showName && (
-        <span className="whitespace-nowrap" aria-hidden="true">
-          {spec.name}
-        </span>
-      )}
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={() => spec.toggle(interaction)}
+        className={controlButtonClass(
+          tone,
+          showName ? 'lg:col-span-2 lg:justify-start' : '',
+        )}
+        title={spec.title}
+        aria-label={spec.name}
+        aria-describedby={descriptionId}
+        aria-pressed={visible}
+        data-testid={spec.testId}
+        data-control-tone={tone}
+        {...layerToggleProjectionAttributes(
+          interaction,
+          spec.layerId,
+          spec.channel,
+          spec.surface,
+        )}
+      >
+        <Icon />
+        {showName && (
+          <span className="whitespace-nowrap" aria-hidden="true">
+            {spec.name}
+          </span>
+        )}
+      </button>
+      {/* Outside the button so it adds no text to the icon-only control;
+        `hidden` keeps it out of the toolbar grid. */}
+      <span id={descriptionId} hidden>
+        {spec.description}
+      </span>
+    </>
   );
 }

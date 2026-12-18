@@ -43,6 +43,7 @@ export interface HexMapDisplayState {
   readonly hexGrid: ReturnType<typeof useHexGrid>;
   readonly selectedToken: IUnitToken | null;
   readonly selectedUnitPosition: IHexCoordinate | null;
+  readonly planningMovement: boolean;
   readonly movementAnimationsByUnit: ReturnType<
     typeof useMovementAnimationsByUnit
   >;

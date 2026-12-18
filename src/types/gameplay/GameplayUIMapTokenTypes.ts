@@ -126,7 +126,7 @@ export function setMapLayerVisibility(
 }
 
 /** Relief already shows the steps on the tabletop. Keep exact levels
- * available through the terrain lens and the individual layer control. */
+ * available through the elevation layer toggle on the camera toolbar. */
 export function defaultMapLayers(
   projection: MapProjectionMode,
 ): IMapLayerStateById {

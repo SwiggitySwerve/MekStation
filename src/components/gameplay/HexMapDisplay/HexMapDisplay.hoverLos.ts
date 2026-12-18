@@ -1,61 +1,72 @@
-import React from 'react';
+/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+import { useMemo } from 'react';
 
-import type { IUnitToken } from '@/types/gameplay';
-import type { IUnitGameState } from '@/types/gameplay/GameSessionInterfaces';
 import type {
   IHexCoordinate,
   IHexGrid,
-} from '@/types/gameplay/HexGridInterfaces';
+  IUnitGameState,
+  IUnitToken,
+} from '@/types/gameplay';
+import type { IOccupiedLineOfSightContext } from '@/utils/gameplay/lineOfSight.occupied';
 
 import { viewerKnownUnits } from '@/components/gameplay/fogVisibility';
-import { hexEquals } from '@/utils/gameplay/hexMath';
-import {
-  resolveOccupiedLineOfSightContext,
-  type IOccupiedLineOfSightContext,
-} from '@/utils/gameplay/lineOfSight.occupied';
+import { coordToKey, hexEquals } from '@/utils/gameplay/hexMath';
+import { resolveOccupiedLineOfSightContext } from '@/utils/gameplay/lineOfSight.occupied';
 
 import type { HexMapDisplayProps } from './HexMapDisplay.types';
 
-interface IHoverLosContext {
+export interface IMapLosContext {
   readonly context: IOccupiedLineOfSightContext;
   readonly units: Readonly<Record<string, IUnitGameState>>;
+  readonly targets: ReadonlyMap<string, string>;
+  readonly observerId?: string;
 }
 
-/** One occupied LOS context per board state (grid, known units, rules). */
-export function useHoverLosContext(
-  combatState: HexMapDisplayProps['combatState'],
-  tokens: readonly IUnitToken[],
-  grid: IHexGrid,
-  optionalRules: readonly string[] | undefined,
-): IHoverLosContext | null {
+/**
+ * One occupied grid for sight areas and single-target traces. Move only the
+ * observer in this projection. Its old hex must not retain its footprint.
+ */
+export function useMapLosContext({
+  combatState,
+  tokens,
+  grid,
+  optionalRules,
+  observerId,
+  origin,
+  targetUnitId,
+}: Pick<
+  HexMapDisplayProps,
+  'combatState' | 'optionalRules' | 'targetUnitId'
+> & {
+  tokens: readonly IUnitToken[];
+  grid: IHexGrid;
+  observerId?: string;
+  origin?: IHexCoordinate | null;
+}): IMapLosContext {
   const units = combatState?.units;
-  return React.useMemo(() => {
-    if (!units) return null;
-    const known = viewerKnownUnits(units, tokens);
+  return useMemo(() => {
+    const known = units ? viewerKnownUnits(units, tokens) : {};
+    const observer = observerId ? known[observerId] : undefined;
+    const projected =
+      origin && observer?.position && !hexEquals(origin, observer.position)
+        ? { ...known, [observer.id]: { ...observer, position: origin } }
+        : known;
+    const targets = new Map<string, string>();
+    for (const unit of Object.values(projected)) {
+      if (!unit.position) continue;
+      const key = coordToKey(unit.position);
+      if (!targets.has(key) || unit.id === targetUnitId)
+        targets.set(key, unit.id);
+    }
     return {
       context: resolveOccupiedLineOfSightContext({
         grid,
-        units: known,
+        units: projected,
         optionalRules,
       }),
-      units: known,
+      units: projected,
+      observerId: observer?.id,
+      targets,
     };
-  }, [grid, optionalRules, tokens, units]);
-}
-
-/** The known unit at the hovered hex, preferring the active target. */
-export function hoveredLosTargetId(
-  known: Readonly<Record<string, IUnitGameState>> | undefined,
-  hoveredHex: IHexCoordinate | null,
-  preferredId: string | null | undefined,
-): string | undefined {
-  if (!known || !hoveredHex) return undefined;
-  const preferred = preferredId ? known[preferredId] : undefined;
-  if (preferred?.position && hexEquals(preferred.position, hoveredHex)) {
-    return preferred.id;
-  }
-  for (const unit of Object.values(known)) {
-    if (unit.position && hexEquals(unit.position, hoveredHex)) return unit.id;
-  }
-  return undefined;
+  }, [grid, optionalRules, tokens, units, observerId, origin, targetUnitId]);
 }

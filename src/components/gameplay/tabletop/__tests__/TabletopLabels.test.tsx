@@ -17,7 +17,10 @@ import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 import { buildMechModel } from '../mechKit';
 import { measureMechModelBounds } from '../mechMesh';
 import { TabletopLabels } from '../TabletopLabels';
-import { headingArrowPoints } from '../TabletopLabels.headingTag';
+import {
+  headingArrowPoints,
+  tabletopSideColor,
+} from '../TabletopLabels.headingTag';
 import { tabletopLabelModelBounds } from '../TabletopLabels.modelBounds';
 import { TabletopMech } from '../TabletopMech';
 import { tabletopMiniature } from '../tabletopMiniature';
@@ -235,6 +238,62 @@ describe('TabletopLabels', () => {
     for (const text of Array.from(container.querySelectorAll('text'))) {
       expect(Number(text.getAttribute('font-size'))).toBeGreaterThanOrEqual(11);
     }
+  });
+
+  const renderFromSeat = (viewerSide: GameSide | null) =>
+    render(
+      <svg>
+        <TabletopLabels
+          tokens={[
+            mech({ unitId: 'host', name: 'Wasp WSP-1A' }),
+            mech({
+              unitId: 'guest',
+              name: 'Stinger STG-3R',
+              side: GameSide.Opponent,
+              position: { q: 4, r: 0 },
+            }),
+          ]}
+          projection={createTabletopProjection(hexes, new Map(), 0)}
+          scale={1}
+          viewerSide={viewerSide}
+        />
+      </svg>,
+    );
+
+  it('names both sides neutrally for a spectator', () => {
+    renderFromSeat(null);
+    expect(
+      screen.getByRole('img', { name: /^Wasp WSP-1A, Player, facing north$/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', {
+        name: /^Stinger STG-3R, Opponent, facing north$/,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('names sides from the guest viewer and keeps side-based colours', () => {
+    const { container } = renderFromSeat(GameSide.Opponent);
+    expect(
+      screen.getByRole('img', {
+        name: /^Stinger STG-3R, allied, facing north$/,
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('img', {
+        name: /^Wasp WSP-1A, opposing, facing north$/,
+      }),
+    ).toBeTruthy();
+    const tagHtml = (unitId: string) =>
+      container.querySelector(
+        `[data-testid="tabletop-label"][data-unit-id="${unitId}"]`,
+      )?.innerHTML ?? '';
+    const playerColour = tabletopSideColor(GameSide.Player);
+    const opponentColour = tabletopSideColor(GameSide.Opponent);
+    expect(tagHtml('host')).toContain(playerColour);
+    expect(tagHtml('host')).not.toContain(opponentColour);
+    expect(tagHtml('guest')).toContain(opponentColour);
+    expect(tagHtml('guest')).not.toContain(playerColour);
   });
 
   it('rotates the arrow with camera and unit facing via the projection owner', () => {

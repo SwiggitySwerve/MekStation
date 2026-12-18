@@ -8,12 +8,17 @@
  */
 import React from 'react';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 
+import type { MapView3dToggleState } from './HexMapDisplay.types';
 import type { MapInteractionState } from './useMapInteraction';
 
 import {
   IsometricIcon,
+  ResetViewIcon,
+  ZoomInIcon,
+  ZoomOutIcon,
   RotateLeftIcon,
   RotateRightIcon,
   TopDownIcon,
@@ -104,6 +109,7 @@ export function TabletopViewButton({
         'font-semibold whitespace-nowrap lg:col-span-2',
       )}
       title="Tabletop: 3D play view with every map overlay"
+      aria-label="Tabletop"
       aria-pressed={active}
       data-testid="projection-tabletop"
       data-control-tone={tone}
@@ -220,5 +226,114 @@ export function CameraRotationControls({
         <RotateRightIcon />
       </button>
     </div>
+  );
+}
+
+/**
+ * Toolbar zoom step. Clamping stays with `zoomBy`, which shares the camera
+ * spec's limits with the keys, wheel and pinch, so switching inputs at a
+ * limit never steps the wrong way.
+ */
+const TOOLBAR_ZOOM_STEP = 1.2;
+
+/** Zoom in, zoom out and reset, shared by both toolbar layouts. */
+export function ZoomButtons({
+  interaction,
+  withReset = true,
+}: {
+  readonly interaction: MapInteractionState;
+  readonly withReset?: boolean;
+}): React.ReactElement {
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => interaction.zoomBy(TOOLBAR_ZOOM_STEP)}
+        className={controlButtonClass('idle')}
+        title="Zoom in"
+        aria-label="Zoom in"
+        data-testid="zoom-in-btn"
+        data-control-tone="idle"
+      >
+        <ZoomInIcon />
+      </button>
+      <button
+        type="button"
+        onClick={() => interaction.zoomBy(1 / TOOLBAR_ZOOM_STEP)}
+        className={controlButtonClass('idle')}
+        title="Zoom out"
+        aria-label="Zoom out"
+        data-testid="zoom-out-btn"
+        data-control-tone="idle"
+      >
+        <ZoomOutIcon />
+      </button>
+      {withReset && <ResetViewButton interaction={interaction} />}
+    </>
+  );
+}
+
+export function ResetViewButton({
+  interaction,
+  extraClass = '',
+}: {
+  readonly interaction: MapInteractionState;
+  readonly extraClass?: string;
+}): React.ReactElement {
+  return (
+    <button
+      type="button"
+      onClick={interaction.resetView}
+      className={controlButtonClass('idle', extraClass)}
+      title="Reset view"
+      aria-label="Reset map view"
+      data-testid="reset-view-btn"
+      data-control-tone="idle"
+    >
+      <ResetViewIcon />
+      {extraClass && <span aria-hidden="true">Reset view</span>}
+    </button>
+  );
+}
+
+/** Leave Orbit for the Tabletop play view, from either toolbar layout. */
+export function returnToTabletop(
+  interaction: MapInteractionState,
+  view3dToggle: MapView3dToggleState | undefined,
+): void {
+  interaction.setProjectionMode('tabletop');
+  view3dToggle?.onToggle();
+}
+
+/** Tabletop-only Details toggle: full costs and rules on hover. */
+export function DetailsToggle({
+  iconOnly = false,
+  showDetails,
+  onToggleDetails,
+  extraClass = '',
+}: {
+  readonly iconOnly?: boolean;
+  readonly showDetails: boolean;
+  readonly onToggleDetails: () => void;
+  readonly extraClass?: string;
+}): React.ReactElement {
+  const tone = showDetails ? 'layer-active' : 'idle';
+  return (
+    <button
+      type="button"
+      onClick={onToggleDetails}
+      className={controlButtonClass(tone, extraClass)}
+      title={
+        showDetails
+          ? 'Use concise map labels and hovers'
+          : 'Show full map costs and rules on hover'
+      }
+      aria-label="Map details"
+      aria-pressed={showDetails}
+      data-testid="tabletop-details-toggle"
+      data-control-tone={tone}
+    >
+      {iconOnly ? <AppIcon name="info" className="size-5" /> : 'Details'}
+    </button>
   );
 }

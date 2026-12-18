@@ -7,6 +7,7 @@ import { useCameraControls } from '@/hooks/useCameraControls';
 import { useGameplayHotkeys } from '@/hooks/useGameplayHotkeys';
 
 import type { BattleView3dMode } from './BattleView3D';
+import type { IBattleLayoutToggle } from './compactBattle/BattleLayoutToggle';
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 
 import { useBattleView3dMode } from './BattleView3D';
@@ -14,6 +15,8 @@ import { viewerKnownTokenPosition } from './fogVisibility';
 import { noopInteraction } from './GameplayLayout.sections';
 
 interface UseGameplayLayoutControlsParams {
+  readonly battleLayout?: IBattleLayoutToggle;
+  readonly compact?: boolean;
   /**
    * Map tokens: the camera centres on a unit's known hex (its ghost for a
    * last-known contact) and never on a withheld contact.
@@ -26,27 +29,40 @@ interface UseGameplayLayoutControlsParams {
 }
 
 export interface GameplayLayoutControls {
+  readonly battleLayout?: IBattleLayoutToggle;
   readonly camera: ReturnType<typeof useCameraControls>;
   /** Opt-in 3D view state; while active the SVG board is hidden. */
   readonly view3d: BattleView3dMode;
   readonly minimapVisible: boolean;
+  readonly handleToggleMinimap: () => void;
   readonly helpOpen: boolean;
   readonly handleTokenClick: (unitId: string) => void;
   readonly handleTokenDoubleClick: (unitId: string) => void;
   readonly handleHexClick: (hex: { q: number; r: number }) => void;
   readonly handleMinimapCenterAt: (world: { x: number; y: number }) => void;
   readonly handleMinimapDragPan: (worldDelta: { x: number; y: number }) => void;
+  readonly handleToggleHelp: () => void;
   readonly handleCloseHelp: () => void;
 }
 
 export function useGameplayLayoutControls({
+  compact = false,
+  battleLayout,
   tokens,
   selectedUnitId,
   mapInteraction,
   onUnitSelect,
   onHexClick,
 }: UseGameplayLayoutControlsParams): GameplayLayoutControls {
-  const [minimapVisible, setMinimapVisible] = useState<boolean>(true);
+  // Share one toggle for keyboard and button, with an independent preference
+  // for each layout so rotating a tablet never enables an unwanted overlay.
+  const mode = compact ? 'compact' : battleLayout ? 'battle' : 'desktop';
+  const [minimap, setMinimap] = useState({
+    compact: false,
+    battle: false,
+    desktop: true,
+  });
+  const minimapVisible = minimap[mode];
   const [helpOpen, setHelpOpen] = useState<boolean>(false);
 
   const camera = useCameraControls(mapInteraction ?? noopInteraction);
@@ -61,8 +77,8 @@ export function useGameplayLayoutControls({
     mapInteraction?.setShowLOSOverlay((visible) => !visible);
   }, [mapInteraction]);
   const handleToggleMinimap = useCallback(
-    () => setMinimapVisible((visible) => !visible),
-    [],
+    () => setMinimap((current) => ({ ...current, [mode]: !current[mode] })),
+    [mode],
   );
   const handleToggleHelp = useCallback(
     () => setHelpOpen((visible) => !visible),
@@ -128,8 +144,10 @@ export function useGameplayLayoutControls({
 
   return {
     camera,
+    battleLayout,
     view3d,
     minimapVisible,
+    handleToggleMinimap,
     helpOpen,
     handleTokenClick,
     handleTokenDoubleClick,
@@ -137,5 +155,6 @@ export function useGameplayLayoutControls({
     handleMinimapCenterAt,
     handleMinimapDragPan,
     handleCloseHelp,
+    handleToggleHelp,
   };
 }

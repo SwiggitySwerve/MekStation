@@ -1,0 +1,119 @@
+/**
+ * In the compact tabletop view a cell's
+ * reach price ("R8") was painted on the drafted route shaft and under the
+ * waypoint marker. Per-leg chips, the pivot price and the route total own the
+ * route's prices, so a reach total there reads as a second, conflicting
+ * price. Cells off the route keep their prices and every cell stays clickable.
+ *
+ * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
+ */
+import { fireEvent, render, screen } from '@testing-library/react';
+
+import type {
+  IHexCoordinate,
+  ILocomotionLeg,
+  IMovementRangeHex,
+} from '@/types/gameplay';
+
+import { MovementType } from '@/types/gameplay';
+
+import { HexMapDisplay } from '../HexMapDisplay';
+import { makeToken } from './HexMapDisplay.combatProjection.test-helpers';
+
+function reach(q: number, r: number, mpCost: number): IMovementRangeHex {
+  return {
+    hex: { q, r },
+    mpCost,
+    terrainCost: 1,
+    turningCost: 0,
+    reachable: true,
+    movementType: MovementType.Run,
+    heatGenerated: 2,
+  };
+}
+
+const shaft = reach(0, -1, 4);
+const tip = reach(0, -2, 8);
+const offRoute = [reach(1, -1, 6), reach(-1, 0, 4)];
+const draft: ILocomotionLeg = {
+  from: { hex: { q: 0, r: 0 }, facingChange: 0 },
+  to: { hex: tip.hex, facingChange: 1 },
+  path: [shaft.hex, tip.hex],
+  mpCost: 8,
+};
+
+function mount(onHexClick: (hex: IHexCoordinate) => void) {
+  render(
+    <HexMapDisplay
+      radius={3}
+      projectionMode="tabletop"
+      tokens={[
+        makeToken({
+          unitId: 'argus',
+          isSelected: true,
+          position: { q: 0, r: 0 },
+        }),
+      ]}
+      selectedHex={null}
+      movementRange={[shaft, tip, ...offRoute]}
+      waypoints={{
+        legs: [draft],
+        zoom: 1,
+        routeTotal: { mode: MovementType.Run, mp: 9 },
+      }}
+      onHexClick={onHexClick}
+    />,
+  );
+}
+
+describe('Tabletop reach prices on a drafted route', () => {
+  it('clears the sight area of reach chips, keeping the route cost and price descriptions', () => {
+    const onClick = jest.fn();
+    mount(onClick);
+    const button = screen.getByTestId('overlay-toggle-los');
+    fireEvent.click(button);
+    expect(screen.getByTestId('los-area')).toBeInTheDocument();
+    expect(screen.queryAllByTestId(/^hex-movement-badge-/)).toHaveLength(0);
+    expect(screen.getByTestId('waypoint-route-total')).toHaveTextContent(
+      'Run total 9 MP',
+    );
+    const hex = screen.getByTestId('hex-1--1');
+    expect(hex).toHaveAccessibleName(/run reachable: 6 MP/i);
+    fireEvent.click(hex);
+    expect(onClick).toHaveBeenCalledWith({ q: 1, r: -1 });
+    fireEvent.click(button);
+    expect(screen.getByTestId('hex-movement-badge-1--1')).toBeInTheDocument();
+  });
+
+  it('hides prices along the route and keeps all hexes interactive', () => {
+    const onHexClick = jest.fn();
+    mount(onHexClick);
+    // The route keeps its own prices.
+    expect(screen.getByTestId('waypoint-route-total')).toHaveTextContent(
+      'Run total 9 MP',
+    );
+    expect(screen.getByTestId('pivot-indicator-0--2')).toBeInTheDocument();
+
+    // No reach total on the shaft or under the waypoint marker.
+    expect(screen.queryByTestId('hex-movement-badge-0--1')).toBeNull();
+    expect(screen.queryByTestId('hex-movement-badge-0--2')).toBeNull();
+
+    // Unobstructed reachable cells keep their compact price.
+    for (const cell of offRoute) {
+      const badge = screen.getByTestId(
+        `hex-movement-badge-${cell.hex.q}-${cell.hex.r}`,
+      );
+      expect(badge.querySelector('text')).toHaveTextContent(`R${cell.mpCost}`);
+    }
+
+    // Route and off-route cells still own their hit path and description.
+    for (const cell of [shaft, tip, ...offRoute]) {
+      const hex = screen.getByTestId(`hex-${cell.hex.q}-${cell.hex.r}`);
+      expect(hex).toHaveAccessibleName(
+        new RegExp(`run reachable: ${cell.mpCost} MP`, 'i'),
+      );
+      fireEvent.click(hex);
+      expect(onHexClick).toHaveBeenLastCalledWith(cell.hex);
+    }
+  });
+});

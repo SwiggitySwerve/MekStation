@@ -11,7 +11,10 @@ import type {
   IUnitToken,
 } from '@/types/gameplay';
 
-import { createTabletopProjection } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
+import {
+  createTabletopProjection,
+  tabletopFrontNeighbour,
+} from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import {
   Facing,
   GameSide,
@@ -20,6 +23,10 @@ import {
 } from '@/types/gameplay';
 import { coordToKey, hexesInRange } from '@/utils/gameplay/hexMath';
 
+import {
+  BattleSurface,
+  type IBattleSurface,
+} from '../../compactBattle/BattleSurface';
 import {
   movementChipKeepouts,
   type ILabelMovementSource,
@@ -106,6 +113,29 @@ function draw(
 describe('tabletop tags keep off compact movement cost chips', () => {
   const unit = mech({});
 
+  // @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
+  it.each([0.32, 0.75, 1.6])(
+    'protects a route annotation even with no individual cost chips at scale %p',
+    (scale) => {
+      const actor = mech({ isSelected: true });
+      const original = draw([actor], scale);
+      const previous = tagRect(original.container, actor, scale);
+      original.unmount();
+      const price = { ...previous, width: 112, height: 20 };
+      const { container } = render(
+        <svg>
+          <TabletopLabels
+            tokens={[actor]}
+            projection={projection}
+            scale={scale}
+            overlayKeepouts={[price]}
+          />
+        </svg>,
+      );
+      expect(rectsOverlap(tagRect(container, actor, scale), price)).toBe(false);
+    },
+  );
+
   /** A reachable cell near the unit whose chip the plain plate covers. */
   function coveredCell(scale: number): IMovementRangeHex {
     const { container, unmount } = draw([unit], scale);
@@ -144,6 +174,47 @@ describe('tabletop tags keep off compact movement cost chips', () => {
     },
   );
 
+  it('keeps the selected unit name clear of a dense field of movement costs and toolbar', () => {
+    const actor = mech({ isSelected: true, name: 'Atlas AS7-D' });
+    const scale = 0.65;
+    const options = hexesInRange(actor.position, 3)
+      .filter((hex) => hex.q !== 0 || hex.r !== 0)
+      .map((hex) => walk(hex));
+    const lookup = lookupOf(options);
+    const controls = [{ x: -185, y: -200, width: 220, height: 44 }];
+    const { container } = render(
+      <svg>
+        <TabletopLabels
+          tokens={[actor]}
+          projection={projection}
+          scale={scale}
+          visibleRect={{
+            x: -185 / scale,
+            y: -200 / scale,
+            width: 375 / scale,
+            height: 400 / scale,
+          }}
+          overlayKeepouts={controls}
+          movementLookup={lookup}
+        />
+      </svg>,
+    );
+    const plate = tagRect(container, actor, scale);
+    const obstacles = movementChipKeepouts(
+      [actor.position],
+      lookup,
+      projection.screen,
+      scale,
+      { rotationStep: 0, occupied: new Set(), protectTaps: true },
+    );
+    expect(
+      container.querySelector('[data-testid="tabletop-label"]'),
+    ).toHaveTextContent('Atlas');
+    expect(
+      [...obstacles, ...controls].some((rect) => rectsOverlap(rect, plate)),
+    ).toBe(false);
+  });
+
   it('ignores the lookup when none is given (detail view)', () => {
     const scale = 1;
     const cell = coveredCell(scale);
@@ -166,8 +237,94 @@ describe('tabletop tags keep off compact movement cost chips', () => {
   });
 });
 
+// @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+it.each([GameSide.Player, GameSide.Opponent])(
+  'uses the direction mark when every plate would be under a firing rail for %s',
+  (side) => {
+    const unit = mech({ side, name: 'Hunchback HBK-4G' });
+    const surface = {
+      shooting: { id: 'actor' },
+      focusedId: null,
+      canFocus: () => side === GameSide.Player,
+    } as unknown as IBattleSurface;
+    const rails = [
+      { x: -150, y: -150, width: 125, height: 300 },
+      { x: 25, y: -150, width: 125, height: 300 },
+    ];
+    const { container, getByTestId } = render(
+      <BattleSurface.Provider value={surface}>
+        <svg>
+          <TabletopLabels
+            tokens={[unit]}
+            projection={projection}
+            scale={1}
+            visibleRect={{ x: -150, y: -150, width: 300, height: 300 }}
+            overlayKeepouts={rails}
+          />
+        </svg>
+      </BattleSurface.Provider>,
+    );
+    const tag = getByTestId('tabletop-label');
+    expect(tag).toHaveAccessibleName(/Hunchback/i);
+    expect(tag).toHaveAttribute('data-detail', 'arrow');
+    const rect = tagRect(container, unit, 1);
+    expect(rails.some((rail) => rectsOverlap(rect, rail))).toBe(false);
+  },
+);
+
 describe('movementChipKeepouts', () => {
   const screen = (hex: IHexCoordinate) => ({ x: hex.q * 100, y: hex.r * 50 });
+
+  /** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+  it.each([0, 1, 2, 3, 4, 5] as const)(
+    'protects the tap centre as well as the displaced cost behind a unit at heading %i',
+    (rotationStep) => {
+      const hex = { q: 0, r: 0 };
+      const front = tabletopFrontNeighbour(hex, rotationStep);
+      const occupied = new Set([coordToKey(front)]);
+      const layer = lookupOf([walk(hex)]);
+      const [badge] = movementChipKeepouts([front], layer, screen, 1, {
+        rotationStep,
+        occupied,
+      });
+      expect(badge.y + badge.height).toBeLessThan(0);
+      const protectedAreas = movementChipKeepouts([front], layer, screen, 1, {
+        rotationStep,
+        occupied,
+        protectTaps: true,
+      });
+      expect(protectedAreas).toContainEqual(badge);
+      expect(
+        protectedAreas.some(
+          (rect) =>
+            rect.x < 0 &&
+            rect.y < 0 &&
+            rect.x + rect.width > 0 &&
+            rect.y + rect.height > 0,
+        ),
+      ).toBe(true);
+    },
+  );
+
+  /** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+  it('also reserves outer reachable cells when a focused name has to move beyond nearby slots', () => {
+    const far = { q: 4, r: 0 };
+    const layer = lookupOf([
+      walk(far),
+      { ...walk({ q: 5, r: 0 }), reachable: false },
+    ]);
+    const areas = movementChipKeepouts([{ q: 0, r: 0 }], layer, screen, 1, {
+      rotationStep: 0,
+      occupied: new Set(),
+      protectTaps: true,
+    });
+    expect(areas).toHaveLength(2);
+    expect(
+      areas.every(
+        (rect) => rect.x < screen(far).x && rect.x + rect.width > screen(far).x,
+      ),
+    ).toBe(true);
+  });
 
   it('reads only reachable cells within two rings, once each, scaled', () => {
     const cells = [
@@ -186,13 +343,25 @@ describe('movementChipKeepouts', () => {
       2,
     );
     expect(rects).toHaveLength(2);
-    expect(rects).toContainEqual({ x: -24, y: -114, width: 48, height: 28 });
-    expect(rects).toContainEqual({
-      x: 200 - 29,
-      y: -114,
-      width: 58,
-      height: 28,
-    });
+    // At scale 2 the chip font holds its 13 px cap: 0.65 of the 1:1 chip.
+    const close = (r: {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    }) =>
+      expect.objectContaining({
+        x: expect.closeTo(r.x),
+        y: expect.closeTo(r.y),
+        width: expect.closeTo(r.width),
+        height: expect.closeTo(r.height),
+      });
+    expect(rects).toContainEqual(
+      close({ x: -15.6, y: -109.1, width: 31.2, height: 18.2 }),
+    );
+    expect(rects).toContainEqual(
+      close({ x: 200 - 18.85, y: -109.1, width: 37.7, height: 18.2 }),
+    );
   });
 
   it('returns nothing for an empty lookup or a bad scale', () => {

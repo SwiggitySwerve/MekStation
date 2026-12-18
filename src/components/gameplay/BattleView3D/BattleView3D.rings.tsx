@@ -4,7 +4,9 @@
  * valid target (red), a larger, thicker circle for the locked target that
  * pulses like MechToken's (static under reduced motion), and a dashed amber
  * circle for a secondary target. Untargeted units get no ring; their body
- * colour carries the side. One instanced mesh per ring kind.
+ * colour carries the side. One instanced mesh per ring kind. The current
+ * actor has a directional chevron even when a different unit is selected.
+ * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 
 import { useFrame, useThree } from '@react-three/fiber';
@@ -21,6 +23,23 @@ import {
 
 const selectionGeometry = new THREE.RingGeometry(0.66, 0.82, 6, 1, 0);
 const activeGeometry = new THREE.RingGeometry(0.86, 1.08, 40);
+// Flat local +y maps to world north (-z) before applying the token facing.
+const facingGeometry = new THREE.ShapeGeometry(
+  new THREE.Shape([
+    new THREE.Vector2(0, 0.32),
+    new THREE.Vector2(0.36, -0.23),
+    new THREE.Vector2(0, -0.09),
+    new THREE.Vector2(-0.36, -0.23),
+  ]),
+);
+// Tactical marks are part of the HUD. A tree or ridge must not conceal
+// which unit can act, or turn a locked target into an unmarked one.
+const markMaterial = {
+  transparent: true,
+  depthTest: false,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+} as const;
 const DASH_COUNT = 12;
 const DASH_STEP = (Math.PI * 2) / DASH_COUNT;
 const dashGeometry = new THREE.RingGeometry(
@@ -63,6 +82,7 @@ export function Rings({
   readonly reducedMotion: boolean;
 }): React.ReactElement {
   const invalidate = useThree((state) => state.invalidate);
+  const actor = tokens.find((token) => token.isActive);
   const selected = useMemo(
     () =>
       tokens.flatMap((token) =>
@@ -110,6 +130,7 @@ export function Rings({
         ring.setColorAt(i, new THREE.Color(colour));
       });
       ring.instanceMatrix.needsUpdate = true;
+      ring.computeBoundingSphere();
       if (ring.instanceColor) ring.instanceColor.needsUpdate = true;
     }
     placeActiveRef.current(STATIC_RING_PULSE.grow, STATIC_RING_PULSE.opacity);
@@ -124,6 +145,7 @@ export function Rings({
         }
       });
       dashes.instanceMatrix.needsUpdate = true;
+      dashes.computeBoundingSphere();
     }
     invalidate();
   }, [selected, active, secondary, reducedMotion, invalidate]);
@@ -147,9 +169,10 @@ export function Rings({
           key={`selection-${selected.length}`}
           ref={selectionMesh}
           args={[selectionGeometry, undefined, selected.length]}
+          renderOrder={4}
           raycast={() => null}
         >
-          <meshBasicMaterial side={THREE.DoubleSide} />
+          <meshBasicMaterial {...markMaterial} />
         </instancedMesh>
       )}
       {active.length > 0 && (
@@ -157,13 +180,14 @@ export function Rings({
           key={`active-${active.length}`}
           ref={activeMesh}
           args={[activeGeometry, undefined, active.length]}
+          renderOrder={4}
+          frustumCulled={false}
           raycast={() => null}
         >
           <meshBasicMaterial
             ref={activeMaterial}
             color={TARGET_MARK_COLOURS.active}
-            side={THREE.DoubleSide}
-            transparent
+            {...markMaterial}
           />
         </instancedMesh>
       )}
@@ -172,13 +196,38 @@ export function Rings({
           key={`secondary-${secondary.length}`}
           ref={dashMesh}
           args={[dashGeometry, undefined, secondary.length * DASH_COUNT]}
+          renderOrder={4}
           raycast={() => null}
         >
           <meshBasicMaterial
             color={TARGET_MARK_COLOURS.secondary}
-            side={THREE.DoubleSide}
+            {...markMaterial}
           />
         </instancedMesh>
+      )}
+      {actor && (
+        <group
+          matrix={ringMatrix(actor, 0.06, 1, actor.rotationY)}
+          matrixAutoUpdate={false}
+        >
+          <mesh
+            geometry={facingGeometry}
+            position-y={0.82}
+            renderOrder={5}
+            raycast={() => null}
+          >
+            <meshBasicMaterial {...markMaterial} color="#0f172a" />
+          </mesh>
+          <mesh
+            geometry={facingGeometry}
+            position-y={0.82}
+            scale={0.7}
+            renderOrder={6}
+            raycast={() => null}
+          >
+            <meshBasicMaterial {...markMaterial} color="#f8fafc" />
+          </mesh>
+        </group>
       )}
     </group>
   );

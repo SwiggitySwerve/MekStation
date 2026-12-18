@@ -1,11 +1,24 @@
 /** @spec openspec/specs/tactical-map-interface/spec.md */
 import React, { useCallback, useMemo } from 'react';
 
-import type { IUnitToken } from '@/types/gameplay';
+import type { GameSide, IUnitToken } from '@/types/gameplay';
 
-import type { ILabelMovementSource } from '../tabletop/labelKeepouts';
 import type { IBoardSurroundSceneryRequest } from './HexMapDisplay.boardSurroundTabletop';
+import type { ViewportFrame } from './useMapInteraction.fitInsets';
 
+import {
+  showTipBadge,
+  waypointBadge,
+  waypointKeepouts,
+} from '../overlays/waypointBadge';
+import {
+  WaypointLayer,
+  type WaypointLayerProps,
+} from '../overlays/WaypointLayer';
+import {
+  movementChipKeepouts,
+  type ILabelMovementSource,
+} from '../tabletop/labelKeepouts';
 import { TabletopLabels } from '../tabletop/TabletopLabels';
 import {
   TabletopScenery,
@@ -17,7 +30,9 @@ import {
   type BoardSurroundLayerProps,
 } from './HexMapDisplay.boardSurroundLayer';
 import {
+  TabletopWaypointContext,
   useCompactTabletop,
+  useTabletopOccupied,
   useTabletopProjection,
   useTabletopScale,
   useTabletopVisibleRect,
@@ -48,13 +63,21 @@ export function TabletopDefs(): React.ReactElement | null {
 }
 
 export function MapHeadingPlates({
+  viewerSide,
+  children,
   tokens,
   moving,
+  waypoints,
   targetUnitId,
   movementLookup,
+  controlInsets,
 }: {
+  readonly viewerSide?: GameSide | null;
+  readonly children?: React.ReactNode;
   readonly tokens: readonly IUnitToken[];
   readonly moving: ReadonlyMap<string, unknown>;
+  readonly controlInsets?: readonly ViewportFrame[];
+  readonly waypoints?: WaypointLayerProps;
   readonly targetUnitId?: string | null;
   /** The cells' projection frame; its cost chips are keep-outs when compact. */
   readonly movementLookup?: ReadonlyMap<string, ILabelMovementSource>;
@@ -62,6 +85,7 @@ export function MapHeadingPlates({
   const projection = useTabletopProjection();
   // Detail view draws long cost badges and keeps today's plate layout.
   const compact = useCompactTabletop();
+  const occupied = useTabletopOccupied();
   const scale = useTabletopScale();
   const visibleRect = useTabletopVisibleRect();
   // A moving unit carries its own direction mark on the interpolated pose.
@@ -69,16 +93,83 @@ export function MapHeadingPlates({
     () => (moving.size ? tokens.filter((t) => !moving.has(t.unitId)) : tokens),
     [tokens, moving],
   );
+  const controls = useMemo(() => {
+    if (!visibleRect || !controlInsets?.length) return [];
+    // The fixed controls are relative to the viewport. Labels and movement
+    // costs use screen pixels relative to the projected world origin.
+    return controlInsets
+      .filter((r) => r.width > 0 && r.height > 0)
+      .map((r) => ({
+        ...r,
+        x: r.x + visibleRect.x * scale,
+        y: r.y + visibleRect.y * scale,
+      }));
+  }, [controlInsets, visibleRect, scale]);
+  // Use the same turn and leg prices for both the route total and unit names.
+  const reserved = useMemo(() => {
+    const route = waypointKeepouts(waypoints, projection, scale);
+    return route ? [...route, ...controls] : controls;
+  }, [waypoints, projection, scale, controls]);
+  const tip = useMemo(() => {
+    const last = waypoints?.legs.at(-1);
+    if (!last || !waypoints || !showTipBadge(waypoints)) return undefined;
+    const chips =
+      compact && movementLookup && projection
+        ? movementChipKeepouts(
+            [last.to.hex],
+            movementLookup,
+            projection.screen,
+            scale,
+            {
+              rotationStep: projection.rotationStep,
+              occupied,
+              // This badge stays at 12px on screen, so zooming out can
+              // carry it past the immediate neighbours of the route tip.
+              protectTaps: true,
+            },
+          )
+        : [];
+    return waypointBadge(
+      last,
+      waypoints.routeTotal,
+      projection,
+      scale,
+      visibleRect,
+      [...reserved, ...chips],
+    );
+  }, [
+    waypoints,
+    projection,
+    scale,
+    visibleRect,
+    compact,
+    movementLookup,
+    occupied,
+    reserved,
+  ]);
+  const overlayKeepouts = useMemo(
+    () => (tip ? [...reserved, tip.rect] : reserved),
+    [reserved, tip],
+  );
+  const foreground = (
+    <TabletopWaypointContext.Provider value={tip}>
+      {waypoints && <WaypointLayer {...waypoints} />}
+      {children}
+    </TabletopWaypointContext.Provider>
+  );
+  if (!projection) return foreground;
   return (
-    projection && (
-      <TabletopLabels
-        projection={projection}
-        tokens={stationary}
-        scale={scale}
-        visibleRect={visibleRect}
-        targetUnitId={targetUnitId}
-        movementLookup={compact ? movementLookup : null}
-      />
-    )
+    <TabletopLabels
+      viewerSide={viewerSide}
+      overlayKeepouts={overlayKeepouts}
+      projection={projection}
+      tokens={stationary}
+      scale={scale}
+      visibleRect={visibleRect}
+      targetUnitId={targetUnitId}
+      movementLookup={compact ? movementLookup : null}
+    >
+      {foreground}
+    </TabletopLabels>
   );
 }

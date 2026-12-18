@@ -5,6 +5,9 @@ import type {
   MapIsometricRotationStep,
 } from '@/types/gameplay';
 
+import type { IMovementBandCell } from '../turnSequence/movementBands';
+import type { IMovementTrace } from '../turnSequence/movementTraceModel';
+
 /**
  * Board inputs shared with `HexMapDisplay`: the same radius, terrain, tokens
  * and handlers the SVG board receives from `GameplayMapPanel`.
@@ -23,6 +26,16 @@ export interface BattleView3DBoardProps {
    * `isValidTarget` applies, as on the SVG board.
    */
   readonly validTargetUnitIds?: ReadonlySet<string>;
+  /**
+   * Visible movement routes (`visibleMovementTraces`), drawn on the hex tops
+   * in their side colour; a draft route is pending and animates.
+   */
+  readonly traces?: readonly IMovementTrace[];
+  /**
+   * The selected unit's classified movement bands (`movementBands`), drawn as
+   * mode tints with walk / run and evasion contours. Absent draws none.
+   */
+  readonly movementBands?: readonly IMovementBandCell[];
 }
 
 /** Props of the lazily loaded WebGL scene (the only module importing three). */
@@ -39,6 +52,8 @@ export interface BattleView3DSceneProps extends BattleView3DBoardProps {
 export interface IBattleView3DE2EProbe {
   readonly frameCount: () => number;
   readonly renderer: string;
+  /** ID on the actual submitted paint mesh. Empty for procedural contacts. */
+  readonly miniatureId?: (unitId: string) => string | null;
   readonly stats: () => { readonly calls: number; readonly triangles: number };
   readonly projectUnit: (
     unitId: string,

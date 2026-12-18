@@ -32,7 +32,11 @@ import {
   movementProjectionSourceMetadata,
   tacticalProjectionDataAttributes,
 } from './HexMapDisplay.tacticalProjectionAttributes';
-import { useTabletopOccupied, useTabletopProjection } from './TabletopContext';
+import {
+  useTabletopOccupied,
+  useTabletopProjection,
+  useTabletopScale,
+} from './TabletopContext';
 
 export function formatMovementReachBadgeLabel(
   movementInfo: IMovementRangeHex,
@@ -150,19 +154,20 @@ export function MovementReachBadge({
 }): React.ReactElement | null {
   const projection = useTabletopProjection();
   const occupied = useTabletopOccupied();
+  const scale = useTabletopScale();
   if (!movementInfo?.reachable) return null;
 
   // Compact geometry has one owner; the tabletop tag layout reads it too.
+  // No chip fits a hex this small on screen: the band outlines carry it.
   const chip = compact
-    ? compactMovementChip(
-        movementInfo,
-        x,
-        y,
-        projection
+    ? compactMovementChip(movementInfo, x, y, {
+        scale,
+        ...(projection
           ? { rotationStep: projection.rotationStep, occupied }
-          : undefined,
-      )
+          : {}),
+      })
     : null;
+  if (compact && !chip) return null;
   const label = chip ? chip.label : formatMovementReachBadgeLabel(movementInfo);
   const title = formatMovementReachBadgeTitle(movementInfo);
   const movementOptions = movementInfo.movementModeOptions ?? [];
@@ -220,7 +225,7 @@ export function MovementReachBadge({
       text={{
         x,
         y: chip ? chip.textY : y + 16,
-        fontSize: compact ? 10 : 8,
+        fontSize: chip ? chip.fontSize : 8,
         fontWeight: 'bold',
         fill: '#ecfdf5',
       }}

@@ -68,6 +68,47 @@ function mount() {
 }
 
 describe('playable tabletop', () => {
+  /** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+  it('paints the foreground unit above a selected rear base after every camera turn', () => {
+    const rear = { ...own, name: 'Atlas AS7-D', isSelected: true };
+    const front = {
+      ...own,
+      unitId: 'two',
+      name: 'Marauder MAD-3R',
+      position: { q: 0, r: 1 },
+    };
+    render(
+      <HexMapDisplay
+        projectionMode="tabletop"
+        radius={2}
+        selectedHex={rear.position}
+        tokens={[front, rear]}
+        hexTerrain={terrain}
+      />,
+    );
+    const grid = screen.getByTestId('hex-grid');
+    const lookup = new Map(terrain.map((t) => [coordToKey(t.coordinate), t]));
+    const order: string[] = [];
+    const expected: string[] = [];
+    for (const step of [0, 1, 2, 3, 4, 5] as const) {
+      const camera = createTabletopProjection(
+        generateHexesInRadius(2),
+        lookup,
+        step,
+      );
+      const near =
+        camera.screen(front.position).y > camera.screen(rear.position).y
+          ? front
+          : rear;
+      const tokens = within(grid).getAllByTestId(/^unit-token-(one|two)$/);
+      expect(tokens).toHaveLength(2);
+      order.push(tokens[1].getAttribute('data-testid')!);
+      expected.push('unit-token-' + near.unitId);
+      fireEvent.keyDown(grid, { key: 'e' });
+    }
+    expect(order).toEqual(expected);
+  });
+
   it('has one raised tile per real hex, one heading per visible piece and no live metadata for unseen contacts', () => {
     const { layer } = mount();
     expect(
@@ -101,8 +142,35 @@ describe('playable tabletop', () => {
       expect(layer.outerHTML).not.toContain('Classified');
     }
   });
+  /** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+  it('offers exploration without selection instructions or an Enter action on a read-only board', () => {
+    render(
+      <HexMapDisplay
+        projectionMode="tabletop"
+        radius={2}
+        selectedHex={null}
+        tokens={[own, concealed, ghost]}
+        hexTerrain={terrain}
+      />,
+    );
+    const grid = screen.getByTestId('hex-grid');
+    expect(grid).toHaveAttribute(
+      'aria-description',
+      expect.stringMatching(/Arrow keys.*Q and E/),
+    );
+    expect(grid.getAttribute('aria-description')).not.toMatch(/Enter|selects/i);
+    grid.focus();
+    fireEvent.keyDown(grid, { key: 'ArrowDown' });
+    expect(screen.getByText(/Hex 0,1\. Elevation -2\./i)).toHaveTextContent(
+      /Unknown contact/,
+    );
+    expect(fireEvent.keyDown(grid, { key: 'Enter' })).toBe(true);
+  });
   it('offers the observed contact to keyboard users without announcing its live identity', () => {
     const { grid, onTokenClick } = mount();
+    expect(grid.getAttribute('aria-description')).toContain(
+      'Enter selects a unit or hex',
+    );
     grid.focus();
     fireEvent.keyDown(grid, { key: 'ArrowDown' });
     fireEvent.keyDown(grid, { key: 'Enter' });

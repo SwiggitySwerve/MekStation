@@ -18,7 +18,7 @@ import type { IHexCoordinate } from '@/types/gameplay';
 import type { ITabletopProjection } from './tabletopProjection';
 
 import { hexToPixel } from './renderHelpers';
-import { useTabletopProjection } from './TabletopContext';
+import { useTabletopProjection, useTabletopScale } from './TabletopContext';
 
 export interface IOverlayPoint {
   readonly x: number;
@@ -81,5 +81,26 @@ export function OverlayUpright({
     >
       <g transform={projection.upright}>{children(LOCAL_ORIGIN)}</g>
     </g>
+  );
+}
+
+/** Keep a readout in CSS pixels around its lifted anchor at every board zoom. */
+export function ScreenSizedOverlay({
+  projection,
+  anchor,
+  children,
+}: OverlayUprightProps): React.ReactElement {
+  const scale = useTabletopScale();
+  const inverse = scale > 0 ? 1 / scale : 1;
+  return (
+    <OverlayUpright projection={projection} anchor={anchor}>
+      {(origin) => (
+        <g
+          transform={`translate(${origin.x} ${origin.y}) scale(${inverse}) translate(${-origin.x} ${-origin.y})`}
+        >
+          {children(origin)}
+        </g>
+      )}
+    </OverlayUpright>
   );
 }

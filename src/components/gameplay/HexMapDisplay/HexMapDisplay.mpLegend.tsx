@@ -1,48 +1,66 @@
+// @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
 import React from 'react';
+
+import { HEX_COLORS } from '@/constants/hexMap';
 
 import type {
   MapMovementKind,
   MapMovementPointLegendState,
 } from './HexMapDisplay.types';
 
+import { GAIT_CHEVRONS } from '../turnSequence/movementTraceModel';
 import { formatMovementModeLabel } from './HexCell.labels';
+import {
+  BLOCKED_TILE,
+  bandEdgeFor,
+  EvasionKeyItem,
+  INK,
+  RouteKeyItem,
+  TileGlyph,
+  type ILegendTile,
+} from './HexMapDisplay.mpLegendGlyphs';
 
 interface MapMovementPointLegendProps extends MapMovementPointLegendState {
   readonly onMovementModeSelect?: (mode: MapMovementKind) => void;
 }
 
-interface MovementLegendKindConfig {
+interface MovementLegendKindConfig extends ILegendTile {
   readonly kind: MapMovementKind;
   readonly label: string;
   readonly nonColorEncoding?: string;
   readonly nonColorEncodingLabel?: string;
-  readonly swatchClassName: string;
 }
 
-interface MovementLegendButtonProps {
-  readonly active: MapMovementKind;
-  readonly config: MovementLegendKindConfig;
-  readonly jumpAvailable: boolean;
-  readonly movementModeLabel?: string;
-  readonly mp?: number;
-  readonly onMovementModeSelect?: (mode: MapMovementKind) => void;
-}
+const NON_COLOR_ENCODINGS =
+  'blocked:cross-hatch|run:dashed-border|jump:diagonal-hatch';
+const BLOCKED_LABEL =
+  'Blocked movement projection; non-color encoding cross-hatch and blocked marker';
 
 const MOVEMENT_LEGEND_KINDS: readonly MovementLegendKindConfig[] = [
-  { kind: 'walk', label: 'Walk', swatchClassName: 'bg-cyan-400' },
+  {
+    kind: 'walk',
+    label: 'Walk',
+    fill: HEX_COLORS.movementRangeWalk,
+    edge: { colour: HEX_COLORS.movementBandWalkEdge, dashed: false },
+    chevrons: GAIT_CHEVRONS.walk,
+  },
   {
     kind: 'run',
     label: 'Run',
+    fill: HEX_COLORS.movementRangeRun,
+    edge: { colour: HEX_COLORS.movementBandRunEdge, dashed: true },
+    chevrons: GAIT_CHEVRONS.run,
     nonColorEncoding: 'dashed-border',
     nonColorEncodingLabel: 'dashed border for run-only tiles',
-    swatchClassName: 'bg-yellow-500',
   },
   {
     kind: 'jump',
     label: 'Jump',
+    fill: HEX_COLORS.movementRangeJump,
+    chevrons: GAIT_CHEVRONS.jump,
+    hatch: { colour: INK, paths: ['M0 11L5 1', 'M5 11L10 1', 'M10 11L15 1'] },
     nonColorEncoding: 'diagonal-hatch',
     nonColorEncodingLabel: 'diagonal hatch',
-    swatchClassName: 'bg-red-500',
   },
 ];
 
@@ -53,32 +71,35 @@ function movementLegendDisabledReason(
   return kind === 'jump' && !jumpAvailable ? 'No jump capability' : undefined;
 }
 
-function movementLegendStateLabel({
-  disabledReason,
-  isActive,
-  label,
-  movementModeLabel,
-  nonColorEncodingLabel,
-  mp,
-}: {
-  readonly disabledReason?: string;
-  readonly isActive: boolean;
-  readonly label: string;
-  readonly movementModeLabel?: string;
-  readonly nonColorEncodingLabel?: string;
-  readonly mp?: number;
-}): string {
-  const stateParts = [
-    `${label} movement range`,
-    isActive ? 'active' : 'inactive',
-  ];
-  if (mp !== undefined) stateParts.push(`${mp} MP`);
-  if (movementModeLabel) stateParts.push(`motive ${movementModeLabel}`);
-  if (nonColorEncodingLabel) {
-    stateParts.push(`non-color encoding ${nonColorEncodingLabel}`);
+/** Interactive buttons report active state ("disabled: …"); the passive key
+ * has none ("unavailable: …"). */
+function movementLegendLabel(
+  config: MovementLegendKindConfig,
+  {
+    disabledReason,
+    isActive,
+    movementModeLabel,
+    mp,
+  }: {
+    readonly disabledReason?: string;
+    readonly isActive?: boolean;
+    readonly movementModeLabel?: string;
+    readonly mp?: number;
+  },
+): string {
+  const parts = [`${config.label} movement range`];
+  if (isActive !== undefined) parts.push(isActive ? 'active' : 'inactive');
+  if (mp !== undefined) parts.push(`${mp} MP`);
+  if (movementModeLabel) parts.push(`motive ${movementModeLabel}`);
+  if (config.nonColorEncodingLabel) {
+    parts.push(`non-color encoding ${config.nonColorEncodingLabel}`);
   }
-  if (disabledReason) stateParts.push(`disabled: ${disabledReason}`);
-  return stateParts.join('; ');
+  if (disabledReason) {
+    parts.push(
+      `${isActive === undefined ? 'unavailable' : 'disabled'}: ${disabledReason}`,
+    );
+  }
+  return parts.join('; ');
 }
 
 function MovementLegendButton({
@@ -88,20 +109,19 @@ function MovementLegendButton({
   movementModeLabel,
   mp,
   onMovementModeSelect,
-}: MovementLegendButtonProps): React.ReactElement {
-  const { kind, label, swatchClassName } = config;
+}: {
+  readonly active: MapMovementKind;
+  readonly config: MovementLegendKindConfig;
+  readonly jumpAvailable: boolean;
+  readonly movementModeLabel?: string;
+  readonly mp?: number;
+  readonly onMovementModeSelect?: (mode: MapMovementKind) => void;
+}): React.ReactElement {
+  const { kind, label } = config;
   const isActive = active === kind;
   const disabledReason = movementLegendDisabledReason(kind, jumpAvailable);
   const isSelectable =
     Boolean(onMovementModeSelect) && !isActive && !disabledReason;
-  const stateLabel = movementLegendStateLabel({
-    disabledReason,
-    isActive,
-    label,
-    movementModeLabel,
-    nonColorEncodingLabel: config.nonColorEncodingLabel,
-    mp,
-  });
 
   return (
     <button
@@ -114,44 +134,28 @@ function MovementLegendButton({
       data-disabled={disabledReason ? 'true' : undefined}
       data-disabled-reason={disabledReason}
       data-non-color-encoding={config.nonColorEncoding}
+      data-band-edge={bandEdgeFor(config)}
+      data-chevrons={config.chevrons}
       data-selectable={isSelectable ? 'true' : undefined}
       data-mp={mp}
       aria-pressed={isActive}
       aria-disabled={!isSelectable}
-      aria-label={stateLabel}
+      aria-label={movementLegendLabel(config, {
+        disabledReason,
+        isActive,
+        movementModeLabel,
+        mp,
+      })}
       tabIndex={isSelectable ? 0 : -1}
       title={disabledReason}
       onClick={() => {
         if (isSelectable) onMovementModeSelect?.(kind);
       }}
     >
-      <span className={`inline-block h-3 w-3 rounded-sm ${swatchClassName}`} />
+      <TileGlyph tile={config} />
       <span>{mp === undefined ? label : `${label} ${mp}MP`}</span>
     </button>
   );
-}
-
-function movementKeyLabel({
-  disabledReason,
-  label,
-  movementModeLabel,
-  nonColorEncodingLabel,
-  mp,
-}: {
-  readonly disabledReason?: string;
-  readonly label: string;
-  readonly movementModeLabel?: string;
-  readonly nonColorEncodingLabel?: string;
-  readonly mp?: number;
-}): string {
-  const parts = [`${label} movement range`];
-  if (mp !== undefined) parts.push(`${mp} MP`);
-  if (movementModeLabel) parts.push(`motive ${movementModeLabel}`);
-  if (nonColorEncodingLabel) {
-    parts.push(`non-color encoding ${nonColorEncodingLabel}`);
-  }
-  if (disabledReason) parts.push(`unavailable: ${disabledReason}`);
-  return parts.join('; ');
 }
 
 /**
@@ -175,7 +179,7 @@ function MapMovementKey({
       className="bg-surface-base/80 text-text-theme-secondary pointer-events-none absolute bottom-20 left-2 flex max-w-[calc(100%-12rem)] flex-wrap items-center gap-x-2 gap-y-0.5 rounded px-1.5 py-1 text-[11px] leading-tight shadow lg:bottom-2 lg:max-w-none"
       data-testid="mp-legend"
       data-legend-presentation="key"
-      data-non-color-encodings="blocked:cross-hatch|run:dashed-border|jump:diagonal-hatch"
+      data-non-color-encodings={NON_COLOR_ENCODINGS}
       data-movement-mode={movementMode}
       data-walk-mp={mpByKind.walk}
       data-run-mp={mpByKind.run}
@@ -183,60 +187,49 @@ function MapMovementKey({
       role="group"
       aria-label="Movement range key"
     >
-      {MOVEMENT_LEGEND_KINDS.map(
-        ({
+      {MOVEMENT_LEGEND_KINDS.map((config) => {
+        const { kind, label } = config;
+        const mp = mpByKind[kind];
+        const disabledReason = movementLegendDisabledReason(
           kind,
-          label,
-          nonColorEncoding,
-          nonColorEncodingLabel,
-          swatchClassName,
-        }) => {
-          const mp = mpByKind[kind];
-          const disabledReason = movementLegendDisabledReason(
-            kind,
-            jumpAvailable,
-          );
-          return (
-            <span
-              key={kind}
-              className={`flex items-center gap-1 ${disabledReason ? 'opacity-40' : ''}`}
-              data-testid={`mp-legend-${kind}`}
-              data-disabled={disabledReason ? 'true' : undefined}
-              data-disabled-reason={disabledReason}
-              data-non-color-encoding={nonColorEncoding}
-              data-mp={mp}
-              aria-label={movementKeyLabel({
-                disabledReason,
-                label,
-                movementModeLabel,
-                nonColorEncodingLabel,
-                mp,
-              })}
-              title={disabledReason}
-            >
-              <span
-                aria-hidden="true"
-                className={`inline-block h-2.5 w-2.5 rounded-sm ${swatchClassName}`}
-              />
-              <span aria-hidden="true">
-                {mp === undefined ? label : `${label} ${mp}`}
-              </span>
+          jumpAvailable,
+        );
+        return (
+          <span
+            key={kind}
+            className={`flex items-center gap-1 ${disabledReason ? 'opacity-40' : ''}`}
+            data-testid={`mp-legend-${kind}`}
+            data-disabled={disabledReason ? 'true' : undefined}
+            data-disabled-reason={disabledReason}
+            data-non-color-encoding={config.nonColorEncoding}
+            data-band-edge={bandEdgeFor(config)}
+            data-chevrons={config.chevrons}
+            data-mp={mp}
+            aria-label={movementLegendLabel(config, {
+              disabledReason,
+              movementModeLabel,
+              mp,
+            })}
+            title={disabledReason}
+          >
+            <TileGlyph tile={config} />
+            <span aria-hidden="true">
+              {mp === undefined ? label : `${label} ${mp}`}
             </span>
-          );
-        },
-      )}
+          </span>
+        );
+      })}
       <span
         className="flex items-center gap-1"
         data-testid="mp-legend-blocked"
         data-non-color-encoding="cross-hatch"
-        aria-label="Blocked movement projection; non-color encoding cross-hatch and blocked marker"
+        aria-label={BLOCKED_LABEL}
       >
-        <span
-          aria-hidden="true"
-          className="border-border-theme bg-surface-raised inline-block h-2.5 w-2.5 rounded-sm border"
-        />
+        <TileGlyph tile={BLOCKED_TILE} />
         <span aria-hidden="true">Blocked</span>
       </span>
+      <EvasionKeyItem />
+      <RouteKeyItem />
     </div>
   );
 }
@@ -275,7 +268,7 @@ export function MapMovementPointLegend({
     <div
       className="bg-surface-base/90 pointer-events-none absolute bottom-4 left-4 flex flex-col gap-1 rounded p-2 text-xs shadow"
       data-testid="mp-legend"
-      data-non-color-encodings="blocked:cross-hatch|run:dashed-border|jump:diagonal-hatch"
+      data-non-color-encodings={NON_COLOR_ENCODINGS}
       data-movement-mode={movementMode}
       data-walk-mp={walkMP}
       data-run-mp={runMP}
@@ -307,10 +300,17 @@ export function MapMovementPointLegend({
         className="text-text-theme-primary pointer-events-auto flex items-center gap-2 rounded px-1 py-0.5"
         data-testid="mp-legend-blocked"
         data-non-color-encoding="cross-hatch"
-        aria-label="Blocked movement projection; non-color encoding cross-hatch and blocked marker"
+        aria-label={BLOCKED_LABEL}
       >
-        <span className="border-border-theme bg-surface-raised inline-block h-3 w-3 rounded-sm border" />
+        <TileGlyph tile={BLOCKED_TILE} />
         <span>Blocked</span>
+      </div>
+      <div
+        className="text-text-theme-secondary flex flex-wrap items-center gap-x-2 gap-y-0.5 px-1 text-[11px] leading-tight"
+        data-testid="mp-legend-consequences"
+      >
+        <EvasionKeyItem />
+        <RouteKeyItem />
       </div>
     </div>
   );

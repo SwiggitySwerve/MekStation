@@ -1,6 +1,7 @@
 import type { ReactNode, Ref } from 'react';
 
 import type {
+  Facing,
   IEnvironmentalConditions,
   IGameEvent,
   IGameState,
@@ -15,6 +16,8 @@ import type { GameSide } from '@/types/gameplay';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
+import type { WaypointLayerProps } from '../overlays/WaypointLayer';
+import type { IOverlayLayerAvailability } from './HexMapDisplay.optionalLayers';
 import type { MapInteractionState } from './useMapInteraction';
 
 export type MapMovementKind = 'walk' | 'run' | 'jump';
@@ -57,6 +60,10 @@ export interface HexMapDisplayProps {
   tokens: readonly IUnitToken[];
   events?: readonly IGameEvent[];
   selectedHex: IHexCoordinate | null;
+  /** Composed heading, including pivots in place. Hosted previews supply it only for accepted orders. */
+  draftFacing?: Facing;
+  /** Starting choice only. Subsequent layer changes belong to the player. */
+  initialFiringArcs?: boolean;
   hexTerrain?: readonly IHexTerrain[];
   movementRange?: readonly IMovementRangeHex[];
   tacticalProjectionFrame?: ITacticalMapProjectionFrame;
@@ -68,6 +75,8 @@ export interface HexMapDisplayProps {
   optionalRules?: readonly string[];
   environmentalConditions?: IEnvironmentalConditions;
   friendlySide?: GameSide;
+  /** With no controlling seat, announce absolute side names. Only affects labels. */
+  spectator?: boolean;
   objectives?: Readonly<Record<string, IObjectiveMarker>>;
   highlightPath?: readonly IHexCoordinate[];
   hoverMpCost?: number;
@@ -80,6 +89,12 @@ export interface HexMapDisplayProps {
   onTokenDoubleClick?: (unitId: string) => void;
   onInteractionReady?: (state: MapInteractionState) => void;
   svgOverlayChildren?: ReactNode;
+  /** Effects above the figures but beneath names and heading markers. */
+  effectSvgChildren?: ReactNode;
+  /** Draft waypoints share space with unit names. */
+  waypoints?: WaypointLayerProps;
+  /** SVG drawn in the map group above units, effects and heading plates. */
+  foregroundSvgChildren?: ReactNode;
   overlayChildren?: ReactNode;
   /**
    * Replaces the SVG board on screen (the opt-in 3D view). The SVG stays
@@ -89,8 +104,28 @@ export interface HexMapDisplayProps {
    * the SVG's SMIL animations are paused.
    */
   boardOverride?: (context: MapBoardOverrideContext) => ReactNode;
+  /** Refit an untouched camera when a new order changes the visible map area. */
+  defaultFrameKey?: string | null;
+  /** Scripted boards only need the camera. Embedded boards can opt in
+   * to edge controls only when the full rail fits. */
+  edgeControls?: boolean | 'camera' | 'wide';
   view3dToggle?: MapView3dToggleState;
   projectionMode?: MapProjectionMode;
   showCoordinates?: boolean;
   className?: string;
+}
+
+export interface MapControlsProps {
+  readonly layerAvailability?: IOverlayLayerAvailability;
+  readonly edgeControls?: HexMapDisplayProps['edgeControls'];
+  readonly interaction: MapInteractionState;
+  readonly showDetails: boolean;
+  readonly onToggleDetails: () => void;
+  readonly view3dToggle?: MapView3dToggleState;
+  /**
+   * Another board (the Orbit 3D inspection) replaces the SVG board on
+   * screen. Every control here except the Orbit toggle acts on the hidden
+   * SVG board, so only the toggle, a hint and a way back to Tabletop render.
+   */
+  readonly boardOverridden?: boolean;
 }

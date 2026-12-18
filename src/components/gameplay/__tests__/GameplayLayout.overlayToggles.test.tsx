@@ -1,17 +1,15 @@
 /**
  * Overlay-toggle survival tests for GameplayLayout.
  *
- * Audit 2026-06-09 G cluster (remediation W5.1a): the tactical-lens
- * applicator effect keyed its dep array on the WHOLE `lensState`
- * object (fresh identity every render) and the churning
- * `mapInteraction` object, so it re-ran on every layout render and
- * reset all unlocked layers to lens defaults. Net effect: the A
- * (firing arcs) and L (line of sight) hotkey toggles were reverted
- * within the same commit — "hotkeys dead".
+ * Each map layer is an independent display toggle. Audit 2026-06-09 G
+ * cluster (remediation W5.1a) found the A (firing arcs) and L (line of
+ * sight) hotkey toggles reverted within the same commit, because a
+ * layout effect re-ran on every render and reset the layers to their
+ * defaults.
  *
  * Contract under test: a manual overlay toggle must survive (a) the
  * re-render caused by the toggle itself and (b) subsequent unrelated
- * re-renders, for as long as the active lens does not change.
+ * re-renders. Nothing but another toggle may change a layer.
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -59,7 +57,7 @@ function renderLayout() {
   return { ...view, rerenderLayout };
 }
 
-describe('overlay hotkey toggles survive lens effect re-runs', () => {
+describe('overlay hotkey toggles survive layout re-renders', () => {
   it('keeps the firing-arc overlay OFF after the A hotkey toggles it', () => {
     const { rerenderLayout } = renderLayout();
 
@@ -69,9 +67,8 @@ describe('overlay hotkey toggles survive lens effect re-runs', () => {
       'true',
     );
 
-    // Shift+A toggles the firing-arc overlay off. With the buggy
-    // dep array the lens effect re-ran on the resulting re-render and
-    // immediately reset the layer back to its default (visible).
+    // Shift+A toggles the firing-arc overlay off. The regression reset
+    // the layer to its default (visible) on the resulting re-render.
     fireEvent.keyDown(window, { key: 'A', shiftKey: true });
     expect(screen.getByTestId('overlay-toggle-arcs')).toHaveAttribute(
       'aria-pressed',

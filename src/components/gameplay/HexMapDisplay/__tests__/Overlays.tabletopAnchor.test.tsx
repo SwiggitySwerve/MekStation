@@ -13,6 +13,7 @@ import React from 'react';
 import type { IHexCoordinate, IHexTerrain, IUnitToken } from '@/types/gameplay';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
+import { HEX_SIZE } from '@/constants/hexMap';
 import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
@@ -23,8 +24,10 @@ import {
   SensorRingsLayer,
 } from '../HexMapDisplay.layers';
 import { CoverOverlay, LOSLine, MovementCostOverlay } from '../Overlays';
-import { hexToPixel } from '../renderHelpers';
+import { projectMapPoint } from '../projection';
+import { hexPath, hexToPixel } from '../renderHelpers';
 import { TabletopProjectionContext } from '../TabletopContext';
+import { createTabletopProjection } from '../tabletopProjection';
 
 const UPRIGHT = 'rotate(-120) scale(1 1.3157894736842106)';
 
@@ -74,22 +77,110 @@ describe('per-hex overlays in tabletop mode', () => {
     );
     const group = getByTestId('movement-cost-overlay-hex-2--1');
     expect(uprightAnchor(group.querySelector('text'))).toEqual(lifted(HEX));
-    expect(group.querySelector('circle')).toHaveAttribute('cx', '0');
+    const disk = group.querySelector('circle')!;
+    expect(Number(disk.getAttribute('cx'))).toBeLessThan(0);
+    expect(group.querySelector('text')).toHaveAttribute(
+      'x',
+      disk.getAttribute('cx'),
+    );
     expect(group).toHaveAttribute('aria-label');
     expect(group.querySelector('title')?.textContent).toContain(
       'Terrain movement cost',
     );
   });
 
-  it('lifts the cover shield and label upright', () => {
+  it('traces all six full-cover edges on the lifted face without a fill', () => {
     const { getByTestId } = renderSvg(
       <CoverOverlay hex={HEX} terrain={woods} />,
       true,
     );
     const group = getByTestId('cover-overlay-hex-2--1');
-    expect(uprightAnchor(group.querySelector('path'))).toEqual(lifted(HEX));
-    expect(group.querySelector('path')?.getAttribute('d')).toMatch(/^M0,-14/);
+    const center = lifted(HEX);
+    expect(group.querySelector('path')).toHaveAttribute(
+      'd',
+      hexPath(center.x, center.y),
+    );
+    expect(group).toHaveAccessibleName(/Full cover/i);
+    expect(group.querySelector('path')).toHaveAttribute('fill', 'none');
   });
+
+  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+  it.each([0, 1, 2, 3, 4, 5] as const)(
+    'traces the three complete lower edges after tabletop rotation %i',
+    (step) => {
+      const tile = {
+        ...woods,
+        features: [{ type: TerrainType.LightWoods, level: 1 }],
+      };
+      const projection = createTabletopProjection(
+        [HEX],
+        new Map([['2,-1', tile]]),
+        step,
+      );
+      const { getByTestId } = render(
+        <TabletopProjectionContext.Provider value={projection}>
+          <svg>
+            <CoverOverlay hex={HEX} terrain={tile} />
+          </svg>
+        </TabletopProjectionContext.Provider>,
+      );
+      const group = getByTestId('cover-overlay-hex-2--1');
+      const center = projection.screen(HEX);
+      const paths = group.querySelectorAll('path');
+      expect(paths).toHaveLength(2);
+      for (const path of paths) {
+        expect(path).toHaveAttribute('fill', 'none');
+        expect(path).not.toHaveAttribute('stroke-dasharray');
+        const d = path.getAttribute('d')!;
+        expect(d).not.toMatch(/z/i);
+        const points = d.slice(1).split('L');
+        expect(points).toHaveLength(4);
+        points.forEach((point, i) => {
+          const [x, y] = point.split(',').map(Number);
+          const actual = projectMapPoint({ x, y }, 'tabletop', step);
+          const expected = projectMapPoint(
+            {
+              x: HEX_SIZE * Math.cos((i * Math.PI) / 3),
+              y: HEX_SIZE * Math.sin((i * Math.PI) / 3),
+            },
+            'tabletop',
+          );
+          expect(actual.x - center.x).toBeCloseTo(expected.x, 2);
+          expect(actual.y - center.y).toBeCloseTo(expected.y, 2);
+        });
+      }
+    },
+  );
+
+  it.each([true, false])(
+    'keeps cost off center over a passive outline (tabletop=%s)',
+    (tabletop) => {
+      const { getByTestId } = renderSvg(
+        <>
+          <MovementCostOverlay hex={HEX} terrain={woods} />
+          <CoverOverlay hex={HEX} terrain={woods} />
+        </>,
+        tabletop,
+      );
+      const center = tabletop ? { x: 0, y: 0 } : hexToPixel(HEX);
+      const cost = getByTestId('movement-cost-overlay-hex-2--1').querySelector(
+        'circle',
+      )!;
+      const outline = getByTestId('cover-overlay-hex-2--1');
+      const cx = Number(cost.getAttribute('cx'));
+      const r = Number(cost.getAttribute('r'));
+      expect(cx + r).toBeLessThan(center.x);
+      expect(outline).toHaveAttribute('pointer-events', 'none');
+      expect(outline.querySelector('[data-tabletop-upright]')).toBeNull();
+      expect(Number(cost.getAttribute('cy')) - r).toBeGreaterThan(center.y + 6);
+      expect(cost).toHaveAttribute(
+        'fill',
+        getByTestId('movement-cost-overlay-hex-2--1').getAttribute(
+          'data-terrain-movement-cost-fill',
+        ),
+      );
+    },
+  );
 
   it('ends the LOS line at lifted centres', () => {
     const from = { q: 0, r: 0 };
@@ -168,9 +259,12 @@ describe('per-hex overlays in legacy modes', () => {
     const disc = getByTestId('movement-cost-overlay-hex-2--1').querySelector(
       'circle',
     );
-    expect(Number(disc?.getAttribute('cx'))).toBe(hexToPixel(HEX).x);
-    const text = getByTestId('cover-overlay-hex-2--1').querySelector('text');
-    expect(Number(text?.getAttribute('y'))).toBe(hexToPixel(HEX).y + 17);
+    expect(Number(disc?.getAttribute('cx'))).toBe(hexToPixel(HEX).x - 14);
+    const outline = getByTestId('cover-overlay-hex-2--1').querySelector('path');
+    expect(outline).toHaveAttribute(
+      'd',
+      hexPath(hexToPixel(HEX).x, hexToPixel(HEX).y),
+    );
     expect(
       Number(
         container.querySelector('line[stroke-dasharray]')?.getAttribute('x2'),

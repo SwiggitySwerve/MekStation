@@ -62,6 +62,7 @@ The mobile interaction system SHALL define how tactical shell slots reallocate a
 
 - **WHEN** the player taps the stage button
 - **THEN** the units SHALL form one narrow column below it without repeating the round, stage or instructions
+- **AND** on short landscape screens that column SHALL sit beside the left camera controls to keep the centre hex clear
 - **AND** the two forces SHALL have distinct shapes and names available to assistive technology
 - **AND** the player SHALL be able to tap any of four units and see both morale meters on a 720 by 320 screen without scrolling
 - **AND** a longer list SHALL scroll to reach all units

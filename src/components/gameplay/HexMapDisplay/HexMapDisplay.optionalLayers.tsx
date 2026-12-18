@@ -1,0 +1,88 @@
+/**
+ * The optional map layers, Objectives and Sensors: whether the board has
+ * content for them (so the layer toolbar offers their toggle only then),
+ * and their renderers, drawn only while their layer is visible.
+ *
+ * Sensors fail closed under fog: the toggle uses the renderer's own
+ * predicate (`isSensorRingDisplayable`), so a ring counts only when
+ * `SensorRingsLayer` would draw it at a hex the viewer knows.
+ */
+import React from 'react';
+
+import type {
+  GameSide,
+  IMapLayerStateById,
+  IUnitToken,
+} from '@/types/gameplay';
+import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
+
+import {
+  isSensorRingDisplayable,
+  ObjectiveMarkersLayer,
+  SensorRingsLayer,
+} from './HexMapDisplay.layers';
+
+export { isSensorRingDisplayable };
+
+type ObjectiveMarkers = Readonly<Record<string, IObjectiveMarker>>;
+
+export interface IOverlayLayerAvailability {
+  readonly objectives: boolean;
+  readonly sensors: boolean;
+}
+
+export function hasObjectiveMarkers(
+  objectives: ObjectiveMarkers | undefined,
+): objectives is ObjectiveMarkers {
+  return objectives != null && Object.keys(objectives).length > 0;
+}
+
+export function overlayLayerAvailability(
+  objectives: ObjectiveMarkers | undefined,
+  tokens: readonly IUnitToken[],
+): IOverlayLayerAvailability {
+  return {
+    objectives: hasObjectiveMarkers(objectives),
+    sensors: tokens.some(isSensorRingDisplayable),
+  };
+}
+
+export function useLayerAvailability(
+  objectives: ObjectiveMarkers | undefined,
+  tokens: readonly IUnitToken[],
+): IOverlayLayerAvailability {
+  return React.useMemo(
+    () => overlayLayerAvailability(objectives, tokens),
+    [objectives, tokens],
+  );
+}
+
+/** Objective markers, then sensor rings, each gated by its layer. */
+export function OptionalLayers({
+  layerState,
+  objectives,
+  tokens,
+  orderedTokens,
+  friendlySide,
+}: {
+  readonly layerState: IMapLayerStateById;
+  readonly objectives: ObjectiveMarkers | undefined;
+  readonly tokens: readonly IUnitToken[];
+  readonly orderedTokens: readonly IUnitToken[];
+  readonly friendlySide: GameSide;
+}): React.ReactElement {
+  return (
+    <>
+      {hasObjectiveMarkers(objectives) && layerState.objectives.visible && (
+        <ObjectiveMarkersLayer
+          objectives={objectives}
+          tokens={tokens}
+          friendlySide={friendlySide}
+        />
+      )}
+      {layerState.sensors.visible && (
+        <SensorRingsLayer orderedTokens={orderedTokens} />
+      )}
+    </>
+  );
+}

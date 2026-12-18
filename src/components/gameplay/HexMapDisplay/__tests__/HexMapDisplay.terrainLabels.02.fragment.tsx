@@ -199,9 +199,7 @@ describe('HexMapDisplay terrain and elevation labels', () => {
       'data-map-layer-projection-channel',
       'terrain-elevation',
     );
-    expect(elevationToggle).toHaveAccessibleName(
-      expect.stringContaining('Toggle terrain elevation badges; visible'),
-    );
+    expect(elevationToggle).toHaveAccessibleName('Elevation');
     expect(screen.getByTestId('hex-elevation-label-1-0')).toHaveTextContent(
       '+2',
     );

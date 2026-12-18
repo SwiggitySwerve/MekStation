@@ -2,27 +2,30 @@ import React from 'react';
 
 import { AttackEffectsLayer } from '@/components/gameplay/effects/AttackEffectsLayer';
 import { PersistentEffectsLayer } from '@/components/gameplay/effects/PersistentEffectsLayer';
-import { FiringArcOverlay } from '@/components/gameplay/overlays/FiringArcOverlay';
-import { LineOfSightOverlay } from '@/components/gameplay/overlays/LineOfSightOverlay';
+import { WaypointMarker } from '@/components/gameplay/overlays/WaypointLayer';
 import { TerrainSymbolDefs } from '@/components/gameplay/terrain/TerrainSymbolDefs';
 import { GameSide } from '@/types/gameplay';
 
 import type { HexMapDisplayProps } from './HexMapDisplay.types';
 
+import { useBattleSurface, BattleOutlet } from '../compactBattle/BattleSurface';
+import { isTokenVisibleToViewer } from '../fogVisibility';
+import sightStyles from '../overlays/LineOfSightArea.module.css';
 import { BOARD_SURROUND_BACKDROP } from './HexMapDisplay.boardSurroundLayer';
 import { MapControls } from './HexMapDisplay.controls';
-import {
-  useHoverLosContext,
-  hoveredLosTargetId,
-} from './HexMapDisplay.hoverLos';
 import { IsometricSceneLayer } from './HexMapDisplay.isometricSceneLayer';
+import { TerrainOverlayLayers, UnitTokensLayer } from './HexMapDisplay.layers';
+import { MapMovementPointLegend } from './HexMapDisplay.mpLegend';
 import {
-  ObjectiveMarkersLayer,
-  SensorRingsLayer,
-  TerrainOverlayLayers,
-  UnitTokensLayer,
-} from './HexMapDisplay.layers';
+  OptionalLayers,
+  useLayerAvailability,
+} from './HexMapDisplay.optionalLayers';
 import { isometricSvgCameraControlAttributes } from './HexMapDisplay.projectionControls';
+import {
+  TabletopMovementPrices,
+  tabletopReachPrices,
+} from './HexMapDisplay.renderHexCell';
+import { MapSightLayers } from './HexMapDisplay.sight';
 import { useHexMapDisplayState } from './HexMapDisplay.state';
 import {
   MapSurround,
@@ -86,14 +89,13 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
     mpLegend,
     onMovementModeSelect,
     objectives,
-    overlayChildren,
-    svgOverlayChildren,
     boardOverride,
     view3dToggle,
   } = props;
+  const compact = useBattleSurface();
   const boardOverridden = boardOverride != null;
   const board = useHexMapDisplayState(props);
-  const cursor = useTabletopCursor(board);
+  const cursor = useTabletopCursor(board, props);
   const {
     mapId,
     tokens,
@@ -105,9 +107,8 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
     hexes,
     renderedHexes,
     terrainLookup,
-    hexGrid,
     selectedToken,
-    selectedUnitPosition,
+    planningMovement,
     movementAnimationsByUnit,
     orderedTokens,
     hasActiveMovementAnimation,
@@ -115,10 +116,7 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
     isometricTerrainOcclusionInfosByUnit,
     isometricOcclusionUnitIds,
     combatProjectionValidTargetUnitIds,
-    combatRangeLookup,
     isometricSceneItems,
-    selectedWeaponMaxRange,
-    visibleFiringArcs,
     hoveredHex,
     hoverUnreachableReason,
     hoverMovementInfo,
@@ -137,22 +135,35 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
   const [showDetails, setShowDetails] = React.useState(false);
   const compactTabletop =
     interaction.projectionMode === 'tabletop' && !showDetails;
+  const observer =
+    selectedToken?.side === friendlySide &&
+    isTokenVisibleToViewer(selectedToken) &&
+    !selectedToken.isDestroyed
+      ? selectedToken
+      : null;
+  // Only accepted hosted/solo destinations use selectedHex. The local
+  // composer owns its waypoint tip, even when the cursor points elsewhere.
+  const destination =
+    !props.combatState && !props.waypoints && props.draftFacing !== undefined
+      ? props.selectedHex
+      : null;
+  const plannedHex =
+    planningMovement && observer
+      ? (props.waypoints?.legs.at(-1)?.to.hex ?? destination)
+      : null;
+  const areaVisible =
+    planningMovement &&
+    interaction.showLOSOverlay &&
+    observer !== null &&
+    !boardOverridden &&
+    !hasActiveMovementAnimation;
+  const reachPrices = React.useMemo(
+    () =>
+      tabletopReachPrices(tacticalMapProjectionLookup, props.waypoints?.legs),
+    [tacticalMapProjectionLookup, props.waypoints?.legs],
+  );
   usePausedSvgAnimations(interaction.svgRef, boardOverridden);
-  const hoverLos = useHoverLosContext(
-    props.combatState,
-    tokens,
-    hexGrid,
-    props.optionalRules,
-  );
-  const losObserverId =
-    selectedToken && hoverLos?.units[selectedToken.unitId]
-      ? selectedToken.unitId
-      : undefined;
-  const losTargetId = hoveredLosTargetId(
-    hoverLos?.units,
-    hoveredHex,
-    props.targetUnitId,
-  );
+  const layerAvailability = useLayerAvailability(objectives, orderedTokens);
 
   return (
     <BoardProjectionProvider
@@ -162,7 +173,7 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
       moving={movementAnimationsByUnit}
     >
       <div
-        className={`relative isolate overflow-hidden ${className}`}
+        className={`relative isolate overflow-clip ${className}`}
         data-testid="hex-map-container"
         data-screen-shake-active={screenShake.isShaking ? 'true' : undefined}
         data-screen-shake-transform={screenShake.transform}
@@ -209,18 +220,11 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
             // select-none: a drag would otherwise select hex label text, and
             // the next drag starting on it becomes a native drag-and-drop
             // (pointercancel), which ends the pan after a few pixels.
-            className={`h-full w-full touch-manipulation select-none ${BOARD_FOCUS_RING_CLASS}`}
-            style={
-              boardOverridden
-                ? {
-                    ...boardSvgStyle(
-                      interaction.overscan,
-                      interaction.viewportSize,
-                    ),
-                    visibility: 'hidden',
-                  }
-                : boardSvgStyle(interaction.overscan, interaction.viewportSize)
-            }
+            className={`h-full w-full touch-manipulation select-none ${BOARD_FOCUS_RING_CLASS} ${areaVisible ? sightStyles.planningSight : ''}`}
+            style={{
+              ...boardSvgStyle(interaction.overscan, interaction.viewportSize),
+              visibility: boardOverridden ? 'hidden' : undefined,
+            }}
             aria-hidden={boardOverridden ? true : undefined}
             // Wheel + touchmove are intentionally NOT bound as React props:
             // React attaches those listeners passively at the root, so
@@ -298,59 +302,42 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
                 <g>{renderedHexes.map(renderHexCell)}</g>
               )}
 
-              {interaction.showFiringArcOverlay &&
-                selectedToken &&
-                selectedToken.side === friendlySide &&
-                !hasActiveMovementAnimation && (
-                  <FiringArcOverlay
-                    unit={{
-                      coord: selectedToken.position,
-                      facing: selectedToken.facing,
-                      unitId: selectedToken.unitId,
-                    }}
-                    hexes={hexes}
-                    maxRange={selectedWeaponMaxRange}
-                    visibleArcs={visibleFiringArcs}
-                    combatProjectionLookup={combatRangeLookup}
-                    subdued={
-                      compactTabletop &&
-                      Boolean(mpLegend || props.movementRange?.length)
-                    }
-                    zoom={interaction.zoom}
-                    enabled
-                    testId="firing-arc-overlay"
-                  />
-                )}
+              <MapSightLayers
+                board={board}
+                options={props}
+                observer={observer}
+                plannedHex={plannedHex}
+                areaVisible={areaVisible}
+                compactTabletop={compactTabletop}
+              />
 
-              {interaction.showLOSOverlay &&
-                selectedUnitPosition &&
-                hoveredHex &&
-                !hasActiveMovementAnimation && (
-                  <LineOfSightOverlay
-                    origin={selectedUnitPosition}
-                    target={hoveredHex}
-                    grid={hexGrid}
-                    optionalRules={props.optionalRules}
-                    losContext={hoverLos?.context}
-                    losUnits={hoverLos?.units}
-                    observerUnitId={losObserverId}
-                    targetUnitId={losTargetId}
-                    combatProjection={hoverCombatInfo}
-                    testId="los-overlay"
-                  />
-                )}
+              <TerrainOverlayLayers
+                interaction={interaction}
+                hexes={hexes}
+                terrainLookup={terrainLookup}
+                tacticalMapProjectionLookup={tacticalMapProjectionLookup}
+              />
 
-              {svgOverlayChildren}
-
-              {objectives && Object.keys(objectives).length > 0 && (
-                <ObjectiveMarkersLayer
-                  objectives={objectives}
-                  tokens={tokens}
-                  friendlySide={friendlySide}
+              {props.svgOverlayChildren}
+              {compactTabletop && !areaVisible && (
+                <TabletopMovementPrices
+                  hexes={renderedHexes}
+                  tacticalMapProjectionLookup={reachPrices}
+                  destination={destination}
+                  hoveredHex={
+                    props.hoverMpCost === undefined ? null : hoveredHex
+                  }
+                  hoverMpCost={props.hoverMpCost}
                 />
               )}
 
-              <SensorRingsLayer orderedTokens={orderedTokens} />
+              <OptionalLayers
+                layerState={interaction.layerState}
+                objectives={objectives}
+                tokens={tokens}
+                orderedTokens={orderedTokens}
+                friendlySide={friendlySide}
+              />
 
               {!isIsometricView && (
                 <UnitTokensLayer
@@ -368,28 +355,37 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
                   isometricOcclusionInfoByUnit={
                     isometricTerrainOcclusionInfoByUnit
                   }
+                  tacticalMapProjectionLookup={tacticalMapProjectionLookup}
                 />
               )}
 
-              <PersistentEffectsLayer tokens={tokens} events={events} />
-              <AttackEffectsLayer
-                events={events}
-                tokens={tokens}
-                mapId={mapId}
-              />
-              <TerrainOverlayLayers
-                interaction={interaction}
-                hexes={hexes}
-                terrainLookup={terrainLookup}
-                tacticalMapProjectionLookup={tacticalMapProjectionLookup}
-              />
+              <PersistentEffectsLayer tokens={tokens} events={events}>
+                <AttackEffectsLayer
+                  events={events}
+                  tokens={tokens}
+                  mapId={mapId}
+                />
+                {props.effectSvgChildren}
+              </PersistentEffectsLayer>
               {cursor.mark}
               <MapHeadingPlates
+                viewerSide={props.spectator ? null : friendlySide}
+                controlInsets={interaction.controlInsets}
+                waypoints={props.waypoints}
                 tokens={tokens}
                 moving={movementAnimationsByUnit}
                 targetUnitId={props.targetUnitId}
-                movementLookup={tacticalMapProjectionLookup}
-              />
+                movementLookup={reachPrices}
+              >
+                {destination && (
+                  <WaypointMarker
+                    hex={destination}
+                    isLast
+                    facing={props.draftFacing}
+                  />
+                )}
+                {props.foregroundSvgChildren}
+              </MapHeadingPlates>
             </g>
           </svg>
         </div>
@@ -401,27 +397,40 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
           {screenShake.liveMessage}
           {cursor.announcement}
         </div>
-        <MapHtmlOverlays
-          compactTabletop={compactTabletop}
-          tokens={tokens}
-          hoverUnreachable={props.hoverUnreachable ?? false}
-          hoverUnreachableReason={hoverUnreachableReason}
-          hoverMovementInfo={hoverMovementInfo}
-          hoverCombatInfo={hoverCombatInfo}
-          hoverTerrainInfo={hoverTerrainInfo}
-          hoverProjectionInfo={hoverProjectionInfo}
-          hoverIsometricOccluderInfo={hoverIsometricOccluderInfo}
-          mpLegend={mpLegend}
-          onMovementModeSelect={onMovementModeSelect}
-        />
+        {compact ? (
+          mpLegend && (
+            <BattleOutlet into="legend">
+              <MapMovementPointLegend
+                {...mpLegend}
+                onMovementModeSelect={onMovementModeSelect}
+              />
+            </BattleOutlet>
+          )
+        ) : (
+          <MapHtmlOverlays
+            compactTabletop={compactTabletop}
+            tokens={tokens}
+            hoverUnreachable={props.hoverUnreachable ?? false}
+            hoverUnreachableReason={hoverUnreachableReason}
+            hoverMovementInfo={hoverMovementInfo}
+            hoverCombatInfo={hoverCombatInfo}
+            hoverTerrainInfo={hoverTerrainInfo}
+            hoverProjectionInfo={hoverProjectionInfo}
+            hoverIsometricOccluderInfo={hoverIsometricOccluderInfo}
+            mpLegend={mpLegend}
+            onMovementModeSelect={onMovementModeSelect}
+          />
+        )}
         <MapControls
+          edgeControls={props.edgeControls}
           interaction={interaction}
           showDetails={showDetails}
           onToggleDetails={() => setShowDetails((shown) => !shown)}
           view3dToggle={view3dToggle}
           boardOverridden={boardOverridden}
+          layerAvailability={layerAvailability}
         />
-        {overlayChildren}
+        {props.overlayChildren}
       </div>
     </BoardProjectionProvider>
   );

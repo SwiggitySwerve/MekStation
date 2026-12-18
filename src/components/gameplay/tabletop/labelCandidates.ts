@@ -10,7 +10,7 @@ import {
   LABEL_PLATE_NORMAL,
   plateWidth,
 } from './labelMetrics';
-import { liftClear } from './labelReserve';
+import { LABEL_KEEPOUT_GAP_PX, liftClear, rectsOverlap } from './labelReserve';
 import { HEAD_SLOTS, isHeadSlot, SLOT_ORDER } from './labelSlots';
 import {
   LabelDetail,
@@ -18,7 +18,7 @@ import {
   type ILabelPlacement,
   type ILabelPlateMetrics,
   type ILabelRect,
-  type LabelSlot,
+  LabelSlot,
   type LabelTextMeasure,
 } from './labelTypes';
 
@@ -86,6 +86,7 @@ export function preferredNamedPlacement(
     slot: LabelSlot,
     rect: ILabelRect,
   ) => ILabelPlacement,
+  searchFurther = false,
 ): ILabelPlacement | null {
   for (const candidate of candidates) {
     if (candidate.detail === LabelDetail.Arrow) continue;
@@ -100,5 +101,51 @@ export function preferredNamedPlacement(
         return place(candidate, slot, rect);
     }
   }
+  if (searchFurther) {
+    // Search outward from the shoulders, head and feet. Keep the name
+    // on the nearest clear side without sacrificing a movement target.
+    for (const candidate of candidates) {
+      if (candidate.plate !== LABEL_PLATE_COMPACT) continue;
+      let best: ILabelPlacement | null = null;
+      let distance = Infinity;
+      for (const slot of [
+        LabelSlot.Right,
+        LabelSlot.Left,
+        LabelSlot.AboveHigh,
+        LabelSlot.Below,
+      ]) {
+        const start = rectFor(candidate, slot);
+        const rect = clearLane(start, slot, keepouts);
+        const travel = Math.abs(rect.x - start.x) + Math.abs(rect.y - start.y);
+        if (travel < distance && clear(rect, candidate.detail)) {
+          best = place(candidate, slot, rect);
+          distance = travel;
+        }
+      }
+      if (best) return best;
+    }
+  }
   return null;
+}
+
+/** Every step passes at least one obstacle, always in the same direction. */
+function clearLane(
+  start: ILabelRect,
+  slot: LabelSlot,
+  keepouts: readonly ILabelRect[],
+): ILabelRect {
+  const horizontal = slot === LabelSlot.Left || slot === LabelSlot.Right;
+  const forward = slot === LabelSlot.Right || slot === LabelSlot.Below;
+  const axis = horizontal ? 'x' : 'y';
+  const size = horizontal ? 'width' : 'height';
+  let rect = start;
+  for (let step = 0; step < keepouts.length; step++) {
+    const hit = keepouts.find((other) => rectsOverlap(rect, other));
+    if (!hit) break;
+    const edge = forward
+      ? hit[axis] + hit[size] + LABEL_KEEPOUT_GAP_PX
+      : hit[axis] - rect[size] - LABEL_KEEPOUT_GAP_PX;
+    rect = { ...rect, [axis]: edge };
+  }
+  return rect;
 }

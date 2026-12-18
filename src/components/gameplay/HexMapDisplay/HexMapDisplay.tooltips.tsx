@@ -14,6 +14,7 @@ import type {
 } from './HexMapDisplay.types';
 import type { IsometricTerrainOccluderInfo } from './projection';
 
+import { BattleOutlet } from '../compactBattle/BattleSurface';
 import { CombatC3ContextRows } from './HexMapDisplay.combatC3Context';
 import { CombatCoverContextRows } from './HexMapDisplay.combatCoverContext';
 import { CombatEnvironmentContextRows } from './HexMapDisplay.combatEnvironmentContext';
@@ -175,10 +176,12 @@ export function MapHtmlOverlays({
         tokens,
       })}
       {mpLegend && (
-        <MapMovementPointLegend
-          {...mpLegend}
-          onMovementModeSelect={onMovementModeSelect}
-        />
+        <BattleOutlet into="legend">
+          <MapMovementPointLegend
+            {...mpLegend}
+            onMovementModeSelect={onMovementModeSelect}
+          />
+        </BattleOutlet>
       )}
     </>
   );

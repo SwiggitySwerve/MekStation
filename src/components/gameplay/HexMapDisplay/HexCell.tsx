@@ -109,6 +109,7 @@ export interface HexCellProps {
   isHovered: boolean;
   movementInfo?: IMovementRangeHex;
   combatInfo?: ICombatRangeHex;
+  showCombatBadges?: boolean;
   combatLosBlockerFor?: readonly ITacticalMapCombatLosBlockerReference[];
   isInAttackRange: boolean;
   isInPath: boolean;
@@ -127,6 +128,7 @@ export interface HexCellProps {
   isometricOccluderInfo?: IsometricTerrainOccluderInfo;
   showCoordinate: boolean;
   showElevationBadge?: boolean;
+  elevationOrigin?: number;
   projectionMode?: MapProjectionMode;
   /**
    * Per `add-movement-phase-ui` § 4.3: when the user hovers a
@@ -167,6 +169,7 @@ export const HexCell = React.memo(function HexCell({
   isHovered,
   movementInfo,
   combatInfo,
+  showCombatBadges = true,
   combatLosBlockerFor,
   isInAttackRange,
   isInPath,
@@ -185,6 +188,7 @@ export const HexCell = React.memo(function HexCell({
   isometricOccluderInfo,
   showCoordinate,
   showElevationBadge = true,
+  elevationOrigin,
   projectionMode = 'topDown',
   hoverMpCost,
   isUnreachableHover,
@@ -406,6 +410,7 @@ export const HexCell = React.memo(function HexCell({
           hex={hex}
           elevation={elevation}
           elevationLabel={elevationLabel}
+          elevationOrigin={elevationOrigin}
           terrainFeatures={terrainFeatures}
           showElevationBadge={showElevationBadge}
           projectionMode={projectionMode}
@@ -413,8 +418,10 @@ export const HexCell = React.memo(function HexCell({
           movementOptions={movementOptions}
           hoverMpCost={hoverMpCost}
           pathIndex={pathIndex}
-          combatInfo={combatInfo}
-          combatLosBlockerFor={combatLosBlockerFor}
+          combatInfo={showCombatBadges ? combatInfo : undefined}
+          combatLosBlockerFor={
+            showCombatBadges ? combatLosBlockerFor : undefined
+          }
           tacticalProjectionIntent={tacticalProjectionIntent}
           tacticalProjectionStatus={tacticalProjectionStatus}
           tacticalProjectionMovementStatus={tacticalProjectionMovementStatus}

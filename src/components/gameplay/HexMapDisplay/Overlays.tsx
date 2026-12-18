@@ -5,6 +5,7 @@ import type {
   IHexTerrain,
   ICombatRangeHex,
   IMovementRangeHex,
+  MapIsometricRotationStep,
 } from '@/types/gameplay';
 
 import { CoverLevel } from '@/types/gameplay/TerrainTypes';
@@ -33,7 +34,15 @@ import {
   getPrimaryTerrainFeature,
   getTerrainMovementCost,
   getTerrainCoverLevel,
+  hexPath,
 } from './renderHelpers';
+
+// Terrain surcharges sit off centre, leaving the route price and facing clear.
+// @spec openspec/specs/tactical-map-interface/spec.md
+const TERRAIN_SLOT_X = 14;
+const TERRAIN_SLOT_Y = 16;
+const INK = '#0a1823';
+const NORMAL_ENTRY_COST = getTerrainMovementCost(undefined);
 
 export interface MovementCostOverlayProps {
   hex: IHexCoordinate;
@@ -47,9 +56,11 @@ export const MovementCostOverlay = React.memo(function MovementCostOverlay({
   terrain,
   movementInfo,
   projectionExplanation,
-}: MovementCostOverlayProps): React.ReactElement {
+}: MovementCostOverlayProps): React.ReactElement | null {
   const projection = useOverlayTabletopProjection();
   const cost = getTerrainMovementCost(terrain);
+  const extra = cost - NORMAL_ENTRY_COST;
+  if (extra <= 0) return null;
   const costBand = movementCostBandFor(cost);
   const costBandFill = movementCostBandFill(costBand);
   const terrainTypes = terrain?.features.map((feature) => feature.type) ?? [];
@@ -60,6 +71,7 @@ export const MovementCostOverlay = React.memo(function MovementCostOverlay({
     `Terrain movement cost ${cost}`,
     `terrain ${terrainLabel}`,
     `elevation ${elevationLabel}`,
+    `+${extra} MP above normal`,
     ...movementProjectionOverlayTitleParts({
       movementInfo,
       projectionExplanation,
@@ -77,6 +89,7 @@ export const MovementCostOverlay = React.memo(function MovementCostOverlay({
       pointerEvents="none"
       data-testid={`movement-cost-overlay-hex-${hex.q}-${hex.r}`}
       data-terrain-movement-cost={cost}
+      data-terrain-extra-mp={extra}
       data-terrain-features={
         terrainTypes.length > 0 ? terrainTypes.join(',') : undefined
       }
@@ -91,29 +104,32 @@ export const MovementCostOverlay = React.memo(function MovementCostOverlay({
         projection={projection}
         anchor={overlayHexCenter(projection, hex)}
       >
-        {({ x, y }) => (
-          <>
-            <circle
-              cx={x}
-              cy={y}
-              r={12}
-              fill={costBandFill}
-              stroke="#1e293b"
-              strokeWidth={1.5}
-              opacity={0.88}
-            />
-            <text
-              x={x}
-              y={y + 4}
-              textAnchor="middle"
-              fontSize={9}
-              fontWeight="bold"
-              fill="#f8fafc"
-            >
-              T{cost}
-            </text>
-          </>
-        )}
+        {({ x, y }) => {
+          const cx = x - TERRAIN_SLOT_X;
+          const cy = y + TERRAIN_SLOT_Y;
+          return (
+            <>
+              <circle
+                cx={cx}
+                cy={cy}
+                r={8.5}
+                fill={costBandFill}
+                stroke={INK}
+                strokeWidth={1.3}
+              />
+              <text
+                x={cx}
+                y={cy + 3.5}
+                textAnchor="middle"
+                fontSize={extra >= 10 ? 8 : 10}
+                fontWeight="bold"
+                fill={INK}
+              >
+                +{extra}
+              </text>
+            </>
+          );
+        }}
       </OverlayUpright>
     </g>
   );
@@ -128,6 +144,7 @@ export interface CoverOverlayProps {
   terrain: IHexTerrain | undefined;
   combatInfo?: ICombatRangeHex;
   projectionExplanation?: string;
+  rotationStep?: MapIsometricRotationStep;
 }
 
 export const CoverOverlay = React.memo(function CoverOverlay({
@@ -135,6 +152,7 @@ export const CoverOverlay = React.memo(function CoverOverlay({
   terrain,
   combatInfo,
   projectionExplanation,
+  rotationStep = 0,
 }: CoverOverlayProps): React.ReactElement | null {
   const projection = useOverlayTabletopProjection();
   const terrainCoverLevel = getTerrainCoverLevel(terrain);
@@ -142,7 +160,6 @@ export const CoverOverlay = React.memo(function CoverOverlay({
     coverProjectionOverlayLevel(combatInfo) ?? terrainCoverLevel;
   if (coverLevel === CoverLevel.None) return null;
 
-  const coverLabel = formatCoverOverlayLabel(coverLevel);
   const terrainTypes = terrain?.features.map((feature) => feature.type) ?? [];
   const terrainLabel = formatTerrainFeaturesLabel(terrainTypes);
   const elevation = terrain?.elevation ?? 0;
@@ -162,18 +179,14 @@ export const CoverOverlay = React.memo(function CoverOverlay({
     projectionExplanation,
   });
 
-  let fillColor: string;
-  let fillOpacity: number;
-  switch (coverLevel) {
-    case CoverLevel.Full:
-      fillColor = '#22c55e';
-      fillOpacity = 0.9;
-      break;
-    case CoverLevel.Partial:
-      fillColor = '#eab308';
-      fillOpacity = 0.8;
-      break;
-  }
+  const partial = coverLevel === CoverLevel.Partial;
+  const center = overlayHexCenter(projection, hex);
+  const rim = hexPath(
+    center.x,
+    center.y,
+    undefined,
+    partial ? (projection?.rotationStep ?? rotationStep) : undefined,
+  );
 
   return (
     <g
@@ -190,65 +203,24 @@ export const CoverOverlay = React.memo(function CoverOverlay({
       {...coverProjectionAttributes}
     >
       <title>{coverTitle}</title>
-      <OverlayUpright
-        projection={projection}
-        anchor={overlayHexCenter(projection, hex)}
-      >
-        {({ x, y }) => (
-          <>
-            <path
-              d={`M${x},${y - 14} L${x - 10},${y - 6} L${x - 10},${y + 4} Q${x},${y + 14} ${x + 10},${y + 4} L${x + 10},${y - 6} Z`}
-              fill={fillColor}
-              fillOpacity={fillOpacity}
-              stroke="#1e293b"
-              strokeWidth={1.5}
-            />
-            {coverLevel === CoverLevel.Partial && (
-              <line
-                x1={x - 8}
-                y1={y}
-                x2={x + 8}
-                y2={y}
-                stroke="#1e293b"
-                strokeWidth={2}
-              />
-            )}
-            <rect
-              x={x - 17}
-              y={y + 9}
-              width={34}
-              height={11}
-              rx={3}
-              fill="#0f172a"
-              fillOpacity={0.86}
-            />
-            <text
-              x={x}
-              y={y + 17}
-              textAnchor="middle"
-              fontSize={7}
-              fontWeight="bold"
-              fill="#f8fafc"
-            >
-              {coverLabel}
-            </text>
-          </>
-        )}
-      </OverlayUpright>
+      <g strokeLinecap="round" strokeLinejoin="round">
+        <path
+          d={rim}
+          fill="none"
+          stroke="var(--color-slate-950)"
+          strokeOpacity={0.8}
+          strokeWidth={4.5}
+        />
+        <path
+          d={rim}
+          fill="none"
+          stroke="var(--color-emerald-50)"
+          strokeWidth={2.25}
+        />
+      </g>
     </g>
   );
 });
-
-function formatCoverOverlayLabel(coverLevel: CoverLevel): string {
-  switch (coverLevel) {
-    case CoverLevel.Full:
-      return 'FULL';
-    case CoverLevel.Partial:
-      return 'PART';
-    case CoverLevel.None:
-      return 'NONE';
-  }
-}
 
 function formatCoverOverlayBaseTitle(coverLevel: CoverLevel): string {
   switch (coverLevel) {
@@ -285,12 +257,14 @@ export interface LOSLineProps {
   from: IHexCoordinate;
   to: IHexCoordinate;
   hasLOS: boolean;
+  aiming?: boolean;
 }
 
 export const LOSLine = React.memo(function LOSLine({
   from,
   to,
   hasLOS,
+  aiming = false,
 }: LOSLineProps): React.ReactElement {
   const projection = useOverlayTabletopProjection();
   const fromPixel = overlayHexCenter(projection, from);
@@ -302,10 +276,20 @@ export const LOSLine = React.memo(function LOSLine({
       y1={fromPixel.y}
       x2={toPixel.x}
       y2={toPixel.y}
-      stroke={hasLOS ? '#22c55e' : '#ef4444'}
+      data-testid={aiming ? 'cover-shot-aim-line' : undefined}
+      aria-hidden="true"
+      stroke={
+        aiming
+          ? hasLOS
+            ? 'var(--tactical-text-strong)'
+            : 'var(--tactical-warning)'
+          : hasLOS
+            ? '#22c55e'
+            : '#ef4444'
+      }
       strokeWidth={2}
-      strokeOpacity={0.6}
-      strokeDasharray={hasLOS ? undefined : '4,4'}
+      strokeOpacity={aiming ? 0.95 : 0.6}
+      strokeDasharray={aiming ? '5 5' : hasLOS ? undefined : '4,4'}
       pointerEvents="none"
     />
   );

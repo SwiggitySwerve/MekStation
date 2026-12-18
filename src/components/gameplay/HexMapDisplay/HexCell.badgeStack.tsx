@@ -53,6 +53,7 @@ export function HexCellBadgeStack({
   combatLosBlockerFor,
   elevation,
   elevationLabel,
+  elevationOrigin,
   hex,
   hoverMpCost,
   movementInfo,
@@ -79,6 +80,7 @@ export function HexCellBadgeStack({
   readonly combatLosBlockerFor?: readonly ITacticalMapCombatLosBlockerReference[];
   readonly elevation: number;
   readonly elevationLabel: string;
+  readonly elevationOrigin?: number;
   readonly hex: IHexCoordinate;
   readonly hoverMpCost?: number;
   readonly movementInfo?: IMovementRangeHex;
@@ -108,13 +110,15 @@ export function HexCellBadgeStack({
     <>
       {showElevationBadge &&
         (projectionMode === 'topDown' || projectionMode === 'tabletop') &&
-        elevation !== 0 && (
+        elevation !== (elevationOrigin ?? 0) && (
           <ElevationBadge
             x={x}
             y={y}
             hex={hex}
             elevation={elevation}
             label={elevationLabel}
+            origin={elevationOrigin}
+            belowBlocker={Boolean(combatLosBlockerFor?.length)}
             projectionMode={projectionMode}
             projectionIntent={tacticalProjectionIntent}
             projectionStatus={tacticalProjectionStatus}
@@ -148,9 +152,8 @@ export function HexCellBadgeStack({
         projectionStatus={tacticalProjectionStatus}
         sourceReferences={tacticalProjectionSourceReferences}
       />
-      {hoverMpCost === undefined && (
+      {!compact && hoverMpCost === undefined && (
         <MovementReachBadge
-          compact={compact}
           x={x}
           y={y}
           hex={hex}
@@ -204,15 +207,17 @@ export function HexCellBadgeStack({
         projectionExplanation={tacticalProjectionExplanation}
         sourceReferences={tacticalProjectionSourceReferences}
       />
-      <MovementHoverCostBadge
-        x={x}
-        y={y}
-        hex={hex}
-        hoverMpCost={hoverMpCost}
-        movementInfo={movementInfo}
-        projectionExplanation={tacticalProjectionExplanation}
-        sourceReferences={tacticalProjectionSourceReferences}
-      />
+      {!compact && (
+        <MovementHoverCostBadge
+          x={x}
+          y={y}
+          hex={hex}
+          hoverMpCost={hoverMpCost}
+          movementInfo={movementInfo}
+          projectionExplanation={tacticalProjectionExplanation}
+          sourceReferences={tacticalProjectionSourceReferences}
+        />
+      )}
       <CombatLineOfSightBlockerBadge
         x={x}
         y={y}

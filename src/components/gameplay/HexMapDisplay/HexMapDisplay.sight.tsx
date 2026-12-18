@@ -1,0 +1,118 @@
+/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+import React from 'react';
+
+import { FiringArcOverlay } from '@/components/gameplay/overlays/FiringArcOverlay';
+import { LineOfSightArea } from '@/components/gameplay/overlays/LineOfSightArea';
+import { LineOfSightOverlay } from '@/components/gameplay/overlays/LineOfSightOverlay';
+import { coordToKey } from '@/utils/gameplay/hexMath';
+
+import type { HexMapDisplayState } from './HexMapDisplay.stateTypes';
+import type { HexMapDisplayProps } from './HexMapDisplay.types';
+
+import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { useMapLosContext } from './HexMapDisplay.hoverLos';
+
+interface ISightProps {
+  readonly board: HexMapDisplayState;
+  readonly options: HexMapDisplayProps;
+  readonly observer: HexMapDisplayState['selectedToken'];
+  readonly plannedHex: HexMapDisplayProps['selectedHex'];
+  readonly areaVisible: boolean;
+  readonly compactTabletop: boolean;
+}
+
+export function MapSightLayers({
+  board,
+  options,
+  observer,
+  plannedHex,
+  areaVisible,
+  compactTabletop,
+}: ISightProps): React.ReactElement {
+  const {
+    tokens,
+    hexGrid,
+    interaction,
+    selectedUnitPosition,
+    planningMovement,
+    hasActiveMovementAnimation,
+    hexes,
+    selectedToken,
+    selectedWeaponMaxRange,
+    visibleFiringArcs,
+    combatRangeLookup,
+    hoveredHex,
+    hoverCombatInfo,
+  } = board;
+  const { mpLegend } = options;
+  const shooting = useBattleSurface()?.shooting;
+  const twist =
+    shooting && shooting.id === observer?.unitId ? shooting.torso : undefined;
+  const origin = plannedHex ?? selectedUnitPosition;
+  const sight = useMapLosContext({
+    combatState: options.combatState,
+    tokens,
+    grid: hexGrid,
+    optionalRules: options.optionalRules,
+    observerId: selectedToken?.unitId,
+    origin: plannedHex,
+    targetUnitId: options.targetUnitId,
+  });
+
+  return (
+    <>
+      {areaVisible && origin && (
+        <LineOfSightArea origin={origin} hexes={hexes} sight={sight} />
+      )}
+      {interaction.showFiringArcOverlay &&
+        observer &&
+        origin &&
+        !hasActiveMovementAnimation && (
+          <FiringArcOverlay
+            unit={{
+              coord: origin,
+              facing: planningMovement
+                ? (options.draftFacing ??
+                  options.waypoints?.routeTotal?.facing ??
+                  observer.facing)
+                : (twist ?? observer.facing),
+              unitId: observer.unitId,
+            }}
+            hexes={hexes}
+            maxRange={selectedWeaponMaxRange}
+            visibleArcs={visibleFiringArcs}
+            combatProjectionLookup={combatRangeLookup}
+            subdued={
+              areaVisible ||
+              !!shooting ||
+              (compactTabletop &&
+                Boolean(mpLegend || options.movementRange?.length))
+            }
+            outlineFront={areaVisible || twist !== undefined}
+            zoom={interaction.zoom}
+            enabled
+            testId="firing-arc-overlay"
+          />
+        )}
+
+      {interaction.showLOSOverlay &&
+        !planningMovement &&
+        selectedUnitPosition &&
+        hoveredHex &&
+        !hasActiveMovementAnimation && (
+          <LineOfSightOverlay
+            origin={selectedUnitPosition}
+            target={hoveredHex}
+            grid={hexGrid}
+            optionalRules={options.optionalRules}
+            losContext={sight.context}
+            losUnits={sight.units}
+            observerUnitId={sight.observerId}
+            targetUnitId={sight.targets.get(coordToKey(hoveredHex))}
+            combatProjection={hoverCombatInfo}
+            testId="los-overlay"
+          />
+        )}
+    </>
+  );
+}

@@ -24,6 +24,10 @@ import {
   RotateRightIcon,
 } from '../HexMapDisplay/HexMapDisplay.controlIcons';
 import { formatIsometricRotationDegrees } from '../HexMapDisplay/HexMapDisplay.projectionControls';
+import {
+  waypointRouteDescription,
+  type IWaypointRouteTotal,
+} from '../overlays/waypointBadge';
 import { normaliseHeading } from './battleView3d.model';
 
 const BattleView3DScene = dynamic(() => import('./BattleView3D.scene'), {
@@ -40,6 +44,8 @@ const BattleView3DScene = dynamic(() => import('./BattleView3D.scene'), {
 
 export interface BattleView3DProps extends BattleView3DBoardProps {
   readonly onContextLost: () => void;
+  /** Same drafted order and final unit heading as the Tabletop badge. */
+  readonly routeTotal?: IWaypointRouteTotal;
   /**
    * Called as the view unmounts with keyboard focus inside it (a lost WebGL
    * context falls back to the SVG board), so the host can move focus
@@ -54,6 +60,7 @@ const HEADING_BUTTON_CLASS =
 export function BattleView3D({
   onContextLost,
   onUnmountWithFocus,
+  routeTotal,
   ...board
 }: BattleView3DProps): React.ReactElement {
   const systemReducedMotion = usePrefersReducedMotion();
@@ -111,7 +118,7 @@ export function BattleView3D({
       className="absolute inset-0 bg-slate-900"
       tabIndex={0}
       role="region"
-      aria-label={`Orbit 3D inspection, camera heading ${degrees} degrees. Press Q or E to rotate the camera. Orbit is visual only; choose Back to Tabletop for the accessible play view.`}
+      aria-label={`Orbit 3D inspection, camera heading ${degrees} degrees. Press Q or E to rotate the camera. Choose Back to Tabletop for keyboard hex selection and attack overlays.`}
       aria-roledescription="Orbit 3D inspection"
       onKeyDown={handleKeyDown}
       data-testid="battle-view-3d"
@@ -128,7 +135,8 @@ export function BattleView3D({
         onFrame={handleFrame}
         onContextLost={onContextLost}
       />
-      {/* Top right: the Lenses / Event Log tray owns the top-left corner and
+      {/* Top right: the map tools corner (navigation, battle log and layout)
+          owns the top-left corner and
           the Orbit toolbar the bottom right; the unit tray covers the right
           edge by --tactical-tray-width on wide layouts. */}
       <div
@@ -162,6 +170,15 @@ export function BattleView3D({
         >
           View {degrees} deg
         </div>
+        {routeTotal && (
+          <div
+            role="status"
+            data-testid="battle-view-3d-route-total"
+            className="bg-surface-deep/85 text-tactical-primary pointer-events-none absolute top-full right-0 mt-1.5 w-max max-w-[min(16rem,calc(100vw-1rem))] rounded-md px-2.5 py-1 text-sm font-semibold tabular-nums shadow"
+          >
+            {waypointRouteDescription(routeTotal)}
+          </div>
+        )}
       </div>
     </div>
   );

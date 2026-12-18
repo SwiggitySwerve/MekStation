@@ -13,6 +13,9 @@ import type {
 } from '@/types/gameplay';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
+import { movementLegPath } from '@/stores/useGameplayStore.movementIntent.composition';
+import { GamePhase } from '@/types/gameplay';
+
 import type { GameplayLayoutControls } from './GameplayLayout.controls';
 import type { IntentComposerMapProps } from './GameplayLayout.types';
 import type {
@@ -24,16 +27,29 @@ import type { PhysicalAttackIntent } from './PhysicalAttackPanel';
 
 import { useLiveMovementAnimations } from './animation/useLiveMovementAnimations';
 import { BattleView3D } from './BattleView3D';
-import { withholdUnmarkedFogTokens } from './fogVisibility';
+import {
+  BattleAimLine,
+  BattleShotMarkers,
+} from './compactBattle/BattleShotLayers';
+import { useBattleSurface, BattleOutlet } from './compactBattle/BattleSurface';
+import {
+  useMoveOriginWitness,
+  withholdUnmarkedFogTokens,
+} from './fogVisibility';
 import { HitChancePanel, MapOverlayChildren } from './GameplayLayout.sections';
 import { HexMapDisplay } from './HexMapDisplay';
 import { useSelectedToken } from './HexMapDisplay/HexMapDisplay.derivedStateHooks';
 import { buildEffectiveHexTerrainFromProjectionFrame } from './HexMapDisplay/HexMapDisplay.stateDefaults';
+import { movementBudgets } from './MovementIntentComposer/movementDecision';
 import { FacingPickerOverlay } from './overlays/FacingPickerOverlay';
 import { PhysicalAttackIntentArrow } from './overlays/PhysicalAttackIntentArrow';
-import { WaypointLayer } from './overlays/WaypointLayer';
 import { PhaseChangeAnnouncer } from './PhaseChangeAnnouncer';
 import { ShellSlot } from './TacticalCommandShell';
+import { buildMovementBands } from './turnSequence/movementBands';
+import { MovementBands } from './turnSequence/MovementBandsLayer';
+import { MovementCheckMarkers } from './turnSequence/MovementCheckMarkers';
+import { visibleMovementTraces } from './turnSequence/movementTraceModel';
+import { MovementTraces } from './turnSequence/MovementTraces';
 
 /**
  * While the movement composer owns the movement choice, the map legend is a
@@ -54,6 +70,7 @@ export function GameplayMapPanel({
   session,
   tokens,
   visibleEvents,
+  movementEvents,
   selectedUnit,
   hexTerrain,
   tacticalProjectionFrame,
@@ -81,6 +98,7 @@ export function GameplayMapPanel({
   readonly session: IGameSession;
   readonly tokens: readonly IUnitToken[];
   readonly visibleEvents: readonly IGameEvent[];
+  readonly movementEvents: readonly IGameEvent[];
   readonly selectedUnit: IUnitGameState | null;
   readonly hexTerrain: readonly IHexTerrain[];
   readonly tacticalProjectionFrame: ITacticalMapProjectionFrame;
@@ -104,6 +122,28 @@ export function GameplayMapPanel({
   readonly interactivePhase: InteractivePhase | undefined;
   readonly hitChance: number | null | undefined;
 }): React.ReactElement {
+  const surface = useBattleSurface();
+  // The compact melee composer owns the selected actor. An empty map tap
+  // has no melee command and must not reach legacy deselection.
+  const onHexClick =
+    surface && session.currentState.phase === GamePhase.PhysicalAttack
+      ? undefined
+      : controls.handleHexClick;
+  const onTokenClick = surface
+    ? (id: string) => {
+        const target = mapTokens.find((token) => token.unitId === id);
+        if (
+          session.currentState.phase === GamePhase.WeaponAttack &&
+          target &&
+          target.side !== playerSide &&
+          surface.activeId
+        ) {
+          controls.handleTokenClick(id);
+        } else surface.inspect(id);
+      }
+    : controls.handleTokenClick;
+  const onTokenDoubleClick =
+    surface?.inspect ?? controls.handleTokenDoubleClick;
   const fogOfWar = session.config.fogOfWar === true;
   const mapTokens = useMemo(
     () => withholdUnmarkedFogTokens(tokens, fogOfWar),
@@ -119,7 +159,83 @@ export function GameplayMapPanel({
     mapId: session.id,
   });
   const composerActive = Boolean(intentComposer?.composerActive);
-  const composedLegs = intentComposer?.composedLegs ?? [];
+  const composedLegs = intentComposer?.composedLegs;
+  const origin =
+    composerActive && selectedUnit?.side === playerSide
+      ? selectedUnit.position
+      : undefined;
+  // @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
+  const bands = useMemo(
+    () => (origin ? buildMovementBands(movementRange, origin) : []),
+    [movementRange, origin],
+  );
+  const route = useMemo(
+    () =>
+      origin && composedLegs?.length
+        ? movementLegPath(origin, composedLegs)
+        : [],
+    [origin, composedLegs],
+  );
+  const budget = useMemo(
+    () =>
+      movementBudgets(
+        intentComposer?.budgetOptions ?? [],
+        intentComposer?.previewMode,
+      ).preview,
+    [intentComposer?.budgetOptions, intentComposer?.previewMode],
+  );
+  const shown = surface?.visibleMoveBudget;
+  const waypoints =
+    composerActive && composedLegs?.length
+      ? {
+          legs: composedLegs,
+          totalInSummary:
+            !!shown &&
+            intentComposer?.finalFacing != null &&
+            budget?.mode === shown.mode &&
+            budget.ledgerMp === shown.ledgerMp,
+          routeTotal: budget
+            ? {
+                mode: budget.mode,
+                mp: budget.ledgerMp,
+                facing: intentComposer?.finalFacing ?? undefined,
+              }
+            : undefined,
+          zoom: controls.camera.zoom,
+          onPopLastWaypoint: intentComposer?.onPopLastWaypoint,
+          showConnections: false,
+        }
+      : undefined;
+  // Fog: an enemy route needs an origin the viewer saw (2D and Orbit alike).
+  const isOriginWitnessed = useMoveOriginWitness(
+    movementEvents,
+    mapTokens,
+    fogOfWar,
+  );
+  const traces = useMemo(() => {
+    // The hover path begins at the last waypoint and includes that anchor.
+    const preview = route.length
+      ? [...route, ...highlightPath.slice(1)]
+      : highlightPath;
+    return visibleMovementTraces(
+      session.currentState,
+      movementEvents,
+      mapTokens,
+      playerSide,
+      preview,
+      budget?.mode,
+      isOriginWitnessed,
+    );
+  }, [
+    session.currentState,
+    movementEvents,
+    mapTokens,
+    playerSide,
+    highlightPath,
+    route,
+    budget?.mode,
+    isOriginWitnessed,
+  ]);
   const facingAnchor = intentComposer?.lastWaypointHex ?? selectedHex;
   const view3d = controls.view3d;
   const view3dToggleRef = useRef<HTMLButtonElement>(null);
@@ -138,7 +254,7 @@ export function GameplayMapPanel({
       ),
     [hexTerrain, tacticalProjectionFrame],
   );
-  return (
+  const board = (
     <ShellSlot id="map-center" ownerId="HexMapDisplay">
       <div
         className="relative min-w-0 flex-1"
@@ -152,6 +268,11 @@ export function GameplayMapPanel({
           mapId={session.id}
           events={visibleEvents}
           selectedHex={selectedHex}
+          draftFacing={
+            composerActive
+              ? (intentComposer?.finalFacing ?? undefined)
+              : undefined
+          }
           hexTerrain={hexTerrain}
           tacticalProjectionFrame={tacticalProjectionFrame}
           movementRange={movementRange}
@@ -172,10 +293,10 @@ export function GameplayMapPanel({
           onMovementModeSelect={
             composerActive ? undefined : onMovementModeSelect
           }
-          onHexClick={controls.handleHexClick}
+          onHexClick={onHexClick}
           onHexHover={onHexHover}
-          onTokenClick={controls.handleTokenClick}
-          onTokenDoubleClick={controls.handleTokenDoubleClick}
+          onTokenClick={onTokenClick}
+          onTokenDoubleClick={onTokenDoubleClick}
           onInteractionReady={onInteractionReady}
           view3dToggle={{
             pressed: view3d.enabled,
@@ -189,11 +310,14 @@ export function GameplayMapPanel({
                     radius={session.config.mapRadius}
                     hexTerrain={boardTerrain}
                     tokens={mapTokens}
+                    movementBands={bands}
+                    routeTotal={waypoints?.routeTotal}
+                    traces={traces}
                     validTargetUnitIds={validTargetUnitIds}
-                    onHexClick={controls.handleHexClick}
+                    onHexClick={onHexClick}
                     onHexHover={onHexHover}
-                    onTokenClick={controls.handleTokenClick}
-                    onTokenDoubleClick={controls.handleTokenDoubleClick}
+                    onTokenClick={onTokenClick}
+                    onTokenDoubleClick={onTokenDoubleClick}
                     onContextLost={view3d.markContextLost}
                     onUnmountWithFocus={focusView3dToggle}
                   />
@@ -202,6 +326,9 @@ export function GameplayMapPanel({
           }
           svgOverlayChildren={
             <>
+              <MovementBands cells={bands} />
+              <BattleAimLine />
+              <MovementTraces traces={traces} />
               {physicalAttackIntent ? (
                 <PhysicalAttackIntentArrow
                   {...physicalAttackIntent}
@@ -209,28 +336,24 @@ export function GameplayMapPanel({
                   testId="physical-attack-intent-arrow"
                 />
               ) : null}
-              {composerActive && composedLegs.length > 0 && (
-                <WaypointLayer
-                  legs={composedLegs}
-                  zoom={controls.camera.zoom}
-                  onPopLastWaypoint={intentComposer?.onPopLastWaypoint}
-                />
-              )}
+            </>
+          }
+          waypoints={waypoints}
+          foregroundSvgChildren={
+            <>
+              <BattleShotMarkers mapId={session.id} tokens={mapTokens} />
+              <MovementCheckMarkers
+                budget={budget}
+                route={route}
+                waypoints={waypoints}
+              />
             </>
           }
           overlayChildren={
             <>
-              {!isNarrow && (
-                <>
-                  <div
-                    aria-hidden="true"
-                    data-map-fit-inset
-                    className="pointer-events-none absolute inset-y-0 right-0 w-(--tactical-tray-width)"
-                  />
-                  {mapTools}
-                </>
-              )}
               <MapOverlayChildren
+                showTray={!isNarrow}
+                mapTools={mapTools}
                 mapRadius={session.config.mapRadius}
                 tokens={mapTokens}
                 camera={{
@@ -241,18 +364,22 @@ export function GameplayMapPanel({
                 onDragPan={controls.handleMinimapDragPan}
                 // The minimap drives the hidden SVG camera, so it hides in 3D.
                 minimapVisible={controls.minimapVisible && !view3d.active}
-                helpOpen={controls.helpOpen}
+                hideHint={!!surface || !!controls.battleLayout}
+                helpOpen={!surface && controls.helpOpen}
                 onCloseHelp={controls.handleCloseHelp}
               />
               {intentComposer?.composerActive && facingAnchor && (
-                <FacingPickerOverlay
-                  key={selectedUnit?.id}
-                  anchorHex={facingAnchor}
-                  inPlace={!intentComposer.lastWaypointHex}
-                  selected={intentComposer.finalFacing}
-                  onSelect={intentComposer.onFacingSelect}
-                />
+                <BattleOutlet into="facing">
+                  <FacingPickerOverlay
+                    key={selectedUnit?.id}
+                    anchorHex={facingAnchor}
+                    inPlace={!intentComposer.lastWaypointHex}
+                    selected={intentComposer.finalFacing}
+                    onSelect={intentComposer.onFacingSelect}
+                  />
+                </BattleOutlet>
               )}
+              {surface?.hud}
             </>
           }
           className="h-full"
@@ -273,8 +400,11 @@ export function GameplayMapPanel({
           firstMover={session.currentState.firstMover}
           playerSide={playerSide}
         />
-        {interactivePhase && <HitChancePanel hitChance={hitChance} />}
+        {!surface && interactivePhase && (
+          <HitChancePanel hitChance={hitChance} />
+        )}
       </div>
     </ShellSlot>
   );
+  return board;
 }

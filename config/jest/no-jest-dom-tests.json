@@ -701,7 +701,6 @@
   "src/hooks/audit/__tests__/useStateDiff.test.ts",
   "src/hooks/gameplay/__tests__/useActivationFocusRequest.test.tsx",
   "src/hooks/gameplay/__tests__/usePhaseQueueProjection.test.ts",
-  "src/hooks/gameplay/__tests__/useTacticalLensState.test.ts",
   "src/hooks/gameplay/__tests__/useTacticalViewport.test.ts",
   "src/hooks/gameplay/__tests__/useUnitInspectorProjection.test.ts",
   "src/hooks/replay/__tests__/useHexMapStateFromEvents.core.test.ts",

@@ -251,6 +251,18 @@ export function boundaryPathData(
     .join(' ');
 }
 
+/**
+ * SVG path data for one decorative surround hex. Corners are rounded like
+ * the traced border so server and browser trig, which can differ in the
+ * last bit, serialize the same `d` and hydration matches.
+ */
+export function boardSurroundHexPath(cx: number, cy: number): string {
+  const corners = [0, 1, 2, 3, 4, 5].map((index) =>
+    cornerOf({ x: cx, y: cy }, index),
+  );
+  return boundaryPathData([corners]);
+}
+
 function round(value: number): number {
   return Math.round(value * 100) / 100;
 }
@@ -267,11 +279,13 @@ export function boundaryBounds(
   const ys = points.map((p) => p.y);
   const minX = Math.min(...xs) - pad;
   const minY = Math.min(...ys) - pad;
+  // Rounded like the path data: these land in SVG attributes, where a
+  // last-bit trig difference between server and browser breaks hydration.
   return {
-    x: minX,
-    y: minY,
-    width: Math.max(...xs) + pad - minX,
-    height: Math.max(...ys) + pad - minY,
+    x: round(minX),
+    y: round(minY),
+    width: round(Math.max(...xs) + pad - minX),
+    height: round(Math.max(...ys) + pad - minY),
   };
 }
 
