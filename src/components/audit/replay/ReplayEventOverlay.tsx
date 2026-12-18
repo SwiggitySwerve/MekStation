@@ -31,8 +31,8 @@ export type OverlayPosition =
 export interface ReplayEventOverlayProps {
   /** Current event to display (null if no event selected) */
   event: IBaseEvent | null;
-  /** Sequence number display */
-  sequenceNumber?: number;
+  /** Zero-based position in this viewer's event list. */
+  eventIndex?: number;
   /** Total events in replay */
   totalEvents?: number;
   /** Position of the overlay */
@@ -255,7 +255,7 @@ function getPositionClasses(position: OverlayPosition): string {
 
 export function ReplayEventOverlay({
   event,
-  sequenceNumber,
+  eventIndex,
   totalEvents,
   position = 'top-right',
   className = '',
@@ -309,12 +309,12 @@ export function ReplayEventOverlay({
             </div>
           </div>
 
-          {/* Sequence Counter */}
-          {sequenceNumber !== undefined && totalEvents !== undefined && (
+          {/* The recording's original sequence is shown separately below. */}
+          {eventIndex !== undefined && totalEvents !== undefined && (
             <div className="flex-shrink-0 text-right">
               <div className="text-text-theme-muted text-xs">Event</div>
               <div className="text-text-theme-primary font-mono text-sm font-semibold">
-                {sequenceNumber + 1}
+                {eventIndex + 1}
                 <span className="text-text-theme-muted font-normal">
                   {' '}
                   / {totalEvents}

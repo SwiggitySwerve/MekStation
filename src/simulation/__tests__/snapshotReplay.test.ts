@@ -170,7 +170,7 @@ describe('Snapshot Replay Integration', () => {
   });
 
   describe('Replay Compatibility', () => {
-    it('should create IGameSession compatible with useReplayPlayer', () => {
+    it('produces the session fields used by the shared replay player', () => {
       const result = createTestResult(12345);
       const config = createTestConfig();
 

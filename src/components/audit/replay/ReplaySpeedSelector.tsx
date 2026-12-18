@@ -2,7 +2,7 @@
  * ReplaySpeedSelector Component
  * Speed selection control for replay playback.
  *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
+ * @spec openspec/specs/audit-timeline/spec.md
  */
 
 import React, { useState, useRef, useCallback, useEffect } from 'react';
@@ -12,6 +12,8 @@ import {
   type PlaybackSpeed,
   PLAYBACK_SPEEDS,
   formatSpeed,
+  getNextSpeed,
+  getPrevSpeed,
 } from '@/hooks/replay';
 
 // =============================================================================
@@ -38,18 +40,13 @@ export interface ReplaySpeedSelectorProps {
 // Speed Display Config
 // =============================================================================
 
-type SpeedDisplayConfig = {
-  label: string;
-  color: string;
-};
-
-const SPEED_CONFIG: Record<PlaybackSpeed, SpeedDisplayConfig> = {
-  0.25: { label: '0.25x', color: 'text-cyan-400' },
-  0.5: { label: '0.5x', color: 'text-cyan-400' },
-  1: { label: '1x', color: 'text-text-theme-primary' },
-  2: { label: '2x', color: 'text-amber-400' },
-  4: { label: '4x', color: 'text-orange-400' },
-  8: { label: '8x', color: 'text-rose-400' },
+const SPEED_COLORS: Record<PlaybackSpeed, string> = {
+  0.25: 'text-cyan-400',
+  0.5: 'text-cyan-400',
+  1: 'text-text-theme-primary',
+  2: 'text-amber-400',
+  4: 'text-orange-400',
+  8: 'text-rose-400',
 };
 
 // =============================================================================
@@ -119,7 +116,6 @@ export function ReplaySpeedSelector({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
-  const currentConfig = SPEED_CONFIG[speed];
   const decorationClass = compact ? 'hidden sm:inline-flex' : 'inline-flex';
   const menuPositionClass =
     menuDirection === 'down'
@@ -156,16 +152,9 @@ export function ReplaySpeedSelector({
         buttonRef.current?.focus();
       } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault();
-        const currentIndex = PLAYBACK_SPEEDS.indexOf(speed);
-        let newIndex: number;
-        if (e.key === 'ArrowUp') {
-          newIndex =
-            currentIndex > 0 ? currentIndex - 1 : PLAYBACK_SPEEDS.length - 1;
-        } else {
-          newIndex =
-            currentIndex < PLAYBACK_SPEEDS.length - 1 ? currentIndex + 1 : 0;
-        }
-        onSpeedChange(PLAYBACK_SPEEDS[newIndex]);
+        onSpeedChange(
+          e.key === 'ArrowUp' ? getPrevSpeed(speed) : getNextSpeed(speed),
+        );
       }
     },
     [speed, onSpeedChange],
@@ -203,9 +192,9 @@ export function ReplaySpeedSelector({
           <GaugeIcon />
         </span>
         <span
-          className={`font-mono text-sm font-semibold ${currentConfig.color}`}
+          className={`font-mono text-sm font-semibold ${SPEED_COLORS[speed]}`}
         >
-          {currentConfig.label}
+          {formatSpeed(speed)}
         </span>
         <span className={decorationClass} aria-hidden="true">
           <ChevronDownIcon />
@@ -221,7 +210,6 @@ export function ReplaySpeedSelector({
           aria-label="Select playback speed"
         >
           {PLAYBACK_SPEEDS.map((speedOption) => {
-            const config = SPEED_CONFIG[speedOption];
             const isSelected = speedOption === speed;
 
             return (
@@ -236,7 +224,9 @@ export function ReplaySpeedSelector({
                 role="option"
                 aria-selected={isSelected}
               >
-                <span className={config.color}>{config.label}</span>
+                <span className={SPEED_COLORS[speedOption]}>
+                  {formatSpeed(speedOption)}
+                </span>
                 {isSelected && (
                   <span className="text-accent">
                     <CheckIcon />

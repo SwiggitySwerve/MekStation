@@ -6,22 +6,25 @@ import type { IGameEvent } from '@/types/gameplay';
 import { ReplayControls, ReplayTimeline } from '@/components/audit/replay';
 import { formatSpeed } from '@/hooks/replay';
 
-import type { ReplayProjection } from './GameReplayPage.types';
+import type { ReplayTransport } from './GameReplayPage.types';
 
 import {
   formatReplayCurrentStage,
   replayCurrentStage,
 } from './replayCurrentStage';
 
-interface ReplayFooterProps {
-  readonly replay: ReplayProjection;
+interface IReplayFooterProps {
+  readonly replay: ReplayTransport;
   readonly events: readonly IGameEvent[];
+  /** Embedded replays have no page header with a separate event count. */
+  readonly showEventCount?: boolean;
 }
 
 export function ReplayFooter({
   replay,
   events,
-}: ReplayFooterProps): React.ReactElement {
+  showEventCount,
+}: IReplayFooterProps): React.ReactElement {
   return (
     <div className="bg-surface-base/85 lg:bg-surface-base border-border-theme-subtle grid shrink-0 items-center gap-1 border-t py-1 pr-[max(0.5rem,env(safe-area-inset-right))] pb-[max(0.25rem,env(safe-area-inset-bottom))] pl-[max(0.5rem,env(safe-area-inset-left))] backdrop-blur-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-3 lg:p-3">
       <div className="min-w-0 sm:row-span-2">
@@ -37,7 +40,11 @@ export function ReplayFooter({
       <div className="flex items-center justify-center">
         <ReplayControls {...replayControlProps(replay)} />
       </div>
-      <ReplayProgress replay={replay} events={events} />
+      <ReplayProgress
+        replay={replay}
+        events={events}
+        showEventCount={showEventCount}
+      />
     </div>
   );
 }
@@ -51,17 +58,20 @@ export function ReplayFooter({
 function ReplayProgress({
   replay,
   events,
-}: {
-  readonly replay: ReplayProjection;
-  readonly events: readonly IGameEvent[] | null;
-}): React.ReactElement {
+  showEventCount,
+}: IReplayFooterProps): React.ReactElement {
   const current = useMemo(
-    () => (events ? replayCurrentStage(events, replay.currentIndex) : null),
+    () => replayCurrentStage(events, replay.currentIndex),
     [events, replay.currentIndex],
   );
   const atStart = replay.currentIndex <= 0;
   return (
     <div className="text-text-theme-muted flex flex-wrap items-center justify-center gap-x-2 text-center text-xs leading-4 lg:text-sm">
+      {showEventCount && (
+        <span>
+          Event {replay.currentIndex + 1} of {replay.totalEvents}
+        </span>
+      )}
       {current && (
         <span
           className="text-text-theme-primary font-medium"
@@ -85,7 +95,7 @@ function ReplayProgress({
   );
 }
 
-function replayControlProps(replay: ReplayProjection): ReplayControlsProps {
+function replayControlProps(replay: ReplayTransport): ReplayControlsProps {
   return {
     playbackState: replay.playbackState,
     canStepBackward: replay.currentIndex > 0,

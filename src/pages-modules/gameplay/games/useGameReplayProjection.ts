@@ -31,18 +31,9 @@ export function useGameReplayProjection(
     () => events.map(adaptGameEventToBase),
     [events],
   );
-  const markers = useMemo(
-    () =>
-      player.markers.map((marker) => ({
-        ...marker,
-        category: EventCategory.Game,
-      })),
-    [player.markers],
-  );
   const replay: ReplayProjection = {
     ...player,
     currentEvent: activeEvents[player.currentIndex] ?? null,
-    markers,
   };
   return { replay, activeEvents };
 }

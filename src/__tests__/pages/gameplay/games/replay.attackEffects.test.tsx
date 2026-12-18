@@ -102,7 +102,6 @@ jest.mock('next/router', () => ({
 jest.mock('@/hooks/audit', () => ({
   ...jest.requireActual('@/hooks/audit'),
   useGameTimeline: jest.fn(),
-  useReplayPlayer: jest.fn(),
 }));
 
 // Stub the JsonlFileLoader so the test can synchronously promote
@@ -300,15 +299,30 @@ describe('Standalone replay route — AttackEffectsLayer integration', () => {
 
 /** @spec openspec/specs/quick-session/spec.md */
 describe('Standalone replay load recovery', () => {
+  // @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
+  it('counts visible events separately from the original sequence number', async () => {
+    const log = makeUploadedEvents().map((event, index) => ({
+      ...event,
+      sequence: index === 0 ? 10 : 87,
+    }));
+    jest.mocked(global.fetch).mockResolvedValueOnce(matchResponse(200, log));
+    render(<GameReplayPage />);
+    await screen.findByTestId('replay-loaded-source');
+    const detail = screen.getByRole('region', { name: 'Current event' });
+    expect(detail).toHaveTextContent(/Event\s*1\s*\/\s*2/);
+    expect(detail).toHaveTextContent('#10');
+    fireEvent.click(screen.getByRole('button', { name: /step forward/i }));
+    expect(detail).toHaveTextContent(/Event\s*2\s*\/\s*2/);
+    expect(detail).toHaveTextContent('#87');
+  });
+
   it('uses only the chosen game recording, with no parallel browser audit reader', async () => {
     const audit = jest.requireMock('@/hooks/audit');
     audit.useGameTimeline.mockClear();
-    audit.useReplayPlayer.mockClear();
     jest.mocked(global.fetch).mockResolvedValueOnce(matchResponse(200));
     render(<GameReplayPage />);
     await screen.findByTestId('replay-loaded-source');
     expect(audit.useGameTimeline).not.toHaveBeenCalled();
-    expect(audit.useReplayPlayer).not.toHaveBeenCalled();
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 

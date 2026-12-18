@@ -1,10 +1,11 @@
 /**
  * Shared Replay Player Hook
  * A unified replay player that works with both:
- * - Campaign games (events from EventStoreService)
+ * - Campaign, demo and hosted recordings from the selected replay source
  * - Quick games (events from in-memory array/Zustand store)
  *
  * @spec openspec/specs/quick-session/spec.md
+ * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  */
 
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
@@ -175,13 +176,6 @@ export const PLAYBACK_SPEEDS: readonly PlaybackSpeed[] = [
  * const replay = useSharedReplayPlayer({
  *   gameId: game.id,
  *   events: game.events,
- * });
- *
- * // For campaign games (fetch events first):
- * const events = await eventStore.query({ filters: { gameId } });
- * const replay = useSharedReplayPlayer({
- *   gameId,
- *   events: events.events,
  * });
  * ```
  */

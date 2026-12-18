@@ -13,7 +13,7 @@
  *
  * Plus an empty-events guard.
  *
- * @spec openspec/changes/add-quickgame-replay-panel/specs/quick-session/spec.md
+ * @spec openspec/specs/quick-session/spec.md
  */
 
 import { render, screen } from '@testing-library/react';
@@ -184,6 +184,25 @@ describe('QuickGameReplayPanel', () => {
       expect(
         screen.getByRole('button', { name: /step backward/i }),
       ).toBeInTheDocument();
+    });
+
+    // @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
+    it('shows the stage at the cursor and only offers to start at the opening', async () => {
+      const user = userEvent.setup();
+      render(
+        <QuickGameReplayPanel events={makeStandardEvents()} gameId="g-1" />,
+      );
+      await user.click(screen.getByRole('button', { name: /go to end/i }));
+      expect(screen.queryByText(/press play to start/i)).toBeNull();
+      expect(screen.getByText('Event 2 of 2')).toBeVisible();
+      expect(screen.getByTestId('replay-current-stage')).toHaveTextContent(
+        'Turn 1 · Movement',
+      );
+      await user.click(screen.getByRole('button', { name: /go to start/i }));
+      expect(screen.getByTestId('replay-current-stage')).toHaveTextContent(
+        'Turn 1 · Initiative',
+      );
+      expect(screen.getByText(/press play to start/i)).toBeVisible();
     });
 
     it('clicking step forward advances playback (no separate state machine)', async () => {

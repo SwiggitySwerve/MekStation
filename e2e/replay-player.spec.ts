@@ -3,10 +3,7 @@
  *
  * Tests for the game replay page UI and playback controls.
  *
- * NOTE: Full replay functionality requires game events in the store.
- * The core replay logic is tested via unit tests in:
- * - src/hooks/audit/__tests__/useReplayPlayer.test.ts
- *
+ * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  * @spec openspec/specs/audit-timeline/spec.md
  */
 
@@ -58,7 +55,9 @@ async function navigateToPilots(page: Page): Promise<void> {
   await page.waitForTimeout(500);
 }
 
-function buildReplayFixtureEvents(gameId: string): readonly unknown[] {
+function buildReplayFixtureEvents(
+  gameId: string,
+): readonly Record<string, unknown>[] {
   const timestamp = '2026-06-25T00:00:00.000Z';
   return [
     {
@@ -146,10 +145,8 @@ function buildReplayFixtureEvents(gameId: string): readonly unknown[] {
   ];
 }
 
-function buildReplayUploadFixture(gameId: string): string {
-  return buildReplayFixtureEvents(gameId)
-    .map((event) => JSON.stringify(event))
-    .join('\n');
+function buildReplayUploadFixture(events: readonly unknown[]): string {
+  return events.map((event) => JSON.stringify(event)).join('\n');
 }
 
 function buildTimelineFixtureEvents(runId: string): readonly unknown[] {
@@ -537,8 +534,17 @@ test.describe('Replay Library Browser Round-Trip', () => {
 
     await page.getByTestId(`replay-watch-${gameId}`).click();
     await expect(page.getByTestId('back-to-library')).toBeVisible();
-    await expect(page.getByTestId('quickgame-replay-panel')).toBeVisible();
-    await expect(page.getByText('Seq #0')).toBeVisible();
+    const panel = page.getByTestId('quickgame-replay-panel');
+    const stage = panel.getByTestId('replay-current-stage');
+    await expect(panel.getByText('Seq #0')).toBeVisible();
+    await expect(stage).toContainText('Initiative');
+    await panel.getByTestId('replay-btn-step-forward').click();
+    await expect(stage).toContainText('Movement');
+    await expect(panel.getByText('Event 2 of 3')).toBeVisible();
+    await expect(panel.getByText('Press Play to start')).toHaveCount(0);
+    await panel.getByTestId('replay-btn-skip-back').click();
+    await expect(panel.getByText('Press Play to start')).toBeVisible();
+    await expect(stage).toContainText('Initiative');
 
     await page.getByTestId('back-to-library').click();
     await expect(page.getByTestId(`replay-row-${gameId}`)).toBeVisible();
@@ -662,7 +668,10 @@ test.describe('Replay Library Browser Round-Trip', () => {
 // Test Suite: Keyboard Shortcuts (requires replay with events)
 // =============================================================================
 
-async function openUploadedReplay(page: Page) {
+async function openUploadedReplay(
+  page: Page,
+  events = buildReplayFixtureEvents('upload-e2e'),
+) {
   await gotoAppRoute(page, '/gameplay/games/upload-e2e/replay');
   await page.waitForLoadState('networkidle');
 
@@ -672,7 +681,7 @@ async function openUploadedReplay(page: Page) {
   await page.getByTestId('jsonl-loader-file-input').setInputFiles({
     name: 'upload-e2e.jsonl',
     mimeType: 'application/x-ndjson',
-    buffer: Buffer.from(buildReplayUploadFixture('upload-e2e'), 'utf8'),
+    buffer: Buffer.from(buildReplayUploadFixture(events), 'utf8'),
   });
 
   await expect(page.getByTestId('jsonl-loader-status')).toContainText(
@@ -810,6 +819,43 @@ test.describe('Replay timeline scrub input', () => {
 });
 
 test.describe('Replay Keyboard Shortcuts', () => {
+  test('a key moment seeks to its visible position across gaps in an uploaded replay', async ({
+    page,
+  }) => {
+    const [opening, move, heat] = buildReplayFixtureEvents('upload-e2e');
+    await openUploadedReplay(page, [
+      opening,
+      {
+        ...move,
+        id: 'visible-pilot-hit',
+        sequence: 8,
+        type: 'pilot_hit',
+        phase: 'weapon_attack',
+        payload: {
+          unitId: 'player-1',
+          wounds: 1,
+          totalWounds: 1,
+          source: 'head_hit',
+          consciousnessCheckRequired: false,
+        },
+      },
+      { ...heat, sequence: 90 },
+    ]);
+    const slider = page.getByRole('slider', { name: 'Timeline scrubber' });
+    const details = page.getByRole('region', { name: 'Current event' });
+    const hit = page.getByTestId('key-moment-marker-visible-pilot-hit');
+    await hit.click();
+    await expectCursor(page, slider, 8, 50);
+    await expect(details).toContainText('2 / 3');
+    await expect(details.getByText('#8', { exact: true })).toBeVisible();
+    await slider.press('ArrowRight');
+    await expectCursor(page, slider, 90, 100);
+    await expect(details).toContainText('3 / 3');
+    await expect(details.getByText('#90', { exact: true })).toBeVisible();
+    await slider.press('ArrowLeft');
+    await expectCursor(page, slider, 8, 50);
+  });
+
   test('uploaded replay exposes controls and responds to keyboard shortcuts', async ({
     page,
   }) => {

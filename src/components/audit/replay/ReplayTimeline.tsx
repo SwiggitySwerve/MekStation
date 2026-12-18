@@ -7,9 +7,9 @@
 
 import React, { useMemo, useRef, useState } from 'react';
 
+import type { IEventMarker } from '@/hooks/replay';
 import type { IGameEvent } from '@/types/gameplay';
 
-import { type IEventMarker } from '@/hooks/audit';
 import { EventCategory } from '@/types/events';
 
 import { KeyMomentMarkers } from './KeyMomentMarkers';
@@ -20,11 +20,17 @@ import { replayMarkerScale } from './replayMarkerScale';
 // Types
 // =============================================================================
 
+/** Game markers need no remapping. Audit entries can supply a category. */
+type TimelineMarker = Omit<IEventMarker, 'turn' | 'type'> & {
+  readonly type: string;
+  readonly category?: EventCategory;
+};
+
 export interface ReplayTimelineProps {
   /** Current progress (0-1) */
   progress: number;
   /** Event markers to display on timeline */
-  markers: readonly IEventMarker[];
+  markers: readonly TimelineMarker[];
   /** Seek handler - called with progress value (0-1) */
   onSeek: (progress: number) => void;
   /** Current sequence number for display */
@@ -80,7 +86,9 @@ export function ReplayTimeline({
 }: ReplayTimelineProps): React.ReactElement {
   const pointer = useRef<number | null>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [hoveredMarker, setHoveredMarker] = useState<IEventMarker | null>(null);
+  const [hoveredMarker, setHoveredMarker] = useState<TimelineMarker | null>(
+    null,
+  );
 
   const scale = useMemo(
     () => replayMarkerScale(markers, keyMoments, phaseChanges),
@@ -182,11 +190,12 @@ export function ReplayTimeline({
           <div className="absolute inset-0 flex items-center">
             {markers.map((marker) => {
               const isCurrentEvent = marker.sequence === currentSequence;
+              const category = marker.category ?? EventCategory.Game;
               const categoryColor =
-                CATEGORY_COLORS[marker.category] ||
+                CATEGORY_COLORS[category] ||
                 CATEGORY_COLORS[EventCategory.Meta];
               const hoverColor =
-                CATEGORY_HOVER_COLORS[marker.category] ||
+                CATEGORY_HOVER_COLORS[category] ||
                 CATEGORY_HOVER_COLORS[EventCategory.Meta];
 
               return (

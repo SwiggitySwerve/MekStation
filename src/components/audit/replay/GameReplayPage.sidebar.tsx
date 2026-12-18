@@ -193,7 +193,7 @@ function CurrentReplayEvent({
     return (
       <ReplayEventOverlay
         event={replay.currentEvent}
-        sequenceNumber={replay.currentSequence}
+        eventIndex={replay.currentIndex}
         totalEvents={replay.totalEvents}
         position="inline"
       />
