@@ -173,6 +173,8 @@ export function useServiceWorker(
     navigator.serviceWorker
       .register(workerPath)
       .then((registration) => {
+        // A blocked registration can resolve without a worker in an isolated browser.
+        if (!registration) return;
         setState((prev) => ({
           ...prev,
           isInstalled: true,

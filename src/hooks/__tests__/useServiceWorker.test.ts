@@ -4,6 +4,8 @@ import { renderHook, act } from '@testing-library/react';
 
 import type { CampaignSaveState } from '@/stores/campaign/campaignSaveState';
 
+import { logger } from '@/utils/logger';
+
 import { useServiceWorker } from '../useServiceWorker';
 
 jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => {
@@ -41,7 +43,7 @@ function workerDouble(overrides: Partial<ServiceWorker> = {}): ServiceWorker {
 const mockNavigator = {
   serviceWorker: {
     register: jest.fn(
-      (): Promise<Partial<ServiceWorkerRegistration>> =>
+      (): Promise<Partial<ServiceWorkerRegistration> | undefined> =>
         Promise.resolve({
           installing: null,
           waiting: null,
@@ -62,6 +64,13 @@ Object.defineProperty(global, 'navigator', {
   writable: true,
 });
 
+/** Let the mocked registration settle inside React's update boundary. */
+async function mountServiceWorker(reloadPage?: () => void) {
+  const hook = renderHook(() => useServiceWorker(reloadPage));
+  await act(async () => undefined);
+  return hook;
+}
+
 describe('useServiceWorker', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -79,10 +88,10 @@ describe('useServiceWorker', () => {
   });
 
   describe('Service Worker Support Detection', () => {
-    it('should detect service worker support when available', () => {
+    it('should detect service worker support when available', async () => {
       // This test verifies the hook initializes correctly
       // when serviceWorker is supported
-      const { result } = renderHook(() => useServiceWorker());
+      const { result } = await mountServiceWorker();
 
       expect(result.current.isSupported).toBe(true);
       expect(result.current).toBeDefined();
@@ -90,12 +99,23 @@ describe('useServiceWorker', () => {
   });
 
   describe('Service Worker Registration', () => {
-    it('registers a distinct script URL for the Next build', () => {
+    // @spec openspec/specs/pwa-offline-system/spec.md
+    it('stays uninstalled if the browser blocks registration without rejecting', async () => {
+      mockNavigator.serviceWorker.register.mockResolvedValueOnce(undefined);
+      const { result } = await mountServiceWorker();
+      expect(result.current).toMatchObject({
+        isInstalled: false,
+        isWaiting: false,
+        registration: null,
+      });
+    });
+
+    it('registers a distinct script URL for the Next build', async () => {
       Object.defineProperty(window, '__NEXT_DATA__', {
         configurable: true,
         value: { buildId: 'build-A' },
       });
-      renderHook(() => useServiceWorker());
+      await mountServiceWorker();
       expect(mockNavigator.serviceWorker.register).toHaveBeenCalledWith(
         '/service-worker.js?build=build-A',
       );
@@ -120,8 +140,7 @@ describe('useServiceWorker', () => {
           waiting,
           addEventListener: jest.fn(),
         });
-        const { result } = renderHook(() => useServiceWorker());
-        await act(async () => undefined);
+        const { result } = await mountServiceWorker();
         expect(result.current.isWaiting).toBe(true);
         expect(postMessage).toHaveBeenCalledTimes(shouldActivate ? 1 : 0);
         act(() => result.current.skipWaiting());
@@ -134,7 +153,7 @@ describe('useServiceWorker', () => {
       ['a current-build page stays open', 'build-B', 0],
     ])(
       'reports its build to the build-B worker on takeover; %s',
-      (_case, buildId, reloads) => {
+      async (_case, buildId, reloads) => {
         Object.defineProperty(window, '__NEXT_DATA__', {
           configurable: true,
           value: { buildId },
@@ -143,7 +162,7 @@ describe('useServiceWorker', () => {
           scriptURL: `${window.location.origin}/service-worker.js?build=build-A`,
         });
         const reload = jest.fn();
-        renderHook(() => useServiceWorker(reload));
+        await mountServiceWorker(reload);
         const postMessage = jest.fn();
         mockNavigator.serviceWorker.controller = workerDouble({
           scriptURL: `${window.location.origin}/service-worker.js?build=build-B`,
@@ -188,8 +207,7 @@ describe('useServiceWorker', () => {
           registrationListeners.set(name, callback),
         ),
       });
-      const { result, unmount } = renderHook(() => useServiceWorker());
-      await act(async () => undefined);
+      const { result, unmount } = await mountServiceWorker();
       act(() => registrationListeners.get('updatefound')?.());
       act(() =>
         workerListener.mock.calls.find(
@@ -216,34 +234,33 @@ describe('useServiceWorker', () => {
 
     it.each([undefined, null, '', 123])(
       'registers without a build when bootstrap identity is absent or not a string: %s',
-      (buildId) => {
+      async (buildId) => {
         Object.defineProperty(window, '__NEXT_DATA__', {
           configurable: true,
           value: { buildId },
         });
-        renderHook(() => useServiceWorker());
+        await mountServiceWorker();
         expect(mockNavigator.serviceWorker.register).toHaveBeenCalledWith(
           '/service-worker.js',
         );
       },
     );
-    it('should attempt to register service worker on mount', () => {
-      renderHook(() => useServiceWorker());
+    it('should attempt to register service worker on mount', async () => {
+      await mountServiceWorker();
 
       expect(mockNavigator.serviceWorker.register).toHaveBeenCalledWith(
         '/service-worker.js',
       );
     });
 
-    it('should call serviceWorker.register only once', () => {
-      renderHook(() => useServiceWorker());
+    it('should call serviceWorker.register only once', async () => {
+      await mountServiceWorker();
 
       expect(mockNavigator.serviceWorker.register).toHaveBeenCalledTimes(1);
     });
 
     it('keeps registration stable after asynchronous state updates and rerenders', async () => {
-      const { rerender, unmount } = renderHook(() => useServiceWorker());
-      await act(async () => undefined);
+      const { rerender, unmount } = await mountServiceWorker();
       rerender();
       await act(async () => undefined);
       expect(mockNavigator.serviceWorker.register).toHaveBeenCalledTimes(1);
@@ -253,12 +270,7 @@ describe('useServiceWorker', () => {
 
   describe('Hook Interface', () => {
     it('should provide all required methods and state', async () => {
-      const { result } = renderHook(() => useServiceWorker());
-
-      // Wait for registration to complete
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      });
+      const { result } = await mountServiceWorker();
 
       // State properties
       expect(result.current).toHaveProperty('isSupported', expect.any(Boolean));
@@ -275,16 +287,16 @@ describe('useServiceWorker', () => {
       expect(result.current).toHaveProperty('cacheUrls', expect.any(Function));
     });
 
-    it('should have skipWaiting method that does not throw', () => {
-      const { result } = renderHook(() => useServiceWorker());
+    it('should have skipWaiting method that does not throw', async () => {
+      const { result } = await mountServiceWorker();
 
       expect(() => {
         result.current.skipWaiting();
       }).not.toThrow();
     });
 
-    it('should have cacheUrls method that does not throw', () => {
-      const { result } = renderHook(() => useServiceWorker());
+    it('should have cacheUrls method that does not throw', async () => {
+      const { result } = await mountServiceWorker();
 
       expect(() => {
         result.current.cacheUrls(['/test']);
@@ -293,16 +305,16 @@ describe('useServiceWorker', () => {
   });
 
   describe('Controller Detection', () => {
-    it('should detect when service worker is controlling the page', () => {
+    it('should detect when service worker is controlling the page', async () => {
       mockNavigator.serviceWorker.controller = workerDouble();
 
-      const { result } = renderHook(() => useServiceWorker());
+      const { result } = await mountServiceWorker();
 
       expect(result.current.isActivated).toBe(true);
     });
 
-    it('should set up controllerchange event listener', () => {
-      renderHook(() => useServiceWorker());
+    it('should set up controllerchange event listener', async () => {
+      await mountServiceWorker();
 
       expect(mockNavigator.serviceWorker.addEventListener).toHaveBeenCalledWith(
         'controllerchange',
@@ -312,7 +324,11 @@ describe('useServiceWorker', () => {
   });
 
   describe('Controller-change reload policy (e2e triage RC9/RC14)', () => {
-    beforeEach(() => jest.useFakeTimers());
+    // React schedules microtasks when the registration promise settles.
+    // Count only the reload timers owned by this hook.
+    beforeEach(() =>
+      jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] }),
+    );
     afterEach(() => jest.useRealTimers());
     /** Grab the controllerchange handler the hook registered. */
     function registeredControllerChangeHandler(): () => void {
@@ -323,7 +339,7 @@ describe('useServiceWorker', () => {
       return call![1] as () => void;
     }
 
-    it('does NOT reload on the first install (no pre-existing controller)', () => {
+    it('does NOT reload on the first install (no pre-existing controller)', async () => {
       // First visit: no controller yet. The SW's clients.claim() still
       // fires controllerchange — reloading here dumps every fresh
       // visitor's first interaction seconds after first paint (and made
@@ -331,7 +347,7 @@ describe('useServiceWorker', () => {
       mockNavigator.serviceWorker.controller = null;
       const reloadPage = jest.fn();
 
-      renderHook(() => useServiceWorker(reloadPage));
+      await mountServiceWorker(reloadPage);
       act(() => {
         registeredControllerChangeHandler()();
       });
@@ -339,11 +355,11 @@ describe('useServiceWorker', () => {
       expect(reloadPage).not.toHaveBeenCalled();
     });
 
-    it('reloads when an existing controller is replaced (SW update)', () => {
+    it('reloads when an existing controller is replaced (SW update)', async () => {
       mockNavigator.serviceWorker.controller = workerDouble();
       const reloadPage = jest.fn();
 
-      renderHook(() => useServiceWorker(reloadPage));
+      await mountServiceWorker(reloadPage);
       act(() => {
         registeredControllerChangeHandler()();
       });
@@ -351,12 +367,12 @@ describe('useServiceWorker', () => {
       expect(reloadPage).toHaveBeenCalledTimes(1);
     });
 
-    it('waits through debounce and an in-flight save until the latest edits are acknowledged', () => {
+    it('waits through debounce and an in-flight save until the latest edits are acknowledged', async () => {
       mockNavigator.serviceWorker.controller = workerDouble();
       // Before PR 2 an edit can leave the badge state saved while dirty is true.
       useCampaignPersistenceStore.setState({ dirty: true, saveState: 'saved' });
       const reloadPage = jest.fn();
-      renderHook(() => useServiceWorker(reloadPage));
+      await mountServiceWorker(reloadPage);
       act(() => registeredControllerChangeHandler()());
       act(() => jest.advanceTimersByTime(2_000));
       expect(reloadPage).not.toHaveBeenCalled();
@@ -375,10 +391,10 @@ describe('useServiceWorker', () => {
       expect(jest.getTimerCount()).toBe(0);
     });
 
-    it('reloads only once for repeated clean controller replacements', () => {
+    it('reloads only once for repeated clean controller replacements', async () => {
       mockNavigator.serviceWorker.controller = workerDouble();
       const reloadPage = jest.fn();
-      renderHook(() => useServiceWorker(reloadPage));
+      await mountServiceWorker(reloadPage);
       act(() => {
         registeredControllerChangeHandler()();
         registeredControllerChangeHandler()();
@@ -388,14 +404,14 @@ describe('useServiceWorker', () => {
 
     it.each(['error', 'conflict'] as const)(
       'cancels the reload on save %s and preserves dirty edits',
-      (saveState) => {
+      async (saveState) => {
         mockNavigator.serviceWorker.controller = workerDouble();
         useCampaignPersistenceStore.setState({
           dirty: true,
           saveState: 'idle',
         });
         const reloadPage = jest.fn();
-        renderHook(() => useServiceWorker(reloadPage));
+        await mountServiceWorker(reloadPage);
         act(() => registeredControllerChangeHandler()());
         act(() => useCampaignPersistenceStore.setState({ saveState }));
         expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
@@ -411,14 +427,14 @@ describe('useServiceWorker', () => {
       },
     );
 
-    it('abandons the automatic reload after 10 seconds without discarding edits or reloading on a late save', () => {
+    it('abandons the automatic reload after 10 seconds without discarding edits or reloading on a late save', async () => {
       mockNavigator.serviceWorker.controller = workerDouble();
       useCampaignPersistenceStore.setState({
         dirty: true,
         saveState: 'saving',
       });
       const reloadPage = jest.fn();
-      renderHook(() => useServiceWorker(reloadPage));
+      await mountServiceWorker(reloadPage);
       act(() => registeredControllerChangeHandler()());
       act(() => jest.advanceTimersByTime(10_000));
       expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
@@ -433,14 +449,14 @@ describe('useServiceWorker', () => {
       expect(jest.getTimerCount()).toBe(0);
     });
 
-    it('removes the save subscription and timeout on unmount', () => {
+    it('removes the save subscription and timeout on unmount', async () => {
       mockNavigator.serviceWorker.controller = workerDouble();
       useCampaignPersistenceStore.setState({
         dirty: true,
         saveState: 'saving',
       });
       const reloadPage = jest.fn();
-      const { unmount } = renderHook(() => useServiceWorker(reloadPage));
+      const { unmount } = await mountServiceWorker(reloadPage);
       act(() => registeredControllerChangeHandler()());
       unmount();
       act(() =>
@@ -455,11 +471,11 @@ describe('useServiceWorker', () => {
 
     it.each(['error', 'conflict'] as const)(
       'keeps an already dirty %s page open without starting a wait',
-      (saveState) => {
+      async (saveState) => {
         mockNavigator.serviceWorker.controller = workerDouble();
         useCampaignPersistenceStore.setState({ dirty: true, saveState });
         const reloadPage = jest.fn();
-        renderHook(() => useServiceWorker(reloadPage));
+        await mountServiceWorker(reloadPage);
         act(() => registeredControllerChangeHandler()());
         expect(reloadPage).not.toHaveBeenCalled();
         expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
@@ -509,9 +525,7 @@ describe('useServiceWorker', () => {
         waiting: sameBuildWorker(postMessage),
         addEventListener: jest.fn(),
       });
-      const hook = renderHook(() => useServiceWorker());
-      await act(async () => undefined);
-      return hook;
+      return mountServiceWorker();
     }
 
     it('posts SKIP_WAITING only after a quiet second with no finished requests', async () => {
@@ -557,7 +571,7 @@ describe('useServiceWorker', () => {
   });
 
   describe('Edge Cases', () => {
-    it('should handle unmount gracefully', () => {
+    it('can unmount before registration resolves', () => {
       const { unmount } = renderHook(() => useServiceWorker());
 
       expect(() => {
@@ -565,34 +579,35 @@ describe('useServiceWorker', () => {
       }).not.toThrow();
     });
 
-    it('should handle multiple hook instances', () => {
-      const { result: result1 } = renderHook(() => useServiceWorker());
-      const { result: result2 } = renderHook(() => useServiceWorker());
+    it('should handle multiple hook instances', async () => {
+      const { result: result1 } = await mountServiceWorker();
+      const { result: result2 } = await mountServiceWorker();
 
       expect(result1.current.isSupported).toBe(true);
       expect(result2.current.isSupported).toBe(true);
     });
 
-    it('should handle registration errors gracefully', () => {
-      const consoleError = jest
-        .spyOn(console, 'error')
-        .mockImplementation(() => {});
-
-      mockNavigator.serviceWorker.register = jest.fn(() =>
-        Promise.reject(new Error('Registration failed')),
-      );
-
-      expect(() => {
-        renderHook(() => useServiceWorker());
-      }).not.toThrow();
-
-      consoleError.mockRestore();
+    it('reports a rejected registration and leaves the worker uninstalled', async () => {
+      const error = new Error('Registration failed');
+      const report = jest.spyOn(logger, 'error').mockImplementation(() => {});
+      mockNavigator.serviceWorker.register.mockRejectedValueOnce(error);
+      try {
+        const { result } = await mountServiceWorker();
+        expect(result.current.registration).toBeNull();
+        expect(result.current.isInstalled).toBe(false);
+        expect(report).toHaveBeenCalledWith(
+          'Service worker registration failed:',
+          error,
+        );
+      } finally {
+        report.mockRestore();
+      }
     });
   });
 
   describe('Cleanup', () => {
-    it('should remove event listeners on unmount', () => {
-      const { unmount } = renderHook(() => useServiceWorker());
+    it('should remove event listeners on unmount', async () => {
+      const { unmount } = await mountServiceWorker();
 
       unmount();
 
