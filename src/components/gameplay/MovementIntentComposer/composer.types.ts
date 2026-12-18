@@ -23,6 +23,7 @@ import type {
   ITacticalCommandContext,
   IUnitGameState,
   MovementHeatProfile,
+  MovementType,
   PostureActionType,
 } from '@/types/gameplay';
 
@@ -36,6 +37,13 @@ import type {
 export interface IMovementComposerContext {
   /** Includes blocked modes so the ledger can explain the map's verdict. */
   readonly budgetOptions?: readonly IBudgetOption[];
+  /** Same absolute direction the map shows at the last waypoint. */
+  readonly finalFacing?: Facing | null;
+  /** The map and mode picker share this pending choice. */
+  readonly choice?: readonly [
+    MovementType | null,
+    (mode: MovementType | null) => void,
+  ];
   /** `true` when the composer owns movement composition for the selected unit. */
   readonly active: boolean;
   /** Runtime (damage-adjusted) movement capability of the selected unit. */

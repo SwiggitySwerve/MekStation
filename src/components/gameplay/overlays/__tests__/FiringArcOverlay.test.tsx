@@ -5,6 +5,11 @@ import { axe } from 'jest-axe';
 import type { ICombatRangeHex, IHexCoordinate } from '@/types/gameplay';
 
 import { generateHexesInRadius } from '@/components/gameplay/HexMapDisplay/renderHelpers';
+import {
+  TabletopProjectionContext,
+  TabletopScaleContext,
+} from '@/components/gameplay/HexMapDisplay/TabletopContext';
+import { createTabletopProjection } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { Facing } from '@/types/gameplay';
 import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
 import { CoverLevel } from '@/types/gameplay/TerrainTypes';
@@ -90,6 +95,32 @@ function renderOverlay(props: Partial<FiringArcOverlayProps> = {}) {
 }
 
 describe('FiringArcOverlay', () => {
+  it('keeps arc shapes but removes badge text that would shrink to five pixels on a phone', () => {
+    const projection = createTabletopProjection(radiusOneHexes, new Map(), 0);
+    const map = (scale: number) => (
+      <svg>
+        <TabletopProjectionContext.Provider value={projection}>
+          <TabletopScaleContext.Provider value={scale}>
+            <FiringArcOverlay
+              unit={unit}
+              hexes={radiusOneHexes}
+              maxRange={1}
+              zoom={1.4}
+            />
+          </TabletopScaleContext.Provider>
+        </TabletopProjectionContext.Provider>
+      </svg>
+    );
+    const { rerender } = render(map(0.62));
+    expect(screen.queryAllByTestId(/^firing-arc-label-/)).toHaveLength(0);
+    expect(screen.getByTestId('firing-arc-fill-0,-1')).toBeInTheDocument();
+    expect(
+      screen.getByTestId('firing-arc-shape-front-0,-1'),
+    ).toBeInTheDocument();
+    rerender(map(1.5));
+    expect(screen.getByTestId('firing-arc-label-0,-1')).toBeInTheDocument();
+  });
+
   it('renders SVG-only arc shading with pointer events disabled and labels', () => {
     const { container } = renderOverlay();
 

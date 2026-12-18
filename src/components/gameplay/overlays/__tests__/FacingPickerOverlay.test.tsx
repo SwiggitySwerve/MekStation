@@ -12,6 +12,7 @@ import type {
   MapIsometricRotationStep,
 } from '@/types/gameplay';
 
+import { BattleSurface } from '@/components/gameplay/compactBattle/BattleSurface';
 import { TabletopProjectionContext } from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import {
   createTabletopProjection,
@@ -19,6 +20,10 @@ import {
 } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { FacingPickerOverlay } from '@/components/gameplay/overlays/FacingPickerOverlay';
 import { Facing } from '@/types/gameplay';
+
+const DESKTOP = { desktop: true } as unknown as React.ContextType<
+  typeof BattleSurface
+>;
 
 const ALL_FACINGS = [
   Facing.North,
@@ -177,5 +182,66 @@ describe('FacingPickerOverlay', () => {
       'lg:right-[calc(var(--tactical-tray-width,0px)+14rem)]',
     );
     expect(classes).toContain('bg-tactical-surface/92');
+  });
+
+  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+  describe('desktop facing control', () => {
+    it.each(ALL_FACINGS)(
+      'opens the same pair of turns for facing %i',
+      (selected) => {
+        const onSelect = jest.fn();
+        render(
+          <BattleSurface.Provider value={DESKTOP}>
+            <FacingPickerOverlay
+              anchorHex={HEX}
+              selected={selected}
+              onSelect={onSelect}
+            />
+          </BattleSurface.Provider>,
+        );
+        const trigger = screen.getByTestId('facing-picker-trigger');
+        expect(trigger).toHaveAccessibleName(
+          'Final facing ' + LABELS[selected],
+        );
+        expect(screen.queryByTestId('facing-picker')).toBeNull();
+        expect(screen.getByTestId('facing-picker-glyph')).toHaveAttribute(
+          'data-heading',
+          String(selected * 60),
+        );
+        fireEvent.click(trigger);
+        expect(trigger).toHaveAttribute('aria-expanded', 'true');
+        expect(onSelect).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: 'Turn right' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Turn left' }));
+        expect(onSelect.mock.calls).toEqual([
+          [(selected + 1) % 6],
+          [(selected + 5) % 6],
+        ]);
+      },
+    );
+
+    it('turns in place from the keyboard and closes back onto its trigger', () => {
+      const onSelect = jest.fn();
+      render(
+        <BattleSurface.Provider value={DESKTOP}>
+          <FacingPickerOverlay
+            anchorHex={HEX}
+            selected={Facing.North}
+            inPlace
+            onSelect={onSelect}
+          />
+        </BattleSurface.Provider>,
+      );
+      const trigger = screen.getByRole('button', { name: 'Turn in place N' });
+      fireEvent.keyDown(trigger, { key: 'ArrowLeft' });
+      expect(onSelect).toHaveBeenCalledWith(Facing.Northwest);
+      fireEvent.click(trigger);
+      const right = screen.getByRole('button', { name: 'Turn right' });
+      right.focus();
+      fireEvent.keyDown(right, { key: 'Escape' });
+      expect(trigger).toHaveFocus();
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      expect(onSelect).toHaveBeenCalledTimes(1);
+    });
   });
 });

@@ -20,7 +20,19 @@ import React from 'react';
 
 import type { PostureActionType } from '@/types/gameplay';
 
+import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
+
 import type { IPosturePaletteEntry } from './composer.types';
+
+import { useBattleSurface } from '../compactBattle/BattleSurface';
+
+const POSTURE_ICONS: Record<PostureActionType, AppIconName> = {
+  STAND_UP: 'arrow-up',
+  CAREFUL_STAND: 'chevron-up',
+  GO_PRONE: 'arrow-down',
+  HULL_DOWN: 'chevron-down',
+  EVADE: 'refresh',
+};
 
 export interface PosturePaletteProps {
   readonly entries: readonly IPosturePaletteEntry[];
@@ -34,6 +46,7 @@ function PostureButton({
   readonly entry: IPosturePaletteEntry;
   readonly onAddPosture: (action: PostureActionType, mpCost: number) => void;
 }): React.ReactElement {
+  const compact = useBattleSurface() !== null;
   const disabled = entry.disabled;
   const reasonId = disabled
     ? `posture-disabled-reason-${entry.action}`
@@ -55,7 +68,9 @@ function PostureButton({
         aria-describedby={reasonId}
         // Pointer users get the real reason too (keyboard/AT get aria-label
         // and the described-by reason).
-        title={disabled ? entry.disabledReason : undefined}
+        title={
+          disabled ? entry.disabledReason : compact ? entry.label : undefined
+        }
         aria-label={`${entry.label}, ${entry.mpCost} MP${
           disabled ? ` (unavailable: ${entry.disabledReason ?? ''})` : ''
         }`}
@@ -74,11 +89,16 @@ function PostureButton({
             {'⊘'}
           </span>
         )}
-        <span>{entry.label}</span>
+        {compact ? (
+          <AppIcon name={POSTURE_ICONS[entry.action]} className="size-5" />
+        ) : (
+          <span>{entry.label}</span>
+        )}
         <span className="text-tactical-text-muted tabular-nums">
-          {entry.mpCost} MP
+          {entry.mpCost}
+          {!compact && ' MP'}
         </span>
-        {entry.hotkey && (
+        {!compact && entry.hotkey && (
           <kbd className="border-tactical-border-strong/60 text-tactical-text-secondary rounded border px-1 font-mono text-[10px] leading-4">
             {entry.hotkey}
           </kbd>

@@ -26,7 +26,7 @@ import type { IMovementIntentState, PostureActionType } from '@/types/gameplay';
 
 import {
   useGameplaySelector,
-  useGameplayStore,
+  useBattleDraftStore,
 } from '@/stores/useGameplayStore';
 import {
   selectBudgetOptions,
@@ -38,21 +38,16 @@ import { MovementType } from '@/types/gameplay';
 
 import type { IMovementComposerContext } from './composer.types';
 
+import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
 import {
   isOneShotShortcutBlocked,
   postureActionForKey,
 } from '../help/tacticalShortcuts';
 import { BudgetResolver } from './BudgetResolver';
 import { buildCostLedgerRows, CostLedger } from './CostLedger';
+import { movementDecision, type ComposerNextStep } from './movementDecision';
 import { PosturePalette } from './PosturePalette';
 import { buildPosturePaletteEntries } from './posturePaletteSource';
-
-/** The next decision the compact row is waiting on. */
-type ComposerNextStep =
-  | 'plot-or-stay'
-  | 'choose-mode'
-  | 'lock-in'
-  | 'recompose';
 
 function lockInHint(
   step: ComposerNextStep,
@@ -102,6 +97,10 @@ const IMPLICIT_STAND_UP_ROW = {
 export function MovementIntentComposer({
   context,
 }: MovementIntentComposerProps): React.ReactElement | null {
+  const surface = useBattleSurface();
+  const remote = !!surface?.serverMode;
+  const blocked = surface?.commandGate?.available === false;
+  const draftStore = useBattleDraftStore();
   const movementIntent = useGameplaySelector((state) => state.movementIntent);
   const addPostureAction = useGameplaySelector(
     (state) => state.addPostureAction,
@@ -114,7 +113,8 @@ export function MovementIntentComposer({
     (state) => state.commitComposedMovement,
   );
 
-  const [pendingMode, setPendingMode] = useState<MovementType | null>(null);
+  const standaloneChoice = useState<MovementType | null>(null);
+  const [pendingMode, setPendingMode] = context.choice ?? standaloneChoice;
   const [declinedLockIn, setDeclinedLockIn] = useState<IDeclinedLockIn | null>(
     null,
   );
@@ -155,27 +155,23 @@ export function MovementIntentComposer({
     hasJustStood,
   ]);
 
-  const affordableBudgets = useMemo(
-    () => budgetOptions.filter((budget) => budget.affordable),
-    [budgetOptions],
+  const {
+    affordableBudgets,
+    preview,
+    effectivePendingMode,
+    stationaryLockIn,
+    overEveryBudget,
+    nextStep,
+  } = useMemo(
+    () =>
+      movementDecision(movementIntent.items.length, budgetOptions, pendingMode),
+    [movementIntent.items.length, budgetOptions, pendingMode],
   );
-
-  // Synchronous validity projection: even before the cleanup effect runs after
-  // a world change, a no-longer-affordable pending mode cannot enable Lock-In.
-  const effectivePendingMode =
-    pendingMode !== null &&
-    affordableBudgets.some((budget) => budget.mode === pendingMode)
-      ? pendingMode
-      : null;
 
   // The ledger prices the budget being composed for: the picked mode, else a
   // Forced Mode, else ground (Walk). Totals and rows come from the budget
   // owner (`ledgerMp`, `selectLedgerTotalMpForMode`), never local pricing.
-  const ledgerMode =
-    effectivePendingMode ??
-    (affordableBudgets.length === 1
-      ? affordableBudgets[0].mode
-      : MovementType.Walk);
+  const ledgerMode = preview?.mode ?? MovementType.Walk;
   const ledgerBudget =
     budgetOptions.find((budget) => budget.mode === ledgerMode) ??
     budgetOptions.find((budget) => budget.mode === MovementType.Walk);
@@ -231,31 +227,13 @@ export function MovementIntentComposer({
     [movementIntent, retainedStandingCost, implicitStandingRow, ledgerMode],
   );
 
-  // World changes or an invalid route can rule out every budget.
-  const overEveryBudget =
-    movementIntent.items.length > 0 && affordableBudgets.length === 0;
-
-  // Nothing composed: Lock-In commits a Stationary activation. Before, a 0 MP
-  // unit (heat 20) could not lock in at all and End Phase stayed blocked (L0-04).
-  // @spec openspec/specs/movement-system/spec.md (Stationary unit generates no movement heat)
-  const stationaryLockIn = movementIntent.items.length === 0;
-
-  // The single next choice the row foregrounds (mirrors the Lock In hint).
-  const nextStep: ComposerNextStep = overEveryBudget
-    ? 'recompose'
-    : stationaryLockIn
-      ? 'plot-or-stay'
-      : effectivePendingMode === null
-        ? 'choose-mode'
-        : 'lock-in';
-
   // Keep the pending mode valid: if a world change makes it unaffordable, clear
   // it so Lock-In cannot fire against a stale choice (never re-pick for them).
   useEffect(() => {
     if (pendingMode !== null && effectivePendingMode === null) {
       setPendingMode(null);
     }
-  }, [pendingMode, effectivePendingMode]);
+  }, [pendingMode, effectivePendingMode, setPendingMode]);
 
   const handleAddPosture = useCallback(
     (action: PostureActionType, mpCost: number) => {
@@ -266,7 +244,7 @@ export function MovementIntentComposer({
 
   const handleLockIn = useCallback(
     (mode: MovementType) => {
-      if (overEveryBudget) return;
+      if (blocked || overEveryBudget) return;
       if (
         !stationaryLockIn &&
         !affordableBudgets.some((budget) => budget.mode === mode)
@@ -274,33 +252,46 @@ export function MovementIntentComposer({
         return;
       }
       const committedMode = stationaryLockIn ? MovementType.Stationary : mode;
+      // A server refusal leaves the same activation editable. A new
+      // authoritative activation supplies a fresh draft and clears the mode.
+      if (remote) {
+        commitComposedMovement(movementIntent, committedMode);
+        return;
+      }
       lockIn(committedMode);
       commitComposedMovement(movementIntent, committedMode);
       setPendingMode(null);
       // The commit is synchronous. Acceptance resets the draft; a decline
       // keeps its items and drops the lock; a commit that never reached the
       // engine leaves the lock in place (no outcome to report).
-      const after = useGameplayStore.getState().movementIntent;
+      const after = draftStore.getState().movementIntent;
       const declined = after.items.length > 0 && after.lockedMode === null;
       setDeclinedLockIn(
         declined ? { items: after.items, unitId: unit?.id } : null,
       );
     },
     [
+      blocked,
+      remote,
       overEveryBudget,
       stationaryLockIn,
       affordableBudgets,
       lockIn,
+      draftStore,
       commitComposedMovement,
+      setPendingMode,
       movementIntent,
       unit?.id,
     ],
   );
 
-  const handlePickMode = useCallback((mode: MovementType) => {
-    setDeclinedLockIn(null);
-    setPendingMode(mode);
-  }, []);
+  const handlePickMode = useCallback(
+    (mode: MovementType) => {
+      setDeclinedLockIn(null);
+      setPendingMode(mode);
+    },
+    [setPendingMode],
+  );
 
   // Any edit replaces `items`, and a unit, phase or session change resets the
   // draft, so the notice only shows for the exact draft that was declined.
@@ -348,27 +339,32 @@ export function MovementIntentComposer({
       role="group"
       aria-label="Movement intent composer"
     >
-      <div className="min-w-0 lg:pr-4">
-        <PosturePalette
-          entries={postureEntries}
-          onAddPosture={handleAddPosture}
-        />
-      </div>
-      <div className="min-w-0 lg:px-4">
-        <CostLedger
-          rows={ledgerRows}
-          ledgerTotalMp={ledgerTotalMp}
-          totalLabel={jumpLedger ? 'Jump total' : undefined}
-          jumpLandingMp={ledgerBudget?.jumpLandingMp}
-          budgetOptions={budgetOptions}
-          overEveryBudget={overEveryBudget}
-          onRemoveRow={removeIntentItem}
-        />
-      </div>
+      <BattleOutlet into="posture">
+        <div className="min-w-0 lg:pr-4">
+          <PosturePalette
+            entries={postureEntries}
+            onAddPosture={handleAddPosture}
+          />
+        </div>
+      </BattleOutlet>
+      <BattleOutlet into="ledger">
+        <div className="min-w-0 lg:px-4">
+          <CostLedger
+            rows={ledgerRows}
+            ledgerTotalMp={ledgerTotalMp}
+            totalLabel={jumpLedger ? 'Jump total' : undefined}
+            jumpLandingMp={ledgerBudget?.jumpLandingMp}
+            budgetOptions={budgetOptions}
+            overEveryBudget={overEveryBudget}
+            onRemoveRow={removeIntentItem}
+          />
+        </div>
+      </BattleOutlet>
       <div className="min-w-0 sm:col-span-2 lg:col-span-1 lg:pl-4">
         <BudgetResolver
           affordableBudgets={affordableBudgets}
           pendingMode={effectivePendingMode}
+          finalFacing={context.finalFacing}
           lockBlocked={overEveryBudget}
           stationaryLockIn={stationaryLockIn}
           hint={lockInHint(
