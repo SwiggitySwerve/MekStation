@@ -8,7 +8,9 @@ import { ShellSlot } from './TacticalCommandShell';
 import {
   TacticalTurnRail,
   type PhaseAdvanceControlProps,
+  type TacticalTurnRailProps,
 } from './TacticalTurnRail';
+import { turnStage, turnInstruction } from './turnSequence/turnPresentation';
 
 type PhaseQueueProjection = React.ComponentProps<
   typeof TacticalTurnRail
@@ -27,6 +29,7 @@ function wrapInMoraleBand(morale: React.ReactNode): React.ReactNode {
 }
 
 export function GameplayTopBand({
+  rosterOnly,
   projection,
   session,
   shellMode,
@@ -38,7 +41,9 @@ export function GameplayTopBand({
   drawerOpen,
   onToggleDrawer,
   phaseAdvanceControl,
+  passControl,
 }: {
+  readonly rosterOnly?: boolean;
   readonly projection: PhaseQueueProjection;
   readonly session: IGameSession;
   readonly shellMode: ShellMode;
@@ -50,10 +55,12 @@ export function GameplayTopBand({
   readonly drawerOpen: boolean;
   readonly onToggleDrawer: () => void;
   readonly phaseAdvanceControl?: PhaseAdvanceControlProps;
+  readonly passControl?: TacticalTurnRailProps['passControl'];
 }): React.ReactElement {
   return (
     <ShellSlot id="top-band" ownerId="TacticalTurnRail">
       <TacticalTurnRail
+        rosterOnly={rosterOnly}
         projection={projection}
         gameUnits={session.units}
         unitStates={session.currentState.units}
@@ -61,6 +68,17 @@ export function GameplayTopBand({
         playerSide={playerSide}
         turn={session.currentState.turn}
         phase={session.currentState.phase}
+        stageLabel={
+          session.currentState.sequencedTurns
+            ? turnStage(session.currentState)
+            : undefined
+        }
+        phaseHelp={
+          session.currentState.sequencedTurns
+            ? turnInstruction(session.currentState, playerSide)
+            : undefined
+        }
+        passControl={passControl}
         isHiddenFromViewer={isHiddenFromViewer}
         selectedUnitId={selectedUnitId}
         onUnitSelect={onUnitSelect}

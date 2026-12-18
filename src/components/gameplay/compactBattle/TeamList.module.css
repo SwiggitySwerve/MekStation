@@ -1,0 +1,18 @@
+/* Team list additions; base row styling stays in CompactBattle.module.css. */
+.item {
+  min-height: 44px;
+}
+.item:focus-visible {
+  outline: 2px solid var(--tactical-primary);
+  outline-offset: 1px;
+}
+.status {
+  flex: none;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--tactical-text-secondary);
+}
+.status[data-status='active'] {
+  color: var(--tactical-allied);
+  font-weight: 600;
+}

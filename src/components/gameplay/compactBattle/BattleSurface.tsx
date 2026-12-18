@@ -21,8 +21,7 @@ export const PANEL_TITLES = {
 } as const;
 export type BattlePanel = keyof typeof PANEL_TITLES;
 export const COMPACT_MAP_GROUPS = ['View', 'Terrain', 'Targeting'] as const;
-export type CompactMapSection = (typeof COMPACT_MAP_GROUPS)[number];
-export type MapSection = CompactMapSection | 'Camera' | 'Layers';
+export type MapSection = (typeof COMPACT_MAP_GROUPS)[number];
 
 export interface IBattleSurface extends IBattleShots {
   readonly desktop?: boolean;

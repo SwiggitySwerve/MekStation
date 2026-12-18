@@ -1,0 +1,209 @@
+/**
+ * One live board stays mounted as the space for controls changes. Only the
+ * HUD and the floating controls adapt to the available width and height.
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+ */
+import React, { useId, useState } from 'react';
+
+import { useBattleViewport } from '@/components/common/BattleViewport';
+import { useGameplaySelector } from '@/stores/useGameplayStore';
+import { GamePhase } from '@/types/gameplay';
+
+import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
+import type { TacticalTurnRailProps } from '../TacticalTurnRail';
+import type { IBattleFullscreen } from './useBattleFullscreen';
+
+import { GameplayTopBand } from '../GameplayLayout.topBand';
+import { HotkeyHelpOverlay } from '../help/HotkeyHelpOverlay';
+import { movementDecision } from '../MovementIntentComposer/movementDecision';
+import { attackPassReason } from '../turnSequence/turnPresentation';
+import { BattleControls } from './BattleControls';
+import { BattlePanelContent } from './BattlePanelContent';
+import { BattleSurface } from './BattleSurface';
+import styles from './CompactBattle.module.css';
+import { useBattlePanels, type IBattlePanels } from './useBattlePanels';
+import { useBattleShots } from './useBattleShots';
+
+export interface IPlayableBattleProps {
+  readonly fullscreen: IBattleFullscreen;
+  readonly view: IGameplayLayoutViewProps;
+  readonly board: React.ReactNode;
+  readonly dock: React.ReactNode;
+  readonly inspectSheet: (id: string | null) => React.ReactNode;
+  readonly turnBar: React.ReactNode;
+  readonly choosing: boolean;
+  readonly passControl: TacticalTurnRailProps['passControl'];
+  readonly history: React.ReactNode;
+}
+
+export interface IBattleControlsProps {
+  readonly game: IPlayableBattleProps;
+  readonly panels: IBattlePanels;
+}
+
+function BattleRoster({
+  game,
+  panels,
+}: IBattleControlsProps): React.ReactElement {
+  const { view } = game;
+  const { session, playerSide } = view;
+  const { canFocus, focusUnit, inspect } = panels.surface;
+  const selectFromRoster = (id: string | null) => {
+    if (!id) return;
+    if (canFocus(id)) focusUnit(id);
+    else if (
+      session.currentState.phase === GamePhase.WeaponAttack &&
+      session.currentState.units[id]?.side !== playerSide
+    )
+      view.onUnitSelect(id);
+    else inspect(id);
+  };
+  return (
+    <GameplayTopBand
+      rosterOnly
+      projection={view.phaseQueueProjection}
+      session={session}
+      shellMode={view.shellMode}
+      playerSide={playerSide}
+      isHiddenFromViewer={view.isHiddenFromViewer}
+      selectedUnitId={view.selectedUnitId}
+      onUnitSelect={selectFromRoster}
+      isNarrow={false}
+      drawerOpen={false}
+      onToggleDrawer={view.onToggleDrawer}
+    />
+  );
+}
+
+export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
+  const { view, board, history, turnBar, choosing } = game;
+  const {
+    compact,
+    controls,
+    session,
+    phaseQueueProjection: queue,
+    playerSide,
+  } = view;
+  useBattleViewport(!controls.battleLayout?.showNavigation);
+  const panels = useBattlePanels(view, choosing);
+  const shots = useBattleShots(view);
+  const summaryId = useId();
+  const [feedback, setFeedback] = useState<HTMLDivElement | null>(null);
+  const { surface, show, setCommit } = panels;
+  const { panel, activeId: active, focusedId } = surface;
+  const { currentState } = session;
+  const passReason = attackPassReason(currentState, active, playerSide);
+  const items = useGameplaySelector(
+    (state) => state.movementIntent.items.length,
+  );
+  const context = view.composerDockContext;
+  const decision =
+    context?.active && currentState.phase === GamePhase.Movement
+      ? movementDecision(
+          items,
+          context.budgetOptions ?? [],
+          context.choice?.[0],
+        )
+      : null;
+  // An affordable choice keeps one forecast and commit on the board while
+  // the player edits the order, checks a warning or adjusts map layers.
+  const direct =
+    !choosing &&
+    !!active &&
+    queue.activeSide === playerSide &&
+    decision?.nextStep === 'lock-in';
+  // Editing on the uncovered map can remove the last outstanding roll.
+  const { dismiss } = panels;
+  React.useLayoutEffect(() => {
+    if (
+      (panel === 'checks' && !decision?.rollCount) ||
+      (panel === 'log' && !shots.volley?.current)
+    )
+      dismiss();
+  }, [panel, decision?.rollCount, shots.volley?.current, dismiss]);
+  const roster = <BattleRoster game={game} panels={panels} />;
+  const hud = (
+    <BattleControls
+      facingHost={panels.setFacing}
+      history={history}
+      decision={decision}
+      commitHost={direct ? setCommit : undefined}
+      setFeedback={setFeedback}
+      passOnly={!!passReason}
+      passControl={game.passControl}
+      view={view}
+      choosing={choosing}
+      panel={panel}
+      show={show}
+    />
+  );
+  return (
+    <BattleSurface.Provider
+      value={{
+        ...surface,
+        ...shots,
+        hud,
+        desktop: !compact,
+        serverMode: view.serverBattle?.mode,
+        commandGate: view.commandGate,
+        fullscreen: game.fullscreen,
+        directSummaryId: direct ? summaryId : undefined,
+        feedback: !panel ? feedback : null,
+        visibleMoveBudget:
+          direct && (!focusedId || focusedId === active)
+            ? decision.selected
+            : undefined,
+      }}
+    >
+      <div
+        className={styles.battle}
+        data-battle-root
+        data-testid={compact ? 'compact-battle' : 'desktop-battle'}
+        data-focus-unit={focusedId ?? undefined}
+        data-panel={panel ?? undefined}
+        data-turning={surface.turning || undefined}
+        data-compact-ready={direct || undefined}
+        data-fullscreen-available={game.fullscreen.supported || undefined}
+        data-shooting={shots.shooting ? true : undefined}
+        data-orbit={controls.view3d.active || undefined}
+      >
+        <div className={styles.field}>
+          {board}
+          {(view.serverBattle?.notice || view.serverBattle?.missingProfile) && (
+            <div className={styles.serviceNotice}>
+              {view.serverBattle.notice}
+              {view.serverBattle.missingProfile && (
+                <p
+                  role="status"
+                  className="bg-tactical-surface text-tactical-text rounded-md p-2 text-sm"
+                >
+                  Unit data unavailable. You can pass this activation.
+                </p>
+              )}
+            </div>
+          )}
+          {choosing && !panel && <div className={styles.choice}>{turnBar}</div>}
+        </div>
+        {!compact && panel === 'team' && (
+          <div
+            className={styles.dismissTeam}
+            aria-hidden="true"
+            onClick={panels.dismiss}
+          />
+        )}
+        <BattlePanelContent
+          game={game}
+          panels={panels}
+          direct={direct}
+          moveStep={decision?.nextStep}
+          passReason={passReason}
+          roster={roster}
+        />
+        <HotkeyHelpOverlay
+          open={controls.helpOpen}
+          onClose={controls.handleCloseHelp}
+        />
+      </div>
+    </BattleSurface.Provider>
+  );
+}

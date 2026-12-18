@@ -1,29 +1,30 @@
 /**
  * Concede Button
  *
- * Always-visible "Concede" control rendered in the gameplay HUD.
- * Wires the orphaned `InteractiveSession.concede(side)` engine helper
- * into a real user flow: opens a confirm modal, calls `concede()` on
- * the player's side, then navigates to `/gameplay/games/[id]/victory`
- * once the engine emits the `GameEnded` event.
+ * The local battle menu asks for an explicit decision before ending the
+ * match for the player's whole side. The engine records GameEnded before
+ * the victory route reads the result.
  *
  * The button is a no-op (and rendered disabled) when the match has
  * already ended so a player cannot concede twice.
  *
- * @spec openspec/changes/add-victory-and-post-battle-summary/tasks.md § 1.3
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md (Command Preview Lifecycle)
  */
 
 import { useRouter } from 'next/router';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import type {
   IGameplaySessionIntents,
   IGameplaySessionPort,
 } from '@/types/gameplay/GameplaySessionPort';
 
-import { DialogTemplate } from '@/components/ui/DialogTemplate';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameEventType, GameSide } from '@/types/gameplay';
+
+import { useBattleSurface } from './compactBattle/BattleSurface';
+import { InlineOrderConfirmation } from './compactBattle/InlineOrderConfirmation';
 
 // =============================================================================
 // Types
@@ -45,13 +46,30 @@ export interface ConcedeButtonProps {
   readonly className?: string;
 }
 
+/** White flag: marks concede as ending the whole match, not one unit. */
+function ConcedeIcon(): React.ReactElement {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 16 16"
+      className="size-3.5 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M3.5 14V2.5M3.5 3h8l-1.75 2.75L11.5 8.5h-8" />
+    </svg>
+  );
+}
+
 // =============================================================================
 // Component
 // =============================================================================
 
 /**
- * Renders the "Concede" button + confirm modal. Subscribes to the
- * session's event log via polling once the modal is dismissed so we
+ * The match keeps running during confirmation. Watch the event log so we
  * can detect the `GameEnded` event regardless of how it was emitted
  * (concede vs. AI destruction). Polling is cheap (one read per
  * animation frame at most) and avoids coupling to a global pub/sub.
@@ -65,6 +83,13 @@ export function ConcedeButton({
 }: ConcedeButtonProps): React.ReactElement {
   const router = useRouter();
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const confirmId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const surface = useBattleSurface();
+  const menuVisible = !surface || surface.panel === 'menu';
+  useEffect(() => {
+    setIsConfirmOpen(false);
+  }, [interactiveSession, sessionId, playerSide, menuVisible]);
   const [hasNavigated, setHasNavigated] = useState(false);
 
   // Determine whether the match is already over so we can disable
@@ -101,16 +126,17 @@ export function ConcedeButton({
 
   const handleOpenConfirm = useCallback(() => {
     if (isGameOver) return;
-    setIsConfirmOpen(true);
+    setIsConfirmOpen((open) => !open);
   }, [isGameOver]);
 
   const handleCancel = useCallback(() => {
     setIsConfirmOpen(false);
+    trigger.current?.focus();
   }, []);
 
   const handleConfirm = useCallback(() => {
     // Defensive: re-check before mutating in case the game ended
-    // between opening the modal and clicking confirm.
+    // between opening the review and clicking confirm.
     if (!ownsCurrentSession() || interactiveSession.isGameOver()) {
       setIsConfirmOpen(false);
       return;
@@ -170,48 +196,40 @@ export function ConcedeButton({
     <>
       <button
         type="button"
+        ref={trigger}
+        aria-expanded={isConfirmOpen}
+        aria-controls={isConfirmOpen ? confirmId : undefined}
         onClick={handleOpenConfirm}
         disabled={isGameOver}
-        className={`border-tactical-danger/35 text-tactical-danger hover:border-tactical-danger/70 hover:bg-tactical-danger/10 focus-visible:ring-tactical-primary/70 inline-flex min-h-11 items-center rounded-md border bg-transparent px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 lg:pointer-fine:min-h-9 ${className}`}
+        className={`border-tactical-danger/70 bg-tactical-danger/15 text-tactical-danger hover:border-tactical-danger hover:bg-tactical-danger/25 focus-visible:ring-tactical-primary/70 inline-flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 lg:pointer-fine:min-h-9 ${className}`}
         data-testid="concede-button"
         aria-label="Concede match"
         title={isGameOver ? 'Match already ended' : 'Concede the match'}
       >
+        <ConcedeIcon />
         Concede
       </button>
 
-      <DialogTemplate
-        isOpen={isConfirmOpen}
-        onClose={handleCancel}
-        title="Concede match?"
-        ariaDescribedBy="concede-confirm-description"
-      >
-        <p
-          id="concede-confirm-description"
-          className="text-text-theme-primary text-sm"
-          data-testid="concede-confirm-text"
+      {isConfirmOpen && menuVisible && (
+        <InlineOrderConfirmation
+          id={confirmId}
+          title="Concede match?"
+          testId="concede"
+          confirmLabel="Concede match"
+          disabled={isGameOver}
+          onDismiss={() => setIsConfirmOpen(false)}
+          onCancel={handleCancel}
+          onConfirm={handleConfirm}
         >
-          Concede match? Your forces will withdraw. This cannot be undone.
-        </p>
-        <div className="mt-6 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={handleCancel}
-            className="bg-surface-raised hover:bg-surface-deep text-text-theme-primary min-h-[44px] rounded px-4 py-2 text-sm font-medium"
-            data-testid="concede-cancel"
+          <p>Your forces will withdraw. This cannot be undone.</p>
+          <p
+            className="text-tactical-danger mt-1"
+            data-testid="concede-confirm-scope"
           >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={handleConfirm}
-            className="min-h-[44px] rounded bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-600"
-            data-testid="concede-confirm"
-          >
-            Concede
-          </button>
-        </div>
-      </DialogTemplate>
+            The battle ends as a loss for every unit on your side.
+          </p>
+        </InlineOrderConfirmation>
+      )}
     </>
   );
 }

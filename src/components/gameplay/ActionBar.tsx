@@ -3,11 +3,18 @@
  * Phase-specific action buttons for the gameplay view.
  *
  * @spec openspec/changes/add-gameplay-ui/specs/gameplay-ui/spec.md
+ * @spec openspec/specs/camera-controls/spec.md
  */
 
 import React, { useCallback } from 'react';
 
 import { GamePhase, getPhaseActions, IPhaseAction } from '@/types/gameplay';
+
+import {
+  isAnyDialogOpen,
+  isInteractiveControl,
+  isShortcutOwnedElsewhere,
+} from './help/tacticalShortcuts';
 
 // =============================================================================
 // Types
@@ -120,16 +127,12 @@ export function ActionBar({
     function handleKeyDown(event: KeyboardEvent) {
       if (
         !canAct ||
-        event.defaultPrevented ||
-        (enterOwnedByRail && event.key === 'Enter')
-      )
-        return;
-      const target = event.target;
-      if (
-        target instanceof Element &&
-        target.closest(
-          'button, a[href], input, textarea, select, [contenteditable="true"], [role="button"]',
-        )
+        (enterOwnedByRail && event.key === 'Enter') ||
+        isShortcutOwnedElsewhere(event) ||
+        event.repeat ||
+        // Focused summaries, radios, tabs and menus answer Enter natively.
+        isInteractiveControl(event.target) ||
+        isAnyDialogOpen()
       )
         return;
 

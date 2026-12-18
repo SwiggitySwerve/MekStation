@@ -4,7 +4,6 @@ import type {
   IGameSession,
   IHexCoordinate,
   IUnitToken,
-  IWeaponStatus,
 } from '@/types/gameplay';
 
 import {
@@ -19,6 +18,8 @@ import {
   type ITokenVisibility,
   type IViewerVisibility,
 } from '@/utils/gameplay/viewerVisibility';
+
+export { buildEventWeaponLookup } from '@/lib/gameplay/battleWeaponNames';
 
 export {
   buildUnitInfoLookup,
@@ -41,18 +42,6 @@ export function buildEventActorLookup(
     // `unitRef` is a catalog/library id (e.g. `shadow-hawk-shd-2h`,
     // `custom-<uuid>`); the display name is what players recognize.
     lookup[unit.id] = unit.name || unit.unitRef;
-  }
-  return lookup;
-}
-
-export function buildEventWeaponLookup(
-  unitWeapons: Record<string, readonly IWeaponStatus[]>,
-): Record<string, string> {
-  const lookup: Record<string, string> = {};
-  for (const weapons of Object.values(unitWeapons)) {
-    for (const weapon of weapons) {
-      lookup[weapon.id] = weapon.name;
-    }
   }
   return lookup;
 }

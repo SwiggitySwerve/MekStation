@@ -130,9 +130,7 @@ describe('TacticalTurnRail compact battle header', () => {
     );
   });
 
-  // jsdom has no layout, so this pins the CSS contract that keeps the narrow
-  // header from crushing the phase text: the status cluster reserves its
-  // natural width and the actions wrap onto their own line instead.
+  // Keep the phase and action groups intact when the row needs to wrap.
   it('wraps header actions below the phase status when space runs out', () => {
     render(
       <TacticalTurnRail
@@ -161,7 +159,7 @@ describe('TacticalTurnRail compact battle header', () => {
     const header = status.parentElement as HTMLElement;
     expect(actions.parentElement).toBe(header);
     expect(header).toHaveClass('flex-wrap');
-    expect(status).toHaveClass('flex-[1_1_17rem]', 'lg:flex-none');
+    expect(status).toHaveClass('flex-[1_1_auto]', 'lg:flex-none');
     expect(status).not.toHaveClass('flex-1');
     expect(
       within(status).getByTestId('rail-blocker-badge'),
@@ -172,6 +170,9 @@ describe('TacticalTurnRail compact battle header', () => {
     // Desktop: both wrappers dissolve so the strip layout is unchanged.
     expect(header).toHaveClass('lg:contents');
     expect(actions).toHaveClass('ml-auto', 'lg:contents');
+    expect(
+      within(actions).getByRole('button', { name: 'Record Sheet' }),
+    ).toHaveAttribute('title', 'Record Sheet');
     expect(within(actions).getByTestId('sp-advance-phase-button')).toHaveClass(
       'h-11',
     );

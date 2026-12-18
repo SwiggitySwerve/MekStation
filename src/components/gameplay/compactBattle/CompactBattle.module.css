@@ -83,38 +83,16 @@
 .field [data-testid='gameplay-main-content'] {
   min-height: 0;
 }
-/* Live combat already owns both upper corners. Keep the two Orbit turns
-   between them, or just below them when there is no clear centre. */
+/* Orbit turns share the bottom-centre position of the tabletop turns. */
 .field [data-testid='battle-view-3d-heading-controls'] {
-  top: max(var(--edge), env(safe-area-inset-top));
+  top: auto;
+  bottom: max(var(--edge), env(safe-area-inset-bottom));
   right: 50%;
   transform: translateX(50%);
   margin-right: 0;
 }
 .field [data-testid='battle-view-3d-heading-controls'] button {
-  background: var(--hud-surface);
   border: 1px solid var(--hud-edge);
-  border-radius: 10px;
-}
-@container battle (width < 1040px) {
-  .field [data-testid='battle-view-3d-heading-controls'] {
-    top: calc(max(var(--edge), env(safe-area-inset-top)) + 60px);
-    right: max(var(--edge), env(safe-area-inset-right));
-    transform: none;
-  }
-}
-.battle[data-battle-root]
-  .field
-  [data-testid='battle-view-3d-heading-controls'] {
-  right: 50%;
-  transform: translateX(50%);
-  top: auto;
-  bottom: max(var(--edge), env(safe-area-inset-bottom));
-}
-.battle[data-battle-root]
-  .field
-  [data-testid='battle-view-3d-heading-controls']
-  button {
   border-radius: 50%;
   background: var(--tool-glass);
 }

@@ -18,6 +18,7 @@ import { useEffect } from 'react';
 
 import {
   hasCommandModifier,
+  isInteractiveControl,
   isShortcutOwnedElsewhere,
 } from '@/components/gameplay/help/tacticalShortcuts';
 
@@ -178,6 +179,8 @@ function handleRecenterHotkey(
   context: GameplayHotkeyContext,
 ): boolean {
   if (event.key !== ' ') return false;
+  // A focused button, link or menu item answers Space natively.
+  if (isInteractiveControl(event.target)) return true;
   const selectedUnitHex = context.selectedUnitHex;
   if (selectedUnitHex) {
     preventDefaultAndRun(event, () => context.camera.centerOn(selectedUnitHex));

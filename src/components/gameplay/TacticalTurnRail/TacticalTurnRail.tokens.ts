@@ -34,11 +34,38 @@ export const FORCE_RULE_CLASS: Record<ForceTone, string> = {
   unassigned: 'border-l-tactical-text-muted',
 };
 
-/** Active-unit emphasis per tone. */
+/**
+ * Whether a unit can still act this phase, the one fact a grid cell encodes
+ * by fill: available cells are filled, acted cells are hollow with a checked
+ * square, unavailable cells are dashed outlines.
+ */
+export type RailAvailability = 'available' | 'acted' | 'unavailable';
+
+export const STATUS_AVAILABILITY: Record<UnitRailStatus, RailAvailability> = {
+  active: 'available',
+  upcoming: 'available',
+  standby: 'available',
+  completed: 'acted',
+  skipped: 'unavailable',
+  destroyed: 'unavailable',
+  withdrawn: 'unavailable',
+};
+
+/** Filled cell for a unit that can still act, per force. */
+export const FORCE_FILL_CLASS: Record<ForceTone, string> = {
+  allied: 'bg-tactical-allied/20 border-tactical-allied/45',
+  opposing: 'bg-tactical-opposing/20 border-tactical-opposing/45',
+  unassigned: 'bg-tactical-text-secondary/15 border-tactical-text-secondary/45',
+};
+
+/** The live active unit: stronger fill plus an inset force ring. */
 export const FORCE_ACTIVE_CLASS: Record<ForceTone, string> = {
-  allied: 'bg-tactical-allied/15 border-tactical-allied/70',
-  opposing: 'bg-tactical-opposing/15 border-tactical-opposing/70',
-  unassigned: 'bg-tactical-text-secondary/15 border-tactical-text-secondary/70',
+  allied:
+    'bg-tactical-allied/35 border-tactical-allied ring-1 ring-inset ring-tactical-allied',
+  opposing:
+    'bg-tactical-opposing/35 border-tactical-opposing ring-1 ring-inset ring-tactical-opposing',
+  unassigned:
+    'bg-tactical-text-secondary/30 border-tactical-text-secondary ring-1 ring-inset ring-tactical-text-secondary',
 };
 
 export const FORCE_DOT_CLASS: Record<ForceTone, string> = {
@@ -47,19 +74,20 @@ export const FORCE_DOT_CLASS: Record<ForceTone, string> = {
   unassigned: 'bg-tactical-text-secondary',
 };
 
-/** Chip treatment per activation status (non-active states). */
-export const STATUS_CHIP_CLASS: Record<UnitRailStatus, string> = {
-  active: 'text-tactical-text-strong',
-  upcoming:
-    'border-tactical-border bg-tactical-surface-raised text-tactical-text',
-  standby:
-    'border-tactical-border bg-tactical-surface-raised text-tactical-text-secondary',
+/**
+ * Hollow and dashed treatments plus text colour and weight for every state.
+ * Weights carry `!` because the global unlayered `button` rule sets one.
+ */
+export const STATUS_CELL_CLASS: Record<UnitRailStatus, string> = {
+  active: 'text-tactical-text-strong !font-bold',
+  upcoming: 'text-tactical-text-strong !font-semibold',
+  standby: 'text-tactical-text !font-semibold',
   completed:
-    'border-tactical-border/60 bg-transparent text-tactical-text-muted',
+    'bg-transparent border-tactical-border-strong/70 text-tactical-text-secondary !font-medium',
   skipped:
-    'border-tactical-border/60 bg-transparent text-tactical-text-muted italic',
+    'border-dashed bg-transparent border-tactical-border-strong/60 text-tactical-text-muted italic',
   destroyed:
-    'border-tactical-danger/40 bg-tactical-danger/10 text-tactical-danger',
+    'border-dashed bg-transparent border-tactical-danger/50 text-tactical-danger',
   withdrawn:
-    'border-tactical-border/60 bg-transparent text-tactical-text-muted italic',
+    'border-dashed bg-transparent border-tactical-border-strong/60 text-tactical-text-muted italic',
 };

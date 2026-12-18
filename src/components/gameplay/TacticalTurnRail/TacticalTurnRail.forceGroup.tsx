@@ -1,8 +1,145 @@
-import type React from 'react';
+/** @spec openspec/changes/compact-battle-header/specs/tactical-map-interface/spec.md */
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { IRailUnit } from './TacticalTurnRail.types';
 
-import { FORCE_LABEL_CLASS, FORCE_RULE_CLASS } from './TacticalTurnRail.tokens';
+import {
+  FORCE_LABEL_CLASS,
+  FORCE_RULE_CLASS,
+  STATUS_AVAILABILITY,
+} from './TacticalTurnRail.tokens';
+
+/** Minimum edge cue width; focus and auto-scroll keep cells clear of it. */
+const EDGE_CUE_PX = 24;
+/** Half the `gap-1` between columns, so a cue ends mid-gap. */
+const HALF_GAP_PX = 2;
+
+interface IOverflowCount {
+  readonly before: number;
+  readonly after: number;
+  /** Cue widths in px, wide enough to cover every hidden cell in view. */
+  readonly beforeWidth: number;
+  readonly afterWidth: number;
+  /** Indexes of cells covered by a cue; they take no pointer input. */
+  readonly covered: readonly number[];
+}
+
+const NO_OVERFLOW: IOverflowCount = {
+  before: 0,
+  after: 0,
+  beforeWidth: 0,
+  afterWidth: 0,
+  covered: [],
+};
+
+/**
+ * Count cells that reach into either edge cue zone, and size each opaque cue
+ * to cover them whole. A partial column is hidden rather than shown as
+ * clipped letters beside the count; focus scrolling reveals it in full.
+ */
+function measureOverflow(container: HTMLElement): IOverflowCount {
+  if (container.scrollWidth <= container.clientWidth + 1) return NO_OVERFLOW;
+  const bounds = container.getBoundingClientRect();
+  const cells = Array.from(container.children).map((item) =>
+    item.getBoundingClientRect(),
+  );
+  // Only a side whose content is actually clipped gets a cue; the list's
+  // inner padding must not count the first column as hidden at the start.
+  const clippedBefore = cells.some((cell) => cell.left < bounds.left - 0.5);
+  const clippedAfter = cells.some((cell) => cell.right > bounds.right + 0.5);
+  let before = 0;
+  let after = 0;
+  let coverTo = bounds.left;
+  let coverFrom = bounds.right;
+  const covered: number[] = [];
+  cells.forEach((cell, index) => {
+    if (clippedBefore && cell.left < bounds.left + EDGE_CUE_PX) {
+      before += 1;
+      coverTo = Math.max(coverTo, cell.right + HALF_GAP_PX);
+      covered.push(index);
+    } else if (clippedAfter && cell.right > bounds.right - EDGE_CUE_PX) {
+      after += 1;
+      coverFrom = Math.min(coverFrom, cell.left - HALF_GAP_PX);
+      covered.push(index);
+    }
+  });
+  const width = (span: number): number =>
+    Math.round(Math.max(EDGE_CUE_PX, span));
+  return {
+    before,
+    after,
+    beforeWidth: before > 0 ? width(coverTo - bounds.left) : 0,
+    afterWidth: after > 0 ? width(bounds.right - coverFrom) : 0,
+    covered,
+  };
+}
+
+/**
+ * A tap on a cue falls through the covered cells to the scroller. Scroll the
+ * nearest hidden column clear of the cue instead of selecting it unseen.
+ */
+function revealUnderCue(
+  container: HTMLElement,
+  overflow: IOverflowCount,
+  clientX: number,
+): void {
+  const bounds = container.getBoundingClientRect();
+  const onBefore =
+    overflow.before > 0 && clientX < bounds.left + overflow.beforeWidth;
+  const onAfter =
+    overflow.after > 0 && clientX > bounds.right - overflow.afterWidth;
+  if (!onBefore && !onAfter) return;
+  const cells = overflow.covered
+    .map((index) => container.children[index]?.getBoundingClientRect())
+    .filter((cell): cell is DOMRect => cell !== undefined);
+  if (onBefore) {
+    const nearest = Math.max(
+      ...cells
+        .filter((cell) => cell.left < bounds.left + EDGE_CUE_PX)
+        .map((cell) => cell.left),
+    );
+    container.scrollLeft = Math.max(
+      0,
+      container.scrollLeft + nearest - bounds.left - EDGE_CUE_PX,
+    );
+  } else {
+    const nearest = Math.min(
+      ...cells
+        .filter((cell) => cell.right > bounds.right - EDGE_CUE_PX)
+        .map((cell) => cell.right),
+    );
+    container.scrollLeft += nearest - bounds.right + EDGE_CUE_PX;
+  }
+}
+
+function EdgeCue({
+  side,
+  count,
+  width,
+  testId,
+}: {
+  readonly side: 'before' | 'after';
+  readonly count: number;
+  readonly width: number;
+  readonly testId: string;
+}): React.ReactElement {
+  const after = side === 'after';
+  // Opaque, so a partly scrolled column never shows clipped letters. Pointer
+  // events pass through the cue and the covered cells to the scroller, so
+  // swipes still scroll and a tap reveals rather than selects.
+  return (
+    <span
+      className={`text-tactical-text-secondary bg-tactical-surface pointer-events-none absolute inset-y-0 flex items-center text-[10px] leading-none font-semibold tabular-nums ${
+        after ? 'right-0 justify-start pl-0.5' : 'left-0 justify-end pr-0.5'
+      }`}
+      style={{ width }}
+      data-testid={testId}
+      aria-hidden="true"
+    >
+      +{count}
+    </span>
+  );
+}
 
 interface ForceGroupProps {
   readonly id: 'allied' | 'opposing' | 'unassigned';
@@ -20,9 +157,65 @@ export function ForceGroup(props: ForceGroupProps): React.ReactElement {
   const operationalCount = units.length - eliminatedCount - withdrawnCount;
   const labelId = `rail-force-${id}-label`;
 
+  const remaining = units.filter(
+    (unit) => STATUS_AVAILABILITY[unit.status] === 'available',
+  ).length;
+  const summary = [
+    `${remaining} available`,
+    `${operationalCount} operational`,
+    eliminatedCount > 0 && `${eliminatedCount} eliminated`,
+    withdrawnCount > 0 && `${withdrawnCount} withdrawn`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const list = useRef<HTMLDivElement>(null);
+  const [overflow, setOverflow] = useState<IOverflowCount>(NO_OVERFLOW);
+  const remeasure = useCallback(() => {
+    const container = list.current;
+    if (!container) return;
+    const next = measureOverflow(container);
+    setOverflow((prev) =>
+      prev.before === next.before &&
+      prev.after === next.after &&
+      prev.beforeWidth === next.beforeWidth &&
+      prev.afterWidth === next.afterWidth &&
+      prev.covered.join() === next.covered.join()
+        ? prev
+        : next,
+    );
+  }, []);
+  useEffect(() => {
+    const container = list.current;
+    if (!container) return;
+    remeasure();
+    container.addEventListener('scroll', remeasure, { passive: true });
+    const observer = new ResizeObserver(remeasure);
+    observer.observe(container);
+    return () => {
+      container.removeEventListener('scroll', remeasure);
+      observer.disconnect();
+    };
+  }, [remeasure, units]);
+  const hiddenCount = overflow.before + overflow.after;
+  const overflowId = `rail-force-${id}-overflow`;
+  const activeId = units.find((unit) => unit.isActive)?.id;
+  useEffect(() => {
+    // Only move this force's scroller. Changing turns must never pan the map
+    // or jump the page, and manual scrolling lasts until the next activation.
+    const container = list.current;
+    const active = container?.querySelector('[aria-current="true"]');
+    if (!container || !active) return;
+    const bounds = container.getBoundingClientRect();
+    const cell = active.getBoundingClientRect();
+    if (cell.left < bounds.left + EDGE_CUE_PX)
+      container.scrollLeft += cell.left - bounds.left - EDGE_CUE_PX;
+    else if (cell.right > bounds.right - EDGE_CUE_PX)
+      container.scrollLeft += cell.right - bounds.right + EDGE_CUE_PX;
+  }, [activeId]);
+
   return (
     <section
-      className="grid min-h-0 min-w-0 grid-cols-[6.5rem_minmax(0,1fr)] items-center overflow-hidden"
+      className={`grid min-h-0 min-w-0 items-center overflow-hidden ${id === 'unassigned' ? 'grid-cols-[5.5rem_minmax(0,1fr)]' : 'grid-cols-[4.5rem_minmax(0,1fr)]'}`}
       data-testid={`rail-force-${id}`}
       data-operational-count={operationalCount}
       data-eliminated-count={eliminatedCount}
@@ -30,51 +223,93 @@ export function ForceGroup(props: ForceGroupProps): React.ReactElement {
       aria-labelledby={labelId}
     >
       <div
-        className={`flex min-h-0 flex-col justify-center border-l-2 py-0.5 pr-2 pl-2 ${FORCE_RULE_CLASS[id]}`}
+        className={`flex min-h-0 flex-col justify-center border-l-2 px-1.5 ${FORCE_RULE_CLASS[id]}`}
       >
         <span
           id={labelId}
-          className={`text-[10.5px] leading-tight font-bold tracking-[0.1em] uppercase ${FORCE_LABEL_CLASS[id]}`}
+          className={`text-[10px] leading-tight font-bold tracking-[0.05em] uppercase ${FORCE_LABEL_CLASS[id]}`}
           data-testid={`rail-force-${id}-label`}
         >
-          {label}
+          <span aria-hidden="true">{label.replace(/ Force$/, '')}</span>
+          <span className="sr-only">{label}</span>
         </span>
-        <span className="text-tactical-text-secondary text-[10.5px] leading-tight tabular-nums">
-          {operationalCount} operational
-          {units.length > 2 && (
-            <span className="text-tactical-text-muted lg:hidden">
-              {' '}
-              · Swipe →
+        <span
+          className="text-tactical-text-secondary text-[11px] leading-tight whitespace-nowrap tabular-nums"
+          title={summary}
+        >
+          {/* "N left" says what the number counts; a bare "0/2" beside
+              checked cells read as a score. */}
+          <span aria-hidden="true" data-testid={`rail-force-${id}-count`}>
+            {remaining} left
+          </span>
+          <span className="sr-only">{summary}</span>
+        </span>
+      </div>
+      {/* Edge cues overlay the scroller so they never add height or scroll. */}
+      <div className="relative min-h-0 min-w-0">
+        <div
+          ref={list}
+          // Touch screens keep one 44px-high row. Fit up to three columns
+          // into a narrow tablet strip before offering horizontal scrolling.
+          // Padding leaves room for selection and keyboard focus outlines.
+          className={`relative grid min-w-0 scroll-px-6 [scrollbar-width:thin] auto-cols-[5.25rem] grid-flow-col content-center gap-1 overflow-x-auto overflow-y-hidden p-[3px] ${units.length > 2 ? 'grid-rows-2 pointer-coarse:auto-cols-[clamp(3.5rem,calc((100%_-_0.5rem)/3),5.25rem)] pointer-coarse:grid-rows-1' : 'grid-rows-1'}`}
+          data-testid={`rail-force-${id}-list`}
+          role="list"
+          aria-labelledby={labelId}
+          aria-describedby={hiddenCount > 0 ? overflowId : undefined}
+          onClick={(event) => {
+            // Taps on visible cells reach their buttons; only the bare
+            // scroller, which sits under the cues, reveals hidden columns.
+            if (event.target === event.currentTarget)
+              revealUnderCue(event.currentTarget, overflow, event.clientX);
+          }}
+        >
+          {units.length === 0 && (
+            <span
+              role="listitem"
+              className="text-tactical-text-muted px-1 text-xs whitespace-nowrap"
+            >
+              No units
             </span>
           )}
-        </span>
-        {(eliminatedCount > 0 || withdrawnCount > 0) && (
-          <span className="text-tactical-text-muted truncate text-[10.5px] leading-tight tabular-nums">
-            {eliminatedCount > 0 ? `${eliminatedCount} eliminated` : ''}
-            {eliminatedCount > 0 && withdrawnCount > 0 ? ' · ' : ''}
-            {withdrawnCount > 0 ? `${withdrawnCount} withdrawn` : ''}
+          {units.map((unit, index) => {
+            // Covered cells ignore pointers so a tap on the opaque cue never
+            // selects a unit the user cannot see. They stay focusable, and
+            // focus scrolling (scroll-px-6) brings them out from the cue.
+            const underCue = overflow.covered.includes(index);
+            return (
+              <div
+                key={unit.id}
+                role="listitem"
+                className={`min-w-0 ${underCue ? 'pointer-events-none' : ''}`}
+                data-under-cue={underCue ? 'true' : undefined}
+              >
+                {renderUnit(unit)}
+              </div>
+            );
+          })}
+        </div>
+        {overflow.before > 0 && (
+          <EdgeCue
+            side="before"
+            count={overflow.before}
+            width={overflow.beforeWidth}
+            testId={`rail-force-${id}-more-before`}
+          />
+        )}
+        {overflow.after > 0 && (
+          <EdgeCue
+            side="after"
+            count={overflow.after}
+            width={overflow.afterWidth}
+            testId={`rail-force-${id}-more-after`}
+          />
+        )}
+        {hiddenCount > 0 && (
+          <span id={overflowId} className="sr-only">
+            {`${hiddenCount} more unit${hiddenCount === 1 ? '' : 's'} out of view. Scroll the list to reach them.`}
           </span>
         )}
-      </div>
-      <div
-        className="flex min-w-0 [scrollbar-width:thin] items-center gap-1 overflow-x-auto py-0.5 pr-1"
-        data-testid={`rail-force-${id}-list`}
-        role="list"
-        aria-labelledby={labelId}
-      >
-        {units.length === 0 && (
-          <span
-            role="listitem"
-            className="text-tactical-text-muted px-1 text-xs"
-          >
-            No units
-          </span>
-        )}
-        {units.map((unit) => (
-          <div key={unit.id} role="listitem" className="flex-shrink-0">
-            {renderUnit(unit)}
-          </div>
-        ))}
       </div>
     </section>
   );

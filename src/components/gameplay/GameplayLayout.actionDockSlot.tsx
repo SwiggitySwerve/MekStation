@@ -14,11 +14,17 @@ import type {
 import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterfaces';
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 
-import type { IAttackComposerContext } from './AttackIntentComposer';
-import type { IMovementComposerContext } from './MovementIntentComposer';
-
 import { ActionBar } from './ActionBar';
+import {
+  AttackIntentComposer,
+  type IAttackComposerContext,
+} from './AttackIntentComposer';
+import { BattleOutlet, useBattleSurface } from './compactBattle/BattleSurface';
 import { WithdrawalTrailingActions } from './GameplayLayout.sections';
+import {
+  MovementIntentComposer,
+  type IMovementComposerContext,
+} from './MovementIntentComposer';
 import {
   TacticalActionDock,
   type ICommandPreviewInputs,
@@ -36,6 +42,7 @@ const INTERACTIVE_SESSION_SUPPRESSED_COMMANDS = [
 ] as const;
 
 export function GameplayActionDockSlot({
+  serverBattle,
   actionContext,
   shellMode,
   gmIntervention,
@@ -52,8 +59,10 @@ export function GameplayActionDockSlot({
   selectedUnit,
   commandGate,
   hasPhaseAdvanceControl = false,
+  phaseAdvanceLabel,
   pendingUnitCount,
 }: {
+  readonly serverBattle?: import('./GameplayLayout.types').IServerBattleControls;
   readonly actionContext: ITacticalCommandContext;
   readonly shellMode: ShellMode;
   readonly gmIntervention: IGmTacticalInterventionSurface | undefined;
@@ -76,12 +85,42 @@ export function GameplayActionDockSlot({
    * leaves out its own Begin Round / Continue / End Phase / Next Turn copy.
    */
   readonly hasPhaseAdvanceControl?: boolean;
+  readonly phaseAdvanceLabel?: string;
   /**
    * Units the phase queue still waits on (`unresolvedUnits.length`). Omitted
    * when the queue describes another phase than the board.
    */
   readonly pendingUnitCount?: number;
 }): React.ReactElement {
+  const surface = useBattleSurface();
+  // The server modes submit through the same composers. Local engine
+  // shortcuts and session-mutating utility commands stay out of this dock.
+  if (serverBattle)
+    return (
+      <ShellSlot id="bottom-dock" ownerId="TacticalActionDock">
+        <div
+          data-testid="tactical-action-dock"
+          role="toolbar"
+          aria-label="Tactical action dock"
+        >
+          {composerDockContext?.active && (
+            <MovementIntentComposer context={composerDockContext} />
+          )}
+          {attackComposerContext?.active && !surface?.shooting && (
+            <AttackIntentComposer context={attackComposerContext} />
+          )}
+        </div>
+      </ShellSlot>
+    );
+  const trailing = interactiveSession ? (
+    <WithdrawalTrailingActions
+      interactiveSession={interactiveSession}
+      sessionId={sessionId}
+      playerSide={playerSide}
+      selectedUnit={selectedUnit}
+      isPlayerTurn={isPlayerTurn}
+    />
+  ) : undefined;
   return (
     <ShellSlot id="bottom-dock" ownerId="TacticalActionDock">
       <TacticalActionDock
@@ -107,19 +146,11 @@ export function GameplayActionDockSlot({
           targetUnitId: actionContext.targetUnitId,
           shellMode,
           pendingUnitCount,
+          phaseAdvanceLabel,
         })}
-        trailingActions={
-          interactiveSession ? (
-            <WithdrawalTrailingActions
-              interactiveSession={interactiveSession}
-              sessionId={sessionId}
-              playerSide={playerSide}
-              selectedUnit={selectedUnit}
-              isPlayerTurn={isPlayerTurn}
-            />
-          ) : undefined
-        }
+        trailingActions={surface ? undefined : trailing}
       />
+      {surface && <BattleOutlet into="menu">{trailing}</BattleOutlet>}
       <div className="hidden" data-testid="legacy-action-bar-mount">
         <ActionBar
           phase={actionContext.phase}

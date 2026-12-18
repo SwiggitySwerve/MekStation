@@ -26,25 +26,19 @@ import type { PhysicalAttackIntent } from './PhysicalAttackPanel';
 
 import { DesktopRightTray } from './GameplayLayout.desktopRightTray';
 import { GameplayMapPanel } from './GameplayLayout.mapPanel';
-import {
-  GameplayMapTools,
-  type GameplayLayoutLensState,
-} from './GameplayLayout.mapTools';
+import { GameplayMapTools } from './GameplayLayout.mapTools';
 import { useTacticalShell } from './TacticalCommandShell';
-
-export type { GameplayLayoutLensState } from './GameplayLayout.mapTools';
 
 export function GameplayMainContentArea({
   planningPanel,
   eventLog,
-  onEventLogCollapsedChange,
   containerRef,
   isNarrow,
-  lensState,
   layout,
   session,
   tokens,
   visibleEvents,
+  movementEvents,
   selectedUnit,
   hexTerrain,
   tacticalProjectionFrame,
@@ -77,14 +71,13 @@ export function GameplayMainContentArea({
 }: {
   readonly planningPanel?: React.ReactNode;
   readonly eventLog: React.ReactNode;
-  readonly onEventLogCollapsedChange: (collapsed: boolean) => void;
   readonly containerRef: React.RefObject<HTMLDivElement | null>;
   readonly isNarrow: boolean;
-  readonly lensState: GameplayLayoutLensState;
   readonly layout: ILayoutConfig;
   readonly session: IGameSession;
   readonly tokens: readonly IUnitToken[];
   readonly visibleEvents: readonly IGameEvent[];
+  readonly movementEvents: readonly IGameEvent[];
   readonly selectedUnit: IUnitGameState | null;
   readonly hexTerrain: readonly IHexTerrain[];
   readonly tacticalProjectionFrame: ITacticalMapProjectionFrame;
@@ -140,16 +133,10 @@ export function GameplayMainContentArea({
       <GameplayMapPanel
         isNarrow={isNarrow}
         mapPanelWidth={width}
-        mapTools={
-          <GameplayMapTools
-            lensState={lensState}
-            eventLog={eventLog}
-            logCollapsed={layout.eventLogCollapsed}
-            onLogCollapsedChange={onEventLogCollapsedChange}
-          />
-        }
+        mapTools={<GameplayMapTools eventLog={eventLog} />}
         session={session}
         tokens={tokens}
+        movementEvents={movementEvents}
         visibleEvents={visibleEvents}
         selectedUnit={selectedUnit}
         hexTerrain={hexTerrain}

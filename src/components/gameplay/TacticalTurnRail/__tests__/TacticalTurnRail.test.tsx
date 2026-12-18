@@ -210,9 +210,13 @@ describe('TacticalTurnRail force framing', () => {
       unitStates: { ...UNIT_STATES, 'unassigned-live': unitState },
     });
 
+    // The cell shows a short label; the full name is its accessible name.
     expect(
-      screen.getByRole('region', { name: 'Unassigned' }),
-    ).toHaveTextContent('Unknown Contact');
+      within(screen.getByRole('region', { name: 'Unassigned' })).getByRole(
+        'button',
+        { name: 'Unknown Contact — Active' },
+      ),
+    ).toBeVisible();
     expect(screen.getByRole('list', { name: 'Unassigned' })).toBeVisible();
     expect(byId('rail-unit-unassigned-live')).toHaveAttribute(
       'data-side',

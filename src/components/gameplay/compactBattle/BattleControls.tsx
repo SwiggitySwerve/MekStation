@@ -1,0 +1,316 @@
+/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+import React from 'react';
+
+import { AppIcon } from '@/components/ui/AppIcon';
+import { GamePhase } from '@/types/gameplay';
+
+import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
+import type { movementDecision } from '../MovementIntentComposer/movementDecision';
+import type { TacticalTurnRailProps } from '../TacticalTurnRail';
+import type { IBattlePanelControls, BattlePanelHost } from './useBattlePanels';
+
+import { AttackIntentComposer } from '../AttackIntentComposer';
+import { LockInSummary } from '../MovementIntentComposer/LockInSummary';
+import { MOVEMENT_TYPE_LABEL } from '../movementTypeLabels';
+import { PassActivation } from '../TacticalTurnRail/PassActivation';
+import { PhaseAdvanceControl } from '../TacticalTurnRail/TacticalTurnRail.advance';
+import { turnStage } from '../turnSequence/turnPresentation';
+import { VolleyReview } from '../turnSequence/TurnReadout';
+import { useBattleSurface } from './BattleSurface';
+import { BattleTopControls } from './BattleTopControls';
+import { BattleUnitChip } from './BattleUnitChip';
+import styles from './CompactBattle.module.css';
+import { FocusedMovementEffects } from './FocusedMovementEffects';
+import { battlePanelTrigger } from './useBattlePanels';
+
+export { BattleUnitChip, BattleTopControls, battlePanelTrigger };
+
+export interface IControls extends IBattlePanelControls {
+  readonly choosing: boolean;
+}
+
+type MovementDecision = ReturnType<typeof movementDecision> | null;
+
+function OrderStep({
+  view,
+  decision,
+}: {
+  readonly view: IGameplayLayoutViewProps;
+  readonly decision: MovementDecision;
+}): React.ReactElement {
+  const { session } = view;
+  const phase = session.currentState.phase;
+  if (phase === GamePhase.PhysicalAttack) return <>Melee orders</>;
+  if (!decision) return <>Orders</>;
+  const { nextStep, selected, affordableBudgets } = decision;
+  if (nextStep === 'plot-or-stay')
+    return (
+      <>
+        Plot or stay<small>Tap a hex to move</small>
+      </>
+    );
+  if (nextStep === 'recompose')
+    return (
+      <>
+        Edit route<small>No valid mode</small>
+      </>
+    );
+  if (nextStep === 'choose-mode') {
+    const risk = affordableBudgets.some((b) => b.checks?.length);
+    return <>Choose mode{risk && <small>Review rolls</small>}</>;
+  }
+  const checks = selected?.checks?.length;
+  return (
+    <>
+      {selected && MOVEMENT_TYPE_LABEL[selected.mode]} · {selected?.ledgerMp} MP
+      {checks ? (
+        <small>
+          {checks} piloting {checks === 1 ? 'roll' : 'rolls'}
+        </small>
+      ) : null}
+    </>
+  );
+}
+
+/** The commit and the Orders opener stay separate touch targets. */
+export function BattleControls({
+  view,
+  choosing,
+  panel,
+  show,
+  history,
+  passOnly,
+  passControl,
+  decision,
+  commitHost,
+  facingHost,
+  setFeedback,
+}: IControls & {
+  readonly history: React.ReactNode;
+  readonly passOnly: boolean;
+  readonly passControl?: TacticalTurnRailProps['passControl'];
+  readonly decision: MovementDecision;
+  readonly facingHost: BattlePanelHost;
+  readonly commitHost?: BattlePanelHost;
+  readonly setFeedback: BattlePanelHost;
+}): React.ReactElement {
+  const {
+    session,
+    phaseQueueProjection: queue,
+    phaseAdvanceControl: advance,
+    playerSide,
+  } = view;
+  const state = session.currentState;
+  const active = queue.activeUnitId;
+  const surface = useBattleSurface();
+  const shooting = surface?.shooting;
+  const summaryId = surface?.directSummaryId;
+  const shots = surface?.volley?.shots.length ?? 0;
+  const local = active != null && queue.activeSide === playerSide;
+  const trigger = battlePanelTrigger(panel, show);
+  const firingPhase = state.phase === GamePhase.WeaponAttack;
+  const moving = !!decision && !passOnly;
+  const checks = moving ? decision.rollCount : 0;
+  const warningLabel = `Review ${checks} piloting roll${checks === 1 ? '' : 's'}`;
+  // Wide screens keep the alternate action in reach through movement and
+  // shooting. Phones keep it in Orders, except while evading or without data.
+  const wide = surface?.desktop === true;
+  const showPass =
+    !choosing &&
+    !!passControl &&
+    (wide ||
+      (firingPhase &&
+        !shooting &&
+        local &&
+        (passOnly || !!view.serverBattle?.missingProfile)));
+  return (
+    <div className={styles.controls} data-testid="compact-controls">
+      <BattleTopControls
+        view={view}
+        history={history}
+        panel={panel}
+        show={show}
+      />
+      <div className={`${styles.row} ${styles.bottom}`}>
+        <div className={styles.crew} data-testid="compact-unit-controls">
+          <div
+            className={styles.effectsRow}
+            hidden={!!shooting || panel === 'log'}
+            data-map-fit-inset
+          >
+            <FocusedMovementEffects
+              view={view}
+              unitId={surface?.focusedId ?? (local ? active : null)}
+            />
+            {!choosing && local && checks > 0 && (
+              <button
+                type="button"
+                className={styles.risk}
+                {...trigger('checks')}
+                data-testid="movement-risk"
+                data-map-fit-inset
+                aria-label={warningLabel}
+                title={warningLabel}
+              >
+                <AppIcon name="warning" className="size-5" />
+              </button>
+            )}
+          </div>
+          <BattleUnitChip view={view} panel={panel} show={show} />
+        </div>
+        {shots > 0 && (
+          <button
+            type="button"
+            data-map-fit-inset
+            className={styles.review}
+            {...trigger('log')}
+            aria-controls="compact-shot-results"
+            aria-label={`Review ${shots} shots`}
+          >
+            <AppIcon name={panel === 'log' ? 'close' : 'list'} size="inline" />
+            {shots}
+          </button>
+        )}
+        <div
+          ref={facingHost}
+          hidden={!moving || choosing}
+          className={styles.facing}
+          data-map-fit-inset
+        />
+        {showPass && passControl && (
+          <div
+            data-map-fit-inset
+            data-testid="compact-pass"
+            className={styles.passTurn}
+          >
+            {passOnly && <small>Evading</small>}
+            <PassActivation control={passControl} />
+          </div>
+        )}
+        {!choosing &&
+          !shooting &&
+          (!firingPhase || (!!advance && !local)) &&
+          (local || !advance ? (
+            <button
+              type="button"
+              data-testid="compact-orders"
+              data-map-fit-inset
+              className={moving ? styles.moveButton : styles.orders}
+              data-move-step={decision?.nextStep}
+              {...trigger('orders')}
+              aria-expanded={
+                panel === 'orders' || (moving && surface?.turning === true)
+              }
+              title={moving ? 'Movement' : undefined}
+            >
+              {summaryId && decision?.selected ? (
+                <>
+                  <span
+                    className="sr-only"
+                    aria-live="polite"
+                    aria-atomic="true"
+                  >
+                    Edit route and facing.
+                    <LockInSummary
+                      id={summaryId}
+                      budget={decision.selected}
+                      facing={view.composerDockContext?.finalFacing}
+                      placement="board"
+                    />
+                  </span>
+                </>
+              ) : (
+                <span
+                  className={moving ? 'sr-only' : undefined}
+                  aria-live="polite"
+                  aria-atomic="true"
+                >
+                  {passOnly ? (
+                    <>
+                      Pass<small>Evading</small>
+                    </>
+                  ) : (
+                    <OrderStep view={view} decision={decision} />
+                  )}
+                </span>
+              )}
+              {moving ? (
+                <svg
+                  data-route-icon=""
+                  width="23"
+                  height="23"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  stroke="currentColor"
+                  fill="none"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M6 18h10.5a3 3 0 1 0 0-6h-9a3 3 0 1 1 0-6H20m-3-3 3 3-3 3" />
+                  <circle
+                    cx="5"
+                    cy="18"
+                    r="2.5"
+                    fill="currentColor"
+                    stroke="none"
+                  />
+                </svg>
+              ) : (
+                <AppIcon
+                  name={
+                    state.phase === GamePhase.PhysicalAttack
+                      ? 'mech'
+                      : panel === 'orders'
+                        ? 'chevron-down'
+                        : 'chevron-up'
+                  }
+                  size="inline"
+                />
+              )}
+            </button>
+          ) : (
+            <div data-map-fit-inset className={styles.advance}>
+              <PhaseAdvanceControl
+                inlineConfirmation
+                key={`${state.turn}-${turnStage(state)}`}
+                control={panel ? { ...advance, hotkey: undefined } : advance}
+              />
+            </div>
+          ))}
+        {commitHost && (
+          <div
+            data-map-fit-inset
+            className={styles.directCommit}
+            ref={commitHost}
+          />
+        )}
+      </div>
+      {shots > 0 && !choosing && (
+        <div
+          id="compact-shot-results"
+          className={styles.resultAnchor}
+          hidden={panel !== 'log'}
+        >
+          {panel === 'log' && (
+            <VolleyReview
+              state={state}
+              events={view.visibleEvents}
+              names={view.eventActorLookup}
+              weaponNames={view.eventWeaponLookup}
+              compact
+            />
+          )}
+        </div>
+      )}
+      {shooting && !choosing && (
+        <AttackIntentComposer
+          key={shooting.key}
+          context={shooting.context}
+          compact
+        />
+      )}
+      <div data-map-fit-inset className={styles.moveNotice} ref={setFeedback} />
+    </div>
+  );
+}

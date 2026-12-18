@@ -23,6 +23,8 @@ import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterf
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
+
 import type { IAttackComposerContext } from './AttackIntentComposer';
 import type { IFoggedContact } from './fogVisibility';
 import type { GameplayLayoutControls } from './GameplayLayout.controls';
@@ -41,26 +43,29 @@ import type {
 } from './TacticalActionDock';
 import type { PhaseAdvanceControlProps } from './TacticalTurnRail';
 
+import { PlayableBattle } from './compactBattle/PlayableBattle';
+import { useBattleFullscreen } from './compactBattle/useBattleFullscreen';
 import { GameplayActionDockSlot } from './GameplayLayout.actionDockSlot';
 import { RecordSheetOrInspector } from './GameplayLayout.desktopRightTray';
 import {
   GameplayEventLogSlot,
   GameplayMobileRecordSheetDrawer,
 } from './GameplayLayout.drawerAndFeed';
-import {
-  GameplayMainContentArea,
-  type GameplayLayoutLensState,
-} from './GameplayLayout.mainContent';
+import { GameplayMainContentArea } from './GameplayLayout.mainContent';
 import { RecordSheetBody } from './GameplayLayout.sections';
 import { GameplayTopBand } from './GameplayLayout.topBand';
 import { TacticalCommandShell } from './TacticalCommandShell';
 import { TacticalTurnRail } from './TacticalTurnRail';
+import { LocalTurnBar } from './turnSequence/LocalTurnBar';
 
 type PhaseQueueProjection = React.ComponentProps<
   typeof TacticalTurnRail
 >['projection'];
 
-interface GameplayLayoutViewProps {
+export interface IGameplayLayoutViewProps {
+  readonly serverBattle?: import('./GameplayLayout.types').IServerBattleControls;
+  readonly compact: boolean;
+  readonly phoneLayout?: boolean;
   readonly className: string;
   readonly planningPanel?: React.ReactNode;
   readonly session: IGameSession;
@@ -81,9 +86,9 @@ interface GameplayLayoutViewProps {
   readonly layout: ILayoutConfig;
   readonly containerRef: React.RefObject<HTMLDivElement | null>;
   readonly onStartDragging: () => void;
-  readonly lensState: GameplayLayoutLensState;
   readonly tokens: readonly IUnitToken[];
   readonly visibleEvents: readonly IGameEvent[];
+  readonly movementEvents: readonly IGameEvent[];
   readonly eventActorLookup: Record<string, string>;
   readonly eventWeaponLookup: Record<string, string>;
   readonly selectedUnitModel: SelectedUnitModel;
@@ -125,66 +130,89 @@ interface GameplayLayoutViewProps {
   readonly onEventLogCollapsedChange: (collapsed: boolean) => void;
 }
 
-export function GameplayLayoutView({
-  className,
-  planningPanel,
-  session,
-  interactiveSession,
-  phaseQueueProjection,
-  shellMode,
-  gmIntervention,
-  commandGate,
-  localFogPlayerId,
-  playerSide,
-  selectedUnitId,
-  onUnitSelect,
-  isNarrow,
-  drawerOpen,
-  onToggleDrawer,
-  layout,
-  containerRef,
-  onStartDragging,
-  lensState,
-  tokens,
-  visibleEvents,
-  eventActorLookup,
-  eventWeaponLookup,
-  selectedUnitModel,
-  fogContactFor,
-  isHiddenFromViewer,
-  hexTerrain,
-  tacticalProjectionFrame,
-  movementRange,
-  activeTargetId,
-  unitWeapons,
-  selectedWeaponIds,
-  highlightPath,
-  hoverMpCost,
-  hoverUnreachable,
-  mpLegend,
-  onMovementModeSelect,
-  onHexHover,
-  intentComposer,
-  onInteractionReady,
-  controls,
-  physicalAttackIntent,
-  interactivePhase,
-  hitChance,
-  maxArmor,
-  maxStructure,
-  pilotNames,
-  heatSinks,
-  unitSpas,
-  actionContext,
-  canUndo,
-  isPlayerTurn,
-  onAction,
-  commandPreviewInputs,
-  composerDockContext,
-  attackComposerContext,
-  phaseAdvanceControl,
-  onEventLogCollapsedChange,
-}: GameplayLayoutViewProps): React.ReactElement {
+export function GameplayLayoutView(
+  view: IGameplayLayoutViewProps,
+): React.ReactElement {
+  const {
+    className,
+    planningPanel,
+    session,
+    interactiveSession,
+    phaseQueueProjection,
+    shellMode,
+    gmIntervention,
+    commandGate,
+    localFogPlayerId,
+    playerSide,
+    selectedUnitId,
+    onUnitSelect,
+    isNarrow,
+    drawerOpen,
+    onToggleDrawer,
+    layout,
+    containerRef,
+    onStartDragging,
+    tokens,
+    visibleEvents,
+    movementEvents,
+    eventActorLookup,
+    eventWeaponLookup,
+    selectedUnitModel,
+    fogContactFor,
+    isHiddenFromViewer,
+    hexTerrain,
+    tacticalProjectionFrame,
+    movementRange,
+    activeTargetId,
+    unitWeapons,
+    selectedWeaponIds,
+    highlightPath,
+    hoverMpCost,
+    hoverUnreachable,
+    mpLegend,
+    onMovementModeSelect,
+    onHexHover,
+    intentComposer,
+    onInteractionReady,
+    controls,
+    physicalAttackIntent,
+    interactivePhase,
+    hitChance,
+    maxArmor,
+    maxStructure,
+    pilotNames,
+    heatSinks,
+    unitSpas,
+    actionContext,
+    canUndo,
+    isPlayerTurn,
+    onAction,
+    commandPreviewInputs,
+    composerDockContext,
+    attackComposerContext,
+    phaseAdvanceControl,
+    onEventLogCollapsedChange,
+  } = view;
+  // useBattlePresentation owns the live session eligibility check.
+  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+  const { compact } = view;
+  const liveControls = compact || !!controls.battleLayout;
+  const fullscreen = useBattleFullscreen(liveControls ? session.id : null);
+  const choosing = !!liveControls && !!pendingInitiativeWinner(session);
+  const activeId = phaseQueueProjection.activeUnitId;
+  const busy = commandGate?.available === false || !isPlayerTurn;
+  const passControl =
+    liveControls &&
+    activeId &&
+    session.currentState.units[activeId]?.side === playerSide
+      ? {
+          unitName: eventActorLookup[activeId] ?? activeId,
+          disabled: busy,
+          disabledReason:
+            commandGate?.available === false ? commandGate.reason : undefined,
+          onPass: () => onAction('pass-activation', { unitId: activeId }),
+        }
+      : undefined;
   const eventLog = (
     <GameplayEventLogSlot
       visibleEvents={visibleEvents}
@@ -192,26 +220,153 @@ export function GameplayLayoutView({
       onCollapsedChange={onEventLogCollapsedChange}
       actorLookup={eventActorLookup}
       weaponLookup={eventWeaponLookup}
-      floating={!isNarrow}
+      floating={!!liveControls || !isNarrow}
     />
   );
-  const recordSheetBody = (
-    <RecordSheetBody
-      selectedUnitId={selectedUnitId}
-      selectedUnit={selectedUnitModel.selectedUnit}
-      selectedUnitInfo={selectedUnitModel.selectedUnitInfo}
-      selectedUnitFromSession={selectedUnitModel.selectedUnitFromSession}
-      selectedUnitFogContact={selectedUnitModel.selectedUnitFogContact}
-      maxArmor={maxArmor}
-      maxStructure={maxStructure}
-      unitWeapons={unitWeapons}
-      pilotNames={pilotNames}
-      heatSinks={heatSinks}
-      unitSpas={unitSpas}
+  const supplemental = {
+    pilotNames,
+    unitWeapons,
+    maxArmor,
+    maxStructure,
+    heatSinks,
+  };
+  const sheetFor = (id: string | null) => {
+    const selected = id === selectedUnitId;
+    const info = id
+      ? (session.units.find((unit) => unit.id === id) ?? null)
+      : null;
+    const contact = id ? fogContactFor(id) : null;
+    return (
+      <RecordSheetBody
+        selectedUnitId={id}
+        selectedUnit={
+          selected
+            ? selectedUnitModel.selectedUnit
+            : id && !contact
+              ? session.currentState.units[id]
+              : null
+        }
+        selectedUnitInfo={selected ? selectedUnitModel.selectedUnitInfo : info}
+        selectedUnitFromSession={
+          selected ? selectedUnitModel.selectedUnitFromSession : info
+        }
+        selectedUnitFogContact={
+          selected ? selectedUnitModel.selectedUnitFogContact : contact
+        }
+        {...supplemental}
+        unitSpas={unitSpas}
+        visibleEvents={visibleEvents}
+      />
+    );
+  };
+  const recordSheetBody = sheetFor(selectedUnitId);
+  const inspectSheet = (id: string | null) => (
+    <RecordSheetOrInspector
+      selectedUnitId={id}
+      session={session}
+      viewerPlayerId={localFogPlayerId}
+      viewerSide={playerSide}
+      fogContactFor={fogContactFor}
+      supplemental={supplemental}
+      friendlyRecordSheet={sheetFor(id)}
+    />
+  );
+  const turnBar = liveControls && (
+    <>
+      <LocalTurnBar
+        floatingResults={!compact}
+        session={session}
+        activeUnitId={compact ? null : activeId}
+        events={visibleEvents}
+        viewer={playerSide}
+        busy={busy}
+        names={eventActorLookup}
+        weaponNames={eventWeaponLookup}
+        onAction={onAction}
+      />
+      {view.serverBattle?.onOpponent &&
+        pendingInitiativeWinner(session) &&
+        pendingInitiativeWinner(session) !== playerSide && (
+          <button
+            type="button"
+            className="bg-tactical-primary text-tactical-surface min-h-11 rounded-full px-4 font-semibold"
+            disabled={commandGate?.available === false}
+            onClick={view.serverBattle.onOpponent}
+          >
+            Resolve enemy choice
+          </button>
+        )}
+    </>
+  );
+  const board = (
+    <GameplayMainContentArea
+      planningPanel={planningPanel}
+      eventLog={eventLog}
+      containerRef={containerRef}
+      isNarrow={isNarrow || !!liveControls}
+      layout={layout}
+      session={session}
+      tokens={tokens}
+      movementEvents={movementEvents}
       visibleEvents={visibleEvents}
+      selectedUnit={selectedUnitModel.selectedUnit}
+      hexTerrain={hexTerrain}
+      tacticalProjectionFrame={tacticalProjectionFrame}
+      movementRange={movementRange}
+      activeTargetId={activeTargetId}
+      {...supplemental}
+      selectedWeaponIds={selectedWeaponIds}
+      playerSide={playerSide}
+      highlightPath={highlightPath}
+      hoverMpCost={hoverMpCost}
+      hoverUnreachable={hoverUnreachable}
+      mpLegend={mpLegend}
+      onMovementModeSelect={onMovementModeSelect}
+      onHexHover={onHexHover}
+      intentComposer={intentComposer}
+      onInteractionReady={onInteractionReady}
+      controls={controls}
+      physicalAttackIntent={physicalAttackIntent}
+      interactivePhase={interactivePhase}
+      hitChance={hitChance}
+      onStartDragging={onStartDragging}
+      selectedUnitId={selectedUnitId}
+      localFogPlayerId={localFogPlayerId}
+      fogContactFor={fogContactFor}
+      recordSheetBody={recordSheetBody}
     />
   );
-
+  const dock = (
+    <GameplayActionDockSlot
+      serverBattle={view.serverBattle}
+      hasPhaseAdvanceControl={phaseAdvanceControl !== undefined}
+      phaseAdvanceLabel={
+        session.currentState.sequencedTurns
+          ? phaseAdvanceControl?.label
+          : undefined
+      }
+      pendingUnitCount={
+        phaseQueueProjection.phase === actionContext.phase
+          ? phaseQueueProjection.unresolvedUnits.length
+          : undefined
+      }
+      actionContext={actionContext}
+      shellMode={shellMode}
+      gmIntervention={gmIntervention}
+      commandGate={commandGate}
+      onAction={onAction}
+      commandPreviewInputs={commandPreviewInputs}
+      composerDockContext={composerDockContext}
+      attackComposerContext={attackComposerContext}
+      interactivePhase={interactivePhase}
+      isPlayerTurn={isPlayerTurn}
+      canUndo={canUndo}
+      interactiveSession={interactiveSession}
+      sessionId={session.id}
+      playerSide={playerSide}
+      selectedUnit={selectedUnitModel.selectedUnit}
+    />
+  );
   return (
     <TacticalCommandShell
       viewerPlayerId={localFogPlayerId}
@@ -219,111 +374,52 @@ export function GameplayLayoutView({
       sessionId={session.id}
     >
       <div
-        className={`bg-surface-base flex h-full min-h-0 flex-col overflow-x-hidden overflow-y-auto ${className}`}
+        className={`bg-surface-base flex h-full min-h-0 flex-col ${liveControls ? 'overflow-hidden' : 'overflow-x-hidden overflow-y-auto'} ${className}`}
         data-testid="gameplay-layout"
       >
-        <GameplayTopBand
-          projection={phaseQueueProjection}
-          session={session}
-          shellMode={shellMode}
-          playerSide={playerSide}
-          isHiddenFromViewer={isHiddenFromViewer}
-          selectedUnitId={selectedUnitId}
-          onUnitSelect={onUnitSelect}
-          isNarrow={isNarrow}
-          drawerOpen={drawerOpen}
-          onToggleDrawer={onToggleDrawer}
-          phaseAdvanceControl={phaseAdvanceControl}
-        />
-        <GameplayMainContentArea
-          planningPanel={planningPanel}
-          eventLog={eventLog}
-          onEventLogCollapsedChange={onEventLogCollapsedChange}
-          containerRef={containerRef}
-          isNarrow={isNarrow}
-          lensState={lensState}
-          layout={layout}
-          session={session}
-          tokens={tokens}
-          visibleEvents={visibleEvents}
-          selectedUnit={selectedUnitModel.selectedUnit}
-          hexTerrain={hexTerrain}
-          tacticalProjectionFrame={tacticalProjectionFrame}
-          movementRange={movementRange}
-          activeTargetId={activeTargetId}
-          unitWeapons={unitWeapons}
-          selectedWeaponIds={selectedWeaponIds}
-          playerSide={playerSide}
-          highlightPath={highlightPath}
-          hoverMpCost={hoverMpCost}
-          hoverUnreachable={hoverUnreachable}
-          mpLegend={mpLegend}
-          onMovementModeSelect={onMovementModeSelect}
-          onHexHover={onHexHover}
-          intentComposer={intentComposer}
-          onInteractionReady={onInteractionReady}
-          controls={controls}
-          physicalAttackIntent={physicalAttackIntent}
-          interactivePhase={interactivePhase}
-          hitChance={hitChance}
-          onStartDragging={onStartDragging}
-          selectedUnitId={selectedUnitId}
-          localFogPlayerId={localFogPlayerId}
-          fogContactFor={fogContactFor}
-          recordSheetBody={recordSheetBody}
-          maxArmor={maxArmor}
-          maxStructure={maxStructure}
-          pilotNames={pilotNames}
-          heatSinks={heatSinks}
-        />
-        <GameplayMobileRecordSheetDrawer
-          isNarrow={isNarrow}
-          drawerOpen={drawerOpen}
-          onToggleDrawer={onToggleDrawer}
-        >
-          {/* Same friendly/opponent split as the desktop tray, so the
-              drawer never shows an enemy's full record sheet. */}
-          <RecordSheetOrInspector
-            selectedUnitId={selectedUnitId}
-            session={session}
-            viewerPlayerId={localFogPlayerId}
-            viewerSide={playerSide}
-            fogContactFor={fogContactFor}
-            supplemental={{
-              pilotNames,
-              unitWeapons,
-              maxArmor,
-              maxStructure,
-              heatSinks,
-            }}
-            friendlyRecordSheet={recordSheetBody}
+        {liveControls ? (
+          <PlayableBattle
+            key={session.id}
+            fullscreen={fullscreen}
+            view={view}
+            board={board}
+            dock={dock}
+            inspectSheet={inspectSheet}
+            turnBar={turnBar}
+            choosing={choosing}
+            passControl={passControl}
+            history={eventLog}
           />
-        </GameplayMobileRecordSheetDrawer>
-        {isNarrow && planningPanel}
-        <GameplayActionDockSlot
-          hasPhaseAdvanceControl={phaseAdvanceControl !== undefined}
-          pendingUnitCount={
-            phaseQueueProjection.phase === actionContext.phase
-              ? phaseQueueProjection.unresolvedUnits.length
-              : undefined
-          }
-          actionContext={actionContext}
-          shellMode={shellMode}
-          gmIntervention={gmIntervention}
-          commandGate={commandGate}
-          onAction={onAction}
-          commandPreviewInputs={commandPreviewInputs}
-          composerDockContext={composerDockContext}
-          attackComposerContext={attackComposerContext}
-          interactivePhase={interactivePhase}
-          isPlayerTurn={isPlayerTurn}
-          canUndo={canUndo}
-          interactiveSession={interactiveSession}
-          sessionId={session.id}
-          playerSide={playerSide}
-          selectedUnit={selectedUnitModel.selectedUnit}
-        />
-        {isNarrow && eventLog}
+        ) : (
+          <>
+            <GameplayTopBand
+              projection={phaseQueueProjection}
+              session={session}
+              shellMode={shellMode}
+              playerSide={playerSide}
+              isHiddenFromViewer={isHiddenFromViewer}
+              selectedUnitId={selectedUnitId}
+              onUnitSelect={onUnitSelect}
+              isNarrow={isNarrow}
+              drawerOpen={drawerOpen}
+              onToggleDrawer={onToggleDrawer}
+              passControl={passControl}
+              phaseAdvanceControl={choosing ? undefined : phaseAdvanceControl}
+            />
+            {turnBar}
+            {board}
+            <GameplayMobileRecordSheetDrawer
+              isNarrow={isNarrow}
+              drawerOpen={drawerOpen}
+              onToggleDrawer={onToggleDrawer}
+            >
+              {inspectSheet(selectedUnitId)}
+            </GameplayMobileRecordSheetDrawer>
+            {isNarrow && planningPanel}
+            {dock}
+            {isNarrow && eventLog}
+          </>
+        )}
       </div>
     </TacticalCommandShell>
   );

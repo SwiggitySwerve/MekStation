@@ -16,6 +16,9 @@ import type {
   ITacticalCommandContext,
 } from '@/types/gameplay';
 
+import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
+
+import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { CommandTooltip } from './CommandTooltip';
 import {
   ADVANCE_BUTTON,
@@ -35,6 +38,25 @@ interface CommandButtonProps {
   readonly variant?: CommandButtonVariant;
 }
 
+/** Commands the local movement and battle menu can expose in an icon row. */
+const COMPACT_ICONS: Readonly<Partial<Record<string, AppIconName>>> = {
+  'utility.eject': 'upload',
+  'utility.withdraw': 'undo',
+  'utility.concede': 'stop',
+  'movement.stabilize': 'location',
+  'movement.cancel': 'close',
+  'movement.activate-masc': 'chevrons-right',
+  'movement.activate-supercharger': 'flame',
+  'movement.altitudeUp': 'arrow-up',
+  'movement.altitudeDown': 'arrow-down',
+  'movement.infantryMount': 'panel-right-open',
+  'movement.infantryDismount': 'panel-right-close',
+  'movement.convert.mek': 'mech',
+  'movement.convert.airmek': 'chevron-up',
+  'movement.convert.fighter': 'play',
+  'movement.convert.vehicle': 'chevrons-right',
+};
+
 export function CommandButton({
   command,
   availability,
@@ -44,6 +66,8 @@ export function CommandButton({
   const [hover, setHover] = useState(false);
   const disabled = !availability.available;
   const danger = isDangerCommand(command);
+  const icon =
+    useBattleSurface() !== null ? COMPACT_ICONS[command.id] : undefined;
   const tone = danger ? 'risky' : variant;
   const className = disabled
     ? GATED_BUTTON
@@ -80,8 +104,8 @@ export function CommandButton({
         }
         title={command.label}
       >
-        {command.label}
-        {command.hotkey && (
+        {icon ? <AppIcon name={icon} className="size-5" /> : command.label}
+        {!icon && command.hotkey && (
           <kbd className={HOTKEY_CHIP} aria-hidden="true">
             ({command.hotkey})
           </kbd>
@@ -105,7 +129,7 @@ export function CommandButton({
           {availability.reason}
         </span>
       )}
-      {hover && (
+      {hover && !icon && (
         <CommandTooltip command={command} availability={availability} />
       )}
     </div>

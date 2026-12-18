@@ -108,6 +108,12 @@ export interface IDockInstructionInputs {
    * its selection prompt.
    */
   readonly pendingUnitCount?: number;
+  /**
+   * The rail's phase-advance label in live sequenced play (`advanceLabel`
+   * from turnPresentation, e.g. `Lock movement`). Omitted when unsequenced;
+   * the dock then names End Phase.
+   */
+  readonly phaseAdvanceLabel?: string;
 }
 
 /** Instruction once the queue waits on no unit, per activation phase. */
@@ -118,6 +124,32 @@ const PHASE_COMPLETE_INSTRUCTION: Partial<Record<GamePhase, string>> = {
     'All units have acted. End the phase to continue.',
 };
 
+/**
+ * Sequenced completion copy naming the rail's own advance. Declared shots
+ * resolve together only when shooting locks, so Weapon Attack says so.
+ * @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
+ */
+const SEQUENCED_COMPLETE_INSTRUCTION: Partial<
+  Record<GamePhase, (advance: string) => string>
+> = {
+  [GamePhase.Movement]: (advance) =>
+    `All units have moved. ${advance} to continue.`,
+  [GamePhase.WeaponAttack]: (advance) =>
+    `All shots are declared. ${advance} to resolve them together.`,
+  [GamePhase.PhysicalAttack]: (advance) =>
+    `All units have acted. ${advance} to continue.`,
+};
+
+function phaseCompleteInstruction(
+  phase: GamePhase,
+  phaseAdvanceLabel: string | undefined,
+): string | undefined {
+  const sequenced = SEQUENCED_COMPLETE_INSTRUCTION[phase];
+  return sequenced && phaseAdvanceLabel
+    ? sequenced(phaseAdvanceLabel)
+    : PHASE_COMPLETE_INSTRUCTION[phase];
+}
+
 /** One short line telling the player what the board is waiting for. */
 export function describeDockInstruction({
   phase,
@@ -127,6 +159,7 @@ export function describeDockInstruction({
   targetUnitId,
   shellMode,
   pendingUnitCount,
+  phaseAdvanceLabel,
 }: IDockInstructionInputs): string {
   if (interactivePhase === InteractivePhase.GameOver) return 'Battle complete.';
   if (shellMode === 'replay') return 'Replay view. Orders are read-only.';
@@ -135,7 +168,7 @@ export function describeDockInstruction({
     return 'Opponent is acting. Your orders unlock on your turn.';
   }
   if (!canAct) return 'Waiting for your turn.';
-  const phaseComplete = PHASE_COMPLETE_INSTRUCTION[phase];
+  const phaseComplete = phaseCompleteInstruction(phase, phaseAdvanceLabel);
   if (phaseComplete && pendingUnitCount === 0) {
     return phaseComplete;
   }

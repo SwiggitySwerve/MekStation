@@ -13,12 +13,14 @@ import type {
   IGameplaySessionPort,
 } from '@/types/gameplay/GameplaySessionPort';
 
+import { useGameplayStore } from '@/stores/useGameplayStore';
 import { DEFAULT_MAP_LAYER_STATE } from '@/types/gameplay';
 import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 
 import type { IFoggedContact } from './fogVisibility';
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 
+import { useBattleSurface } from './compactBattle/BattleSurface';
 import { ConcedeButton } from './ConcedeButton';
 import { FoggedContactPanel } from './FoggedContactPanel';
 import { HotkeyHelpOverlay, HotkeyHintBadge } from './help/HotkeyHelpOverlay';
@@ -121,6 +123,8 @@ export function useResponsiveRecordSheet(): {
 }
 
 interface MapOverlayChildrenProps {
+  readonly showTray: boolean;
+  readonly mapTools?: React.ReactNode;
   readonly mapRadius: number;
   readonly tokens: Parameters<typeof Minimap>[0]['tokens'];
   readonly camera: {
@@ -130,11 +134,14 @@ interface MapOverlayChildrenProps {
   readonly onCenterAt: (world: { x: number; y: number }) => void;
   readonly onDragPan: (worldDelta: { x: number; y: number }) => void;
   readonly minimapVisible: boolean;
+  readonly hideHint?: boolean;
   readonly helpOpen: boolean;
   readonly onCloseHelp: () => void;
 }
 
 export function MapOverlayChildren({
+  showTray,
+  mapTools,
   mapRadius,
   tokens,
   camera,
@@ -142,11 +149,24 @@ export function MapOverlayChildren({
   onDragPan,
   minimapVisible,
   helpOpen,
+  hideHint,
   onCloseHelp,
 }: MapOverlayChildrenProps): React.ReactElement {
+  const compact = useBattleSurface() !== null;
   return (
     <>
+      {showTray && (
+        <>
+          <div
+            aria-hidden="true"
+            data-map-fit-inset
+            className="pointer-events-none absolute inset-y-0 right-0 w-(--tactical-tray-width)"
+          />
+          {mapTools}
+        </>
+      )}
       <Minimap
+        compact={compact}
         radius={mapRadius}
         tokens={tokens}
         camera={camera}
@@ -155,7 +175,7 @@ export function MapOverlayChildren({
         visible={minimapVisible}
       />
       <HotkeyHelpOverlay open={helpOpen} onClose={onCloseHelp} />
-      <HotkeyHintBadge />
+      {!hideHint && <HotkeyHintBadge />}
     </>
   );
 }
@@ -356,7 +376,7 @@ export function WithdrawalTrailingActions({
     selectedUnit?.side === playerSide;
 
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-3">
       {ownedInPlay && selectedUnit.isWithdrawing && (
         <WithdrawControl
           unitId={selectedUnit.id}
@@ -370,6 +390,9 @@ export function WithdrawalTrailingActions({
           unitId={selectedUnit.id}
           onDeclareWithdrawal={(unitId, edge) => {
             interactiveSession.declareWithdrawal(unitId, edge);
+            const state = useGameplayStore.getState();
+            if (state.interactiveSession === interactiveSession)
+              state.setSession(interactiveSession.getSession());
           }}
         />
       )}

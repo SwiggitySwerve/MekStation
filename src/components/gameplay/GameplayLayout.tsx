@@ -9,6 +9,7 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 
 import { hexTerrainFromGrid } from '@/engine/GameEngine.helpers';
 import { usePhaseQueueProjection } from '@/hooks/gameplay';
+import { revealedWeaponNames } from '@/lib/gameplay/battleWeaponNames';
 import { computeMovementHeat } from '@/simulation/runner/phases/heatPhaseCalculations';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
@@ -17,7 +18,12 @@ import {
   selectSecondaryTargetIds,
 } from '@/stores/useGameplayStore.attackIntent';
 import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
-import { Facing, GamePhase, GameSide } from '@/types/gameplay';
+import {
+  Facing,
+  GamePhase,
+  GameSide,
+  type MovementType,
+} from '@/types/gameplay';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import { filterEventsForMovementAnimations } from '@/utils/gameplay/movement/eventLogSync';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
@@ -32,6 +38,7 @@ import type { GameplayLayoutProps } from './GameplayLayout.types';
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 import type { IMovementComposerContext } from './MovementIntentComposer';
 
+import { useBattlePresentation } from './compactBattle/BattleLayoutToggle';
 import { fogContactFromToken } from './fogVisibility';
 import { buildTacticalActionContext } from './GameplayLayout.actionContext';
 import { deriveAttackInfeasibleReasons } from './GameplayLayout.attackFeasibility';
@@ -40,7 +47,6 @@ import { useGameplayLayoutControls } from './GameplayLayout.controls';
 import { useFogRedactedEvents } from './GameplayLayout.fogEvents';
 import { useGameplayLayoutHover } from './GameplayLayout.hover';
 import { useGameplayLayoutPanelState } from './GameplayLayout.layoutState';
-import { useGameplayLayoutLensState } from './GameplayLayout.lens';
 import { buildPhaseAdvanceControl } from './GameplayLayout.phaseAdvance';
 import {
   buildPhysicalAttackOptionsByTargetId,
@@ -63,6 +69,10 @@ import {
   buildEventWeaponLookup,
 } from './GameplayLayout.viewModel';
 import { recordSheetHeatDissipation } from './recordSheetLiveFacts';
+import {
+  advanceLabel,
+  attackPassReason,
+} from './turnSequence/turnPresentation';
 
 export type { GameplayLayoutProps } from './GameplayLayout.types';
 
@@ -71,6 +81,7 @@ export type { GameplayLayoutProps } from './GameplayLayout.types';
  */
 export function GameplayLayout({
   session,
+  serverBattle,
   planningPanel,
   selectedUnitId,
   onUnitSelect,
@@ -136,27 +147,27 @@ export function GameplayLayout({
   );
   const plannedMovement = useGameplaySelector((state) => state.plannedMovement);
   const attackIntent = useGameplaySelector((state) => state.attackIntent);
-  const physicalAttackPlan = usePhysicalAttackPlanStore(
+  const localPhysicalPlan = usePhysicalAttackPlanStore(
     (state) => state.physicalAttackPlan,
   );
-  const phaseQueueProjection = usePhaseQueueProjection();
+  const physicalAttackPlan = serverBattle
+    ? {
+        targetUnitId: serverBattle.melee?.targetId ?? null,
+        attackType: null,
+        limb: undefined,
+      }
+    : localPhysicalPlan;
+  const phaseQueueProjection = usePhaseQueueProjection(session);
+  const source = serverBattle?.source ?? interactiveSession;
   const { layout, containerRef, startDragging, handleEventLogCollapsedChange } =
     useGameplayLayoutPanelState(currentState.phase);
   const [mapInteraction, setMapInteraction] =
     useState<MapInteractionState | null>(null);
-  const lensState = useGameplayLayoutLensState(mapInteraction);
   const { isNarrow, drawerOpen, handleToggleDrawer } =
     useResponsiveRecordSheet();
 
   const eventActorLookup = useMemo(() => buildEventActorLookup(units), [units]);
-  const eventWeaponLookup = useMemo(
-    () => buildEventWeaponLookup(unitWeapons),
-    [unitWeapons],
-  );
-  const combatGrid = useMemo(
-    () => interactiveSession?.getGrid() ?? null,
-    [interactiveSession],
-  );
+  const combatGrid = useMemo(() => source?.getGrid() ?? null, [source]);
   const viewer = useMemo(
     () =>
       buildViewerVisibility(
@@ -170,6 +181,13 @@ export function GameplayLayout({
   // Every reader of the list (log, record sheet, map effects) gets the
   // viewer's fog-of-war view; the stored events stay untouched.
   const fogEvents = useFogRedactedEvents(session, localFogPlayerId, combatGrid);
+  const eventWeaponLookup = useMemo(
+    () => ({
+      ...revealedWeaponNames(fogEvents),
+      ...buildEventWeaponLookup(unitWeapons),
+    }),
+    [unitWeapons, fogEvents],
+  );
   const visibleEvents = useMemo(
     () =>
       filterEventsForMovementAnimations(
@@ -190,16 +208,28 @@ export function GameplayLayout({
   );
   // A fogged enemy stays selected for inspection, but no command, preview or
   // target marker is derived from its live state.
+  const physicalTargetId =
+    physicalAttackPlan.targetUnitId &&
+    !isHiddenFromViewer(physicalAttackPlan.targetUnitId)
+      ? physicalAttackPlan.targetUnitId
+      : null;
   const actingUnitId =
-    selectedUnitId && isHiddenFromViewer(selectedUnitId)
+    selectedUnitId &&
+    (serverBattle?.missingProfile ||
+      isHiddenFromViewer(selectedUnitId) ||
+      attackPassReason(currentState, selectedUnitId, playerSide) ||
+      (currentState.sequencedTurns &&
+        phaseQueueProjection.activeUnitId !== selectedUnitId))
       ? null
       : selectedUnitId;
 
   const physicalAttackOptionsByTargetId = useMemo(
     () =>
       buildPhysicalAttackOptionsByTargetId({
+        tonnageByUnitId: serverBattle?.tonnageByUnit,
         currentState,
         unitBindings: units,
+        isTargetHidden: isHiddenFromViewer,
         selectedUnitId: actingUnitId,
         optionalRules: config.optionalRules,
         combatGrid,
@@ -208,6 +238,8 @@ export function GameplayLayout({
       }),
     [
       actingUnitId,
+      serverBattle?.tonnageByUnit,
+      isHiddenFromViewer,
       combatGrid,
       config.optionalRules,
       currentState,
@@ -282,7 +314,7 @@ export function GameplayLayout({
         secondaryTargetIds: composerSecondaryTargetIds,
         attackInfeasibleReasonByUnitId,
         validPhysicalTargetIds,
-        activePhysicalTargetId: physicalAttackPlan.targetUnitId,
+        activePhysicalTargetId: physicalTargetId,
         playerSide,
         localFogPlayerId,
         visibilityState,
@@ -290,7 +322,7 @@ export function GameplayLayout({
         combatGrid,
         unitWeapons,
         selectedWeaponIds,
-        hasInteractiveSession: Boolean(interactiveSession),
+        hasInteractiveSession: Boolean(source),
         activeUnitId: phaseQueueProjection.activeUnitId,
         tonnageFallbackByUnitId: unitTonnageFallback,
       }),
@@ -304,10 +336,10 @@ export function GameplayLayout({
       config,
       currentState,
       fogContactMemory,
-      interactiveSession,
+      source,
       localFogPlayerId,
       phaseQueueProjection.activeUnitId,
-      physicalAttackPlan.targetUnitId,
+      physicalTargetId,
       playerSide,
       selectedUnitId,
       selectedWeaponIds,
@@ -358,7 +390,7 @@ export function GameplayLayout({
         unitWeapons,
         selectedWeaponIds,
         hitChance,
-        physicalAttackTargetId: physicalAttackPlan.targetUnitId,
+        physicalAttackTargetId: physicalTargetId,
         physicalAttackType: physicalAttackPlan.attackType,
         physicalAttackLimb: physicalAttackPlan.limb,
         optionalRules: config.optionalRules,
@@ -388,7 +420,7 @@ export function GameplayLayout({
       session.events,
       physicalAttackPlan.attackType,
       physicalAttackPlan.limb,
-      physicalAttackPlan.targetUnitId,
+      physicalTargetId,
       selectedWeaponIds,
       tacticalProjectionFrame,
       tokens,
@@ -427,25 +459,29 @@ export function GameplayLayout({
   const selectedMovementCapability = useMemo(
     () =>
       resolveSelectedMovementCapability({
-        interactiveSession,
+        interactiveSession: source,
         selectedUnit: selectedUnitModel.selectedUnit,
         selectedUnitId: actingUnitId,
       }),
-    [actingUnitId, interactiveSession, selectedUnitModel.selectedUnit],
+    [actingUnitId, source, selectedUnitModel.selectedUnit],
   );
   const selectedStandUpImpossibleReason =
     resolveSelectedStandUpImpossibleReason({
+      movementCapability: selectedMovementCapability,
+      optionalRules: session.config.optionalRules,
       selectedUnit: selectedUnitModel.selectedUnit,
       selectedUnitFromSession: selectedUnitModel.selectedUnitFromSession,
     });
   const actionContext = useMemo(
     () =>
       buildTacticalActionContext({
-        selectedUnitId,
+        selectedUnitId: currentState.sequencedTurns
+          ? actingUnitId
+          : selectedUnitId,
         activeTargetId,
         commandPreviewInputs,
         movementProjectionByHex,
-        physicalAttackTargetId: physicalAttackPlan.targetUnitId,
+        physicalAttackTargetId: physicalTargetId,
         physicalAttackOptionsByTargetId,
         phase: currentState.phase,
         canAct: isPlayerTurn,
@@ -458,12 +494,14 @@ export function GameplayLayout({
       }),
     [
       activeTargetId,
+      actingUnitId,
+      currentState.sequencedTurns,
       commandPreviewInputs,
       currentState.phase,
       isPlayerTurn,
       movementProjectionByHex,
       physicalAttackOptionsByTargetId,
-      physicalAttackPlan.targetUnitId,
+      physicalTargetId,
       plannedMovement,
       selectedMovementCapability,
       selectedStandUpImpossibleReason,
@@ -473,26 +511,34 @@ export function GameplayLayout({
       session.config.optionalRules,
     ],
   );
-  const phaseAdvanceControl = useMemo(
-    () =>
-      buildPhaseAdvanceControl({
-        actionContext,
-        commandGate,
-        shellMode,
-        phaseQueueProjection,
-        units,
-        onAction,
-      }),
-    [
+  const phaseAdvanceControl = useMemo(() => {
+    const control = buildPhaseAdvanceControl({
       actionContext,
       commandGate,
-      onAction,
-      phaseQueueProjection,
       shellMode,
+      phaseQueueProjection,
       units,
-    ],
+      onAction,
+    });
+    return control && currentState.sequencedTurns
+      ? { ...control, label: advanceLabel(currentState) }
+      : control;
+  }, [
+    currentState,
+    actionContext,
+    commandGate,
+    onAction,
+    phaseQueueProjection,
+    shellMode,
+    units,
+  ]);
+  const { compact, phoneLayout, battleLayout } = useBattlePresentation(
+    session.id,
+    Boolean(currentState.sequencedTurns && shellMode === 'combat' && source),
   );
   const controls = useGameplayLayoutControls({
+    compact,
+    battleLayout,
     tokens,
     selectedUnitId,
     mapInteraction,
@@ -509,12 +555,22 @@ export function GameplayLayout({
     () => hasPendingStandaloneStandUp(session, actingUnitId),
     [session, actingUnitId],
   );
+  const [pendingMode, setPendingMode] = useState<MovementType | null>(null);
+  const movementActor = intentComposer?.composerActive
+    ? actionContext.activeUnitId
+    : null;
+  React.useEffect(
+    () => setPendingMode(null),
+    [movementActor, session.id, currentState.turn],
+  );
   const composerDockContext = useMemo<IMovementComposerContext>(
     () => ({
       active: Boolean(
         intentComposer?.composerActive && actionContext.activeUnitId,
       ),
       budgetOptions: intentComposer?.budgetOptions,
+      finalFacing: intentComposer?.finalFacing,
+      choice: [pendingMode, setPendingMode],
       capability: selectedMovementCapability,
       unit: selectedUnitModel.selectedUnit,
       commandContext: actionContext,
@@ -528,6 +584,8 @@ export function GameplayLayout({
     [
       intentComposer?.composerActive,
       intentComposer?.budgetOptions,
+      intentComposer?.finalFacing,
+      pendingMode,
       selectedMovementCapability,
       selectedUnitModel.selectedUnit,
       actionContext,
@@ -591,8 +649,20 @@ export function GameplayLayout({
 
   return (
     <GameplayLayoutView
+      serverBattle={serverBattle}
+      compact={compact}
+      phoneLayout={phoneLayout}
       className={className}
-      planningPanel={planningPanel}
+      planningPanel={
+        attackPassReason(
+          currentState,
+          phaseQueueProjection.activeUnitId,
+          playerSide,
+        )
+          ? undefined
+          : (serverBattle?.melee?.render(physicalAttackOptionsByTargetId) ??
+            planningPanel)
+      }
       session={session}
       interactiveSession={interactiveSession}
       phaseQueueProjection={phaseQueueProjection}
@@ -609,8 +679,8 @@ export function GameplayLayout({
       layout={layout}
       containerRef={containerRef}
       onStartDragging={startDragging}
-      lensState={lensState}
       tokens={tokens}
+      movementEvents={fogEvents}
       visibleEvents={visibleEvents}
       eventActorLookup={eventActorLookup}
       eventWeaponLookup={eventWeaponLookup}
@@ -633,10 +703,18 @@ export function GameplayLayout({
       mpLegend={mpLegend}
       onMovementModeSelect={onMovementModeSelect}
       onHexHover={onHexHover}
-      intentComposer={composerDockContext.active ? intentComposer : undefined}
+      intentComposer={
+        composerDockContext.active && intentComposer
+          ? { ...intentComposer, previewMode: pendingMode ?? undefined }
+          : undefined
+      }
       onInteractionReady={setMapInteraction}
       controls={controls}
-      physicalAttackIntent={physicalAttackIntent}
+      physicalAttackIntent={
+        physicalAttackPlan.targetUnitId && !physicalTargetId
+          ? null
+          : physicalAttackIntent
+      }
       interactivePhase={interactivePhase}
       hitChance={legacyHitChance}
       maxArmor={maxArmor}
@@ -651,7 +729,9 @@ export function GameplayLayout({
       commandPreviewInputs={commandPreviewInputs}
       composerDockContext={composerDockContext}
       attackComposerContext={attackComposerContext}
-      phaseAdvanceControl={phaseAdvanceControl}
+      phaseAdvanceControl={
+        serverBattle ? serverBattle.advance : phaseAdvanceControl
+      }
       onEventLogCollapsedChange={handleEventLogCollapsedChange}
     />
   );

@@ -1,7 +1,15 @@
 /**
- * RailToken — one selectable unit chip in the battle header's force lists.
+ * RailToken — one selectable cell in the battle header's compact unit grid.
+ *
+ * A cell shows only the unit's short unique name. Availability is encoded by
+ * fill (filled = can still act, hollow with a checked square = acted, dashed
+ * = cannot act); the status words live in the accessible name and tooltip.
+ * Active (inset force ring, live dot, `aria-current`), selected (amber
+ * outline, `aria-pressed`) and keyboard focus (strong outline) stay distinct.
  *
  * Wave 7.0 Gate 4 invariant: clicks call `onClick` → `setSelectedUnit` only.
+ *
+ * @spec openspec/changes/compact-battle-header/specs/tactical-map-interface/spec.md
  */
 
 import React from 'react';
@@ -16,21 +24,25 @@ import type {
   UnitRailStatus,
 } from './TacticalTurnRail.types';
 
+import { splitShortLabel } from './TacticalTurnRail.labels';
 import { railStatusLabel } from './TacticalTurnRail.status';
 import {
   FORCE_ACTIVE_CLASS,
   FORCE_DOT_CLASS,
+  FORCE_FILL_CLASS,
   FORCE_RULE_CLASS,
-  STATUS_CHIP_CLASS,
+  STATUS_AVAILABILITY,
+  STATUS_CELL_CLASS,
   type ForceTone,
 } from './TacticalTurnRail.tokens';
 
-const STATUS_ICON: Partial<Record<UnitRailStatus, AppIconName>> = {
-  completed: 'check',
+const UNAVAILABLE_ICON: Partial<Record<UnitRailStatus, AppIconName>> = {
   destroyed: 'close',
   withdrawn: 'arrow-right',
   skipped: 'remove',
 };
+
+const GLYPH_CLASS = '!h-2 !w-2';
 
 interface RailTokenProps {
   readonly unit: IRailUnit;
@@ -42,6 +54,51 @@ interface RailTokenProps {
   readonly phase: GamePhase;
 }
 
+function StatusMark({
+  unit,
+  tone,
+  pulse,
+}: {
+  readonly unit: IRailUnit;
+  readonly tone: ForceTone;
+  readonly pulse: boolean;
+}): React.ReactElement | null {
+  const testId = `rail-unit-${unit.id}`;
+  const icon = UNAVAILABLE_ICON[unit.status];
+  let mark: React.ReactNode = null;
+  if (unit.status === 'active') {
+    mark = (
+      <span
+        className={`h-1.5 w-1.5 rounded-full ${FORCE_DOT_CLASS[tone]} ${
+          pulse ? 'motion-safe:animate-pulse' : ''
+        }`}
+        data-testid={`${testId}-live`}
+      />
+    );
+  } else if (unit.status === 'completed') {
+    mark = (
+      <span
+        className="flex h-2.5 w-2.5 items-center justify-center rounded-[1px] border border-current"
+        data-testid={`${testId}-check`}
+      >
+        <AppIcon name="check" className={GLYPH_CLASS} />
+      </span>
+    );
+  } else if (icon) {
+    mark = <AppIcon name={icon} className={GLYPH_CLASS} />;
+  } else {
+    return null;
+  }
+  return (
+    <span
+      className="flex h-2.5 w-2.5 flex-shrink-0 items-center justify-center"
+      aria-hidden="true"
+    >
+      {mark}
+    </span>
+  );
+}
+
 export function RailToken({
   unit,
   tone,
@@ -50,12 +107,20 @@ export function RailToken({
   shellMode,
   phase,
 }: RailTokenProps): React.ReactElement {
-  const icon = STATUS_ICON[unit.status];
   const statusLabel = railStatusLabel(unit, phase);
+  const availability = STATUS_AVAILABILITY[unit.status];
   const isInteractive = unit.status !== 'destroyed';
   const isActive = unit.status === 'active';
-  // Replay / spectator: the cursor drives focus, so no live activity pulse.
-  const showActivePulse = isActive && shellMode === 'combat';
+  const owesTurn = isActive || unit.status === 'upcoming';
+  const shortName = unit.shortName ?? unit.name;
+  const label = splitShortLabel(shortName);
+  // Announce the same distinguishing number seen on a duplicate token.
+  const identity =
+    label.suffix && shortName !== unit.name
+      ? `${shortName}, ${unit.name}`
+      : unit.name;
+  const accessibleName = `${identity} — ${statusLabel}`;
+  const strike = unit.status === 'destroyed' ? 'line-through' : '';
 
   return (
     <button
@@ -63,54 +128,72 @@ export function RailToken({
       disabled={!isInteractive}
       onClick={() => isInteractive && onClick(unit.id)}
       className={[
-        'flex h-11 w-[8.5rem] min-w-[7rem] flex-col justify-center gap-0.5 rounded-[3px] border border-l-2 !px-2 !py-1 text-left !text-xs !leading-tight transition-colors',
+        // Override the unlayered button styles. Animating all properties
+        // would briefly clip the focus outline while scrolling to a unit.
+        'relative flex h-6 w-full min-w-0 items-center gap-[3px] border border-l-2 !rounded-[2px] !px-[3px] !py-0 text-left !text-[11px] !leading-none transition-[background-color,border-color,color]! pointer-coarse:h-11',
         FORCE_RULE_CLASS[tone],
-        isActive ? FORCE_ACTIVE_CLASS[tone] : '',
-        STATUS_CHIP_CLASS[unit.status],
+        availability === 'available'
+          ? (isActive ? FORCE_ACTIVE_CLASS : FORCE_FILL_CLASS)[tone]
+          : '',
+        STATUS_CELL_CLASS[unit.status],
         isSelected
           ? 'outline outline-2 outline-offset-1 outline-tactical-primary'
           : '',
-        'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-tactical-text-strong',
+        'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-tactical-text-strong',
         isInteractive
-          ? 'cursor-pointer hover:bg-tactical-surface-hover'
+          ? 'cursor-pointer hover:brightness-125'
           : 'cursor-default',
       ]
         .filter(Boolean)
         .join(' ')}
       data-testid={`rail-unit-${unit.id}`}
       data-status={unit.status}
+      data-availability={availability}
       data-side={unit.side ?? 'unassigned'}
       data-force-tone={tone}
-      aria-label={`${unit.name} — ${statusLabel}`}
+      aria-label={accessibleName}
+      title={accessibleName}
       aria-current={unit.isActive ? 'true' : undefined}
       aria-pressed={isSelected ? 'true' : 'false'}
     >
-      {/* Name only — the raw catalog slug was an identifier leak (DC-07). */}
+      <StatusMark
+        unit={unit}
+        tone={tone}
+        pulse={isActive && shellMode === 'combat'}
+      />
+      {/* Short label only — the raw catalog slug was an identifier leak (DC-07). */}
       <span
-        className={`w-full truncate font-medium ${
-          unit.status === 'completed' || unit.status === 'destroyed'
-            ? 'line-through'
-            : ''
-        }`}
+        className="flex min-w-0 flex-1"
+        data-testid={`rail-unit-${unit.id}-label`}
+        aria-hidden="true"
       >
-        {unit.name}
-      </span>
-      <span className="flex w-full items-center gap-1 text-[10.5px] tracking-wide uppercase opacity-90">
-        {isActive && (
+        <span
+          className={`min-w-0 truncate ${strike}`}
+          data-testid={`rail-unit-${unit.id}-label-stem`}
+        >
+          {label.stem}
+        </span>
+        {/* Ordinals tell duplicates apart, so only the stem may shrink. */}
+        {label.suffix && (
           <span
-            className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${FORCE_DOT_CLASS[tone]} ${
-              showActivePulse ? 'motion-safe:animate-pulse' : ''
-            }`}
-            aria-hidden="true"
-          />
-        )}
-        {icon && (
-          <span className="flex-shrink-0 opacity-80" aria-hidden="true">
-            <AppIcon name={icon} size="inline" />
+            className={`flex-shrink-0 whitespace-pre ${strike}`}
+            data-testid={`rail-unit-${unit.id}-label-suffix`}
+          >
+            {' '}
+            {label.suffix}
           </span>
         )}
-        <span className="truncate">{statusLabel}</span>
       </span>
+      {unit.prone && owesTurn && (
+        <span
+          className="flex-shrink-0 opacity-90"
+          data-testid={`rail-unit-${unit.id}-prone`}
+          aria-hidden="true"
+        >
+          <AppIcon name="arrow-down" className={GLYPH_CLASS} />
+        </span>
+      )}
+      <span className="sr-only">{statusLabel}</span>
     </button>
   );
 }

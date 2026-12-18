@@ -151,7 +151,7 @@ export function MapControls(props: MapControlsProps): React.ReactElement {
         />
         {!boardOverridden && fits && (
           <button
-            hidden={!!section && section !== 'Layers' && section !== 'Terrain'}
+            hidden={!!section && section !== 'Terrain'}
             title={
               showLayers
                 ? 'Hide layer buttons on the map'
@@ -292,7 +292,7 @@ function MapToolbar({
         <ToolbarDivider />
         <div
           id={layersId}
-          hidden={!!section && section !== 'Layers' && !group}
+          hidden={!!section && !group}
           role="group"
           aria-label="Map layers"
           className={
@@ -342,7 +342,6 @@ function MapToolbar({
         <>
           <ToolbarDivider />
           <div
-            hidden={!!section && section !== 'Camera'}
             role="group"
             aria-label="Camera"
             className={TOOLBAR_CAMERA_GROUP_CLASS}

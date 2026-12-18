@@ -3,6 +3,8 @@ import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
+import { LockState } from '@/types/gameplay';
+
 import {
   createDemoSession,
   GameplayLayout,
@@ -57,37 +59,41 @@ describe('Tactical battlefield layout', () => {
     );
   });
 
-  it('keeps lenses and the filtered log inside the map without consuming a row', () => {
+  it('keeps a single set of layer buttons and an icon for the filtered log on the map', () => {
     renderLayout();
     const board = within(screen.getByTestId('map-panel'));
-    const lenses = board.getByRole('button', { name: 'Show map lenses' });
+    expect(board.queryByTestId('left-tray-toggle')).toBeNull();
+    const cover = board.getByTestId('overlay-toggle-cover');
+    fireEvent.click(cover);
+    const pressed = cover.getAttribute('aria-pressed');
     const log = board.getByTestId('event-log-toggle');
     expect(log).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(lenses);
-    expect(lenses).toHaveAttribute('aria-expanded', 'true');
-    expect(board.getByTestId('tactical-lens-controls')).toBeVisible();
     fireEvent.click(log);
     expect(log).toHaveAttribute('aria-expanded', 'true');
-    expect(lenses).toHaveAttribute('aria-expanded', 'false');
-    expect(board.getByTestId('event-log-content')).toBeVisible();
+    expect(board.getByTestId('event-log-search')).toHaveFocus();
     fireEvent.keyDown(board.getByTestId('event-log-content'), {
       key: 'Escape',
     });
     expect(log).toHaveFocus();
     expect(board.queryByTestId('event-log-content')).not.toBeInTheDocument();
-    fireEvent.click(lenses);
-    fireEvent.keyDown(board.getByTestId('tactical-lens-controls'), {
-      key: 'Escape',
-    });
-    expect(lenses).toHaveFocus();
-    expect(lenses).toHaveAttribute('aria-expanded', 'false');
+    expect(cover).toHaveAttribute('aria-pressed', pressed);
   });
 
   it('uses exactly one phase control and keeps Enter on the same confirmation path', () => {
     const onAction = jest.fn();
+    const session = createDemoSession();
+    const units = Object.fromEntries(
+      Object.entries(session.currentState.units).map(([id, unit]) => [
+        id,
+        { ...unit, lockState: LockState.Locked },
+      ]),
+    );
     render(
       <GameplayLayout
-        session={createDemoSession()}
+        session={{
+          ...session,
+          currentState: { ...session.currentState, units },
+        }}
         selectedUnitId={null}
         onUnitSelect={jest.fn()}
         onAction={onAction}
@@ -96,7 +102,8 @@ describe('Tactical battlefield layout', () => {
     expect(screen.getAllByRole('button', { name: /^End Phase/i })).toHaveLength(
       1,
     );
-    fireEvent.keyDown(screen.getByTestId('left-tray-toggle'), { key: 'Enter' });
+    expect(screen.getByTestId('sp-advance-phase-button')).toBeEnabled();
+    fireEvent.keyDown(screen.getByTestId('event-log-toggle'), { key: 'Enter' });
     expect(onAction).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'Enter' });

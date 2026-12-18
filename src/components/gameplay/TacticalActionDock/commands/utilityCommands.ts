@@ -32,7 +32,9 @@ const UtilityEjectCommand: ITacticalCommand = {
   category: 'utility',
   label: 'Eject',
   phaseConstraints: ALL_GAME_PHASES,
-  requiresConfirmation: true, // Eject ends the unit's combat life.
+  requiresConfirmation: true,
+  confirmationDetail:
+    'The pilot will leave this unit and it will be out of the battle.',
   undoable: false,
   availability: activeUnitTurnAvailability,
   commit: commitStaticAction('eject'),
