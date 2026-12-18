@@ -19,7 +19,7 @@ import {
 } from './gmTwoPlayerMatchFlow';
 import { type IIntentTap } from './viewerUnackedBoundEvidence';
 
-export type { IIntentTap } from './viewerUnackedBoundEvidence';
+export type { IActorPages, IIntentTap } from './viewerUnackedBoundEvidence';
 export type {
   IViewerBoundEvidence,
   IViewerDeliveryRow,

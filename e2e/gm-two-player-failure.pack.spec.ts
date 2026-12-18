@@ -25,15 +25,20 @@
  *   SHALL see success." All THREE failure points are exercised — the two
  *   batch-loop points exist because finding #75 recorded that only the
  *   head update did, which would have let this scenario be claimed on a
- *   third of its own text.
+ *   third of its own text. Each row faults the Heat close (heat
+ *   dissipation per living unit plus phase_changed into End), because
+ *   turn sequence v4 closes an empty Movement in one event and a fault at
+ *   index 0 would only prove an empty transaction rolls back.
  *
  * E2E-66: "WHEN one player's network is partitioned while eligible
  *   events commit THEN reconnection SHALL apply every authorized event
  *   once from the durable viewer cursor." Carried as TWO rows because
  *   finding #90 measured two different delivery paths, not one. Reconnect
  *   IN PLACE (`context.setOffline(true)` then `false`) is the live
- *   outbox path: exactly one new `deliverySequence`, contiguous with the
- *   viewer's prior high-water, and ZERO `ReplayChunk` frames. Reconnect
+ *   outbox path: each authorized event of the committed batch once, as
+ *   new `deliverySequence`s contiguous with the viewer's prior high-water
+ *   and no more than the batch durably committed, and ZERO `ReplayChunk`
+ *   frames. Reconnect
  *   BY RELOAD (`page.reload()`) delivers the missed event as a live
  *   `Event` AND THEN replays from zero (`ReplayStart`, `ReplayChunk`
  *   with a plural `deliverySequences` array covering 0..N, `ReplayEnd`).
@@ -82,6 +87,8 @@
  * arm below names the match it belongs to, so these rows can arm several
  * faults across several tests without one landing on another's session.
  *
+ * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md
+ * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  * @tags @failure @E2E-61 @E2E-62 @E2E-63 @E2E-66 @E2E-70
  */
 
@@ -91,12 +98,14 @@ import path from 'node:path';
 import { openSqliteEvidenceReader } from './fixtures/sqliteEvidenceReader';
 import {
   advancePhase,
+  advanceToHeat,
   armScopedFault,
   deleteIdentities,
   e2eRunId,
   hostOwnedUnitId,
   launchOneVersusOne,
   openContextPage,
+  passActivations,
   tapErrorFrames,
 } from './helpers/gmTwoPlayerMatchFlow';
 
@@ -382,6 +391,12 @@ async function partitionThenCommitGoProne(input: {
   readonly heldReceived: number;
   readonly heldNumbers: readonly number[];
   readonly priorHighWater: number;
+  /** Durable events the one GoProne batch committed (atomic, so final). */
+  readonly committedEvents: number;
+  /** MAX(mp_match_events.sequence) just before the GoProne injection. */
+  readonly authorityBefore: number;
+  /** MAX(mp_match_events.sequence) once the GoProne batch committed. */
+  readonly authorityCommitted: number;
 }> {
   const unitId = await hostOwnedUnitId(input.hostPage);
   await input.guestPage.context().setOffline(true);
@@ -393,6 +408,7 @@ async function partitionThenCommitGoProne(input: {
   const heldReceived = input.guestTap.received.length;
   const priorHighWater = highWater(heldNumbers);
   const eventsBefore = durableCounts(input.matchId).events;
+  const authorityBefore = highWater(durableSequences(input.matchId));
 
   input.hostTap.inject({
     kind: 'Intent',
@@ -413,7 +429,85 @@ async function partitionThenCommitGoProne(input: {
     ...heldNumbers,
   ]);
 
-  return { heldReceived, heldNumbers, priorHighWater };
+  const committedEvents = durableCounts(input.matchId).events - eventsBefore;
+  const authorityCommitted = highWater(durableSequences(input.matchId));
+  return {
+    heldReceived,
+    heldNumbers,
+    priorHighWater,
+    committedEvents,
+    authorityBefore,
+    authorityCommitted,
+  };
+}
+
+interface IViewerDeliveryRow {
+  readonly deliverySequence: number;
+  readonly authoritySequence: number;
+}
+
+/**
+ * WHAT: one viewer's durable delivery rows for authority sequences in
+ * (afterAuthority, throughAuthority], ordered by delivery number.
+ * WHY: the newcomer count must equal what the server durably issued to
+ * this viewer for the batch, not merely stay under the batch size.
+ */
+function viewerDeliveryRows(input: {
+  readonly matchId: string;
+  readonly playerId: string;
+  readonly afterAuthority: number;
+  readonly throughAuthority: number;
+}): readonly IViewerDeliveryRow[] {
+  const reader = openSqliteEvidenceReader(multiplayerDbPath());
+  try {
+    return reader.select<IViewerDeliveryRow>(
+      `SELECT delivery_sequence AS deliverySequence,
+              authority_sequence AS authoritySequence
+         FROM mp_viewer_delivery
+        WHERE match_id = ? AND player_id = ?
+          AND authority_sequence > ? AND authority_sequence <= ?
+        ORDER BY delivery_sequence ASC`,
+      [
+        input.matchId,
+        input.playerId,
+        input.afterAuthority,
+        input.throughAuthority,
+      ],
+    );
+  } finally {
+    reader.close();
+  }
+}
+
+/**
+ * WHAT: (deliverySequence, authority sequence if the wire carries one)
+ * for live Event frames.
+ * WHY: player projections normally strip the authority sequence; when one
+ * is present it must still name the persisted row.
+ */
+function liveEventPairs(
+  rawFrames: readonly string[],
+): { deliverySequence: number; authoritySequence: number | null }[] {
+  const pairs: {
+    deliverySequence: number;
+    authoritySequence: number | null;
+  }[] = [];
+  for (const raw of rawFramesOfKind(rawFrames, 'Event')) {
+    const frame = parseWireFrame(raw);
+    if (frame?.deliverySequence === undefined) continue;
+    let authoritySequence: number | null = null;
+    try {
+      const event = (JSON.parse(raw) as { event?: unknown }).event;
+      if (typeof event === 'object' && event !== null) {
+        const sequence = (event as Record<string, unknown>).sequence;
+        if (typeof sequence === 'number') authoritySequence = sequence;
+      }
+    } catch {
+      // parseWireFrame already accepted the frame; leave authority null.
+    }
+    pairs.push({ deliverySequence: frame.deliverySequence, authoritySequence });
+  }
+  return pairs;
 }
 
 test.describe('GM two-player failure pack', () => {
@@ -500,6 +594,9 @@ test.describe('GM two-player failure pack', () => {
       // replay — a spec-authored frame would test the spec's idea of the
       // protocol rather than the protocol. Launch already committed
       // receipts, so wait for THIS command's own receipt, not any receipt.
+      // Pending activations pass first so the phase can lock and the
+      // advance below is a committed command rather than a refused one.
+      await passActivations(hostPage, guestPage);
       const receiptsBefore = durableCounts(match.matchId).receipts;
       await advancePhase(hostPage, guestPage);
       await expect
@@ -567,14 +664,46 @@ test.describe('GM two-player failure pack', () => {
 
         identityIds = launched;
 
+        // Turn sequence v4 closes an empty Movement in ONE event, so the
+        // store's middle index is 0 and both batch-loop arms would throw
+        // before any write: an empty transaction rolling back, not the
+        // partial batch the letter names. Closing Heat instead commits one
+        // heat-dissipation event per living unit plus phase_changed into
+        // End (the authority-order pack asserts that batch shape), so the
+        // middle index is at least 1 and a real prefix is written first.
+        // Both seats drive, because Heat accepts either seat's advance.
+        await advanceToHeat(hostPage, guestPage);
+        for (const page of [hostPage, guestPage]) {
+          await expect(page.getByTestId('phase-name')).toHaveText('Heat');
+        }
+        // Each side still has its living unit on the board, which is what
+        // makes the Heat close a multi-event batch.
+        await expect(
+          hostPage.locator(
+            '[data-testid^="unit-token-"][aria-label*="side player"]',
+          ),
+        ).not.toHaveCount(0);
+        await expect(
+          guestPage.locator(
+            '[data-testid^="unit-token-"][aria-label*="side player"]',
+          ),
+        ).not.toHaveCount(0);
+
+        // The pre-fault snapshot must be quiescent: nothing still landing
+        // from the Melee close may be folded into "before". Two reads a
+        // second apart must agree byte for byte.
         const before = durableCounts(match.matchId);
         const sequencesBefore = durableSequences(match.matchId);
+        const censusBefore = journalOutboxCensus(match.matchId);
+        await hostPage.waitForTimeout(1_000);
+        expect(durableCounts(match.matchId)).toEqual(before);
+        expect(journalOutboxCensus(match.matchId)).toEqual(censusBefore);
 
         // Scoped to THIS match (finding #72). An unscoped arm would be
         // refused 400 by the route.
         await armScopedFault(request, kind, match.matchId);
 
-        // The next real command dies at the armed point.
+        // The next real command, the Heat close, dies at the armed point.
         const actorPage = await advancePhase(hostPage, guestPage);
         const actorTap = actorPage === hostPage ? tap : guestTap;
         const otherTap = actorPage === hostPage ? guestTap : tap;
@@ -582,19 +711,24 @@ test.describe('GM two-player failure pack', () => {
         // (a) The actor received a typed failure; (a') the peer received none.
         await actorTap.expectPrivateErrorBeforeClose('STORE_FAILURE', otherTap);
 
-        // (b) No part of the batch remains. Sequence equality, not count
-        // equality: a rolled-back-then-retried batch that landed
-        // DIFFERENT sequences would keep the counts and still violate
-        // the letter.
+        // (b) No part of the batch remains. Sequence and row equality, not
+        // count equality: a rolled-back-then-retried batch that landed
+        // DIFFERENT sequences or rows would keep the counts and still
+        // violate the letter.
         expect(durableCounts(match.matchId)).toEqual(before);
         expect(durableSequences(match.matchId)).toEqual(sequencesBefore);
+        expect(journalOutboxCensus(match.matchId)).toEqual(censusBefore);
 
         // (c) No client saw success. The shipped contract closes the
-        // match on append failure, so the absence-safe form is used:
-        // closed-and-gone and still-on-Movement both satisfy the letter,
-        // a rendered Weapon Attack does not.
-        await expect(hostPage.getByText('Weapon Attack')).toHaveCount(0);
-        await expect(guestPage.getByText('Weapon Attack')).toHaveCount(0);
+        // match on append failure, so the absence-safe form is used on the
+        // phase label only: closed-and-gone and still-on-Heat both satisfy
+        // the letter; any other rendered phase (End of turn, or a later
+        // Initiative) would mean a client applied the failed batch.
+        for (const page of [hostPage, guestPage]) {
+          await expect(
+            page.getByTestId('phase-name').filter({ hasNotText: /^Heat$/ }),
+          ).toHaveCount(0);
+        }
       } finally {
         await deleteIdentities(request, identityIds);
         await hostPage.context().close();
@@ -618,6 +752,7 @@ test.describe('GM two-player failure pack', () => {
         tap,
         guestTap,
         hostToken,
+        guestToken,
         identityIds: launched,
       } = await launchBothTapped({
         browser,
@@ -627,16 +762,20 @@ test.describe('GM two-player failure pack', () => {
       });
       identityIds = launched;
 
-      const { heldReceived, priorHighWater } = await partitionThenCommitGoProne(
-        {
-          matchId: match.matchId,
-          hostPage,
-          guestPage,
-          hostTap: tap,
-          guestTap,
-          hostPlayerId: hostToken.playerId,
-        },
-      );
+      const {
+        heldReceived,
+        priorHighWater,
+        committedEvents,
+        authorityBefore,
+        authorityCommitted,
+      } = await partitionThenCommitGoProne({
+        matchId: match.matchId,
+        hostPage,
+        guestPage,
+        hostTap: tap,
+        guestTap,
+        hostPlayerId: hostToken.playerId,
+      });
 
       await guestPage.context().setOffline(false);
 
@@ -658,7 +797,60 @@ test.describe('GM two-player failure pack', () => {
       const newcomers = flattenDeliveryNumbers(catchup).filter(
         (value) => value > priorHighWater,
       );
-      expect(newcomers).toEqual([priorHighWater + 1]);
+      // Under turn sequence v4 one GoProne batch may commit more than one
+      // event, and fog may withhold some from the guest, so the expected
+      // frame count is "every authorized event once", not a literal one:
+      // contiguous from the held high-water, no repeats, and never more
+      // than the batch durably committed.
+      expect(committedEvents).toBeGreaterThan(0);
+      expect(authorityCommitted).toBeGreaterThan(authorityBefore);
+      expect(newcomers.length).toBeLessThanOrEqual(committedEvents);
+      expect(newcomers).toEqual(
+        newcomers.map((_, index) => priorHighWater + 1 + index),
+      );
+
+      // Exact, not bounded: the guest's durable mp_viewer_delivery rows
+      // for the GoProne batch name precisely the newcomers. A dropped or
+      // duplicated authorized event changes one side and not the other.
+      const persisted = viewerDeliveryRows({
+        matchId: match.matchId,
+        playerId: guestToken.playerId,
+        afterAuthority: authorityBefore,
+        throughAuthority: authorityCommitted,
+      });
+      expect(persisted.length).toBeGreaterThan(0);
+      expect(persisted.length).toBeLessThanOrEqual(committedEvents);
+      expect(persisted.map((row) => row.deliverySequence)).toEqual(
+        persisted.map((_, index) => priorHighWater + 1 + index),
+      );
+      // Delivery order follows authority order, and every authority
+      // number is one the batch durably committed.
+      const batchSequences = new Set(
+        durableSequences(match.matchId).filter(
+          (value) => value > authorityBefore && value <= authorityCommitted,
+        ),
+      );
+      const persistedAuthority = persisted.map((row) => row.authoritySequence);
+      expect(persistedAuthority).toEqual(
+        [...persistedAuthority].sort((a, b) => a - b),
+      );
+      expect(new Set(persistedAuthority).size).toBe(persistedAuthority.length);
+      for (const value of persistedAuthority) {
+        expect(batchSequences.has(value)).toBe(true);
+      }
+      expect(newcomers).toEqual(persisted.map((row) => row.deliverySequence));
+      const authorityByDelivery = new Map(
+        persisted.map((row) => [row.deliverySequence, row.authoritySequence]),
+      );
+      for (const pair of liveEventPairs(catchup)) {
+        if (pair.deliverySequence <= priorHighWater) continue;
+        expect(authorityByDelivery.has(pair.deliverySequence)).toBe(true);
+        if (pair.authoritySequence !== null) {
+          expect(pair.authoritySequence).toBe(
+            authorityByDelivery.get(pair.deliverySequence),
+          );
+        }
+      }
       expect(rawFramesOfKind(catchup, 'ReplayChunk')).toHaveLength(0);
       expect(rawFramesOfKind(catchup, 'Event').length).toBeGreaterThan(0);
     } finally {

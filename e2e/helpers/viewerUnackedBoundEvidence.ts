@@ -1,13 +1,14 @@
 /**
  * E2E-14 evidence: SQLite snapshots, bound assertions, and the
- * post-Movement inject loop. Launch/socket install stays in
+ * post-Movement v4 phase drive from the two actor seats. Launch/socket install stays in
  * `viewerUnackedBound.ts`. Bound is unacked frames (cap 64), not
  * `socket.bufferedAmount`.
  */
 
 import { expect, type Page } from '@playwright/test';
 
-import { e2eRunId, hostOwnedUnitId } from './gmTwoPlayerMatchFlow';
+import { e2eRunId } from './gmTwoPlayerMatchFlow';
+import { completePhase } from './gmTwoPlayerTurns';
 
 export interface IIntentTap {
   readonly inject: (frame: unknown) => void;
@@ -188,61 +189,34 @@ export function firstAuthorityAfter(
   return first;
 }
 
-function identityFromSent(sent: readonly string[]): {
-  matchId: string;
-  playerId: string;
-} {
-  for (const raw of sent) {
-    try {
-      const frame = JSON.parse(raw) as {
-        matchId?: unknown;
-        playerId?: unknown;
-      };
-      if (
-        typeof frame.matchId === 'string' &&
-        typeof frame.playerId === 'string'
-      ) {
-        return { matchId: frame.matchId, playerId: frame.playerId };
-      }
-    } catch {
-      // Non-JSON frames are not identity.
-    }
-  }
-  throw new Error('No match/player identity on the GM tap yet');
-}
-
-function intentEnvelope(
-  identity: { matchId: string; playerId: string },
-  intent: Record<string, unknown>,
-): Record<string, unknown> {
-  return {
-    kind: 'Intent',
-    matchId: identity.matchId,
-    ts: new Date().toISOString(),
-    playerId: identity.playerId,
-    intentId: `e2e-14-${crypto.randomUUID()}`,
-    intent,
-  };
+/** Actor seats only: the stalled spectator never drives the match. */
+export interface IActorPages {
+  readonly gmPage: Page;
+  readonly p1Page: Page;
 }
 
 /**
- * Alternate GoProne/Stand (Move needs a hex the client does not know)
- * with AdvancePhase on the GM socket so the waiting-for-opponent bar
- * cannot hide the drive. Pauses keep the 20-burst / 5-per-second
- * connection bucket from freezing issued.
+ * Pacing between phases so the 20-burst / 5-per-second connection bucket
+ * cannot refuse a Pass and strand passActivations at its timeout.
  */
-export async function driveUntilPlayer2Capped(input: {
-  readonly gmPage: Page;
-  readonly p2PlayerId: string;
-  readonly gmTap: IIntentTap;
-}): Promise<IViewerBoundEvidence> {
-  const identity = identityFromSent(input.gmTap.sent);
-  const unitId = await hostOwnedUnitId(input.gmPage);
-  let prone = false;
+const PHASE_PACE_MS = 250;
+
+/**
+ * Drive real v4 phases from the two actor seats until Player 2's unacked
+ * window reaches the cap. Every step re-reads SQLite: the cap and the
+ * match status before it, and Player 2's issued count after it, so a
+ * drive that stops issuing fails instead of spinning.
+ */
+export async function driveUntilPlayer2Capped(
+  input: IActorPages & {
+    readonly matchId: string;
+    readonly p2PlayerId: string;
+  },
+): Promise<IViewerBoundEvidence> {
   let stagnant = 0;
   let lastIssued = -1;
   for (let step = 0; step < 400; step += 1) {
-    const before = readViewerBoundEvidence(identity.matchId);
+    const before = readViewerBoundEvidence(input.matchId);
     if (playerUnacked(before, input.p2PlayerId) >= VIEWER_UNACKED_CAP) {
       return before;
     }
@@ -251,22 +225,9 @@ export async function driveUntilPlayer2Capped(input: {
         `match left active before the unacked cap; status=${String(before.status)} step=${String(step)}`,
       );
     }
-    const phase = (
-      await input.gmPage.getByTestId('phase-name').innerText()
-    ).toLowerCase();
-    if (phase.includes('movement')) {
-      input.gmTap.inject(
-        intentEnvelope(identity, {
-          kind: prone ? 'Stand' : 'GoProne',
-          unitId,
-        }),
-      );
-      prone = !prone;
-      await input.gmPage.waitForTimeout(250);
-    }
-    input.gmTap.inject(intentEnvelope(identity, { kind: 'AdvancePhase' }));
-    await input.gmPage.waitForTimeout(250);
-    const after = readViewerBoundEvidence(identity.matchId);
+    await completePhase(input.gmPage, input.p1Page);
+    await input.gmPage.waitForTimeout(PHASE_PACE_MS);
+    const after = readViewerBoundEvidence(input.matchId);
     const issued = after.byPlayer[input.p2PlayerId]?.issued ?? 0;
     if (issued === lastIssued) {
       stagnant += 1;
@@ -284,14 +245,12 @@ export async function driveUntilPlayer2Capped(input: {
   throw new Error('Player 2 unacked never reached the cap');
 }
 
-/** Two AdvancePhase injects so "issued froze" is a hold, not one sample. */
-export async function driveTwoMoreAdvances(
-  gmTap: IIntentTap,
-  gmPage: Page,
-): Promise<void> {
-  const identity = identityFromSent(gmTap.sent);
-  gmTap.inject(intentEnvelope(identity, { kind: 'AdvancePhase' }));
-  await gmPage.waitForTimeout(400);
-  gmTap.inject(intentEnvelope(identity, { kind: 'AdvancePhase' }));
-  await gmPage.waitForTimeout(400);
+/**
+ * Two real phase advances, so "issued froze" is a hold across commits
+ * the healthy viewers were issued, not one sample.
+ */
+export async function driveTwoMoreAdvances(actors: IActorPages): Promise<void> {
+  await completePhase(actors.gmPage, actors.p1Page);
+  await actors.gmPage.waitForTimeout(PHASE_PACE_MS);
+  await completePhase(actors.gmPage, actors.p1Page);
 }

@@ -13,9 +13,12 @@
  * frame, and per `commitBatchThenPublishFromRows` the match closes -
  * this spec asserts THAT, not a recovery it does not have.
  *
- * Helpers are copied from the exactly-once pack; consolidating both
- * packs onto a shared fixture module is deferred to the next e2e seam.
+ * Turn sequence v4 closes Movement only after every activation is
+ * passed, so the passes finish BEFORE the arm: the one-shot fault then
+ * lands on the phase-close append, as it always has.
  *
+ * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md (E2E-13)
+ * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  * @tags @fault-pack @tactical @E2E-13
  */
 import { expect, test } from '@playwright/test';
@@ -30,6 +33,7 @@ import {
   e2eRunId,
   markReady,
   openContextPage,
+  passActivations,
   seedIdentity,
   tapErrorFrames,
   type IMatchHandle,
@@ -99,11 +103,12 @@ test('E2E-13 a one-shot append failure is truthful end to end @E2E-13', async ({
       timeout: 30_000,
     });
     await advanceToMovement(hostPage, guestPage);
+    await passActivations(hostPage, guestPage);
 
     // Arm exactly ONE append failure through the guarded route.
     await armScopedFault(request, 'append-head-update', match.matchId);
 
-    // The actor attempts the next command; its append dies in the store.
+    // The actor locks Movement; that phase-close append dies in the store.
     const actorPage = await advancePhase(hostPage, guestPage);
     const actorTap = actorPage === hostPage ? hostTap : guestTap;
     const otherTap = actorPage === hostPage ? guestTap : hostTap;
@@ -119,9 +124,12 @@ test('E2E-13 a one-shot append failure is truthful end to end @E2E-13', async ({
     // contract CLOSES the match on append failure - the surface
     // unmounts - so the absence-safe form asserts no page shows the
     // next phase anywhere: closed-and-gone and still-on-movement both
-    // satisfy the letter; a rendered Weapon Attack would violate it.
-    await expect(hostPage.getByText('Weapon Attack')).toHaveCount(0);
-    await expect(guestPage.getByText('Weapon Attack')).toHaveCount(0);
+    // satisfy the letter; a rendered Shooting stage would violate it.
+    for (const page of [hostPage, guestPage]) {
+      await expect(
+        page.getByTestId('phase-name').filter({ hasText: /^Shooting$/ }),
+      ).toHaveCount(0);
+    }
 
     // (c) No partial batch: the failed command left neither events nor
     // outbox rows. The store rolled the whole transaction back - the
