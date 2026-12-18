@@ -7,10 +7,7 @@ import { makeAdvanceFixturePhase } from './advanceFixturePhase';
 
 export async function startInteractiveQuickSkirmish(
   page: Page,
-  unitNames: readonly (RegExp | { readonly stock: string })[] = [
-    /Atlas AS7-D/i,
-    /Marauder MAD-3R/i,
-  ],
+  unitNames: readonly RegExp[] = [/Atlas AS7-D/i, /Marauder MAD-3R/i],
   seed?: number,
   beforeLaunch?: (page: Page) => Promise<void>,
 ): Promise<void> {
@@ -30,25 +27,12 @@ export async function startInteractiveQuickSkirmish(
   await expect(startQuickGame.or(selectUnits)).toBeVisible({ timeout: 30_000 });
   if (await startQuickGame.isVisible()) await startQuickGame.click();
   await expect(selectUnits).toBeVisible({ timeout: 30_000 });
-  for (const name of unitNames) {
-    if (name instanceof RegExp) {
-      await page.getByRole('button', { name }).click();
-      continue;
-    }
-    await page.getByRole('button', { name: 'Browse 3D models' }).click();
-    await page
-      .getByRole('searchbox', { name: 'Search 3D units' })
-      .fill(name.stock);
-    await page
-      .getByRole('button', { name: 'Add ' + name.stock, exact: true })
-      .click();
+  for (const [index, name] of unitNames.entries()) {
+    await page.getByRole('button', { name }).click();
+    // A saved design loads asynchronously. Keep the chosen deployment order.
     await expect(
-      page.getByRole('combobox', {
-        name: 'Pilot skill for ' + name.stock,
-        exact: true,
-      }),
-    ).toBeVisible();
-    await page.getByRole('button', { name: 'Show starter units' }).click();
+      page.getByRole('button', { name: 'Remove unit', exact: true }),
+    ).toHaveCount(index + 1);
   }
   await page.getByTestId('next-step-btn').click();
 

@@ -4,6 +4,7 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import thunderbolt from '../public/data/units/battlemechs/1-age-of-war/standard/Thunderbolt TDR-5S.json';
 import {
   beginPlayerMovement,
   readBattleDraft as draft,
@@ -719,11 +720,34 @@ test('portrait keeps a long Mech name above both ally arrows @game', async ({
   page,
 }, info) => {
   await page.setViewportSize(viewport(320, 568));
-  await startInteractiveQuickSkirmish(
-    page,
-    [{ stock: 'Thunderbolt TDR-5S' }, /Shadow Hawk SHD-2H/i],
-    987,
-  );
+  // The starter list has no Thunderbolt. Launch a saved copy of its stock
+  // construction so the name and roster exercise real unit labels.
+  const variant = thunderbolt.model + '-' + Date.now().toString(36);
+  const saved = await page.request.post('/api/units/custom', {
+    data: {
+      chassis: thunderbolt.chassis,
+      variant,
+      data: { ...thunderbolt, variant },
+    },
+  });
+  expect(saved.status()).toBe(201);
+  const { data } = await saved.json();
+  expect(data.id).toMatch(/^custom-/);
+  try {
+    await startInteractiveQuickSkirmish(
+      page,
+      [
+        new RegExp('^Add saved design Thunderbolt ' + variant + '$'),
+        /Shadow Hawk SHD-2H/i,
+      ],
+      987,
+    );
+  } finally {
+    const removed = await page.request.delete(
+      '/api/units/custom/' + encodeURIComponent(data.id),
+    );
+    expect(removed.ok()).toBe(true);
+  }
   await beginPlayerMovement(page);
   const focus = page.getByTestId('compact-focus');
   const next = page.getByRole('button', { name: 'Next ally' });
