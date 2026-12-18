@@ -73,13 +73,6 @@
 .wheel .step[data-step='1'] {
   top: calc(50% + 26px);
 }
-.wheel[data-expanded='true'] .grip,
-.wheel[data-expanded='true'] .mount {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  right: 0;
-}
 .wheel .mount button {
   /* Do not interpolate the touch area between the closed pill and the arc. */
   transition: none;
@@ -99,7 +92,10 @@
   min-height: 28px;
   background: color-mix(in srgb, var(--tactical-surface) 92%, transparent);
 }
+/* Keep the grip in its flex slot so a new touch after cancel lands on it. */
 .wheel[data-expanded='true'] .mount {
+  position: absolute;
+  top: 50%;
   right: var(--grip);
   transform: translateY(calc(-50% + var(--offset, 0) * var(--rise)));
 }
@@ -183,7 +179,7 @@
   }
 }
 @container battle (orientation:portrait) and (height < 560px) {
-  .wheel[data-expanded='true'] {
+  .wheel:not([data-single]) {
     top: calc(50% + 12px);
   }
 }

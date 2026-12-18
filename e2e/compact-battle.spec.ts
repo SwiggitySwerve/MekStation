@@ -2174,6 +2174,19 @@ test('drags the weapon wheel and aims on the map without moving the camera or ch
   const readout = page.getByTestId('compact-shot-stats');
   const odds = page.getByTestId('compact-target-odds-' + primary);
   await expect(odds).toHaveText(/42%/);
+  // A second touch can start on the very first frame after cancellation.
+  // Measure each layout change before an animated grip has time to settle.
+  const gripPositions = await grip.evaluateHandle((button) => {
+    const positions: number[][] = [];
+    const observer = new MutationObserver(() => {
+      const { x, y } = button.getBoundingClientRect();
+      positions.push([x, y]);
+      if (button.getAttribute('aria-expanded') === 'false')
+        observer.disconnect();
+    });
+    observer.observe(button, { attributeFilter: ['aria-expanded'] });
+    return positions;
+  });
   const drag = async (cancel: boolean) => {
     for (const dy of [0, -16, -38, -72]) {
       await input.send('Input.dispatchTouchEvent', {
@@ -2203,6 +2216,13 @@ test('drags the weapon wheel and aims on the map without moving the camera or ch
   };
   try {
     await drag(true);
+    expect(
+      await gripPositions.jsonValue(),
+      'grip on opening and cancelling',
+    ).toEqual([
+      [box.x, box.y],
+      [box.x, box.y],
+    ]);
     await expect(current).toHaveAccessibleName(/PPC.*Left Arm/);
     expect(await draft(page)).toEqual(before);
     await drag(false);
