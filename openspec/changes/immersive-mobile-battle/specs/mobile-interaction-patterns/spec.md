@@ -81,6 +81,7 @@ The mobile interaction system SHALL define how tactical shell slots reallocate a
 - **THEN** the map SHALL retain the full viewport with choices on its edges and no required shooting popup
 - **AND** a middle-right grip SHALL reveal an arc of single-line weapon choices with mount locations and available hit chances, leaving the map interactive
 - **AND** the player SHALL be able to tap, drag or use the keyboard to reach mounts beyond the visible arc
+- **AND** opening the wheel or cancelling a drag SHALL keep the grip under the same touch point, ready for another gesture without panning the map
 - **AND** the left edge SHALL show short numbered target choices with odds or the focused shot calculation, with overflow scrolling within that edge
 - **AND** the grip and primary actions SHALL retain 44 CSS pixel touch areas and individual dense choices SHALL have separate touch areas at least 24 CSS pixels high
 - **AND** firing controls SHALL leave any displayed map names readable. When neither the name nor an abbreviation fits, the direction mark SHALL retain the unit's accessible name
