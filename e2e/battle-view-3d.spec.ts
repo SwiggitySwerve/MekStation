@@ -14,21 +14,39 @@
  * browser changes. Screenshots of the SVG and 3D boards (and the 3D board
  * with a locked target) are written when BATTLE_VIEW_3D_SHOT_DIR is set
  * (evidence runs only). A third test plays a real move in an interactive
- * skirmish from an Orbit hex click, since movement overlays draw only on the
- * SVG board; a fourth checks every map control, Orbit included, can be
+ * skirmish from an Orbit hex click. A fourth checks every map control,
+ * Orbit included, can be
  * clicked in a 1280x720 Movement phase, the shortest common laptop map
  * panel, in Tabletop, top-down and isometric, and that Back to Tabletop
- * leaves Orbit for the Tabletop play view. At 1920x1080, 1280x720 and a
- * 390px phone, real clicks reach both Orbit camera buttons with the Event
- * Log open and the unit tray showing, rotate both ways and exit.
+ * leaves Orbit for the Tabletop play view. Those two interactive skirmishes
+ * run on the shared desktop battle surface (`desktop-battle`): Orbit and the
+ * projections sit in the Map flyout's View group, zoom sits on the camera
+ * lens and the camera turns on the board. The playable stock demo uses
+ * the same controls. At 1920x1080, 1280x720 and 390x844, opening and
+ * closing the record sheet and battle history must leave both rotation
+ * buttons and the way back to Tabletop reachable.
  *
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  * @tags @game @battle-view
  */
 
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 
-import { startInteractiveQuickSkirmish } from './helpers/interactiveQuickSkirmish';
+import { closeBattleRoster, openBattleRoster } from './helpers/battleRail';
+import {
+  beginPlayerMovement,
+  completePhase,
+  startInteractiveQuickSkirmish,
+} from './helpers/interactiveQuickSkirmish';
+import {
+  aimWheelAtFirstTarget,
+  battlePanel,
+  battleMenu,
+  closeBattlePanel,
+  mapTools,
+  showEventLogToggle,
+} from './helpers/sharedBattle';
 import { GameSessionPage } from './pages/game.page';
 
 test.use({
@@ -162,72 +180,28 @@ async function waitForNextFrame(page: Page, after: number): Promise<number> {
 
 type HexCoord = { readonly q: number; readonly r: number };
 
-/**
- * Interactive quick skirmish in its player Movement phase, as
- * tactical-command-journey sets it up (the demo battle is not interactive).
- */
+/** Start a player movement activation with a freshly generated map. */
 async function startPlayerMovementSkirmish(page: Page): Promise<void> {
   await startInteractiveQuickSkirmish(page);
-
-  await page.evaluate(() => {
-    const gameplay = window.__ZUSTAND_STORES__?.gameplay;
-    const interactive = gameplay?.getState().interactiveSession;
-    if (!gameplay || !interactive) throw new Error('No interactive session');
-    for (let i = 0; i < 8; i += 1) {
-      if (String(interactive.getSession().currentState.phase) === 'movement') {
-        break;
-      }
-      interactive.advancePhase();
-    }
-    const session = interactive.getSession();
-    if (String(session.currentState.phase) !== 'movement') {
-      throw new Error(`Expected movement, got ${session.currentState.phase}`);
-    }
-    const normalized = {
-      ...session,
-      currentState: {
-        ...session.currentState,
-        firstMover: 'player',
-        activationIndex: 0,
-      },
-    };
-    (interactive as unknown as { session: unknown }).session = normalized;
-    const ui = gameplay.getState().ui;
-    gameplay.setState({
-      session: normalized,
-      interactivePhase: 'select_unit',
-      plannedMovement: null,
-      validMovementHexes: [],
-      ui: { ...ui, selectedUnitId: null, targetUnitId: null },
-    } as never);
-  });
+  await beginPlayerMovement(page);
 }
 
-/** The active rail unit, selected for movement through the turn rail. */
-async function selectRailUnitForMovement(page: Page): Promise<string> {
-  const rail = page
-    .locator('[data-testid^="rail-unit-"][aria-current="true"]')
-    .first();
-  await expect(rail).toBeVisible({ timeout: 20_000 });
-  const unitId = (await rail.getAttribute('data-testid'))?.replace(
+/** Movement selects its actor automatically. Reading the roster must leave it intact. */
+async function activeMover(page: Page): Promise<string> {
+  const { rail } = await openBattleRoster(page);
+  const actor = rail.locator(
+    '[data-testid^="rail-unit-"][aria-current="true"]',
+  );
+  await expect(actor).toBeVisible();
+  const unitId = (await actor.getAttribute('data-testid'))?.replace(
     /^rail-unit-/,
     '',
   );
   if (!unitId) throw new Error('Active rail unit has no id');
-  await rail.click({ force: true });
+  await closeBattleRoster(page);
   const reachable = page.locator(
     '[data-testid^="hex-"][data-reachable="true"]',
   );
-  if (
-    !(await reachable
-      .first()
-      .isVisible()
-      .catch(() => false))
-  ) {
-    await page.evaluate((id) => {
-      window.__ZUSTAND_STORES__?.gameplay.getState().selectUnitForMovement(id);
-    }, unitId);
-  }
   await expect
     .poll(() => selectedUnitId(page), { timeout: 20_000 })
     .toBe(unitId);
@@ -336,34 +310,81 @@ async function composedWaypoint(page: Page): Promise<HexCoord | null> {
 }
 
 /**
+ * Every rendered map control button: the floating toolbar or, on the shared
+ * battle surface, the Map flyout's toolbar, the camera lens (zoom), the
+ * camera turns on the board and the Map, Terrain and Targeting triggers.
+ * Buttons in hidden groups have no box and are skipped by the readers.
+ */
+const MAP_CONTROL_BUTTONS = [
+  '[data-testid="zoom-controls"] button',
+  '[data-testid="compact-lens"] button',
+  '[data-testid="compact-status"]',
+  '[data-testid="isometric-rotation-controls"] button',
+  '[data-testid="compact-map"]',
+  '[data-testid="compact-terrain"]',
+  '[data-testid="compact-targeting"]',
+].join(', ');
+
+/**
+ * The Map trigger opens the flyout on its View group
+ * (Tabletop, 2D and Orbit). Nothing else offers the Orbit toggle.
+ */
+async function openBattleViewTools(
+  page: Page,
+): Promise<ReturnType<Page['getByTestId']>> {
+  await expect(page.locator('[data-battle-root]')).toBeVisible();
+  await expect(page.getByTestId('map-view-toggle')).toHaveCount(0);
+  await expect(page.getByTestId('battle-view-3d-toggle')).toBeHidden();
+  const map = page.getByTestId('compact-map');
+  await expect(map).toHaveAttribute('aria-expanded', 'false');
+  const panel = await mapTools(page, 'View');
+  await expect(map).toHaveAttribute('aria-expanded', 'true');
+  await expect(map).toHaveAttribute(
+    'aria-controls',
+    (await panel.getAttribute('id')) ?? 'missing id',
+  );
+  return panel;
+}
+
+/** The board's camera heading in degrees, from the on-board turn group. */
+async function cameraHeading(page: Page): Promise<number> {
+  return Number(
+    await page
+      .getByTestId('isometric-rotation-heading')
+      .getAttribute('data-isometric-rotation-degrees'),
+  );
+}
+
+/**
  * Map controls whose centre is not their own (a click there would land on
  * something else), with what covers them.
  */
 async function coveredMapControls(
   page: Page,
 ): Promise<readonly { readonly id: string; readonly coveredBy: string }[]> {
-  return page.evaluate(() =>
-    Array.from(
-      document.querySelectorAll<HTMLElement>(
-        '[data-testid="zoom-controls"] button',
-      ),
-    ).flatMap((button) => {
-      const box = button.getBoundingClientRect();
-      const top = document.elementFromPoint(
-        box.left + box.width / 2,
-        box.top + box.height / 2,
-      );
-      if (top && button.contains(top)) return [];
-      return [
-        {
-          id: button.dataset.testid ?? button.title,
-          coveredBy:
-            top?.closest('[data-testid]')?.getAttribute('data-testid') ??
-            top?.tagName ??
-            'nothing (off screen)',
+  return page.evaluate(
+    (selector) =>
+      Array.from(document.querySelectorAll<HTMLElement>(selector)).flatMap(
+        (button) => {
+          if (button.getClientRects().length === 0) return [];
+          const box = button.getBoundingClientRect();
+          const top = document.elementFromPoint(
+            box.left + box.width / 2,
+            box.top + box.height / 2,
+          );
+          if (top && button.contains(top)) return [];
+          return [
+            {
+              id: button.dataset.testid ?? button.title,
+              coveredBy:
+                top?.closest('[data-testid]')?.getAttribute('data-testid') ??
+                top?.tagName ??
+                'nothing (off screen)',
+            },
+          ];
         },
-      ];
-    }),
+      ),
+    MAP_CONTROL_BUTTONS,
   );
 }
 
@@ -372,33 +393,32 @@ async function mapControlsOverlapping(
   page: Page,
   testId: string,
 ): Promise<readonly string[]> {
-  return page.evaluate((id) => {
-    const other = document
-      .querySelector(`[data-testid="${id}"]`)
-      ?.getBoundingClientRect();
-    if (!other) return [`${id} missing`];
-    return Array.from(
-      document.querySelectorAll<HTMLElement>(
-        '[data-testid="zoom-controls"] button',
-      ),
-    )
-      .filter((button) => {
-        const box = button.getBoundingClientRect();
-        return (
-          box.left < other.right &&
-          other.left < box.right &&
-          box.top < other.bottom &&
-          other.top < box.bottom
-        );
-      })
-      .map((button) => button.dataset.testid ?? button.title);
-  }, testId);
+  return page.evaluate(
+    ({ id, selector }) => {
+      const other = document
+        .querySelector(`[data-testid="${id}"]`)
+        ?.getBoundingClientRect();
+      if (!other) return [`${id} missing`];
+      return Array.from(document.querySelectorAll<HTMLElement>(selector))
+        .filter((button) => {
+          if (button.getClientRects().length === 0) return false;
+          const box = button.getBoundingClientRect();
+          return (
+            box.left < other.right &&
+            other.left < box.right &&
+            box.top < other.bottom &&
+            other.top < box.bottom
+          );
+        })
+        .map((button) => button.dataset.testid ?? button.title);
+    },
+    { id: testId, selector: MAP_CONTROL_BUTTONS },
+  );
 }
 
 /**
  * Orbit camera buttons that are not the topmost element at their centre, or
- * whose box meets the map tools tray, its open Event Log or Lenses panel, the
- * unit tray or a map toolbar button, with what is in the way.
+ * whose box meets another edge control or a panel.
  */
 async function blockedOrbitCameraButtons(
   page: Page,
@@ -408,22 +428,14 @@ async function blockedOrbitCameraButtons(
     const add = (name: string, element: Element | null | undefined) => {
       if (element) others.push({ name, box: element.getBoundingClientRect() });
     };
-    const mapTools = document
-      .querySelector('[data-testid="left-tray-toggle"]')
-      ?.closest('[data-map-fit-inset]');
-    add('map tools tray', mapTools);
-    // Open Lenses and Event Log panels hang below the tray, outside its box.
-    mapTools
-      ?.querySelectorAll('.absolute')
-      .forEach((panel) => add('map tools panel', panel));
-    add(
-      'unit tray',
-      document.querySelector('aside[aria-label="Unit details"]'),
-    );
-    add(
-      'resize handle',
-      document.querySelector('[data-testid="resize-handle"]'),
-    );
+    document
+      .querySelectorAll(
+        '[data-battle-root] button[data-testid^="compact-"], [data-testid="compact-panel"]',
+      )
+      .forEach((element) => {
+        if (element.getClientRects().length > 0)
+          add(element.getAttribute('data-testid') ?? 'edge control', element);
+      });
     document
       .querySelectorAll('[data-testid="zoom-controls"] button')
       .forEach((button) =>
@@ -488,22 +500,26 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     await session.navigate('demo');
     await session.waitForGameLoaded();
     const toggle = page.getByTestId('battle-view-3d-toggle');
+    await openBattleViewTools(page);
     await expect(toggle).toBeVisible();
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByTestId('battle-view-3d')).toHaveCount(0);
 
-    // SVG path: what does clicking a player unit token select?
+    // An inspection opens the same record on either board. The camera
+    // and the selected actor remain independent of the inspected unit.
+    await closeBattlePanel(page);
     const { player: unitId, enemy: enemyId } = await unitIdsBySide(page);
     expect(unitId).not.toBe('');
     expect(enemyId).not.toBe('');
-    if ((await selectedUnitId(page)) === unitId) {
-      await page.getByTestId(`unit-token-${unitId}`).click();
-    }
+    const openingSelection = await selectedUnitId(page);
     await page.getByTestId(`unit-token-${unitId}`).click();
-    await expect.poll(() => selectedUnitId(page)).toBe(unitId);
-    const svgSelection = await selectedUnitId(page);
-    await page.getByTestId(`unit-token-${unitId}`).click();
-    await expect.poll(() => selectedUnitId(page)).toBeNull();
+    const record = battlePanel(page).getByTestId('record-sheet');
+    await expect(record).toHaveAccessibleName(/Atlas.*record sheet/i);
+    const svgName = await record
+      .getByTestId('record-sheet-unit-name')
+      .innerText();
+    expect(await selectedUnitId(page)).toBe(openingSelection);
+    await closeBattlePanel(page);
 
     if (SHOT_DIR) {
       // Move off the board so no hover tooltip covers the SVG shot.
@@ -514,6 +530,7 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     }
 
     // Turn on Orbit and wait for a rendered frame.
+    await openBattleViewTools(page);
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
     await expect.poll(() => storedBattleView3d(page)).toBe(true);
@@ -539,17 +556,17 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
       await expect(page.getByTestId(testId), testId).toHaveCount(0);
     }
     await expect(page.getByTestId('battle-view-3d-overlay-hint')).toHaveText(
-      'Orbit inspection: no movement or attack overlays',
+      'Orbit shows movement. Tabletop adds attack overlays.',
     );
     await expect(toggle).toHaveAccessibleName('Orbit 3D inspection');
     await expect(toggle).toHaveText('Orbit');
-    await expect(page.getByTestId('orbit-return-tabletop')).toHaveText(
-      'Back to Tabletop',
-    );
+    await expect(
+      page.getByTestId('orbit-return-tabletop'),
+    ).toHaveAccessibleName('Back to Tabletop');
     await expect(host).toHaveAttribute('role', 'region');
     await expect(host).toHaveAttribute(
       'aria-label',
-      /Orbit is visual only; choose Back to Tabletop for the accessible play view/,
+      /Choose Back to Tabletop for keyboard hex selection and attack overlays/,
     );
     await expect(host).toHaveAttribute(
       'aria-roledescription',
@@ -574,7 +591,8 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
         .screenshot({ path: path.join(SHOT_DIR, 'battle-3d.png') });
     }
 
-    await expectCentred(page, 'battle-view-3d-toggle', 'span');
+    await expectCentred(page, 'battle-view-3d-toggle', 'svg');
+    await closeBattlePanel(page);
     await expectCentred(page, 'battle-view-3d-rotate-left', 'svg');
     await expectCentred(page, 'battle-view-3d-rotate-right', 'svg');
 
@@ -601,28 +619,32 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     const near = await projectNearUnit(page, unitId);
     expect(near, 'point beside the unit').not.toBeNull();
     if (!near) return;
-    const framesBeforeClick = Number(
+    await page.mouse.click(near.x, near.y);
+    await expect(record).toHaveAccessibleName(/Atlas.*record sheet/i);
+    await expect(record.getByTestId('record-sheet-unit-name')).toHaveText(
+      svgName,
+    );
+    expect(await selectedUnitId(page)).toBe(openingSelection);
+    await closeBattlePanel(page);
+
+    // The active player is selected by the turn engine. Roll initiative,
+    // pass movement and let the enemy move before taking aim.
+    const beforeActivation = Number(
       await host.getAttribute('data-frame-count'),
     );
-    await page.mouse.click(near.x, near.y);
+    await beginPlayerMovement(page);
     await expect.poll(() => selectedUnitId(page)).toBe(unitId);
-    expect(await selectedUnitId(page)).toBe(svgSelection);
-    // Selection adds the yellow ring, which requests a frame.
     await expect
       .poll(async () => (await rings(page, unitId))?.selection)
       .toBe('#fbbf24');
-    await waitForNextFrame(page, framesBeforeClick);
-
-    // Lock a target through the attack composer: make the enemy the working
-    // target, then assign a weapon to it. The demo battle is not interactive:
-    // an enemy click there selects the enemy on both boards rather than
-    // focusing it, and every weapon toggle is blocked, so the store actions
-    // the interactive enemy click and the weapon toggle call stand in.
-    await page.evaluate((id) => {
-      window.__ZUSTAND_STORES__?.gameplay.getState().focusAttackTarget(id);
-    }, enemyId);
-    await expect.poll(() => focusedTargetId(page)).toBe(enemyId);
-    expect(await selectedUnitId(page)).toBe(unitId);
+    await waitForNextFrame(page, beforeActivation);
+    await page
+      .getByRole('button', { name: 'Pass activation', exact: true })
+      .click();
+    await completePhase(page, 'Lock movement');
+    await expect(page.getByTestId('weapon-wheel-grip')).toBeVisible();
+    await expect.poll(() => selectedUnitId(page)).toBe(unitId);
+    await settle(page);
 
     // Locking changes the enemy's ring visibly: no lock marker before, the
     // larger red locked-target ring after, and the pixels around it change.
@@ -642,19 +664,10 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     const framesBeforeLock = Number(
       await host.getAttribute('data-frame-count'),
     );
-    const weaponTestId = await page
-      .locator('[data-testid^="weapon-toggle-"]')
-      .first()
-      .getAttribute('data-testid');
-    const weaponId = weaponTestId?.replace('weapon-toggle-', '') ?? '';
-    expect(weaponId).not.toBe('');
-    const toggleAssignment = (): Promise<void> =>
-      page.evaluate((id) => {
-        window.__ZUSTAND_STORES__?.gameplay
-          .getState()
-          .toggleWeaponAssignment(id);
-      }, weaponId);
-    await toggleAssignment();
+    const aimed = await aimWheelAtFirstTarget(page);
+    expect(aimed.targetId).toBe(enemyId);
+    await expect.poll(() => focusedTargetId(page)).toBe(enemyId);
+    await page.mouse.move(0, 0);
     await expect
       .poll(async () => (await rings(page, enemyId))?.target)
       .toBe('active');
@@ -676,12 +689,14 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
         .screenshot({ path: path.join(SHOT_DIR, 'battle-3d-target.png') });
     }
     // Unassign: the lock marker goes again.
-    await toggleAssignment();
+    await page.getByRole('button', { name: 'Undo last shot' }).click();
+    await expect(aimed.fire).toBeDisabled();
     await expect
       .poll(async () => (await rings(page, enemyId))?.target)
       .toBeNull();
 
-    // Board hotkeys would move the hidden SVG camera; in 3D they do nothing.
+    // Board hotkeys must leave the hidden SVG camera unchanged.
+    await host.focus();
     const svgViewBox = await page
       .getByTestId('hex-grid')
       .getAttribute('viewBox');
@@ -707,8 +722,10 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     await page.getByTestId('battle-view-3d-rotate-left').click();
     await expect(host).toHaveAttribute('data-heading-step', '0');
 
-    // Orbit off: selection is shared, the SVG board returns.
+    // The same actor is selected on return to Tabletop.
+    await mapTools(page, 'View');
     await toggle.click();
+    await closeBattlePanel(page);
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByTestId('battle-view-3d')).toHaveCount(0);
     await expect(page.getByTestId('hex-grid')).toBeVisible();
@@ -720,15 +737,13 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     expect(threeWarnings, 'three / R3F deprecation warnings').toEqual([]);
   });
 
-  // The Lenses / Event Log tray once covered the camera buttons, so a real
-  // click (no force) must reach each of them with the live Event Log open and
-  // the unit tray showing, at both desktop widths and on a phone.
+  // A record inspection and a trip through history must leave the
+  // camera and map controls usable at both desktop and phone widths.
   for (const viewport of [
     { width: 1920, height: 1080 },
     { width: 1280, height: 720 },
     { width: 390, height: 844 },
   ]) {
-    const narrow = viewport.width < 1024;
     test(`Orbit camera buttons rotate both ways and exit at ${viewport.width}x${viewport.height}`, async ({
       page,
     }) => {
@@ -737,18 +752,17 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
       await session.navigate('demo');
       await session.waitForGameLoaded();
 
-      if (!narrow) {
-        // An inspected unit opens the unit tray on the right edge.
-        const { player: unitId } = await unitIdsBySide(page);
-        if ((await selectedUnitId(page)) !== unitId) {
-          await page.getByTestId(`unit-token-${unitId}`).click();
-        }
-        await expect.poll(() => selectedUnitId(page)).toBe(unitId);
-        await expect(
-          page.locator('aside[aria-label="Unit details"]'),
-        ).toBeVisible();
-      }
-
+      const { player: unitId } = await unitIdsBySide(page);
+      await page.getByTestId(`unit-token-${unitId}`).click();
+      await expect(battlePanel(page)).toHaveAttribute(
+        'data-battle-panel',
+        'unit',
+      );
+      await expect(
+        battlePanel(page).getByTestId('record-sheet'),
+      ).toHaveAccessibleName(/Atlas.*record sheet/i);
+      await closeBattlePanel(page);
+      await openBattleViewTools(page);
       const toggle = page.getByTestId('battle-view-3d-toggle');
       await toggle.click();
       const host = page.getByTestId('battle-view-3d');
@@ -756,11 +770,13 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
         timeout: 30_000,
       });
 
-      if (!narrow) {
-        const logToggle = page.getByTestId('event-log-toggle');
-        await logToggle.click();
-        await expect(logToggle).toHaveAttribute('aria-expanded', 'true');
-      }
+      await closeBattlePanel(page);
+      const logToggle = await showEventLogToggle(page);
+      await logToggle.click();
+      await expect(logToggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.getByTestId('event-log-search')).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(battleMenu(page)).toBeFocused();
 
       const left = page.getByTestId('battle-view-3d-rotate-left');
       const right = page.getByTestId('battle-view-3d-rotate-right');
@@ -784,7 +800,9 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
       );
 
       // Exit: Back to Tabletop leaves Orbit for the playable board.
+      await mapTools(page, 'View');
       await page.getByTestId('orbit-return-tabletop').click();
+      await closeBattlePanel(page);
       await expect(toggle).toHaveAttribute('aria-pressed', 'false');
       await expect(host).toHaveCount(0);
       await expect(page.getByTestId('hex-grid')).toBeVisible();
@@ -797,11 +815,13 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     const session = new GameSessionPage(page);
     await session.navigate('demo');
     await session.waitForGameLoaded();
+    await openBattleViewTools(page);
     await page.getByTestId('battle-view-3d-toggle').click();
     const host = page.getByTestId('battle-view-3d');
     await expect(host).toHaveAttribute('data-frame-rendered', 'true', {
       timeout: 30_000,
     });
+    await closeBattlePanel(page);
     // Keyboard focus inside Orbit when the context goes.
     await page.getByTestId('battle-view-3d-rotate-left').focus();
 
@@ -824,8 +844,13 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     );
     await expect(page.getByTestId('battle-view-3d')).toHaveCount(0);
     await expect(page.getByTestId('hex-grid')).toBeVisible();
-    // Focus moves to the toggle instead of dropping to the page body.
-    await expect(page.getByTestId('battle-view-3d-toggle')).toBeFocused();
+    expect(await mapControlsOverlapping(page, 'battle-view-3d-notice')).toEqual(
+      [],
+    );
+    // The toggle is stowed. The visible Map button receives focus.
+    await expect(page.getByTestId('compact-map')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('battle-view-3d-toggle')).toBeVisible();
     // The preference stays on; the toggle still turns it off.
     await expect(page.getByTestId('battle-view-3d-toggle')).toHaveAttribute(
       'aria-pressed',
@@ -845,21 +870,34 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await startPlayerMovementSkirmish(page);
     await expect(page.getByTestId('phase-name')).toContainText(/Movement/i);
-    const unitId = await selectRailUnitForMovement(page);
+    const unitId = await activeMover(page);
     const eventsBefore = await page.evaluate(
       () =>
         window.__ZUSTAND_STORES__?.gameplay.getState().session?.events.length ??
         0,
     );
 
-    await page.getByTestId('battle-view-3d-toggle').click();
+    const viewTools = await openBattleViewTools(page);
+    await viewTools.getByTestId('battle-view-3d-toggle').click();
     const host = page.getByTestId('battle-view-3d');
     await expect(host).toHaveAttribute('data-frame-rendered', 'true', {
       timeout: 30_000,
     });
-    await expect(page.getByTestId('battle-view-3d-overlay-hint')).toBeVisible();
-    // Until the composer is active a hex click falls through to selection.
-    await expect(page.getByTestId('movement-intent-composer')).toBeVisible();
+    // The flyout now holds only the Orbit toggle, its (icon-only) overlay
+    // hint and Back to Tabletop; the Terrain and Targeting groups fold away.
+    await expect(page.getByTestId('battle-view-3d-overlay-hint')).toHaveText(
+      'Orbit shows movement. Tabletop adds attack overlays.',
+    );
+    await expect(page.getByTestId('compact-terrain')).toHaveCount(0);
+    await expect(page.getByTestId('compact-targeting')).toHaveCount(0);
+    await expect(
+      viewTools
+        .getByTestId('zoom-controls')
+        .getByTestId('battle-view-3d-toggle'),
+    ).toHaveAttribute('aria-pressed', 'true');
+    // Close the flyout so the canvas, not the panel, takes the hex click.
+    await closeBattlePanel(page);
+    await expect(page.getByTestId('compact-orders')).toBeEnabled();
 
     // One click on the clearest reachable hex the scene's pick resolves to
     // itself: that exact hex must become the composed waypoint.
@@ -873,7 +911,7 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
 
     // The facing picker is an HTML panel outside the hidden SVG, drawn over
     // the canvas: visible, and the topmost element at its centre.
-    const picker = page.getByTestId('facing-picker-overlay');
+    const picker = page.getByTestId('facing-picker-trigger');
     await expect(picker).toBeVisible();
     const pickerOnTop = await picker.evaluate((element) => {
       const box = element.getBoundingClientRect();
@@ -885,13 +923,14 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     });
     expect(pickerOnTop, 'facing picker above the 3D canvas').toBe(true);
 
-    // The composer panel commits the move, as on the SVG board.
-    await expect(page.getByTestId('movement-intent-composer')).toBeVisible();
+    // Pick the gait through Orders, then commit from the edge of the board.
+    await page.getByTestId('compact-orders').click();
     const walkOption = page.getByTestId('budget-option-walk');
     const budgetOption = (await walkOption.count())
       ? walkOption
       : page.locator('[data-testid^="budget-option-"]').first();
     await budgetOption.click();
+    await closeBattlePanel(page);
     const lockIn = page.getByTestId('movement-lock-in-btn');
     await expect(lockIn).toBeEnabled();
     await lockIn.click();
@@ -966,19 +1005,26 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     // took the Orbit toggle's clicks.
     await page.setViewportSize({ width: 1280, height: 720 });
     await startPlayerMovementSkirmish(page);
-    const unitId = await selectRailUnitForMovement(page);
-    const toggle = page.getByTestId('battle-view-3d-toggle');
+    const unitId = await activeMover(page);
+    const view = page.getByTestId('compact-map');
+    const options = await openBattleViewTools(page);
+    const toggle = options.getByTestId('battle-view-3d-toggle');
     await expect(toggle).toBeVisible();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 
     // Tabletop is the primary play view; the legacy projection toggle then
-    // steps Tabletop -> top-down -> isometric -> top-down.
-    const projection = page.getByTestId('projection-toggle');
-    const tabletop = page.getByTestId('projection-tabletop');
+    // steps Tabletop -> top-down -> isometric -> top-down. Tabletop and
+    // isometric turn the camera from the turn group on the board; top-down
+    // cannot turn.
+    const projection = options.getByTestId('projection-toggle');
+    const tabletop = options.getByTestId('projection-tabletop');
+    const rotateLeft = page.getByTestId('projection-rotate-left');
+    const rotateRight = page.getByTestId('projection-rotate-right');
     await expect(tabletop).toHaveAttribute('aria-pressed', 'true');
-    for (const [mode, label] of [
-      ['tabletop', 'Tabletop'],
-      ['topDown', 'top-down'],
-      ['isometric2d', 'isometric'],
+    for (const [mode, label, turns] of [
+      ['tabletop', 'Tabletop', true],
+      ['topDown', 'top-down', false],
+      ['isometric2d', 'isometric', true],
     ] as const) {
       if (mode !== 'tabletop') await projection.click();
       await expect(projection).toHaveAttribute(
@@ -989,6 +1035,32 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
         'aria-pressed',
         String(mode === 'tabletop'),
       );
+      if (turns) {
+        const heading = page.getByTestId('isometric-rotation-heading');
+        await expect(heading).toHaveAttribute(
+          'data-isometric-rotation-degrees',
+          /^(0|60|120|180|240|300)$/,
+        );
+        const start = await cameraHeading(page);
+        await rotateRight.click();
+        await expect(heading).toHaveAttribute(
+          'data-isometric-rotation-degrees',
+          String((start + 60) % 360),
+        );
+        await rotateLeft.click();
+        await expect(heading).toHaveAttribute(
+          'data-isometric-rotation-degrees',
+          String(start),
+        );
+        // A camera turn on the board leaves the View group open (or reopens it).
+        await mapTools(page, 'View');
+      } else {
+        await expect(rotateLeft).toHaveCount(0);
+        await expect(rotateRight).toHaveCount(0);
+        await expect(
+          page.getByTestId('isometric-rotation-heading'),
+        ).toHaveCount(0);
+      }
       expect(
         await coveredMapControls(page),
         `${label}: every map control on top`,
@@ -999,6 +1071,11 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
       'data-map-projection-current-mode',
       'topDown',
     );
+    // Escape closes the flyout and hands focus back to Map.
+    await mapTools(page, 'View');
+    await closeBattlePanel(page);
+    await expect(view).toHaveAttribute('aria-expanded', 'false');
+    await expect(view).toBeFocused();
 
     // Compose a waypoint on the SVG board: the facing picker opens beside the
     // control cluster without covering it.
@@ -1040,8 +1117,7 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     }, unitId);
     if (!destination) throw new Error('No unoccupied reachable hex');
     expect(await selectedUnitId(page)).toBe(unitId);
-    // Until the composer is active a hex click falls through to selection.
-    await expect(page.getByTestId('movement-intent-composer')).toBeVisible();
+    await expect(page.getByTestId('compact-orders')).toBeEnabled();
     await page
       .getByTestId(`hex-${destination.q}-${destination.r}`)
       .dispatchEvent('click');
@@ -1054,10 +1130,21 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     );
     expect(await coveredMapControls(page)).toEqual([]);
 
-    // A real click (Playwright's actionability check fails if anything else
-    // would receive it) turns Orbit on.
+    // Reopen View with the facing picker up: every flyout control is still on
+    // top, and a real click (Playwright's actionability check fails if
+    // anything else would receive it) turns Orbit on.
+    await mapTools(page, 'View');
+    expect(await coveredMapControls(page)).toEqual([]);
     await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    // Orbit keeps the toggle and Back to Tabletop in the flyout; the other
+    // map groups fold away.
+    const orbitToggle = options
+      .getByTestId('zoom-controls')
+      .getByTestId('battle-view-3d-toggle');
+    await expect(orbitToggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(projection).toHaveCount(0);
+    await expect(page.getByTestId('compact-terrain')).toHaveCount(0);
+    await expect(page.getByTestId('compact-targeting')).toHaveCount(0);
     await expect(page.getByTestId('battle-view-3d')).toHaveAttribute(
       'data-frame-rendered',
       'true',
@@ -1066,19 +1153,31 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     expect(await coveredMapControls(page)).toEqual([]);
 
     // Back to Tabletop leaves Orbit for the Tabletop play view, even though
-    // the SVG board was on top-down when Orbit opened.
-    await page.getByTestId('orbit-return-tabletop').click();
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    // the SVG board was on top-down when Orbit opened. Focus stays in the
+    // flyout, Escape hands it to Map, and the next Enter reopens View without
+    // advancing the battle.
+    await expect(orbitToggle).toBeFocused();
+    await page.getByTestId('orbit-return-tabletop').press('Enter');
     await expect(page.getByTestId('battle-view-3d')).toHaveCount(0);
     await expect(page.getByTestId('hex-grid')).toBeVisible();
-    await expect(page.getByTestId('projection-tabletop')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await expect(page.getByTestId('projection-toggle')).toHaveAttribute(
+    await expect(options).toHaveAttribute('data-map-section', 'View');
+    await expect(options.locator(':focus')).toHaveCount(1);
+    await closeBattlePanel(page);
+    await expect(view).toBeFocused();
+    await expect(view).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('Enter');
+    await expect(view).toHaveAttribute('aria-expanded', 'true');
+    expect(await composedWaypoint(page)).toEqual(destination);
+    await expect(options).toBeVisible();
+    await expect(options).toHaveAttribute('data-map-section', 'View');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(tabletop).toHaveAttribute('aria-pressed', 'true');
+    await expect(projection).toHaveAttribute(
       'data-map-projection-current-mode',
       'tabletop',
     );
+    await expect(rotateLeft).toBeVisible();
+    await expect(rotateRight).toBeVisible();
     expect(await coveredMapControls(page)).toEqual([]);
   });
 });

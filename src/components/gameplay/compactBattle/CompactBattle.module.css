@@ -83,6 +83,21 @@
 .field [data-testid='gameplay-main-content'] {
   min-height: 0;
 }
+/* Keep the Orbit fallback beside Map, clear of the phase and tool buttons. */
+.field [data-battle-view-3d-status] {
+  top: calc(
+    max(var(--edge), env(safe-area-inset-top)) + var(--tool-step) + 4px
+  );
+  right: calc(
+    max(var(--edge), env(safe-area-inset-right)) + var(--tool-step) + 4px
+  );
+  left: auto;
+  max-width: min(16rem, 100% - 2 * (var(--edge) + var(--tool-step) + 4px));
+  translate: none;
+  transform: none;
+  z-index: 19;
+  pointer-events: none;
+}
 /* Orbit turns share the bottom-centre position of the tabletop turns. */
 .field [data-testid='battle-view-3d-heading-controls'] {
   top: auto;

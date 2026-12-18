@@ -239,11 +239,19 @@ export function GameplayMapPanel({
   const facingAnchor = intentComposer?.lastWaypointHex ?? selectedHex;
   const view3d = controls.view3d;
   const view3dToggleRef = useRef<HTMLButtonElement>(null);
-  // A lost context unmounts the 3D view; keep keyboard focus on the toggle
-  // rather than letting it fall to the page body. The map controls swap
-  // layout (and remount the toggle) in the same commit, so focus after it.
+  // Orbit unmounts on context loss. Its toggle may have moved back into
+  // the closed flyout, so restore focus after the map controls remount.
   const focusView3dToggle = useCallback(() => {
-    queueMicrotask(() => view3dToggleRef.current?.focus());
+    queueMicrotask(() => {
+      const toggle = view3dToggleRef.current;
+      if (!toggle || document.activeElement !== document.body) return;
+      const control = toggle.closest('[hidden]')
+        ? toggle
+            .closest('[data-battle-root]')
+            ?.querySelector<HTMLButtonElement>('[data-map-panel-trigger]')
+        : toggle;
+      control?.focus({ preventScroll: true });
+    });
   }, []);
   // The 3D board reads the same effective terrain HexMapDisplay derives.
   const boardTerrain = useMemo(

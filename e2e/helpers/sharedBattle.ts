@@ -1,0 +1,118 @@
+/** Exercise the controls shared by local, campaign and hosted battles.
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+ */
+import { expect, type Page } from '@playwright/test';
+
+export const battlePanel = (page: Page) => page.getByTestId('compact-panel');
+export const battleMenu = (page: Page) => page.getByTestId('compact-menu');
+export const battlePhase = (page: Page) => page.getByTestId('compact-status');
+export const battleAdvance = (page: Page) =>
+  page.getByTestId('sp-advance-phase-button');
+
+/** Open the Battle menu and return the history button it reveals. */
+export async function showEventLogToggle(page: Page) {
+  const toggle = page.getByTestId('event-log-toggle');
+  await expect(toggle).toBeHidden();
+  await battleMenu(page).click();
+  await expect(battlePanel(page)).toHaveAttribute('data-battle-panel', 'menu');
+  await expect(toggle).toBeInViewport({ ratio: 1 });
+  await expect(toggle).toHaveAccessibleName('Event log');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  return toggle;
+}
+
+/** Concede a local interactive session through the explicit loss warning. */
+export async function concedeLocalBattle(page: Page) {
+  const menu = battleMenu(page);
+  if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
+  const panel = battlePanel(page);
+  await expect(panel).toHaveAttribute('data-battle-panel', 'menu');
+  const concede = panel.getByTestId('concede-button');
+  await expect(concede).toBeEnabled();
+  await concede.click();
+  const review = panel.getByRole('group', { name: 'Concede match?' });
+  await expect(review.getByTestId('concede-confirm-text')).toContainText(
+    'This cannot be undone.',
+  );
+  await expect(review.getByTestId('concede-cancel')).toBeFocused();
+  await review.getByTestId('concede-confirm').click();
+}
+
+export async function openBattleDetails(
+  page: Page,
+  name: 'Campaign' | 'Match details',
+) {
+  const panel = battlePanel(page);
+  if ((await panel.getAttribute('data-battle-panel')) === 'details') return;
+  if ((await panel.getAttribute('data-battle-panel')) !== 'menu')
+    await battleMenu(page).click();
+  await panel.getByRole('button', { name, exact: true }).click();
+  await expect(panel).toHaveAttribute('data-battle-panel', 'details');
+}
+
+export async function closeBattlePanel(page: Page) {
+  await page.keyboard.press('Escape');
+  await expect(battlePanel(page)).toBeHidden();
+}
+
+/** Switch groups through the visible rail without moving the camera. */
+export async function mapTools(
+  page: Page,
+  section: 'View' | 'Terrain' | 'Targeting',
+) {
+  const trigger = page.getByTestId(
+    section === 'View' ? 'compact-map' : 'compact-' + section.toLowerCase(),
+  );
+  const panel = battlePanel(page);
+  await expect(trigger).toBeVisible();
+  if ((await trigger.getAttribute('aria-expanded')) !== 'true')
+    await trigger.click();
+  await expect(panel).toHaveAttribute('data-map-section', section);
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  return panel;
+}
+
+export async function reviewShots(page: Page) {
+  const open = page.getByRole('button', { name: /Review \d+ shots/ });
+  await expect(open).toBeVisible();
+  if ((await open.getAttribute('aria-expanded')) !== 'true') await open.click();
+  const review = page.getByRole('region', {
+    name: 'Shooting results',
+    exact: true,
+  });
+  await expect(review).toBeVisible();
+  return review;
+}
+
+/** Use the selected ready mount and a real, reachable target. Nothing
+ * is submitted until the caller clicks the explicit Fire button. */
+export async function aimWheelAtFirstTarget(page: Page) {
+  const wheel = page.getByTestId('weapon-wheel-grip');
+  const fire = page.getByTestId('volley-fire-button');
+  await expect(wheel).toBeVisible();
+  await expect(fire).toBeDisabled();
+  await wheel.click();
+  const mount = page.locator(
+    'button[data-current][data-testid^="weapon-toggle-"]',
+  );
+  const id = (await mount.getAttribute('data-testid'))!.slice(
+    'weapon-toggle-'.length,
+  );
+  await mount.click();
+  const target = page
+    .getByTestId('compact-targets')
+    .getByRole('button')
+    .first();
+  await expect(target).toHaveAccessibleName(/\d+\+.*\d+%/);
+  const targetId = await target.getAttribute('data-target-unit');
+  await target.click();
+  await expect(page.getByTestId('compact-shot-modifiers')).toBeVisible();
+  await expect(page.getByTestId('attack-focused-target')).toHaveAttribute(
+    'data-target-id',
+    targetId!,
+  );
+  await expect(page.getByTestId('compact-shot-results')).toBeHidden();
+  await expect(fire).toHaveText('Fire 1');
+  await expect(fire).toBeEnabled();
+  return { id, targetId, fire };
+}

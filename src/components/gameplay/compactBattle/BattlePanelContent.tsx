@@ -98,11 +98,7 @@ export function BattlePanelContent({
       id="compact-battle-panel"
       data-testid="compact-panel"
       data-battle-panel={panel ?? undefined}
-      data-map-section={
-        panel === 'map' && !controls.view3d.active
-          ? surface.mapSection
-          : undefined
-      }
+      data-map-section={panel === 'map' ? surface.mapSection : undefined}
     >
       {!list && (
         <header className={styles.header}>

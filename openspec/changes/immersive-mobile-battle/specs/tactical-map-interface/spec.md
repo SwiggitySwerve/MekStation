@@ -145,6 +145,21 @@ Live sequenced skirmishes, campaign battles and hosted player seats SHALL use th
 - **AND** the player can use the keyboard or scroll to reach additional units
 - **AND** closing turn order leaves the middle of the board available for play
 
+#### Scenario: Read a large force in turn order
+
+- **WHEN** both forces do not fit in the available panel height
+- **THEN** the player SHALL be able to scroll through both forces and reach every visible unit by keyboard
+- **AND** the active, acted, unavailable and focused states SHALL be distinguishable without relying on colour alone
+- **AND** unit buttons SHALL expose the full name and status that the viewer is allowed to know
+
+#### Scenario: Recover the map after losing Orbit
+
+- **GIVEN** a player is using the Orbit camera with the Map menu closed
+- **WHEN** the WebGL context is lost
+- **THEN** the playable map SHALL return with a notice that leaves the phase and map controls clear
+- **AND** if focus was on a removed Orbit control, the visible Map button SHALL receive it
+- **AND** the player SHALL be able to reopen View and turn Orbit off using the keyboard
+
 #### Scenario: Use the desktop edge controls
 
 - **WHEN** desktop combat is playable
@@ -277,6 +292,12 @@ Live player battles in compact and desktop layouts SHALL host the board edge to 
 - **AND** the initial camera frames known units and reachable destinations clear of the controls
 - **AND** changing activations preserves a manually adjusted camera until Reset
 - **AND** after a manual pan, resizing the window or changing the order controls updates the areas that labels avoid without moving the camera
+
+#### Scenario: Distinguish a known empty loadout from missing data
+
+- **WHEN** the battle receives a unit's authorized weapon roster
+- **THEN** an explicitly empty roster SHALL represent an unarmed unit
+- **AND** if the roster is unavailable, the interface SHALL NOT infer equipment or offer an attack with unspecified weapons
 
 #### Scenario: Watch a hosted battle
 
