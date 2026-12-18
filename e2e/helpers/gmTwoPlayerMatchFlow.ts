@@ -36,6 +36,21 @@ export {
   type IMatchToken,
 } from './gmTwoPlayerMatchFlow.responses';
 
+import { advanceToMovement } from './gmTwoPlayerTurns';
+
+export {
+  advancePhase,
+  advanceToHeat,
+  advanceToMovement,
+  completePhase,
+  defer,
+  deferToOtherSeat,
+  goFirst,
+  pass,
+  passActivation,
+  passActivations,
+} from './gmTwoPlayerTurns';
+
 export const RUN_ID_HEADER = 'x-playwright-e2e-run-id';
 
 export interface IMatchIdentity {
@@ -106,62 +121,15 @@ export async function markReady(page: Page, slotId: string): Promise<void> {
 }
 
 /**
- * Advance the phase from whichever side currently owns the control.
- *
- * Turn ownership (design D4) withholds the advance control from the
- * non-active side, so a spec that always clicked the host would hang
- * half the time. This polls for the enabled control instead of assuming
- * who holds it. Returns the page that sent the command so callers can
- * assert sender-only refusals on that connection.
- */
-export async function advancePhase(...pages: readonly Page[]): Promise<Page> {
-  let activeIndex = -1;
-  await expect
-    .poll(
-      async () => {
-        for (let index = 0; index < pages.length; index += 1) {
-          const page = pages[index];
-          if (!page) continue;
-          const control = page.getByTestId('advance-phase-button');
-          // One DOM read with no auto-wait: `isEnabled()` waits up to
-          // its timeout for a control the phase transition just detached
-          // and throws inside this poll instead of answering false.
-          const enabled = await control.evaluateAll(
-            (nodes) =>
-              nodes.length === 1 && !(nodes[0] as HTMLButtonElement).disabled,
-          );
-          if (enabled) {
-            activeIndex = index;
-            return true;
-          }
-        }
-        return false;
-      },
-      { timeout: 15_000 },
-    )
-    .toBe(true);
-  const activePage = pages[activeIndex];
-  if (!activePage) throw new Error('No player can advance the phase');
-  await activePage.getByTestId('advance-phase-button').click();
-  return activePage;
-}
-
-/** Advance once and confirm BOTH surfaces reached Movement. */
-export async function advanceToMovement(
-  host: Page,
-  guest: Page,
-): Promise<void> {
-  await advancePhase(host);
-  await expect(host.getByTestId('phase-name')).toContainText(/Movement/i);
-  await expect(guest.getByTestId('phase-name')).toContainText(/Movement/i);
-}
-
-/**
  * Drive a real 1v1 to the Movement phase and return the handles.
  *
  * The whole arc through production UI: host creates, guest joins by room
- * code, both ready, host launches, one phase advance lands both sides on
- * Movement. Packs that need a live match with a live socket start here.
+ * code, both ready, host launches, initiative is rolled and the winner
+ * puts `first` (the host unless told otherwise) first, landing both sides
+ * on Movement with that seat's activation live. Packs that need a live
+ * match with a live socket start here.
+ *
+ * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 export async function launchOneVersusOne(input: {
   readonly browser: Browser;
@@ -177,6 +145,12 @@ export async function launchOneVersusOne(input: {
    * passes 50 because a 5-turn match ends before unacked can reach 64.
    */
   readonly turnLimit?: string;
+  /**
+   * The seat the initiative winner puts first. Default `host`, which every
+   * existing caller relies on; `guest` lets a pack have the guest act while
+   * the host's activation is still pending.
+   */
+  readonly first?: 'host' | 'guest';
 }): Promise<{
   readonly match: IMatchHandle;
   readonly hostToken: IMatchToken;
@@ -226,7 +200,9 @@ export async function launchOneVersusOne(input: {
   await expect(guestPage.getByTestId('networked-game-surface')).toBeVisible({
     timeout: 30_000,
   });
-  await advanceToMovement(hostPage, guestPage);
+  // `advanceToMovement` puts its FIRST page first and waits on its Pass.
+  if (input.first === 'guest') await advanceToMovement(guestPage, hostPage);
+  else await advanceToMovement(hostPage, guestPage);
 
   return { match, hostToken, guestToken, identityIds };
 }

@@ -28,19 +28,26 @@ import {
 } from '@playwright/test';
 
 import {
+  advancePhase,
+  advanceToMovement,
   captureMatchCreation,
   connectLobby,
+  deleteIdentities,
+  markReady,
+  openContextPage,
+  passActivation,
+  passActivations,
+  seedIdentity,
   type IMatchHandle as Match,
   type IMatchToken as Token,
 } from './helpers/gmTwoPlayerMatchFlow';
+import { battleAdvance, showEventLogToggle } from './helpers/sharedBattle';
 
-const RUN_ID_HEADER = 'x-playwright-e2e-run-id';
 const HOST_PASSWORD = 'HostPassword123!';
 const GUEST_PASSWORD = 'GuestPassword123!';
 
 type Scenario = 'duplicate' | 'reconnect' | 'gap' | 'collision';
 type WireFrame = Record<string, unknown>;
-type Identity = { readonly id: string; readonly displayName: string };
 
 interface ITargetFrame {
   readonly deliverySequence: number;
@@ -66,10 +73,11 @@ test.describe('tactical client exactly-once delivery', () => {
     test.setTimeout(180_000);
     const fixture = await openTacticalFixture(browser, request, 'duplicate');
     try {
+      await passToLock(fixture.hostPage, fixture.guestPage, /Lock movement/i);
       fixture.harness.arm();
-      await advanceToWeaponAttack(fixture.hostPage, fixture.guestPage);
+      await lockInto(fixture.hostPage, fixture.guestPage, /Shooting/i);
       await expect(fixture.guestPage.getByTestId('phase-name')).toContainText(
-        /Weapon Attack/i,
+        /Shooting/i,
       );
 
       const target = requiredTarget(fixture.harness);
@@ -84,7 +92,7 @@ test.describe('tactical client exactly-once delivery', () => {
         acknowledgementsFor(fixture.harness, target.deliverySequence),
       ).toBe(1);
       await expect(fixture.guestPage.getByTestId('phase-name')).toContainText(
-        /Weapon Attack/i,
+        /Shooting/i,
       );
     } finally {
       await fixture.cleanup();
@@ -98,26 +106,35 @@ test.describe('tactical client exactly-once delivery', () => {
     test.setTimeout(180_000);
     const fixture = await openTacticalFixture(browser, request, 'reconnect');
     try {
+      await passToLock(fixture.hostPage, fixture.guestPage, /Lock movement/i);
       fixture.harness.arm();
-      await advanceToWeaponAttack(fixture.hostPage, fixture.guestPage);
+      await lockInto(fixture.hostPage, fixture.guestPage, /Shooting/i);
       const target = requiredTarget(fixture.harness);
 
       await expect
         .poll(() => fixture.harness.joins, { timeout: 20_000 })
         .toBeGreaterThan(1);
+      // The live delivery was received before the socket closed. The harness
+      // requests one earlier cursor below so the server really overlaps it.
+      expect(fixture.harness.joinCursors.at(-1)).toBeGreaterThanOrEqual(
+        target.deliverySequence,
+      );
       await expect
         .poll(() => fixture.harness.replayedEventIds.has(target.eventId), {
           timeout: 20_000,
         })
         .toBe(true);
       await expect(fixture.guestPage.getByTestId('phase-name')).toContainText(
-        /Weapon Attack/i,
+        /Shooting/i,
         { timeout: 20_000 },
       );
-      await fixture.guestPage.waitForTimeout(500);
-      await expect(fixture.guestPage.getByTestId('phase-name')).toContainText(
-        /Weapon Attack/i,
-      );
+      const history = await showEventLogToggle(fixture.guestPage);
+      await history.click();
+      await expect(
+        fixture.guestPage.locator(
+          `[data-testid="event-row"][data-event-id="${target.eventId}"]`,
+        ),
+      ).toHaveCount(1);
     } finally {
       await fixture.cleanup();
     }
@@ -130,10 +147,13 @@ test.describe('tactical client exactly-once delivery', () => {
     test.setTimeout(180_000);
     const fixture = await openTacticalFixture(browser, request, 'gap');
     try {
+      await passToLock(fixture.hostPage, fixture.guestPage, /Lock movement/i);
       fixture.harness.arm();
-      await advanceToWeaponAttack(fixture.hostPage, fixture.guestPage);
+      await lockInto(fixture.hostPage, fixture.guestPage, /Shooting/i);
       const target = requiredTarget(fixture.harness);
-      await advanceToPhysicalAttack(fixture.hostPage, fixture.guestPage);
+      // The host can produce another delivery while the guest still sees
+      // Movement. Only the phase change was withheld.
+      await passActivation(fixture.hostPage);
 
       await expect
         .poll(
@@ -148,7 +168,15 @@ test.describe('tactical client exactly-once delivery', () => {
         })
         .toBe(true);
       await expect(fixture.guestPage.getByTestId('phase-name')).toContainText(
-        /Physical Attack/i,
+        /Shooting/i,
+        { timeout: 20_000 },
+      );
+      // The recovered guest is a full participant again: it passes its
+      // own activation and both sides lock into Melee.
+      await passToLock(fixture.hostPage, fixture.guestPage, /Lock shooting/i);
+      await lockInto(fixture.hostPage, fixture.guestPage, /Melee/i);
+      await expect(fixture.guestPage.getByTestId('phase-name')).toContainText(
+        /Melee/i,
         { timeout: 20_000 },
       );
     } finally {
@@ -163,8 +191,9 @@ test.describe('tactical client exactly-once delivery', () => {
     test.setTimeout(180_000);
     const fixture = await openTacticalFixture(browser, request, 'collision');
     try {
+      await passToLock(fixture.hostPage, fixture.guestPage, /Lock movement/i);
       fixture.harness.arm();
-      await advanceToWeaponAttack(fixture.hostPage, fixture.guestPage);
+      await lockInto(fixture.hostPage, fixture.guestPage, /Shooting/i);
       const target = requiredTarget(fixture.harness);
       await expect(
         fixture.guestPage.getByTestId('intent-error-toast'),
@@ -172,20 +201,10 @@ test.describe('tactical client exactly-once delivery', () => {
         timeout: 15_000,
       });
 
-      // LATER DELIVERY, WITHOUT A SECOND PHASE ADVANCE (finding #23).
-      // The phase change the collision rode is not the last frame of
-      // that commit - the authority publishes more behind it - so the
-      // later deliveries the letter needs are already on the wire, and
-      // this waits for one rather than manufacturing it.
-      //
-      // Manufacturing it was the old flake: driving another phase
-      // advance needs a player to end the phase, a collided client
-      // self-pauses (`paused` disables every control), and the D4
-      // turn-ownership gate renders no End-phase control for the side
-      // that is not active. MEASURED at both action bars: whoever was
-      // wedged, the phase could not be advanced again - the row only
-      // ever passed by clicking the wedged client's control in the
-      // instant before its pause rendered, which it won on ~60% of runs.
+      // The lock commit ends with the phase change. The host opens
+      // Shooting, so its first Pass produces a later delivery without
+      // touching the guest's paused controls or advancing another phase.
+      await passActivation(fixture.hostPage);
       await expect
         .poll(
           () =>
@@ -323,6 +342,18 @@ async function installHarness(
         if (frame && frameKind(frame) === 'SessionJoin') {
           joins += 1;
           joinCursors.push(numberField(frame, 'deliveryCursor'));
+          if (scenario === 'reconnect' && reconnectClosed && target) {
+            // A normal resume skips all contiguous deliveries. Replay the
+            // last live event too, as if the previous cursor had been saved.
+            // Only the request changes, both copies come from the authority.
+            server.send(
+              JSON.stringify({
+                ...frame,
+                deliveryCursor: target.deliverySequence - 1,
+              }),
+            );
+            return;
+          }
         }
         server.send(message);
       });
@@ -391,82 +422,27 @@ async function installHarness(
   };
 }
 
-async function seedIdentity(
-  request: APIRequestContext,
-  displayName: string,
-  password: string,
-): Promise<Identity> {
-  const response = await request.post('/api/e2e/vault-identity', {
-    headers: { [RUN_ID_HEADER]: runId() },
-    data: { displayName, password },
-  });
-  expect(response.status(), await response.text()).toBe(201);
-  return (await response.json()) as Identity;
-}
-
-async function deleteIdentities(
-  request: APIRequestContext,
-  ids: readonly string[],
+/**
+ * Pass every remaining activation, then wait until BOTH surfaces offer
+ * the lock. The guest showing the lock proves it has reduced the last
+ * Pass, so no Pass delivery is still in flight when a fault is armed and
+ * the harness's target is the lock commit, not a straggling Pass.
+ */
+async function passToLock(
+  host: Page,
+  guest: Page,
+  lock: RegExp,
 ): Promise<void> {
-  if (ids.length === 0) return;
-  const response = await request.delete('/api/e2e/vault-identity', {
-    headers: { [RUN_ID_HEADER]: runId() },
-    data: { ids },
-  });
-  expect(response.status(), await response.text()).toBe(200);
+  await passActivations(host, guest);
+  for (const page of [host, guest]) {
+    await expect(battleAdvance(page)).toContainText(lock, { timeout: 15_000 });
+  }
 }
 
-async function openContextPage(browser: Browser): Promise<Page> {
-  return (await browser.newContext()).newPage();
-}
-
-async function markReady(page: Page, slotId: string): Promise<void> {
-  const row = page.locator(`[data-slot-id="${slotId}"]`);
-  await expect(row).toBeVisible({ timeout: 20_000 });
-  await row.getByRole('button', { name: 'Ready' }).click();
-  await expect(row).toContainText('Ready', { timeout: 15_000 });
-}
-
-async function advanceToMovement(host: Page, guest: Page): Promise<void> {
-  await advancePhase(host);
-  await expect(host.getByTestId('phase-name')).toContainText(/Movement/i);
-  await expect(guest.getByTestId('phase-name')).toContainText(/Movement/i);
-}
-
-async function advanceToWeaponAttack(host: Page, guest: Page): Promise<void> {
+/** One lock click from whichever seat holds it; the host lands on `phase`. */
+async function lockInto(host: Page, guest: Page, phase: RegExp): Promise<void> {
   await advancePhase(host, guest);
-  await expect(host.getByTestId('phase-name')).toContainText(/Weapon Attack/i);
-}
-
-async function advanceToPhysicalAttack(host: Page, guest: Page): Promise<void> {
-  await advancePhase(host, guest);
-  await expect(host.getByTestId('phase-name')).toContainText(
-    /Physical Attack/i,
-  );
-}
-
-async function advancePhase(...pages: readonly Page[]): Promise<void> {
-  let activeIndex = -1;
-  await expect
-    .poll(
-      async () => {
-        for (let index = 0; index < pages.length; index += 1) {
-          const page = pages[index];
-          if (!page) continue;
-          const control = page.getByTestId('advance-phase-button');
-          if ((await control.count()) === 1 && (await control.isEnabled())) {
-            activeIndex = index;
-            return true;
-          }
-        }
-        return false;
-      },
-      { timeout: 15_000 },
-    )
-    .toBe(true);
-  const activePage = pages[activeIndex];
-  if (!activePage) throw new Error('No player can advance the phase');
-  await activePage.getByTestId('advance-phase-button').click();
+  await expect(host.getByTestId('phase-name')).toContainText(phase);
 }
 
 function parseFrame(message: string | Buffer): WireFrame | null {
@@ -557,10 +533,4 @@ function objectField(value: WireFrame, key: string): WireFrame | null {
 
 function isRecord(value: unknown): value is WireFrame {
   return typeof value === 'object' && value !== null;
-}
-
-function runId(): string {
-  const value = process.env.PLAYWRIGHT_E2E_RUN_ID;
-  if (!value) throw new Error('PLAYWRIGHT_E2E_RUN_ID missing');
-  return value;
 }
