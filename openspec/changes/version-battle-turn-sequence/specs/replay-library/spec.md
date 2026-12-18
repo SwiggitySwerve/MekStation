@@ -21,6 +21,13 @@ New alternating matches SHALL record producer 4 and the literal `alternating` se
 - **WHEN** a producer 1, 2 or 3 match is loaded after the release
 - **THEN** its existing turn semantics, event boundaries and historical results remain unchanged
 
+#### Scenario: Recorded auto-resolve
+
+- **WHEN** a player auto-resolves a Quick Game or an encounter using alternating turns
+- **THEN** its recording uses the same producer and turn sequence as interactive play
+- **AND** the caller receives one completed session with its original linkage and seed
+- **AND** the automatic player writes no intermediate recovery data or campaign result
+
 #### Scenario: Play or review the demonstration
 
 - **WHEN** a player starts the demonstration battle or opens its example replay

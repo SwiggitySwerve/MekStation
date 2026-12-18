@@ -14,6 +14,7 @@ Teach and enforce the requested sequence for new playable matches. Preserve prev
 4. The previous phase disambiguates early and regular physical attacks. Only declarations since the current entry can resolve. A pending or already resolved window consumes no dice. Applying displacement cannot admit a new actor after commitments close. Declarations resolve in event order against the live board. A later declaration that an earlier strike moved out of reach resolves void with its restriction code. It rolls no dice and applies no damage, displacement or charge and Death From Above miss effects.
 5. A volley reserves eligible shots and available ammunition before applying damage. One host command commits results in deterministic event order, including simultaneous return fire. A reviewer can follow individual effects without resubmitting a command.
 6. Show only routes and effects available in the viewer's projection. Preserve sealed declarations, authority checks and the distinction between a known unit and its last known contact.
+7. Recorded Quick Game and encounter auto-resolve use the same automated commands as spectator play. Suppress interactive persistence and publication, leaving the completed log and campaign result to the caller. The demo also supplies a stable id. In release 4 the final round remains playable through heat and its end checks, including a game limited to a single round.
 
 ## Rule Provenance
 

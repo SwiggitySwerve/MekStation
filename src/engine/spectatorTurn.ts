@@ -1,8 +1,20 @@
-import { GamePhase, GameSide } from '@/types/gameplay';
+import { GamePhase, GameSide, type IGameSession } from '@/types/gameplay';
 import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { InteractiveSession } from './InteractiveSession';
+
+/** Finish a bounded recording through the same AI commands as a watched turn.
+ * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
+ */
+export function finishSpectatorBattle(
+  session: InteractiveSession,
+): IGameSession {
+  // An empty side may end the battle before the first phase command.
+  if (session.isGameOver()) session.resumeOutcomePublication();
+  while (!session.isGameOver()) runSpectatorTurn(session);
+  return session.getSession();
+}
 
 function advanceIfPhase(session: InteractiveSession, phase: GamePhase): void {
   if (session.getState().phase === phase) {

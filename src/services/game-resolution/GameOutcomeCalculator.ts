@@ -23,7 +23,10 @@ import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
 import { criticalHitEventCount } from '@/utils/gameplay/criticalHitEventCount';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { evaluateObjectiveOutcome } from '@/utils/gameplay/objectives/objectiveEngine';
-import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
+import {
+  hasReachedTurnLimit,
+  resolveTurnLimitWinner,
+} from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
 // =============================================================================
@@ -253,7 +256,7 @@ function turnLimitOutcomeDecision(
   state: IGameState,
   turnLimit: number,
 ): IOutcomeDecision | null {
-  if (turnLimit <= 0 || state.turn < turnLimit) {
+  if (!hasReachedTurnLimit(state, turnLimit)) {
     return null;
   }
 
@@ -423,11 +426,7 @@ export function isGameEnded(state: IGameState, config: IGameConfig): boolean {
     return true;
   }
 
-  if (config.turnLimit > 0 && state.turn >= config.turnLimit) {
-    return true;
-  }
-
-  return false;
+  return hasReachedTurnLimit(state, config.turnLimit);
 }
 
 /**
@@ -465,7 +464,7 @@ export function determineWinner(
     return 'opponent';
   }
 
-  if (config.turnLimit > 0 && state.turn >= config.turnLimit) {
+  if (hasReachedTurnLimit(state, config.turnLimit)) {
     return resolveTurnLimitWinner();
   }
 

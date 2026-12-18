@@ -22,4 +22,4 @@ Players need to see who acts next, how far each unit has moved, and which damage
 
 ## Impact
 
-A reader supporting producer 4 is required to open new live matches. Old logs, historical simulations, committed fixtures, generated data, turn-limit timing and winner rules stay unchanged.
+A reader supporting producer 4 is required to open new live matches. The final numbered round in an alternating game runs through its end checks. Older logs, historical simulation timing, committed fixtures, generated data and winner rules stay unchanged.

@@ -18,6 +18,7 @@ import type {
 import { GameSide } from '@/types/gameplay';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { hasReachedTurnLimit } from '@/utils/gameplay/turnLimitOutcome';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
 /**
@@ -268,9 +269,7 @@ function evaluateDefend(
   }
 
   // Defender wins at the turn limit if it still holds the objective(s).
-  // `state.turn` is the 1-based current turn; the scenario reaches its
-  // limit once `turn >= turnLimit`.
-  if (turnLimit > 0 && state.turn >= turnLimit) {
+  if (hasReachedTurnLimit(state, turnLimit)) {
     const defenderHoldsAny = markers.some(
       (m) => m.controlSide === DEFENDER_SIDE,
     );

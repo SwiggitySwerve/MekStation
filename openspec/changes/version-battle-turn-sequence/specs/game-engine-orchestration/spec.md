@@ -16,6 +16,16 @@ In an alternating battle the engine SHALL roll initiative once per turn and wait
 - **THEN** the engine refuses the action without consuming dice
 - **AND** the active unit may declare or pass
 
+### Requirement: Play the final alternating round
+
+A battle recorded with alternating turns SHALL allow every eligible activation in the last numbered round. The engine SHALL resolve heat and pending end-of-round checks before declaring a time-limit result. Elimination and immediate objective victories can end the battle earlier.
+
+#### Scenario: A single round is playable
+
+- **WHEN** a live or automatically played alternating battle starts with a limit of one round and two eligible opponents
+- **THEN** it rolls initiative, records the chosen order and plays the round
+- **AND** if the limit decides the outcome, it ends once after the final checks without starting another round
+
 ### Requirement: Early and ordinary physical windows
 
 The engine SHALL offer early physical attacks immediately after movement if an eligible actor has an adjacent enemy. A qualifying run permits a charge, a qualifying jump permits Death From Above, and Street Fighter permits an otherwise legal ordinary melee action. The engine SHALL resolve locked early actions once before shooting.

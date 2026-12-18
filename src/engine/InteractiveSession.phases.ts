@@ -49,6 +49,7 @@ import {
   applyMoralePass,
   applyWithdrawalEdgeExits,
 } from '@/utils/gameplay/morale';
+import { hasReachedTurnLimit } from '@/utils/gameplay/turnLimitOutcome';
 import {
   chooseFirstMover,
   pendingInitiativeWinner,
@@ -286,10 +287,16 @@ export function advanceInteractiveSessionPhase(
     session = runMoraleAndWithdrawalPass(session);
     session = advancePhase(session);
     context.setSession(session);
-    return;
+    // The coordinator finalizes a capped round as soon as End is entered.
+    // Drain the same end-of-round effects before that check can close it.
+    if (
+      !sequencedTurns ||
+      !hasReachedTurnLimit(session.currentState, session.config.turnLimit)
+    )
+      return;
   }
 
-  if (phase === GamePhase.End) {
+  if (session.currentState.phase === GamePhase.End) {
     // Per `wire-piloting-skill-rolls` § 7: drain the PSR queue for
     // every unit. Failures invoke `applyFall` (→ `UnitFell` +
     // `PilotHit`) and clear the remaining queue on that unit.

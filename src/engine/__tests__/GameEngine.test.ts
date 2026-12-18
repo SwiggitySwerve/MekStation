@@ -50,6 +50,7 @@ import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalMod
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 import { createGameCreatedEvent } from '@/utils/gameplay/gameEvents/lifecycle';
 import { endGame } from '@/utils/gameplay/gameSession';
+import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
 import type { IAdaptedUnit } from '../types';
@@ -325,7 +326,7 @@ describe('GameEngine', () => {
      * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
      * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
      */
-    it('opens a sequenced interactive battle at v4 while auto-resolve keeps the legacy loop', () => {
+    it('opens recorded battles at v4 for both interactive and automatic play and preserves standalone simulation', () => {
       const engine = new GameEngine({
         seed: 21,
         turnLimit: 1,
@@ -355,19 +356,46 @@ describe('GameEngine', () => {
       expect(rolled.initiativeWinner).toBeDefined();
       expect(rolled.firstMover).toBeUndefined();
 
-      const auto = engine.runToCompletion(...args());
-      const created = auto.events[0].payload as IGameCreatedPayload;
+      const auto = engine.runToCompletion(
+        ...args(),
+        { encounterId: 'auto-42' },
+      );
+      expect(auto.events[0].payload).toMatchObject({
+        replayFidelityVersion: LIVE_TURN_RELEASE.writer,
+        turnSequence: 'alternating',
+        config: { seed: 21, turnLimit: 1, encounterId: 'auto-42' },
+      });
+      expect(auto.currentState.sequencedTurns).toBe(true);
+      expect(auto.currentState.status).toBe(GameStatus.Completed);
+      expect(auto.events.at(-1)?.type).toBe(GameEventType.GameEnded);
+      expect(auto.id).not.toBe(opening.id);
+      expect(
+        auto.events.filter((e) => e.type === GameEventType.InitiativeOrderSet),
+      ).toHaveLength(1);
+      const replay = hydrateGameSessionFromEvents(
+        auto.id,
+        JSON.parse(JSON.stringify(auto.events)),
+      );
+      expect(replay.currentState).toEqual(auto.currentState);
+
+      const simulation = new GameEngine({
+        seed: 21,
+        turnLimit: 1,
+      }).runToCompletion(...args());
+      const created = simulation.events[0].payload as IGameCreatedPayload;
       expect(created.replayFidelityVersion).toBe(
         RECORDED_BATTLE_RELEASE.writer,
       );
       expect(created.turnSequence).toBeUndefined();
-      expect(auto.currentState.sequencedTurns).toBeFalsy();
+      expect(simulation.currentState.sequencedTurns).toBeFalsy();
       // Legacy initiative immediately commits the automatic order.
-      const roll = auto.events.findIndex(
+      const roll = simulation.events.findIndex(
         (event) => event.type === GameEventType.InitiativeRolled,
       );
       expect(roll).toBeGreaterThanOrEqual(0);
-      expect(auto.events[roll + 1].type).toBe(GameEventType.InitiativeOrderSet);
+      expect(simulation.events[roll + 1].type).toBe(
+        GameEventType.InitiativeOrderSet,
+      );
     });
 
     it('passes the same seeded dice to movement checks and physical resolution', () => {

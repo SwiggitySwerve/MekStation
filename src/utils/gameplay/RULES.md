@@ -4,7 +4,7 @@ The new playable sequence is a MekStation house rule approved on 2026-12-16. Its
 
 ## Authority and compatibility
 
-`battleOpening.ts` validates the opening. `ReplayFidelityVersion.ts` owns the producer releases. Release 4 carries `turnSequence: 'alternating'`, the seed, house rules and deployment contract. The state reducer derives `sequencedTurns` only from the recorded opening. Existing sessions keep their recorded rules. The standalone simulator and historical proof producers continue to use the previous release. There is no turn-limit change.
+`battleOpening.ts` validates the opening. `ReplayFidelityVersion.ts` owns the producer releases. Release 4 carries `turnSequence: 'alternating'`, the seed, house rules and deployment contract. The state reducer derives `sequencedTurns` only from the recorded opening. Existing sessions keep their recorded rules. The standalone simulator and historical proof producers continue to use the previous release. Recorded Quick Games and encounters also use release 4 when auto-resolved. In that release, `turnLimitOutcome.ts` keeps the last numbered round playable through heat. The engine drains its pending end checks before the final time-limit result. Earlier releases keep their recorded cutoff.
 
 ## One turn
 
