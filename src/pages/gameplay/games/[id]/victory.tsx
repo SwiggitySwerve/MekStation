@@ -32,6 +32,7 @@ import {
   UNIT_STATUS_LABEL,
   UNIT_STATUS_TONE,
 } from '@/components/gameplay/soloReview/unitStatusWording';
+import { CompletedVolley } from '@/components/gameplay/turnSequence/LocalTurnBar';
 import { Button } from '@/components/ui/Button';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameSide } from '@/types/gameplay';
@@ -121,6 +122,11 @@ export function VictoryScreen({
           </p>
         </div>
 
+        {session.currentState.sequencedTurns && (
+          <div className="mb-4">
+            <CompletedVolley session={session} viewer={playerSide} />
+          </div>
+        )}
         {/* MVP card */}
         <div className="mb-8">
           {/* A Quick Game has no pilot roster: name the MVP by its unit. */}

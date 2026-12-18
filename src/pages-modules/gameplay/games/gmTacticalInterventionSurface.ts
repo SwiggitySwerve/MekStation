@@ -86,6 +86,7 @@ export function useGmTacticalInterventionSurface({
 
       const previewResult = createGmTacticalCommandPreview({
         ledger: ledgers.interventionLedger,
+        session,
         state: session.currentState as IGmCombatInterventionState,
         authority: buildTacticalGmAuthority(session, campaignId),
         commandId: request.commandId,

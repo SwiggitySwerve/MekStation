@@ -1,5 +1,6 @@
 import type {
   GamePhase,
+  IGameSession,
   ITacticalCommandContext,
   TacticalActionPayload,
 } from '@/types/gameplay';
@@ -18,6 +19,10 @@ import { nextPhase } from '@/utils/gameplay/gamePhaseTransitions';
 import type { InterventionLedger } from './InterventionLedger';
 
 import { createGmCascadePreview } from './GmCascadePreviewPipeline';
+import {
+  GM_ROLL_INITIATIVE_PUBLIC_SUMMARY,
+  planGmSequencedAdvancePhase,
+} from './GmSequencedAdvancePhasePlan';
 
 export const GM_TACTICAL_PREVIEW_ACTION_ID = 'gm-intervention.preview';
 
@@ -84,6 +89,8 @@ export interface ICreateGmTacticalCommandPreviewInput<TState> {
   readonly authority: IGmAuthorityContext;
   readonly commandId: GmTacticalCommandId;
   readonly ctx: ITacticalCommandContext;
+  /** The live session identifies the physical window and eligible actors. */
+  readonly session?: IGameSession;
   readonly reason?: string;
   readonly defaultOutcome?: string;
   readonly hiddenNotes?: string;
@@ -106,7 +113,7 @@ const DEFAULT_COMBAT_CORRECTION_BUILDERS: Record<
 > = {
   'gm.advance-phase': (input) => ({
     family: 'turn-order',
-    phase: nextPhase(input.ctx.phase),
+    phase: advancePhaseTarget(input),
     activeUnitId: input.ctx.activeUnitId,
   }),
   'gm.set-position-facing': (input) => ({
@@ -206,7 +213,7 @@ export function createGmTacticalCommandPreview<TState>(
   input: ICreateGmTacticalCommandPreviewInput<TState>,
 ): IGmCascadePreview<IGmPrivateMetadata, IGmPublicEffect> {
   const command = buildGmTacticalLedgerCommand(input);
-  return createGmCascadePreview({
+  const preview = createGmCascadePreview({
     ledger: input.ledger,
     command,
     state: input.state,
@@ -214,6 +221,20 @@ export function createGmTacticalCommandPreview<TState>(
     interventionId: input.interventionId,
     now: input.now,
   }) as IGmCascadePreview<IGmPrivateMetadata, IGmPublicEffect>;
+  const plan =
+    input.commandId === 'gm.advance-phase'
+      ? planGmSequencedAdvancePhase(input.session)
+      : undefined;
+  // The engine would refuse this advance, so the preview must not promise it.
+  return plan?.kind === 'blocked' && preview.status !== 'rejected'
+    ? {
+        ...preview,
+        status: 'blocked',
+        reason: plan.reason,
+        publicEffect: undefined,
+        projectedEvents: [],
+      }
+    : preview;
 }
 
 export function buildGmTacticalLedgerCommand<TState>(
@@ -249,11 +270,21 @@ function buildCombatCommand<TState>(
       correction,
       privateMetadata: buildPrivateMetadata(input),
       publicSummary:
-        input.publicSummary ??
-        defaultPublicSummary(input.commandId, correction),
+        input.publicSummary ?? defaultPublicSummary(input, correction),
       visibleToPlayerIds,
     },
   };
+}
+
+/** Sequenced battles follow the engine; legacy battles keep the phase table. */
+function advancePhaseTarget<TState>(
+  input: ICreateGmTacticalCommandPreviewInput<TState>,
+): GamePhase {
+  const plan = planGmSequencedAdvancePhase(input.session);
+  if (!plan) return nextPhase(input.ctx.phase, input.session);
+  return plan.kind === 'advance'
+    ? plan.phase
+    : (input.session?.currentState.phase ?? input.ctx.phase);
 }
 
 function buildUnitReloadCommand<TState>(
@@ -362,11 +393,17 @@ function defaultReason(commandId: GmTacticalCommandId): string {
   return DEFAULT_REASON_BY_COMMAND[commandId];
 }
 
-function defaultPublicSummary(
-  commandId: GmTacticalCommandId,
+function defaultPublicSummary<TState>(
+  input: ICreateGmTacticalCommandPreviewInput<TState>,
   correction: GmCombatInterventionCorrection,
 ): string {
-  return DEFAULT_PUBLIC_SUMMARY_BY_COMMAND[commandId](correction);
+  if (
+    input.commandId === 'gm.advance-phase' &&
+    planGmSequencedAdvancePhase(input.session)?.kind === 'roll-initiative'
+  ) {
+    return GM_ROLL_INITIATIVE_PUBLIC_SUMMARY;
+  }
+  return DEFAULT_PUBLIC_SUMMARY_BY_COMMAND[input.commandId](correction);
 }
 
 function unitIdForSummary(correction: GmCombatInterventionCorrection): string {

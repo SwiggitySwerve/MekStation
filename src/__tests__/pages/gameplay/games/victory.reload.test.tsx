@@ -7,6 +7,7 @@
  *
  * @spec openspec/specs/game-session-management/spec.md "Session Publishes
  *   Outcome Ready Event" (completed outcome is POSTed to /api/matches)
+ * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  */
 
 import '@testing-library/jest-dom';
@@ -15,6 +16,7 @@ import React from 'react';
 
 import VictoryPage from '@/pages/gameplay/games/[id]/victory';
 import { useGameplayStore } from '@/stores/useGameplayStore';
+import { REPLAY_FIDELITY_READER_MAX_QUERY } from '@/types/gameplay/ReplayFidelityVersion';
 
 const mockReplace = jest.fn();
 jest.mock('next/router', () => ({
@@ -52,7 +54,7 @@ describe('victory route reload recovery (V211-02)', () => {
       expect(mockReplace).toHaveBeenCalledWith('/gameplay/matches/match-v211'),
     );
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/matches/match-v211?replayFidelityReaderMax=3',
+      `/api/matches/match-v211?${REPLAY_FIDELITY_READER_MAX_QUERY}`,
     );
     expect(screen.queryByTestId('victory-no-session')).not.toBeInTheDocument();
   });
