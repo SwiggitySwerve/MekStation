@@ -14,8 +14,10 @@
  * durable evidence reads are read-only, fileMustExist better-sqlite3
  * connections to the server's own database - never a store instance.
  *
- * Helpers are copied from the fault pack; consolidating the packs onto
- * a shared fixture module remains deferred to a dedicated e2e seam.
+ * The 1v1 launch and turn drivers come from the shared
+ * `helpers/gmTwoPlayerMatchFlow` module. Each fault arms only after the
+ * Movement activations are passed, so the faulted command is still the
+ * single AdvancePhase into Shooting.
  *
  * @tags @restart-pack @tactical @E2E-05 @E2E-06
  */
@@ -29,93 +31,24 @@ import {
 } from '@playwright/test';
 
 import {
-  captureMatchCreation,
-  connectLobby,
+  advancePhase,
+  armScopedFault,
+  deleteIdentities,
+  e2eRunId,
+  launchOneVersusOne,
+  openContextPage,
+  passActivations,
   type IMatchHandle as Match,
   type IMatchToken as Token,
 } from './helpers/gmTwoPlayerMatchFlow';
 import {
   expectServerRestarted,
   readServerStartMs,
+  resumeSeatAfterRestart,
 } from './helpers/serverRestartEvidence';
 
-type Identity = { readonly id: string; readonly displayName: string };
-
-const RUN_ID_HEADER = 'x-playwright-e2e-run-id';
 const HOST_PASSWORD = 'HostPassword123!';
 const GUEST_PASSWORD = 'GuestPassword123!';
-
-function runId(): string {
-  const value = process.env.PLAYWRIGHT_E2E_RUN_ID;
-  if (!value) throw new Error('PLAYWRIGHT_E2E_RUN_ID missing');
-  return value;
-}
-
-async function seedIdentity(
-  request: APIRequestContext,
-  displayName: string,
-  password: string,
-): Promise<Identity> {
-  const response = await request.post('/api/e2e/vault-identity', {
-    headers: { [RUN_ID_HEADER]: runId() },
-    data: { displayName, password },
-  });
-  expect(response.status(), await response.text()).toBe(201);
-  return (await response.json()) as Identity;
-}
-
-async function deleteIdentities(
-  request: APIRequestContext,
-  ids: readonly string[],
-): Promise<void> {
-  if (ids.length === 0) return;
-  const response = await request.delete('/api/e2e/vault-identity', {
-    headers: { [RUN_ID_HEADER]: runId() },
-    data: { ids },
-  });
-  expect(response.status(), await response.text()).toBe(200);
-}
-
-async function openContextPage(browser: Browser): Promise<Page> {
-  return (await browser.newContext()).newPage();
-}
-
-async function markReady(page: Page, slotId: string): Promise<void> {
-  const row = page.locator(`[data-slot-id="${slotId}"]`);
-  await expect(row).toBeVisible({ timeout: 20_000 });
-  await row.getByRole('button', { name: 'Ready' }).click();
-  await expect(row).toContainText('Ready', { timeout: 15_000 });
-}
-
-async function advanceToMovement(host: Page, guest: Page): Promise<void> {
-  await advancePhase(host);
-  await expect(host.getByTestId('phase-name')).toContainText(/Movement/i);
-  await expect(guest.getByTestId('phase-name')).toContainText(/Movement/i);
-}
-
-async function advancePhase(...pages: readonly Page[]): Promise<void> {
-  let activeIndex = -1;
-  await expect
-    .poll(
-      async () => {
-        for (let index = 0; index < pages.length; index += 1) {
-          const page = pages[index];
-          if (!page) continue;
-          const control = page.getByTestId('advance-phase-button');
-          if ((await control.count()) === 1 && (await control.isEnabled())) {
-            activeIndex = index;
-            return true;
-          }
-        }
-        return false;
-      },
-      { timeout: 15_000 },
-    )
-    .toBe(true);
-  const activePage = pages[activeIndex];
-  if (!activePage) throw new Error('No player can advance the phase');
-  await activePage.getByTestId('advance-phase-button').click();
-}
 
 function readEvidence(matchId: string): {
   eventCount: number;
@@ -127,7 +60,7 @@ function readEvidence(matchId: string): {
   // The e2e server's store lives in the per-run runtime dir (see
   // playwright.config.ts MULTIPLAYER_DB_PATH) - never the repo default.
   const db = new Database(
-    `.sisyphus/e2e-runtime/${runId()}/multiplayer-matches.db`,
+    `.sisyphus/e2e-runtime/${e2eRunId()}/multiplayer-matches.db`,
     {
       readonly: true,
       fileMustExist: true,
@@ -160,7 +93,9 @@ function countMatchEvents(matchId: string): number {
 
 /** Wait until the durable event count stops moving (client retries settle). */
 async function waitForQuiescence(matchId: string): Promise<number> {
-  let last = countMatchEvents(matchId);
+  // The first poll runs immediately. Require two samples separated
+  // by a poll interval before declaring the durable count stable.
+  let last = -1;
   await expect
     .poll(
       async () => {
@@ -173,20 +108,6 @@ async function waitForQuiescence(matchId: string): Promise<number> {
     )
     .toBe(true);
   return last;
-}
-
-async function armFault(
-  request: APIRequestContext,
-  kind: string,
-  matchId: string,
-): Promise<void> {
-  const armed = await request.post('/api/e2e/fault', {
-    headers: { [RUN_ID_HEADER]: runId() },
-    // `matchId` is REQUIRED since the lever gained session scope
-    // (finding #72): an arm that names no session is refused 400.
-    data: { kind, mode: 'once', matchId },
-  });
-  expect(armed.status(), await armed.text()).toBe(200);
 }
 
 async function waitForServerBack(request: APIRequestContext): Promise<void> {
@@ -215,47 +136,25 @@ async function openLiveMatch(
   hostToken: Token;
   identities: string[];
 }> {
-  const identities: string[] = [];
   const hostPage = await openContextPage(browser);
   const guestPage = await openContextPage(browser);
-  const host = await seedIdentity(request, 'Restart Host', HOST_PASSWORD);
-  identities.push(host.id);
-  await hostPage.goto('/multiplayer');
-  await hostPage.getByPlaceholder('Vault password').fill(HOST_PASSWORD);
-  await hostPage.getByLabel('Display name').fill('Restart Host');
-  await hostPage.getByLabel('Map radius').fill('4');
-  await hostPage.getByLabel('Turn limit').fill('5');
-  const { hostToken, match } = await captureMatchCreation(hostPage, () =>
-    hostPage.getByRole('button', { name: 'Create match' }).click(),
-  );
-  await hostPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
-    timeout: 30_000,
+  const { match, hostToken, identityIds } = await launchOneVersusOne({
+    browser,
+    request,
+    hostPage,
+    guestPage,
+    hostName: 'Restart Host',
+    guestName: 'Restart Guest',
+    hostPassword: HOST_PASSWORD,
+    guestPassword: GUEST_PASSWORD,
   });
-  await connectLobby(hostPage, HOST_PASSWORD);
-
-  const guest = await seedIdentity(request, 'Restart Guest', GUEST_PASSWORD);
-  identities.push(guest.id);
-  await guestPage.goto('/multiplayer');
-  await guestPage.getByPlaceholder('Vault password').fill(GUEST_PASSWORD);
-  await guestPage.getByLabel('Room code').fill(match.roomCode);
-  await Promise.all([
-    guestPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
-      timeout: 30_000,
-    }),
-    guestPage.getByRole('button', { name: 'Join match' }).click(),
-  ]);
-  await connectLobby(guestPage, GUEST_PASSWORD);
-  await markReady(hostPage, 'alpha-1');
-  await markReady(guestPage, 'bravo-1');
-  await hostPage.getByRole('button', { name: 'Launch match' }).click();
-  await expect(hostPage.getByTestId('networked-game-surface')).toBeVisible({
-    timeout: 30_000,
-  });
-  await expect(guestPage.getByTestId('networked-game-surface')).toBeVisible({
-    timeout: 30_000,
-  });
-  await advanceToMovement(hostPage, guestPage);
-  return { hostPage, guestPage, match, hostToken, identities };
+  return {
+    hostPage,
+    guestPage,
+    match,
+    hostToken,
+    identities: [...identityIds],
+  };
 }
 
 test('E2E-05 a death before commit leaves no authoritative row after restart @E2E-05', async ({
@@ -268,10 +167,14 @@ test('E2E-05 a death before commit leaves no authoritative row after restart @E2
     request,
   );
   try {
+    // Movement only offers AdvancePhase once every activation is passed.
+    // Pass them on the healthy server so the armed fault still lands on
+    // the single AdvancePhase into Shooting.
+    await passActivations(hostPage, guestPage);
     const eventsBefore = countMatchEvents(match.matchId);
 
     const startedBefore = await readServerStartMs(request);
-    await armFault(request, 'process-exit-before-commit', match.matchId);
+    await armScopedFault(request, 'process-exit-before-commit', match.matchId);
     // The next command dies mid-transaction WITH the process. The click
     // itself may hang on the dead socket - fire and move on.
     await advancePhase(hostPage, guestPage).catch(() => undefined);
@@ -287,31 +190,26 @@ test('E2E-05 a death before commit leaves no authoritative row after restart @E2
     // settle, then require every durable event to be covered by a
     // committed command receipt - no orphan rows from the killed
     // processing - and the surfaces to agree with the store.
+    await Promise.all([hostPage, guestPage].map(resumeSeatAfterRestart));
     const eventsAfter = await waitForQuiescence(match.matchId);
     const evidence = readEvidence(match.matchId);
+    expect(eventsAfter).toBeGreaterThanOrEqual(eventsBefore);
     expect(evidence.eventCount).toBe(eventsAfter);
     // Every event beyond the pre-fault log belongs to a complete,
     // receipted batch: the receipts' coverage reaches the log head.
     expect(evidence.receiptCoveredThrough).toBeGreaterThanOrEqual(
       evidence.maxSequence,
     );
-    if (eventsAfter === eventsBefore) {
-      // No retry landed: no participant-visible mutation either.
-      await expect(hostPage.getByText('Weapon Attack')).toHaveCount(0);
-      await expect(guestPage.getByText('Weapon Attack')).toHaveCount(0);
-    } else {
-      // The retry re-ran the command cleanly post-restart: both
-      // surfaces converge on the SAME advanced phase after a reload -
-      // agreement, never a torn half-render.
-      await hostPage.reload({ waitUntil: 'domcontentloaded' });
-      await guestPage.reload({ waitUntil: 'domcontentloaded' });
-      await expect(hostPage.getByText('Weapon Attack').first()).toBeVisible({
-        timeout: 60_000,
-      });
-      await expect(guestPage.getByText('Weapon Attack').first()).toBeVisible({
-        timeout: 60_000,
-      });
+    // No retry means the players must still see Movement. A receipted
+    // retry advances both, and reconnect must never submit a fresh order.
+    const expected = eventsAfter === eventsBefore ? /Movement/i : /Shooting/i;
+    const unexpected = eventsAfter === eventsBefore ? /Shooting/i : /Movement/i;
+    for (const page of [hostPage, guestPage]) {
+      const phase = page.getByTestId('phase-name');
+      await expect(phase).toContainText(expected, { timeout: 60_000 });
+      await expect(phase).not.toContainText(unexpected);
     }
+    expect(countMatchEvents(match.matchId)).toBe(eventsAfter);
   } finally {
     await deleteIdentities(request, identities).catch(() => undefined);
     await hostPage.context().close();
@@ -329,10 +227,12 @@ test('E2E-06 a death after commit replays the committed result once @E2E-06', as
     request,
   );
   try {
+    // Same boundary as E2E-05: activations pass before the fault is armed.
+    await passActivations(hostPage, guestPage);
     const eventsBefore = countMatchEvents(match.matchId);
 
     const startedBefore = await readServerStartMs(request);
-    await armFault(request, 'process-exit-after-commit', match.matchId);
+    await armScopedFault(request, 'process-exit-after-commit', match.matchId);
     await advancePhase(hostPage, guestPage).catch(() => undefined);
     await waitForServerBack(request);
     // The 200 above also answers when nothing died; prove the death.
@@ -357,12 +257,14 @@ test('E2E-06 a death after commit replays the committed result once @E2E-06', as
     // re-executed.
     await hostPage.reload({ waitUntil: 'domcontentloaded' });
     await guestPage.reload({ waitUntil: 'domcontentloaded' });
-    await expect(hostPage.getByText('Weapon Attack').first()).toBeVisible({
-      timeout: 60_000,
-    });
-    await expect(guestPage.getByText('Weapon Attack').first()).toBeVisible({
-      timeout: 60_000,
-    });
+    await expect(hostPage.getByTestId('phase-name')).toContainText(
+      /Shooting/i,
+      { timeout: 60_000 },
+    );
+    await expect(guestPage.getByTestId('phase-name')).toContainText(
+      /Shooting/i,
+      { timeout: 60_000 },
+    );
 
     // Without re-executing: the restart replayed, never re-ran - the
     // durable event count is unchanged by recovery and delivery.

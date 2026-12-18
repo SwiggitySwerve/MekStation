@@ -363,6 +363,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     expect(screen.queryByText('Joining lobby...')).not.toBeInTheDocument();
   });
   beforeEach(() => {
+    mockReload.mockClear();
     mockFetch();
     // The page persists the minted identity per room code (umbrella
     // 6.4's cold-reload resume), so a prior test's mint would skip this
@@ -445,6 +446,7 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     expect(
       await screen.findByTestId('multiplayer-unavailable-panel'),
     ).toHaveTextContent('Multiplayer unavailable');
+    expect(screen.queryByRole('button', { name: 'Reconnect' })).toBeNull();
     expect(screen.queryByText('Joining lobby...')).not.toBeInTheDocument();
   });
 
@@ -481,6 +483,8 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     expect(
       window.sessionStorage.getItem('mekstation.multiplayer.token.ROOM01'),
     ).toBe(JSON.stringify({ matchId: 'match-1' }));
+    expect(screen.queryByRole('button', { name: 'Reconnect' })).toBeNull();
+    expect(mockReload).not.toHaveBeenCalled();
   });
 
   it('keeps an unexpired credential on the reconnect path after a transient terminal retry failure', async () => {
@@ -517,6 +521,16 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     expect(
       window.sessionStorage.getItem('mekstation.multiplayer.token.ROOM01'),
     ).toContain(validWireToken);
+    const reconnect = screen.getByRole('button', { name: 'Reconnect' });
+    expect(
+      screen.getByRole('link', { name: /back to multiplayer hub/i }),
+    ).toBeVisible();
+    expect(screen.queryByText(/try the invite again/i)).toBeNull();
+    expect(mockReload).not.toHaveBeenCalled();
+    fireEvent.click(reconnect);
+    expect(mockReload).toHaveBeenCalledTimes(1);
+    expect(mockSession.sendGameIntent).not.toHaveBeenCalled();
+    expect(mockSession.sendIntent).not.toHaveBeenCalled();
   });
 
   it('keeps the active-invite 404 fallback on the preserved match route after credential clearing', async () => {

@@ -36,28 +36,11 @@
  * construction, so every clause can be asserted exactly rather than as an
  * inequality that a retry would also satisfy.
  *
- * WHAT THIS PACK DOES *NOT* CLAIM: that the tactical client's own automatic
- * reconnect outlasts a respawn. E2E-06 carried that question forward and it
- * STAYS OPEN, because this harness cannot answer it. The e2e web server runs
- * Next in dev mode, and Next's dev HMR client hard-reloads the document as
- * soon as the dev server is back
- * (`next/dist/client/dev/hot-middleware-client.js` calls
- * `window.location.reload` on RELOAD_PAGE / ADDED_PAGE). Measured: after
- * connectivity returns, both participants issue a fresh document GET for the
- * match route, so whatever the in-page client would have done on its own is
- * pre-empted. The recovery path observed here is therefore reload-equivalent
- * - the same durable-identity rejoin E2E-06 exercises - and this test says so
- * out loud by RECORDING whether the document survived (the
- * `reconnect-path` annotation) instead of asserting a reconnect it did not
- * witness. Settling the question needs the pack behind a PRODUCTION build (no
- * HMR client at all): a harness change, not a spec change.
- *
- * What IS asserted from that point on is the letter's own tail: after
- * connectivity returns, both participants remount the lobby session and
- * reach a posture in which the product enables commands, and the next
- * command round-trips on the recovered authority. The remount is required
- * on a production build: the offline window burns maxReconnectAttempts
- * (2) and there is no HMR document reload.
+ * The restart can outlast the lobby's bounded retries. Both seats can
+ * resume from the Reconnect button if the browser has not recovered.
+ * Record whether the document survived, since a development server can
+ * also cause a reload. In every case both seats must reach a live posture
+ * and the next command must round-trip on the recovered authority.
  *
  * WHY THE ORDERING IS SOUND. `server.js` awaits
  * `bootstrapMultiplayerServer()` before `createServer(...).listen(...)`, and
@@ -68,10 +51,10 @@
  * below is taken at the first `200`, and a command cannot precede it.
  *
  * Durable reads are read-only, `fileMustExist` connections to the server's
- * own per-run database - never a store instance. Helpers are copied from
- * `e2e/gm-two-player-restart.pack.spec.ts`, which copied them from the fault
- * pack; consolidating the packs onto a shared fixture module remains deferred
- * to a dedicated e2e seam.
+ * own per-run database - never a store instance. The 1v1 launch and turn
+ * drivers come from the shared `helpers/gmTwoPlayerMatchFlow` module. The
+ * fault arms only after the Movement activations are passed, so the faulted
+ * command is still the single AdvancePhase into Shooting.
  *
  * The pack runs behind `scripts/e2e/relaunching-server.mjs` - Playwright
  * cannot restart a webServer child it did not kill, so the wrapper owns the
@@ -89,13 +72,19 @@ import {
 } from '@playwright/test';
 
 import {
-  captureMatchCreation,
-  connectLobby,
+  advancePhase,
+  armScopedFault,
+  deleteIdentities,
+  e2eRunId,
+  launchOneVersusOne,
+  openContextPage,
+  passActivations,
   type IMatchHandle as Match,
 } from './helpers/gmTwoPlayerMatchFlow';
 import {
   expectServerRestarted,
   readServerStartMs,
+  resumeSeatAfterRestart,
 } from './helpers/serverRestartEvidence';
 import { assertNoBearerInUrls } from './helpers/tokenPackUrlSweep';
 import {
@@ -115,9 +104,6 @@ import {
   VIEWER_UNACKED_CAP,
 } from './helpers/viewerUnackedBound';
 
-type Identity = { readonly id: string; readonly displayName: string };
-
-const RUN_ID_HEADER = 'x-playwright-e2e-run-id';
 const HOST_PASSWORD = 'HostPassword123!';
 const GUEST_PASSWORD = 'GuestPassword123!';
 
@@ -128,83 +114,6 @@ const GUEST_PASSWORD = 'GuestPassword123!';
  * than a regex that could drift away from them.
  */
 const COMMANDS_ENABLED_STATES = ['live', 'finalized'] as const;
-
-function runId(): string {
-  const value = process.env.PLAYWRIGHT_E2E_RUN_ID;
-  if (!value) throw new Error('PLAYWRIGHT_E2E_RUN_ID missing');
-  return value;
-}
-
-async function seedIdentity(
-  request: APIRequestContext,
-  displayName: string,
-  password: string,
-): Promise<Identity> {
-  const response = await request.post('/api/e2e/vault-identity', {
-    headers: { [RUN_ID_HEADER]: runId() },
-    data: { displayName, password },
-  });
-  expect(response.status(), await response.text()).toBe(201);
-  return (await response.json()) as Identity;
-}
-
-async function deleteIdentities(
-  request: APIRequestContext,
-  ids: readonly string[],
-): Promise<void> {
-  if (ids.length === 0) return;
-  const response = await request.delete('/api/e2e/vault-identity', {
-    headers: { [RUN_ID_HEADER]: runId() },
-    data: { ids },
-  });
-  expect(response.status(), await response.text()).toBe(200);
-}
-
-async function openContextPage(browser: Browser): Promise<Page> {
-  return (await browser.newContext()).newPage();
-}
-
-async function markReady(page: Page, slotId: string): Promise<void> {
-  const row = page.locator(`[data-slot-id="${slotId}"]`);
-  await expect(row).toBeVisible({ timeout: 20_000 });
-  await row.getByRole('button', { name: 'Ready' }).click();
-  await expect(row).toContainText('Ready', { timeout: 15_000 });
-}
-
-/**
- * Clicks the advance control on whichever participant currently owns it.
- * Returns the page that acted so a caller can attribute the command.
- */
-async function advancePhase(...pages: readonly Page[]): Promise<Page> {
-  let activeIndex = -1;
-  await expect
-    .poll(
-      async () => {
-        for (let index = 0; index < pages.length; index += 1) {
-          const page = pages[index];
-          if (!page) continue;
-          const control = page.getByTestId('advance-phase-button');
-          if ((await control.count()) === 1 && (await control.isEnabled())) {
-            activeIndex = index;
-            return true;
-          }
-        }
-        return false;
-      },
-      { timeout: 15_000 },
-    )
-    .toBe(true);
-  const activePage = pages[activeIndex];
-  if (!activePage) throw new Error('No player can advance the phase');
-  await activePage.getByTestId('advance-phase-button').click();
-  return activePage;
-}
-
-async function advanceToMovement(host: Page, guest: Page): Promise<void> {
-  await advancePhase(host, guest);
-  await expect(host.getByTestId('phase-name')).toContainText(/Movement/i);
-  await expect(guest.getByTestId('phase-name')).toContainText(/Movement/i);
-}
 
 /**
  * The banner's posture, or an empty string when there is no banner to read.
@@ -223,20 +132,6 @@ async function lifecycleState(page: Page): Promise<string> {
   } catch {
     return '';
   }
-}
-
-async function armFault(
-  request: APIRequestContext,
-  kind: string,
-  matchId: string,
-): Promise<void> {
-  const armed = await request.post('/api/e2e/fault', {
-    headers: { [RUN_ID_HEADER]: runId() },
-    // `matchId` is REQUIRED since the lever gained session scope
-    // (finding #72): an arm that names no session is refused 400.
-    data: { kind, mode: 'once', matchId },
-  });
-  expect(armed.status(), await armed.text()).toBe(200);
 }
 
 /**
@@ -294,7 +189,7 @@ function readAuthority(matchId: string): IAuthoritySnapshot {
   // The e2e server's store lives in the per-run runtime dir (see
   // playwright.config.ts MULTIPLAYER_DB_PATH) - never the repo default.
   const db = new Database(
-    `.sisyphus/e2e-runtime/${runId()}/multiplayer-matches.db`,
+    `.sisyphus/e2e-runtime/${e2eRunId()}/multiplayer-matches.db`,
     { readonly: true, fileMustExist: true },
   );
   try {
@@ -488,49 +383,20 @@ async function openLiveMatch(
   browser: Browser,
   request: APIRequestContext,
 ): Promise<ILiveMatch> {
-  const identities: string[] = [];
   const hostPage = await openContextPage(browser);
   const guestPage = await openContextPage(browser);
   const campaign = await seedPersistedCampaign(hostPage);
-
-  const host = await seedIdentity(request, 'Resilience Host', HOST_PASSWORD);
-  identities.push(host.id);
-  await hostPage.goto('/multiplayer');
-  await hostPage.getByPlaceholder('Vault password').fill(HOST_PASSWORD);
-  await hostPage.getByLabel('Display name').fill('Resilience Host');
-  await hostPage.getByLabel('Map radius').fill('4');
-  await hostPage.getByLabel('Turn limit').fill('5');
-  const { match } = await captureMatchCreation(hostPage, () =>
-    hostPage.getByRole('button', { name: 'Create match' }).click(),
-  );
-  await hostPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
-    timeout: 30_000,
+  const { match, identityIds } = await launchOneVersusOne({
+    browser,
+    request,
+    hostPage,
+    guestPage,
+    hostName: 'Resilience Host',
+    guestName: 'Resilience Guest',
+    hostPassword: HOST_PASSWORD,
+    guestPassword: GUEST_PASSWORD,
   });
-  await connectLobby(hostPage, HOST_PASSWORD);
-
-  const guest = await seedIdentity(request, 'Resilience Guest', GUEST_PASSWORD);
-  identities.push(guest.id);
-  await guestPage.goto('/multiplayer');
-  await guestPage.getByPlaceholder('Vault password').fill(GUEST_PASSWORD);
-  await guestPage.getByLabel('Room code').fill(match.roomCode);
-  await Promise.all([
-    guestPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
-      timeout: 30_000,
-    }),
-    guestPage.getByRole('button', { name: 'Join match' }).click(),
-  ]);
-  await connectLobby(guestPage, GUEST_PASSWORD);
-  await markReady(hostPage, 'alpha-1');
-  await markReady(guestPage, 'bravo-1');
-  await hostPage.getByRole('button', { name: 'Launch match' }).click();
-  await expect(hostPage.getByTestId('networked-game-surface')).toBeVisible({
-    timeout: 30_000,
-  });
-  await expect(guestPage.getByTestId('networked-game-surface')).toBeVisible({
-    timeout: 30_000,
-  });
-  await advanceToMovement(hostPage, guestPage);
-  return { hostPage, guestPage, match, campaign, identities };
+  return { hostPage, guestPage, match, campaign, identities: identityIds };
 }
 
 async function closeLive(
@@ -587,8 +453,9 @@ test('E2E-14 a viewer that stops acknowledging is bounded and recovers alone @E2
     p2Drop.arm();
     const isolated = await driveUntilPlayer2Capped({
       gmPage,
+      p1Page,
+      matchId: match.matchId,
       p2PlayerId: p2Token.playerId,
-      gmTap,
     });
     const p2IssuedAtCap = isolated.byPlayer[p2Token.playerId]?.issued ?? 0;
     const gmIssuedAtCap = isolated.byPlayer[gmToken.playerId]?.issued ?? 0;
@@ -601,7 +468,7 @@ test('E2E-14 a viewer that stops acknowledging is bounded and recovers alone @E2
 
     // Two further commands: isolation is "stopped growing", not "exactly 64"
     // — a mid-burst refuse is allowed (ServerMatchHostViewerBound).
-    await driveTwoMoreAdvances(gmTap, gmPage);
+    await driveTwoMoreAdvances({ gmPage, p1Page });
     await expect
       .poll(
         () => {
@@ -729,6 +596,10 @@ test('E2E-15 a host restart recovers every authority clause before a new command
   const live = await openLiveMatch(browser, request);
   const { hostPage, guestPage, match, campaign } = live;
   try {
+    // Movement only offers AdvancePhase once every activation is passed.
+    // Pass them on the healthy server, before the baseline read, so the
+    // armed fault still lands on the single AdvancePhase into Shooting.
+    await passActivations(hostPage, guestPage);
     const before = readAuthority(match.matchId);
     // The fixture must actually have produced the authority the letter asks
     // recovery to restore - otherwise "it survived" is vacuous.
@@ -749,7 +620,7 @@ test('E2E-15 a host restart recovers every authority clause before a new command
     }
 
     const startedBefore = await readServerStartMs(request);
-    await armFault(request, 'process-exit-after-commit', match.matchId);
+    await armScopedFault(request, 'process-exit-after-commit', match.matchId);
     // The next command commits, then the process dies before it publishes.
     // The click itself may hang on the dead socket - fire and move on.
     await advancePhase(hostPage, guestPage).catch(() => undefined);
@@ -825,14 +696,7 @@ test('E2E-15 a host restart recovers every authority clause before a new command
     await hostPage.context().setOffline(false);
     await guestPage.context().setOffline(false);
 
-    // The offline window burns the lobby client's maxReconnectAttempts
-    // (2). Production has no HMR document reload, so both pages stay on
-    // the reconnect-limit unavailable panel until the lobby session is
-    // remounted. Reload is the recovery path the pack header already
-    // recorded as what HMR used to provide. Do not accept `pending`.
-    for (const page of [hostPage, guestPage]) {
-      await page.reload({ waitUntil: 'domcontentloaded' });
-    }
+    await Promise.all([hostPage, guestPage].map(resumeSeatAfterRestart));
 
     // The posture strip is the product's own answer to "are commands
     // enabled": the banner's `data-state` is the state
@@ -865,9 +729,12 @@ test('E2E-15 a host restart recovers every authority clause before a new command
         : 'document reload - at least one page reloaded before converging',
     });
 
-    // A NEW command round-trips on the recovered authority and renders on
-    // both surfaces - the phase moves off the one recovery restored.
+    // NEW commands round-trip on the recovered authority and render on
+    // both surfaces - the phase moves off the one recovery restored. The
+    // recovered phase's activations pass first; AdvancePhase does not
+    // auto-pass them.
     const phaseBefore = await hostPage.getByTestId('phase-name').innerText();
+    await passActivations(hostPage, guestPage);
     await advancePhase(hostPage, guestPage);
     for (const page of [hostPage, guestPage]) {
       await expect(page.getByTestId('phase-name')).not.toHaveText(phaseBefore, {

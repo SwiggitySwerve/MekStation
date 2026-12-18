@@ -11,6 +11,7 @@ import type { MultiplayerTokenState } from '@/pages-modules/multiplayer/multipla
 import { LobbyPanel } from '@/components/multiplayer/LobbyPanel';
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
 import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
+import { Button } from '@/components/ui/Button';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import {
   BackToMultiplayerLink,
@@ -193,9 +194,9 @@ function LobbyJoiningState({
 }
 
 function LobbyUnavailableState({
-  reason,
+  onReconnect,
 }: {
-  readonly reason?: string;
+  readonly onReconnect?: () => void;
 }): React.ReactElement {
   return (
     <div
@@ -204,22 +205,23 @@ function LobbyUnavailableState({
     >
       <BackToMultiplayerLink />
       <h1 className="mt-2 text-2xl font-bold">Multiplayer unavailable</h1>
-      <p className="text-text-theme-secondary mt-2 text-sm">
-        This lobby is not connected to a live multiplayer session. Return to the
-        multiplayer hub and try the invite again.
+      <p className="text-text-theme-secondary mt-2 text-sm" role="status">
+        {onReconnect
+          ? 'The connection was lost. Reconnect to load the latest match state.'
+          : 'The server could not attach this lobby to the live multiplayer host. Return to the multiplayer hub and try the invite again.'}
       </p>
-      {reason && (
-        <p className="mt-2 text-xs text-amber-300" role="status">
-          {reason}
-        </p>
+      {onReconnect && (
+        <Button className="mt-4" onClick={onReconnect}>
+          Reconnect
+        </Button>
       )}
     </div>
   );
 }
 
-function multiplayerUnavailableReason(
+function lobbyFailure(
   session: ReturnType<typeof useMultiplayerSession>,
-): string | null {
+): 'binding' | 'retry-limit' | null {
   const reason = session.closedInfo?.reason ?? session.error?.reason ?? '';
   const normalizedReason = reason.toLowerCase();
   if (
@@ -227,10 +229,10 @@ function multiplayerUnavailableReason(
     normalizedReason.includes('bind-failed') ||
     normalizedReason.includes('dispatch-failed')
   ) {
-    return 'The server could not attach this lobby to the live multiplayer host.';
+    return 'binding';
   }
   if (session.closedInfo?.code === 'RECONNECT_LIMIT') {
-    return 'The client reached the reconnect limit without establishing a live session.';
+    return 'retry-limit';
   }
   return null;
 }
@@ -371,9 +373,16 @@ export default function LobbyPage(): React.ReactElement {
 
   if (session.status === 'reload-required') return <ReplayReloadRequired />;
 
-  const unavailableReason = multiplayerUnavailableReason(session);
-  if (unavailableReason) {
-    return <LobbyUnavailableState reason={unavailableReason} />;
+  const failure = lobbyFailure(session);
+  if (failure) {
+    // Reuse cold resume only on an explicit retry. Stale credentials go
+    // back to the vault prompt and terminal binding errors stay closed.
+    const retry = failure === 'retry-limit' && !terminalStaleCredentialRejected;
+    return (
+      <LobbyUnavailableState
+        onReconnect={retry ? () => router.reload() : undefined}
+      />
+    );
   }
 
   if (!resolution || !session.lobbyState) {
