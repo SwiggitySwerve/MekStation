@@ -15,7 +15,7 @@
  * `InteractivePhase`, `useSelectedUnit`, `selectIsGameCompleted`,
  * `useIsGameCompleted`) unchanged.
  *
- * @spec openspec/changes/add-gameplay-ui/specs/gameplay-ui/spec.md
+ * @spec openspec/specs/game-session-management/spec.md
  */
 
 import { createContext, useContext } from 'react';

@@ -1,7 +1,7 @@
 /**
  * The battle header's single primary action: advance the phase.
  *
- * @spec openspec/changes/add-tactical-turn-order-and-phase-rail/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  *   "Phase Progression Controls" ADDED requirement
  */
 

@@ -25,7 +25,7 @@
  * nothing to remove keeps its identity, so a frame the projector does
  * not touch is still the object the authority published.
  *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/gm-authority-redaction/spec.md
+ * @spec openspec/specs/gm-authority-redaction/spec.md
  */
 
 import type {

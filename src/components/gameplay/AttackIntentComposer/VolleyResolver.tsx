@@ -17,7 +17,6 @@
  * with them so the decision reads beside Fire. The desktop band already
  * shows those panels next to Fire and gets no duplicate summary.
  *
- * @spec openspec/changes/attack-phase-intent-composer/specs/tactical-attack-intent/spec.md
  * @spec openspec/specs/tactical-attack-intent/spec.md
  * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */

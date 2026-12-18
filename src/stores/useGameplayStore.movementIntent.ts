@@ -17,7 +17,7 @@
  * totals and the commit declaration) live in
  * `useGameplayStore.movementIntent.composition` and are re-exported here.
  *
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-movement-intent/spec.md
+ * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import { getHeatMovementPenalty } from '@/constants/heat';

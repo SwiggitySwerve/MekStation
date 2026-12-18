@@ -11,7 +11,7 @@
  *     other keys are suppressed. A single handler sees the whole
  *     state bag and can act accordingly.
  *
- * @spec openspec/changes/add-minimap-and-camera-controls/specs/camera-controls/spec.md
+ * @spec openspec/specs/camera-controls/spec.md
  */
 
 import { useEffect } from 'react';

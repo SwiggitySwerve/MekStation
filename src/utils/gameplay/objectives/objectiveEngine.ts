@@ -5,7 +5,7 @@
  * objectives. The engine is a set of pure functions consumed by the
  * game-over check and the per-turn control-detection pass.
  *
- * @spec openspec/changes/add-scenario-objective-engine/specs/scenario-objectives/spec.md
+ * @spec openspec/specs/scenario-objectives/spec.md
  */
 
 import type { IGameState, IUnitGameState } from '@/types/gameplay';

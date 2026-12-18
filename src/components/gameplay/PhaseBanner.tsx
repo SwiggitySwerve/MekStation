@@ -2,7 +2,7 @@
  * Phase Banner Component
  * Displays the current game phase and turn information.
  *
- * @spec openspec/changes/add-gameplay-ui/specs/gameplay-ui/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import React from 'react';

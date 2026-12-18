@@ -14,7 +14,7 @@
  *     (`src/constants/heat.ts`, the heat SSOT);
  *   - ledger totals → `deriveVolleyLedgerTotals` (phase 1).
  *
- * @spec openspec/changes/attack-phase-intent-composer/specs/tactical-attack-intent/spec.md
+ * @spec openspec/specs/tactical-attack-intent/spec.md
  */
 
 import type {

@@ -6,7 +6,7 @@
  * Per `add-replay-timeline-markers` (combat-analytics delta —
  * "Replay Timeline Key-Moment Markers Contract").
  *
- * @spec openspec/changes/add-replay-timeline-markers/specs/combat-analytics/spec.md
+ * @spec openspec/specs/combat-analytics/spec.md
  */
 
 import React, { useMemo } from 'react';

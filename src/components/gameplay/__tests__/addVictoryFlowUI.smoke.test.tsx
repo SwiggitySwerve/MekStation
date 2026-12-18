@@ -13,7 +13,7 @@
  *   3. EventLogDisplay routes DamageApplied through the canonical
  *      `formatDamageEntry` formatter (✓ glyph + standardized text).
  *
- * @spec openspec/changes/add-victory-and-post-battle-summary/tasks.md § 1, § 4, § 7, § 8
+ * @spec openspec/specs/game-session-management/spec.md
  */
 
 import { fireEvent, render, screen, within } from '@testing-library/react';

@@ -17,7 +17,7 @@
  * - sealed-to-actor-until-revealed: the actor and GM receive the fact until
  *   the authoritative phase-finalization boundary makes it public.
  *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/gm-authority-redaction/spec.md
+ * @spec openspec/specs/gm-authority-redaction/spec.md
  */
 
 import type { IAuthorizedViewer } from '../authorization/AuthorizedViewer';

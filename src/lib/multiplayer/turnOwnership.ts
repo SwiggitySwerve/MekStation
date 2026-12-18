@@ -24,7 +24,7 @@
  *     engine identifies the next eligible unit with an unfinished action.
  *     Eligibility changes cannot move a numeric cursor past a pending actor.
  *
- * @spec openspec/changes/complete-multiplayer-game-surface/specs/multiplayer-game-surface/spec.md
+ * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';

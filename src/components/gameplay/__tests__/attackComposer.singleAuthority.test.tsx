@@ -10,7 +10,7 @@
  *    whose handler focuses the working target — never a declaration;
  *  - the composer owns the weapon phase and CombatPlanningPanel stays hidden.
  *
- * @spec openspec/changes/attack-phase-intent-composer/specs/tactical-attack-intent/spec.md
+ * @spec openspec/specs/tactical-attack-intent/spec.md
  */
 
 import { act, render } from '@testing-library/react';

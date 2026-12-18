@@ -10,7 +10,7 @@
  * to-hit value it renders originates from `movement-system` code paths via
  * those selectors — there is NO UI-local movement math in this component tree.
  *
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-movement-intent/spec.md
+ * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import type {

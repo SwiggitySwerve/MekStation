@@ -5,7 +5,7 @@
  * Without a host the bar is unchanged.
  *
  * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
- * @spec openspec/changes/complete-multiplayer-game-surface/specs/multiplayer-game-surface/spec.md
+ * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';

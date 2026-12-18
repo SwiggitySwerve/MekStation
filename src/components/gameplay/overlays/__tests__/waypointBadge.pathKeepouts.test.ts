@@ -5,7 +5,7 @@
  * reserving the anchor chord or the friendly's whole hex.
  *
  * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type {
   IHexCoordinate,

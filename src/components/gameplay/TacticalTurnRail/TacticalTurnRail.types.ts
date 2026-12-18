@@ -4,7 +4,7 @@
  * Separated from the component so tests and stories can import them without
  * pulling in React, which keeps the type surface clean.
  *
- * @spec openspec/changes/add-tactical-turn-order-and-phase-rail/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  *   "Tactical Turn Order Rail" ADDED requirement
  *   "Phase Progression Controls" ADDED requirement
  */

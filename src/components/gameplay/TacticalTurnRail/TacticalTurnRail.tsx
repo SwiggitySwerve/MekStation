@@ -26,7 +26,7 @@
  *   Rail clicks call `onUnitSelect` → `setSelectedUnit` ONLY.
  *   `setActiveUnit` is owned exclusively by the game engine.
  *
- * @spec openspec/changes/add-tactical-turn-order-and-phase-rail/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  *   "Tactical Turn Order Rail" ADDED requirement
  *   "Phase Progression Controls" ADDED requirement
  * @spec openspec/changes/compact-battle-header/specs/tactical-map-interface/spec.md

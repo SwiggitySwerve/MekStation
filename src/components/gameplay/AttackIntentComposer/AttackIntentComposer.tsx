@@ -23,7 +23,7 @@
  * `holdFire`. All rules values arrive through the pure view-model
  * builders in `AttackIntentComposer.model.ts`.
  *
- * @spec openspec/changes/attack-phase-intent-composer/specs/tactical-attack-intent/spec.md
+ * @spec openspec/specs/tactical-attack-intent/spec.md
  */
 
 import React, { useMemo, useState } from 'react';

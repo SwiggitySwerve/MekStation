@@ -6,7 +6,7 @@
  * a replay-then-live event ordering produces the same mirror as a
  * live-only ordering.
  *
- * @spec openspec/changes/complete-multiplayer-game-surface/specs/multiplayer-game-surface/spec.md
+ * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import {

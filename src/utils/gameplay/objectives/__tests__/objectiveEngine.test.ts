@@ -6,7 +6,7 @@
  *   - Objective Control Detection (sole occupancy / contested / vacated)
  *   - Objective-Based Victory Evaluation (Capture / Defend / Breakthrough)
  *
- * @spec openspec/changes/add-scenario-objective-engine/specs/scenario-objectives/spec.md
+ * @spec openspec/specs/scenario-objectives/spec.md
  */
 
 import type { IGameState, IUnitGameState } from '@/types/gameplay';

@@ -7,7 +7,7 @@
  *   and honors no-heat unit profiles.
  * - HEX_COLORS exposes per-movement-type tile colors (walk/run/jump)
  *
- * @spec openspec/changes/add-movement-phase-ui/tasks.md § 3, § 9
+ * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import { render, screen } from '@testing-library/react';

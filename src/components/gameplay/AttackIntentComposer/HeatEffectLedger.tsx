@@ -17,7 +17,7 @@
  * All numbers arrive via the pure ledger model (`buildLedgerModel`) —
  * heat SSOT (`src/constants/heat.ts`) + phase-1 totals.
  *
- * @spec openspec/changes/attack-phase-intent-composer/specs/tactical-attack-intent/spec.md
+ * @spec openspec/specs/tactical-attack-intent/spec.md
  */
 
 import React from 'react';

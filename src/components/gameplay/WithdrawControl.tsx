@@ -12,7 +12,6 @@
  * withdrawing the control renders a non-interactive "Withdrawing"
  * badge instead of the picker (the player cannot cancel it).
  *
- * @spec openspec/changes/add-combat-morale-and-withdrawal/tasks.md § 4.1
  * @spec openspec/specs/combat-morale-and-withdrawal/spec.md (Player Withdrawal Declaration)
  */
 

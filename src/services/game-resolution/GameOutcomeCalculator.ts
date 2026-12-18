@@ -3,8 +3,8 @@
  * Shared logic for calculating game outcomes across quick games and campaign games.
  * Extracts and centralizes victory determination logic.
  *
- * @spec openspec/changes/add-quick-session-mode/proposal.md
- * @spec openspec/changes/add-victory-and-post-battle-summary/design.md (D3)
+ * @spec openspec/specs/quick-session/spec.md
+ * @spec openspec/specs/game-session-management/spec.md
  */
 
 import {

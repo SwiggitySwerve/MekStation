@@ -98,7 +98,7 @@ export interface IInteractiveSessionPhaseContext {
    * `getHostLocationLabel` (optional) picks the location label for the
    * emitted event.
    *
-   * @spec openspec/changes/add-battle-armor-combat/specs/battle-armor-combat/spec.md
+   * @spec openspec/specs/battle-armor-combat/spec.md
    */
   readonly swarmFireOptions?: IResolveSwarmFireOptions;
 }

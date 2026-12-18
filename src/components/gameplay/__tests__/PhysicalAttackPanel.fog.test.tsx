@@ -6,7 +6,6 @@
  * attacker they were raised for.
  *
  * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/add-physical-attack-phase-ui/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen } from '@testing-library/react';

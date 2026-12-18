@@ -14,7 +14,7 @@
  * sits next to the weapons it re-gates. In a narrow panel the label wraps
  * above the segments and the segments share the width, so no option clips.
  *
- * @spec openspec/changes/attack-phase-intent-composer/specs/tactical-attack-intent/spec.md
+ * @spec openspec/specs/tactical-attack-intent/spec.md
  */
 
 import React from 'react';

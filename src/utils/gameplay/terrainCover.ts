@@ -5,7 +5,7 @@
  * cover. This module only answers the latter, so woods/smoke do not trigger
  * partial-cover hit-location behavior.
  *
- * @spec openspec/changes/complete-partial-cover-rules/specs/to-hit-resolution/spec.md
+ * @spec openspec/specs/to-hit-resolution/spec.md
  *        Requirement: Partial Cover Modifier
  */
 
@@ -396,7 +396,7 @@ export function resolveTargetCoverOptions(
  * partial-only `hexProvidesPartialCover`. The argument is the raw
  * `IHex.terrain` string tag; an unrecognised or absent tag yields `false`.
  *
- * @spec openspec/changes/add-ai-terrain-aware-movement/specs/simulation-system/spec.md
+ * @spec openspec/specs/simulation-system/spec.md
  *   Requirement: Terrain-Aware Move Scoring
  */
 export function terrainTagOffersCover(terrain: string | undefined): boolean {

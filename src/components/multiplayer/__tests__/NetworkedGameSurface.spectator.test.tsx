@@ -5,7 +5,7 @@
  * session and exposes NO movement, attack, phase, or concede controls,
  * plus a visible spectator indicator (task 7.2).
  *
- * @spec openspec/changes/add-matchmaking-and-spectator/specs/multiplayer-matchmaking/spec.md
+ * @spec openspec/specs/multiplayer-matchmaking/spec.md
  */
 
 import '@testing-library/jest-dom';

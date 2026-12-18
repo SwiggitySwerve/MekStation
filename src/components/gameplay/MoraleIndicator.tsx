@@ -10,7 +10,7 @@
  * `Contract Morale Tracking` (design D3).
  *
  * @spec openspec/changes/compact-battle-header/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/add-combat-morale-and-withdrawal/tasks.md § 4.3
+ * @spec openspec/specs/combat-morale-and-withdrawal/spec.md
  */
 
 import React from 'react';

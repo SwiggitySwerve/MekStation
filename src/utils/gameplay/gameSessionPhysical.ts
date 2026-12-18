@@ -8,7 +8,7 @@
  * post-attack PSR triggers (target on hit; attacker on charge / kick /
  * DFA miss).
  *
- * @spec openspec/changes/implement-physical-attack-phase/tasks.md
+ * @spec openspec/specs/physical-attack-system/spec.md
  */
 
 import { GamePhase, type IGameSession, type IHexGrid } from '@/types/gameplay';

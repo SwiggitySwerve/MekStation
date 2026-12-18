@@ -18,8 +18,7 @@
  * passes a session snapshot in and gets translated host events, a
  * host-owned command, or a structured rejection back.
  *
- * @spec openspec/changes/add-p2p-game-session-sync/specs/multiplayer-sync/spec.md § 5
- * @spec openspec/changes/add-p2p-game-session-sync/specs/multiplayer-sync/spec.md "Side Ownership"
+ * @spec openspec/specs/multiplayer-sync/spec.md
  */
 
 import type {

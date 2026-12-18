@@ -18,7 +18,7 @@
  * Adjacency is computed via `hexDistance(attacker.position,
  * target.position) === 1`.
  *
- * @spec openspec/changes/add-physical-attack-phase-ui/specs/physical-attack-system/spec.md
+ * @spec openspec/specs/physical-attack-system/spec.md
  */
 
 import {

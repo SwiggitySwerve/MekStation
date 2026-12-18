@@ -7,7 +7,7 @@
  * declined order and focus the player already moved are left alone.
  *
  * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-movement-intent/spec.md
+ * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import '@testing-library/jest-dom';

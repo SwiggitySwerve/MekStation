@@ -16,7 +16,7 @@
  * notification rather than send garbage (D3 / scenario "Rejected intent
  * surfaces without breaking the surface").
  *
- * @spec openspec/changes/complete-multiplayer-game-surface/specs/multiplayer-game-surface/spec.md
+ * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import type { IVolleyGroup } from '@/engine/InteractiveSession.actions.attack';

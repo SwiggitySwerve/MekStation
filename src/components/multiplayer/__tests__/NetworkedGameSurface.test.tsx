@@ -16,7 +16,7 @@ import { axe } from 'jest-axe';
  *   - fog-on rendering never crashes (task 5.3)
  *   - pause overlay / resume / terminal panel (task 6.4)
  *
- * @spec openspec/changes/complete-multiplayer-game-surface/specs/multiplayer-game-surface/spec.md
+ * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 import '@testing-library/jest-dom';
 import type { IClientLifecycleState } from '@/lib/multiplayer/client';

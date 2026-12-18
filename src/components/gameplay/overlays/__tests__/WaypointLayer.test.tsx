@@ -4,7 +4,7 @@
  * 3.4). Proves per-leg cost chips, pivot indicators with facing-change MP, and
  * the pop affordance limited to the last waypoint.
  *
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import '@testing-library/jest-dom';
@@ -502,7 +502,6 @@ describe('WaypointLayer (3.4)', () => {
   });
 
   // @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
-  // @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-map-interface/spec.md
   describe('jump prices a ground-routed dogleg by hex distance', () => {
     // Ground A* routes each leg around terrain and charges turns. A jump flies
     // straight from anchor to anchor with no facing-change charge, so each leg

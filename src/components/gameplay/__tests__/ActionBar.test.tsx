@@ -1,7 +1,7 @@
 /**
  * ActionBar Component Tests
  *
- * @spec openspec/changes/add-gameplay-ui/specs/gameplay-ui/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  * @spec openspec/specs/camera-controls/spec.md
  */
 

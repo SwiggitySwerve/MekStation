@@ -17,7 +17,7 @@
  * - Returns a stable empty projection when `session` is null so consumers
  *   don't need null-checks on every render.
  *
- * @spec openspec/changes/add-tactical-turn-order-and-phase-rail/specs/game-session-management/spec.md
+ * @spec openspec/specs/game-session-management/spec.md
  *   "Tactical Phase Queue Projection" ADDED requirement
  */
 

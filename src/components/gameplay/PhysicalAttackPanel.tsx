@@ -31,8 +31,8 @@
  *     until the player advances past the PhysicalAttack phase.
  *
  * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/add-physical-attack-phase-ui/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/add-physical-attack-phase-ui/specs/physical-attack-system/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/physical-attack-system/spec.md
  */
 
 import React, { useCallback, useMemo, useState } from 'react';

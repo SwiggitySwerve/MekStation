@@ -2,7 +2,7 @@
  * ReplayControls Component
  * VCR-style playback control buttons for replaying game events.
  *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
+ * @spec openspec/specs/audit-timeline/spec.md
  */
 
 import React from 'react';

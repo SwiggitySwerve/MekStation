@@ -29,7 +29,7 @@
  * upright.
  *
  * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import React from 'react';

@@ -12,7 +12,7 @@
  * Reducers are exported as standalone pure functions (unit-testable
  * without the store), mirroring `useGameplayStore.movementIntent`.
  *
- * @spec openspec/changes/attack-phase-intent-composer/specs/tactical-attack-intent/spec.md
+ * @spec openspec/specs/tactical-attack-intent/spec.md
  * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 

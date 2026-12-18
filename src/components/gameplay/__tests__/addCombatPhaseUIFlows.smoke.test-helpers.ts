@@ -11,7 +11,7 @@
  *  - WeaponSelector: destroyed / no-ammo / out-of-range badges
  *    appear; toggling a weapon via checkbox calls `onToggle`.
  *
- * @spec openspec/changes/add-combat-phase-ui-flows/tasks.md (in-flight)
+ * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';

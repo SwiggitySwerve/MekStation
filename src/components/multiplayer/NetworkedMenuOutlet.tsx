@@ -1,4 +1,4 @@
-// @spec openspec/changes/complete-multiplayer-game-surface/specs/multiplayer-game-surface/spec.md
+// @spec openspec/specs/multiplayer-game-surface/spec.md
 import React from 'react';
 import { createPortal } from 'react-dom';
 

@@ -3,8 +3,7 @@ import Head from 'next/head';
  * Game Session Page
  * Main gameplay interface for an active game session.
  *
- * @spec openspec/changes/add-gameplay-ui/specs/gameplay-ui/spec.md
- * @spec openspec/changes/add-movement-phase-ui/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { useRouter } from 'next/router';
 import React, { useEffect, useMemo } from 'react';

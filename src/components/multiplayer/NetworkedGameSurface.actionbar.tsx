@@ -13,7 +13,7 @@
  * passes it down, so the single-source-of-truth for selection stays in
  * the surface and the bar stays a thin, testable presentational unit.
  *
- * @spec openspec/changes/complete-multiplayer-game-surface/specs/multiplayer-game-surface/spec.md
+ * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import React from 'react';

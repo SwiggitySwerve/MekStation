@@ -1,4 +1,4 @@
-// @spec openspec/changes/complete-multiplayer-game-surface/specs/multiplayer-game-surface/spec.md
+// @spec openspec/specs/multiplayer-game-surface/spec.md
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 

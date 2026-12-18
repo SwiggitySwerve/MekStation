@@ -1,7 +1,6 @@
 /**
  * Render tests for the WithdrawControl component.
  *
- * @spec openspec/changes/add-combat-morale-and-withdrawal/tasks.md § 4.4
  * @spec openspec/specs/combat-morale-and-withdrawal/spec.md (Player Withdrawal Declaration — sticky, cannot cancel)
  * @spec openspec/specs/tactical-map-interface/spec.md (Command Preview Lifecycle — irreversible outcomes previewed before commit)
  */

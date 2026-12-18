@@ -2,7 +2,7 @@
  * Action Bar Component
  * Phase-specific action buttons for the gameplay view.
  *
- * @spec openspec/changes/add-gameplay-ui/specs/gameplay-ui/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  * @spec openspec/specs/camera-controls/spec.md
  */
 

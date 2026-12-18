@@ -15,7 +15,6 @@
  * (single lock, primary-first groups) — here `commitComposedVolley` no-ops
  * without an interactive session, which is exactly the zero-commit check.
  *
- * @spec openspec/changes/attack-phase-intent-composer/specs/tactical-attack-intent/spec.md
  */
 
 import '@testing-library/jest-dom';

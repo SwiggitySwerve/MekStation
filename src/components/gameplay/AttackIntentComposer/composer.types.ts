@@ -12,7 +12,7 @@
  * `src/constants/heat.ts`) — there is NO UI-local attack math in this
  * component tree.
  *
- * @spec openspec/changes/attack-phase-intent-composer/specs/tactical-attack-intent/spec.md
+ * @spec openspec/specs/tactical-attack-intent/spec.md
  */
 
 import type {

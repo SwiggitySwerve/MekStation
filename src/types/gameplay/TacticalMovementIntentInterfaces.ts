@@ -15,7 +15,7 @@
  * Costs and rules come from `movement-system` code paths; there is NO
  * UI-local MP math in this module.
  *
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-movement-intent/spec.md
+ * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import type { Facing, IHexCoordinate, MovementType } from './HexGridInterfaces';

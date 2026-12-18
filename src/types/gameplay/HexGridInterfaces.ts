@@ -2,7 +2,7 @@
  * Hex Grid Interfaces
  * Core type definitions for the hex grid system.
  *
- * @spec openspec/changes/add-hex-grid-system/specs/hex-grid-system/spec.md
+ * @spec openspec/specs/hex-coordinate-system/spec.md
  */
 
 // =============================================================================

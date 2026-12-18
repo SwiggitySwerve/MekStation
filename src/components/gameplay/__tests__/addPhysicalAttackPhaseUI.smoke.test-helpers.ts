@@ -16,7 +16,7 @@
  *    and commitPhysicalAttack pushes a `PhysicalAttackDeclared` event
  *    onto the underlying session.
  *
- * @spec openspec/changes/add-physical-attack-phase-ui/tasks.md
+ * @spec openspec/specs/physical-attack-system/spec.md
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';
