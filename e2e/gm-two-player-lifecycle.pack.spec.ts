@@ -13,6 +13,16 @@
  * successor U1e which adds its row to this file under the same group; row A
  * pins that their sentences collide with none of the five driven here.
  *
+ * SEALED UNDER TURN SEQUENCE VERSION 4: a unit's movement lock commits its
+ * move, so a `MovementDeclared` is public from that lock on
+ * (`deriveTacticalWireFacts`, tacticalLifecycleState.ts:183-210) and a
+ * `GoProne` can no longer hold `sealed`. A weapon attack stays sealed until
+ * the last active unit's lock appends `AttacksRevealed`. Row A therefore puts
+ * the GUEST first, passes Movement, has the guest declare a real attack
+ * through its own Target control while the host's activation is still
+ * pending (`sealed`), and lets the host's Pass reveal it (`finalized`) -
+ * the same disclosure the privacy pack proves on the wire.
+ *
  * Row B (unit U1e) drives those two, on its own match, through the same
  * harness, and asserts the same five obligations through the same
  * `capturePosture` - so the letter cannot be met one way in one row and
@@ -66,30 +76,43 @@
  * openspec/planning/2026-09-12-roadmap-completion/evidence/u1c-local-20260916.json
  *
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md (E2E-75)
+ * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  * @tags @lifecycle-pack @E2E-75
  */
 
 import { expect, test, type Page } from '@playwright/test';
-import crypto from 'node:crypto';
 
-import type { IClientLifecycleState } from '@/lib/multiplayer/tacticalLifecycleState';
+import type {
+  IClientLifecycleState,
+  FinalizedTacticalPhase,
+} from '@/lib/multiplayer/tacticalLifecycleState';
 
+import { COMMANDS_PAUSED_HINT } from '@/components/multiplayer/TacticalLifecycleStateBanner';
 import { tacticalCommandAvailability } from '@/lib/multiplayer/tacticalCommandGate';
 import { deriveTacticalLifecyclePosture } from '@/lib/multiplayer/tacticalLifecycleState';
+import { GamePhase } from '@/types/gameplay/GameSessionCoreTypes';
 
 import {
   advancePhase,
   deleteIdentities,
   launchOneVersusOne,
   openContextPage,
+  pass,
+  passActivation,
+  passActivations,
 } from './helpers/gmTwoPlayerMatchFlow';
 import { unitIdOnSide } from './helpers/gmTwoPlayerRewind';
+import { aimWheelAtFirstTarget } from './helpers/sharedBattle';
 
 const HOST_PASSWORD = 'LifecycleHost123!';
 const GUEST_PASSWORD = 'LifecycleGuest123!';
 
 /** The sr-only refusal node the gate renders, and controls point at. */
 const REFUSAL_LOCATOR = '#networked-action-refusal';
+
+/** Wire event types row A reads off the guest's own delivery. */
+const ATTACK_DECLARED = 'attack_declared';
+const ATTACKS_REVEALED = 'attacks_revealed';
 
 /** The postures tacticalCommandGate.ts:37-48 refuses, named off its keys. */
 const GATED_STATES: ReadonlySet<string> = new Set([
@@ -132,12 +155,16 @@ const POSTURE_CONDITION: Readonly<
       readonly client?: Partial<IClientLifecycleState>;
       readonly sealedChoiceAwaitingReveal?: boolean;
       readonly finalizationLanded?: boolean;
+      readonly finalizedPhase?: FinalizedTacticalPhase;
     }
   >
 > = {
   live: {},
   sealed: { sealedChoiceAwaitingReveal: true },
-  finalized: { finalizationLanded: true },
+  finalized: {
+    finalizationLanded: true,
+    finalizedPhase: GamePhase.WeaponAttack,
+  },
   syncing: { client: { recoveringFromGap: true } },
   behind: { client: { ready: false } },
   pending: { client: { pendingIntentCount: 1 } },
@@ -162,6 +189,8 @@ interface ILifecycleHarness {
   } | null;
   /** Send one raw client->server frame on the page's own socket. */
   send(frame: WireFrame): void;
+  /** How many forwarded events of `type` reached the page, live or replayed. */
+  deliveredCount(type: string): number;
   /** Swallow the next delivered frame once, opening a gap. */
   dropNextDelivery(): void;
   /** Swallow the page's next outbound `Intent` once, so it never settles. */
@@ -203,6 +232,8 @@ test('E2E-75 lifecycle postures are distinct, announced and correctly gated @lif
       guestPassword: GUEST_PASSWORD,
       // Several phase advances are driven below; 5 would end the match.
       turnLimit: '20',
+      // The guest acts first, so it can declare while the host is pending.
+      first: 'guest',
     });
     identityIds = live.identityIds;
     matchId = live.match.matchId;
@@ -212,31 +243,81 @@ test('E2E-75 lifecycle postures are distinct, announced and correctly gated @lif
     // FINDING. Measured: both surfaces report `live` after this.
     await guestPage.reload();
     await hostPage.reload();
-    // The GoProne below is refused while the host is still away; see
+    // Engine intents are refused while the host is still away; see
     // waitForRejoin.
     await waitForRejoin(hostPage, guestPage);
 
     await capturePosture(guestPage, 'live', seenText, evidence);
 
-    // sealed: a real GoProne on the guest's socket - the UI path needs a hex
-    // selection with no stable locator (privacy pack :117-143).
-    sendGoProne(harness, await unitIdOnSide(guestPage, 'opponent'));
-    await capturePosture(guestPage, 'sealed', seenText, evidence);
+    // Movement passes whole: under version 4 a locked move is public, so
+    // nothing in this phase can hold `sealed`. Its close is a Movement
+    // finalization, read here only so the attack reveal below can be told
+    // apart from it.
+    await passActivations(guestPage, hostPage);
+    await advancePhase(guestPage, hostPage);
+    for (const page of [hostPage, guestPage]) {
+      await expect(page.getByTestId('phase-name')).toHaveText('Shooting', {
+        timeout: 30_000,
+      });
+    }
+    await expect(pass(guestPage)).toBeEnabled({ timeout: 20_000 });
+    await expect
+      .poll(() => postureState(guestPage), { timeout: 30_000 })
+      .toBe('finalized');
+    const movementFinalText = await bannerText(guestPage);
 
-    // finalized: the phase the declaration was sealed in closes.
-    await advancePhase(hostPage, guestPage);
+    // sealed: the guest fires through its own Target control while the
+    // host's activation is still pending. Its own `AttackDeclared` reaches
+    // it; `AttacksRevealed` cannot, because the host has not locked.
+    await declareAttack(
+      guestPage,
+      await unitIdOnSide(guestPage, 'player'),
+      harness,
+    );
+    await capturePosture(guestPage, 'sealed', seenText, evidence);
+    await expect(pass(hostPage)).toBeEnabled({ timeout: 20_000 });
+    expect(harness.deliveredCount(ATTACKS_REVEALED)).toBe(0);
+    expect(await postureState(guestPage)).toBe('sealed');
+
+    // finalized: the host's Pass is the phase's last lock, which appends
+    // `AttacksRevealed`. A NEW finalization, not the Movement one above.
+    await passActivation(hostPage);
+    await expect
+      .poll(() => harness.deliveredCount(ATTACKS_REVEALED), { timeout: 30_000 })
+      .toBeGreaterThan(0);
     await capturePosture(guestPage, 'finalized', seenText, evidence);
+    expect(evidence.at(-1)?.text).not.toBe(movementFinalText);
+    for (const page of [hostPage, guestPage]) {
+      await expect(page.getByTestId('phase-name')).toHaveText('Shooting');
+    }
 
     // syncing: one delivery withheld, answering ReplayEnd held so it holds.
+    // Every activation is spent BEFORE the arm (asserted, not assumed), so
+    // the dropped delivery belongs to the Shooting close rather than a pass,
+    // and the close's later deliveries are what expose the gap.
+    await passActivations(hostPage, guestPage);
+    for (const page of [hostPage, guestPage]) {
+      await expect(pass(page)).toHaveCount(0);
+    }
     harness.holdReplayEnd();
     harness.dropNextDelivery();
     await advancePhase(hostPage, guestPage);
     await capturePosture(guestPage, 'syncing', seenText, evidence);
     // Released first: `syncing` outranks `behind` and would absorb it.
     harness.releaseReplayEnd();
+    // Convergence, not merely "left syncing": the recovered guest lands on
+    // the host's phase, past Shooting, with the close as its finalization.
     await expect
       .poll(() => postureState(guestPage), { timeout: 30_000 })
-      .not.toBe('syncing');
+      .toBe('finalized');
+    await expect(hostPage.getByTestId('phase-name')).not.toHaveText(
+      'Shooting',
+      { timeout: 30_000 },
+    );
+    await expect(guestPage.getByTestId('phase-name')).toHaveText(
+      await hostPage.getByTestId('phase-name').innerText(),
+      { timeout: 30_000 },
+    );
 
     // behind: socket death plus ONE refused reopen (two abandons the session
     // at maxReconnectAttempts: 2), ReplayEnd held again - it is the only frame
@@ -419,7 +500,7 @@ test('E2E-75 lifecycle postures pending and blocked are distinct, announced and 
  *
  * THE GUEST IS PASSED FIRST, and that is a measurement rather than a style.
  * `advancePhase` takes the FIRST page whose control is enabled
- * (helpers/gmTwoPlayerMatchFlow.ts:117-146); with the host first, eight
+ * (helpers/gmTwoPlayerTurns.ts:84-106); with the host first, eight
  * advances ran without the guest ever clicking and the drive failed `Guest
  * never reached pending; last posture finalized`. Both row-B faults are armed
  * on the guest's own socket, so the drive has to prefer the guest and fall
@@ -431,6 +512,21 @@ test('E2E-75 lifecycle postures pending and blocked are distinct, announced and 
  * self-pauses and its phase control DETACHES, so the advance that DELIVERS the
  * collision can be the advance whose click loses its target. A lost click is
  * only a lost click; a genuinely stuck drive still runs out of attempts.
+ *
+ * Each attempt passes the pending activations before the advance, because
+ * the advance never auto-passes and the phase cannot lock until they are
+ * done. A pass is itself one of the guest's own intents and deliveries, so
+ * an armed fault may fire on it; a dropped pass can leave the phase unable
+ * to lock, which is the same tolerated throw.
+ *
+ * Under version 4 that is how both arms land, with no re-arm needed after
+ * the passes. `pending`: the host holds the first activation, so the first
+ * guest intent the drive sends is its own Pass, which the armed drop
+ * swallows; the server never moves the activation on and the pass loop
+ * times out on an unchanged actor. `blocked`: the guest still holds that
+ * same activation and its Pass stays enabled (the gate allows `pending`),
+ * so the next drive re-sends Pass, the server accepts it, and the armed
+ * collision fires on the first delivery answering it.
  */
 async function driveUntilPosture(
   guestPage: Page,
@@ -440,6 +536,7 @@ async function driveUntilPosture(
   for (let attempt = 0; attempt < 8; attempt += 1) {
     if ((await postureState(guestPage)) === state) return;
     try {
+      await passActivations(guestPage, hostPage);
       await advancePhase(guestPage, hostPage);
     } catch {
       // See above.
@@ -468,6 +565,7 @@ function postureOf(
     client: { ...IDLE_CLIENT, ...condition.client },
     sealedChoiceAwaitingReveal: condition.sealedChoiceAwaitingReveal ?? false,
     finalizationLanded: condition.finalizationLanded ?? false,
+    finalizedPhase: condition.finalizedPhase,
     projectionSignal: null,
   });
   expect(posture.state).toBe(state);
@@ -512,9 +610,22 @@ async function capturePosture(
   await expect
     .poll(() => postureState(page), { timeout, intervals: [100] })
     .toBe(state);
-  // 2. Persistent text: the banner renders on every posture (:19-25).
-  const text = (await banner.innerText()).trim();
-  expect(text.length).toBeGreaterThan(0);
+  // 2. Persistent text: the banner renders on every posture (:19-25). The
+  //    primary sentence is its own node, so the paused suffix the banner
+  //    appends for a closed gate can never be mistaken for the posture's
+  //    message - each is asserted exactly, separately.
+  const text = (
+    await page.getByTestId('tactical-lifecycle-message').innerText()
+  ).trim();
+  expect(text).toBe(postureOf(state).message);
+  const gateClosed = !tacticalCommandAvailability(postureOf(state)).available;
+  const paused = page.getByTestId('tactical-lifecycle-commands-paused');
+  if (gateClosed) {
+    await expect(paused).toHaveCount(1);
+    expect((await paused.innerText()).trim()).toBe(COMMANDS_PAUSED_HINT);
+  } else {
+    await expect(paused).toHaveCount(0);
+  }
   // 3. Announcement. `status` is not a name-from-content role, so the banner
   //    has no accessible NAME (measured: a name-filtered query resolves
   //    nothing); what is announced is the live region's CONTENT, atomically.
@@ -530,12 +641,14 @@ async function capturePosture(
   const gateRefused = (await refusal.count()) > 0;
   const refusalReason = gateRefused ? (await refusal.innerText()).trim() : null;
   expect(gateRefused).toBe(GATED_STATES.has(state));
+  expect(gateRefused).toBe(gateClosed);
   if (refusalReason !== null) expect(refusalReason.length).toBeGreaterThan(0);
   // Evidence: the platform's accessibility tree, asserted to carry this
   // posture's sentence. Never compared between postures - that would gate on
   // sibling chrome this row does not own.
   const ariaSnapshot = await banner.ariaSnapshot();
   expect(ariaSnapshot).toContain(text);
+  if (gateClosed) expect(ariaSnapshot).toContain(COMMANDS_PAUSED_HINT);
   evidence.push({ state, text, gateRefused, refusalReason, ariaSnapshot });
 }
 
@@ -589,20 +702,32 @@ async function pauseOverlayShown(page: Page): Promise<boolean> {
   return (await page.getByTestId('match-pause-overlay').count()) > 0;
 }
 
-/** One real `GoProne`; the engine answers `MovementDeclared`, sealed. */
-function sendGoProne(harness: ILifecycleHarness, unitId: string): void {
-  const identity = harness.identity;
-  if (identity === null) {
-    throw new Error('No envelope identity was observed on this page socket');
-  }
-  harness.send({
-    kind: 'Intent',
-    matchId: identity.matchId,
-    ts: new Date().toISOString(),
-    playerId: identity.playerId,
-    intentId: `lifecycle-pack-${crypto.randomUUID()}`,
-    intent: { kind: 'GoProne', unitId },
-  });
+/** The banner's rendered primary sentence, trimmed, without any suffix. */
+async function bannerText(page: Page): Promise<string> {
+  return (
+    await page.getByTestId('tactical-lifecycle-message').innerText()
+  ).trim();
+}
+
+/**
+ * The shooter aims one ready mount from its weapon wheel at `targetId` (the
+ * 1v1's only reachable target) and fires, as a player does (the privacy
+ * pack's `declareShot`, without its wire tap), then waits for its own
+ * committed `AttackDeclared` to come back on its socket.
+ */
+async function declareAttack(
+  page: Page,
+  targetId: string,
+  harness: ILifecycleHarness,
+): Promise<void> {
+  const declaredBefore = harness.deliveredCount(ATTACK_DECLARED);
+  await expect(pass(page)).toBeEnabled({ timeout: 20_000 });
+  const aim = await aimWheelAtFirstTarget(page);
+  expect(aim.targetId).toBe(targetId);
+  await aim.fire.click();
+  await expect
+    .poll(() => harness.deliveredCount(ATTACK_DECLARED), { timeout: 15_000 })
+    .toBeGreaterThan(declaredBefore);
 }
 
 /**
@@ -622,6 +747,16 @@ async function installLifecycleHarness(page: Page): Promise<ILifecycleHarness> {
   let refuseReopens = 0;
   const withheld: string[] = [];
   let release: (() => void) | null = null;
+  // Counted only for frames actually forwarded to the page, so a dropped
+  // delivery is never counted as one the client saw.
+  const delivered = new Map<string, number>();
+  const countDelivered = (frame: WireFrame | null): void => {
+    if (frame === null) return;
+    for (const event of eventsOfFrame(frame)) {
+      const type = stringField(event, 'type');
+      if (type !== null) delivered.set(type, (delivered.get(type) ?? 0) + 1);
+    }
+  };
 
   await page.routeWebSocket(
     (url) => url.pathname === '/api/multiplayer/socket',
@@ -678,10 +813,12 @@ async function installLifecycleHarness(page: Page): Promise<ILifecycleHarness> {
           if (twin === null) {
             throw new Error('Delivered frame could not be collided');
           }
+          countDelivered(frame);
           route.send(message);
           route.send(twin);
           return;
         }
+        countDelivered(frame);
         route.send(message);
       });
       release = () => {
@@ -707,6 +844,7 @@ async function installLifecycleHarness(page: Page): Promise<ILifecycleHarness> {
       if (sendToServer === null) throw new Error('No server handle yet');
       sendToServer(JSON.stringify(frame));
     },
+    deliveredCount: (type) => delivered.get(type) ?? 0,
     dropNextDelivery: () => {
       dropDelivery = true;
     },
@@ -741,6 +879,22 @@ function parseFrame(message: unknown): WireFrame | null {
   return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
     ? (parsed as WireFrame)
     : null;
+}
+
+/** Every event object a frame carries, live (`Event`) or replayed. */
+function eventsOfFrame(frame: WireFrame): readonly WireFrame[] {
+  const kind = stringField(frame, 'kind');
+  if (kind === 'Event') {
+    const event = objectField(frame, 'event');
+    return event === null ? [] : [event];
+  }
+  if (kind !== 'ReplayChunk') return [];
+  const events = frame['events'];
+  if (!Array.isArray(events)) return [];
+  return events.filter(
+    (event): event is WireFrame =>
+      typeof event === 'object' && event !== null && !Array.isArray(event),
+  );
 }
 
 /** A twin of one delivered frame: same sequence, different event identity. */
