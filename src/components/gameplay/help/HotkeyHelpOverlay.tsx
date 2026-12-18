@@ -31,7 +31,7 @@
  * (battleScreenGuide), only while Help is open. A fine pointer gets a note
  * that clicks stand in for taps and the wheel zooms.
  *
- * @spec openspec/changes/add-minimap-and-camera-controls/specs/camera-controls/spec.md
+ * @spec openspec/specs/camera-controls/spec.md
  * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 
@@ -71,12 +71,7 @@ const TOUCH_CAMERA =
 /** Battle surfaces route a model tap to inspect (GameplayLayout.mapPanel). */
 const TOUCH_INSPECT = 'Tap a unit model to see its details.';
 
-/**
- * Touch help for the host layout. Compact battle keeps the movement dock and
- * commit in the Orders panel; desktop battle keeps them in the current order;
- * the standard board toggles selection on tap and centres on double-tap.
- * Every layout commits through the composer's Lock In (BudgetResolver).
- */
+/** Live battles share their controls. Only a standalone board uses double-tap. */
 function touchHelp(
   surface: ReturnType<typeof useBattleSurface>,
 ): readonly string[] {
@@ -87,13 +82,9 @@ function touchHelp(
       TOUCH_CAMERA,
     ];
   return [
-    surface.desktop
-      ? 'Tap a hex to plot a move, then choose a mode in the current order and tap Lock In.'
-      : 'Tap a hex to plot a move, then open Orders to choose a mode and tap Lock In.',
+    'Tap a hex to plot a move, then open Orders to choose a mode and tap Lock In.',
     TOUCH_INSPECT,
-    surface.desktop
-      ? 'Tap the unit chip, or pick an ally in Team units, to focus the camera on it.'
-      : 'Tap the Mech name to see your roster. Pick an ally to focus the camera or tap the focused ally to see the battlefield.',
+    'Tap the Mech name to see your roster. Pick an ally to focus the camera or tap the focused ally to see the battlefield.',
     TOUCH_CAMERA,
   ];
 }
@@ -126,6 +117,7 @@ interface IHotkeyEntry {
 }
 
 interface IHotkeyGroup {
+  readonly battleOnly?: boolean;
   readonly title: string;
   readonly entries: readonly IHotkeyEntry[];
 }
@@ -175,11 +167,18 @@ const HOTKEY_GROUPS: readonly IHotkeyGroup[] = [
   },
   {
     title: 'Combat',
+    battleOnly: true,
     entries: [
+      { keys: ['\u2191', '\u2193'], description: 'Browse the weapon wheel' },
       {
-        keys: ['1', '…', '5'],
-        description: 'Select weapon slots (when defined)',
+        keys: ['Home', 'End'],
+        description: 'Jump to the first or last available weapon',
       },
+      {
+        keys: ['Enter', 'Space'],
+        description: 'Choose the highlighted weapon',
+      },
+      { keys: ['Esc'], description: 'Cancel a weapon preview' },
     ],
   },
   {
@@ -288,6 +287,7 @@ export function HotkeyHelpOverlay({
   const surface = useBattleSurface();
 
   if (!open) return null;
+  const groups = HOTKEY_GROUPS.filter((group) => !group.battleOnly || surface);
 
   return (
     <div
@@ -361,7 +361,7 @@ export function HotkeyHelpOverlay({
               <ShotSymbolKey />
             </section>
           )}
-          {HOTKEY_GROUPS.map((group) => (
+          {groups.map((group) => (
             <section
               key={group.title}
               data-testid={`hotkey-group-${group.title.toLowerCase()}`}

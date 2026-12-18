@@ -20,6 +20,6 @@ export const BATTLE_SCREEN_GUIDE: readonly string[] = [
   'Tap an enemy on the map or use the numbered list on the left, ranked by hit chance. The same number marks that enemy on the map. Tap the target name to compare, or swipe it to cycle.',
   'Tap the current weapon before you aim to keep it while picking a second one. With a target selected, tap the weapon to add or remove its shot. Tap + to add the next available weapon. Undo removes the last shot.',
   'Choose left, straight or right on the three hexes to lock the torso. You can change it until you fire. Check the new rolls and the heat beside the flame.',
-  'Fire sends the volley. The pause icon holds fire for this unit. At the end of shooting, tap the shot count to review results.',
+  'Fire sends the volley. With no shots assigned, tap the pause icon to Hold Fire for this unit. At the end of shooting, tap the shot count to review results.',
   'In Shooting results, a near miss means the penalty made the difference. Stopped by cover means the roll succeeded and cover intercepted the shot.',
 ];

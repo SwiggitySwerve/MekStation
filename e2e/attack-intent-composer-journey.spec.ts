@@ -179,6 +179,22 @@ test.describe('attack intent composer journey @game @command-screen @combat', ()
     await expect(page.getByTestId('weapon-assignment-' + weaponId)).toHaveText(
       /^#\d+$/,
     );
+    // The desktop wheel has space to separate the arm, odds and target
+    // number, even on an assigned weapon. Keep them on a single line.
+    const mount = page.getByTestId('weapon-toggle-' + weaponId);
+    const parts = await mount
+      .locator(':scope > [data-testid]')
+      .evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const { left, right, top, height } = node.getBoundingClientRect();
+          return { left, right, center: top + height / 2 };
+        }),
+      );
+    expect(parts).toHaveLength(3);
+    for (const [index, part] of parts.slice(1).entries()) {
+      expect(Math.abs(part.center - parts[index].center)).toBeLessThan(1);
+      expect(part.left - parts[index].right).toBeGreaterThanOrEqual(5);
+    }
     await expect(page.getByTestId('volley-group-' + enemyId)).toHaveAttribute(
       'data-volley-primary',
       'true',

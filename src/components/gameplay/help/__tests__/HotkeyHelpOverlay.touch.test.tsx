@@ -1,10 +1,7 @@
 /**
- * On a coarse (touch) pointer the help dialog leads with touch help that
- * matches the layout it opens in: compact battle (Orders, unit chip, Team
- * units, tap a model for details), desktop battle (current order), or the
- * standard board (tap selects, double-tap centres). The keyboard-only `?`
- * hint badge stays hidden on touch; a fine pointer keeps the keyboard-only
- * dialog and the badge.
+ * Live touch controls use Orders and the Mech name at every width.
+ * On a standard board, tap selects and double-tap centres. Only a fine
+ * pointer gets the keyboard hint badge.
  *
  * @spec openspec/specs/camera-controls/spec.md
  * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
@@ -94,29 +91,20 @@ describe('HotkeyHelpOverlay on touch', () => {
     ).toBe(screen.getByTestId('hotkey-group-touch'));
   });
 
-  it('names the compact movement, roster and model controls', () => {
-    mockPointer(true);
-    renderIn('compact');
+  it.each(['compact', 'desktop'] as const)(
+    'names the shared movement, roster and model controls in %s play',
+    (layout) => {
+      mockPointer(true);
+      renderIn(layout);
 
-    expect(touchLines()).toEqual([
-      'Tap a hex to plot a move, then open Orders to choose a mode and tap Lock In.',
-      'Tap a unit model to see its details.',
-      'Tap the Mech name to see your roster. Pick an ally to focus the camera or tap the focused ally to see the battlefield.',
-      'On the 2D map, pinch to zoom and drag to pan. In 3D, drag to orbit.',
-    ]);
-  });
-
-  it('points desktop battle at the current order', () => {
-    mockPointer(true);
-    renderIn('desktop');
-
-    const lines = touchLines();
-    expect(lines[0]).toBe(
-      'Tap a hex to plot a move, then choose a mode in the current order and tap Lock In.',
-    );
-    expect(lines).toContain('Tap a unit model to see its details.');
-    expect(lines.join(' ')).not.toMatch(/open Orders/);
-  });
+      expect(touchLines()).toEqual([
+        'Tap a hex to plot a move, then open Orders to choose a mode and tap Lock In.',
+        'Tap a unit model to see its details.',
+        'Tap the Mech name to see your roster. Pick an ally to focus the camera or tap the focused ally to see the battlefield.',
+        'On the 2D map, pinch to zoom and drag to pan. In 3D, drag to orbit.',
+      ]);
+    },
+  );
 
   it('keeps tap-to-select and double-tap-to-centre on the standard board', () => {
     mockPointer(true);

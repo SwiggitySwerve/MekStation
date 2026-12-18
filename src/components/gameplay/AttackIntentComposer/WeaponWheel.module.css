@@ -194,6 +194,8 @@
 .wheel[data-desktop] .mount button {
   font-size: 13px;
   padding-inline: 9px;
+  /* Keep the location, odds and target number distinct after assignment. */
+  gap: 5px;
 }
 .wheel[data-desktop] :is(.part, .contact, .mount strong) {
   font-size: 12px;

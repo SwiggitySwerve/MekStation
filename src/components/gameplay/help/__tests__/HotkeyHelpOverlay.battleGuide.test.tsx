@@ -149,6 +149,20 @@ describe('HotkeyHelpOverlay battle screen guide', () => {
     expect(text).toMatch(/Fire sends.*volley/i);
   });
 
+  it.each(['compact', 'desktop'] as const)(
+    'shows wheel shortcuts and explains how to hold fire in %s play',
+    (layout) => {
+      mockPointer(false);
+      renderIn(layout);
+      const combat = screen.getByTestId('hotkey-group-combat');
+      expect(combat).toHaveTextContent(/Browse.*weapon wheel/i);
+      expect(combat).toHaveTextContent(/Enter.*Space.*choose.*weapon/i);
+      expect(combat).not.toHaveTextContent(/weapon slots/i);
+      expect(guideText()).toMatch(/Undo.*last shot.*Hold Fire/i);
+      expect(guideText()).toMatch(/Hold Fire.*empty|no shots.*Hold Fire/i);
+    },
+  );
+
   it('explains the camera and the difference between a near miss and a cover hit', () => {
     mockPointer(true);
     renderIn('compact');
@@ -182,6 +196,7 @@ describe('HotkeyHelpOverlay battle screen guide', () => {
     renderIn('standard');
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByText(/weapon wheel/i)).not.toBeInTheDocument();
     expect(
       screen.queryByTestId('hotkey-group-battle-screen'),
     ).not.toBeInTheDocument();
