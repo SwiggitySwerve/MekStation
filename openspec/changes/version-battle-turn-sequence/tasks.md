@@ -9,9 +9,9 @@
 
 - [x] 2.1 Connect local controls and AI, Solo Operations and server commands.
 - [x] 2.2 Show movement through lock, phase-specific actions and shooting results.
-- [ ] 2.3 Verify seat ownership, concealed orders, reconnect and the two physical windows.
+- [x] 2.3 Verify seat ownership, concealed orders, reconnect and the two physical windows.
 
 ## 3. Verification
 
-- [ ] 3.1 Verify direct, automated and recovered play with old and new openings.
-- [ ] 3.2 Exercise the playable routes, record limits and run affected project checks.
+- [x] 3.1 Verify direct, automated and recovered play with old and new openings.
+- [x] 3.2 Exercise the playable routes, run affected project checks and record limits in [the shared battle review](../../../docs/audits/2026-12-18-shared-battle.md).
