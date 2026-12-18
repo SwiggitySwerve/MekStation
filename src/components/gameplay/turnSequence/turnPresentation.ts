@@ -2,6 +2,7 @@
 import {
   GamePhase,
   GameSide,
+  GameStatus,
   LockState,
   type IGameState,
   type IInitiativeRolledPayload,
@@ -47,6 +48,8 @@ function stageName(phase: GamePhase, early: boolean): string {
 }
 
 export function turnStage(state: IGameState): string {
+  if (state.status === GameStatus.Completed)
+    return state.result ? battleOutcomeLabel(state.result.winner) : 'Complete';
   return stageName(state.phase, isEarlyPhysical(state));
 }
 
@@ -136,6 +139,7 @@ export function turnInstruction(
   state: IGameState,
   viewer: GameSide | null,
 ): string {
+  if (state.status === GameStatus.Completed) return 'Battle complete.';
   const order = state.firstMover
     ? !viewer
       ? `${turnSideLabel(state.firstMover)} goes first. `

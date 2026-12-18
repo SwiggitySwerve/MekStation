@@ -1280,6 +1280,36 @@ test.describe('multiplayer live vault-auth flow', () => {
       ).toHaveCount(0);
       expect(observerFrames).toContain('SessionJoin');
       expect(observerFrames).not.toContain('Intent');
+
+      // A lethal volley ends the match immediately. Otherwise end it during
+      // melee so both seats always exercise the final, read-only board.
+      if (outcome === 'Melee') {
+        await openBattleDetails(guestPage, 'Match details');
+        await guestPage.getByTestId('concede-button').click();
+        await guestPage.getByTestId('concede-button-confirm').click();
+      }
+      for (const page of [hostPage, guestPage]) {
+        await expect(page.getByTestId('phase-name')).toHaveText(
+          outcome === 'Melee' ? 'Player wins' : outcome,
+        );
+        await expect(battlePhase(page)).toHaveAccessibleDescription(
+          'Battle complete.',
+        );
+        await expect(battlePhase(page)).not.toContainText('left');
+        await expect(battleAdvance(page)).toHaveCount(0);
+        await expect(pass(page)).toHaveCount(0);
+        await expect(page.getByTestId('compact-orders')).toHaveCount(0);
+        await openBattleDetails(page, 'Match details');
+        await expect(page.getByTestId('networked-surface-side')).toBeVisible();
+        await expect(page.getByTestId('concede-button')).toHaveCount(0);
+        await expect(page.getByTestId('eject-button')).toHaveCount(0);
+        await closeBattlePanel(page);
+        await checkPlayerBoard(page);
+        await expect(await reviewShots(page)).toContainText('1 of 2');
+      }
+      await first.screenshot({
+        path: info.outputPath('hosted-final-volley.png'),
+      });
       for (const page of viewers)
         await expect(page.locator('[data-miniature-asset]')).toHaveCount(0);
       expect(requestedModels).toEqual([]);

@@ -59,6 +59,23 @@ function state(
 const P = GameSide.Player;
 const O = GameSide.Opponent;
 
+it.each([
+  [P, 'Player wins'],
+  [O, 'Opponent wins'],
+  ['draw', 'Draw'],
+] as const)(
+  'shows the outcome for %s even if the last phase was shooting',
+  (winner, label) => {
+    const final = state(GamePhase.WeaponAttack, [[P, LockState.Pending]], {
+      status: GameStatus.Completed,
+      result: { winner, reason: 'destruction' },
+    });
+    expect(turnStage(final)).toBe(label);
+    expect(turnInstruction(final, P)).toBe('Battle complete.');
+    expect(turnInstruction(final, null)).toBe('Battle complete.');
+  },
+);
+
 describe('turnInstruction', () => {
   it.each([
     [

@@ -1,5 +1,5 @@
 /**
- * Project an active, sequenced server battle into the same board as a
+ * Project a sequenced server battle into the same board as a
  * local skirmish. The caller owns authority, the seat and the visible log.
  * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
@@ -199,9 +199,10 @@ function ProjectedBattle({
   };
   const opponent = activeUnitId !== null && !actor;
   const winner = pendingInitiativeWinner(session);
-  const allowed = gate.available && inSync;
+  const active = state.status === GameStatus.Active;
+  const allowed = active && gate.available && inSync;
   const advance =
-    actor || winner
+    !active || actor || winner
       ? undefined
       : {
           label: opponent
@@ -249,7 +250,8 @@ function ProjectedBattle({
       }}
       physicalAttackIntent={melee?.intent}
       isPlayerTurn={
-        !!actor || (!activeUnitId && (!winner || winner === playerSide))
+        active &&
+        (!!actor || (!activeUnitId && (!winner || winner === playerSide)))
       }
       commandGate={gate}
       selectedUnitId={actor}

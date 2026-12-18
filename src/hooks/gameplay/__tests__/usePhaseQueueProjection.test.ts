@@ -134,6 +134,28 @@ describe('usePhaseQueueProjection', () => {
     expect(result.current.initiativeOrder).toEqual(['o1']);
     expect(result.current.activeUnitId).toBe('o1');
   });
+  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+  it('retains the roster without asking for any remaining orders after a battle ends', () => {
+    const base = buildSession({
+      phase: GamePhase.Movement,
+      unitLockStates: { p1: LockState.Planning, o1: LockState.Pending },
+    });
+    const completed: IGameSession = {
+      ...base,
+      currentState: {
+        ...base.currentState,
+        sequencedTurns: true,
+        status: GameStatus.Completed,
+        result: { winner: GameSide.Opponent, reason: 'concession' },
+      },
+    };
+    const { result } = renderHook(() => usePhaseQueueProjection(completed));
+    expect(result.current.initiativeOrder).toEqual(['p1', 'o1']);
+    expect(result.current.activeUnitId).toBeNull();
+    expect(result.current.unresolvedUnits).toEqual([]);
+    expect(result.current.blockers).toEqual([]);
+  });
+
   it('returns an empty projection when no session is loaded', () => {
     act(() => {
       useGameplayStore.setState({ session: null });

@@ -29,7 +29,11 @@ import type { UnitId } from '@/types/gameplay/TacticalShellInterfaces';
 
 import { getPhaseMissingActionLabel } from '@/components/gameplay/EventLogDisplay.helpers';
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
+import {
+  GamePhase,
+  GameSide,
+  GameStatus,
+} from '@/types/gameplay/GameSessionCoreTypes';
 import { alternatingOrder } from '@/utils/gameplay/alternatingOrder';
 import {
   getActivePhaseUnitId,
@@ -173,14 +177,22 @@ export function usePhaseQueueProjection(
     // The engine filters each force BEFORE interleaving. Keep this eligible
     // queue separate from the full display roster so terminal units remain
     // visible without changing which live actor owns the cursor.
-    const actionOrder = ALTERNATING_PHASES.has(phase)
-      ? getPhaseActivationOrder(session)
-      : [];
+    // A concession can leave pending locks in the final snapshot. No unit
+    // owes an order once the battle ends, even in the middle of a phase.
+    const completed =
+      currentState.sequencedTurns &&
+      currentState.status === GameStatus.Completed;
+    const actionOrder =
+      !completed && ALTERNATING_PHASES.has(phase)
+        ? getPhaseActivationOrder(session)
+        : [];
     // Side-less units remain visible but never acquire action debt or ownership.
     // The two melee windows include different survivors. Showing everyone
     // would mark units that never had an activation here as already acted.
     const initiativeOrder =
-      currentState.sequencedTurns && phase === GamePhase.PhysicalAttack
+      !completed &&
+      currentState.sequencedTurns &&
+      phase === GamePhase.PhysicalAttack
         ? actionOrder
         : [...activationOrder, ...unassignedUnits.map((unit) => unit.id)];
 

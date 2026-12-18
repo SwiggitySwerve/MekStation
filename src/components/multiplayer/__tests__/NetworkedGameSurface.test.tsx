@@ -615,13 +615,27 @@ describe('NetworkedGameSurface — lifecycle', () => {
         closedInfo: status === 'closed' ? { reason: 'Match closed' } : null,
       });
       if (status !== 'closed') {
-        const banner = screen.getByTestId('phase-banner');
-        expect(banner).toHaveTextContent('Complete');
+        const banner = screen.getByTestId('compact-status');
+        expect(banner).toHaveAccessibleDescription('Battle complete.');
+        expect(banner).toHaveTextContent(/Round 1/);
         expect(screen.getByTestId('phase-name')).toHaveTextContent(
           /^Player wins$/,
         );
-        expect(banner).not.toHaveTextContent(/Shooting|Melee|turn$/i);
-        expect(banner).not.toHaveTextContent(/Complete.*complete/i);
+        expect(banner).not.toHaveTextContent(/Shooting|Melee|left/i);
+        for (const id of [
+          'compact-orders',
+          'compact-pass',
+          'sp-advance-phase-button',
+          'weapon-wheel-grip',
+        ])
+          expect(screen.queryByTestId(id)).toBeNull();
+        fireEvent.click(screen.getByTestId('compact-menu'));
+        fireEvent.click(screen.getByRole('button', { name: 'Match details' }));
+        expect(screen.getByTestId('networked-surface-side')).toBeVisible();
+        expect(screen.queryByTestId('concede-button')).toBeNull();
+        expect(screen.queryByTestId('eject-button')).toBeNull();
+        fireEvent.click(screen.getByTestId('compact-panel-close'));
+        fireEvent.click(screen.getByRole('button', { name: 'Review 2 shots' }));
       }
       const review = screen.getByRole('region', { name: 'Shooting results' });
       expect(review).toHaveTextContent(

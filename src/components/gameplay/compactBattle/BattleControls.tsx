@@ -2,7 +2,7 @@
 import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { GamePhase } from '@/types/gameplay';
+import { GamePhase, GameStatus } from '@/types/gameplay';
 
 import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
 import type { movementDecision } from '../MovementIntentComposer/movementDecision';
@@ -187,7 +187,8 @@ export function BattleControls({
             <PassActivation control={passControl} />
           </div>
         )}
-        {!choosing &&
+        {state.status !== GameStatus.Completed &&
+          !choosing &&
           !shooting &&
           (!firingPhase || (!!advance && !local)) &&
           (local || !advance ? (

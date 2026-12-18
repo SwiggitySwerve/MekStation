@@ -293,6 +293,14 @@ Live player battles in compact and desktop layouts SHALL host the board edge to 
 - **AND** changing activations preserves a manually adjusted camera until Reset
 - **AND** after a manual pan, resizing the window or changing the order controls updates the areas that labels avoid without moving the camera
 
+#### Scenario: Review the last shots after a hosted battle
+
+- **WHEN** a shot or a concession ends a hosted battle while the room remains open
+- **THEN** both player seats SHALL retain the same board, edge tools, history and Match details
+- **AND** the status SHALL show the outcome without asking for another order or counting pending units
+- **AND** neither seat SHALL offer Pass, Fire, Eject, Concede or phase advancement
+- **AND** each seat SHALL be able to review the final turn's delivered shots independently
+
 #### Scenario: Distinguish a known empty loadout from missing data
 
 - **WHEN** the battle receives a unit's authorized weapon roster

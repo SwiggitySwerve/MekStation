@@ -7,7 +7,7 @@ import React, { useId, useState } from 'react';
 
 import { useBattleViewport } from '@/components/common/BattleViewport';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
-import { GamePhase } from '@/types/gameplay';
+import { GamePhase, GameStatus } from '@/types/gameplay';
 
 import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
 import type { TacticalTurnRailProps } from '../TacticalTurnRail';
@@ -52,6 +52,7 @@ function BattleRoster({
     if (!id) return;
     if (canFocus(id)) focusUnit(id);
     else if (
+      session.currentState.status === GameStatus.Active &&
       session.currentState.phase === GamePhase.WeaponAttack &&
       session.currentState.units[id]?.side !== playerSide
     )

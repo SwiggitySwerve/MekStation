@@ -42,7 +42,6 @@ import { PhaseBanner } from '@/components/gameplay/PhaseBanner';
 import { ServerBattle } from '@/components/gameplay/serverBattle/ServerBattle';
 import { deriveLabelNames } from '@/components/gameplay/tabletop/labelNames';
 import {
-  battleOutcomeLabel,
   turnInstruction,
   turnStage,
 } from '@/components/gameplay/turnSequence/turnPresentation';
@@ -374,11 +373,14 @@ export function NetworkedGameSurface({
     ],
   );
 
+  // Keep the seated board mounted through the last volley. A completed
+  // game is still available for inspection until the server closes it.
+  const completed = mirrorSession?.currentState.status === GameStatus.Completed;
   const sharedPlayer =
     alternating &&
     !spectator &&
     localSide !== null &&
-    mirrorSession?.currentState.status === GameStatus.Active &&
+    (mirrorSession?.currentState.status === GameStatus.Active || completed) &&
     (fitViewport || !!verifiedLocalSide);
   const playerSession = useMemo(
     () =>
@@ -476,7 +478,7 @@ export function NetworkedGameSurface({
   // Playable surface
   // ---------------------------------------------------------------------------
 
-  const finished = state.status === GameStatus.Completed && fitViewport;
+  const finished = completed && fitViewport;
   const phase = (
     <PhaseBanner
       compact={fitViewport}
@@ -488,13 +490,7 @@ export function NetworkedGameSurface({
           ? ownership.activeSide
           : (ownership.activeSide ?? GameSide.Player)
       }
-      phaseLabel={
-        finished && state.result
-          ? battleOutcomeLabel(state.result.winner)
-          : alternating
-            ? turnStage(state)
-            : undefined
-      }
+      phaseLabel={finished || alternating ? turnStage(state) : undefined}
       turnLabel={
         finished
           ? 'Complete'
@@ -630,7 +626,7 @@ export function NetworkedGameSurface({
                     {tacticalLifecycle.message}
                   </p>
                 )}
-                {orders(undefined, true)}
+                {!completed && orders(undefined, true)}
                 {details}
               </aside>
             }
