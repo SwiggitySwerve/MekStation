@@ -4,7 +4,7 @@
  * Tests for key UI components like unit cards, armor diagrams,
  * and hex grid displays.
  *
- * @spec openspec/changes/add-comprehensive-e2e-tests/tasks.md - Section 16
+ * @spec openspec/specs/e2e-testing/spec.md
  * @tags @ui @components
  */
 
@@ -15,6 +15,21 @@ import {
   createMechUnit,
   closeTab,
 } from './fixtures/customizer';
+import {
+  expectSharedDesktopBattle,
+  openBattleRoster,
+} from './helpers/battleRail';
+import {
+  beginPlayerMovement,
+  plotGroundRoute,
+  readBattleDraft,
+} from './helpers/interactiveQuickSkirmish';
+import {
+  battleAdvance,
+  battlePanel,
+  battlePhase,
+  closeBattlePanel,
+} from './helpers/sharedBattle';
 
 // =============================================================================
 // Test Configuration
@@ -26,6 +41,40 @@ test.setTimeout(30000);
 async function waitForHydration(page: Page): Promise<void> {
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(500);
+}
+
+/** The stock duel `/gameplay/games/demo` opens: seed 987, round 1 initiative. */
+const DEMO_PLAYER = { id: 'unit-player-1', name: 'Atlas AS7-D' } as const;
+const DEMO_OPPONENT = { id: 'unit-opponent-1', name: 'Hunchback HBK-4G' };
+
+/**
+ * Open the playable demo at the default desktop size. The live battle fills
+ * the window, so its controls float over the map instead of framing it.
+ */
+async function openDemoBattle(page: Page): Promise<void> {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/gameplay/games/demo', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('game-session')).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.getByTestId('desktop-battle')).toBeVisible();
+  await expect(battleAdvance(page)).toContainText('Roll initiative');
+}
+
+/** Focus the player's Mech from the turn order, then open its sheet. */
+async function openDemoRecordSheet(page: Page): Promise<void> {
+  const { rail } = await openBattleRoster(page);
+  await rail.getByTestId(`rail-unit-${DEMO_PLAYER.id}`).click();
+  await expect(page.getByTestId('desktop-battle')).toHaveAttribute(
+    'data-focus-unit',
+    DEMO_PLAYER.id,
+  );
+  await expect(battlePanel(page)).toBeHidden();
+  const inspect = page.getByTestId('compact-unit');
+  await expect(inspect).toHaveAccessibleName(`Inspect ${DEMO_PLAYER.name}`);
+  await inspect.click();
+  await expect(battlePanel(page)).toHaveAttribute('data-battle-panel', 'unit');
+  await expect(inspect).toHaveAttribute('aria-expanded', 'true');
 }
 
 // =============================================================================
@@ -144,67 +193,101 @@ test.describe('Armor Diagram Components @ui @components @armor', () => {
 
 test.describe('Hex Grid Components @ui @components @hex-grid', () => {
   test('demo game has hex map', async ({ page }) => {
-    await page.goto('/gameplay/games/demo');
-    await waitForHydration(page);
+    await openDemoBattle(page);
 
-    // Look for hex map display
-    const hexMap = page.locator(
-      '[data-testid="hex-map"], [data-testid="hex-grid"], [class*="HexMap"], svg, canvas',
+    // One board fills the whole window; nothing reserves a row or a column.
+    const map = page.getByTestId('hex-map-container');
+    await expect(map).toHaveCount(1);
+    await expect
+      .poll(async () => {
+        const box = await map.boundingBox();
+        return (
+          box && {
+            width: Math.round(box.width),
+            height: Math.round(box.height),
+          }
+        );
+      })
+      .toEqual(page.viewportSize());
+    await expect(page.getByTestId('map-projection-layer')).toHaveAttribute(
+      'data-projection-mode',
+      'tabletop',
     );
-    const count = await hexMap.count();
-
-    // Should have some visual content
-    expect(count).toBeGreaterThan(0);
+    await expectSharedDesktopBattle(page);
   });
 
   test('unit tokens visible on map', async ({ page }) => {
-    await page.goto('/gameplay/games/demo');
-    await waitForHydration(page);
+    await openDemoBattle(page);
 
-    // Look for unit tokens
-    const unitTokens = page.locator(
-      '[data-testid*="unit-token"], [data-testid*="mech-token"], [class*="UnitToken"]',
+    // Both stock units of the duel stand on the board.
+    for (const unit of [DEMO_PLAYER, DEMO_OPPONENT]) {
+      const label = page.locator(
+        `[data-testid="tabletop-label"][data-unit-id="${unit.id}"]`,
+      );
+      await expect(label).toBeVisible();
+      await expect(label).toBeInViewport();
+    }
+
+    // The turn order names the same two units, one per side.
+    const { rail } = await openBattleRoster(page);
+    await expect(
+      rail
+        .getByTestId('rail-force-allied-list')
+        .getByTestId(`rail-unit-${DEMO_PLAYER.id}`),
+    ).toHaveAccessibleName(new RegExp(DEMO_PLAYER.name));
+    await expect(
+      rail
+        .getByTestId('rail-force-opposing-list')
+        .getByTestId(`rail-unit-${DEMO_OPPONENT.id}`),
+    ).toHaveAccessibleName(new RegExp(DEMO_OPPONENT.name));
+    await expect(rail.locator('button[data-testid^="rail-unit-"]')).toHaveCount(
+      2,
     );
-    const count = await unitTokens.count();
-
-    // Tokens may exist
-    expect(count).toBeGreaterThanOrEqual(0);
   });
 
   test('zoom controls exist', async ({ page }) => {
-    await page.goto('/gameplay/games/demo');
-    await waitForHydration(page);
+    await openDemoBattle(page);
 
-    // Look for zoom controls
-    const zoomControls = page
-      .locator(
-        '[data-testid="zoom-in"], [data-testid="zoom-out"], button:has-text("Zoom"), button:has-text("+"), button:has-text("-")',
-      )
-      .first();
-    const count = await zoomControls.count();
+    // Zoom and reset sit on the map itself, one of each, ready for a click.
+    const camera = page.getByTestId('compact-lens');
+    for (const id of ['zoom-in-btn', 'zoom-out-btn', 'reset-view-btn']) {
+      const control = page.getByTestId(id);
+      await expect(control).toHaveCount(1);
+      await expect(camera.getByTestId(id)).toBeInViewport({ ratio: 1 });
+      await control.click({ trial: true });
+    }
 
-    // Zoom controls may exist
-    expect(count).toBeGreaterThanOrEqual(0);
+    // Zooming moves the camera; reset undoes it. Neither issues an order.
+    const before = await readBattleDraft(page);
+    const view = page.getByTestId('map-viewport-sizer');
+    const initial = await view.getAttribute('viewBox');
+    await page.getByTestId('zoom-in-btn').click();
+    await expect(view).not.toHaveAttribute('viewBox', initial!);
+    const zoomed = await view.getAttribute('viewBox');
+    await page.getByTestId('reset-view-btn').click();
+    await expect(view).not.toHaveAttribute('viewBox', zoomed!);
+    expect(await readBattleDraft(page)).toEqual(before);
   });
 
   test('map is interactive', async ({ page }) => {
-    await page.goto('/gameplay/games/demo');
-    await waitForHydration(page);
+    test.setTimeout(90_000);
+    await openDemoBattle(page);
 
-    // Get the map container
-    const mapContainer = page
-      .locator(
-        '[data-testid="hex-map"], [data-testid="game-board"], [class*="HexMap"]',
-      )
-      .first();
-    const count = await mapContainer.count();
-
-    if (count > 0) {
-      // Try to click on the map
-      await mapContainer.click({ position: { x: 100, y: 100 } });
-      // Map should still be visible
-      await expect(mapContainer).toBeVisible();
-    }
+    // Roll initiative, then plot a real route by clicking a reachable hex.
+    const { eventCount } = await beginPlayerMovement(page);
+    await expect(battlePhase(page)).toContainText('Movement');
+    expect((await readBattleDraft(page)).items).toEqual([]);
+    await plotGroundRoute(page, 'mouse');
+    await expect
+      .poll(async () => (await readBattleDraft(page)).items.length)
+      .toBeGreaterThan(0);
+    // Plotting drafts the move. It commits nothing until the player locks in.
+    expect((await readBattleDraft(page)).events).toBe(eventCount);
+    await expect(page.getByTestId('compact-orders')).not.toHaveAttribute(
+      'data-move-step',
+      'plot-or-stay',
+    );
+    await expect(page.getByTestId('hex-map-container')).toBeVisible();
   });
 });
 
@@ -241,45 +324,50 @@ test.describe('PilotMechCard Components @ui @components @pilot-mech', () => {
 
 test.describe('Record Sheet Display @ui @components @record-sheet', () => {
   test('record sheet visible in game', async ({ page }) => {
-    await page.goto('/gameplay/games/demo');
-    await waitForHydration(page);
+    await openDemoBattle(page);
 
-    // Look for record sheet elements
-    const recordSheet = page.locator(
-      '[data-testid="record-sheet"], [data-testid="unit-stats"], [class*="RecordSheet"]',
+    // No sheet covers the board until the player asks for one.
+    await expect(page.getByTestId('record-sheet-panel')).toBeHidden();
+    await openDemoRecordSheet(page);
+
+    const sheet = page.getByTestId('record-sheet-panel');
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByTestId('record-sheet')).toBeVisible();
+    await expect(sheet.getByTestId('record-sheet')).toHaveAccessibleName(
+      /Atlas.*record sheet/,
     );
-    const count = await recordSheet.count();
+    await expect(battlePanel(page)).toBeInViewport({ ratio: 1 });
 
-    // Record sheet may be visible
-    expect(count).toBeGreaterThanOrEqual(0);
+    // Escape puts the sheet away and hands focus back to its opener.
+    await closeBattlePanel(page);
+    await expect(sheet).toBeHidden();
+    await expect(page.getByTestId('compact-unit')).toBeFocused();
   });
 
   test('armor status display exists', async ({ page }) => {
-    await page.goto('/gameplay/games/demo');
-    await waitForHydration(page);
+    await openDemoBattle(page);
+    await openDemoRecordSheet(page);
 
-    // Look for armor/structure status
-    const armorStatus = page.locator(
-      '[data-testid*="armor"], [data-testid*="structure"], [class*="ArmorStatus"]',
-    );
-    const count = await armorStatus.count();
-
-    // Status displays may exist
-    expect(count).toBeGreaterThanOrEqual(0);
+    const armor = page
+      .getByTestId('record-sheet-panel')
+      .getByTestId('armor-structure-section');
+    await armor.scrollIntoViewIfNeeded();
+    await expect(armor).toBeVisible();
+    // An undamaged Atlas lists real armor values, not an empty frame.
+    await expect(armor).toContainText(/\d/);
   });
 
   test('heat tracker exists', async ({ page }) => {
-    await page.goto('/gameplay/games/demo');
-    await waitForHydration(page);
+    await openDemoBattle(page);
+    await openDemoRecordSheet(page);
 
-    // Look for heat tracker
-    const heatTracker = page.locator(
-      '[data-testid="heat-tracker"], [data-testid*="heat"], [class*="HeatTracker"]',
-    );
-    const count = await heatTracker.count();
-
-    // Heat tracker may exist
-    expect(count).toBeGreaterThanOrEqual(0);
+    const sinks = page
+      .getByTestId('record-sheet-panel')
+      .getByTestId('record-sheet-heat-sinks');
+    await sinks.scrollIntoViewIfNeeded();
+    await expect(sinks).toBeVisible();
+    // A real count for the loaded design, not an empty placeholder.
+    await expect(sinks).toHaveText(/^\s*[1-9]\d* sinks\s*$/);
   });
 });
 
@@ -289,31 +377,31 @@ test.describe('Record Sheet Display @ui @components @record-sheet', () => {
 
 test.describe('Action Bar Components @ui @components @action-bar', () => {
   test('action bar visible in game', async ({ page }) => {
-    await page.goto('/gameplay/games/demo');
-    await waitForHydration(page);
+    await openDemoBattle(page);
 
-    // Look for action bar
-    const actionBar = page.locator(
-      '[data-testid="action-bar"], [class*="ActionBar"]',
-    );
-    const count = await actionBar.count();
-
-    // Action bar should exist in game view
-    expect(count).toBeGreaterThanOrEqual(0);
+    // The phase command is the one action offered before initiative.
+    const advance = battleAdvance(page);
+    await expect(advance).toHaveCount(1);
+    await expect(advance).toBeEnabled();
+    await expect(advance).toBeInViewport({ ratio: 1 });
+    await advance.click({ trial: true });
+    // No unit owes an order yet, so Orders and Pass stay off the board.
+    await expect(page.getByTestId('compact-orders')).toHaveCount(0);
+    await expect(page.getByTestId('compact-pass')).toHaveCount(0);
+    await expectSharedDesktopBattle(page);
   });
 
   test('phase banner visible', async ({ page }) => {
-    await page.goto('/gameplay/games/demo');
-    await waitForHydration(page);
+    await openDemoBattle(page);
 
-    // Look for phase banner
-    const phaseBanner = page.locator(
-      '[data-testid="phase-banner"], [class*="PhaseBanner"]',
-    );
-    const count = await phaseBanner.count();
-
-    // Phase banner may exist
-    expect(count).toBeGreaterThanOrEqual(0);
+    // The phase pill carries the round and stage and opens the turn order.
+    const pill = battlePhase(page);
+    await expect(pill).toBeInViewport({ ratio: 1 });
+    await expect(pill.getByTestId('turn-number')).toHaveText('Round 1');
+    await expect(pill.getByTestId('phase-name')).toHaveText('Initiative');
+    await expect(pill).toHaveAccessibleDescription(/Roll initiative/);
+    await expect(pill).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByTestId('tactical-turn-rail')).toBeHidden();
   });
 });
 

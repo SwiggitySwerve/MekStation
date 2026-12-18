@@ -18,12 +18,15 @@
  * cardinality drift fails the gate. Visual regression coverage is the
  * separate concern of `e2e/visual-regression.spec.ts`.
  *
- * @spec openspec/changes/add-tactical-command-shell/tasks.md (Wave 7.0 gate)
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  * @tags @smoke @game @wave-7-gate
  */
 
 import { test, expect } from '@playwright/test';
 
+import { openBattleRoster } from './helpers/battleRail';
+import { battlePanel } from './helpers/sharedBattle';
 import { GameSessionPage } from './pages/game.page';
 
 test.describe('GameplayLayout slot identity @smoke @game @wave-7-gate', () => {
@@ -59,21 +62,33 @@ test.describe('GameplayLayout slot identity @smoke @game @wave-7-gate', () => {
   test('right-tray slot (record-sheet-panel) resolves on desktop width', async ({
     page,
   }) => {
-    // Desktop viewport (1280px from playwright.config.ts) renders the
-    // split-pane record-sheet-panel; mobile uses RecordSheetDrawer instead.
-    // This test runs in the `chromium` project (1280x720). The mobile
-    // project skips it via the visibility check.
+    // The live demo is a shared desktop battle in the `chromium` project
+    // (1280x720): the board fills the window and the record sheet opens in
+    // the one edge panel only when the player inspects a unit. Phones use
+    // the drawer instead and never render this desktop slot.
     const recordSheet = page.locator('[data-testid="record-sheet-panel"]');
-    const viewport = page.viewportSize();
-    if (viewport && viewport.width >= 1024) {
-      await expect(recordSheet).toHaveCount(1);
-    } else {
-      // Mobile: record-sheet-panel is replaced by the drawer; either absent
-      // or present-but-collapsed. We don't assert on absence to keep this
-      // robust against the drawer's rendering choice.
-      const count = await recordSheet.count();
-      expect(count).toBeLessThanOrEqual(1);
+    if (!(await page.getByTestId('desktop-battle').isVisible())) {
+      expect(await recordSheet.count()).toBeLessThanOrEqual(1);
+      return;
     }
+    await expect(recordSheet).toHaveCount(0);
+
+    // Focus the Atlas from the turn order, then inspect it.
+    const { rail } = await openBattleRoster(page);
+    await rail.getByTestId('rail-unit-unit-player-1').click();
+    const inspect = page.getByTestId('compact-unit');
+    await expect(inspect).toHaveAccessibleName('Inspect Atlas AS7-D');
+    await inspect.click();
+    const panel = battlePanel(page);
+    await expect(panel).toHaveAttribute('data-battle-panel', 'unit');
+
+    // Exactly one right-tray slot, inside the shared panel, holding the sheet.
+    await expect(recordSheet).toHaveCount(1);
+    await expect(panel.getByTestId('record-sheet-panel')).toBeVisible();
+    await expect(recordSheet.getByTestId('record-sheet')).toHaveCount(1);
+    await expect(page.locator('[data-testid="gameplay-layout"]')).toHaveCount(
+      1,
+    );
   });
 
   test('no duplicate slot ids anywhere in the gameplay layout subtree', async ({
@@ -96,8 +111,9 @@ test.describe('GameplayLayout slot identity @smoke @game @wave-7-gate', () => {
       );
 
     // The layout shell's own structural slots — none of these should ever
-    // duplicate. 0 is acceptable on viewports that don't render the slot
-    // (e.g. record-sheet-panel on mobile); duplicates are not.
+    // duplicate. 0 is acceptable where the slot is not rendered (the live
+    // battle keeps record-sheet-panel closed until a unit is inspected and
+    // has no resize handle); duplicates are not.
     const structuralSlots = [
       'gameplay-main-content',
       'map-panel',

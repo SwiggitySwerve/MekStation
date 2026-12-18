@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+/** @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md */
+import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type { MatchLogSummary } from '@/services/matchLog/MatchLogService';
@@ -113,5 +114,10 @@ describe('GamesListPage real match history', () => {
 
     expect(screen.getByTestId('games-empty-state')).toBeInTheDocument();
     expect(screen.queryByTestId('game-card-demo')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Watch demo replay' }),
+    ).toHaveAttribute('href', '/gameplay/games/demo/replay');
+    fireEvent.click(screen.getByTestId('new-game-btn'));
+    expect(mockRouterPush).toHaveBeenCalledWith('/gameplay/games/demo');
   });
 });
