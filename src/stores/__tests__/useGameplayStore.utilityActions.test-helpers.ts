@@ -848,7 +848,6 @@ describe('useGameplayStore utility actions', () => {
       attackType: 'kick',
       limb: 'rightLeg',
       twoHandedZweihander: false,
-      forecastRequestId: 1,
     });
     expect(useGameplayStore.getState().ui.targetUnitId).toBe('opponent-a');
   });

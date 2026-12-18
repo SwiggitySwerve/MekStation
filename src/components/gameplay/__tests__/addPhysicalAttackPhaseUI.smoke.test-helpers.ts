@@ -7,10 +7,10 @@
  *    rejects the input (destroyed shoulder, hip damaged, weapons fired
  *    from arm, etc.). onSelect fires with the right type for enabled
  *    rows and is suppressed for disabled ones.
- *  - PhysicalAttackForecastModal: renders the TN, modifier list,
- *    expected damage, and hit-table label for an allowed attack;
- *    surfaces the restriction reason when the attack is blocked;
- *    Confirm / Back buttons fire the right callbacks.
+ *  - PhysicalAttackPreview: renders the TN, modifier list, expected
+ *    damage, and hit-table label inline for an allowed attack; surfaces
+ *    the restriction reason when the attack is blocked; Declare / Close
+ *    fire the right callbacks and nothing fires on render.
  *  - usePhysicalAttackPlanStore: setPhysicalAttackTarget /
  *    setPhysicalAttackType / clearPhysicalAttackPlan update the store,
  *    and commitPhysicalAttack pushes a `PhysicalAttackDeclared` event
@@ -29,7 +29,7 @@ import type {
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
-import { PhysicalAttackForecastModal } from '@/components/gameplay/PhysicalAttackForecastModal';
+import { PhysicalAttackPreview } from '@/components/gameplay/PhysicalAttackPanel.preview';
 import { PhysicalAttackTypePicker } from '@/components/gameplay/PhysicalAttackTypePicker';
 import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
@@ -47,6 +47,7 @@ import {
   declarePhysicalAttack,
   type IPhysicalAttackContext,
 } from '@/utils/gameplay/gameSession';
+import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
 // ---------------------------------------------------------------------------
 // Shared fixtures
@@ -215,13 +216,14 @@ export {
   GamePhase,
   GameSide,
   MovementType,
-  PhysicalAttackForecastModal,
+  PhysicalAttackPreview,
   PhysicalAttackTypePicker,
   React,
   buildAttackInput,
   buildFakeInteractiveSession,
   buildSession,
   fireEvent,
+  getTwoD6HitProbability,
   render,
   screen,
   usePhysicalAttackPlanStore,

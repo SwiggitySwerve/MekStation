@@ -196,8 +196,8 @@ export const MEKSTATION_ZWEIHANDER_PUNCH_SOURCE_REFS = [
   ),
   pilotModifierApplicationSourceRef(
     'mekstation-deviation',
-    'MekStation PhysicalAttackForecastModal renders the represented two-handed Zweihander checkbox and threads the selected declaration state through the physical attack plan store.',
-    'src/components/gameplay/PhysicalAttackForecastModal.tsx#L49-L195',
+    'MekStation shows the two-handed Zweihander option in the physical attack preview and records the choice in the staged plan.',
+    'src/components/gameplay/PhysicalAttackPanel.preview.tsx#L38-L104',
     'MekStation working-tree',
   ),
   pilotModifierApplicationSourceRef(

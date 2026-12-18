@@ -8,9 +8,7 @@
  *    mirror the registry, so menus inherit the same routing);
  *  - the rerouted declare command commits a `composer-focus-target` action
  *    whose handler focuses the working target — never a declaration;
- *  - `CombatPlanningPanel` renders NOTHING during the weapon-attack phase
- *    (the legacy WeaponSelector + ToHitForecastModal confirm surface is
- *    fully replaced by the composer).
+ *  - the composer owns the weapon phase and CombatPlanningPanel stays hidden.
  *
  * @spec openspec/changes/attack-phase-intent-composer/specs/tactical-attack-intent/spec.md
  */

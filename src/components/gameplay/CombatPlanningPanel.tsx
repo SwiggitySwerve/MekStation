@@ -11,13 +11,13 @@
  *     CommitMoveButton).
  *   - Physical-attack phase: PhysicalAttackPlanningSection.
  *
- * WEAPON-ATTACK CONTENT REMOVED (change `attack-phase-intent-composer`,
- * design D9 full replacement): the Attack Intent Composer hosted in the
+ * No weapon-attack content (change `attack-phase-intent-composer`, design
+ * D9 full replacement): the Attack Intent Composer hosted in the
  * TacticalActionDock is the SOLE weapon-attack declaration surface
  * (Single Attack Authority). The panel renders nothing during the
- * weapon-attack phase — the legacy WeaponSelector / Preview-Forecast /
- * ToHitForecastModal confirm flow is absorbed by the composer's palette,
- * forecast columns, and explicit Fire.
+ * weapon-attack phase. The old weapon section and its forecast popup were
+ * deleted; the composer's palette, forecast columns and explicit Fire
+ * cover them.
  *
  * Uses `useSelectedUnit` (the previously-orphaned derived selector
  * from `useGameplayStore`) to project the currently-selected unit's

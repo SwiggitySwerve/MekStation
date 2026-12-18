@@ -26,6 +26,12 @@ interface BuildPhysicalAttackOptionsParams {
    * as in the engine's physical command. Omitted: the 65-ton stand-in.
    */
   readonly tonnageByUnitId?: ReadonlyMap<string, number>;
+  /**
+   * The viewer's fog rule (`isUnitHiddenFromViewer`). Targets it hides get no
+   * entry, so no option, marker or preview is derived from their live state.
+   * Omitted means a full-information view.
+   */
+  readonly isTargetHidden?: (unitId: string) => boolean;
 }
 
 export function buildPhysicalAttackOptionsByTargetId({
@@ -37,6 +43,7 @@ export function buildPhysicalAttackOptionsByTargetId({
   unitWeapons,
   events,
   tonnageByUnitId,
+  isTargetHidden,
 }: BuildPhysicalAttackOptionsParams): Readonly<
   Record<string, readonly IPhysicalAttackOption[]>
 > {
@@ -58,6 +65,7 @@ export function buildPhysicalAttackOptionsByTargetId({
   return Object.entries(currentState.units)
     .filter(([, targetState]) => targetState.side !== attackerState.side)
     .filter(([, targetState]) => !targetState.destroyed)
+    .filter(([targetId]) => !isTargetHidden?.(targetId))
     .reduce<Record<string, readonly IPhysicalAttackOption[]>>(
       (byTargetId, [targetId, targetState]) => {
         const targetBinding = unitBindings.find((unit) => unit.id === targetId);
@@ -90,6 +98,7 @@ export function buildPhysicalAttackOptionsByTargetId({
               combatGrid,
             ),
           },
+          currentState,
         );
         return byTargetId;
       },
@@ -97,16 +106,38 @@ export function buildPhysicalAttackOptionsByTargetId({
     );
 }
 
+export function physicalOptionsByTarget(
+  session: IGameSession,
+  tonnageByUnitId: ReadonlyMap<string, number>,
+  attackerId: string,
+  grid: IHexGrid,
+  isTargetHidden?: (unitId: string) => boolean,
+): Readonly<Record<string, readonly IPhysicalAttackOption[]>> {
+  return buildPhysicalAttackOptionsByTargetId({
+    currentState: session.currentState,
+    unitBindings: session.units,
+    selectedUnitId: attackerId,
+    optionalRules: session.config.optionalRules,
+    combatGrid: grid,
+    events: session.events,
+    tonnageByUnitId,
+    isTargetHidden,
+  });
+}
+
+export function legalPhysicalOptions(
+  options: readonly IPhysicalAttackOption[] | undefined,
+): readonly IPhysicalAttackOption[] {
+  return (options ?? []).filter(
+    (option) => option.toHit.allowed && option.restrictionsFailed.length === 0,
+  );
+}
+
 export function deriveValidPhysicalTargetIds(
   optionsByTargetId: Readonly<Record<string, readonly IPhysicalAttackOption[]>>,
 ): string[] {
   return Object.entries(optionsByTargetId)
-    .filter(([, options]) =>
-      options.some(
-        (option) =>
-          option.toHit.allowed && option.restrictionsFailed.length === 0,
-      ),
-    )
+    .filter(([, options]) => legalPhysicalOptions(options).length > 0)
     .map(([unitId]) => unitId);
 }
 

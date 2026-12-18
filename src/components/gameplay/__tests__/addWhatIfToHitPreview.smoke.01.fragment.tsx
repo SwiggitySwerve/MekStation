@@ -3,7 +3,6 @@ import * as H from './addWhatIfToHitPreview.smoke.test-helpers';
 const {
   MovementType,
   React,
-  ToHitForecastModal,
   WeaponSelector,
   ZERO_PREVIEW,
   baseAttacker,

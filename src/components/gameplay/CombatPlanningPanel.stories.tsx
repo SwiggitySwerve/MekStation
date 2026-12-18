@@ -134,13 +134,7 @@ function createUnitState(
   };
 }
 
-function createSession(
-  phase: GamePhase,
-  attackerLocked: boolean,
-): IGameSession {
-  const playerLockState = attackerLocked
-    ? LockState.Locked
-    : LockState.Planning;
+function createSession(phase: GamePhase): IGameSession {
   return {
     id: 'storybook-combat-session',
     createdAt: '2026-04-29T03:00:00.000Z',
@@ -166,12 +160,14 @@ function createSession(
           'atlas',
           GameSide.Player,
           { q: 0, r: 0 },
-          playerLockState,
+          LockState.Planning,
         ),
         hunchback: createUnitState(
           'hunchback',
           GameSide.Opponent,
-          { q: 3, r: -1 },
+          phase === GamePhase.PhysicalAttack
+            ? { q: 0, r: -1 }
+            : { q: 3, r: -1 },
           LockState.Pending,
         ),
       },
@@ -182,17 +178,14 @@ function createSession(
 
 const GameplayStoreDecorator: Decorator = (Story, context) => {
   const phase =
-    context.parameters.gameplayPhase === GamePhase.WeaponAttack
-      ? GamePhase.WeaponAttack
-      : context.parameters.gameplayPhase === GamePhase.PhysicalAttack
-        ? GamePhase.PhysicalAttack
-        : GamePhase.Movement;
-  const attackerLocked = context.parameters.attackerLocked === true;
+    context.parameters.gameplayPhase === GamePhase.PhysicalAttack
+      ? GamePhase.PhysicalAttack
+      : GamePhase.Movement;
 
   useEffect(() => {
     useGameplayStore.getState().reset();
     useGameplayStore.setState({
-      session: createSession(phase, attackerLocked),
+      session: createSession(phase),
       ui: {
         ...DEFAULT_UI_STATE,
         selectedUnitId: 'atlas',
@@ -224,7 +217,7 @@ const GameplayStoreDecorator: Decorator = (Story, context) => {
     return () => {
       useGameplayStore.getState().reset();
     };
-  }, [attackerLocked, phase]);
+  }, [phase]);
 
   return <Story />;
 };
@@ -259,19 +252,6 @@ export default meta;
 type Story = StoryObj<typeof CombatPlanningPanel>;
 
 export const MovementPlanning: Story = {};
-
-export const WeaponAttackPlanning: Story = {
-  parameters: {
-    gameplayPhase: GamePhase.WeaponAttack,
-  },
-};
-
-export const LockedWeaponAttack: Story = {
-  parameters: {
-    gameplayPhase: GamePhase.WeaponAttack,
-    attackerLocked: true,
-  },
-};
 
 export const PhysicalAttackPlanning: Story = {
   parameters: {

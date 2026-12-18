@@ -53,7 +53,13 @@ describe('buildCommandPreviewInputs', () => {
       currentState,
       selectedUnitId: 'a1',
       activeTargetId: null,
-      tokens: [],
+      tokens: [
+        makeToken({
+          unitId: 't1',
+          side: GameSide.Opponent,
+          position: currentState.units.t1.position,
+        }),
+      ],
       unitBindings: [makeUnitBinding({ id: 'a1', piloting: 4 })],
       mapRadius: 3,
       grid: createMinimalGrid(3),
@@ -101,7 +107,13 @@ describe('buildCommandPreviewInputs', () => {
       currentState,
       selectedUnitId: 'a1',
       activeTargetId: null,
-      tokens: [],
+      tokens: [
+        makeToken({
+          unitId: 't1',
+          side: GameSide.Opponent,
+          position: currentState.units.t1.position,
+        }),
+      ],
       unitBindings: [makeUnitBinding()],
       mapRadius: 3,
       grid: createMinimalGrid(3),
@@ -142,7 +154,13 @@ describe('buildCommandPreviewInputs', () => {
       currentState,
       selectedUnitId: 'a1',
       activeTargetId: null,
-      tokens: [],
+      tokens: [
+        makeToken({
+          unitId: 't1',
+          side: GameSide.Opponent,
+          position: currentState.units.t1.position,
+        }),
+      ],
       unitBindings: [
         makeUnitBinding({
           unitType: UnitType.VEHICLE,
@@ -191,7 +209,13 @@ describe('buildCommandPreviewInputs', () => {
       currentState,
       selectedUnitId: 'a1',
       activeTargetId: null,
-      tokens: [],
+      tokens: [
+        makeToken({
+          unitId: 't1',
+          side: GameSide.Opponent,
+          position: currentState.units.t1.position,
+        }),
+      ],
       unitBindings: [makeUnitBinding()],
       mapRadius: 3,
       grid,
@@ -235,7 +259,13 @@ describe('buildCommandPreviewInputs', () => {
       currentState,
       selectedUnitId: 'a1',
       activeTargetId: null,
-      tokens: [],
+      tokens: [
+        makeToken({
+          unitId: 't1',
+          side: GameSide.Opponent,
+          position: currentState.units.t1.position,
+        }),
+      ],
       unitBindings: [
         makeUnitBinding({ id: 'a1', unitType: UnitType.BATTLEMECH }),
         makeUnitBinding({

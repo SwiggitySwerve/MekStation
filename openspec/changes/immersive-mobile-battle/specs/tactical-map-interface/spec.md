@@ -342,6 +342,42 @@ The compact and desktop tabletops SHALL offer a camera action on friendly map na
 - **THEN** the player sees a reason and can correct and retry the same order
 - **AND** the refused action adds no declaration or lock
 
+### Requirement: Weapon forecasts on the board
+
+The battle SHALL show the focused weapon's forecast at the edge of the map. The attack composer SHALL use the same attacker, target and weapon state builders and guided-fire context as the engine. Choosing a weapon or target SHALL NOT open a dialog or submit an attack.
+
+#### Scenario: Inspect a shot before firing
+
+- **WHEN** the shooter aims an available mount at a visible enemy
+- **THEN** the roll, hit chance, expected damage and signed modifiers match the current shot
+- **AND** changing mounts updates those values without losing earlier assignments
+- **AND** Fire is the only action that submits the volley
+
+#### Scenario: Preserve the full calculation
+
+- **GIVEN** a shooter with pilot wounds, sensor or actuator damage and a relevant ability aiming at a target in partial cover
+- **WHEN** the player inspects the shot
+- **THEN** all applicable modifiers contribute to the displayed roll and the engine uses the same roll for that declaration
+- **AND** a semi-guided shot against a moving TAG-designated target accounts for designation and electronic interference using the same rules as resolution
+
+### Requirement: Inline physical attack preview
+
+The local Orders panel SHALL show the selected physical attack's forecast underneath the row. The forecast SHALL come from the same option that supplies the declaration and SHALL NOT take over the board.
+
+#### Scenario: Review and dismiss a physical attack
+
+- **WHEN** the player selects an attack name or stages an attack with a shortcut
+- **THEN** the row shows its roll, hit chance, piloting and other modifiers, damage and applicable risks to the attacker
+- **AND** a blocked attack explains why it cannot be declared
+- **AND** Escape closes the preview and returns focus to the row without sending an order
+
+#### Scenario: Declare once and handle a refusal
+
+- **WHEN** the player chooses Declare on an eligible row
+- **THEN** the order is submitted once, unless a grip choice is still required
+- **AND** a Zweihander choice appears inline before submission
+- **AND** a refusal leaves the draft editable and the player can dismiss it and try again
+
 ## MODIFIED Requirements
 
 ### Requirement: Effect Overlays
@@ -414,3 +450,15 @@ The tactical map interface SHALL provide an independent icon toggle for each map
 - **WHEN** any tactical map renders
 - **THEN** no Movement, Attack, Intel, Terrain, Objective or Survival preset control and no intensity slider SHALL be offered
 - **AND** fog-of-war visibility states SHALL keep their distinct styling without an Intel preset
+
+## REMOVED Requirements
+
+### Requirement: To-Hit Forecast Modal
+
+**Reason**: The weapon wheel and shot statistics provide the forecast on the battlefield.
+**Migration**: Use the focused mount and target to inspect the shot, then choose Fire to submit.
+
+### Requirement: Physical Attack Forecast Modal Variant
+
+**Reason**: Players can now inspect a physical attack inside Orders.
+**Migration**: Use the row label to preview an option and Declare to submit it.

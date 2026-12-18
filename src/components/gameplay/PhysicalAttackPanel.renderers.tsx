@@ -38,6 +38,41 @@ export function CommittedPhysicalAttackSummary({
   );
 }
 
+interface CommitNoticesProps {
+  /** A commit that only locked the attacker: nothing was declared. */
+  notice: string | null;
+  /** A refused or rejected commit; the draft stays editable. */
+  refusal: string | null;
+}
+
+export function PhysicalAttackCommitNotices({
+  notice,
+  refusal,
+}: CommitNoticesProps): React.ReactElement {
+  return (
+    <>
+      {notice && (
+        <p
+          className="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-xs text-amber-900"
+          data-testid="physical-attack-not-declared"
+          role="status"
+        >
+          {notice}
+        </p>
+      )}
+      {refusal && (
+        <p
+          className="rounded border border-red-300 bg-red-50 px-2 py-1 text-xs text-red-900"
+          data-testid="physical-attack-refusal"
+          role="alert"
+        >
+          {refusal}
+        </p>
+      )}
+    </>
+  );
+}
+
 interface TargetListProps {
   meleeTargets: readonly MeleeTarget[];
   selectedTargetId?: string;
@@ -111,7 +146,7 @@ export function PhysicalAttackINarcPodSelect({
       <select
         value={selectedINarcPodKey}
         onChange={(event) => onSelectINarcPod(event.currentTarget.value)}
-        className="border-border-theme-subtle bg-surface-base text-text-theme-primary min-h-[32px] rounded border px-2 py-1"
+        className="border-border-theme-subtle bg-surface-base text-text-theme-primary min-h-11 rounded border px-2 py-1"
         data-testid="physical-attack-inarc-pod-select"
       >
         {targetINarcPods.map((pod) => {
@@ -133,6 +168,32 @@ interface OptionListProps {
   onRowHover: (option: IPhysicalAttackOption) => void;
   onRowLeave: () => void;
   onDeclare: (option: IPhysicalAttackOption) => void;
+  /**
+   * Opens or closes the inline preview for a row. When given, each row's
+   * label becomes the control for it. Hosts that send straight from Declare
+   * (the server battle) leave it out.
+   */
+  onPreview?: (option: IPhysicalAttackOption) => void;
+  /** The row whose preview is open. */
+  previewedOption?: IPhysicalAttackOption | null;
+  /** The preview shown under `previewedOption`'s row. */
+  preview?: React.ReactNode;
+  /** The preview element's id, for the row control's `aria-controls`. */
+  previewId?: string;
+}
+
+/** `<attackType>-<limb|body>`, the suffix of a row's test ids and control id. */
+export function physicalAttackOptionKey(
+  option: Pick<IPhysicalAttackOption, 'attackType' | 'limb'>,
+): string {
+  return `${option.attackType}-${option.limb ?? 'body'}`;
+}
+
+/** The DOM id of a row's preview control, used to return focus to it. */
+export function physicalAttackPreviewToggleId(
+  option: Pick<IPhysicalAttackOption, 'attackType' | 'limb'>,
+): string {
+  return `physical-attack-preview-toggle-${physicalAttackOptionKey(option)}`;
 }
 
 function optionRowKey(option: IPhysicalAttackOption, index: number): string {
@@ -181,6 +242,10 @@ interface OptionRowProps {
   onRowHover: (option: IPhysicalAttackOption) => void;
   onRowLeave: () => void;
   onDeclare: (option: IPhysicalAttackOption) => void;
+  onPreview?: (option: IPhysicalAttackOption) => void;
+  previewOpen: boolean;
+  preview?: React.ReactNode;
+  previewId?: string;
 }
 
 function PhysicalAttackOptionRow({
@@ -189,10 +254,33 @@ function PhysicalAttackOptionRow({
   onRowHover,
   onRowLeave,
   onDeclare,
+  onPreview,
+  previewOpen,
+  preview,
+  previewId,
 }: OptionRowProps): React.ReactElement {
   const isEligible = option.restrictionsFailed.length === 0;
   const reasonTooltip = optionReasonTooltip(option);
   const attackLabel = attackTypeLabel(option.attackType, option.limb);
+  const rowText = (
+    <>
+      <span
+        className={`font-medium ${
+          isEligible
+            ? 'text-text-theme-primary'
+            : 'text-text-theme-muted line-through'
+        }`}
+      >
+        {attackLabel}
+      </span>
+      <span className="text-text-theme-muted">
+        {optionDamageSummary(option)}
+      </span>
+      {!isEligible && reasonTooltip && (
+        <span className="text-xs text-red-600">{reasonTooltip}</span>
+      )}
+    </>
+  );
 
   return (
     <li
@@ -204,6 +292,7 @@ function PhysicalAttackOptionRow({
       onMouseLeave={onRowLeave}
       onFocus={() => isEligible && onRowHover(option)}
       onBlur={onRowLeave}
+      className={previewOpen ? 'flex flex-col gap-1' : undefined}
       onKeyDown={(event) => {
         if (!isEligible) return;
         if (
@@ -225,29 +314,28 @@ function PhysicalAttackOptionRow({
         data-testid={`physical-attack-option-${option.attackType}-${option.limb ?? 'body'}`}
         data-eligible={isEligible ? 'true' : 'false'}
       >
-        <div className="flex flex-1 flex-col text-xs">
-          <span
-            className={`font-medium ${
-              isEligible
-                ? 'text-text-theme-primary'
-                : 'text-text-theme-muted line-through'
-            }`}
+        {onPreview && isEligible ? (
+          <button
+            type="button"
+            id={physicalAttackPreviewToggleId(option)}
+            onClick={() => onPreview(option)}
+            aria-expanded={previewOpen}
+            aria-controls={previewOpen ? previewId : undefined}
+            aria-label={`${previewOpen ? 'Hide' : 'Show'} ${attackLabel} preview`}
+            className="focus-visible:outline-accent flex min-h-11 flex-1 cursor-pointer flex-col justify-center rounded text-left text-xs focus-visible:outline-2"
+            data-testid={physicalAttackPreviewToggleId(option)}
           >
-            {attackLabel}
-          </span>
-          <span className="text-text-theme-muted">
-            {optionDamageSummary(option)}
-          </span>
-          {!isEligible && reasonTooltip && (
-            <span className="text-xs text-red-600">{reasonTooltip}</span>
-          )}
-        </div>
+            {rowText}
+          </button>
+        ) : (
+          <div className="flex flex-1 flex-col text-xs">{rowText}</div>
+        )}
         <button
           type="button"
           onClick={() => onDeclare(option)}
           disabled={!isEligible}
           aria-label={`Declare ${attackLabel}`}
-          className={`min-h-[32px] rounded px-2 py-1 text-xs font-medium focus:ring-2 focus:ring-offset-2 focus:outline-none ${
+          className={`min-h-11 min-w-11 rounded px-2 py-1 text-xs font-medium focus:ring-2 focus:ring-offset-2 focus:outline-none ${
             isEligible
               ? 'bg-accent text-on-accent hover:bg-accent-hover focus:ring-accent cursor-pointer'
               : 'bg-surface-raised text-text-theme-muted cursor-not-allowed'
@@ -257,6 +345,7 @@ function PhysicalAttackOptionRow({
           Declare
         </button>
       </div>
+      {previewOpen && preview}
     </li>
   );
 }
@@ -267,6 +356,10 @@ export function PhysicalAttackOptionList({
   onRowHover,
   onRowLeave,
   onDeclare,
+  onPreview,
+  previewedOption,
+  preview,
+  previewId,
 }: OptionListProps): React.ReactElement | null {
   if (!hasTarget || options.length === 0) return null;
 
@@ -285,6 +378,10 @@ export function PhysicalAttackOptionList({
           onRowHover={onRowHover}
           onRowLeave={onRowLeave}
           onDeclare={onDeclare}
+          onPreview={onPreview}
+          previewOpen={previewedOption === option}
+          preview={preview}
+          previewId={previewId}
         />
       ))}
     </ul>

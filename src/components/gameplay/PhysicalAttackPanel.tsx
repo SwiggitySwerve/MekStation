@@ -18,19 +18,24 @@
  *  4. Hover on an eligible row emits a variant hint (`charge` | `dfa`
  *     | `push`) via `onIntentChange` so the parent can render the
  *     matching `PhysicalAttackIntentArrow` overlay (task 4.3 + 7.5).
- *  5. Declare button on each eligible row opens the forecast modal
- *     seeded with that row's config. Confirm commits via
- *     `usePhysicalAttackPlanStore.commitPhysicalAttack`, which in turn
- *     calls `InteractiveSession.applyPhysicalAttack` (task 5.3).
- *  6. After a successful commit the panel collapses to a summary line
- *     (task 5.4) until the player advances past the PhysicalAttack
- *     phase.
+ *  5. There is no popup. A row's label opens that attack's forecast inline
+ *     under the row, and a dock command or hotkey stages an attack the same
+ *     way. Staging and previewing send nothing.
+ *  6. Declare, on a row or in the preview, is the only thing that sends. It
+ *     commits via `usePhysicalAttackPlanStore.commitPhysicalAttack`, which
+ *     calls `InteractiveSession.applyPhysicalAttack` (task 5.3). The same
+ *     draft is sent at most once per session snapshot. A row whose pilot has
+ *     a Zweihander choice to make, or whose forecast is blocked, opens the
+ *     preview first.
+ *  7. After a successful commit the panel shows a summary line (task 5.4)
+ *     until the player advances past the PhysicalAttack phase.
  *
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  * @spec openspec/changes/add-physical-attack-phase-ui/specs/tactical-map-interface/spec.md
  * @spec openspec/changes/add-physical-attack-phase-ui/specs/physical-attack-system/spec.md
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 
 import type {
   IPhysicalAttackOption,
@@ -41,28 +46,30 @@ import {
   useGameplaySelector,
   useSelectedUnit,
 } from '@/stores/useGameplayStore';
-import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
-import { GamePhase, type IHexCoordinate } from '@/types/gameplay';
+import {
+  type IPhysicalAttackPlan,
+  usePhysicalAttackPlanStore,
+} from '@/stores/useGameplayStore.combatFlows';
+import { GamePhase, GameSide, type IHexCoordinate } from '@/types/gameplay';
 import { uniqueINarcPodTargets } from '@/utils/gameplay/specialWeaponMechanics';
 
 import type { PhysicalAttackIntentVariant } from './overlays/PhysicalAttackIntentArrow';
 
-import { PhysicalAttackForecastModal } from './PhysicalAttackForecastModal';
 import {
   applyPhysicalAttackCommitResult,
-  commitPhysicalAttackSelection,
+  type IAttackerNotice,
+  type PhysicalAttackCommitResult,
 } from './PhysicalAttackPanel.commit';
+import { usePhysicalAttackDeclaration } from './PhysicalAttackPanel.declare';
 import {
   buildMeleeTargets,
   buildPhysicalAttackForecastInput,
   buildPhysicalAttackIntent,
   buildPhysicalAttackOptions,
-  declarePhysicalAttackOption,
-  eligiblePhysicalAttackOptionCount,
   EMPTY_DAMAGE,
   findPhysicalAttackTargetState,
   forecastTargetName,
-  physicalAttackAnnouncement,
+  resolvePhysicalAttackTonnages,
   selectedINarcPodKeyFor,
   selectCurrentMeleeTarget,
   selectPhysicalAttackINarcPod,
@@ -70,13 +77,18 @@ import {
   showZweihanderToggleFor,
 } from './PhysicalAttackPanel.model';
 import {
+  PHYSICAL_ATTACK_PREVIEW_ID,
+  PhysicalAttackPreview,
+} from './PhysicalAttackPanel.preview';
+import {
   CommittedPhysicalAttackSummary,
   type MeleeTarget,
+  PhysicalAttackCommitNotices,
   PhysicalAttackINarcPodSelect,
-  PhysicalAttackOptionList,
   PhysicalAttackSkipButton,
-  PhysicalAttackTargetList,
 } from './PhysicalAttackPanel.renderers';
+import { physicalTargetHiddenPredicate } from './PhysicalAttackPanel.visibility';
+import { PhysicalAttackPlanView } from './PhysicalAttackPlanView';
 
 /**
  * Per task 7.5 + `tactical-map-interface` delta "Physical Attack Intent
@@ -90,7 +102,10 @@ export interface PhysicalAttackIntent {
 }
 
 export interface PhysicalAttackPanelProps {
-  /** Tonnage of the selected attacker (forwarded to the engine helpers). */
+  /**
+   * Optional override for the attacker's weight. Omitted, both weights come
+   * from the engine tonnage map (`resolvePhysicalAttackTonnages`).
+   */
   attackerTonnage?: number;
   /** Optional list of melee weapons the attacker has equipped. */
   meleeWeaponsEquipped?: readonly PhysicalAttackType[];
@@ -101,14 +116,20 @@ export interface PhysicalAttackPanelProps {
    * `PhysicalAttackIntentArrow` overlay. `null` clears the arrow.
    */
   onIntentChange?: (intent: PhysicalAttackIntent | null) => void;
+  /**
+   * The side whose fog view authorizes targets (the map's viewer). Defaults
+   * to the interactive player, as in the store's token-click flow.
+   */
+  viewerSide?: GameSide;
   /** Optional className passthrough. */
   className?: string;
 }
 
 export function PhysicalAttackPanel({
-  attackerTonnage = 65,
+  attackerTonnage: attackerTonnageOverride,
   meleeWeaponsEquipped,
   onIntentChange,
+  viewerSide = GameSide.Player,
   className = '',
 }: PhysicalAttackPanelProps): React.ReactElement | null {
   const session = useGameplaySelector((s) => s.session);
@@ -135,20 +156,33 @@ export function PhysicalAttackPanel({
   const clearPhysicalAttackPlan = usePhysicalAttackPlanStore(
     (s) => s.clearPhysicalAttackPlan,
   );
-  const commitPhysicalAttack = usePhysicalAttackPlanStore(
-    (s) => s.commitPhysicalAttack,
-  );
 
-  const [forecastOpen, setForecastOpen] = useState(false);
   /**
    * Per task 5.4: sticky summary line after a successful commit so the
    * player sees the locked-in declaration for the rest of the phase.
    * Cleared when the phase changes (effectful `return null` guard).
    */
   const [committedSummary, setCommittedSummary] = useState<string | null>(null);
+  /**
+   * A refused commit keeps the draft. The message stays while that exact
+   * draft object is current, so any edit to the plan dismisses it.
+   */
+  const [refusal, setRefusal] = useState<{
+    readonly message: string;
+    readonly plan: IPhysicalAttackPlan;
+  } | null>(null);
+  /**
+   * Set when a commit only locked the attacker: nothing was declared. Kept
+   * with the attacker it was raised for, so it never shows for another unit.
+   */
+  const [notice, setNotice] = useState<IAttackerNotice | null>(null);
 
   const phase = session?.currentState.phase;
   const physicalGrid = interactiveSession?.getGrid() ?? null;
+  const isHidden = useMemo(
+    () => physicalTargetHiddenPredicate(session, physicalGrid, viewerSide),
+    [physicalGrid, session, viewerSide],
+  );
   const attackerWeapons = useMemo(
     () =>
       selected
@@ -164,8 +198,8 @@ export function PhysicalAttackPanel({
    * are excluded — you can't melee a wreck.
    */
   const meleeTargets = useMemo<MeleeTarget[]>(
-    () => buildMeleeTargets({ selected, session }),
-    [selected, session],
+    () => buildMeleeTargets({ selected, session, isHidden }),
+    [isHidden, selected, session],
   );
 
   const selectedMeleeTarget = useMemo(
@@ -183,8 +217,12 @@ export function PhysicalAttackPanel({
    */
   const targetState = useMemo(
     () =>
-      findPhysicalAttackTargetState(session, physicalAttackPlan.targetUnitId),
-    [physicalAttackPlan.targetUnitId, session],
+      findPhysicalAttackTargetState(
+        session,
+        physicalAttackPlan.targetUnitId,
+        isHidden,
+      ),
+    [isHidden, physicalAttackPlan.targetUnitId, session],
   );
   const targetINarcPods = useMemo(
     () => uniqueINarcPodTargets(targetState?.iNarcPods),
@@ -193,6 +231,23 @@ export function PhysicalAttackPanel({
   const selectedINarcPodKey = selectedINarcPodKeyFor(
     physicalAttackPlan,
     targetINarcPods,
+  );
+
+  /** Row, forecast and commit read the same engine weights. */
+  const { attackerTonnage, targetTonnage } = useMemo(
+    () =>
+      resolvePhysicalAttackTonnages({
+        interactiveSession,
+        attackerId: selected?.id,
+        targetId: physicalAttackPlan.targetUnitId,
+        attackerTonnageOverride,
+      }),
+    [
+      attackerTonnageOverride,
+      interactiveSession,
+      physicalAttackPlan.targetUnitId,
+      selected?.id,
+    ],
   );
 
   /**
@@ -210,6 +265,7 @@ export function PhysicalAttackPanel({
         physicalAttackPlan,
         selectedTargetIsINarcPod,
         attackerTonnage,
+        targetTonnage,
         meleeWeaponsEquipped,
         physicalGrid,
         attackerWeapons,
@@ -221,6 +277,7 @@ export function PhysicalAttackPanel({
       physicalAttackPlan,
       selectedTargetIsINarcPod,
       attackerTonnage,
+      targetTonnage,
       meleeWeaponsEquipped,
       physicalGrid,
       attackerWeapons,
@@ -228,10 +285,9 @@ export function PhysicalAttackPanel({
   );
 
   /**
-   * Build the attack input consumed by the forecast modal when a
-   * specific row's Declare button is clicked. The input mirrors the
-   * row's attack type + limb, so the modal's TN + damage numbers
-   * match the row the player clicked.
+   * The attack input for the inline preview of the staged attack. It mirrors
+   * the staged attack type + limb, so the preview's TN + damage numbers match
+   * the row.
    */
   const forecastInput = useMemo(
     () =>
@@ -242,6 +298,7 @@ export function PhysicalAttackPanel({
         physicalAttackPlan,
         selectedTargetIsINarcPod,
         attackerTonnage,
+        targetTonnage,
         meleeWeaponsEquipped,
         physicalGrid,
         attackerWeapons,
@@ -254,6 +311,7 @@ export function PhysicalAttackPanel({
       physicalAttackPlan,
       selectedTargetIsINarcPod,
       attackerTonnage,
+      targetTonnage,
       meleeWeaponsEquipped,
       physicalGrid,
       attackerWeapons,
@@ -318,81 +376,40 @@ export function PhysicalAttackPanel({
     onIntentChange?.(null);
   }, [onIntentChange]);
 
-  /**
-   * Per task 5.2-5.3: per-row Declare. Stashes the attack type + limb
-   * on the plan store and opens the forecast modal. Confirm commits.
-   */
-  const handleDeclare = useCallback(
-    (option: IPhysicalAttackOption) => {
-      declarePhysicalAttackOption({
-        option,
-        selectedINarcPod: physicalAttackPlan.selectedINarcPod,
-        targetINarcPods,
-        setPhysicalAttackType,
-        setPhysicalAttackTwoHandedZweihander,
-        setPhysicalAttackINarcPod,
-      });
-      setForecastOpen(true);
+  const handleCommitResult = useCallback(
+    (result: PhysicalAttackCommitResult, plan: IPhysicalAttackPlan) => {
+      applyPhysicalAttackCommitResult(
+        result,
+        setSession,
+        setCommittedSummary,
+        (message) => setRefusal(message ? { message, plan } : null),
+        (message) =>
+          setNotice(
+            message && selected ? { message, attackerId: selected.id } : null,
+          ),
+      );
+      if (!result.refusal) onIntentChange?.(null);
     },
-    [
-      physicalAttackPlan.selectedINarcPod,
-      setPhysicalAttackType,
-      setPhysicalAttackTwoHandedZweihander,
-      setPhysicalAttackINarcPod,
-      targetINarcPods,
-    ],
+    [onIntentChange, selected, setSession],
   );
 
-  useEffect(() => {
-    if (
-      physicalAttackPlan.forecastRequestId === undefined ||
-      physicalAttackPlan.targetUnitId === null ||
-      physicalAttackPlan.attackType === null
-    ) {
-      return;
-    }
-    setForecastOpen(true);
-  }, [
-    physicalAttackPlan.attackType,
-    physicalAttackPlan.forecastRequestId,
-    physicalAttackPlan.targetUnitId,
-  ]);
-
-  const handleConfirm = useCallback(() => {
-    applyPhysicalAttackCommitResult(
-      commitPhysicalAttackSelection({
-        selected,
-        session,
-        targetState,
-        physicalGrid,
-        physicalAttackPlan,
-        interactiveSession,
-        attackerTonnage,
-        attackerWeapons,
-        commitPhysicalAttack,
-        meleeTargets,
-        selectedMeleeTarget,
-      }),
-      setSession,
-      setCommittedSummary,
-    );
-    setForecastOpen(false);
-    onIntentChange?.(null);
-  }, [
-    interactiveSession,
+  /** Staging and previewing edit the draft; only Declare sends. */
+  const declaration = usePhysicalAttackDeclaration({
+    options,
+    physicalAttackPlan,
+    targetINarcPods,
     selected,
     session,
     targetState,
     physicalGrid,
-    physicalAttackPlan,
-    commitPhysicalAttack,
-    setSession,
+    interactiveSession,
     attackerTonnage,
+    targetTonnage,
     attackerWeapons,
     meleeTargets,
-    selectedMeleeTarget,
-    onIntentChange,
-  ]);
+    onResult: handleCommitResult,
+  });
+  const { previewedOption } = declaration;
 
   /**
    * Per task 5.5 + spec "Skip affordance": Skip clears the draft plan
@@ -406,7 +423,6 @@ export function PhysicalAttackPanel({
       setSession(interactiveSession.getSession());
     }
     clearPhysicalAttackPlan();
-    setForecastOpen(false);
     onIntentChange?.(null);
   };
 
@@ -418,95 +434,62 @@ export function PhysicalAttackPanel({
   if (phase !== GamePhase.PhysicalAttack) return null;
 
   const hasTarget = physicalAttackPlan.targetUnitId !== null;
-
-  // Per task 3.4 + 9.4: count of eligible rows so the aria-live region
-  // can announce "Physical Attack phase — N eligible options" when the
-  // sub-panel mounts or the option list shifts.
-  const eligibleCount = eligiblePhysicalAttackOptionCount(options);
-
-  // Per task 9.4: `aria-live` copy for screen readers. We keep the
-  // message short + factual — the component re-renders when `options`
-  // or `meleeTargets` change, so the region speaks whenever the state
-  // the player cares about (eligibility) changes.
-  const announcement = physicalAttackAnnouncement(
-    meleeTargets.length,
-    hasTarget,
-    eligibleCount,
+  // A staged attack against a target the viewer can see gets a preview.
+  const preview = forecastInput && targetState && (
+    <PhysicalAttackPreview
+      attackInput={forecastInput}
+      targetName={forecastTargetName(
+        meleeTargets,
+        physicalAttackPlan.targetUnitId,
+      )}
+      onDeclare={declaration.declareStaged}
+      onClose={declaration.closePreview}
+      showZweihanderToggle={showZweihanderToggle}
+      zweihanderTwoHanded={physicalAttackPlan.twoHandedZweihander}
+      onZweihanderTwoHandedChange={setPhysicalAttackTwoHandedZweihander}
+    />
   );
 
   return (
-    <section
-      className={`bg-surface-base border-border-theme-subtle flex flex-col gap-3 border-t p-3 ${className}`}
-      aria-label="Physical attack planning"
-      data-testid="physical-attack-panel"
+    <PhysicalAttackPlanView
+      className={className}
+      meleeTargets={meleeTargets}
+      selectedTargetId={selectedMeleeTarget?.id}
+      onSelectTarget={handleSelectTarget}
+      hasTarget={hasTarget}
+      options={options}
+      onRowHover={handleRowHover}
+      onRowLeave={handleRowLeave}
+      onDeclare={declaration.declareOption}
+      onPreview={declaration.togglePreview}
+      previewedOption={previewedOption}
+      preview={preview}
+      previewId={PHYSICAL_ATTACK_PREVIEW_ID}
+      notices={
+        <>
+          <CommittedPhysicalAttackSummary summary={committedSummary} />
+          <PhysicalAttackCommitNotices
+            notice={notice?.attackerId === selected.id ? notice.message : null}
+            refusal={
+              refusal?.plan === physicalAttackPlan ? refusal.message : null
+            }
+          />
+        </>
+      }
+      targetOptions={
+        hasTarget && (
+          <PhysicalAttackINarcPodSelect
+            selectedINarcPodKey={selectedINarcPodKey}
+            targetINarcPods={targetINarcPods}
+            onSelectINarcPod={handleSelectINarcPod}
+          />
+        )
+      }
     >
-      <header>
-        <h3 className="text-text-theme-primary text-sm font-semibold">
-          Physical Attacks
-        </h3>
-        {meleeTargets.length > 0 && (
-          <p className="text-text-theme-muted text-xs">
-            Pick an adjacent enemy, then declare an attack from the row list.
-          </p>
-        )}
-      </header>
-
-      {/* Per task 9.4: aria-live phase announcement. `aria-live=polite`
-          + `role=status` means assistive tech batches updates and reads
-          them when the user pauses — avoids interrupting rapid hovers.
-          Hidden visually with `sr-only` so sighted players see the
-          regular header copy, not a duplicate. */}
-      <p
-        role="status"
-        aria-live="polite"
-        className="sr-only"
-        data-testid="physical-attack-phase-announcement"
-      >
-        {announcement}
-      </p>
-
-      <CommittedPhysicalAttackSummary summary={committedSummary} />
-
-      <PhysicalAttackTargetList
-        meleeTargets={meleeTargets}
-        selectedTargetId={selectedMeleeTarget?.id}
-        onSelectTarget={handleSelectTarget}
-      />
-
-      {hasTarget && (
-        <PhysicalAttackINarcPodSelect
-          selectedINarcPodKey={selectedINarcPodKey}
-          targetINarcPods={targetINarcPods}
-          onSelectINarcPod={handleSelectINarcPod}
-        />
-      )}
-
-      <PhysicalAttackOptionList
-        hasTarget={hasTarget}
-        options={options}
-        onRowHover={handleRowHover}
-        onRowLeave={handleRowLeave}
-        onDeclare={handleDeclare}
-      />
-
+      {/* A staged attack with no row of its own still gets its preview. */}
+      {!previewedOption && preview && <div aria-live="polite">{preview}</div>}
       <PhysicalAttackSkipButton onSkip={handleSkip} />
-
-      {forecastInput && (
-        <PhysicalAttackForecastModal
-          open={forecastOpen}
-          attackInput={forecastInput}
-          targetName={forecastTargetName(
-            meleeTargets,
-            physicalAttackPlan.targetUnitId,
-          )}
-          onConfirm={handleConfirm}
-          onClose={() => setForecastOpen(false)}
-          showZweihanderToggle={showZweihanderToggle}
-          zweihanderTwoHanded={physicalAttackPlan.twoHandedZweihander}
-          onZweihanderTwoHandedChange={setPhysicalAttackTwoHandedZweihander}
-        />
-      )}
-    </section>
+    </PhysicalAttackPlanView>
   );
 }
 

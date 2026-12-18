@@ -7,7 +7,6 @@ const {
   MovementType,
   MovementTypeSwitcher,
   React,
-  ToHitForecastModal,
   WeaponSelector,
   fireEvent,
   render,

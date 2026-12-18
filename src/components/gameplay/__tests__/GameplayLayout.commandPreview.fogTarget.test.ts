@@ -93,6 +93,53 @@ function previewHex(targetView: 'visible' | 'lastKnown') {
   }).combatInfo?.hex;
 }
 
+describe('physical command preview visibility', () => {
+  it.each(['visible', 'lastKnown', 'missing'] as const)(
+    'uses only a currently visible target (%s)',
+    (visibility) => {
+      const session = encounter();
+      const currentState = {
+        ...session.currentState,
+        phase: GamePhase.PhysicalAttack,
+        units: {
+          ...session.currentState.units,
+          target: {
+            ...session.currentState.units.target,
+            position: { q: 1, r: 0 },
+          },
+        },
+      };
+      const tokens = tokensFor(
+        { ...session, currentState },
+        visibility === 'visible' ? 'visible' : 'lastKnown',
+      );
+      const params = {
+        currentState,
+        unitBindings: session.units,
+        selectedUnitId: 'attacker',
+        activeTargetId: null,
+        tokens: visibility === 'missing' ? tokens.slice(0, 1) : tokens,
+        mapRadius: 6,
+        grid: null,
+        unitWeapons: {},
+        hitChance: null,
+        physicalAttackTargetId: 'target',
+        physicalAttackType: 'punch' as const,
+        physicalAttackLimb: 'leftArm' as const,
+      };
+      const result = buildCommandPreviewInputs(params);
+      if (visibility === 'visible') {
+        expect(result.physicalAttackOption?.attackType).toBe('punch');
+        expect(result.physicalTargetUnitId).toBe('target');
+      } else {
+        expect(result.physicalAttackOption).toBeUndefined();
+        expect(result.physicalTargetUnitId).toBeUndefined();
+        expect(result.physicalAttackType).toBeUndefined();
+      }
+    },
+  );
+});
+
 describe('command preview for a fogged locked target', () => {
   it('binds a last-known target to its ghost hex, never its live hex', () => {
     expect(previewHex('lastKnown')).toEqual(GHOST_HEX);

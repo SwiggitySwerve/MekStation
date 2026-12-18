@@ -65,6 +65,7 @@ function seed(enemyPosition: {
   };
   const session = {
     id: 'session',
+    config: { optionalRules: [] },
     units: [
       unit,
       { ...unit, id: 'enemy', name: 'Enemy', side: GameSide.Opponent },

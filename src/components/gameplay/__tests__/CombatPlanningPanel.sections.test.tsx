@@ -4,38 +4,15 @@ import React from 'react';
 
 import type { ISelectedUnitProjection } from '@/stores/useGameplayStore.selectors';
 
-import {
-  Facing,
-  GameSide,
-  LockState,
-  MovementType,
-  RangeBracket,
-} from '@/types/gameplay';
+import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
 import * as ammoOwner from '@/utils/gameplay/ammoTracking/weapons';
-import * as previewOwner from '@/utils/gameplay/toHit/preview';
 
-import {
-  MovementPlanningSection,
-  PhysicalAttackPlanningSection,
-  WeaponAttackPlanningSection,
-} from '../CombatPlanningPanel.sections';
-import { mediumLaser } from './addCombatPhaseUIFlows.smoke.test-helpers';
-import {
-  baseAttacker,
-  baseTarget,
-  lrm10,
-} from './addWhatIfToHitPreview.smoke.test-helpers';
+import * as sections from '../CombatPlanningPanel.sections';
+import { lrm10 } from './addWhatIfToHitPreview.smoke.test-helpers';
 
-// Count calls while running the real owners; SWC exports cannot be spied on in place.
-jest.mock('@/utils/gameplay/toHit/preview', () => {
-  const actual = jest.requireActual<
-    typeof import('@/utils/gameplay/toHit/preview')
-  >('@/utils/gameplay/toHit/preview');
-  return {
-    ...actual,
-    previewAttackOutcome: jest.fn(actual.previewAttackOutcome),
-  };
-});
+const { MovementPlanningSection, PhysicalAttackPlanningSection } = sections;
+
+// Count calls while running the real owner; SWC exports cannot be spied on in place.
 jest.mock('@/utils/gameplay/ammoTracking/weapons', () => {
   const actual = jest.requireActual<
     typeof import('@/utils/gameplay/ammoTracking/weapons')
@@ -74,176 +51,12 @@ const selected: ISelectedUnitProjection = {
   },
 };
 
-describe('WeaponAttackPlanningSection combat projection range display', () => {
-  it('projects live bins into both previews when the legacy ammo map is empty', () => {
-    const props = {
-      className: '',
-      attackPlan: {
-        targetUnitId: 'target',
-        selectedWeapons: [lrm10.id],
-        weaponModeError: null,
-      },
-      weapons: [lrm10],
-      selectedWeaponModes: {},
-      rangeToTarget: 7,
-      attackerState: baseAttacker,
-      targetState: baseTarget,
-      forecastWeapons: [
-        {
-          weaponId: lrm10.id,
-          weaponName: lrm10.name,
-          minRange: lrm10.minRange,
-          shortRange: lrm10.shortRange,
-          mediumRange: lrm10.mediumRange,
-          longRange: lrm10.longRange,
-        },
-      ],
-      forecastOpen: true,
-      events: [],
-      previewEnabled: true,
-      onTogglePreview: jest.fn(),
-      onToggleWeapon: jest.fn(),
-      onModeChange: jest.fn(),
-      onOpenForecast: jest.fn(),
-      onConfirmFire: jest.fn(),
-      onCloseForecast: jest.fn(),
-    };
-    const withRounds = (remainingRounds: number): ISelectedUnitProjection => ({
-      ...selected,
-      state: {
-        ...selected.state,
-        ammoState: {
-          bin: {
-            binId: 'bin',
-            weaponType: 'lrm-10',
-            location: 'right_torso',
-            remainingRounds,
-            maxRounds: 12,
-            isExplosive: true,
-          },
-        },
-      },
-    });
-    const ready = withRounds(2);
-    const depleted = withRounds(0);
-    const before = JSON.stringify({ ready, depleted });
-    const { rerender } = render(
-      <WeaponAttackPlanningSection {...props} selected={ready} />,
-    );
-    for (const prefix of ['weapon', 'forecast']) {
-      expect(
-        Number(
-          screen.getByTestId(`${prefix}-preview-expdmg-${lrm10.id}`)
-            .textContent,
-        ),
-      ).toBeGreaterThan(0);
-    }
-    rerender(<WeaponAttackPlanningSection {...props} selected={depleted} />);
-    for (const prefix of ['weapon', 'forecast']) {
-      expect(
-        Number(
-          screen.getByTestId(`${prefix}-preview-expdmg-${lrm10.id}`)
-            .textContent,
-        ),
-      ).toBe(0);
-    }
-    expect(screen.getByTestId('preview-forecast-button')).toBeDisabled();
-    expect(JSON.stringify({ ready, depleted })).toBe(before);
-    expect(props.onConfirmFire).not.toHaveBeenCalled();
-    expect(props.onToggleWeapon).not.toHaveBeenCalled();
-  });
-
-  it('threads projection range and bracket into the weapon selector surface', () => {
-    render(
-      <WeaponAttackPlanningSection
-        className=""
-        selected={selected}
-        attackPlan={{
-          targetUnitId: 'target',
-          selectedWeapons: ['med-laser-1'],
-          weaponModeError: null,
-        }}
-        weapons={[mediumLaser]}
-        selectedWeaponModes={{}}
-        rangeToTarget={8}
-        combatProjectionRangeBracket={RangeBracket.Long}
-        attackerState={null}
-        targetState={null}
-        forecastWeapons={[]}
-        forecastOpen={false}
-        events={[]}
-        previewEnabled={false}
-        onTogglePreview={jest.fn()}
-        onToggleWeapon={jest.fn()}
-        onModeChange={jest.fn()}
-        onOpenForecast={jest.fn()}
-        onConfirmFire={jest.fn()}
-        onCloseForecast={jest.fn()}
-      />,
-    );
-
-    expect(screen.getByTestId('combat-planning-panel-attack')).toHaveAttribute(
-      'data-combat-projection-range',
-      '8',
-    );
-    expect(screen.getByTestId('combat-planning-panel-attack')).toHaveAttribute(
-      'data-combat-projection-range-bracket',
-      RangeBracket.Long,
-    );
-    expect(screen.getByTestId('range-badge-l')).toHaveAttribute(
-      'data-active',
-      'true',
-    );
-    expect(screen.getByTestId('range-badge-s')).toHaveAttribute(
-      'data-active',
-      'false',
-    );
-  });
-
-  it('renders inert range metadata when the combat projection lookup is empty', () => {
-    render(
-      <WeaponAttackPlanningSection
-        className=""
-        selected={selected}
-        attackPlan={{
-          targetUnitId: null,
-          selectedWeapons: [],
-          weaponModeError: null,
-        }}
-        weapons={[mediumLaser]}
-        selectedWeaponModes={{}}
-        rangeToTarget={0}
-        attackerState={null}
-        targetState={null}
-        forecastWeapons={[]}
-        forecastOpen={false}
-        events={[]}
-        previewEnabled={false}
-        onTogglePreview={jest.fn()}
-        onToggleWeapon={jest.fn()}
-        onModeChange={jest.fn()}
-        onOpenForecast={jest.fn()}
-        onConfirmFire={jest.fn()}
-        onCloseForecast={jest.fn()}
-      />,
-    );
-
-    expect(screen.getByTestId('combat-planning-panel-attack')).toHaveAttribute(
-      'data-combat-projection-range',
-      '0',
-    );
-    expect(
-      screen.getByTestId('combat-planning-panel-attack'),
-    ).not.toHaveAttribute('data-combat-projection-range-bracket');
-    expect(screen.getByTestId('range-badge-s')).toHaveAttribute(
-      'data-active',
-      'false',
-    );
-    expect(screen.getByTestId('range-badge-m')).toHaveAttribute(
-      'data-active',
-      'false',
-    );
-    expect(screen.getByTestId('preview-forecast-button')).toBeDisabled();
+describe('planning sections', () => {
+  it('offers movement and physical planning only; weapon attacks belong to the composer', () => {
+    expect(Object.keys(sections).sort()).toEqual([
+      'MovementPlanningSection',
+      'PhysicalAttackPlanningSection',
+    ]);
   });
 });
 
@@ -296,78 +109,6 @@ function selectedWithRounds(rounds: number): ISelectedUnitProjection {
 
 describe('planning-section ammunition memoization', () => {
   beforeEach(() => jest.clearAllMocks());
-
-  it.each(['live', 'legacy'])(
-    'reuses unchanged %s ammo previews and refreshes ammo-only updates',
-    (source) => {
-      const spy = jest.mocked(previewOwner.previewAttackOutcome);
-      const withRounds = (rounds: number) =>
-        source === 'live'
-          ? selectedWithRounds(rounds)
-          : {
-              ...selected,
-              state: { ...selected.state, ammo: { [lrm10.id]: rounds } },
-            };
-      const ready = withRounds(2);
-      const props: React.ComponentProps<typeof WeaponAttackPlanningSection> = {
-        className: '',
-        selected: ready,
-        attackPlan: {
-          targetUnitId: 'target',
-          selectedWeapons: [lrm10.id],
-          weaponModeError: null,
-        },
-        weapons: [lrm10],
-        selectedWeaponModes: {},
-        rangeToTarget: 7,
-        attackerState: baseAttacker,
-        targetState: baseTarget,
-        forecastWeapons: [],
-        forecastOpen: false,
-        events: [],
-        previewEnabled: true,
-        onTogglePreview: jest.fn(),
-        onToggleWeapon: jest.fn(),
-        onModeChange: jest.fn(),
-        onOpenForecast: jest.fn(),
-        onConfirmFire: jest.fn(),
-        onCloseForecast: jest.fn(),
-      };
-      const { rerender } = render(<WeaponAttackPlanningSection {...props} />);
-      expect(spy).toHaveBeenCalledTimes(1);
-      rerender(
-        <WeaponAttackPlanningSection {...props} className="unrelated" />,
-      );
-      expect(spy).toHaveBeenCalledTimes(1);
-      // A new selected wrapper and an unrelated state field do not change ammo inputs.
-      rerender(
-        <WeaponAttackPlanningSection
-          {...props}
-          selected={{
-            ...ready,
-            state: { ...ready.state, pilotWounds: 1 },
-          }}
-        />,
-      );
-      expect(spy).toHaveBeenCalledTimes(1);
-      rerender(
-        <WeaponAttackPlanningSection {...props} selected={withRounds(0)} />,
-      );
-      expect(spy).toHaveBeenCalledTimes(2);
-      expect(
-        screen.getByTestId('weapon-preview-expdmg-' + lrm10.id),
-      ).toHaveTextContent('0.0');
-      rerender(
-        <WeaponAttackPlanningSection {...props} selected={withRounds(3)} />,
-      );
-      expect(spy).toHaveBeenCalledTimes(3);
-      expect(
-        Number(
-          screen.getByTestId('weapon-preview-expdmg-' + lrm10.id).textContent,
-        ),
-      ).toBeGreaterThan(0);
-    },
-  );
 
   it('keeps the live Physical Attack weapon list locked and shows current ammo badges', () => {
     const projection = jest.mocked(ammoOwner.ammoFromWeapons);

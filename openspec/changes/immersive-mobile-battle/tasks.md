@@ -10,6 +10,7 @@
 - [x] 1.8 Use the same edge menus, roster, facing and firing controls on desktop, with mouse and keyboard support.
 - [x] 1.9 Share the live player view with sequenced campaign and hosted battles, keeping validation on the authority and drafts scoped to the seat.
 - [x] 1.10 Preserve menu selection, draft and focus through a change of width.
+- [x] 1.11 Remove the old weapon forecast dialog and show local physical attack previews inline in Orders.
 
 ## 2. Verify
 
@@ -18,4 +19,4 @@
 - [x] 2.3 Review desktop space and preserve larger-screen functionality.
 - [x] 2.4 Exercise wheel browsing, cancellation, split assignments, visible contact numbers, modifier coverage and badge placement.
 - [x] 2.5 Test scoped drafts, refusal, paused controls, campaign recovery and composed orders.
-- [ ] 2.6 Exercise the desktop movement and shooting controls and both player seats and the spectator in Chromium.
+- [x] 2.6 Exercise the desktop movement and shooting controls and both player seats and the spectator in Chromium.

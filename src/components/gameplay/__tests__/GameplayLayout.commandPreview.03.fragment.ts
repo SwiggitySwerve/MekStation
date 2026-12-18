@@ -56,7 +56,13 @@ describe('buildCommandPreviewInputs', () => {
       currentState,
       selectedUnitId: 'a1',
       activeTargetId: null,
-      tokens: [],
+      tokens: [
+        makeToken({
+          unitId: 't1',
+          side: GameSide.Opponent,
+          position: currentState.units.t1.position,
+        }),
+      ],
       unitBindings: [
         makeUnitBinding({ id: 'a1', unitType: UnitType.BATTLEMECH }),
         makeUnitBinding({
@@ -106,7 +112,13 @@ describe('buildCommandPreviewInputs', () => {
       currentState,
       selectedUnitId: 'a1',
       activeTargetId: null,
-      tokens: [],
+      tokens: [
+        makeToken({
+          unitId: 't1',
+          side: GameSide.Opponent,
+          position: currentState.units.t1.position,
+        }),
+      ],
       unitBindings: [
         makeUnitBinding({ id: 'a1', unitType: UnitType.BATTLEMECH }),
         makeUnitBinding({

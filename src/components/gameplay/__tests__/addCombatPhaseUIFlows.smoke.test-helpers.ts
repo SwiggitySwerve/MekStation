@@ -10,8 +10,6 @@
  *    fires `onCommit`.
  *  - WeaponSelector: destroyed / no-ammo / out-of-range badges
  *    appear; toggling a weapon via checkbox calls `onToggle`.
- *  - ToHitForecastModal: renders TN + probability rows, footer
- *    Confirm Fire button calls `onConfirm`.
  *
  * @spec openspec/changes/add-combat-phase-ui-flows/tasks.md (in-flight)
  */
@@ -25,7 +23,6 @@ import type { IAttackerState, ITargetState } from '@/types/gameplay';
 import { CommitMoveButton } from '@/components/gameplay/CommitMoveButton';
 import { FacingPicker } from '@/components/gameplay/FacingPicker';
 import { MovementTypeSwitcher } from '@/components/gameplay/MovementTypeSwitcher';
-import { ToHitForecastModal } from '@/components/gameplay/ToHitForecastModal';
 import { WeaponSelector } from '@/components/gameplay/WeaponSelector';
 import { Facing, MovementType } from '@/types/gameplay';
 
@@ -107,7 +104,6 @@ export {
   MovementType,
   MovementTypeSwitcher,
   React,
-  ToHitForecastModal,
   WeaponSelector,
   ac20,
   baseAttacker,
