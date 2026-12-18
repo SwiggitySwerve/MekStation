@@ -32,11 +32,21 @@ export function revealedWeaponNames(
   for (const event of events) {
     if (event.type !== GameEventType.AttackDeclared) continue;
     const payload = event.payload as Partial<IAttackDeclaredPayload>;
-    if (!payload.attackerId) continue;
-    for (const attack of payload.weaponAttacks ?? [])
-      if (attack.weaponName)
+    if (
+      typeof payload?.attackerId !== 'string' ||
+      !payload.attackerId ||
+      !Array.isArray(payload.weaponAttacks)
+    )
+      continue;
+    for (const attack of payload.weaponAttacks) {
+      if (
+        typeof attack?.weaponId === 'string' &&
+        typeof attack.weaponName === 'string' &&
+        attack.weaponName.trim()
+      )
         named[mountKey(payload.attackerId, attack.weaponId)] =
           attack.weaponName;
+    }
   }
   return named;
 }

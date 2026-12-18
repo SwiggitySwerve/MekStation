@@ -36,6 +36,14 @@ New alternating matches SHALL record producer 4 and the literal `alternating` se
 - **AND** the replay records the engine’s orders and results through the end of the battle
 - **AND** neither writes to the player's match history or publishes a campaign result
 
+#### Scenario: Read a resolved shot at the playhead
+
+- **WHEN** the current event is a resolved shot in a demo, match or imported recording
+- **THEN** the event details SHALL describe the recorded result, roll, target number, damage and hit location when available
+- **AND** the summary SHALL use only visible units and weapon names already revealed for the firing unit and mount
+- **AND** rewinding SHALL exclude later declarations and terrain changes from the description
+- **AND** an incomplete event with no recorded result SHALL retain its event details without asserting a hit or miss
+
 #### Scenario: Switch recordings
 
 - **WHEN** the player opens a game replay, the demo recording or a local event file

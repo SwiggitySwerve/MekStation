@@ -70,7 +70,7 @@ function declaredModifiers(
     if (event.type !== GameEventType.AttackDeclared) return false;
     const declared = event.payload as IAttackDeclaredPayload;
     return (
-      declared.attackerId === shot.attackerId &&
+      declared?.attackerId === shot.attackerId &&
       declared.targetId === shot.targetId &&
       Array.isArray(declared.weapons) &&
       declared.weapons.includes(shot.weaponId)
@@ -78,12 +78,27 @@ function declaredModifiers(
   });
   if (matches.length !== 1) return [];
   const declared = matches[0].payload as IAttackDeclaredPayload;
-  const weapon = declared.weaponAttacks?.find(
-    (w) => w.weaponId === shot.weaponId,
-  );
+  const weapon = Array.isArray(declared.weaponAttacks)
+    ? declared.weaponAttacks.find((w) => w?.weaponId === shot.weaponId)
+    : undefined;
   const toHit = weapon?.toHitNumber ?? declared.toHitNumber;
   if (toHit !== shot.toHitNumber) return [];
-  return weapon?.modifiers ?? declared.modifiers ?? [];
+  const terms: readonly IToHitModifier[] | undefined =
+    weapon?.modifiers ?? declared.modifiers;
+  // An incomplete imported breakdown cannot establish which cover mattered.
+  if (
+    !Array.isArray(terms) ||
+    !terms.every(
+      (term) =>
+        typeof term?.name === 'string' &&
+        typeof term.source === 'string' &&
+        Number.isFinite(term.value) &&
+        (term.description === undefined ||
+          typeof term.description === 'string'),
+    )
+  )
+    return [];
+  return terms;
 }
 
 function spotterLost(
@@ -97,7 +112,7 @@ function spotterLost(
     if (event.type !== GameEventType.IndirectFireSpotterLost) return false;
     const lost = event.payload as { attackerId?: string; weaponId?: string };
     return (
-      lost.attackerId === shot.attackerId && lost.weaponId === shot.weaponId
+      lost?.attackerId === shot.attackerId && lost.weaponId === shot.weaponId
     );
   });
 }

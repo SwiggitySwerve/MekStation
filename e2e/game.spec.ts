@@ -366,6 +366,20 @@ async function openPhone(browser: Browser): Promise<Page> {
   return context.newPage();
 }
 
+async function expectDemoSource(view: Page, total: number) {
+  const source = view.getByTestId('jsonl-loader-status');
+  const caption = source.locator(':scope > div');
+  await expect(caption).toContainText('Demo battle');
+  await expect(caption).toContainText(total + ' events');
+  expect(
+    await caption.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    'the recording name and event count fit the details panel',
+  ).toBe(true);
+  const clear = source.getByRole('button', { name: 'Clear demo replay' });
+  const bounds = await clear.boundingBox();
+  expect(Math.min(bounds!.width, bounds!.height)).toBeGreaterThanOrEqual(44);
+}
+
 test.describe('Demo Replay @game', () => {
   test('steps and rewinds the recorded demo on desktop and reaches the same events on a phone', async ({
     page,
@@ -401,7 +415,7 @@ test.describe('Demo Replay @game', () => {
     await expect(controls.control('step-back')).toBeDisabled();
     await expect(controls.control('step-forward')).toBeEnabled();
 
-    // Walk forward until the first real hit is on screen, recording what the
+    // Walk forward until the first resolved shot is on screen, recording what the
     // viewer sees at each event.
     const views = [await read.cursorView()];
     expect(views[0].stage).toBe('Deployment');
@@ -425,6 +439,23 @@ test.describe('Demo Replay @game', () => {
     expect(views[1].stage).toBe('Turn 1 · Initiative');
     expect(firstMove).toBeGreaterThan(0);
     expect(firstShot).toBeGreaterThan(firstMove);
+    const shotDetails = (view: Page) =>
+      view.getByRole('region', { name: 'Current event' });
+    const summary = shotDetails(page);
+    await expect(summary).toContainText(
+      /Hunchback HBK-4G.*AC\/20 hit Atlas AS7-D/,
+    );
+    await expect(summary).toContainText('rolled 7, needed 7+');
+    await expect(summary).toContainText('20 damage to Right Torso');
+    await expectDemoSource(page, total);
+    await expect(summary).not.toContainText(
+      /attackerId|weaponId|targetId|unit-opponent-1/,
+    );
+    const desktopSummary = await summary.getByText(/rolled \d+/).innerText();
+    await page.screenshot({
+      path: test.info().outputPath('demo-replay-desktop.png'),
+      animations: 'disabled',
+    });
 
     // Both Mechs are placed before anyone moves, and the board first changes
     // on the first declared move.
@@ -504,6 +535,10 @@ test.describe('Demo Replay @game', () => {
         ),
       ).toBeLessThanOrEqual(1);
 
+      await phone.screenshot({
+        path: test.info().outputPath('demo-replay-phone.png'),
+        animations: 'disabled',
+      });
       // The phone's details drawer names the same resolved attack.
       const details = phone.getByTestId('replay-details-toggle');
       await details.tap();
@@ -511,6 +546,12 @@ test.describe('Demo Replay @game', () => {
       await expect(phoneReplay.read.currentEventType()).toHaveText(
         'Attack Resolved',
       );
+      await expect(shotDetails(phone)).toContainText(desktopSummary);
+      await expectDemoSource(phone, total);
+      await phone.screenshot({
+        path: test.info().outputPath('demo-replay-shot-phone.png'),
+        animations: 'disabled',
+      });
       await phone
         .getByRole('button', { name: 'Close replay details', exact: true })
         .tap();

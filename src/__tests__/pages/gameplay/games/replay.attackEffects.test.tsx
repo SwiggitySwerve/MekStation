@@ -42,6 +42,10 @@ import {
 } from '@/types/gameplay/ReplayFidelityVersion';
 import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
 import {
+  createAttackDeclaredEvent,
+  createAttackResolvedEvent,
+} from '@/utils/gameplay/gameEvents';
+import {
   advancePhase,
   createGameSession,
   declareMovement,
@@ -314,6 +318,65 @@ describe('Standalone replay load recovery', () => {
     fireEvent.click(screen.getByRole('button', { name: /step forward/i }));
     expect(detail).toHaveTextContent(/Event\s*2\s*\/\s*2/);
     expect(detail).toHaveTextContent('#87');
+  });
+
+  it('reports only the shot and mount known at this cursor, including after a rewind', async () => {
+    const attack = {
+      gameId: mockGameId,
+      turn: 1,
+      attackerId: 'player-1',
+      targetId: 'opponent-1',
+      toHitNumber: 7,
+    };
+    const mount = (sequence: number, weaponName: string, reverse = false) =>
+      createAttackDeclaredEvent({
+        ...attack,
+        sequence,
+        ...(reverse
+          ? { attackerId: attack.targetId, targetId: attack.attackerId }
+          : {}),
+        weapons: ['mount'],
+        modifiers: [],
+        weaponAttacks: [{ weaponId: 'mount', weaponName, damage: 5, heat: 3 }],
+      });
+    const log = [
+      ...makeStandardEvents(),
+      mount(9, 'Medium Laser'),
+      mount(12, 'Opposing weapon', true),
+      createAttackResolvedEvent({
+        ...attack,
+        sequence: 47,
+        weaponId: 'mount',
+        hit: true,
+        location: 'left_torso',
+        damage: 5,
+        roll: 9,
+      }),
+      mount(84, 'Later weapon'),
+    ];
+    jest.mocked(global.fetch).mockResolvedValueOnce(matchResponse(200, log));
+    render(<GameReplayPage />);
+    await screen.findByTestId('replay-loaded-source');
+    const detail = screen.getByRole('region', { name: 'Current event' });
+    const next = screen.getByRole('button', { name: /step forward/i });
+    const checkShot = () => {
+      expect(detail).toHaveTextContent('#47');
+      expect(detail).toHaveTextContent(
+        /Atlas AS7-D.*Medium Laser hit Stalker STK-3F/,
+      );
+      expect(detail).toHaveTextContent('rolled 9, needed 7+');
+      expect(detail).toHaveTextContent('5 damage to Left Torso');
+      expect(detail).not.toHaveTextContent(
+        /attackerId|targetId|weaponId|Opposing|Later/,
+      );
+    };
+    for (let i = 0; i < 3; i++) fireEvent.click(next);
+    checkShot();
+    fireEvent.click(next);
+    expect(detail).toHaveTextContent('#84');
+    expect(detail).not.toHaveTextContent('5 damage');
+    fireEvent.click(screen.getByRole('button', { name: /step backward/i }));
+    checkShot();
   });
 
   it('uses only the chosen game recording, with no parallel browser audit reader', async () => {

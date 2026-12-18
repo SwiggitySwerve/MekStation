@@ -25,6 +25,7 @@ interface IReplayDetailsProps {
 interface ReplaySidebarProps {
   readonly activeTab: ReplayViewTab;
   readonly activeEvents: readonly IBaseEvent[];
+  readonly currentDescription?: string;
   readonly source: 'upload' | 'demo' | 'match' | null;
   readonly replay: ReplayProjection;
   readonly uploadSummary: {
@@ -81,6 +82,7 @@ function ReplayDetails({
   battleRules,
   activeTab,
   activeEvents,
+  currentDescription,
   source,
   replay,
   uploadSummary,
@@ -118,7 +120,10 @@ function ReplayDetails({
       <div className="shrink-0 p-2 lg:p-3">
         {activeTab === 'timeline' ? (
           <section aria-label="Current event">
-            <CurrentReplayEvent replay={replay} />
+            <CurrentReplayEvent
+              replay={replay}
+              description={currentDescription}
+            />
           </section>
         ) : (
           <EventTimeline
@@ -186,13 +191,16 @@ function ReplayTabButton({
 
 function CurrentReplayEvent({
   replay,
+  description,
 }: {
   readonly replay: ReplayProjection;
+  readonly description?: string;
 }): React.ReactElement {
   if (replay.currentEvent) {
     return (
       <ReplayEventOverlay
         event={replay.currentEvent}
+        description={description}
         eventIndex={replay.currentIndex}
         totalEvents={replay.totalEvents}
         position="inline"

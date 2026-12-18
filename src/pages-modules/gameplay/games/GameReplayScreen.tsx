@@ -31,6 +31,7 @@ import {
   ReplayLoading,
 } from '@/components/audit/replay/GameReplayPage.states';
 import { useReplayBattleRules } from '@/components/audit/replay/replayBattleRules';
+import { replayShotDescription } from '@/components/audit/replay/replayShotDescription';
 import {
   PLAYBACK_SPEEDS,
   useHexMapStateFromEvents,
@@ -122,6 +123,15 @@ export function GameReplayScreen({
   useReplayMovementAnimations(directEvents, replay.currentSequence, {
     mapId: 'replay',
   });
+  const currentDescription = useMemo(
+    () =>
+      replayShotDescription(
+        directEvents,
+        replay.currentIndex,
+        hexMapState.tokens,
+      ),
+    [directEvents, replay.currentIndex, hexMapState.tokens],
+  );
   const uploadSummary = useReplaySummary(directEvents);
   const battleRules = useReplayBattleRules(recording?.events ?? null);
   useReplayKeyboardBindings({
@@ -196,6 +206,7 @@ export function GameReplayScreen({
             battleRules={battleRules}
             activeTab={activeTab}
             activeEvents={activeEvents}
+            currentDescription={currentDescription}
             source={recording?.source ?? null}
             replay={replay}
             uploadSummary={uploadSummary}

@@ -218,23 +218,24 @@ export function JsonlFileLoader({
         data-testid="jsonl-loader-status"
         className="border-border-theme-subtle bg-surface-raised flex items-center justify-between gap-3 rounded-lg border px-3 py-2"
       >
-        <div className="text-text-theme-secondary truncate text-sm">
-          <span className="text-text-theme-muted">{loadedLabel}</span>{' '}
-          <span className="text-text-theme-primary font-mono">
-            {uploadedFilename}
-          </span>{' '}
-          <span className="text-text-theme-muted">
-            ({eventCount ?? 0} events
+        <div className="text-text-theme-secondary min-w-0 text-sm">
+          <div className="truncate" title={uploadedFilename}>
+            <span className="text-text-theme-muted">{loadedLabel}</span>{' '}
+            <span className="text-text-theme-primary font-mono">
+              {uploadedFilename}
+            </span>
+          </div>
+          <span className="text-text-theme-muted block text-xs">
+            {eventCount ?? 0} events
             {typeof minTurn === 'number' && typeof maxTurn === 'number'
               ? `, turns ${minTurn}–${maxTurn}`
               : ''}
-            )
           </span>
         </div>
         <button
           type="button"
           onClick={handleClearClick}
-          className="text-text-theme-secondary hover:text-text-theme-primary rounded-md px-2 py-1 text-xs transition-colors"
+          className="text-text-theme-secondary hover:text-text-theme-primary touch-target shrink-0 rounded-md px-2 py-1 text-xs whitespace-nowrap transition-colors"
           aria-label={clearAriaLabel}
           data-testid="jsonl-loader-clear"
         >

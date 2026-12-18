@@ -31,6 +31,8 @@ export type OverlayPosition =
 export interface ReplayEventOverlayProps {
   /** Current event to display (null if no event selected) */
   event: IBaseEvent | null;
+  /** A viewer-safe description from the recording at the current cursor. */
+  description?: string;
   /** Zero-based position in this viewer's event list. */
   eventIndex?: number;
   /** Total events in replay */
@@ -255,6 +257,7 @@ function getPositionClasses(position: OverlayPosition): string {
 
 export function ReplayEventOverlay({
   event,
+  description,
   eventIndex,
   totalEvents,
   position = 'top-right',
@@ -282,7 +285,9 @@ export function ReplayEventOverlay({
 
   const config =
     CATEGORY_CONFIG[event.category] || CATEGORY_CONFIG[EventCategory.Meta];
-  const payloadSummary = generatePayloadSummary(event.payload);
+  const payloadSummary = description
+    ? []
+    : generatePayloadSummary(event.payload);
 
   return (
     <div className={`${getPositionClasses(position)} ${className}`}>
@@ -336,7 +341,11 @@ export function ReplayEventOverlay({
           {formatAuditTimestamp(event.timestamp, { includeSeconds: true })}
         </p>
 
-        {/* Payload Summary */}
+        {description && (
+          <p className="border-border-theme-subtle/30 text-text-theme-primary border-t pt-3 text-sm leading-relaxed text-balance break-words">
+            {description}
+          </p>
+        )}
         {payloadSummary.length > 0 && (
           <div className="border-border-theme-subtle/30 space-y-1.5 border-t pt-3">
             {payloadSummary.map(({ key, value }) => (
