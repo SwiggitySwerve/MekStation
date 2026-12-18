@@ -169,6 +169,7 @@ describe('add-damage-feedback-ui — smoke test', () => {
       expect(entry).toContain('⚠');
       expect(entry).toContain('1 hit');
       expect(entry).toContain('2/6');
+      expect(entry).toContain('head hit');
     });
 
     it('formats pilot death with ✕ at 6+ wounds', () => {
@@ -182,6 +183,7 @@ describe('add-damage-feedback-ui — smoke test', () => {
       const entry = formatPilotHitEntry(payload, () => 'Marauder');
       expect(entry).toContain('✕');
       expect(entry).toContain('Pilot killed');
+      expect(entry).toContain('head hit');
     });
 
     it('marks unconscious when consciousness check fails', () => {

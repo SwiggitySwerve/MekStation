@@ -67,12 +67,13 @@ export function formatPilotHitEntry(
   resolveUnitName: (unitId: string) => string,
 ): string {
   const target = resolveUnitName(payload.unitId);
+  const cause = payload.source.replace(/_/g, ' ');
   if (payload.totalWounds >= 6) {
-    return `✕ Pilot killed: ${target} (${payload.totalWounds} wounds, ${payload.source})`;
+    return `✕ Pilot killed · ${target} (${payload.totalWounds} wounds, ${cause})`;
   }
   const conscious =
     payload.consciousnessCheckPassed === false ? ' — pilot unconscious' : '';
-  return `⚠ Pilot takes ${payload.wounds} hit (${payload.totalWounds}/6 wounds, ${payload.source})${conscious}`;
+  return `⚠ Pilot takes ${payload.wounds} hit${payload.wounds === 1 ? '' : 's'} (${payload.totalWounds}/6 wounds, ${cause})${conscious}`;
 }
 
 /**

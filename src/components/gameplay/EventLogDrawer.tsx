@@ -1,0 +1,143 @@
+/**
+ * Right-side reading drawer for the floating event log: a native modal
+ * <dialog> (top layer, so small backdrop-filter or overflow ancestors cannot
+ * clip it). Opening focuses the search box; Escape, the close button, the
+ * native cancel request and a click on the backdrop all close it, and a
+ * close from inside returns focus to the trigger.
+ *
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
+ */
+import React, { useId, useLayoutEffect, useRef } from 'react';
+
+import { AppIcon } from '@/components/ui/AppIcon';
+import { FOCUS_RING_INSET_CLASSES } from '@/utils/accessibility';
+
+import styles from './EventLogDrawer.module.css';
+
+export interface EventLogDrawerProps {
+  readonly eventCount: number;
+  readonly onClose: () => void;
+  readonly onJumpToLatest?: () => void;
+  readonly onClearSearch?: () => void;
+  /** Where focus returns when the drawer closes from inside. */
+  readonly returnFocusRef: React.RefObject<HTMLElement | null>;
+  readonly children: React.ReactNode;
+}
+
+export function EventLogDrawer({
+  eventCount,
+  onClose,
+  onJumpToLatest,
+  onClearSearch,
+  returnFocusRef,
+  children,
+}: EventLogDrawerProps): React.ReactElement {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const headingId = useId();
+  const dismiss = () => {
+    if (!onClearSearch) return onClose();
+    onClearSearch();
+    dialogRef.current
+      ?.querySelector<HTMLInputElement>('input[type=search]')
+      ?.focus();
+  };
+
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    const returnTo = returnFocusRef.current;
+    if (!dialog) return;
+    if (typeof dialog.showModal === 'function') {
+      if (!dialog.open) dialog.showModal();
+    } else {
+      dialog.setAttribute('open', '');
+    }
+    dialog.querySelector<HTMLInputElement>('input[type=search]')?.focus();
+    return () => {
+      // A close from inside (or the drawer unmounting with focus in it)
+      // returns focus to the trigger; a parent closing it on another panel's
+      // behalf does not steal focus from that panel.
+      const hadFocus = dialog.contains(document.activeElement);
+      if (typeof dialog.close === 'function' && dialog.open) dialog.close();
+      else dialog.removeAttribute('open');
+      if (hadFocus) returnTo?.focus({ preventScroll: true });
+    };
+  }, [returnFocusRef]);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-label="Event Log"
+      aria-modal="true"
+      aria-describedby={headingId}
+      className={`bg-surface-base border-border-theme text-text-theme-primary shadow-2xl ${styles.drawer}`}
+      data-testid="event-log-drawer"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        // An input that already handled Escape has prevented the default.
+        event.stopPropagation();
+        if (event.defaultPrevented) return;
+        event.preventDefault();
+        dismiss();
+      }}
+      onClose={(event) => {
+        // A native close can bypass Escape and the drawer buttons. Ignore a
+        // queued close from a cleanup if the same dialog is already open again.
+        if (!event.currentTarget.open) onClose();
+      }}
+      onCancel={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        dismiss();
+      }}
+      onClick={(event) => {
+        if (event.target !== event.currentTarget) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        if (
+          event.clientX < rect.left ||
+          event.clientX > rect.right ||
+          event.clientY < rect.top ||
+          event.clientY > rect.bottom
+        ) {
+          onClose();
+        }
+      }}
+    >
+      <div
+        className={`border-border-theme-subtle flex min-h-14 shrink-0 items-center gap-2 border-b px-3 ${styles.heading}`}
+      >
+        <AppIcon name="list" size="inline" aria-hidden="true" />
+        <h2
+          id={headingId}
+          className="min-w-0 flex-1 text-base font-semibold tabular-nums"
+          data-testid="event-log-count"
+        >
+          Event Log ({eventCount})
+        </h2>
+        {onJumpToLatest && (
+          <button
+            type="button"
+            onClick={onJumpToLatest}
+            aria-label="Jump to latest"
+            title="Jump to latest"
+            className={`text-text-theme-primary hover:bg-surface-raised inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded text-xs font-medium ${FOCUS_RING_INSET_CLASSES}`}
+            data-testid="event-log-jump-latest"
+          >
+            <AppIcon name="arrow-up" size="inline" aria-hidden="true" />
+            <span>Latest</span>
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close event log"
+          title="Close event log (Esc)"
+          className={`text-text-theme-muted hover:text-text-theme-primary hover:bg-surface-raised grid size-11 shrink-0 place-items-center rounded ${FOCUS_RING_INSET_CLASSES}`}
+          data-testid="event-log-close"
+        >
+          <AppIcon name="close" size="inline" aria-hidden="true" />
+        </button>
+      </div>
+      <div className={styles.body}>{children}</div>
+    </dialog>
+  );
+}
