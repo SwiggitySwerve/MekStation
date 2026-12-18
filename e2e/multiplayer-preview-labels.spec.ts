@@ -3,8 +3,7 @@ import { expect, test } from '@playwright/test';
 
 import { assertPreviewAccessibility } from './helpers/multiplayerPreviewAccessibility';
 
-const hosted =
-  'You cannot yet select enemy targets, and some matches stop before they finish.';
+const hosted = 'Hosted matches may stop before the battle ends.';
 const coop =
   'Co-op missions may fail to launch or record results. You can lose changes after saving or reloading.';
 const p2p =
