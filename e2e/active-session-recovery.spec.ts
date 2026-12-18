@@ -27,17 +27,29 @@
  * event streams (spec scenario "Seeded recovered continuations are
  * deterministic at the route level").
  *
+ * The seeded logs above carry no `replayFidelityVersion`, so they fold as
+ * legacy version 1. The fourth test saves a real Quick Game, which writes
+ * producer 4 (`sequencedTurns`), and refreshes it mid-activation.
+ *
+ * @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/tactical-map-interface/spec.md
  * @tags @game @recovery
  */
 
 import { test, expect, type Page } from '@playwright/test';
 
+import { closeBattleRoster, openBattleRoster } from './helpers/battleRail';
+import {
+  beginPlayerMovement,
+  startInteractiveQuickSkirmish,
+} from './helpers/interactiveQuickSkirmish';
 import {
   buildGameCreatedAndStartedEvents,
   readPersistedMatchEventSummaries,
   seedMatchLog,
   type SeededGameUnit,
 } from './helpers/matchLogSeeding';
+import { battleMenu, showEventLogToggle } from './helpers/sharedBattle';
 
 // Legacy fixture (pre-existing coverage): two units with DISTINCT
 // unitRefs, one per side, both keyed by their bare canonical ref. Kept
@@ -213,9 +225,35 @@ async function expectRecoveredInteractiveSession(
 
   await expect(page.getByTestId('game-error')).toHaveCount(0);
   await expect(page.getByTestId('tactical-turn-rail')).toBeVisible();
-  await expect(page.getByTestId('event-log-count')).toContainText(
-    String(expectedEventCount),
+  await expectEventLogCount(page, expectedEventCount);
+}
+
+/**
+ * The floating log (desktop play) keeps its count inside a native modal
+ * drawer behind one icon toggle; the inline log shows it in its toggle. Read
+ * the count, then shut the drawer so later clicks and screenshots are not
+ * blocked by the modal.
+ */
+async function expectEventLogCount(page: Page, count: number): Promise<void> {
+  const toggle = page.getByTestId('event-log-toggle');
+  const floating = (await toggle.getAttribute('aria-haspopup')) === 'dialog';
+  if (!floating) {
+    await expect(page.getByTestId('event-log-count')).toHaveText(
+      `Event Log (${count})`,
+    );
+    return;
+  }
+  const drawer = page.getByTestId('event-log-drawer');
+  await expect(drawer).toHaveCount(0);
+  await toggle.click();
+  await expect(drawer).toBeVisible();
+  await expect(page.getByTestId('event-log-search')).toBeFocused();
+  await expect(drawer.getByTestId('event-log-count')).toHaveText(
+    `Event Log (${count})`,
   );
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveCount(0);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 }
 
 /**
@@ -440,6 +478,38 @@ async function recoverAndDriveOneContinuation(
     gameplay.setState?.({ session });
     return session.events.slice(prefixLength);
   }, SEEDED_PREFIX_LENGTH);
+}
+
+/**
+ * Live producer-4 activation read from the recovered host. Opening the
+ * event log must leave every field unchanged.
+ */
+async function readV4Activation(page: Page) {
+  return page.evaluate(() => {
+    const host =
+      window.__ZUSTAND_STORES__?.gameplay.getState().interactiveSession;
+    if (!host) throw new Error('Interactive session not available');
+    const session = host.getSession();
+    const created = session.events.find((e) => e.type === 'game_created');
+    const activeUnitId = host.getActiveUnitId();
+    const { phase, turn, sequencedTurns, firstMover } = session.currentState;
+    return {
+      sessionId: session.id,
+      replayFidelityVersion: (
+        created?.payload as { replayFidelityVersion?: number } | undefined
+      )?.replayFidelityVersion,
+      sequencedTurns,
+      phase,
+      turn,
+      firstMover,
+      activeUnitId,
+      activeSide: session.units.find((u) => u.id === activeUnitId)?.side,
+      eventSummaries: session.events.map(({ sequence, type }) => ({
+        sequence,
+        type,
+      })),
+    };
+  });
 }
 
 /**
@@ -688,5 +758,146 @@ test.describe('active game session recovery @game @recovery', () => {
     expect(normalizeContinuationEvents(continuationA)).toEqual(
       normalizeContinuationEvents(continuationB),
     );
+  });
+
+  test('refreshes a real v4 Quick Game at a stable activation and opens one event log', async ({
+    page,
+  }) => {
+    test.setTimeout(150_000);
+    page.on('dialog', (dialog) => dialog.accept());
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await startInteractiveQuickSkirmish(page, undefined, 42);
+    const { sessionId } = await beginPlayerMovement(page);
+
+    // The player leads movement with no unit locked yet: a stable activation.
+    const before = await readV4Activation(page);
+    expect(before).toMatchObject({
+      sessionId,
+      replayFidelityVersion: 4,
+      sequencedTurns: true,
+      phase: 'movement',
+      firstMover: 'player',
+      activeSide: 'player',
+    });
+    expect(before.activeUnitId).toEqual(expect.any(String));
+    await expect
+      .poll(() => readPersistedMatchEventSummaries(page, sessionId))
+      .toEqual(before.eventSummaries);
+
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 60_000 });
+    await expect(page).toHaveURL(new RegExp(`/gameplay/games/${sessionId}$`));
+    await expect(page.getByTestId('game-session')).toBeVisible({
+      timeout: 20_000,
+    });
+    await page.waitForFunction(
+      (id) => {
+        const state = window.__ZUSTAND_STORES__?.gameplay.getState();
+        return (
+          state?.isLoading === false &&
+          state.error === null &&
+          state.session?.id === id &&
+          state.session.currentState.status === 'active' &&
+          !!state.interactiveSession
+        );
+      },
+      sessionId,
+      { timeout: 20_000 },
+    );
+    await expect(page.getByTestId('game-error')).toHaveCount(0);
+    const recovered = await readV4Activation(page);
+    expect(recovered).toEqual(before);
+
+    // The recovered actor and phase are the visible ones.
+    await expect(page.getByTestId('phase-name')).toHaveText('Movement');
+    const { rail } = await openBattleRoster(page);
+    const activeToken = rail.locator(
+      '[data-testid^="rail-unit-"][aria-current="true"]',
+    );
+    await expect(activeToken).toHaveCount(1);
+    await expect(activeToken).toBeVisible();
+    await expect(activeToken).toHaveAttribute(
+      'data-testid',
+      `rail-unit-${recovered.activeUnitId}`,
+    );
+    await closeBattleRoster(page);
+    await expect(
+      page.getByRole('button', { name: 'Pass activation', exact: true }),
+    ).toBeEnabled();
+
+    // Exactly one event log, behind one icon-only toggle.
+    await expect(page.getByTestId('event-log')).toHaveCount(1);
+    const toggle = await showEventLogToggle(page);
+    await expect(toggle).toHaveCount(1);
+    await expect(toggle).toHaveAttribute('aria-haspopup', 'dialog');
+    await expect(toggle).toHaveText('');
+    const drawer = page.getByTestId('event-log-drawer');
+    await expect(drawer).toHaveCount(0);
+
+    await toggle.click();
+    await expect(drawer).toHaveCount(1);
+    await expect(
+      page.getByRole('dialog', { name: 'Event Log', exact: true }),
+    ).toBeVisible();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByTestId('event-log-search')).toBeFocused();
+    await expect(drawer.getByTestId('event-log-count')).toHaveText(
+      /^Event Log \([1-9]\d*\)$/,
+    );
+
+    await page.keyboard.press('Escape');
+    await expect(drawer).toHaveCount(0);
+    await expect(battleMenu(page)).toBeFocused();
+    await expect(toggle).toBeHidden();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    // Board shortcut keys typed into the history drawer stay in the drawer.
+    const readBoard = async () => ({
+      camera: await page
+        .getByTestId('map-viewport-sizer')
+        .getAttribute('viewBox'),
+      layer: await page.getByTestId('map-camera-layer').getAttribute('style'),
+      draft: await page.evaluate(
+        () =>
+          window.__ZUSTAND_STORES__?.gameplay.getState().movementIntent.items
+            .length,
+      ),
+    });
+    const board = await readBoard();
+    await (await showEventLogToggle(page)).click();
+    const search = page.getByTestId('event-log-search');
+    await expect(search).toBeFocused();
+    await page.keyboard.type('q e');
+    await expect(search).toHaveValue('q e');
+    await page.keyboard.press('Enter');
+    await expect(search).toBeFocused();
+    await expect(page.getByTestId('event-log-search-count')).not.toHaveText('');
+    const list = drawer.getByTestId('event-log-list');
+    await list.focus();
+    for (const key of ['PageDown', 'q', 'e', ' ', 'Home']) {
+      await page.keyboard.press(key);
+    }
+    await expect(drawer.locator(':focus')).toHaveCount(1);
+    await expect(search).toHaveValue('q e');
+    // The first Escape clears the query and refocuses it; the second closes.
+    await page.keyboard.press('Escape');
+    await expect(drawer).toHaveCount(1);
+    await expect(search).toHaveValue('');
+    await expect(search).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(drawer).toHaveCount(0);
+    await expect(battleMenu(page)).toBeFocused();
+    expect(await readBoard()).toEqual(board);
+
+    // Opening and closing the log issued no order.
+    expect(await readV4Activation(page)).toEqual(recovered);
+    expect(await readPersistedMatchEventSummaries(page, sessionId)).toEqual(
+      recovered.eventSummaries,
+    );
+    await openBattleRoster(page);
+    await expect(activeToken).toHaveAttribute(
+      'data-testid',
+      `rail-unit-${recovered.activeUnitId}`,
+    );
+    await closeBattleRoster(page);
   });
 });

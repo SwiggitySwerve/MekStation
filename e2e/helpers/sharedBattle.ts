@@ -8,6 +8,31 @@ export const battleMenu = (page: Page) => page.getByTestId('compact-menu');
 export const battlePhase = (page: Page) => page.getByTestId('compact-status');
 export const battleAdvance = (page: Page) =>
   page.getByTestId('sp-advance-phase-button');
+/** Only one of these can end an empty activation. Locators stay strict. */
+export const declineActivation = (page: Page) =>
+  page.getByRole('button', { name: /^(Pass activation|Hold Fire)$/ });
+
+/** Only the root name changes when a live battle crosses the breakpoint. */
+export async function expectBattleRoot(page: Page, wide = true) {
+  const root = page.getByTestId(wide ? 'desktop-battle' : 'compact-battle');
+  await expect(root).toBeVisible();
+  await expect(page.locator('[data-battle-root]')).toHaveCount(1);
+  await expect(
+    page.getByTestId(wide ? 'compact-battle' : 'desktop-battle'),
+  ).toHaveCount(0);
+  await expect(
+    page.locator('[data-testid^="desktop-"]:not([data-battle-root])'),
+  ).toHaveCount(0);
+  return root;
+}
+
+export async function openOrders(page: Page) {
+  const panel = battlePanel(page);
+  if ((await panel.getAttribute('data-battle-panel')) !== 'orders')
+    await page.getByTestId('compact-orders').click();
+  await expect(panel).toHaveAttribute('data-battle-panel', 'orders');
+  return panel;
+}
 
 /** Open the Battle menu and return the history button it reveals. */
 export async function showEventLogToggle(page: Page) {

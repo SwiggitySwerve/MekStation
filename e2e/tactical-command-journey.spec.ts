@@ -4,15 +4,36 @@
  * Proves the playable tactical screen can drive a visible movement command from
  * setup through preview, commit, state update, and event-log evidence.
  *
- * @spec openspec/changes/add-playable-command-screens/tasks.md task 2.6
+ * Live battles run on the one battle surface every width shares: the root is
+ * `desktop-battle` on a wide screen and `compact-battle` below it, with the
+ * same `compact-*` edge controls, Orders panel and heading control inside.
+ * The `/e2e/tactical-map` harness is a standalone board and keeps the legacy
+ * map toolbar.
+ *
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  * @tags @game @command-screen @movement
  */
 
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 
-import { startInteractiveQuickSkirmish } from './helpers/interactiveQuickSkirmish';
 import {
+  beginPlayerMovement,
+  completePhase,
+  plotGroundRoute,
+  preparePhysicalLayout,
+  startInteractiveQuickSkirmish,
+} from './helpers/interactiveQuickSkirmish';
+import {
+  battleAdvance as phaseAdvance,
+  declineActivation as passActivation,
+  expectBattleRoot,
+  openOrders,
+} from './helpers/sharedBattle';
+import {
+  FACING_NEIGHBOUR_OFFSETS,
   angleGap,
+  hexTestId,
   nearestFacing,
   probeTabletopBoard,
   realClickOwner,
@@ -26,11 +47,6 @@ import {
 interface HexCoord {
   readonly q: number;
   readonly r: number;
-}
-
-interface MovementJourneySetup {
-  readonly sessionId: string;
-  readonly eventCount: number;
 }
 
 interface MovementDestination {
@@ -57,72 +73,9 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
-interface PhysicalLayoutSession {
-  readonly events: readonly { readonly type: string }[];
-  readonly currentState: {
-    readonly phase: string;
-    readonly units: Readonly<
-      Record<
-        string,
-        {
-          readonly id: string;
-          readonly side: string;
-          readonly destroyed?: boolean;
-        }
-      >
-    >;
-  };
-}
-
-interface PhysicalLayoutStore {
-  getState: () => {
-    readonly session: PhysicalLayoutSession | null;
-    readonly interactiveSession: {
-      advancePhase: () => void;
-      completePhysicalAttack: (unitId: string) => void;
-      getSession: () => PhysicalLayoutSession;
-    } | null;
-    setSession: (session: PhysicalLayoutSession) => void;
-    selectUnit: (unitId: string) => void;
-  };
-}
-
-async function preparePhysicalLayout(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const gameplay = window.__ZUSTAND_STORES__?.gameplay as
-      | PhysicalLayoutStore
-      | undefined;
-    const interactive = gameplay?.getState().interactiveSession;
-    if (!gameplay || !interactive)
-      throw new Error('Interactive fixture missing');
-    for (let i = 0; i < 6; i += 1) {
-      if (interactive.getSession().currentState.phase === 'physical_attack')
-        break;
-      interactive.advancePhase();
-    }
-    const session = interactive.getSession();
-    if (session.currentState.phase !== 'physical_attack') {
-      throw new Error('Physical fixture did not reach the required phase');
-    }
-    const player = Object.values(session.currentState.units).find(
-      (unit) => unit.side === 'player' && !unit.destroyed,
-    );
-    if (!player) throw new Error('Physical fixture has no living player');
-    for (const unit of Object.values(session.currentState.units)) {
-      if (unit.side === 'opponent' && !unit.destroyed) {
-        interactive.completePhysicalAttack(unit.id);
-      }
-    }
-    gameplay.getState().setSession(interactive.getSession());
-    gameplay.getState().selectUnit(player.id);
-  });
-}
-
 async function readPhysicalLayoutProof(page: Page) {
   return page.evaluate(() => {
-    const gameplay = window.__ZUSTAND_STORES__?.gameplay as
-      | PhysicalLayoutStore
-      | undefined;
+    const gameplay = window.__ZUSTAND_STORES__?.gameplay;
     const session = gameplay?.getState().session;
     if (!session) throw new Error('Physical fixture session missing');
     return {
@@ -135,6 +88,23 @@ async function readPhysicalLayoutProof(page: Page) {
   });
 }
 
+/** Rest the pointer on a control so no hex is hovered while the board is read. */
+async function parkPointer(page: Page): Promise<void> {
+  await page.getByTestId('compact-status').hover();
+}
+
+/**
+ * Live battles share one surface at every width. Only the root is named by
+ * size, each inner control keeps its `compact-*` id and no desktop-only id
+ * remains. Standalone boards (the `/e2e/tactical-map` harness, replays) have
+ * no such root and keep their own toolbar.
+ */
+async function expectSharedBattle(page: Page, wide: boolean): Promise<void> {
+  const root = await expectBattleRoot(page, wide);
+  for (const id of ['compact-status', 'compact-menu', 'compact-map'])
+    await expect(root.getByTestId(id), id).toBeVisible();
+}
+
 for (const viewport of [
   { width: 1920, height: 1080 },
   { width: 1280, height: 720 },
@@ -143,28 +113,52 @@ for (const viewport of [
   test(`physical planning preserves pointer access to phase controls at ${viewport.width}x${viewport.height} @game @combat @command-screen`, async ({
     page,
   }, testInfo) => {
+    const wide = viewport.width >= 1024;
     await page.setViewportSize(viewport);
     const nativeDialogs: string[] = [];
     page.on('dialog', async (dialog) => {
       nativeDialogs.push(dialog.type());
       await dialog.dismiss();
     });
-    await startInteractiveQuickSkirmish(page, [/Atlas AS7-D/i]);
     await preparePhysicalLayout(page);
-    const planning = page.getByTestId('combat-planning-panel-physical');
+    await expectSharedBattle(page, wide);
+    const panel = page.getByTestId('compact-panel');
+    const orders = page.getByTestId('compact-orders');
+    const skip = page.getByTestId('physical-attack-skip-button');
+    await expect(panel).toBeHidden();
+    if (wide) {
+      // The unit sheet opens in the shared panel from the unit chip. It must
+      // not take or duplicate the melee order's controls.
+      const sheet = page.getByTestId('record-sheet-panel');
+      await expect(sheet).toBeHidden();
+      const inspect = page.getByTestId('compact-unit');
+      await expect(inspect).toHaveAttribute('aria-expanded', 'false');
+      await inspect.click();
+      await expect(inspect).toHaveAttribute('aria-expanded', 'true');
+      await expect(panel).toHaveAttribute('data-battle-panel', 'unit');
+      await expect(sheet).toContainText('Atlas');
+      await expect(skip).toHaveCount(1);
+      await expect(skip).toBeHidden();
+      await page.keyboard.press('Escape');
+      await expect(inspect).toBeFocused();
+      await expect(sheet).toBeHidden();
+      await expect(panel).toBeHidden();
+    }
+    // Melee orders sit behind the same Orders button at every width.
+    await expect(orders).toHaveAttribute('aria-expanded', 'false');
+    await orders.click();
+    await expect(orders).toHaveAttribute('aria-expanded', 'true');
+    await expect(panel).toHaveAttribute('data-battle-panel', 'orders');
+    const planning = panel.getByTestId('combat-planning-panel-physical');
     await expect(planning).toBeVisible();
     expect(
       await planning.locator('[data-testid^="weapon-row-"]').count(),
     ).toBeGreaterThanOrEqual(6);
-    const skip = page.getByTestId('physical-attack-skip-button');
+    await expect(skip).toHaveCount(1);
+    await skip.scrollIntoViewIfNeeded();
     await expect(skip).toBeInViewport({ ratio: 1 });
-    if (viewport.width >= 1024) {
-      await expect(
-        page
-          .getByTestId('record-sheet-panel')
-          .getByTestId('physical-attack-skip-button'),
-      ).toHaveCount(1);
-      await expect(page.getByTestId('weapon-list-locked')).toBeHidden();
+    await expect(page.getByTestId('weapon-list-locked')).toBeHidden();
+    if (wide) {
       const map = await page.getByTestId('map-panel').boundingBox();
       expect(map?.height).toBeGreaterThan(viewport.height * 0.6);
       const extraHeight = await page
@@ -173,10 +167,13 @@ for (const viewport of [
       expect(extraHeight).toBeLessThanOrEqual(1);
     }
     await skip.click();
+    // The finished activation closes its own Orders panel and hands the
+    // corner to the phase control.
+    await expect(panel).toBeHidden();
     const endPhase = page.getByTestId('sp-advance-phase-button');
-    await expect(page.getByRole('button', { name: /^End Phase/i })).toHaveCount(
-      1,
-    );
+    await expect(
+      page.getByRole('button', { name: /^Resolve melee/i }),
+    ).toHaveCount(1);
     await expect(endPhase).toBeEnabled();
     const before = await readPhysicalLayoutProof(page);
     expect(before.phase).toBe('physical_attack');
@@ -229,171 +226,56 @@ for (const viewport of [
     expect(hitProof.viewport).toEqual(viewport);
     expect(hitProof.centerInViewport).toBe(true);
     expect(hitProof.receivesPointer, JSON.stringify(hitProof)).toBe(true);
+    // The confirmation stays at the button itself. No dialog covers the map.
+    const confirm = page.getByRole('button', {
+      name: 'Confirm Resolve melee',
+      exact: true,
+    });
+    const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
     await endPhase.click();
-    const dialog = page.getByRole('dialog', { name: 'End Phase?' });
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: /^Cancel$/ }).click();
+    await expect(confirm).toBeVisible();
+    await expect(endPhase).toHaveAttribute('data-confirming', 'true');
+    await expect(cancel).toBeFocused();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(await readPhysicalLayoutProof(page)).toEqual(before);
+    await cancel.click();
+    await expect(cancel).toHaveCount(0);
+    await expect(endPhase).not.toHaveAttribute('data-confirming');
+    await expect(endPhase).toBeFocused();
     expect(await readPhysicalLayoutProof(page)).toEqual(before);
     await endPhase.click();
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: 'Confirm End Phase' }).click();
+    await confirm.click();
     await expect
       .poll(async () => (await readPhysicalLayoutProof(page)).phase)
       .toBe('heat');
     const after = await readPhysicalLayoutProof(page);
     expect(after.phaseChanges).toBe(before.phaseChanges + 1);
-    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(nativeDialogs).toEqual([]);
-  });
-}
-
-async function normalizeToPlayerMovementPhase(
-  page: Page,
-): Promise<MovementJourneySetup> {
-  return page.evaluate(() => {
-    const stores = window.__ZUSTAND_STORES__;
-    const gameplay = stores?.gameplay as
-      | {
-          getState: () => {
-            session?: {
-              id: string;
-              events: readonly unknown[];
-              currentState: {
-                phase: string;
-                units: Record<
-                  string,
-                  {
-                    id: string;
-                    side: string;
-                    destroyed?: boolean;
-                    position: HexCoord;
-                  }
-                >;
-              };
-            } | null;
-            interactiveSession?: {
-              advancePhase: () => void;
-              getSession: () => {
-                id: string;
-                events: readonly unknown[];
-                currentState: {
-                  phase: string;
-                  units: Record<
-                    string,
-                    {
-                      id: string;
-                      side: string;
-                      destroyed?: boolean;
-                      position: HexCoord;
-                    }
-                  >;
-                };
-              };
-            } | null;
-            ui?: Record<string, unknown>;
-          };
-          setState: (state: Record<string, unknown>) => void;
-        }
-      | undefined;
-
-    if (!gameplay) throw new Error('Gameplay store not exposed');
-    const interactiveSession = gameplay.getState().interactiveSession;
-    if (!interactiveSession) throw new Error('Interactive session missing');
-
-    for (let i = 0; i < 8; i += 1) {
-      if (interactiveSession.getSession().currentState.phase === 'movement') {
-        break;
-      }
-      interactiveSession.advancePhase();
-    }
-
-    const session = interactiveSession.getSession();
-    if (session.currentState.phase !== 'movement') {
-      throw new Error(
-        `Expected movement phase, found ${session.currentState.phase}`,
-      );
-    }
-
-    const playerUnit = Object.values(session.currentState.units).find(
-      (unit) => unit.side === 'player' && unit.destroyed !== true,
-    );
-    if (!playerUnit) throw new Error('No movable player unit found');
-
-    const normalizedSession = {
-      ...session,
-      currentState: {
-        ...session.currentState,
-        firstMover: 'player',
-        activationIndex: 0,
-      },
-    };
-    (interactiveSession as { session?: typeof normalizedSession }).session =
-      normalizedSession;
-
-    const previousUi = gameplay.getState().ui ?? {};
-    gameplay.setState({
-      session: normalizedSession,
-      interactivePhase: 'select_unit',
-      plannedMovement: null,
-      validMovementHexes: [],
-      ui: {
-        ...previousUi,
-        selectedUnitId: null,
-        targetUnitId: null,
-        queuedWeaponIds: [],
-      },
-    });
-
-    return {
-      sessionId: normalizedSession.id,
-      eventCount: normalizedSession.events.length,
-    };
   });
 }
 
 async function selectActiveUnitAndDestination(
   page: Page,
 ): Promise<MovementDestination> {
-  const activeRailUnit = page
+  // The turn order sits behind the phase pill at every width. Read the
+  // acting unit there, then return to the board.
+  const status = page.getByTestId('compact-status');
+  const panel = page.getByTestId('compact-panel');
+  await status.click();
+  await expect(panel).toHaveAttribute('data-battle-panel', 'roster');
+  const activeRailUnit = panel
     .locator('[data-testid^="rail-unit-"][aria-current="true"]')
     .first();
   await expect(activeRailUnit).toBeVisible({ timeout: 20_000 });
-  await activeRailUnit.scrollIntoViewIfNeeded();
-
   const railTestId = await activeRailUnit.getAttribute('data-testid');
   const unitId = railTestId?.replace(/^rail-unit-/, '');
   if (!unitId) throw new Error('Active rail unit did not expose a unit id');
+  await status.click();
+  await expect(panel).toBeHidden();
 
-  await activeRailUnit.click({ force: true });
-  let selected = await waitForSelectedUnitWithReachableHexes(
-    page,
-    unitId,
-    3_000,
-  );
-  if (!selected) {
-    const token = page.getByTestId(`unit-token-${unitId}`);
-    if (await token.isVisible().catch(() => false)) {
-      await token.click({ force: true });
-      selected = await waitForSelectedUnitWithReachableHexes(
-        page,
-        unitId,
-        3_000,
-      );
-    }
-  }
-  if (!selected) {
-    await page.evaluate((selectedUnitId) => {
-      const gameplay = window.__ZUSTAND_STORES__?.gameplay as
-        | {
-            getState: () => {
-              selectUnitForMovement?: (unitId: string) => void;
-            };
-          }
-        | undefined;
-      gameplay?.getState().selectUnitForMovement?.(selectedUnitId);
-    }, unitId);
-  }
-
+  // The active mover selects itself for its activation. Nothing here selects
+  // it through the roster, its miniature or the store.
   await waitForSelectedUnitWithReachableHexes(page, unitId, 20_000, true);
 
   return page.evaluate((selectedUnitId) => {
@@ -625,17 +507,175 @@ async function waitForMovementCommit(
   return (await handle.jsonValue()) as MovementCommitProof;
 }
 
+/**
+ * The AI answers the committed move by appending its own events, so the log
+ * must match the live session count (at least the committed count), not the
+ * count captured at commit. History sits in the battle menu at every width:
+ * the icon appears with the menu, opening it closes the menu, and Escape
+ * hands focus back to the menu button so nothing later clicks through the
+ * modal drawer.
+ */
+async function expectEventLogShowsLiveCount(
+  page: Page,
+  committedEventCount: number,
+): Promise<void> {
+  const menu = page.getByTestId('compact-menu');
+  const panel = page.getByTestId('compact-panel');
+  const toggle = page.getByTestId('event-log-toggle');
+  const drawer = page.getByTestId('event-log-drawer');
+  await expect(toggle).toBeHidden();
+  await expect(drawer).toBeHidden();
+  await menu.click();
+  await expect(panel).toHaveAttribute('data-battle-panel', 'menu');
+  await expect(toggle).toHaveAttribute('aria-haspopup', 'dialog');
+  await toggle.click();
+  await expect(panel).toBeHidden();
+  await expect(drawer).toBeVisible();
+  await expect(page.getByTestId('event-log-search')).toBeFocused();
+  const count = drawer.getByTestId('event-log-count');
+  await expect
+    .poll(async () => {
+      const shown = (await count.textContent())?.trim();
+      const live = await page.evaluate(
+        () =>
+          window.__ZUSTAND_STORES__!.gameplay.getState().session?.events
+            .length ?? -1,
+      );
+      return live >= committedEventCount && shown === `Event Log (${live})`
+        ? 'live count shown'
+        : `shown "${shown}", live ${live}, committed ${committedEventCount}`;
+    })
+    .toBe('live count shown');
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(menu).toBeFocused();
+}
+
+/** Escape leaves Orders for the board and returns focus to its button. */
+async function closeOrders(page: Page): Promise<void> {
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('compact-panel')).toBeHidden();
+  await expect(page.getByTestId('compact-orders')).toBeFocused();
+}
+
+/** Pick a movement mode from the effort stops in Orders. */
+async function pickBudget(page: Page, mode: string): Promise<void> {
+  const panel = await openOrders(page);
+  const option = panel.getByTestId('budget-option-' + mode);
+  await option.click();
+  await expect(option).toHaveAttribute('aria-pressed', 'true');
+}
+
+/**
+ * Orders keeps the movement cost ledger and the map key behind More. Open
+ * one, read it, then step back to the mode stops. Orders stays open so the
+ * caller chooses when to return to the board.
+ */
+async function readOrdersTool(
+  page: Page,
+  tool: 'Movement cost' | 'Map key',
+  read: (panel: Locator) => Promise<void>,
+): Promise<void> {
+  const panel = await openOrders(page);
+  const more = panel.getByRole('button', { name: 'More movement options' });
+  await more.click();
+  const button = panel.getByRole('button', { name: tool, exact: true });
+  await button.click();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  await read(panel);
+  await panel.getByRole('button', { name: 'Back to movement' }).click();
+  await expect(more).toBeVisible();
+}
+
+interface IComposedLocomotion {
+  readonly legs: readonly {
+    readonly from: HexCoord;
+    readonly to: HexCoord;
+    readonly mpCost: number;
+  }[];
+  readonly finalFacing: number | null;
+}
+
+/** The composed Locomotion Path as the composer stores it, read only. */
+async function readComposedLocomotion(
+  page: Page,
+): Promise<IComposedLocomotion> {
+  return page.evaluate(() => {
+    const gameplay = window.__ZUSTAND_STORES__?.gameplay as
+      | {
+          getState: () => {
+            movementIntent?: {
+              items?: readonly {
+                kind: string;
+                finalFacing?: number;
+                legs?: readonly {
+                  from: { hex: HexCoord };
+                  to: { hex: HexCoord };
+                  mpCost: number;
+                }[];
+              }[];
+            };
+          };
+        }
+      | undefined;
+    const locomotion = gameplay
+      ?.getState()
+      .movementIntent?.items?.find((item) => item.kind === 'locomotion');
+    return {
+      legs: (locomotion?.legs ?? []).map((leg) => ({
+        from: leg.from.hex,
+        to: leg.to.hex,
+        mpCost: leg.mpCost,
+      })),
+      finalFacing: locomotion?.finalFacing ?? null,
+    };
+  });
+}
+
+/**
+ * A hex the map offers as the next waypoint under a ground mode (and Jump
+ * when asked), whose centre a real click hits. Null otherwise.
+ */
+async function readPlaceableHex(
+  page: Page,
+  hex: HexCoord,
+  needsJump: boolean,
+): Promise<{ readonly x: number; readonly y: number } | null> {
+  return page.evaluate(
+    ({ id, needsJump }) => {
+      const cell = document.querySelector(`[data-testid="${id}"]`);
+      if (!cell || cell.getAttribute('data-reachable') !== 'true') return null;
+      const costs = cell.getAttribute('data-movement-option-costs') ?? '';
+      if (!/(?:^|\|)(?:walk|run):\d+/.test(costs)) return null;
+      if (needsJump && !/(?:^|\|)jump:\d+/.test(costs)) return null;
+      const rect = cell.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      return cell.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+    },
+    { id: hexTestId(hex), needsJump },
+  );
+}
+
 async function startWolverineMovement(page: Page) {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await startInteractiveQuickSkirmish(page, [/Wolverine WVR-6R/i]);
-  await page.getByTestId('sp-advance-phase-button').click();
-  await expect(page.getByTestId('phase-name')).toContainText(/Movement/i);
-  const rail = page
-    .locator('[data-testid^="rail-unit-"][data-side="player"]')
-    .first();
-  await expect(rail).toBeVisible();
-  await rail.click();
-  await expect(page.getByTestId('movement-intent-composer')).toBeVisible();
+  await beginPlayerMovement(page);
+  await expectSharedBattle(page, true);
+  // The composer lives in the closed Orders panel, and the active mover
+  // selects itself. No roster click or store call starts the order.
+  await expect(page.getByTestId('movement-intent-composer')).toBeAttached();
+  await expect(page.getByTestId('compact-panel')).toBeHidden();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const state = window.__ZUSTAND_STORES__?.gameplay.getState();
+        const active = state?.interactiveSession?.getActiveUnitId();
+        return !!active && state?.ui.selectedUnitId === active;
+      }),
+    )
+    .toBe(true);
   const before = await page.evaluate(() => {
     const state = window.__ZUSTAND_STORES__?.gameplay.getState();
     const unitId = state?.ui.selectedUnitId;
@@ -649,14 +689,35 @@ async function startWolverineMovement(page: Page) {
       count: state.session.events.length,
     };
   });
-  await page.getByTestId('phase-name').hover();
+  await parkPointer(page);
   await waitForStableBoard(page, before.origin);
-  return { rail, before };
+  return { before };
+}
+
+/** The mover's own movement declarations appended after `count`. */
+async function readMovementDeclarations(
+  page: Page,
+  before: { readonly count: number; readonly unitId: string },
+) {
+  return page.evaluate(
+    ({ count, unitId }) =>
+      window.__ZUSTAND_STORES__?.gameplay
+        .getState()
+        .session?.events.slice(count)
+        .filter(
+          (event) =>
+            event.type === 'movement_declared' &&
+            'unitId' in event.payload &&
+            event.payload.unitId === unitId,
+        )
+        .map((event) => event.payload),
+    before,
+  );
 }
 
 test.describe('tactical command journey @game @command-screen', () => {
   /** @spec openspec/specs/tactical-movement-intent/spec.md */
-  test('keeps all costs on hover and charges the selected jump through Lock In', async ({
+  test('keeps every mode cost on the hovered hex and charges the selected jump through Lock In', async ({
     page,
   }) => {
     const { before } = await startWolverineMovement(page);
@@ -691,51 +752,46 @@ test.describe('tactical command journey @game @command-screen', () => {
           'Expected an exposed Wolverine destination with different walk and jump costs',
         );
       });
+    // The shared battle surface draws no hover card over the board. The
+    // hovered hex itself keeps the price of every mode, and hovering stages
+    // nothing.
     await page.mouse.move(pick.x, pick.y);
-    const preview = page.getByTestId('hex-movement-tooltip');
-    await expect(preview).toBeVisible();
+    await expect(page.getByTestId('hex-movement-tooltip')).toHaveCount(0);
     await expect(page.getByTestId(pick.id)).toHaveAttribute(
       'data-movement-option-costs',
       pick.costs,
     );
-    await expect(preview).toContainText('Walk · ' + pick.walk + ' MP');
-    await expect(preview).toContainText('Run ' + pick.run + ' MP');
-    await expect(preview).toContainText('Jump ' + pick.jump + ' MP');
+    expect((await readComposedLocomotion(page)).legs).toEqual([]);
     await page.mouse.click(pick.x, pick.y);
     await waitForComposedWaypoint(page, { destination: pick.destination });
-    const total = page.getByTestId('movement-cost-ledger-total');
-    await page.getByTestId('budget-option-walk').click();
-    await expect(total).toContainText(pick.walk + ' MP');
-    await page.getByTestId('budget-option-jump').click();
-    await expect(total).toContainText(pick.jump + ' MP');
-    await expect(page.getByTestId('ledger-row-0')).toHaveAttribute(
-      'data-ledger-row-mp',
-      String(pick.jump),
-    );
-    await expect(page.getByTestId('ledger-budget-jump')).toContainText(
-      String(5 - pick.jump) + ' left',
-    );
+    await pickBudget(page, 'walk');
+    await readOrdersTool(page, 'Movement cost', async (orders) => {
+      const total = orders.getByTestId('movement-cost-ledger-total');
+      await expect(total).toBeVisible();
+      await expect(total).toContainText(pick.walk + ' MP');
+    });
+    await pickBudget(page, 'jump');
+    await readOrdersTool(page, 'Movement cost', async (orders) => {
+      const total = orders.getByTestId('movement-cost-ledger-total');
+      await expect(total).toBeVisible();
+      await expect(total).toContainText(pick.jump + ' MP');
+      await expect(orders.getByTestId('ledger-row-0')).toBeVisible();
+      await expect(orders.getByTestId('ledger-row-0')).toHaveAttribute(
+        'data-ledger-row-mp',
+        String(pick.jump),
+      );
+      await expect(orders.getByTestId('ledger-budget-jump')).toContainText(
+        String(5 - pick.jump) + ' left',
+      );
+    });
+    await closeOrders(page);
     await page.getByTestId('movement-lock-in-btn').click();
     await waitForMovementCommit(page, {
       unitId: before.unitId,
       destination: pick.destination,
       eventCountBeforeCommit: before.count,
     });
-    const declarations = await page.evaluate(
-      ({ count, unitId }) =>
-        window.__ZUSTAND_STORES__?.gameplay
-          .getState()
-          .session?.events.slice(count)
-          .filter(
-            (event) =>
-              event.type === 'movement_declared' &&
-              'unitId' in event.payload &&
-              event.payload.unitId === unitId,
-          )
-          .map((event) => event.payload),
-      before,
-    );
-    expect(declarations).toEqual([
+    expect(await readMovementDeclarations(page, before)).toEqual([
       expect.objectContaining({
         from: before.origin,
         to: pick.destination,
@@ -745,20 +801,196 @@ test.describe('tactical command journey @game @command-screen', () => {
     ]);
   });
 
+  /**
+   * @spec openspec/specs/tactical-movement-intent/spec.md
+   * @spec openspec/specs/tactical-map-interface/spec.md
+   */
+  test('prices a bent ground route by jump distance once Jump is selected', async ({
+    page,
+  }) => {
+    const { before } = await startWolverineMovement(page);
+    // Two straight legs of LEG_HEXES along one facing each, bent 120 degrees
+    // at the corner. The three hexes form an equilateral triangle, so each
+    // jump leg spans LEG_HEXES and the landing sits LEG_HEXES from the start:
+    // a 4 MP route allowance that lands for 2 MP, by board geometry alone.
+    const LEG_HEXES = 2;
+    const along = (hex: HexCoord, facing: number): HexCoord => {
+      const offset = FACING_NEIGHBOUR_OFFSETS[facing];
+      if (!offset) throw new Error('No neighbour offset for facing ' + facing);
+      return {
+        q: hex.q + offset.q * LEG_HEXES,
+        r: hex.r + offset.r * LEG_HEXES,
+      };
+    };
+    // Leaving along the unit's own facing costs no turn, which could let a
+    // ground leg price like its jump. Try the turning starts first.
+    const candidates = [0, 1, 2, 3, 4, 5]
+      .flatMap((out) =>
+        [2, 4].map((bend) => {
+          const corner = along(before.origin, out);
+          return {
+            turnsAtStart: out !== before.facing,
+            corner,
+            landing: along(corner, (out + bend) % 6),
+          };
+        }),
+      )
+      .sort((a, b) => Number(b.turnsAtStart) - Number(a.turnsAtStart));
+
+    let route: { corner: HexCoord; landing: HexCoord } | null = null;
+    for (const candidate of candidates) {
+      const corner = await readPlaceableHex(page, candidate.corner, false);
+      if (!corner) continue;
+      await page.mouse.click(corner.x, corner.y);
+      await waitForComposedWaypoint(page, { destination: candidate.corner });
+      await parkPointer(page);
+      await waitForStableBoard(page, before.origin);
+      const landing = await readPlaceableHex(page, candidate.landing, true);
+      if (landing) {
+        await page.mouse.click(landing.x, landing.y);
+        await waitForComposedWaypoint(page, {
+          destination: candidate.landing,
+        });
+        route = candidate;
+        break;
+      }
+      // The follow-on envelope does not offer this bend; pop the corner
+      // through its own marker and try the next shape.
+      await page
+        .getByRole('button', {
+          name: `Remove last waypoint at ${candidate.corner.q}, ${candidate.corner.r}`,
+        })
+        .click();
+      await expect
+        .poll(async () => (await readComposedLocomotion(page)).legs.length)
+        .toBe(0);
+      await parkPointer(page);
+      await waitForStableBoard(page, before.origin);
+    }
+    if (!route)
+      throw new Error(
+        'Expected a clickable ground-reachable 120-degree bend of two ' +
+          LEG_HEXES +
+          '-hex legs that Jump also offers',
+      );
+    await parkPointer(page);
+
+    const drawn = await readComposedLocomotion(page);
+    expect(drawn.legs.map((leg) => [leg.from, leg.to])).toEqual([
+      [before.origin, route.corner],
+      [route.corner, route.landing],
+    ]);
+    // The stored legs keep their ground MP. If they summed to the jump
+    // distance a chip or total that kept ground MP could not be told apart.
+    const groundMp = drawn.legs.reduce((sum, leg) => sum + leg.mpCost, 0);
+    expect(groundMp).not.toBe(2 * LEG_HEXES);
+    if (drawn.finalFacing === null)
+      throw new Error('Composed route has no final facing');
+
+    // A final-facing turn that the ground budgets pay and Jump does not. The
+    // edge heading control turns the landing one hexside to the right.
+    const facing = (drawn.finalFacing + 1) % 6;
+    const bubble = page.getByTestId('facing-picker-overlay');
+    const heading = page.getByTestId('facing-picker-trigger');
+    const glyph = page.getByTestId('facing-picker-glyph');
+    await expect(bubble).toHaveAttribute('data-layout', 'compact-bubble');
+    await expect(bubble).toHaveAttribute(
+      'data-anchor-hex',
+      `${route.landing.q},${route.landing.r}`,
+    );
+    await expect(heading).toHaveAccessibleName(/^Final facing /);
+    await expect(glyph).toHaveAttribute(
+      'data-facing',
+      String(drawn.finalFacing),
+    );
+    await heading.click();
+    await expect(heading).toHaveAttribute('aria-expanded', 'true');
+    await page.getByRole('button', { name: 'Turn right', exact: true }).click();
+    await expect(glyph).toHaveAttribute('data-facing', String(facing));
+    await heading.click();
+    await expect(heading).toHaveAttribute('aria-expanded', 'false');
+    expect((await readComposedLocomotion(page)).finalFacing).toBe(facing);
+
+    await pickBudget(page, 'jump');
+    for (const end of [route.corner, route.landing]) {
+      await expect(
+        page.getByTestId(`leg-cost-chip-${end.q}-${end.r}`),
+      ).toHaveAttribute('data-leg-mp', String(LEG_HEXES));
+    }
+    const tip = page.getByTestId('waypoint-route-total');
+    await expect(tip).toHaveAttribute('data-route-total-mode', 'jump');
+    await expect(tip).toHaveAttribute(
+      'data-route-total-mp',
+      String(2 * LEG_HEXES),
+    );
+    await readOrdersTool(page, 'Movement cost', async (orders) => {
+      await expect(orders.getByTestId('movement-cost-ledger-total')).toHaveText(
+        new RegExp(
+          `^Jump route\\s*${2 * LEG_HEXES} MP\\s*· Landing costs ${LEG_HEXES} MP$`,
+        ),
+      );
+      await expect(orders.getByTestId('ledger-row-0')).toHaveAttribute(
+        'data-ledger-row-mp',
+        String(2 * LEG_HEXES),
+      );
+      const turn = orders.getByTestId('ledger-row-final-facing');
+      await expect(turn).toContainText('free on Jump');
+      await expect(turn).toHaveAttribute('data-ledger-row-mp', '0');
+      await expect(orders.getByTestId('ledger-budget-jump')).toContainText(
+        String(5 - 2 * LEG_HEXES) + ' left',
+      );
+    });
+    await closeOrders(page);
+
+    await page.getByTestId('movement-lock-in-btn').click();
+    await waitForMovementCommit(page, {
+      unitId: before.unitId,
+      destination: route.landing,
+      eventCountBeforeCommit: before.count,
+    });
+    expect(await readMovementDeclarations(page, before)).toEqual([
+      expect.objectContaining({
+        from: before.origin,
+        to: route.landing,
+        facing,
+        movementType: 'jump',
+        mpUsed: LEG_HEXES,
+      }),
+    ]);
+  });
+
   /** @spec openspec/specs/tactical-movement-intent/spec.md */
   test('drafts a turn at the current hex and commits once through Lock In', async ({
     page,
   }) => {
-    const { rail, before } = await startWolverineMovement(page);
-    const key = page.getByTestId('mp-legend');
-    await expect(key).toHaveAttribute('data-legend-presentation', 'key');
-    await expect(key.getByRole('button')).toHaveCount(0);
+    const { before } = await startWolverineMovement(page);
+    const panel = page.getByTestId('compact-panel');
+    const lock = page.getByTestId('movement-lock-in-btn');
+    const eventCount = () =>
+      page.evaluate(
+        () =>
+          window.__ZUSTAND_STORES__?.gameplay.getState().session?.events.length,
+      );
+    await readOrdersTool(page, 'Map key', async (orders) => {
+      const key = orders.getByTestId('mp-legend');
+      await expect(key).toBeVisible();
+      await expect(key).toHaveAttribute('data-legend-presentation', 'key');
+      await expect(key.getByRole('button')).toHaveCount(0);
+    });
+    // With nothing drafted, Orders offers to hold position. The board keeps
+    // no commit until a mode is chosen.
+    await expect(lock).toBeVisible();
+    await expect(lock).toHaveAttribute(
+      'aria-label',
+      'Hold position (lock in as Stationary)',
+    );
+    await closeOrders(page);
+    await expect(lock).toBeHidden();
+    await waitForStableBoard(page, before.origin);
     await expect(page.getByTestId('firing-arc-overlay')).toHaveAttribute(
       'data-arc-presentation',
       'subdued',
     );
-    const lock = page.getByTestId('movement-lock-in-btn');
-    await expect(lock).toHaveText('Hold position');
 
     // Walk the keyboard cursor one step towards the centre, then back to
     // the unit. A ground click there must not submit a north-facing walk.
@@ -773,19 +1005,87 @@ test.describe('tactical command journey @game @command-screen', () => {
         .filter({ hasText: /Hex / }),
     ).toContainText('Hex ' + before.origin.q + ',' + before.origin.r + '.');
     await grid.press('Shift+Enter');
-    await expect(rail).toHaveAttribute('aria-pressed', 'true');
-    await expect(lock).toHaveText('Hold position');
+    expect((await readComposedLocomotion(page)).legs).toEqual([]);
+    await expect(lock).toHaveAttribute('aria-label', /^Hold position/);
+    expect(await eventCount()).toBe(before.count);
     await grid.press('Escape');
-    await grid.press('e');
-    await expect(page.getByTestId('isometric-rotation-heading')).toHaveText(
-      /60 deg/,
+    // The opening heading comes from the board fit, so assert one real
+    // 60-degree turn from wherever the fitted camera started. The shared
+    // surface carries the heading in each turn button's accessible name.
+    await expect(page.getByTestId('map-view-toggle')).toHaveCount(0);
+    await expect(page.getByTestId('map-view-options')).toHaveCount(0);
+    const heading = page.getByTestId('isometric-rotation-heading');
+    await expect(page.getByTestId('projection-rotate-right')).toBeVisible();
+    await expect(heading).toHaveAttribute(
+      'data-isometric-rotation-degrees',
+      /^(0|60|120|180|240|300)$/,
     );
-    await expect(page.getByTestId('movement-cost-ledger-empty')).toBeVisible();
+    const step =
+      Number(await heading.getAttribute('data-isometric-rotation-degrees')) /
+      60;
+    await grid.press('e');
+    const turned = (step + 1) % 6;
+    await expect(heading).toHaveAttribute(
+      'data-isometric-rotation-step',
+      String(turned),
+    );
+    await expect(heading).toHaveAttribute(
+      'data-isometric-rotation-degrees',
+      String(turned * 60),
+    );
+    // Each turn button promises exactly one 60-degree step from here.
+    for (const [testId, next] of [
+      ['projection-rotate-right', (turned + 1) % 6],
+      ['projection-rotate-left', step],
+    ] as const) {
+      const turn = page.getByTestId(testId);
+      await expect(turn).toBeVisible();
+      await expect(turn).toHaveAccessibleName(
+        new RegExp(
+          `current heading ${turned * 60} degrees.*next heading ${next * 60} degrees`,
+        ),
+      );
+      await expect(turn).toHaveAttribute(
+        'data-isometric-camera-current-step',
+        String(turned),
+      );
+      await expect(turn).toHaveAttribute(
+        'data-isometric-camera-next-step',
+        String(next),
+      );
+      await expect(turn).toHaveAttribute(
+        'data-isometric-camera-next-degrees',
+        String(next * 60),
+      );
+    }
+    expect((await readComposedLocomotion(page)).legs).toEqual([]);
+    expect(await eventCount()).toBe(before.count);
+    await readOrdersTool(page, 'Movement cost', async (orders) => {
+      await expect(
+        orders.getByTestId('movement-cost-ledger-empty'),
+      ).toBeVisible();
+    });
+    await closeOrders(page);
+    await parkPointer(page);
     await waitForStableBoard(page, before.origin);
-    const turnToggle = page.getByTestId('turn-in-place-toggle');
-    await turnToggle.click();
+
+    // The edge heading control drafts a turn where the unit stands.
+    const bubble = page.getByTestId('facing-picker-overlay');
+    const trigger = page.getByTestId('facing-picker-trigger');
+    const glyph = page.getByTestId('facing-picker-glyph');
+    await expect(bubble).toHaveAttribute('data-layout', 'compact-bubble');
+    await expect(bubble).toHaveAttribute(
+      'data-anchor-hex',
+      `${before.origin.q},${before.origin.r}`,
+    );
+    await expect(trigger).toHaveAccessibleName(/^Turn in place /);
+    await expect(glyph).toHaveAttribute('data-facing', String(before.facing));
+    await expect(page.getByTestId('turn-in-place-toggle')).toHaveCount(0);
+    await trigger.click();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
     const facing = (before.facing + 1) % 6;
-    const arrow = page.getByTestId('facing-' + facing);
+    await page.getByRole('button', { name: 'Turn right', exact: true }).click();
+    await expect(glyph).toHaveAttribute('data-facing', String(facing));
     // A 60-degree world rotation is foreshortened on the tabletop. Measure
     // the projected ground direction independently from the rendered hexes.
     const board = await probeTabletopBoard(page, {
@@ -796,28 +1096,37 @@ test.describe('tactical command journey @game @command-screen', () => {
     });
     const direction = board.units[0]?.neighbourDirs[facing];
     if (!direction) throw new Error('No hex direction for the drafted turn');
-    await expect(arrow).toHaveAttribute(
-      'data-screen-heading',
-      String(Math.round(screenAngle(direction))),
-    );
-    await arrow.click();
-    await expect(arrow).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByTestId('ledger-row-turn-in-place')).toContainText(
-      '1 MP',
-    );
-    await expect(page.getByTestId('budget-option-jump')).toHaveCount(0);
-    await expect(lock).toHaveAccessibleDescription(
-      /destination replaces this turn/i,
-    );
-    await expect(lock).toBeDisabled();
-    await page.getByTestId('budget-option-walk').click();
-    await expect(lock).toHaveText('Lock In');
     expect(
-      await page.evaluate(
-        () =>
-          window.__ZUSTAND_STORES__?.gameplay.getState().session?.events.length,
+      angleGap(
+        Number(await glyph.getAttribute('data-heading')),
+        screenAngle(direction),
       ),
-    ).toBe(before.count);
+    ).toBeLessThanOrEqual(6);
+    await trigger.click();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await readOrdersTool(page, 'Movement cost', async (orders) => {
+      const row = orders.getByTestId('ledger-row-turn-in-place');
+      await expect(row).toBeVisible();
+      await expect(row).toContainText('1 MP');
+    });
+    // Reading the ledger keeps the drafted turn. A same-hex turn is a ground
+    // move, so Jump is not offered and nothing locks before a mode is chosen.
+    await expect(glyph).toHaveAttribute('data-facing', String(facing));
+    await expect(page.getByTestId('budget-option-jump')).toHaveCount(0);
+    await expect(lock).toBeDisabled();
+    const hint = page.getByTestId('movement-lock-in-hint');
+    await expect(hint).toHaveText(/destination replaces this turn/i);
+    expect((await lock.getAttribute('aria-describedby'))?.split(' ')).toContain(
+      await hint.getAttribute('id'),
+    );
+    await pickBudget(page, 'walk');
+    await expect(lock).toHaveAttribute(
+      'aria-label',
+      'Lock in movement at Walk',
+    );
+    expect(await eventCount()).toBe(before.count);
+    await closeOrders(page);
+    await expect(lock).toBeEnabled();
     await lock.click();
     const proof = await waitForMovementCommit(page, {
       unitId: before.unitId,
@@ -825,26 +1134,7 @@ test.describe('tactical command journey @game @command-screen', () => {
       eventCountBeforeCommit: before.count,
     });
     expect(proof.position).toEqual(before.origin);
-    await expect(rail).toHaveAccessibleName(/Moved$/);
-    await expect(page.getByTestId('rail-blocker-badge')).toHaveCount(0);
-    await expect(
-      page.getByTestId('tactical-action-dock-instruction'),
-    ).toContainText('All units have moved. End the phase to continue.');
-    const declarations = await page.evaluate(
-      ({ count, unitId }) =>
-        window.__ZUSTAND_STORES__?.gameplay
-          .getState()
-          .session?.events.slice(count)
-          .filter(
-            (event) =>
-              event.type === 'movement_declared' &&
-              'unitId' in event.payload &&
-              event.payload.unitId === unitId,
-          )
-          .map((event) => event.payload),
-      before,
-    );
-    expect(declarations).toEqual([
+    expect(await readMovementDeclarations(page, before)).toEqual([
       expect.objectContaining({
         from: before.origin,
         to: before.origin,
@@ -854,13 +1144,30 @@ test.describe('tactical command journey @game @command-screen', () => {
         movementType: 'walk',
       }),
     ]);
+    // The turn order records the move and nothing blocks the phase: once the
+    // opponent has answered, the corner offers the movement lock.
+    const advance = page.getByTestId('sp-advance-phase-button');
+    await expect(advance).toContainText('Lock movement');
+    await expect(advance).toBeEnabled();
+    const status = page.getByTestId('compact-status');
+    await status.click();
+    await expect(panel).toHaveAttribute('data-battle-panel', 'roster');
+    await expect(
+      panel.getByTestId('rail-unit-' + before.unitId),
+    ).toHaveAccessibleName(/Moved$/);
+    await expect(page.getByTestId('rail-blocker-badge')).toHaveCount(0);
+    await status.click();
+    await expect(panel).toBeHidden();
+    await expect(status).toBeFocused();
   });
 
   test('previews and commits a player movement command with state and log proof', async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
     await startInteractiveQuickSkirmish(page);
-    const setup = await normalizeToPlayerMovementPhase(page);
+    const setup = await beginPlayerMovement(page);
+    await expectSharedBattle(page, true);
 
     await expect(page.getByTestId('phase-name')).toContainText(/Movement/i);
     const move = await selectActiveUnitAndDestination(page);
@@ -870,46 +1177,42 @@ test.describe('tactical command journey @game @command-screen', () => {
     await expect(destinationHex).toHaveAttribute('data-reachable', 'true');
 
     // Single Movement Authority: the Movement Intent Composer is the sole
-    // movement surface, and the legacy planning panel is gated off while it
-    // owns the unit. Prove both before driving the composed move.
-    await expect(page.getByTestId('movement-intent-composer')).toBeVisible();
+    // movement surface, mounted in the closed Orders panel, and the legacy
+    // planning panel is gated off while it owns the unit.
+    await expect(page.getByTestId('movement-intent-composer')).toHaveCount(1);
     await expect(
       page.getByTestId('combat-planning-panel-movement'),
     ).toBeHidden();
 
-    // A reachable-hex click now APPENDS a Waypoint to the composed intent (no
-    // legacy plannedMovement is staged). Hover first so the map preview renders,
-    // then click the destination to compose the single-leg path.
-    //
-    // Note: under the intent-first flow the hover preview anchors on the CHEAPEST
-    // affordable mode, so its `unreachable` hint can read true for a hex that is
-    // still placeable under a pricier affordable mode (the envelope merges every
-    // affordable mode). Reachability is proven by `data-reachable="true"` above
-    // and by the waypoint actually composing below — not by the soft hover hint,
-    // so this step drives the hover for coverage without asserting its verdict.
+    // A reachable-hex click APPENDS a Waypoint to the composed intent (no
+    // legacy plannedMovement is staged). Reachability is proven by
+    // `data-reachable="true"` above and by the waypoint actually composing
+    // below, so hovering is driven only to prove that it changes nothing.
     let composedByMapClick = false;
     if (move.visibleInViewport) {
       // Hover used to add a second dock preview. It shifted the map and
-      // made the turn control oscillate out from under the pointer.
-      const turnToggle = page.getByTestId('turn-in-place-toggle');
-      await page.getByTestId('phase-name').hover();
+      // made the turn control oscillate out from under the pointer. The
+      // shared surface adds no hover card and no dock preview.
+      const heading = page.getByTestId('facing-picker-trigger');
+      await parkPointer(page);
       await waitForStableBoard(page, move.destination);
       const restingCosts = await destinationHex.getAttribute(
         'data-movement-option-costs',
       );
-      const restingBox = await turnToggle.boundingBox();
+      const restingBox = await heading.boundingBox();
       expect(restingBox).not.toBeNull();
       await page.mouse.move(move.center.x, move.center.y);
-      await expect(page.getByTestId('hex-movement-tooltip')).toBeVisible();
+      await expect(page.getByTestId('hex-movement-tooltip')).toHaveCount(0);
       await expect(page.getByTestId('command-preview-movement')).toHaveCount(0);
-      expect(await turnToggle.boundingBox()).toEqual(restingBox);
+      expect(await heading.boundingBox()).toEqual(restingBox);
       expect(
         await destinationHex.getAttribute('data-movement-option-costs'),
       ).toBe(restingCosts);
-      await turnToggle.click();
-      await expect(turnToggle).toHaveAttribute('aria-expanded', 'true');
-      await turnToggle.click();
-      await expect(turnToggle).toHaveAttribute('aria-expanded', 'false');
+      await heading.click();
+      await expect(heading).toHaveAttribute('aria-expanded', 'true');
+      await heading.click();
+      await expect(heading).toHaveAttribute('aria-expanded', 'false');
+      expect((await readComposedLocomotion(page)).legs).toEqual([]);
 
       await destinationHex.click();
       composedByMapClick = await waitForComposedWaypoint(
@@ -929,22 +1232,29 @@ test.describe('tactical command journey @game @command-screen', () => {
     await waitForComposedWaypoint(page, { destination: move.destination });
 
     // The composed leg surfaces as the first Cost Ledger row (rules-derived MP).
-    await expect(
-      page.getByTestId('movement-cost-ledger').getByTestId('ledger-row-0'),
-    ).toBeVisible();
+    await readOrdersTool(page, 'Movement cost', async (orders) => {
+      await expect(
+        orders.getByTestId('movement-cost-ledger').getByTestId('ledger-row-0'),
+      ).toBeVisible();
+    });
 
     // Pick an affordable Movement Budget last (Walk when it affords the leg,
     // else the first affordable mode). The resolver never auto-picks, so
     // Lock-In stays disabled until a budget is chosen — then commit atomically.
-    const walkOption = page.getByTestId('budget-option-walk');
+    const lockInButton = page.getByTestId('movement-lock-in-btn');
+    await expect(lockInButton).toBeDisabled();
+    const orders = await openOrders(page);
+    const walkOption = orders.getByTestId('budget-option-walk');
     const budgetOption = (await walkOption.count())
       ? walkOption
-      : page.locator('[data-testid^="budget-option-"]').first();
+      : orders.locator('[data-testid^="budget-option-"]').first();
     await expect(budgetOption).toBeVisible();
     await budgetOption.click();
+    await expect(budgetOption).toHaveAttribute('aria-pressed', 'true');
+    await closeOrders(page);
 
-    const lockInButton = page.getByTestId('movement-lock-in-btn');
     await expect(lockInButton).toBeEnabled();
+    await expect(lockInButton).toBeInViewport({ ratio: 1 });
     await lockInButton.click();
 
     const proof = await waitForMovementCommit(page, {
@@ -954,14 +1264,28 @@ test.describe('tactical command journey @game @command-screen', () => {
     });
 
     expect(proof.position).toEqual(move.destination);
-    expect(proof.selectedUnitId).toBeNull();
+    // The next friendly activation selects itself as soon as the AI answers.
+    // The completed mover and its draft must be released in either frame.
+    expect(proof.selectedUnitId).not.toBe(move.unitId);
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const state = window.__ZUSTAND_STORES__!.gameplay.getState();
+          const next = state.interactiveSession?.getActiveUnitId();
+          return (
+            !!next &&
+            state.ui.selectedUnitId === next &&
+            state.session?.currentState.units[next].side === 'player' &&
+            state.movementIntent.items.length === 0
+          );
+        }),
+      )
+      .toBe(true);
     expect(proof.eventCount).toBeGreaterThan(setup.eventCount);
     expect(proof.appendedEventTypes).toEqual(
       expect.arrayContaining(['movement_declared', 'movement_locked']),
     );
-    await expect(page.getByTestId('event-log-count')).toContainText(
-      `Event Log (${proof.eventCount})`,
-    );
+    await expectEventLogShowsLiveCount(page, proof.eventCount);
   });
 });
 
@@ -1113,7 +1437,14 @@ test.describe('tabletop picks and facing @game @command-screen @tabletop', () =>
       units: TABLETOP_UNITS.map(({ unitId, hex }) => ({ unitId, hex })),
       fogged: [{ unitId: 'hidden-contact' }, { unitId: 'last-known-contact' }],
     };
+    // The harness is a standalone board, not a live battle: it has no shared
+    // battle surface, so the legacy toolbar keeps the projection buttons and
+    // camera turns on the map itself.
+    await expect(page.locator('[data-battle-root]')).toHaveCount(0);
+    await expect(page.getByTestId('compact-map')).toHaveCount(0);
+    await expect(page.getByTestId('map-view-toggle')).toHaveCount(0);
     const rotateRight = page.getByTestId('projection-rotate-right');
+    await expect(rotateRight).toBeVisible();
     const evidence: unknown[] = [];
     let firstArrows: Map<string, number> | null = null;
     let previousNorth: number | null = null;
@@ -1194,5 +1525,233 @@ test.describe('tabletop picks and facing @game @command-screen @tabletop', () =>
         contentType: 'application/json',
       });
     }
+  });
+});
+
+/** Read-only turn facts for the battle history journey. */
+async function readHistoryTurn(page: Page) {
+  return page.evaluate(() => {
+    const state = window.__ZUSTAND_STORES__?.gameplay.getState();
+    const session = state?.session;
+    if (!state || !session) throw new Error('No Quick Game session');
+    return {
+      turn: session.currentState.turn,
+      phase: session.currentState.phase,
+      players: session.units.filter((u) => u.side === 'player').length,
+      events: session.events.length,
+      initiativeTurns: session.events
+        .filter((e) => e.type === 'initiative_rolled')
+        .map((e) => e.turn),
+      activeUnitId: state.interactiveSession?.getActiveUnitId() ?? null,
+      selectedUnitId: state.ui.selectedUnitId,
+    };
+  });
+}
+
+/**
+ * One whole turn through the public controls, with the same legal per-seat
+ * Pass and phase locks as alternating-turns.spec.ts. A wide board keeps Pass
+ * on its edge. While a player seat is acting the corner holds its order, so
+ * no phase lock is offered until every seat has passed.
+ */
+async function playPassedTurn(page: Page): Promise<void> {
+  await beginPlayerMovement(page);
+  const { players } = await readHistoryTurn(page);
+  for (const lock of ['Lock movement', 'Lock shooting']) {
+    for (let seat = 0; seat < players; seat++) {
+      const actor = (await readHistoryTurn(page)).activeUnitId;
+      await expect(passActivation(page)).toBeEnabled();
+      await expect(phaseAdvance(page)).toBeHidden();
+      await passActivation(page).click();
+      await expect
+        .poll(async () => (await readHistoryTurn(page)).activeUnitId)
+        .not.toBe(actor);
+    }
+    await completePhase(page, lock);
+  }
+  await expect(page.getByTestId('phase-name')).toHaveText('Melee');
+  await completePhase(page, 'Resolve melee');
+  await expect(phaseAdvance(page)).toContainText('Resolve heat');
+  await phaseAdvance(page).click();
+  await expect(phaseAdvance(page)).toContainText('End turn');
+  await phaseAdvance(page).click();
+  await expect(phaseAdvance(page)).toContainText('Roll initiative');
+}
+
+test.describe('battle history drawer @game @command-screen', () => {
+  /** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+  test('reads, searches and dismisses the desktop battle history without losing a movement draft', async ({
+    page,
+  }, info) => {
+    test.setTimeout(240_000);
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await startInteractiveQuickSkirmish(page, undefined, 987);
+    await expectSharedBattle(page, true);
+    await playPassedTurn(page);
+    await playPassedTurn(page);
+    expect(await readHistoryTurn(page)).toMatchObject({ turn: 3 });
+
+    // Turn 3 movement: draft a real route for the active seat, do not lock it.
+    // The active seat selects itself; the composer waits in closed Orders.
+    await beginPlayerMovement(page);
+    const turn3 = await readHistoryTurn(page);
+    expect(turn3).toMatchObject({ turn: 3, phase: 'movement' });
+    const active = turn3.activeUnitId;
+    expect(active).not.toBeNull();
+    await expect
+      .poll(async () => (await readHistoryTurn(page)).selectedUnitId)
+      .toBe(active);
+    await expect(page.getByTestId('movement-intent-composer')).toBeAttached();
+    const origin = await page.evaluate(
+      (id) =>
+        window.__ZUSTAND_STORES__!.gameplay.getState().session!.currentState
+          .units[id!].position,
+      active,
+    );
+    await parkPointer(page);
+    await waitForStableBoard(page, origin);
+    await plotGroundRoute(page, 'mouse');
+    await expect
+      .poll(async () => (await readComposedLocomotion(page)).legs.length)
+      .toBeGreaterThan(0);
+    const draft = await readComposedLocomotion(page);
+    const drafted = await readHistoryTurn(page);
+    expect(drafted.selectedUnitId).toBe(active);
+    await page.screenshot({ path: info.outputPath('history-draft.png') });
+
+    // History sits in the battle menu behind one icon-only trigger. Opening
+    // it closes the menu.
+    const menu = page.getByTestId('compact-menu');
+    const panel = page.getByTestId('compact-panel');
+    const toggle = page.getByTestId('event-log-toggle');
+    const drawer = page.getByTestId('event-log-drawer');
+    await expect(toggle).toBeHidden();
+    await expect(drawer).toBeHidden();
+    await menu.click();
+    await expect(panel).toHaveAttribute('data-battle-panel', 'menu');
+    await expect(toggle).toBeInViewport({ ratio: 1 });
+    await expect(toggle).toHaveAttribute('aria-haspopup', 'dialog');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toHaveAccessibleName('Event log');
+    expect(((await toggle.textContent()) ?? '').trim()).toBe('');
+    await toggle.click();
+    await expect(panel).toBeHidden();
+    await expect(drawer).toBeVisible();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const search = drawer.getByTestId('event-log-search');
+    await expect(search).toBeFocused();
+    await expect(search).toHaveAttribute(
+      'placeholder',
+      'Search battle history',
+    );
+    await expect(drawer.getByTestId('event-log-count')).toHaveText(
+      `Event Log (${drafted.events})`,
+    );
+
+    // Large: full viewport height and a reading width, not a small popover.
+    const box = (await drawer.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(1080 - 1);
+    expect(box.width).toBeGreaterThanOrEqual(400);
+    expect(box.x + box.width).toBeCloseTo(1920, 0);
+
+    // Independently scrollable: only the rows move, the page and heading stay.
+    const scroller = drawer.getByTestId('event-log-content');
+    const list = drawer.getByTestId('event-log-list');
+    const heading = drawer.getByTestId('event-log-count');
+    const metrics = await scroller.evaluate((el) => ({
+      clientHeight: el.clientHeight,
+      scrollHeight: el.scrollHeight,
+    }));
+    expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
+    const pageScroll = await page.evaluate(() => [
+      window.scrollX,
+      window.scrollY,
+    ]);
+    const { x, y, height } = (await heading.boundingBox())!;
+    const scrollerBox = (await scroller.boundingBox())!;
+    await page.mouse.move(
+      scrollerBox.x + scrollerBox.width / 2,
+      scrollerBox.y + scrollerBox.height / 2,
+    );
+    await page.mouse.wheel(0, 600);
+    await expect
+      .poll(() => scroller.evaluate((el) => el.scrollTop))
+      .toBeGreaterThan(0);
+    expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual(
+      pageScroll,
+    );
+    // Jump to latest shares this row when it appears. The count keeps its
+    // top-left anchor and line height while giving the button room.
+    expect(await heading.boundingBox()).toMatchObject({ x, y, height });
+    await expect(search).toBeInViewport({ ratio: 1 });
+
+    // Earlier turns stay readable: End reaches the oldest rows from turn 1.
+    await list.focus();
+    await page.keyboard.press('End');
+    const turnOne = drawer
+      .getByTestId('event-turn')
+      .filter({ hasText: /^T1$/ })
+      .last();
+    await expect(turnOne).toBeInViewport();
+    const jumpLatest = drawer.getByTestId('event-log-jump-latest');
+    await expect(jumpLatest).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath('history-earlier-turn.png'),
+    });
+
+    // Jump to latest returns to the newest row from the current turn.
+    await jumpLatest.click();
+    await expect(jumpLatest).toHaveCount(0);
+    const newest = drawer.locator('[data-row-index="0"]');
+    await expect(newest).toBeInViewport();
+    await expect(newest.getByTestId('event-turn')).toHaveText('T3');
+
+    // Find every initiative roll, then step with Enter and Shift+Enter.
+    const rolls = drafted.initiativeTurns.length;
+    expect(rolls).toBeGreaterThanOrEqual(3);
+    const count = drawer.getByTestId('event-log-search-count');
+    const current = drawer.locator('[role="listitem"][aria-current="true"]');
+    await search.fill('Initiative: Player');
+    await expect(count).toHaveText(`1 of ${rolls}`);
+    await expect(current).toContainText('Initiative: Player');
+    await expect(current).toBeInViewport();
+    const firstTurn = await current.getByTestId('event-turn').textContent();
+    await search.press('Enter');
+    await expect(count).toHaveText(`2 of ${rolls}`);
+    await expect(current).toContainText('Initiative: Player');
+    await expect(current).toBeInViewport();
+    await expect(current.getByTestId('event-turn')).not.toHaveText(firstTurn!);
+    await page.screenshot({ path: info.outputPath('history-search.png') });
+    await search.press('Shift+Enter');
+    await expect(count).toHaveText(`1 of ${rolls}`);
+    await expect(current.getByTestId('event-turn')).toHaveText(firstTurn!);
+
+    // First Escape clears the search and keeps the drawer open.
+    await page.keyboard.press('Escape');
+    await expect(search).toHaveValue('');
+    await expect(count).toHaveText('');
+    await expect(current).toHaveCount(0);
+    await expect(drawer).toBeVisible();
+    await expect(search).toBeFocused();
+
+    // Second Escape dismisses the drawer. Its icon folded away with the
+    // menu, so focus returns to the menu button on the board.
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toBeHidden();
+    await expect(menu).toBeFocused();
+    await page.screenshot({ path: info.outputPath('history-dismissed.png') });
+
+    // The movement draft survives reading the history.
+    expect(await readComposedLocomotion(page)).toEqual(draft);
+    expect(await readHistoryTurn(page)).toMatchObject({
+      turn: 3,
+      phase: 'movement',
+      activeUnitId: active,
+      selectedUnitId: active,
+    });
+    await expect(page.getByTestId('movement-intent-composer')).toBeAttached();
+    await expectSharedBattle(page, true);
   });
 });

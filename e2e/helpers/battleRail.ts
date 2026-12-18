@@ -3,7 +3,7 @@
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 
-import { battlePanel } from './sharedBattle';
+import { battlePanel, expectBattleRoot } from './sharedBattle';
 
 /** Check the actual text boxes, including the cells reachable by scrolling. */
 export async function expectReadableRoster(page: Page): Promise<void> {
@@ -94,17 +94,7 @@ async function visibleEdgeControls(page: Page): Promise<string[]> {
  * the pointer at its centre and none overlaps another.
  */
 export async function expectSharedDesktopBattle(page: Page): Promise<void> {
-  await expect(page.getByTestId('desktop-battle')).toBeVisible();
-  await expect(page.getByTestId('compact-battle')).toHaveCount(0);
-  await expect
-    .poll(() =>
-      page
-        .locator('[data-testid^="desktop-"]')
-        .evaluateAll((nodes) =>
-          nodes.map((node) => node.getAttribute('data-testid')),
-        ),
-    )
-    .toEqual(['desktop-battle']);
+  await expectBattleRoot(page);
   const controls = page.getByTestId('compact-controls');
   await expect(controls).toBeVisible();
   for (const id of EDGE_CONTROLS)
