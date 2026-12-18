@@ -7,7 +7,7 @@
  * archetype, weight, posture); only fog-visible tokens reach this module.
  *
  * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
+ * @spec openspec/changes/add-playable-tabletop-battlefield/specs/tactical-map-interface/spec.md
  */
 import type { IUnitToken } from '@/types/gameplay';
 

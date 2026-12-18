@@ -1,5 +1,5 @@
 /** Shared by the SVG and optional WebGL renderers. Contains no session data.
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
+ * @spec openspec/specs/unit-sprite-system/spec.md
  */
 import type { IMechPart } from '../tabletop/mechKitParts';
 import type { IMechMaterialPalette, IMechPose } from '../tabletop/mechMesh';

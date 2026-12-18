@@ -147,7 +147,7 @@ function adoptedPilotNames(
 }
 
 describe('setInteractiveSessionLogic supplemental display derivation', () => {
-  /** @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md */
+  /** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
   it('preserves an explicitly unarmed profile without treating a missing profile as disclosed', () => {
     const loader = { ...adaptedMech('loader', GameSide.Player), weapons: [] };
     const session = new InteractiveSession(

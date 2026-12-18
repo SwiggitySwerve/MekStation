@@ -1,5 +1,5 @@
 /** Keep body facing in world space until the view applies its own camera.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
+ * @spec openspec/specs/unit-sprite-system/spec.md
  */
 import type { IMechToken } from '@/types/gameplay';
 

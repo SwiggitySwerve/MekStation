@@ -29,7 +29,7 @@
  * @spec openspec/specs/tactical-map-interface/spec.md
  *   "Tactical Turn Order Rail" ADDED requirement
  *   "Phase Progression Controls" ADDED requirement
- * @spec openspec/changes/compact-battle-header/specs/tactical-map-interface/spec.md
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 
 import React, { useMemo } from 'react';

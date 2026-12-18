@@ -668,7 +668,7 @@ export class InteractiveSession
   /**
    * The existing accessor returns [] for both an unarmed unit and an
    * unknown id. Display projections must preserve that distinction.
-   * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
+   * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
    */
   hasUnitWeaponRoster = (unitId: string): boolean =>
     this.weaponsByUnit.has(unitId);

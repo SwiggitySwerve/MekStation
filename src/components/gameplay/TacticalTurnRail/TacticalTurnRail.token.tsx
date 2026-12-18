@@ -9,7 +9,7 @@
  *
  * Wave 7.0 Gate 4 invariant: clicks call `onClick` → `setSelectedUnit` only.
  *
- * @spec openspec/changes/compact-battle-header/specs/tactical-map-interface/spec.md
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 
 import React from 'react';

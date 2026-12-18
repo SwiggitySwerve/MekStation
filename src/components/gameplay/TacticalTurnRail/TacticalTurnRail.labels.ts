@@ -1,7 +1,7 @@
 /**
  * Keep the identifying part visible when the same chassis appears on both
  * sides. Reserve short names first so a model code cannot collide with one.
- * @spec openspec/changes/compact-battle-header/specs/tactical-map-interface/spec.md
+ * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 interface ILabelledUnit {
   readonly id: string;
