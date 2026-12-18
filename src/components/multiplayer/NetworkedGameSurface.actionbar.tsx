@@ -190,12 +190,12 @@ export function NetworkedActionBar({
   );
 
   if (detailsOnly) {
+    // The shared board keeps the description mounted after this panel closes.
     const actor = activeLocalOrderId(session, ownership.localSide);
     return (
       <div className="flex flex-wrap items-center gap-2">
         {actor && <EjectOrder context={controlContext} id={actor} />}
         {concede}
-        <GateRefusalDescription context={controlContext} />
         <BranchRecoveryInstruction
           recoveryAction={controlContext.recoveryAction}
         />

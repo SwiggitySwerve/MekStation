@@ -27,6 +27,17 @@ export const NETWORKED_ACTION_REFUSAL_ID = 'networked-action-refusal';
 export const NETWORKED_PAUSE_REASON =
   'The match is paused. Orders return when play resumes.';
 
+/** Prefer the specific stream recovery instructions to a general pause. */
+export function networkedOrderAvailability(
+  gate: CommandAvailability | undefined,
+  paused = false,
+): CommandAvailability {
+  if (gate && !gate.available) return gate;
+  return paused
+    ? { available: false, reason: NETWORKED_PAUSE_REASON }
+    : { available: true };
+}
+
 export interface IActionControlContext {
   readonly session: IGameSession;
   readonly enabled: boolean;
@@ -87,12 +98,11 @@ export function buildActionControlContext(
   input: IActionControlContextInput,
 ): IActionControlContext {
   const gate = input.commandGate;
-  const gateReason = gate !== undefined && !gate.available ? gate.reason : null;
-  const refused = gateReason !== null;
-  // A lifecycle refusal is the more specific answer, so it wins. A pause
-  // only adds a description: the sender stays as the caller gave it.
-  const refusalReason =
-    gateReason ?? (input.paused === true ? NETWORKED_PAUSE_REASON : null);
+  // A pause describes controls already disabled by the caller. Only a
+  // lifecycle refusal overrides its sender.
+  const refused = gate !== undefined && !gate.available;
+  const availability = networkedOrderAvailability(gate, input.paused);
+  const refusalReason = availability.available ? null : availability.reason;
   return {
     session: input.session,
     enabled:

@@ -367,6 +367,45 @@ it('keeps match delivery feedback visible without blocking editing or sending on
   expect(props.onSendGameIntent).not.toHaveBeenCalled();
 });
 
+it.each(['syncing', 'blocked'] as const)(
+  'keeps one accessible reason for a %s seat with Match details closed or open',
+  (state) => {
+    const props = hosted(reach(GamePhase.Movement));
+    const lifecycle = {
+      ready: true,
+      recoveringFromGap: state === 'syncing',
+      reconnectScheduled: false,
+      blockedBySequenceCollision: state === 'blocked',
+      pendingIntentCount: 0,
+    };
+    const view = render(
+      <NetworkedGameSurface {...props} clientLifecycle={lifecycle} />,
+    );
+    const descriptions = () =>
+      document.querySelectorAll('#networked-action-refusal');
+    const reason =
+      state === 'blocked' ? /commands are refused/i : /board is not current/i;
+    expect(screen.getByTestId('tactical-lifecycle-state')).toHaveAttribute(
+      'data-state',
+      state,
+    );
+    expect(descriptions()).toHaveLength(1);
+    expect(descriptions()[0]).toHaveTextContent(reason);
+    if (state === 'syncing') {
+      fireEvent.click(screen.getByTestId('compact-menu'));
+      fireEvent.click(screen.getByRole('button', { name: 'Match details' }));
+      expect(descriptions()).toHaveLength(1);
+      const concede = screen.getByTestId('concede-button');
+      expect(concede).toBeDisabled();
+      expect(concede).toHaveAccessibleDescription(reason);
+      fireEvent.click(concede);
+    }
+    view.rerender(<NetworkedGameSurface {...props} />);
+    expect(descriptions()).toHaveLength(0);
+    expect(props.onSendGameIntent).not.toHaveBeenCalled();
+  },
+);
+
 it('sends an individual hosted shot once, waits for authority and preserves the draft on refusal', () => {
   const battle = reach(GamePhase.WeaponAttack);
   const props = hosted(battle);

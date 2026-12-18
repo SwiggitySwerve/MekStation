@@ -81,6 +81,10 @@ import { hostedBattleIntent } from './hostedBattleIntent';
 import { NetworkedBattleHistory } from './NetworkedBattleHistory';
 import { NetworkedBattleHud } from './NetworkedBattleHud';
 import { NetworkedActionBar } from './NetworkedGameSurface.actionbar';
+import {
+  NETWORKED_ACTION_REFUSAL_ID,
+  networkedOrderAvailability,
+} from './NetworkedGameSurface.actionContext';
 import { markBoardSelection } from './NetworkedGameSurface.boardMarks';
 import { NetworkedHostGmControls } from './NetworkedGameSurface.gmCorrection';
 import { NetworkedGmRewindControls } from './NetworkedGameSurface.gmRewind';
@@ -587,9 +591,7 @@ export function NetworkedGameSurface({
     </>
   );
   if (playerSession && localSide) {
-    const gate = paused
-      ? { available: false as const, reason: 'The match is paused.' }
-      : commandGate;
+    const gate = networkedOrderAvailability(commandGate, paused);
     const peer = mirrorSession.sideOwners?.[localSide] ?? localSide;
     const quiet = quietBattleStatus(tacticalLifecycle);
     return (
@@ -637,10 +639,19 @@ export function NetworkedGameSurface({
                 <div className={quiet ? 'sr-only' : undefined}>
                   <TacticalLifecycleStateBanner posture={tacticalLifecycle} />
                 </div>
-                {!gate.available && tacticalLifecycle.commandsEnabled && (
+                {/* The board and Match details share a single description.
+                    The live banner already announces stream interruptions. */}
+                {!gate.available && (
                   <p
-                    role="status"
-                    className="bg-tactical-surface rounded-md p-2"
+                    id={NETWORKED_ACTION_REFUSAL_ID}
+                    role={
+                      tacticalLifecycle.commandsEnabled ? 'status' : undefined
+                    }
+                    className={
+                      tacticalLifecycle.commandsEnabled
+                        ? 'bg-tactical-surface rounded-md p-2'
+                        : 'sr-only'
+                    }
                   >
                     {gate.reason}
                   </p>
