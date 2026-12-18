@@ -24,6 +24,7 @@ import {
   BattleSurface,
   type IBattleSurface,
 } from '../../compactBattle/BattleSurface';
+import { Minimap } from '../../minimap/Minimap';
 import { HexMapDisplay } from '../HexMapDisplay';
 import {
   buildMapViewBox,
@@ -275,6 +276,7 @@ function renderDesktopBattleMap() {
     <BattleSurface.Provider value={surface}>
       <HexMapDisplay
         mapId="fit-insets-map-overlay"
+        overlayChildren={surface.hud}
         defaultFrameKey={FRAME_KEY}
         radius={RADIUS}
         tokens={TOKENS as IUnitToken[]}
@@ -309,6 +311,45 @@ describe('HexMapDisplay default camera when the Map flyout opens and closes', ()
     document.body.appendChild(host);
   });
   afterEach(() => host.remove());
+
+  it('keeps labels clear of the visible minimap without reframing the board', async () => {
+    const { interaction, setSurface } = renderDesktopBattleMap();
+    const fitted = sizerViewBox();
+    const original = interaction().controlInsets;
+    const overview = { x: 60, y: 60, width: 70, height: 60 };
+    await setSurface({
+      ...DESKTOP_SURFACE,
+      hud: (
+        <Minimap
+          radius={RADIUS}
+          compact
+          tokens={TOKENS}
+          camera={{ zoom: 1, pan: { x: 0, y: 0 } }}
+          onCenterAt={jest.fn()}
+          onDragPan={jest.fn()}
+        />
+      ),
+    });
+    const minimap = screen.getByTestId('minimap');
+    minimap.getBoundingClientRect = () =>
+      ({ ...overview, left: overview.x, top: overview.y }) as DOMRect;
+    act(() => controlsResized?.());
+    expect(interaction().controlInsets).toContainEqual(overview);
+    expect(sizerViewBox()).toBe(fitted);
+
+    // A yielded minimap is still measurable. Its label space must be released.
+    await act(async () => {
+      minimap.setAttribute('aria-hidden', 'true');
+    });
+    expect(interaction().controlInsets).toEqual(original);
+    await act(async () => {
+      minimap.removeAttribute('aria-hidden');
+    });
+    expect(interaction().controlInsets).toContainEqual(overview);
+    await setSurface(DESKTOP_SURFACE);
+    expect(interaction().controlInsets).toEqual(original);
+    expect(sizerViewBox()).toBe(fitted);
+  });
 
   it('keeps an untouched default camera still while the Map tools open in the flyout and close', async () => {
     const { interaction, setSurface } = renderDesktopBattleMap();

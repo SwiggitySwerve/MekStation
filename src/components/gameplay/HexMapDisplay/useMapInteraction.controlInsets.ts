@@ -7,6 +7,7 @@ import type {
 
 import {
   measureFitInsets,
+  measureLabelInsets,
   observeFitInsets,
   sameFitInsets,
   type ViewportFrame,
@@ -70,16 +71,19 @@ export function useMapControlInsets(
       const rect = viewportRect();
       if (!rect || rect.width <= 0 || rect.height <= 0) return;
       const next = measureFitInsets(root, rect);
+      const labels = measureLabelInsets(root, rect, next);
       // Re-measure on close so transient boxes never trigger a second fit.
       setInsets((previous) => {
-        const live = sameFitInsets(previous.live, next) ? previous.live : next;
+        const live = sameFitInsets(previous.live, labels)
+          ? previous.live
+          : labels;
         const key = holdFitInsets ? previous.activation : frameKey(rect);
         const stable =
           holdFitInsets ||
           (key !== undefined && key === previous.activation) ||
           sameFitInsets(previous.stable, next)
             ? previous.stable
-            : live;
+            : next;
         return key === previous.activation &&
           live === previous.live &&
           stable === previous.stable

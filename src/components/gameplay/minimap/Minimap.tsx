@@ -209,6 +209,7 @@ export function Minimap({
           : { top: MINIMAP_MARGIN, right: MINIMAP_MARGIN }
       }
       data-testid="minimap"
+      data-map-label-inset={compact ? true : undefined}
       data-minimap-variant={compact ? 'compact' : 'panel'}
       data-minimap-below-phase={inset?.belowPhase ? 'true' : undefined}
       data-minimap-yielded={yielded ? 'true' : undefined}

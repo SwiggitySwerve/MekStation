@@ -12,6 +12,7 @@ export interface ViewportFrame {
  * it runs, so their size and corner follow the layout at every breakpoint.
  */
 const FIT_INSET_SELECTOR = '[data-map-fit-inset]';
+const LABEL_INSET_SELECTOR = '[data-map-label-inset]';
 
 /**
  * The part of a `width` x `height` viewport the map's overlays leave
@@ -77,6 +78,31 @@ function fitElements(element: Element): Element[] {
     : [element];
 }
 
+function relativeFrame(
+  element: Element,
+  viewport: { readonly left: number; readonly top: number },
+): ViewportFrame {
+  const r = element.getBoundingClientRect();
+  return {
+    x: r.left - viewport.left,
+    y: r.top - viewport.top,
+    width: r.width,
+    height: r.height,
+  };
+}
+
+/** A visible minimap displaces labels without changing the camera fit. */
+export function measureLabelInsets(
+  root: Element,
+  viewport: { readonly left: number; readonly top: number },
+  controls: readonly ViewportFrame[],
+): readonly ViewportFrame[] {
+  const overlays = Array.from(root.querySelectorAll(LABEL_INSET_SELECTOR))
+    .filter((el) => el.getAttribute('aria-hidden') !== 'true')
+    .map((el) => relativeFrame(el, viewport));
+  return overlays.length ? [...controls, ...overlays] : controls;
+}
+
 /**
  * The marked overlays inside `root`, as rects relative to the viewport's
  * client rect.
@@ -88,15 +114,7 @@ export function measureFitInsets(
   if (!root) return [];
   return Array.from(root.querySelectorAll(FIT_INSET_SELECTOR))
     .flatMap(fitElements)
-    .map((el) => {
-      const r = el.getBoundingClientRect();
-      return {
-        x: r.left - viewport.left,
-        y: r.top - viewport.top,
-        width: r.width,
-        height: r.height,
-      };
-    });
+    .map((el) => relativeFrame(el, viewport));
 }
 
 /** A hosted order can grow without a viewport resize. Watch the edge
@@ -120,6 +138,13 @@ export function observeFitInsets(
   const refresh = () => {
     if (!active) return;
     sizes?.disconnect();
+    children?.disconnect();
+    children?.observe(root, { childList: true });
+    for (const overlay of root.querySelectorAll(LABEL_INSET_SELECTOR)) {
+      sizes?.observe(overlay);
+      // The overview can yield or move below the phase pill at the same size.
+      children?.observe(overlay, { attributeFilter: ['aria-hidden', 'style'] });
+    }
     for (const element of root.querySelectorAll(FIT_INSET_SELECTOR)) {
       sizes?.observe(element);
       if (element.getAttribute('data-map-fit-inset') === 'group') {
@@ -134,7 +159,6 @@ export function observeFitInsets(
       ? new MutationObserver(refresh)
       : null;
   refresh();
-  children?.observe(root, { childList: true });
   return () => {
     active = false;
     children?.disconnect();

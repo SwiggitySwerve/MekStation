@@ -255,6 +255,14 @@ Live player battles in compact and desktop layouts SHALL host the board edge to 
 - **AND** group changes leave the map and camera in place and tool choices change only the requested setting
 - **AND** a wide map may pin the layer rail from Terrain and stow it again without changing the enabled layers
 
+#### Scenario: Opening the minimap keeps the current view
+
+- **GIVEN** the tabletop fits both units with a name above each one
+- **WHEN** the player turns on the minimap in a narrow window
+- **THEN** the camera SHALL keep its current zoom and position
+- **AND** the names SHALL move clear of the visible minimap when space permits
+- **AND** when the minimap is hidden or yields to the controls, that space SHALL become available to names again
+
 #### Scenario: Information and exceptional orders stay behind a menu
 
 - **WHEN** the player needs unit details, the map key, the cost ledger, posture or another exceptional order, or concede
