@@ -3,6 +3,9 @@
  * and the live camera viewport rectangle.
  *
  * Per spec (add-minimap-and-camera-controls / tactical-map-interface):
+ * - Compact layouts (`compact`): a small translucent screen-in-screen
+ *   top-left beside the left rail, clear of the rails and the centred
+ *   round/phase band (`compactInsetPlacement`), with no text at rest
  * - Board-shaped frame (longest side MINIMAP_SIZE), 12px top-right margin;
  *   on a narrow or short map area it shrinks to fit (`minimapFitSide`) and
  *   yields when even the smallest readable locator does not fit
@@ -17,7 +20,7 @@
  * - `role="region"` with `aria-label`
  */
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 
 import type { IHexCoordinate, IUnitToken } from '@/types/gameplay';
 
@@ -41,10 +44,17 @@ import {
   worldBoundsForRadius,
 } from './minimapGeometry';
 import {
+  COMPACT_INSET_LEFT,
+  COMPACT_INSET_MIN_WIDTH,
+  COMPACT_INSET_TOP,
+  compactInsetPlacement,
+} from './minimapInset';
+import {
   buildTabletopMinimapBoard,
   tabletopCenterTarget,
 } from './minimapTabletop';
 import { MinimapTabletopBoard } from './MinimapTabletopBoard';
+import { useMinimapHostLayout } from './useMinimapHostLayout';
 import { useMinimapInteractions } from './useMinimapInteractions';
 
 export interface MinimapProps {
@@ -73,89 +83,17 @@ export interface MinimapProps {
   readonly onDragPan: (worldDelta: { x: number; y: number }) => void;
   /** Optional: is the minimap currently visible. Defaults true. */
   readonly visible?: boolean;
-}
-
-/** The camera toolbar the minimap must never sit on (HexMapDisplay.controls). */
-const CONTROLS_SELECTOR = '[data-testid="zoom-controls"]';
-/** Clear px kept between the minimap and the toolbar. */
-const TOOLBAR_GAP = 8;
-
-interface IHostSize {
-  readonly width: number;
-  readonly height: number;
-}
-
-interface IMeasuredBox {
-  readonly left: number;
-  readonly top: number;
-  readonly right: number;
-  readonly bottom: number;
-}
-
-function boxesCollide(a: IMeasuredBox, b: IMeasuredBox, gap: number): boolean {
-  return (
-    a.left < b.right + gap &&
-    b.left < a.right + gap &&
-    a.top < b.bottom + gap &&
-    b.top < a.bottom + gap
-  );
-}
-
-function measured(box: DOMRect): boolean {
-  return box.width > 0 && box.height > 0;
-}
-
-/**
- * Host measurements: the map area's size (its aspect is the one the main
- * map letterboxes into, and it bounds the minimap frame), and whether the
- * minimap's box would collide with the camera toolbar. The minimap stays
- * laid out while yielded, so its own box is always measurable, and it is
- * observed too, so a refit frame re-checks the toolbar. jsdom reports zero
- * boxes; unmeasured means "show" and "no host size".
- */
-function useHostLayout(
-  containerRef: React.RefObject<HTMLDivElement | null>,
-  visible: boolean,
-): { readonly yielded: boolean; readonly host?: IHostSize } {
-  const [layout, setLayout] = useState<{
-    yielded: boolean;
-    host?: IHostSize;
-  }>({ yielded: false });
-
-  useEffect(() => {
-    const el = containerRef.current;
-    const host = el?.offsetParent ?? el?.parentElement;
-    if (!el || !(host instanceof HTMLElement)) return;
-    const controls = host.querySelector(CONTROLS_SELECTOR);
-    const check = (): void => {
-      const own = el.getBoundingClientRect();
-      const toolbar = controls?.getBoundingClientRect();
-      const yielded =
-        !!toolbar &&
-        measured(own) &&
-        measured(toolbar) &&
-        boxesCollide(own, toolbar, TOOLBAR_GAP);
-      const w = host.clientWidth;
-      const h = host.clientHeight;
-      const size = w > 0 && h > 0 ? { width: w, height: h } : undefined;
-      setLayout((prev) =>
-        prev.yielded === yielded &&
-        prev.host?.width === size?.width &&
-        prev.host?.height === size?.height
-          ? prev
-          : { yielded, host: size },
-      );
-    };
-    check();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(check);
-    observer.observe(host);
-    observer.observe(el);
-    if (controls) observer.observe(controls);
-    return () => observer.disconnect();
-  }, [containerRef, visible]);
-
-  return layout;
+  /**
+   * Compact battle layout: a small translucent screen-in-screen anchored
+   * top-left beside the left rail (`compactInsetPlacement`), with no text
+   * at rest. Defaults false (the desktop top-right panel).
+   */
+  readonly compact?: boolean;
+  /**
+   * Compact only: measured width of the centred round/phase band, so the
+   * inset drops below the phase line exactly when it would touch it.
+   */
+  readonly phaseBandWidth?: number;
 }
 
 export function Minimap({
@@ -165,10 +103,12 @@ export function Minimap({
   onCenterAt,
   onDragPan,
   visible = true,
+  compact = false,
+  phaseBandWidth,
 }: MinimapProps): React.ReactElement | null {
   const [hoveredUnitId, setHoveredUnitId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const layout = useHostLayout(containerRef, visible);
+  const layout = useMinimapHostLayout(containerRef, visible);
   const host = layout.host;
   const viewportAspect = host ? host.width / host.height : undefined;
   const cameraBounds = useMemo(() => worldBoundsForRadius(radius), [radius]);
@@ -183,12 +123,22 @@ export function Minimap({
   const flatBounds = useMemo(() => minimapBoundsForRadius(radius), [radius]);
   const bounds = tabletopBoard?.bounds ?? flatBounds;
   const fitSide = useMemo(() => minimapFitSide(bounds, host), [bounds, host]);
+  const inset = useMemo(
+    () =>
+      compact ? compactInsetPlacement(bounds, host, phaseBandWidth) : null,
+    [compact, bounds, host, phaseBandWidth],
+  );
   // Too little room yields like the toolbar case: laid out at the smallest
   // readable size, invisible and inert, back as soon as the host grows.
-  const yielded = layout.yielded || fitSide === null;
+  const yielded = layout.yielded || (compact ? !inset : fitSide === null);
   const frame = useMemo(
-    () => minimapFrameSize(bounds, fitSide ?? MINIMAP_MIN_SIDE),
-    [bounds, fitSide],
+    () =>
+      inset?.frame ??
+      minimapFrameSize(
+        bounds,
+        compact ? COMPACT_INSET_MIN_WIDTH : (fitSide ?? MINIMAP_MIN_SIDE),
+      ),
+    [inset, bounds, compact, fitSide],
   );
 
   const viewportRect = useMemo(
@@ -228,15 +178,14 @@ export function Minimap({
     [projection, hexes],
   );
 
-  const { svgRef, handleMouseDown, handleMouseMove, handleMouseUp } =
-    useMinimapInteractions({
-      bounds,
-      frame,
-      viewportRect,
-      onCenterAt,
-      onDragPan,
-      resolveCenter,
-    });
+  const { svgRef, events } = useMinimapInteractions({
+    bounds,
+    frame,
+    viewportRect,
+    onCenterAt,
+    onDragPan,
+    resolveCenter,
+  });
 
   if (!visible) return null;
 
@@ -246,26 +195,41 @@ export function Minimap({
       // stays in flow so the observer keeps measuring and restores the
       // minimap the moment it fits clear of the toolbar again.
       ref={containerRef}
-      className={`border-tactical-border bg-tactical-surface/90 absolute overflow-hidden rounded-lg border p-1 shadow-lg shadow-black/40 backdrop-blur-sm lg:mr-[var(--tactical-tray-width,0px)] ${
-        yielded ? 'pointer-events-none invisible' : ''
-      }`}
-      style={{ top: MINIMAP_MARGIN, right: MINIMAP_MARGIN }}
+      className={`absolute overflow-hidden ${
+        compact
+          ? 'bg-tactical-surface/60 rounded-lg shadow-md shadow-black/30 backdrop-blur-sm'
+          : 'border-tactical-border bg-tactical-surface/90 rounded-lg border p-1 shadow-lg shadow-black/40 backdrop-blur-sm lg:mr-[var(--tactical-tray-width,0px)]'
+      } ${yielded ? 'pointer-events-none invisible' : ''}`}
+      style={
+        compact
+          ? {
+              top: inset?.top ?? COMPACT_INSET_TOP,
+              left: inset?.left ?? COMPACT_INSET_LEFT,
+            }
+          : { top: MINIMAP_MARGIN, right: MINIMAP_MARGIN }
+      }
       data-testid="minimap"
+      data-minimap-variant={compact ? 'compact' : 'panel'}
+      data-minimap-below-phase={inset?.belowPhase ? 'true' : undefined}
       data-minimap-yielded={yielded ? 'true' : undefined}
       role="region"
       aria-hidden={yielded ? 'true' : undefined}
-      aria-label="Tactical map overview. Click or drag to pan the main camera."
+      aria-label={
+        compact
+          ? 'Tactical map overview. Tap or drag to pan the main camera.'
+          : 'Tactical map overview. Click or drag to pan the main camera.'
+      }
     >
       <svg
         ref={svgRef}
         viewBox={`0 0 ${frame.width} ${frame.height}`}
         width={frame.width}
         height={frame.height}
-        className="block cursor-pointer touch-none select-none"
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseUp}
+        className="focus-visible:outline-tactical-primary block cursor-pointer touch-none select-none focus-visible:outline-2 focus-visible:-outline-offset-2"
+        {...events}
+        tabIndex={yielded ? -1 : 0}
+        aria-label="Pan the map with the arrow keys"
+        role="group"
         data-testid="minimap-svg"
       >
         {tabletopBoard ? (
@@ -277,7 +241,10 @@ export function Minimap({
         ) : (
           <MinimapBoard radius={radius} bounds={bounds} frame={frame} />
         )}
-        <MinimapDots dots={dots} onHoverUnit={setHoveredUnitId} />
+        <MinimapDots
+          dots={dots}
+          onHoverUnit={compact ? undefined : setHoveredUnitId}
+        />
 
         <rect
           x={viewportRect.x}
@@ -295,7 +262,8 @@ export function Minimap({
         />
       </svg>
 
-      <MinimapTooltip dots={dots} hoveredUnitId={hoveredUnitId} />
+      {/* Compact has no text at rest, and a tap's emulated hover would stick. */}
+      {!compact && <MinimapTooltip dots={dots} hoveredUnitId={hoveredUnitId} />}
     </div>
   );
 }

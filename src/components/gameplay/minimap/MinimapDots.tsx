@@ -47,7 +47,7 @@ export interface MinimapDotModel {
 
 interface MinimapDotsProps {
   readonly dots: readonly MinimapDotModel[];
-  readonly onHoverUnit: (unitId: string | null) => void;
+  readonly onHoverUnit?: (unitId: string | null) => void;
 }
 
 interface MinimapTooltipProps {
@@ -170,11 +170,12 @@ export function MinimapDots({
             data-testid={`minimap-dot-${dot.unitId}`}
             data-fog-status={dot.fogStatus}
             data-side={dot.side}
-            onMouseEnter={() => onHoverUnit(dot.unitId)}
-            onMouseLeave={() => onHoverUnit(null)}
+            aria-label={!onHoverUnit ? tooltipText(dot) : undefined}
+            onMouseEnter={() => onHoverUnit?.(dot.unitId)}
+            onMouseLeave={() => onHoverUnit?.(null)}
             style={{ cursor: 'pointer' }}
           >
-            <title>{tooltipText(dot)}</title>
+            {onHoverUnit && <title>{tooltipText(dot)}</title>}
           </circle>
         );
       })}
