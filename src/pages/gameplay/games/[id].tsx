@@ -14,22 +14,14 @@ import { useGameSessionLifecycle } from '@/components/gameplay/pages/gameSession
 import { useGameMovementPlanning } from '@/components/gameplay/pages/gameSession/GameSessionPage.movement';
 import { GameSessionPlanningPanel } from '@/components/gameplay/pages/gameSession/GameSessionPage.planningPanel';
 import { gameSessionRouteContext } from '@/components/gameplay/pages/gameSession/GameSessionPage.route';
-import {
-  shouldBlockForSpectatorRecovery,
-  useRecoverSpectatorMode,
-} from '@/components/gameplay/pages/gameSession/GameSessionPage.spectator';
-import {
-  GameError,
-  GameLoading,
-} from '@/components/gameplay/pages/GameSessionPage.states';
+import { useRecoverSpectatorMode } from '@/components/gameplay/pages/gameSession/GameSessionPage.spectator';
+import { GameLoading } from '@/components/gameplay/pages/GameSessionPage.states';
 import { buildQuickGameTonnageFallback } from '@/components/gameplay/quickGameTokenTonnage';
-import { SpectatorView } from '@/components/gameplay/SpectatorView';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { usePhaseQueueProjection } from '@/hooks/gameplay';
 import { useP2PCommandGate } from '@/hooks/useP2PCommandGate';
+import { renderGameSessionBlockingSurface } from '@/pages-modules/gameplay/games/gameSessionPage.blocking';
 import {
-  completedInteractiveElement,
-  completedSessionElement,
   shouldShowPlanningPanel,
   useGameSessionCallbacks,
   usePhysicalAttackIntentState,
@@ -42,6 +34,7 @@ import {
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { useQuickGameStore } from '@/stores/useQuickGameStore';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 function useGameplayBindings() {
   return {
@@ -50,7 +43,6 @@ function useGameplayBindings() {
     error: useGameplaySelector((state) => state.error),
     loadSession: useGameplaySelector((state) => state.loadSession),
     setSession: useGameplaySelector((state) => state.setSession),
-    createDemoSession: useGameplaySelector((state) => state.createDemoSession),
     ui: useGameplaySelector((state) => state.ui),
     selectUnit: useGameplaySelector((state) => state.selectUnit),
     handleAction: useGameplaySelector((state) => state.handleAction),
@@ -96,68 +88,6 @@ function useGameplayBindings() {
   };
 }
 
-type GameplayBindings = ReturnType<typeof useGameplayBindings>;
-
-interface IGameSessionBlockingSurfaceProps {
-  readonly isLoading: boolean;
-  readonly error: string | null;
-  readonly handleRetry: () => void;
-  readonly session: GameplayBindings['session'];
-  readonly interactivePhase: GameplayBindings['interactivePhase'];
-  readonly interactiveSession: GameplayBindings['interactiveSession'];
-  readonly spectatorMode: GameplayBindings['spectatorMode'];
-  readonly isSpectatorRoute: boolean;
-  readonly campaignId?: string;
-  readonly missionId?: string;
-}
-
-function renderGameSessionBlockingSurface({
-  campaignId,
-  error,
-  handleRetry,
-  interactivePhase,
-  interactiveSession,
-  isSpectatorRoute,
-  isLoading,
-  missionId,
-  session,
-  spectatorMode,
-}: IGameSessionBlockingSurfaceProps): React.ReactElement | null {
-  if (isLoading) return <GameLoading />;
-  if (error) return <GameError message={error} onRetry={handleRetry} />;
-  if (!session) return <GameLoading />;
-  if (
-    shouldBlockForSpectatorRecovery(
-      isSpectatorRoute,
-      interactiveSession,
-      Boolean(spectatorMode?.enabled),
-    )
-  ) {
-    return <GameLoading />;
-  }
-
-  const completedSession = completedSessionElement(
-    session,
-    campaignId,
-    missionId,
-  );
-  if (completedSession) return completedSession;
-
-  const completedInteractive = completedInteractiveElement(
-    session,
-    interactivePhase,
-    interactiveSession,
-    spectatorMode,
-    campaignId,
-    missionId,
-  );
-  if (completedInteractive) return completedInteractive;
-
-  return spectatorMode?.enabled && interactiveSession ? (
-    <SpectatorView />
-  ) : null;
-}
-
 export default function GameSessionPage(): React.ReactElement {
   const router = useRouter();
   const routeContext = gameSessionRouteContext(router);
@@ -167,7 +97,6 @@ export default function GameSessionPage(): React.ReactElement {
     applyRuntimeMovementState,
     checkGameOver,
     clearError,
-    createDemoSession,
     enterHullDownActiveUnit,
     error,
     fireWeapons,
@@ -212,7 +141,6 @@ export default function GameSessionPage(): React.ReactElement {
     isCompletedForRedirect,
     isCampaignBound,
     loadSession,
-    createDemoSession,
   });
   useRecoverSpectatorMode({
     isSpectatorRoute: routeContext.isSpectatorMode,
@@ -235,7 +163,18 @@ export default function GameSessionPage(): React.ReactElement {
   );
   const phase = session?.currentState.phase;
   const phaseQueueProjection = usePhaseQueueProjection();
+  const pendingWinner = session ? pendingInitiativeWinner(session) : null;
+  // A local session has a match ID too. Only P2P routes supply a gate.
+  const allowLocalAi =
+    !routeContext.isSpectatorMode &&
+    !spectatorMode?.enabled &&
+    commandGate === undefined;
   useEffect(() => {
+    if (!allowLocalAi) return;
+    if (isInteractive && pendingWinner === GameSide.Opponent) {
+      runAITurn();
+      return;
+    }
     if (
       isInteractive &&
       phaseQueueProjection.activeUnitId &&
@@ -249,10 +188,34 @@ export default function GameSessionPage(): React.ReactElement {
   }, [
     isInteractive,
     phase,
+    pendingWinner,
+    allowLocalAi,
     phaseQueueProjection.activeSide,
     phaseQueueProjection.activeUnitId,
     runAITurn,
   ]);
+  // Select once per local activation. Later inspection or closing the tray
+  // must not continuously steal selection back from the player.
+  // @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
+  const activeMover =
+    isInteractive &&
+    session?.currentState.sequencedTurns &&
+    phase === GamePhase.Movement &&
+    phaseQueueProjection.activeSide === GameSide.Player &&
+    !routeContext.isSpectatorMode &&
+    !spectatorMode?.enabled &&
+    commandGate === undefined
+      ? phaseQueueProjection.activeUnitId
+      : null;
+  useEffect(() => {
+    if (activeMover) handleInteractiveTokenClick(activeMover);
+  }, [
+    activeMover,
+    session?.id,
+    session?.currentState.turn,
+    handleInteractiveTokenClick,
+  ]);
+
   const movement = useGameMovementPlanning({
     session,
     interactiveSession,
@@ -326,7 +289,11 @@ export default function GameSessionPage(): React.ReactElement {
 
   const showPlanningPanel = shouldShowPlanningPanel({
     isInteractive,
-    isPlayerControlled: movement.isPlayerControlled,
+    isPlayerControlled:
+      movement.isPlayerControlled &&
+      (!session.currentState.sequencedTurns ||
+        (ui.selectedUnitId !== null &&
+          ui.selectedUnitId === phaseQueueProjection.activeUnitId)),
     phase,
   });
 

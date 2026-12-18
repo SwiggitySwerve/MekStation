@@ -244,6 +244,7 @@ export function completedSessionElement(
 
   return (
     <CompletedGame
+      session={session}
       gameId={session.id}
       winner={session.currentState.result.winner}
       reason={session.currentState.result.reason}
@@ -273,6 +274,7 @@ export function completedInteractiveElement(
   const result = interactiveSession.getResult();
   return (
     <CompletedGame
+      session={session}
       gameId={session.id}
       winner={interactiveWinner(result?.winner ?? 'draw')}
       reason={result?.reason ?? 'unknown'}

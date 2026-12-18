@@ -179,10 +179,8 @@ export function selectWeaponLogic(weaponId: string, set: SetFn): void {
 
 /**
  * Lock the attack target on both the legacy `ui.targetUnitId` field
- * and the structured `attackPlan.targetUnitId` so the new
- * WeaponSelector + ToHitForecastModal can read a single source of
- * truth instead of dual-tracking. Probability comes from the live combat
- * projection; target selection alone has no calculated hit chance.
+ * and the structured `attackPlan.targetUnitId` for inspection. The live
+ * combat projection supplies hit probability after a weapon is chosen.
  */
 export function selectAttackTargetLogic(
   targetUnitId: string,

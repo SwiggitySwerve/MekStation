@@ -19,11 +19,16 @@ import type { IGameUnit } from '@/types/gameplay/GameSessionUnitTypes';
 
 import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupport';
 import { useGameplayStore } from '@/stores/useGameplayStore';
+import { GameStatus } from '@/types/gameplay';
 import {
   GamePhase,
   GameSide,
   LockState,
 } from '@/types/gameplay/GameSessionCoreTypes';
+import {
+  createPhaseChangedEvent,
+  createPhysicalAttackDeclaredEvent,
+} from '@/utils/gameplay/gameEvents';
 
 import { usePhaseQueueProjection } from '../usePhaseQueueProjection';
 
@@ -88,6 +93,47 @@ describe('usePhaseQueueProjection', () => {
     });
   });
 
+  // @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
+  it('only puts eligible survivors in the post-shooting melee queue', () => {
+    const base = buildSession({
+      phase: GamePhase.PhysicalAttack,
+      unitLockStates: {},
+    });
+    const events = [
+      createPhysicalAttackDeclaredEvent(base.id, 1, 3, 'p1', 'o1', 'charge', 7),
+      createPhaseChangedEvent(
+        base.id,
+        2,
+        3,
+        GamePhase.PhysicalAttack,
+        GamePhase.WeaponAttack,
+      ),
+      createPhaseChangedEvent(
+        base.id,
+        3,
+        3,
+        GamePhase.WeaponAttack,
+        GamePhase.PhysicalAttack,
+      ),
+    ];
+    const currentState: IGameSession['currentState'] = {
+      ...base.currentState,
+      status: GameStatus.Active,
+      sequencedTurns: true,
+      turnEvents: events,
+      units: {
+        ...base.currentState.units,
+        p1: { ...base.currentState.units.p1, position: { q: 1, r: 0 } },
+      },
+    };
+    act(() => {
+      useGameplayStore.setState({ session: { ...base, events, currentState } });
+    });
+    const { result } = renderHook(() => usePhaseQueueProjection());
+    expect(result.current.unresolvedUnits).toEqual(['o1']);
+    expect(result.current.initiativeOrder).toEqual(['o1']);
+    expect(result.current.activeUnitId).toBe('o1');
+  });
   it('returns an empty projection when no session is loaded', () => {
     act(() => {
       useGameplayStore.setState({ session: null });

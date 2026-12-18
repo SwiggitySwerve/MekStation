@@ -15,6 +15,7 @@ import {
   type Facing,
   type IHexCoordinate,
   type IIntentItem,
+  type ILocomotionLeg,
   type IMovementIntentState,
 } from '@/types/gameplay';
 import { jumpLegMpCost } from '@/utils/gameplay/movement/intentRouting';
@@ -80,17 +81,37 @@ export function selectLedgerTotalMp(state: IMovementIntentState): number {
   return selectLedgerTotalMpForMode(state, MovementType.Walk);
 }
 
+/**
+ * The chosen budget can differ from the one used to route a leg. A jump
+ * uses the two anchors, while ground travel keeps the routed price.
+ */
+export function legMpCostForMode(
+  leg: ILocomotionLeg,
+  mode: MovementType = MovementType.Walk,
+): number {
+  return mode === MovementType.Jump
+    ? jumpLegMpCost(leg.from.hex, leg.to.hex)
+    : leg.mpCost;
+}
+
+export function turnMpCostForMode(
+  groundCost: number,
+  mode: MovementType = MovementType.Walk,
+): number {
+  return mode === MovementType.Jump ? 0 : groundCost;
+}
+
 /** The ledger and the individual display rows share these two charges. */
 export function locomotionCostsForMode(
   item: LocomotionItem,
   mode: MovementType,
 ): { readonly travelMp: number; readonly turnMp: number } {
-  if (mode === MovementType.Jump) {
-    return { travelMp: composedJumpHexes(item), turnMp: 0 };
-  }
   return {
-    travelMp: item.legs.reduce((sum, leg) => sum + leg.mpCost, 0),
-    turnMp: item.finalFacingMpCost ?? 0,
+    travelMp: item.legs.reduce(
+      (sum, leg) => sum + legMpCostForMode(leg, mode),
+      0,
+    ),
+    turnMp: turnMpCostForMode(item.finalFacingMpCost ?? 0, mode),
   };
 }
 
@@ -122,11 +143,9 @@ export function selectLedgerTotalMpForMode(
 export function composedJumpHexes(
   locomotion: LocomotionItem | undefined,
 ): number {
-  if (!locomotion) return 0;
-  return locomotion.legs.reduce(
-    (hexes, leg) => hexes + jumpLegMpCost(leg.from.hex, leg.to.hex),
-    0,
-  );
+  return locomotion
+    ? locomotionCostsForMode(locomotion, MovementType.Jump).travelMp
+    : 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -203,13 +222,7 @@ export function intentToMovementDeclaration(
     };
   }
 
-  // Concatenate leg paths. Each leg's `path` is inclusive of its `to` anchor
-  // and excludes its `from`, so prefixing the unit's start hex yields the full
-  // ordered path the legacy planner produces.
-  const path: IHexCoordinate[] = [startHex];
-  for (const leg of locomotion.legs) {
-    path.push(...leg.path);
-  }
+  const path = movementLegPath(startHex, locomotion.legs);
   const destination = path[path.length - 1];
 
   return {
@@ -218,4 +231,14 @@ export function intentToMovementDeclaration(
     movementType: lockedMode,
     path,
   };
+}
+
+/** A leg omits its start. Preserve the exact ordered path for drawing and committing. */
+export function movementLegPath(
+  startHex: IHexCoordinate,
+  legs: LocomotionItem['legs'],
+): readonly IHexCoordinate[] {
+  const path: IHexCoordinate[] = [startHex];
+  for (const leg of legs) path.push(...leg.path);
+  return path;
 }

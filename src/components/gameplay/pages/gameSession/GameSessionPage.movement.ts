@@ -19,6 +19,7 @@ import {
   type IMovementCapability,
   MovementType,
 } from '@/types/gameplay';
+import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import { logger } from '@/utils/logger';
 
@@ -54,6 +55,7 @@ import {
 const EMPTY_OPTIONAL_RULES: readonly string[] = [];
 
 interface MovementPlanningParams {
+  readonly playerSide?: GameSide;
   readonly session: IGameSession | null;
   readonly interactiveSession: IGameplaySessionPort | null;
   readonly selectedUnitId: string | null;
@@ -96,6 +98,7 @@ interface MovementPlanningResult {
 }
 
 export function useGameMovementPlanning({
+  playerSide = GameSide.Player,
   session,
   interactiveSession,
   selectedUnitId,
@@ -129,7 +132,10 @@ export function useGameMovementPlanning({
     [session, selectedUnitId],
   );
 
-  const isPlayerControlled = selectedUnitInfo?.side === GameSide.Player;
+  const isPlayerControlled =
+    selectedUnitInfo?.side === playerSide &&
+    (!session?.currentState.sequencedTurns ||
+      selectedUnitId === getActivePhaseUnitId(session));
   const canProjectMovement = canProjectMovementForSelectedUnit({
     phase,
     isPlayerControlled,
@@ -152,8 +158,14 @@ export function useGameMovementPlanning({
     return getEffectiveMovementMps(capability, selectedUnitState.heat);
   }, [capability, selectedUnitState]);
   const movementGrid = useMemo(
-    () => buildMovementGrid(interactiveSession, session, selectedUnitState),
-    [interactiveSession, session, selectedUnitState],
+    () =>
+      buildMovementGrid(
+        interactiveSession,
+        session,
+        selectedUnitState,
+        playerSide,
+      ),
+    [interactiveSession, session, selectedUnitState, playerSide],
   );
 
   const baseMovementRangeHexes = useMemo(

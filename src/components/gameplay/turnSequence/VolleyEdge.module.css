@@ -1,0 +1,98 @@
+/* @spec openspec/changes/immersive-mobile-battle/specs/mobile-interaction-patterns/spec.md */
+/* Keep the receipt and paired controls on the lower edge. Unoccupied space
+   passes through to the map, including the area between the two controls. */
+.edge {
+  position: absolute;
+  left: 0;
+  bottom: 48px;
+  max-width: min(420px, 100%);
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  color: var(--tactical-text-strong);
+  font-size: 12px;
+  line-height: 1.25;
+  pointer-events: none;
+}
+.edge [aria-live] {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  flex-basis: auto;
+}
+.edge [aria-live] > *,
+.edge button {
+  background: color-mix(in srgb, var(--tactical-surface) 88%, transparent);
+  color: var(--tactical-text-strong);
+  box-shadow: var(--button-rim);
+  border-radius: 16px;
+  padding: 5px 10px;
+  text-shadow: 0 1px 2px #0007;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.edge [data-testid='shooting-review-position'] {
+  color: var(--tactical-allied);
+  font-variant-numeric: tabular-nums;
+}
+.edge [data-shot-outcome] span {
+  color: var(--tactical-primary);
+  font-weight: 700;
+}
+.edge [aria-live] + div {
+  flex-shrink: 0;
+  gap: 2px;
+}
+.edge button {
+  pointer-events: auto;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  padding: 0;
+}
+.edge button:disabled {
+  opacity: 0.75;
+  color: var(--tactical-text-secondary);
+}
+@container battle (orientation: portrait) {
+  .edge {
+    bottom: calc(var(--tool-step) * 2 + 4px);
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    max-width: min(340px, 100%);
+  }
+  .edge [aria-live] {
+    flex-basis: auto;
+  }
+  .edge [aria-live] + div {
+    position: absolute;
+    right: 0;
+    top: -48px;
+  }
+}
+/* Page as a pair alongside the count, clear of the shot and camera buttons. */
+@container battle (orientation: landscape) {
+  .edge {
+    width: min(315px, 48cqw);
+    padding-top: 46px;
+  }
+  .edge [aria-live] + div {
+    position: absolute;
+    right: 0;
+    top: 0;
+  }
+  .edge [data-testid='shooting-review-position'] {
+    position: absolute;
+    top: 10px;
+    right: 96px;
+  }
+}
+@container battle (orientation: portrait) {
+  .edge [aria-live] + div {
+    top: -34px;
+  }
+  .edge [aria-live] {
+    width: 100%;
+  }
+}

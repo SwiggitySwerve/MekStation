@@ -23,20 +23,19 @@
 
 import { useMemo } from 'react';
 
+import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { IGameUnit } from '@/types/gameplay/GameSessionUnitTypes';
 import type { UnitId } from '@/types/gameplay/TacticalShellInterfaces';
 
 import { getPhaseMissingActionLabel } from '@/components/gameplay/EventLogDisplay.helpers';
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import {
-  GamePhase,
-  GameSide,
-  LockState,
-} from '@/types/gameplay/GameSessionCoreTypes';
+import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
+import { alternatingOrder } from '@/utils/gameplay/alternatingOrder';
 import {
   getActivePhaseUnitId,
   getPhaseActivationOrder,
 } from '@/utils/gameplay/gameSession';
+import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -95,15 +94,6 @@ const ALTERNATING_PHASES = new Set<GamePhase>([
   GamePhase.PhysicalAttack,
 ]);
 
-function isActivationComplete(lockState: LockState): boolean {
-  return (
-    lockState === LockState.Locked ||
-    lockState === LockState.Revealed ||
-    lockState === LockState.Resolved
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Empty fallback (returned when no session is loaded)
 // ---------------------------------------------------------------------------
 
@@ -130,8 +120,10 @@ const EMPTY_PROJECTION: IPhaseQueueProjection = {
  * Wave 8 visibility note: opponent-fog filtering will gate rail projection by
  * viewerPlayerId once multi-viewer visibility lands.
  */
-export function usePhaseQueueProjection(): IPhaseQueueProjection {
-  const session = useGameplayStore((s) => s.session);
+export function usePhaseQueueProjection(
+  source?: IGameSession,
+): IPhaseQueueProjection {
+  const session = useGameplayStore((s) => source ?? s.session);
 
   return useMemo(() => {
     if (!session) return EMPTY_PROJECTION;
@@ -171,13 +163,9 @@ export function usePhaseQueueProjection(): IPhaseQueueProjection {
     // for display purposes but no unit "acts" individually.
     let activationOrder: UnitId[];
     if (ALTERNATING_PHASES.has(phase)) {
-      const maxLen = Math.max(firstMoverUnits.length, opposingUnits.length);
-      activationOrder = [];
-      for (let i = 0; i < maxLen; i++) {
-        if (i < firstMoverUnits.length)
-          activationOrder.push(firstMoverUnits[i].id);
-        if (i < opposingUnits.length) activationOrder.push(opposingUnits[i].id);
-      }
+      activationOrder = alternatingOrder(firstMoverUnits, opposingUnits).map(
+        (unit) => unit.id,
+      );
     } else {
       // Non-alternating: show all units, first-mover side first.
       activationOrder = [...firstMoverUnits, ...opposingUnits].map((u) => u.id);
@@ -189,10 +177,12 @@ export function usePhaseQueueProjection(): IPhaseQueueProjection {
       ? getPhaseActivationOrder(session)
       : [];
     // Side-less units remain visible but never acquire action debt or ownership.
-    const initiativeOrder = [
-      ...activationOrder,
-      ...unassignedUnits.map((unit) => unit.id),
-    ];
+    // The two melee windows include different survivors. Showing everyone
+    // would mark units that never had an activation here as already acted.
+    const initiativeOrder =
+      currentState.sequencedTurns && phase === GamePhase.PhysicalAttack
+        ? actionOrder
+        : [...activationOrder, ...unassignedUnits.map((unit) => unit.id)];
 
     // Unresolved units: in play (not destroyed/retreated/withdrawn) AND
     // lockState is not Resolved.
@@ -208,7 +198,7 @@ export function usePhaseQueueProjection(): IPhaseQueueProjection {
       // Only alternating phases have per-unit lock requirements.
       if (!ALTERNATING_PHASES.has(phase)) continue;
 
-      if (!isActivationComplete(state.lockState)) {
+      if (!isActivationComplete(state)) {
         const resolvedSide = resolvedSideByUnitId.get(unitId);
         if (!resolvedSide) continue;
 

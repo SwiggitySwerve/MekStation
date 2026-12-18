@@ -42,6 +42,7 @@ import {
   type MovementHeatProfile,
   type PostureActionType,
 } from '@/types/gameplay';
+import { forecastAcceptedMove } from '@/utils/gameplay/movement/acceptedMoveForecast';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
 import { resolveMovementCapabilityWithUnitLegProfile } from '@/utils/gameplay/movement/lateralShift';
 import {
@@ -500,9 +501,22 @@ export function selectRouteCheckedBudgetOptions(
         composedJumpHexes(
           state.items.find((item) => item.kind === 'locomotion'),
         );
+    const forecast = context.session?.currentState.units[resolvedUnit.id]
+      ? forecastAcceptedMove({
+          session: context.session,
+          unit: resolvedUnit,
+          grid: routeCheck.grid,
+          capability: context.capability,
+          movementType: declaration.movementType,
+          to: declaration.destination,
+          facing: declaration.facing,
+          validated: lockIn,
+        })
+      : { heatGenerated: lockIn.heatGenerated };
+    if ('blockedReason' in forecast) return { ...option, affordable: false };
     return {
       ...option,
-      heatGenerated: lockIn.heatGenerated,
+      ...forecast,
       ...(separateLanding ? { jumpLandingMp: lockIn.mpCost } : {}),
     };
   });

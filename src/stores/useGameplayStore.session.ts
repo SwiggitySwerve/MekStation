@@ -13,15 +13,6 @@ import type { InteractiveSession } from '@/engine/GameEngine';
  */
 import type { IWeapon } from '@/simulation/ai/types';
 
-import {
-  createDemoHeatSinks,
-  createDemoMaxArmor,
-  createDemoMaxStructure,
-  createDemoPilotNames,
-  createDemoSession,
-  createDemoUnitSpas,
-  createDemoWeapons,
-} from '@/__fixtures__/gameplay';
 import { recoverInteractiveSession } from '@/engine/InteractiveSession';
 import {
   INTERACTIVE_SESSION_STORAGE_UNAVAILABLE_MESSAGE,
@@ -91,54 +82,45 @@ type RecoverInteractiveSessionFn = (
   sessionId: string,
 ) => Promise<InteractiveSession>;
 
-/**
- * Wire up a freshly minted demo session in the store. Replaces
- * weapons / armor / pilot / heat / SPA fixtures atomically so consumers
- * never see a half-populated state.
- */
-export function createDemoSessionLogic(set: SetFn): void {
-  const session = createDemoSession();
-  set({
-    session,
-    unitWeapons: createDemoWeapons(),
-    maxArmor: createDemoMaxArmor(),
-    maxStructure: createDemoMaxStructure(),
-    pilotNames: createDemoPilotNames(),
-    heatSinks: createDemoHeatSinks(),
-    unitSpas: createDemoUnitSpas(),
-    isLoading: false,
-    error: null,
-  });
-}
+/** Keep a slow demo catalog read or recovery from replacing a newer session. */
+const latestLoad = new WeakMap<GetFn, symbol>();
 
-/**
- * Async session loader. Currently only the `'demo'` id is recognised;
- * unknown ids surface as an error in `state.error`. Skips the load when
- * the requested session is already in memory (idempotent).
- */
 export async function loadSessionLogic(
   sessionId: string,
   get: GetFn,
   set: SetFn,
-  loadDemo: () => void,
+  loadDemo: () => Promise<InteractiveSession>,
   recoverSession: RecoverInteractiveSessionFn = recoverInteractiveSession,
 ): Promise<void> {
-  // If session is already loaded (e.g. from setSession via auto-resolve), skip
+  const request = Symbol();
+  latestLoad.set(get, request);
   const existing = get().session;
-  if (existing && existing.id === sessionId) {
+  const demo = sessionId === 'demo';
+  const current = () =>
+    latestLoad.get(get) === request && get().session === existing;
+  // Reopening the demo always starts a fresh, transient battle.
+  if (!demo && existing?.id === sessionId) {
     set({ isLoading: false, error: null });
     return;
   }
 
   set({ isLoading: true, error: null });
   try {
-    if (sessionId === 'demo') {
-      loadDemo();
-    } else {
-      const recovered = await recoverSession(sessionId);
-      setInteractiveSessionLogic(recovered, set);
-    }
+    const interactive = await (demo ? loadDemo() : recoverSession(sessionId));
+    if (!current()) return;
+    setInteractiveSessionLogic(
+      interactive,
+      set,
+      demo
+        ? Object.fromEntries(
+            interactive
+              .getSession()
+              .units.map((unit) => [unit.id, unit.pilotRef]),
+          )
+        : undefined,
+    );
   } catch (err) {
+    if (!current()) return;
     set({
       error: getLoadSessionErrorMessage(err),
       isLoading: false,
@@ -203,8 +185,11 @@ function recordsResolvedPilotName(unit: IGameUnit): boolean {
  * `recordsEncounterPilotNames`); nothing is read from the pilot vault, so a
  * recovered battle shows the names it started with.
  */
-function deriveSupplementalDisplayData(
-  interactiveSession: InteractiveSession,
+export function deriveSupplementalDisplayData(
+  interactiveSession: Pick<
+    InteractiveSession,
+    'getSession' | 'getUnitWeapons' | 'hasUnitWeaponRoster'
+  >,
 ): Pick<
   SessionSlice,
   'maxArmor' | 'maxStructure' | 'pilotNames' | 'heatSinks' | 'unitWeapons'
@@ -238,7 +223,12 @@ function deriveSupplementalDisplayData(
     // Older mocks without the accessor keep the empty-map behavior.
     if (typeof interactiveSession.getUnitWeapons === 'function') {
       const engineWeapons = interactiveSession.getUnitWeapons(unit.id);
-      if (engineWeapons.length > 0) {
+      // Unknown ids also return []. Only publish an empty entry if the engine
+      // actually has a combat profile for this unit.
+      if (
+        engineWeapons.length > 0 ||
+        interactiveSession.hasUnitWeaponRoster?.(unit.id)
+      ) {
         unitWeapons[unit.id] = engineWeapons.map(weaponStatusFromEngineWeapon);
       }
     }
@@ -296,6 +286,7 @@ function weaponStatusFromEngineWeapon(weapon: IWeapon): IWeaponStatus {
 export function setInteractiveSessionLogic(
   interactiveSession: InteractiveSession,
   set: SetFn,
+  pilotNames?: Record<string, string>,
 ): void {
   const session = interactiveSession.getSession();
   const phase = session.currentState.phase;
@@ -316,6 +307,7 @@ export function setInteractiveSessionLogic(
     validTargetIds: [],
     hitChance: null,
     ...deriveSupplementalDisplayData(interactiveSession),
+    ...(pilotNames && { pilotNames, unitSpas: {} }),
   });
 }
 
