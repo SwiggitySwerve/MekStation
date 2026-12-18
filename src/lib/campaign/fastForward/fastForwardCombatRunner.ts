@@ -8,9 +8,9 @@
  * Design D2 (`openspec/changes/add-campaign-fast-forward-api/design.md`,
  * "council-sketch drift resolved"): `campaign.bridgedEncounters`' only
  * production consumer is `launchCampaignEncounter`, a direct-call path
- * that never reaches `GameEngine`. The ONLY production chain that runs
- * `GameEngine.runToCompletion` end-to-end is the SP auto-resolve hook
- * (`usePreBattleLaunch.ts`: `buildPreparedBattleData` → `new GameEngine`
+ * that never reaches `GameEngine`. The encounter auto-resolve hook runs
+ * the complete campaign launch and publication sequence
+ * (`usePreBattleLaunch.ts`: `buildPreparedBattleData` → `createLiveBattleEngine`
  * → `runToCompletion` → `deriveCombatOutcome` → `publishCombatOutcome`).
  * This runner mirrors that chain step for step, synthesizing a
  * `CampaignMissionSource` one-mission view per bridged scenario and
@@ -53,7 +53,7 @@ import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort'
 import type { IPilot } from '@/types/pilot';
 
 import { publishCombatOutcome } from '@/engine/combatOutcomeBus';
-import { GameEngine } from '@/engine/GameEngine';
+import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import { readCampaignJournalState } from '@/lib/campaign/authority/campaignRecordJournalState';
 import { resolveCampaignAuthorityFromStores } from '@/lib/campaign/authority/resolveCampaignAuthorityFromStores';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
@@ -488,7 +488,7 @@ export async function runFastForwardBattle(
   );
   // Flags from the read-back encounter; map and victory stay default (D2).
   const { optionalRules } = materializedEncounter;
-  const engine = new GameEngine({ seed, houseRules, optionalRules });
+  const engine = createLiveBattleEngine({ seed, houseRules, optionalRules });
 
   const linkage: IBattleLaunchLinkage = {
     campaignId: bridged.campaignMeta?.campaignId ?? campaign.id,

@@ -5,8 +5,10 @@
  */
 import { GameSide, type IGameEvent, type IGameUnit } from '@/types/gameplay';
 
+import type { InteractiveSession } from './GameEngine';
+
 import { adaptUnit } from './adapters/CompendiumAdapter';
-import { GameEngine, type InteractiveSession } from './GameEngine';
+import { createLiveBattleEngine } from './createLiveBattleEngine';
 import { finishSpectatorBattle } from './spectatorTurn';
 
 const PILOT = { gunnery: 4, piloting: 5 };
@@ -40,8 +42,7 @@ export async function createDemoBattle(): Promise<InteractiveSession> {
       return { ...design, id: unit.id };
     }),
   );
-  const engine = new GameEngine({
-    sequencedTurns: true,
+  const engine = createLiveBattleEngine({
     seed: 987,
     mapRadius: 5,
     turnLimit: 4,

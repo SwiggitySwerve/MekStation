@@ -23,7 +23,7 @@ New alternating matches SHALL record producer 4 and the literal `alternating` se
 
 #### Scenario: Recorded auto-resolve
 
-- **WHEN** a player auto-resolves a Quick Game or an encounter using alternating turns
+- **WHEN** a player auto-resolves a Quick Game or encounter, including during campaign fast-forward
 - **THEN** its recording uses the same producer and turn sequence as interactive play
 - **AND** the caller receives one completed session with its original linkage and seed
 - **AND** the automatic player writes no intermediate recovery data or campaign result

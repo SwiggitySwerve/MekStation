@@ -12,7 +12,7 @@ import type {
 } from '@/utils/gameplay/preBattleSessionBuilder';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
-import { GameEngine } from '@/engine/GameEngine';
+import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import { createGridFromTerrainPreset } from '@/engine/GameEngine.helpers';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
 import { linkEncounterSession } from '@/services/encounter/encounterLifecycleClient';
@@ -219,7 +219,7 @@ async function createInteractiveSkirmishSession(
     session.units.length,
   ).map((unit, index) => ({ ...unit, id: session.units[index].id }));
 
-  const engine = new GameEngine({
+  const engine = createLiveBattleEngine({
     seed,
     mapRadius: session.config.mapRadius,
     turnLimit: session.config.turnLimit,

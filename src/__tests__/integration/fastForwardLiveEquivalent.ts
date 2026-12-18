@@ -269,7 +269,13 @@ export async function fightBridgedScenarioLiveEquivalent(
   );
   // Flags come from the read-back encounter; map and victory stay default.
   const { optionalRules } = encounterPayload.encounter;
-  const engine = new GameEngine({ seed, houseRules, optionalRules });
+  // Keep the reference launch independent of the fast-forward runner.
+  const engine = new GameEngine({
+    seed,
+    houseRules,
+    optionalRules,
+    sequencedTurns: true,
+  });
 
   const linkage: IBattleLaunchLinkage = {
     campaignId: bridged.campaignMeta?.campaignId ?? campaign.id,
