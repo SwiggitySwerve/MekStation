@@ -12,6 +12,7 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
 import { buildPlayerSafeCommandResultEvent } from '@/lib/command-screen';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
+import { useLobbyBattleRoster } from '@/pages-modules/multiplayer/useLobbyMovementCapabilities';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import {
   advancePhase,
@@ -19,6 +20,7 @@ import {
   rollInitiative,
   startGame,
 } from '@/utils/gameplay/gameSessionCore';
+import { chooseFirstMover } from '@/utils/gameplay/turnSequence';
 
 type ViewerRole = 'host' | 'guest';
 
@@ -28,7 +30,7 @@ interface IStoredProofState {
   readonly intentLog: readonly string[];
 }
 
-const STORAGE_KEY = 'mekstation:e2e:networked-command-proof';
+const STORAGE_KEY = 'mekstation:e2e:networked-command-proof:v4';
 
 const SEATS: readonly IMatchSeat[] = [
   {
@@ -87,6 +89,11 @@ export default function NetworkedCommandProofPage(): React.JSX.Element {
 
   const mirrorSession = useMemo(() => buildMirrorSession(events), [events]);
   const playerId = role === 'host' ? 'pid_host' : 'pid_guest';
+  const roster = useLobbyBattleRoster(
+    isTestEnv ? mirrorSession : null,
+    SEATS,
+    playerId,
+  );
 
   const reset = useCallback(() => {
     window.localStorage.removeItem(STORAGE_KEY);
@@ -123,10 +130,12 @@ export default function NetworkedCommandProofPage(): React.JSX.Element {
     setCanApproveCorrection(false);
     setEvents((current) => {
       if (current.some(isProofCommandResultEvent)) return current;
-      return current.concat([makeGmCommandResultEvent(current.length)]);
+      return current.concat([
+        makeGmCommandResultEvent(current.length, baseSession.currentState.turn),
+      ]);
     });
     setPreviewText('Approved: public command result published.');
-  }, []);
+  }, [baseSession]);
 
   if (!isTestEnv) {
     return (
@@ -140,7 +149,7 @@ export default function NetworkedCommandProofPage(): React.JSX.Element {
   return (
     <main
       data-testid="networked-command-proof-harness"
-      className="bg-surface-deep text-text-theme-primary min-h-screen space-y-4 p-4"
+      className="bg-surface-deep text-text-theme-primary flex h-dvh min-h-0 flex-col gap-4 p-4"
     >
       <header className="border-border-theme-subtle bg-surface-deep flex flex-wrap items-center gap-2 rounded-lg border p-3">
         <span className="text-sm font-semibold">
@@ -178,8 +187,12 @@ export default function NetworkedCommandProofPage(): React.JSX.Element {
         </span>
       </header>
 
-      <section className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <section className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] gap-3 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[minmax(0,1fr)]">
         <NetworkedGameSurface
+          key={playerId}
+          fitViewport
+          movementCapabilities={roster?.capabilities}
+          playerAdapted={roster?.playerAdapted}
           mirrorSession={mirrorSession}
           mirrorEvents={events}
           seats={SEATS}
@@ -257,14 +270,19 @@ function buildAuthoritativeSession(): IGameSession {
         piloting: 5,
       },
     ],
-    { id: 'networked-command-proof', createdAt: '2026-06-30T00:00:00.000Z' },
+    {
+      id: 'networked-command-proof',
+      createdAt: '2026-06-30T00:00:00.000Z',
+      sequencedTurns: true,
+    },
   );
   session = startGame(session, GameSide.Player);
-  session = rollInitiative(session, GameSide.Player);
+  session = rollInitiative(session, undefined, () => 3);
+  session = chooseFirstMover(session, GameSide.Player, GameSide.Player);
   return advancePhase(session);
 }
 
-function makeGmCommandResultEvent(sequence: number): IGameEvent {
+function makeGmCommandResultEvent(sequence: number, turn: number): IGameEvent {
   const result: ICommandCommitResult<
     { summary: string; changedStateRefs: readonly string[] },
     { reason: string; hiddenNotes: string }
@@ -290,7 +308,7 @@ function makeGmCommandResultEvent(sequence: number): IGameEvent {
   return buildPlayerSafeCommandResultEvent({
     gameId: 'networked-command-proof',
     sequence,
-    turn: 3,
+    turn,
     phase: GamePhase.Movement,
     actorId: 'pid_host',
     source: 'host-gm-intervention',

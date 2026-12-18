@@ -23,6 +23,7 @@ import {
   battleMenu,
   closeBattlePanel,
   expectBattleRoot,
+  openBattleDetails,
   openOrders,
 } from './helpers/sharedBattle';
 import { assertNoMekStationLoading } from './helpers/wait';
@@ -663,6 +664,8 @@ async function captureNetworkedCommandScreens(
   await page.goto('/e2e/networked-command-proof');
   await assertNoMekStationLoading(page);
   await page.getByTestId('network-proof-reset').click();
+  await expectBattleRoot(page);
+  await openBattleDetails(page, 'Match details');
   await expect(page.getByTestId('networked-game-surface')).toBeVisible();
   await page.getByTestId('networked-gm-preview-btn').click();
   await expect(page.getByTestId('network-proof-preview-status')).toContainText(
@@ -680,6 +683,7 @@ async function captureNetworkedCommandScreens(
   });
 
   await page.getByTestId('network-proof-role-guest').click();
+  await openBattleDetails(page, 'Match details');
   await expect(
     page.getByTestId('network-command-authority-summary'),
   ).toContainText('Guest public mirror');

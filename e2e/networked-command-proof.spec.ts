@@ -2,6 +2,7 @@ import type { Locator } from '@playwright/test';
 
 import { expect, test } from '@playwright/test';
 
+import { expectBattleRoot, openBattleDetails } from './helpers/sharedBattle';
 import { assertNoMekStationLoading } from './helpers/wait';
 
 /**
@@ -39,6 +40,7 @@ async function expectFullyInViewAndHittable(
   expect(hitsCentre, name + ' centre is hittable').toBe(true);
 }
 
+/** @spec openspec/specs/multiplayer-game-surface/spec.md */
 test.describe('Networked command browser proof', () => {
   test('keeps host GM intervention, guest intent, redacted result, reconnect, and replay consistent', async ({
     page,
@@ -46,6 +48,8 @@ test.describe('Networked command browser proof', () => {
     await page.goto('/e2e/networked-command-proof');
     await assertNoMekStationLoading(page);
     await page.getByTestId('network-proof-reset').click();
+    await expectBattleRoot(page);
+    await openBattleDetails(page, 'Match details');
 
     await expect(page.getByTestId('networked-game-surface')).toBeVisible();
     await expect(
@@ -70,6 +74,7 @@ test.describe('Networked command browser proof', () => {
       .innerText();
 
     await page.getByTestId('network-proof-role-guest').click();
+    await openBattleDetails(page, 'Match details');
     await expect(
       page.getByTestId('network-command-authority-summary'),
     ).toContainText('Guest public mirror');
@@ -88,8 +93,7 @@ test.describe('Networked command browser proof', () => {
       page.getByTestId('network-command-result-feed'),
     ).not.toContainText('Secret objective');
 
-    // Concede is a confirmed order: opening or cancelling the dialog sends
-    // nothing, and only its confirm button records exactly one intent.
+    // Reviewing and cancelling a concession leaves the guest's orders unchanged.
     const intentLog = page.getByTestId('network-proof-intent-log');
     const concedeEntries = intentLog
       .locator('li')
@@ -105,9 +109,10 @@ test.describe('Networked command browser proof', () => {
     await page.getByTestId('concede-button').click();
     await expect(confirmConcede).toBeVisible();
     await expect(confirmConcede).toHaveText('Concede match');
-    const concedeDialog = page.getByRole('dialog', { name: 'Concede match?' });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    const confirmation = page.getByRole('group', { name: 'Concede match?' });
     await expectFullyInViewAndHittable(
-      concedeDialog.getByRole('heading', { name: 'Concede match?' }),
+      confirmation.getByText('Concede match?', { exact: true }),
       'concede title',
     );
     await expectFullyInViewAndHittable(confirmConcede, 'concede confirm');
@@ -136,6 +141,8 @@ test.describe('Networked command browser proof', () => {
 
     await page.reload();
     await assertNoMekStationLoading(page);
+    await expectBattleRoot(page);
+    await openBattleDetails(page, 'Match details');
     await expect(page.getByTestId('networked-game-surface')).toBeVisible();
     await expect(
       page.getByTestId('network-command-authority-summary'),
