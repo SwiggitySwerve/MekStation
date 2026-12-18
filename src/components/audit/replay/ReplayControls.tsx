@@ -9,7 +9,7 @@ import React from 'react';
 
 import { Button } from '@/components/ui/Button';
 import { SvgIcon } from '@/components/ui/SvgIcon';
-import { type PlaybackState } from '@/hooks/audit';
+import { type PlaybackState } from '@/hooks/replay';
 
 // =============================================================================
 // Types
@@ -155,7 +155,7 @@ export function ReplayControls({
   className = '',
 }: ReplayControlsProps): React.ReactElement {
   const isPlaying = playbackState === 'playing';
-  const isStopped = playbackState === 'stopped';
+  const atStoppedStart = playbackState === 'stopped' && !canStepBackward;
 
   return (
     <div
@@ -167,9 +167,9 @@ export function ReplayControls({
         variant="ghost"
         size="sm"
         onClick={onStop}
-        disabled={isStopped && !canStepBackward}
+        disabled={atStoppedStart}
         title="Go to start (Home)"
-        className="min-w-touch min-h-touch"
+        className="touch-target"
         data-testid="replay-btn-skip-back"
       >
         <SkipBackIcon />
@@ -182,7 +182,7 @@ export function ReplayControls({
         onClick={onStepBackward}
         disabled={!canStepBackward}
         title="Step backward (Left Arrow)"
-        className="min-w-touch min-h-touch"
+        className="touch-target"
         data-testid="replay-btn-step-back"
       >
         <StepBackIcon />
@@ -194,7 +194,7 @@ export function ReplayControls({
         size="md"
         onClick={isPlaying ? onPause : onPlay}
         title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
-        className="min-h-touch min-w-[56px]"
+        className="min-h-11 min-w-[56px]"
         data-testid="replay-btn-play-pause"
       >
         {isPlaying ? <PauseIcon /> : <PlayIcon />}
@@ -205,9 +205,9 @@ export function ReplayControls({
         variant="ghost"
         size="sm"
         onClick={onStop}
-        disabled={isStopped}
+        disabled={atStoppedStart}
         title="Stop"
-        className="min-w-touch min-h-touch"
+        className="touch-target"
         data-testid="replay-btn-stop"
       >
         <StopIcon />
@@ -220,7 +220,7 @@ export function ReplayControls({
         onClick={onStepForward}
         disabled={!canStepForward}
         title="Step forward (Right Arrow)"
-        className="min-w-touch min-h-touch"
+        className="touch-target"
         data-testid="replay-btn-step-forward"
       >
         <StepForwardIcon />
@@ -233,7 +233,7 @@ export function ReplayControls({
         onClick={onGoToEnd}
         disabled={!canStepForward}
         title="Go to end (End)"
-        className="min-w-touch min-h-touch"
+        className="touch-target"
         data-testid="replay-btn-skip-forward"
       >
         <SkipForwardIcon />

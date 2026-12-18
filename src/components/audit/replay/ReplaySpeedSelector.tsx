@@ -12,7 +12,7 @@ import {
   type PlaybackSpeed,
   PLAYBACK_SPEEDS,
   formatSpeed,
-} from '@/hooks/audit';
+} from '@/hooks/replay';
 
 // =============================================================================
 // Types
@@ -25,6 +25,13 @@ export interface ReplaySpeedSelectorProps {
   onSpeedChange: (speed: PlaybackSpeed) => void;
   /** Optional additional class names */
   className?: string;
+  /**
+   * Where the speed menu opens. `up` (default) suits bottom transport bars;
+   * use `down` when the selector sits at the top edge of the page.
+   */
+  menuDirection?: 'up' | 'down';
+  /** Hide the gauge and chevron below the `sm` breakpoint to save width. */
+  compact?: boolean;
 }
 
 // =============================================================================
@@ -105,12 +112,19 @@ export function ReplaySpeedSelector({
   speed,
   onSpeedChange,
   className = '',
+  menuDirection = 'up',
+  compact = false,
 }: ReplaySpeedSelectorProps): React.ReactElement {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   const currentConfig = SPEED_CONFIG[speed];
+  const decorationClass = compact ? 'hidden sm:inline-flex' : 'inline-flex';
+  const menuPositionClass =
+    menuDirection === 'down'
+      ? 'slide-in-from-top-2 top-full right-0 mt-1 max-h-[calc(100dvh-4rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain'
+      : 'slide-in-from-bottom-2 bottom-full left-0 mb-2';
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -179,26 +193,30 @@ export function ReplaySpeedSelector({
         ref={buttonRef}
         onClick={handleToggle}
         onKeyDown={handleKeyDown}
-        className={`bg-surface-raised/60 border-border-theme-subtle hover:bg-surface-raised hover:border-border-theme min-h-touch flex items-center gap-2 rounded-lg border px-3 py-2 transition-all duration-150 ${isOpen ? 'ring-accent/30 border-border-theme ring-2' : ''} `}
+        className={`bg-surface-raised/60 border-border-theme-subtle hover:bg-surface-raised hover:border-border-theme touch-target flex items-center justify-center rounded-lg border py-2 ${compact ? 'gap-1 px-2 sm:gap-2 sm:px-3' : 'gap-2 px-3'} transition-all duration-150 ${isOpen ? 'ring-accent/30 border-border-theme ring-2' : ''} `}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-label={`Playback speed: ${formatSpeed(speed)}`}
         title="Playback speed (+/- to adjust)"
       >
-        <GaugeIcon />
+        <span className={decorationClass} aria-hidden="true">
+          <GaugeIcon />
+        </span>
         <span
           className={`font-mono text-sm font-semibold ${currentConfig.color}`}
         >
           {currentConfig.label}
         </span>
-        <ChevronDownIcon />
+        <span className={decorationClass} aria-hidden="true">
+          <ChevronDownIcon />
+        </span>
       </button>
 
       {/* Dropdown Menu */}
       {isOpen && (
         <div
           ref={dropdownRef}
-          className="bg-surface-raised/95 border-border-theme animate-in fade-in slide-in-from-bottom-2 absolute bottom-full left-0 z-50 mb-2 min-w-[120px] rounded-lg border py-1 shadow-xl backdrop-blur-md duration-150"
+          className={`bg-surface-raised/95 border-border-theme animate-in fade-in absolute z-50 min-w-[120px] ${menuPositionClass} rounded-lg border py-1 shadow-xl backdrop-blur-md duration-150`}
           role="listbox"
           aria-label="Select playback speed"
         >
@@ -210,7 +228,7 @@ export function ReplaySpeedSelector({
               <button
                 key={speedOption}
                 onClick={() => handleSelectSpeed(speedOption)}
-                className={`flex w-full items-center justify-between gap-3 px-3 py-2 font-mono text-sm transition-colors duration-100 ${
+                className={`flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 font-mono text-sm transition-colors duration-100 ${
                   isSelected
                     ? 'bg-accent/20 text-text-theme-primary'
                     : 'text-text-theme-secondary hover:bg-surface-base/60 hover:text-text-theme-primary'

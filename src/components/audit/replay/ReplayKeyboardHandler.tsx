@@ -2,12 +2,13 @@
  * ReplayKeyboardHandler Component
  * Hook-based component for keyboard shortcuts in replay player.
  *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
+ * @spec openspec/specs/audit-timeline/spec.md
  */
 
 import { useEffect, useCallback } from 'react';
 
-import { type PlaybackState } from '@/hooks/audit';
+import { isInteractiveControl } from '@/components/gameplay/help/tacticalShortcuts';
+import { type PlaybackState } from '@/hooks/replay';
 
 // =============================================================================
 // Types
@@ -83,15 +84,17 @@ export function useReplayKeyboardShortcuts({
 }: ReplayKeyboardHandlerProps): void {
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
-      // Don't handle shortcuts if user is typing in an input
-      const target = event.target as HTMLElement;
+      // Let the focused control own its keys, including a native Space click.
+      const { target } = event;
       if (
-        target.tagName === 'INPUT' ||
-        target.tagName === 'TEXTAREA' ||
-        target.isContentEditable
-      ) {
+        event.defaultPrevented ||
+        event.isComposing ||
+        isInteractiveControl(target) ||
+        (target instanceof HTMLElement && target.isContentEditable) ||
+        (target instanceof Element &&
+          target.closest('[role="slider"], [role="listbox"]'))
+      )
         return;
-      }
 
       const key = event.key;
       const code = event.code;

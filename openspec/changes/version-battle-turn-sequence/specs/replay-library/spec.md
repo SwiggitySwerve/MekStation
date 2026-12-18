@@ -35,3 +35,11 @@ New alternating matches SHALL record producer 4 and the literal `alternating` se
 - **AND** the playable example uses the same edge controls as a live skirmish
 - **AND** the replay records the engine’s orders and results through the end of the battle
 - **AND** neither writes to the player's match history or publishes a campaign result
+
+#### Scenario: Switch recordings
+
+- **WHEN** the player opens a game replay, the demo recording or a local event file
+- **THEN** one recording supplies the board, timeline, event details and playback controls
+- **AND** opening or clearing a file stops playback and starts the selected recording at its first event
+- **AND** clearing a file restores the underlying match, demo or load error
+- **AND** navigating to a different game discards the previous upload and ignores any late response for the previous game
