@@ -24,12 +24,17 @@ import type {
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 import type { PhysicalAttackIntent } from './PhysicalAttackPanel';
 
+import {
+  mapEquipment,
+  type MapBattleSource,
+} from './battleMiniatures/mapEquipment';
 import { DesktopRightTray } from './GameplayLayout.desktopRightTray';
 import { GameplayMapPanel } from './GameplayLayout.mapPanel';
 import { GameplayMapTools } from './GameplayLayout.mapTools';
 import { useTacticalShell } from './TacticalCommandShell';
 
 export function GameplayMainContentArea({
+  serverBattle,
   planningPanel,
   eventLog,
   containerRef,
@@ -69,6 +74,7 @@ export function GameplayMainContentArea({
   pilotNames,
   heatSinks,
 }: {
+  readonly serverBattle: MapBattleSource | undefined;
   readonly planningPanel?: React.ReactNode;
   readonly eventLog: React.ReactNode;
   readonly containerRef: React.RefObject<HTMLDivElement | null>;
@@ -111,6 +117,10 @@ export function GameplayMainContentArea({
   readonly heatSinks: Record<string, number>;
 }): React.ReactElement {
   const { state } = useTacticalShell();
+  const equipment = React.useMemo(
+    () => mapEquipment(session, playerSide, unitWeapons, serverBattle),
+    [session, playerSide, unitWeapons, serverBattle],
+  );
   const inspected = state.inspectedUnit ?? selectedUnitId;
   const showPanel = !isNarrow && inspected !== null;
   const width = showPanel ? layout.mapPanelWidth : 100;
@@ -142,10 +152,10 @@ export function GameplayMainContentArea({
         hexTerrain={hexTerrain}
         tacticalProjectionFrame={tacticalProjectionFrame}
         movementRange={movementRange}
-        playerSide={playerSide as GameSide}
+        playerSide={playerSide}
         activeTargetId={activeTargetId}
         selectedWeaponIds={selectedWeaponIds}
-        unitWeapons={unitWeapons}
+        {...equipment}
         highlightPath={highlightPath}
         hoverMpCost={hoverMpCost ?? undefined}
         hoverUnreachable={hoverUnreachable}

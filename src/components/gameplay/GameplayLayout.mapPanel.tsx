@@ -9,13 +9,13 @@ import type {
   IMovementRangeHex,
   IUnitGameState,
   IUnitToken,
-  IWeaponStatus,
 } from '@/types/gameplay';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
 import { movementLegPath } from '@/stores/useGameplayStore.movementIntent.composition';
 import { GamePhase } from '@/types/gameplay';
 
+import type { IBattleMapEquipment } from './battleMiniatures/mapEquipment';
 import type { GameplayLayoutControls } from './GameplayLayout.controls';
 import type { IntentComposerMapProps } from './GameplayLayout.types';
 import type {
@@ -91,7 +91,7 @@ export function GameplayMapPanel({
   physicalAttackIntent,
   interactivePhase,
   hitChance,
-}: {
+}: IBattleMapEquipment & {
   readonly isNarrow: boolean;
   readonly mapPanelWidth: number;
   readonly mapTools?: React.ReactNode;
@@ -104,7 +104,6 @@ export function GameplayMapPanel({
   readonly tacticalProjectionFrame: ITacticalMapProjectionFrame;
   readonly movementRange: readonly IMovementRangeHex[];
   readonly activeTargetId: string | null;
-  readonly unitWeapons: Record<string, readonly IWeaponStatus[]>;
   readonly selectedWeaponIds?: readonly string[];
   readonly playerSide: GameSide;
   readonly highlightPath: readonly { readonly q: number; readonly r: number }[];

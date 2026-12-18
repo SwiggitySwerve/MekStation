@@ -157,6 +157,7 @@ function renderPanel(
           movementRange={[]}
           activeTargetId={null}
           unitWeapons={{}}
+          miniatureRoster={null}
           playerSide={GameSide.Player}
           highlightPath={[]}
           hoverMpCost={undefined}

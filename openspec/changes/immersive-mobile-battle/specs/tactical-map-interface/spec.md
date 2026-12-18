@@ -315,6 +315,14 @@ Live player battles in compact and desktop layouts SHALL host the board edge to 
 - **THEN** an explicitly empty roster SHALL represent an unarmed unit
 - **AND** if the roster is unavailable, the interface SHALL NOT infer equipment or offer an attack with unspecified weapons
 
+#### Scenario: Keep map equipment scoped to the seat across layouts
+
+- **WHEN** a server battle displays the shared or fallback board, even with fog disabled
+- **THEN** only verified profiles for the current side SHALL inform its weapon and movement choices
+- **AND** a hosted seat SHALL use procedural pieces for both forces, regardless of which controls are mounted
+- **AND** campaign models SHALL use equipment and personal appearance choices only for the viewer's own adapted units
+- **AND** changing seats SHALL revoke the previous seat's profiles before the next board renders
+
 #### Scenario: Watch a hosted battle
 
 - **WHEN** a spectator joins a match

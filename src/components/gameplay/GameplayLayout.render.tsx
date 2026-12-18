@@ -300,6 +300,7 @@ export function GameplayLayoutView(
   );
   const board = (
     <GameplayMainContentArea
+      serverBattle={view.serverBattle}
       planningPanel={planningPanel}
       eventLog={eventLog}
       containerRef={containerRef}

@@ -21,7 +21,7 @@ Each replay description uses only the events up to the playhead. A resolved shot
 
 ## Verification
 
-All 283 Jest files added or changed in this work passed. In total, 487 suites in the committed tree passed on their latest ordinary run. These were targeted runs over successive revisions. The rows below overlap. Numbers in parentheses identify the local runs.
+Through `0d5df526a1`, all 283 Jest files added or changed in this work passed. In total, 487 suites in the committed tree passed on their latest ordinary run. These were targeted runs over successive revisions. The rows below overlap. Numbers in parentheses identify the local runs.
 
 | Area                             | Passing tests | Evidence                                                                          |
 | -------------------------------- | ------------: | --------------------------------------------------------------------------------- |
@@ -61,6 +61,14 @@ The production build generated all 71 static pages in run 287. Its battle code m
 The [live hosted test](../../e2e/multiplayer-live-vault-auth.spec.ts) measured both budgets around a reconnect. The [local command tests](../../e2e/tactical-command-journey.spec.ts) checked the camera through six turns. The [demo tests](../../e2e/game.spec.ts) compared the board at each step through the first resolved attack on desktop and touch, then exercised backward playback and seeking.
 
 Both TypeScript projects passed on the clean export (293). The architecture check examined 11,631 files in the working tree and found no violations (292). Four change packages and four live specifications passed strict validation (299). OpenSpec accounted for all 40 active changes, and its purpose and terminology checks passed (300 through 302).
+
+## Map permissions after the browser run
+
+The [map roster tests](../../src/components/gameplay/serverBattle/__tests__/ServerBattle.mapRoster.test.tsx) cover both board layouts. A hosted seat retains its own weapon choices for orders and supplies no miniature roster. In a campaign, the starting roster, current state and adapted profile must agree before a unit can use its loadout or the player's appearance preferences. Switching sides revokes the previous seat's access immediately.
+
+No opponent disclosure was observed in normal play. A separate component test injected an opposing weapon row just before the miniature renderer. Before the fix both campaign layouts passed that row to the model loader, and a forced hosted fallback requested two models. After the fix the opposing unit received only a body and hosted boards requested no models. All four cases passed with the pending renderer and a mocked loader.
+
+The follow-up passed 135 tests in 17 suites in the shared worktree. Removing either ownership check or the upstream seat filter independently failed the new tests. A clean transform and a second run with the normal Jest cache confirmed the restored checks. The earlier browser totals exclude this follow-up.
 
 ## Boundaries and cleanup
 
