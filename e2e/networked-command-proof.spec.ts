@@ -1,11 +1,48 @@
+import type { Locator } from '@playwright/test';
+
 import { expect, test } from '@playwright/test';
 
 import { assertNoMekStationLoading } from './helpers/wait';
 
+/**
+ * The control is wholly inside the viewport and its centre point hits the
+ * control itself, so no clipping dock or overlay covers it.
+ */
+async function expectFullyInViewAndHittable(
+  control: Locator,
+  name: string,
+): Promise<void> {
+  await expect(control, name).toBeVisible();
+  const box = await control.boundingBox();
+  expect(box, name + ' has a box').not.toBeNull();
+  const viewport = control.page().viewportSize();
+  expect(viewport, 'viewport size').not.toBeNull();
+  if (!box || !viewport) return;
+  expect(box.width, name + ' width').toBeGreaterThan(0);
+  expect(box.height, name + ' height').toBeGreaterThan(0);
+  expect(box.x, name + ' left edge').toBeGreaterThanOrEqual(0);
+  expect(box.y, name + ' top edge').toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width, name + ' right edge').toBeLessThanOrEqual(
+    viewport.width,
+  );
+  expect(box.y + box.height, name + ' bottom edge').toBeLessThanOrEqual(
+    viewport.height,
+  );
+  const hitsCentre = await control.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(
+      rect.left + rect.width / 2,
+      rect.top + rect.height / 2,
+    );
+    return hit !== null && element.contains(hit);
+  });
+  expect(hitsCentre, name + ' centre is hittable').toBe(true);
+}
+
 test.describe('Networked command browser proof', () => {
   test('keeps host GM intervention, guest intent, redacted result, reconnect, and replay consistent', async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.goto('/e2e/networked-command-proof');
     await assertNoMekStationLoading(page);
     await page.getByTestId('network-proof-reset').click();
@@ -51,10 +88,51 @@ test.describe('Networked command browser proof', () => {
       page.getByTestId('network-command-result-feed'),
     ).not.toContainText('Secret objective');
 
+    // Concede is a confirmed order: opening or cancelling the dialog sends
+    // nothing, and only its confirm button records exactly one intent.
+    const intentLog = page.getByTestId('network-proof-intent-log');
+    const concedeEntries = intentLog
+      .locator('li')
+      .filter({ hasText: 'pid_guest:concede' });
+    const confirmConcede = page.getByTestId('concede-button-confirm');
+    const cancelConcede = page.getByTestId('concede-button-cancel');
+    const intentLogBefore = await intentLog.innerText();
+    await expect(concedeEntries).toHaveCount(0);
+    await page.screenshot({
+      path: testInfo.outputPath('guest-before-concede.png'),
+    });
+
     await page.getByTestId('concede-button').click();
-    await expect(page.getByTestId('network-proof-intent-log')).toContainText(
-      'pid_guest:concede',
+    await expect(confirmConcede).toBeVisible();
+    await expect(confirmConcede).toHaveText('Concede match');
+    const concedeDialog = page.getByRole('dialog', { name: 'Concede match?' });
+    await expectFullyInViewAndHittable(
+      concedeDialog.getByRole('heading', { name: 'Concede match?' }),
+      'concede title',
     );
+    await expectFullyInViewAndHittable(confirmConcede, 'concede confirm');
+    await expectFullyInViewAndHittable(cancelConcede, 'concede cancel');
+    await expect(cancelConcede).toHaveText('Cancel');
+    await expect(concedeEntries).toHaveCount(0);
+    await expect(intentLog).toHaveText(intentLogBefore);
+    await page.screenshot({
+      path: testInfo.outputPath('guest-concede-confirmation.png'),
+    });
+
+    await cancelConcede.click();
+    await expect(confirmConcede).toHaveCount(0);
+    await expect(concedeEntries).toHaveCount(0);
+    await expect(intentLog).toHaveText(intentLogBefore);
+
+    await page.getByTestId('concede-button').click();
+    await expectFullyInViewAndHittable(confirmConcede, 'concede confirm');
+    await confirmConcede.click();
+    await expect(confirmConcede).toHaveCount(0);
+    await expect(intentLog).toContainText('pid_guest:concede');
+    await expect(concedeEntries).toHaveCount(1);
+    await page.screenshot({
+      path: testInfo.outputPath('guest-after-concede.png'),
+    });
 
     await page.reload();
     await assertNoMekStationLoading(page);
@@ -77,5 +155,6 @@ test.describe('Networked command browser proof', () => {
     await expect(page.getByTestId('network-proof-intent-log')).toContainText(
       'pid_guest:concede',
     );
+    await expect(concedeEntries).toHaveCount(1);
   });
 });

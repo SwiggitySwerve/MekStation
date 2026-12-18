@@ -25,6 +25,8 @@ import {
 } from './fixtures/encounter';
 import { assignPilotAndUnit, createTestLance } from './fixtures/force';
 import { createRegularPilot } from './fixtures/pilot';
+import { makeAdvanceFixturePhase } from './helpers/advanceFixturePhase';
+import { battlePhase, concedeLocalBattle } from './helpers/sharedBattle';
 
 const PLAYER_UNIT_ID = 'atlas-as7-d';
 const OPPONENT_UNIT_ID = 'marauder-mad-3r';
@@ -308,7 +310,8 @@ async function checkRecordedOpening(page: Page, campaignId: string) {
   expect(opening.first).toMatchObject({
     gameId: opening.id,
     payload: {
-      replayFidelityVersion: 3,
+      // Newly launched campaigns opt into alternating turns.
+      replayFidelityVersion: 4,
       config: {
         campaignId,
         seed: opening.seed,
@@ -464,289 +467,295 @@ async function getLaunchedRosterProof(
 async function resolveInteractiveBattleByWeaponAttack(
   page: Page,
 ): Promise<AttackResolutionProof> {
-  return page.evaluate(
-    ({ attackerId, targetId }) => {
-      const stores = (
-        window as unknown as {
-          __ZUSTAND_STORES__?: {
-            gameplay?: {
-              getState: () => {
-                interactiveSession: {
-                  getSession: () => {
-                    id: string;
-                    currentState: {
-                      phase: string;
-                      status: string;
-                      result?: { winner?: string; reason?: string };
-                      units: Record<
-                        string,
-                        {
-                          position: { q: number; r: number };
-                          facing: number;
-                          side?: string;
-                          destroyed: boolean;
-                          destroyedLocations?: string[];
-                          hasRetreated?: boolean;
-                          hasEjected?: boolean;
-                          pilotConscious?: boolean;
-                        }
-                      >;
+  const advance = await page.evaluateHandle(makeAdvanceFixturePhase);
+  try {
+    return await page.evaluate(
+      ({ attackerId, targetId, advanceSessionPhase }) => {
+        const stores = (
+          window as unknown as {
+            __ZUSTAND_STORES__?: {
+              gameplay?: {
+                getState: () => {
+                  interactiveSession: {
+                    getSession: () => {
+                      id: string;
+                      currentState: {
+                        phase: string;
+                        status: string;
+                        result?: { winner?: string; reason?: string };
+                        units: Record<
+                          string,
+                          {
+                            position: { q: number; r: number };
+                            facing: number;
+                            side?: string;
+                            destroyed: boolean;
+                            destroyedLocations?: string[];
+                            hasRetreated?: boolean;
+                            hasEjected?: boolean;
+                            pilotConscious?: boolean;
+                          }
+                        >;
+                      };
+                      events: Array<{
+                        type: string;
+                        payload?: Record<string, unknown>;
+                      }>;
                     };
-                    events: Array<{
-                      type: string;
-                      payload?: Record<string, unknown>;
-                    }>;
-                  };
-                  getAvailableActions?: (unitId: string) => {
-                    validTargets: Array<{
-                      unitId: string;
-                      weapons: string[];
-                    }>;
-                  };
-                  applyAttack: (
-                    attackerId: string,
-                    targetId: string,
-                    weaponIds: readonly string[],
-                  ) => void;
-                  advancePhase: () => void;
-                } & Record<string, unknown>;
-                advanceInteractivePhase: () => void;
-                checkGameOver?: () => boolean;
+                    getAvailableActions?: (unitId: string) => {
+                      validTargets: Array<{
+                        unitId: string;
+                        weapons: string[];
+                      }>;
+                    };
+                    applyAttack: (
+                      attackerId: string,
+                      targetId: string,
+                      weaponIds: readonly string[],
+                    ) => void;
+                    advancePhase: () => void;
+                  } & Record<string, unknown>;
+                  advanceInteractivePhase: () => void;
+                  checkGameOver?: () => boolean;
+                };
+                setState?: (state: Record<string, unknown>) => void;
               };
-              setState?: (state: Record<string, unknown>) => void;
             };
-          };
-        }
-      ).__ZUSTAND_STORES__;
-      const gameplay = stores?.gameplay;
-      if (!gameplay) throw new Error('Gameplay store not exposed');
-
-      const getInteractiveSession = () => {
-        const interactiveSession = gameplay.getState().interactiveSession;
-        if (!interactiveSession) {
-          throw new Error('Interactive session not available');
-        }
-        return interactiveSession;
-      };
-      const syncStoreSession = () => {
-        gameplay.setState?.({ session: getInteractiveSession().getSession() });
-      };
-      const advanceSessionPhase = () => {
-        getInteractiveSession().advancePhase();
-        syncStoreSession();
-        gameplay.getState().checkGameOver?.();
-      };
-
-      for (let i = 0; i < 6; i += 1) {
-        if (
-          getInteractiveSession().getSession().currentState.phase ===
-          'weapon_attack'
-        ) {
-          break;
-        }
-        advanceSessionPhase();
-      }
-
-      const interactiveSession = getInteractiveSession();
-      let session = interactiveSession.getSession();
-      if (session.currentState.phase !== 'weapon_attack') {
-        throw new Error(
-          `Expected weapon_attack phase, found ${session.currentState.phase}`,
-        );
-      }
-
-      // Campaign launches mint side-prefixed session unit ids
-      // (`player-1-atlas-as7-d`) -- the dual-id-construction collision fix.
-      // Resolve by exact id OR side-prefixed suffix so the helper serves
-      // both quick-game (raw) and campaign (prefixed) sessions.
-      const unitEntries = Object.entries(session.currentState.units);
-      const resolveUnitId = (rawId: string, side: string): string | null => {
-        const hit = unitEntries.find(
-          ([id, unit]) =>
-            (id === rawId ||
-              (id.startsWith(`${side}-`) && id.endsWith(`-${rawId}`))) &&
-            (unit.side === undefined || unit.side === side),
-        );
-        return hit ? hit[0] : null;
-      };
-      const resolvedAttackerId = resolveUnitId(attackerId, 'player');
-      const resolvedTargetId = resolveUnitId(targetId, 'opponent');
-      const attacker = resolvedAttackerId
-        ? session.currentState.units[resolvedAttackerId]
-        : undefined;
-      const target = resolvedTargetId
-        ? session.currentState.units[resolvedTargetId]
-        : undefined;
-      if (resolvedAttackerId) attackerId = resolvedAttackerId;
-      if (resolvedTargetId) targetId = resolvedTargetId;
-      if (!attacker || !target) {
-        throw new Error('Expected attacker and target units to be present');
-      }
-
-      const candidateTargetHexes = [
-        { q: 0, r: -2 },
-        { q: 2, r: -2 },
-        { q: 2, r: 0 },
-        { q: 0, r: 2 },
-        { q: -2, r: 2 },
-        { q: -2, r: 0 },
-      ];
-
-      const runtimeContext = Reflect.get(
-        interactiveSession,
-        'runtimeContext',
-      ) as
-        | {
-            d6Roller?: () => number;
-            weaponsByUnit?: Map<
-              string,
-              readonly { id: string; destroyed?: boolean }[]
-            >;
           }
-        | undefined;
-      if (!runtimeContext) {
-        throw new Error('Interactive session runtime context not available');
-      }
-      const deterministicRolls = [6, 6];
-      let rollIndex = 0;
-      runtimeContext.d6Roller = () =>
-        deterministicRolls[rollIndex++ % deterministicRolls.length] ?? 6;
+        ).__ZUSTAND_STORES__;
+        const gameplay = stores?.gameplay;
+        if (!gameplay) throw new Error('Gameplay store not exposed');
 
-      const chooseWeaponIds = (weaponIds: readonly string[]): string[] => {
-        const directWeapons = weaponIds.filter((id) => {
-          const normalized = id.toLowerCase();
-          return (
-            !normalized.includes('lrm') &&
-            !normalized.includes('srm') &&
-            !normalized.includes('missile') &&
-            !normalized.includes('ams')
-          );
-        });
-        return directWeapons.length > 0 ? directWeapons : [...weaponIds];
-      };
-
-      const placeUnitsAndPickWeapons = (): string[] => {
-        const current = getInteractiveSession().getSession();
-        const currentAttacker = current.currentState.units[attackerId];
-        const currentTarget = current.currentState.units[targetId];
-        if (!currentAttacker || !currentTarget) {
-          throw new Error('Expected attacker and target units during attack');
-        }
-
-        for (let facing = 0; facing < 6; facing += 1) {
-          currentAttacker.position = { q: 0, r: 0 };
-          currentAttacker.facing = facing;
-          for (const position of candidateTargetHexes) {
-            currentTarget.position = position;
-            syncStoreSession();
-            const weaponIds = chooseWeaponIds(
-              runtimeContext.weaponsByUnit
-                ?.get(attackerId)
-                ?.filter((weapon) => !weapon.destroyed)
-                .map((weapon) => weapon.id) ?? [],
-            );
-            if (weaponIds.length > 0) {
-              return weaponIds;
-            }
+        const getInteractiveSession = () => {
+          const interactiveSession = gameplay.getState().interactiveSession;
+          if (!interactiveSession) {
+            throw new Error('Interactive session not available');
           }
-        }
+          return interactiveSession;
+        };
+        const syncStoreSession = () => {
+          gameplay.setState?.({
+            session: getInteractiveSession().getSession(),
+          });
+        };
 
-        const actions =
-          getInteractiveSession().getAvailableActions?.(attackerId);
-        throw new Error(
-          `No usable weapon attack was available: ${JSON.stringify({
-            phase: current.currentState.phase,
-            status: current.currentState.status,
-            attacker: {
-              side: currentAttacker.side ?? null,
-              destroyed: currentAttacker.destroyed,
-              hasRetreated: currentAttacker.hasRetreated ?? false,
-              hasEjected: currentAttacker.hasEjected ?? false,
-              pilotConscious: currentAttacker.pilotConscious ?? null,
-            },
-            target: {
-              side: currentTarget.side ?? null,
-              destroyed: currentTarget.destroyed,
-              hasRetreated: currentTarget.hasRetreated ?? false,
-              hasEjected: currentTarget.hasEjected ?? false,
-              pilotConscious: currentTarget.pilotConscious ?? null,
-            },
-            validTargets: actions?.validTargets ?? [],
-            weaponMapIds:
-              runtimeContext.weaponsByUnit
-                ?.get(attackerId)
-                ?.map((weapon) => weapon.id) ?? [],
-          })}`,
-        );
-      };
-
-      const advanceToWeaponPhase = () => {
-        for (let i = 0; i < 12; i += 1) {
-          const current = getInteractiveSession().getSession().currentState;
+        for (let i = 0; i < 6; i += 1) {
           if (
-            current.status === 'completed' ||
-            current.phase === 'weapon_attack'
+            getInteractiveSession().getSession().currentState.phase ===
+            'weapon_attack'
           ) {
-            return;
+            break;
           }
           advanceSessionPhase();
         }
-        const currentPhase =
-          getInteractiveSession().getSession().currentState.phase;
-        throw new Error(
-          `Unable to reach weapon_attack phase from ${currentPhase}`,
-        );
-      };
 
-      const beforeEventCount = session.events.length;
-      const phaseBefore = session.currentState.phase;
-      const usedWeaponIds = new Set<string>();
-      let attackCycles = 0;
-      for (let cycle = 0; cycle < 8; cycle += 1) {
+        const interactiveSession = getInteractiveSession();
+        let session = interactiveSession.getSession();
+        if (session.currentState.phase !== 'weapon_attack') {
+          throw new Error(
+            `Expected weapon_attack phase, found ${session.currentState.phase}`,
+          );
+        }
+
+        // Campaign launches mint side-prefixed session unit ids
+        // (`player-1-atlas-as7-d`) -- the dual-id-construction collision fix.
+        // Resolve by exact id OR side-prefixed suffix so the helper serves
+        // both quick-game (raw) and campaign (prefixed) sessions.
+        const unitEntries = Object.entries(session.currentState.units);
+        const resolveUnitId = (rawId: string, side: string): string | null => {
+          const hit = unitEntries.find(
+            ([id, unit]) =>
+              (id === rawId ||
+                (id.startsWith(`${side}-`) && id.endsWith(`-${rawId}`))) &&
+              (unit.side === undefined || unit.side === side),
+          );
+          return hit ? hit[0] : null;
+        };
+        const resolvedAttackerId = resolveUnitId(attackerId, 'player');
+        const resolvedTargetId = resolveUnitId(targetId, 'opponent');
+        const attacker = resolvedAttackerId
+          ? session.currentState.units[resolvedAttackerId]
+          : undefined;
+        const target = resolvedTargetId
+          ? session.currentState.units[resolvedTargetId]
+          : undefined;
+        if (resolvedAttackerId) attackerId = resolvedAttackerId;
+        if (resolvedTargetId) targetId = resolvedTargetId;
+        if (!attacker || !target) {
+          throw new Error('Expected attacker and target units to be present');
+        }
+
+        const candidateTargetHexes = [
+          { q: 0, r: -2 },
+          { q: 2, r: -2 },
+          { q: 2, r: 0 },
+          { q: 0, r: 2 },
+          { q: -2, r: 2 },
+          { q: -2, r: 0 },
+        ];
+
+        const runtimeContext = Reflect.get(
+          interactiveSession,
+          'runtimeContext',
+        ) as
+          | {
+              d6Roller?: () => number;
+              weaponsByUnit?: Map<
+                string,
+                readonly { id: string; destroyed?: boolean }[]
+              >;
+            }
+          | undefined;
+        if (!runtimeContext) {
+          throw new Error('Interactive session runtime context not available');
+        }
+        const deterministicRolls = [6, 6];
+        let rollIndex = 0;
+        runtimeContext.d6Roller = () =>
+          deterministicRolls[rollIndex++ % deterministicRolls.length] ?? 6;
+
+        const chooseWeaponIds = (weaponIds: readonly string[]): string[] => {
+          const directWeapons = weaponIds.filter((id) => {
+            const normalized = id.toLowerCase();
+            return (
+              !normalized.includes('lrm') &&
+              !normalized.includes('srm') &&
+              !normalized.includes('missile') &&
+              !normalized.includes('ams')
+            );
+          });
+          return directWeapons.length > 0 ? directWeapons : [...weaponIds];
+        };
+
+        const placeUnitsAndPickWeapons = (): string[] => {
+          const current = getInteractiveSession().getSession();
+          const currentAttacker = current.currentState.units[attackerId];
+          const currentTarget = current.currentState.units[targetId];
+          if (!currentAttacker || !currentTarget) {
+            throw new Error('Expected attacker and target units during attack');
+          }
+
+          for (let facing = 0; facing < 6; facing += 1) {
+            currentAttacker.position = { q: 0, r: 0 };
+            currentAttacker.facing = facing;
+            for (const position of candidateTargetHexes) {
+              currentTarget.position = position;
+              syncStoreSession();
+              const weaponIds = chooseWeaponIds(
+                runtimeContext.weaponsByUnit
+                  ?.get(attackerId)
+                  ?.filter((weapon) => !weapon.destroyed)
+                  .map((weapon) => weapon.id) ?? [],
+              );
+              if (weaponIds.length > 0) {
+                return weaponIds;
+              }
+            }
+          }
+
+          const actions =
+            getInteractiveSession().getAvailableActions?.(attackerId);
+          throw new Error(
+            `No usable weapon attack was available: ${JSON.stringify({
+              phase: current.currentState.phase,
+              status: current.currentState.status,
+              attacker: {
+                side: currentAttacker.side ?? null,
+                destroyed: currentAttacker.destroyed,
+                hasRetreated: currentAttacker.hasRetreated ?? false,
+                hasEjected: currentAttacker.hasEjected ?? false,
+                pilotConscious: currentAttacker.pilotConscious ?? null,
+              },
+              target: {
+                side: currentTarget.side ?? null,
+                destroyed: currentTarget.destroyed,
+                hasRetreated: currentTarget.hasRetreated ?? false,
+                hasEjected: currentTarget.hasEjected ?? false,
+                pilotConscious: currentTarget.pilotConscious ?? null,
+              },
+              validTargets: actions?.validTargets ?? [],
+              weaponMapIds:
+                runtimeContext.weaponsByUnit
+                  ?.get(attackerId)
+                  ?.map((weapon) => weapon.id) ?? [],
+            })}`,
+          );
+        };
+
+        const advanceToWeaponPhase = () => {
+          for (let i = 0; i < 12; i += 1) {
+            const current = getInteractiveSession().getSession().currentState;
+            if (
+              current.status === 'completed' ||
+              current.phase === 'weapon_attack'
+            ) {
+              return;
+            }
+            advanceSessionPhase();
+          }
+          const currentPhase =
+            getInteractiveSession().getSession().currentState.phase;
+          throw new Error(
+            `Unable to reach weapon_attack phase from ${currentPhase}`,
+          );
+        };
+
+        const beforeEventCount = session.events.length;
+        const phaseBefore = session.currentState.phase;
+        const usedWeaponIds = new Set<string>();
+        let attackCycles = 0;
+        for (let cycle = 0; cycle < 8; cycle += 1) {
+          session = getInteractiveSession().getSession();
+          if (session.currentState.status === 'completed') break;
+          advanceToWeaponPhase();
+          session = getInteractiveSession().getSession();
+          if (session.currentState.status === 'completed') break;
+
+          const weaponIds = placeUnitsAndPickWeapons();
+          for (const id of weaponIds) usedWeaponIds.add(id);
+          rollIndex = 0;
+          getInteractiveSession().applyAttack(attackerId, targetId, weaponIds);
+          syncStoreSession();
+          attackCycles += 1;
+          advanceSessionPhase();
+        }
+
         session = getInteractiveSession().getSession();
-        if (session.currentState.status === 'completed') break;
-        advanceToWeaponPhase();
-        session = getInteractiveSession().getSession();
-        if (session.currentState.status === 'completed') break;
-
-        const weaponIds = placeUnitsAndPickWeapons();
-        for (const id of weaponIds) usedWeaponIds.add(id);
-        rollIndex = 0;
-        getInteractiveSession().applyAttack(attackerId, targetId, weaponIds);
-        syncStoreSession();
-        attackCycles += 1;
-        advanceSessionPhase();
-      }
-
-      session = getInteractiveSession().getSession();
-      const newEvents = session.events.slice(beforeEventCount);
-      const result = session.currentState.result;
-      return {
-        sessionId: session.id,
-        phaseBefore,
-        phaseAfter: session.currentState.phase,
-        status: session.currentState.status,
-        winner: result?.winner ?? null,
-        reason: result?.reason ?? null,
-        weaponIds: Array.from(usedWeaponIds),
-        attackCycles,
-        eventTypes: newEvents.map((event) => event.type),
-        destroyedOpponent: Boolean(
-          session.currentState.units[targetId]?.destroyed,
-        ),
-        opponentUnits: Object.entries(session.currentState.units)
-          .filter(([, unit]) => unit.side === 'opponent')
-          .map(([id, unit]) => ({
-            id,
-            destroyed: Boolean(unit.destroyed),
-            hasRetreated: Boolean(unit.hasRetreated),
-            hasEjected: Boolean(unit.hasEjected),
-            side: unit.side ?? null,
-          })),
-      };
-    },
-    { attackerId: PLAYER_UNIT_ID, targetId: OPPONENT_UNIT_ID },
-  );
+        const newEvents = session.events.slice(beforeEventCount);
+        const result = session.currentState.result;
+        return {
+          sessionId: session.id,
+          phaseBefore,
+          phaseAfter: session.currentState.phase,
+          status: session.currentState.status,
+          winner: result?.winner ?? null,
+          reason: result?.reason ?? null,
+          weaponIds: Array.from(usedWeaponIds),
+          attackCycles,
+          eventTypes: newEvents.map((event) => event.type),
+          destroyedOpponent: Boolean(
+            session.currentState.units[targetId]?.destroyed,
+          ),
+          opponentUnits: Object.entries(session.currentState.units)
+            .filter(([, unit]) => unit.side === 'opponent')
+            .map(([id, unit]) => ({
+              id,
+              destroyed: Boolean(unit.destroyed),
+              hasRetreated: Boolean(unit.hasRetreated),
+              hasEjected: Boolean(unit.hasEjected),
+              side: unit.side ?? null,
+            })),
+        };
+      },
+      {
+        attackerId: PLAYER_UNIT_ID,
+        targetId: OPPONENT_UNIT_ID,
+        advanceSessionPhase: advance,
+      },
+    );
+  } finally {
+    await advance.dispose();
+  }
 }
 
 test.describe('encounter-combat campaign continuity', () => {
@@ -976,7 +985,7 @@ test.describe('encounter-combat campaign continuity', () => {
       await expect(page.getByTestId('game-session')).toBeVisible({
         timeout: 20_000,
       });
-      await expect(page.getByTestId('tactical-action-dock')).toBeVisible({
+      await expect(battlePhase(page)).toBeVisible({
         timeout: 20_000,
       });
 
@@ -993,12 +1002,7 @@ test.describe('encounter-combat campaign continuity', () => {
         expect.objectContaining({ matchId: launched.sessionId }),
       );
 
-      await expect(page.getByTestId('concede-button')).toBeEnabled();
-      await page.getByTestId('concede-button').click();
-      await expect(page.getByTestId('concede-confirm-text')).toContainText(
-        'Concede match?',
-      );
-      await page.getByTestId('concede-confirm').click();
+      await concedeLocalBattle(page);
       await page.waitForURL(
         new RegExp(`/gameplay/games/${launched.sessionId}/victory`),
         { timeout: 20_000 },
@@ -1145,7 +1149,7 @@ test.describe('encounter-combat campaign continuity', () => {
       await expect(page.getByTestId('game-session')).toBeVisible({
         timeout: 20_000,
       });
-      await expect(page.getByTestId('tactical-action-dock')).toBeVisible({
+      await expect(battlePhase(page)).toBeVisible({
         timeout: 20_000,
       });
 
@@ -1166,12 +1170,7 @@ test.describe('encounter-combat campaign continuity', () => {
         expect.objectContaining({ matchId: launched.sessionId }),
       );
 
-      await expect(page.getByTestId('concede-button')).toBeEnabled();
-      await page.getByTestId('concede-button').click();
-      await expect(page.getByTestId('concede-confirm-text')).toContainText(
-        'Concede match?',
-      );
-      await page.getByTestId('concede-confirm').click();
+      await concedeLocalBattle(page);
       await page.waitForURL(
         new RegExp(`/gameplay/games/${launched.sessionId}/victory`),
         { timeout: 20_000 },
@@ -1274,7 +1273,7 @@ test.describe('encounter-combat campaign continuity', () => {
       await expect(page.getByTestId('game-session')).toBeVisible({
         timeout: 20_000,
       });
-      await expect(page.getByTestId('tactical-action-dock')).toBeVisible({
+      await expect(battlePhase(page)).toBeVisible({
         timeout: 20_000,
       });
 
@@ -1317,12 +1316,7 @@ test.describe('encounter-combat campaign continuity', () => {
         PLAYER_MULTI_UNIT_IDS.length + OPPONENT_MULTI_UNIT_IDS.length,
       );
 
-      await expect(page.getByTestId('concede-button')).toBeEnabled();
-      await page.getByTestId('concede-button').click();
-      await expect(page.getByTestId('concede-confirm-text')).toContainText(
-        'Concede match?',
-      );
-      await page.getByTestId('concede-confirm').click();
+      await concedeLocalBattle(page);
       await page.waitForURL(
         new RegExp(`/gameplay/games/${launched.sessionId}/victory`),
         { timeout: 20_000 },
@@ -1374,6 +1368,10 @@ test.describe('encounter-combat campaign continuity', () => {
         `/gameplay/encounters/${encounterId}?campaignId=${campaignId}&missionId=${missionId}`,
       );
       await expect(page.getByTestId('encounter-detail-page')).toBeVisible({
+        timeout: 20_000,
+      });
+      // Launch stays disabled until server validation of both forces finishes.
+      await expect(page.getByTestId('launch-encounter-btn')).toBeEnabled({
         timeout: 20_000,
       });
       await page.getByTestId('launch-encounter-btn').click();
