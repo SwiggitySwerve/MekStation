@@ -1,10 +1,11 @@
 import type { IPhysicalAttackDeclaredPayload } from '@/types/gameplay';
 
-import { CombatLocation, IGameSession } from '@/types/gameplay';
+import { CombatLocation, GamePhase, IGameSession } from '@/types/gameplay';
 
 import { resolveDamage as resolveDamagePipeline } from './damage';
 import { type D6Roller } from './diceTypes';
 import { createDamageAppliedEvent } from './gameEvents';
+import { emitPilotAndDestructionEvents } from './gameSessionAttackResolution.damageEvents';
 import { buildDamageStateFromUnit } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { appendPhysicalCriticalChecks } from './gameSessionPhysicalCriticals';
@@ -19,11 +20,17 @@ import { getWeakLegsCriticalLocations } from './quirkModifiers';
 
 type SessionUnitState = IGameSession['currentState']['units'][string];
 
+type PhysicalDamageResult = ReturnType<typeof resolveDamagePipeline>;
+
 interface IAppendDamageAppliedEventsOptions {
   readonly session: IGameSession;
   readonly turn: number;
   readonly unitId: string;
-  readonly damageResult: ReturnType<typeof resolveDamagePipeline>;
+  readonly damageResult: PhysicalDamageResult;
+  /** Version 4 only: attacker credited on critical preludes. */
+  readonly sourceUnitId: string;
+  /** Version 4 only: injected roller for the critical determinations. */
+  readonly d6Roller: D6Roller;
 }
 
 interface IAppendPhysicalAttackDamageEventsOptions {
@@ -36,10 +43,46 @@ interface IAppendPhysicalAttackDamageEventsOptions {
   readonly d6Roller: D6Roller;
 }
 
-function appendDamageAppliedEvents(
+/**
+ * Producers 1-3 keep their roller-free resolution unchanged. Version 4
+ * (`sequencedTurns`) uses the injected roller but leaves critical
+ * determinations to `appendPhysicalLocationDamage`, so `resolveDamage` never
+ * rolls a critical trigger that no event records.
+ * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
+ */
+export function resolvePhysicalLocationDamage(
+  session: IGameSession,
+  unitState: SessionUnitState,
+  location: CombatLocation,
+  damage: number,
+  d6Roller: D6Roller,
+): PhysicalDamageResult {
+  const damageState = buildDamageStateFromUnit(unitState);
+  if (!session.currentState.sequencedTurns) {
+    return resolveDamagePipeline(damageState, location, damage);
+  }
+  return resolveDamagePipeline(
+    { ...damageState, turn: session.currentState.turn },
+    location,
+    damage,
+    d6Roller,
+    { rollCriticalHits: false },
+  );
+}
+
+function criticalCheckLocations(
+  damageResult: PhysicalDamageResult,
+): readonly CombatLocation[] {
+  return damageResult.result.locationDamages
+    .filter((damage) => damage.structureDamage > 0 && !damage.destroyed)
+    .map((damage) => damage.location as CombatLocation);
+}
+
+export function appendPhysicalLocationDamage(
   options: IAppendDamageAppliedEventsOptions,
 ): IGameSession {
   let currentSession = options.session;
+  const sequenced = currentSession.currentState.sequencedTurns === true;
 
   for (const locationDamage of options.damageResult.result.locationDamages) {
     currentSession = appendEvent(
@@ -49,6 +92,7 @@ function appendDamageAppliedEvents(
         sequence: currentSession.events.length,
         turn: options.turn,
         unitId: options.unitId,
+        ...(sequenced ? { phase: GamePhase.PhysicalAttack } : {}),
         location: locationDamage.location,
         damage: locationDamage.damage,
         armorRemaining: locationDamage.armorRemaining,
@@ -58,7 +102,25 @@ function appendDamageAppliedEvents(
     );
   }
 
-  return currentSession;
+  if (!sequenced) return currentSession;
+
+  // Events follow dice order: head-hit and VDNI consciousness rolls happen
+  // inside resolveDamage, then each internal-structure breach gets one normal
+  // critical determination from the physical critical owner.
+  currentSession = emitPilotAndDestructionEvents({
+    session: currentSession,
+    turn: options.turn,
+    targetId: options.unitId,
+    phase: GamePhase.PhysicalAttack,
+    damageResult: options.damageResult,
+    includeNeuralFeedback: true,
+  });
+  return appendPhysicalCriticalChecks(currentSession, {
+    unitId: options.unitId,
+    sourceUnitId: options.sourceUnitId,
+    d6Roller: options.d6Roller,
+    locations: criticalCheckLocations(options.damageResult),
+  });
 }
 
 function appendTargetPhysicalDamageEvents(
@@ -91,16 +153,18 @@ function appendTargetPhysicalDamageEvents(
             },
           );
 
-    currentSession = appendDamageAppliedEvents({
+    currentSession = appendPhysicalLocationDamage({
       session: currentSession,
       turn: options.turn,
       unitId: payload.targetId,
-      damageResult: resolveDamagePipeline(
-        buildDamageStateFromUnit(
-          currentSession.currentState.units[payload.targetId],
-        ),
+      sourceUnitId: payload.attackerId,
+      d6Roller: options.d6Roller,
+      damageResult: resolvePhysicalLocationDamage(
+        currentSession,
+        currentSession.currentState.units[payload.targetId],
         clusterHitLocation as CombatLocation,
         clusterDamage,
+        options.d6Roller,
       ),
     });
   }
@@ -121,14 +185,18 @@ function appendBrushOffAttackerDamageEvents(
     return options.session;
   }
 
-  return appendDamageAppliedEvents({
+  return appendPhysicalLocationDamage({
     session: options.session,
     turn: options.turn,
     unitId: payload.attackerId,
-    damageResult: resolveDamagePipeline(
-      buildDamageStateFromUnit(options.attackerState),
+    sourceUnitId: payload.attackerId,
+    d6Roller: options.d6Roller,
+    damageResult: resolvePhysicalLocationDamage(
+      options.session,
+      options.attackerState,
       result.hitLocation,
       result.attackerDamage,
+      options.d6Roller,
     ),
   });
 }
@@ -154,16 +222,18 @@ function appendDfaAttackerLegDamageEvents(
       isQuad: options.attackerState.isQuad,
     });
 
-    currentSession = appendDamageAppliedEvents({
+    currentSession = appendPhysicalLocationDamage({
       session: currentSession,
       turn: options.turn,
       unitId: payload.attackerId,
-      damageResult: resolveDamagePipeline(
-        buildDamageStateFromUnit(
-          currentSession.currentState.units[payload.attackerId],
-        ),
+      sourceUnitId: payload.attackerId,
+      d6Roller: options.d6Roller,
+      damageResult: resolvePhysicalLocationDamage(
+        currentSession,
+        currentSession.currentState.units[payload.attackerId],
         leg,
         clusterDamage,
+        options.d6Roller,
       ),
     });
   });
@@ -189,14 +259,15 @@ function appendChargeAttackerDamageEvents(
   );
   const arc = chargeAttackerHitArc(options.attackerState, options.targetState);
   for (const clusterDamage of attackerClusters) {
-    currentSession = appendDamageAppliedEvents({
+    currentSession = appendPhysicalLocationDamage({
       session: currentSession,
       turn: options.turn,
       unitId: payload.attackerId,
-      damageResult: resolveDamagePipeline(
-        buildDamageStateFromUnit(
-          currentSession.currentState.units[payload.attackerId],
-        ),
+      sourceUnitId: payload.attackerId,
+      d6Roller: options.d6Roller,
+      damageResult: resolvePhysicalLocationDamage(
+        currentSession,
+        currentSession.currentState.units[payload.attackerId],
         determinePhysicalHitLocation(
           result.hitTable ?? 'punch',
           options.d6Roller,
@@ -207,6 +278,7 @@ function appendChargeAttackerDamageEvents(
           },
         ) as CombatLocation,
         clusterDamage,
+        options.d6Roller,
       ),
     });
   }

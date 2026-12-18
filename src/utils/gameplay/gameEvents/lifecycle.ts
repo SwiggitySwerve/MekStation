@@ -17,7 +17,10 @@ import {
   type IRepresentedGroundObjectState,
   type IRepresentedMinefieldState,
 } from '@/types/gameplay';
-import { CURRENT_REPLAY_FIDELITY_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
+import {
+  LIVE_TURN_RELEASE,
+  RECORDED_BATTLE_RELEASE,
+} from '@/types/gameplay/ReplayFidelityVersion';
 
 import { readBattleOpening, battleConfigForRecording } from '../battleOpening';
 import { createEventBase } from './base';
@@ -35,6 +38,7 @@ type GameCreatedEventArgs = [
 ];
 
 export interface ICreateGameCreatedEventInput {
+  readonly sequencedTurns?: boolean;
   readonly gameId: string;
   readonly config: IGameConfig;
   readonly units: readonly IGameUnit[];
@@ -77,7 +81,10 @@ export function createGameCreatedEvent(
 ): IGameEvent {
   const input = normalizeGameCreatedEventInput(args);
   const payload: IGameCreatedPayload = {
-    replayFidelityVersion: CURRENT_REPLAY_FIDELITY_VERSION,
+    replayFidelityVersion: input.sequencedTurns
+      ? LIVE_TURN_RELEASE.writer
+      : RECORDED_BATTLE_RELEASE.writer,
+    ...(input.sequencedTurns ? { turnSequence: 'alternating' as const } : {}),
     config: battleConfigForRecording(input.config, input.gameId),
     units: input.units,
     ...(input.encounterMeta !== undefined

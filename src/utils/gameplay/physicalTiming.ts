@@ -1,0 +1,174 @@
+/**
+ * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
+ *
+ * Both windows use the existing physical event types. The incoming phase
+ * edge identifies the window, even when recovering between declarations.
+ */
+import {
+  GameEventType,
+  GamePhase,
+  MovementType,
+  type IGameSession,
+  type IGameState,
+  type IPhaseChangedPayload,
+  type IPhysicalAttackDeclaredPayload,
+  type IUnitGameState,
+} from '@/types/gameplay';
+
+import type { PhysicalAttackType } from './physicalAttacks/types';
+
+import { hexDistance } from './hexMath';
+import {
+  BASE_ALLOWED_PHYSICAL_ATTACKS,
+  getAllowedPhysicalAttackCount,
+} from './physicalAttacks/actionCount';
+import { hasSPA, unitAbilityIds } from './spaModifiers/canonicalize';
+import {
+  getUnitOperability,
+  isPhaseActivationEligible,
+} from './unitOperability';
+
+function physicalEntry(state: IGameState) {
+  return state.turnEvents.findLast(
+    (e) =>
+      e.type === GameEventType.PhaseChanged &&
+      (e.payload as IPhaseChangedPayload).toPhase === GamePhase.PhysicalAttack,
+  );
+}
+
+export function physicalWindowStart(state: IGameState): number {
+  return state.sequencedTurns && state.phase === GamePhase.PhysicalAttack
+    ? (physicalEntry(state)?.sequence ?? 0)
+    : 0;
+}
+
+/** A host resolves a locked window as one command. Displacements during
+ * that command cannot admit new attackers, even after rehydration. */
+export function physicalResolutionStarted(session: IGameSession): boolean {
+  const start = physicalWindowStart(session.currentState);
+  return (
+    start > 0 &&
+    session.events.some(
+      (event) =>
+        event.sequence > start &&
+        event.type === GameEventType.PhysicalAttackResolved,
+    )
+  );
+}
+
+export function entersEarlyPhysical(entry: IPhaseChangedPayload): boolean {
+  return (
+    entry.toPhase === GamePhase.PhysicalAttack &&
+    entry.fromPhase === GamePhase.Movement
+  );
+}
+
+export function isEarlyPhysical(state: IGameState): boolean {
+  if (!state.sequencedTurns || state.phase !== GamePhase.PhysicalAttack)
+    return false;
+  const entry = physicalEntry(state);
+  return !!entry && entersEarlyPhysical(entry.payload as IPhaseChangedPayload);
+}
+
+export function isAdjacentEnemy(
+  unit: IUnitGameState,
+  target: IUnitGameState | undefined,
+): boolean {
+  return (
+    !!target &&
+    target.side !== unit.side &&
+    getUnitOperability(target).onField &&
+    hexDistance(unit.position, target.position) === 1
+  );
+}
+
+export function movementAttack(
+  unit: Pick<
+    IUnitGameState,
+    | 'prone'
+    | 'isStuck'
+    | 'hexesMovedThisTurn'
+    | 'movementThisTurn'
+    | 'movedBackwardThisTurn'
+    | 'usedMechanicalJumpBoosterThisTurn'
+  >,
+): 'charge' | 'dfa' | null {
+  if (unit.prone || unit.isStuck || unit.hexesMovedThisTurn <= 0) return null;
+  if (unit.movementThisTurn === MovementType.Run && !unit.movedBackwardThisTurn)
+    return 'charge';
+  if (
+    unit.movementThisTurn === MovementType.Jump &&
+    !unit.usedMechanicalJumpBoosterThisTurn
+  )
+    return 'dfa';
+  return null;
+}
+
+export function canFightEarly(
+  unit: Pick<IUnitGameState, 'abilities' | 'pilotSpas'>,
+): boolean {
+  return hasSPA(unitAbilityIds(unit), 'street_fighter');
+}
+
+export function physicalTypeAllowed(
+  state: IGameState,
+  unit: IUnitGameState,
+  type: PhysicalAttackType,
+): boolean {
+  if (!state.sequencedTurns) return true;
+  return allowedInPhysicalWindow(
+    isEarlyPhysical(state),
+    movementAttack(unit),
+    canFightEarly(unit),
+    type,
+  );
+}
+
+/** The scripted lesson and live commands share the same timing restrictions. */
+export function allowedInPhysicalWindow(
+  early: boolean,
+  movement: ReturnType<typeof movementAttack>,
+  streetFighter: boolean,
+  type: PhysicalAttackType,
+): boolean {
+  if (type === 'charge' || type === 'dfa') return early && type === movement;
+  return !early || streetFighter;
+}
+
+export function participatesInPhysicalWindow(
+  session: IGameSession,
+  unit: IUnitGameState,
+  early: boolean,
+): boolean {
+  const { currentState: state } = session;
+  if (!state.sequencedTurns) return true;
+  if (unit.isWithdrawing || !isPhaseActivationEligible(unit)) return false;
+  if (early && !movementAttack(unit) && !canFightEarly(unit)) return false;
+  if (!early) {
+    const start = physicalWindowStart(state);
+    if (
+      session.events.some(
+        (e) =>
+          e.turn === state.turn &&
+          e.sequence < start &&
+          e.type === GameEventType.PhysicalAttackDeclared &&
+          (e.payload as IPhysicalAttackDeclaredPayload).attackerId === unit.id,
+      )
+    )
+      return false;
+  }
+  return Object.values(state.units).some((target) =>
+    isAdjacentEnemy(unit, target),
+  );
+}
+
+export function physicalAttackLimit(
+  state: IGameState,
+  unit: IUnitGameState,
+  legacyAbilities = unit.abilities,
+): number {
+  if (isEarlyPhysical(state)) return BASE_ALLOWED_PHYSICAL_ATTACKS;
+  return getAllowedPhysicalAttackCount(
+    state.sequencedTurns ? unitAbilityIds(unit) : legacyAbilities,
+  );
+}

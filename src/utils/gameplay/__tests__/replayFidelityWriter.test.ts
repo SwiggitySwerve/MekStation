@@ -20,7 +20,7 @@ import { recoverServerInteractiveSession } from '@/lib/multiplayer/server/matchU
 import { buildHostSession } from '@/lib/multiplayer/server/ServerMatchHostBootstrap';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
-  CURRENT_REPLAY_FIDELITY_VERSION,
+  LIVE_TURN_RELEASE,
   RECORDED_BATTLE_RELEASE,
   REPLAY_FIDELITY_RULES,
   REPLAY_FIDELITY_RELEASES,
@@ -67,7 +67,7 @@ describe('producer-rules version contract', () => {
       victoryConditions: [],
       optionalRules: [],
     };
-    expect(CURRENT_REPLAY_FIDELITY_VERSION).toBe(3);
+    expect(RECORDED_BATTLE_RELEASE.writer).toBe(3);
     for (const event of [
       createGameCreatedEvent('stamp-test', config, []),
       createGameCreatedEvent({ gameId: 'stamp-test', config, units: [] }),
@@ -101,11 +101,12 @@ describe('producer-rules version contract', () => {
   });
 
   it('keeps release 2 rule-free and appends release 3 alongside the historical witness', () => {
-    expect(REPLAY_FIDELITY_RULES).toBe(RECORDED_BATTLE_RELEASE.rules);
+    expect(REPLAY_FIDELITY_RULES).toBe(LIVE_TURN_RELEASE.rules);
     expect(REPLAY_FIDELITY_RELEASES).toEqual([
       { writer: 1, rules: {} },
       R11A_RELEASE,
       RECORDED_BATTLE_RELEASE,
+      LIVE_TURN_RELEASE,
     ]);
     const next = {
       writer: C1C_2B_WITNESS.writer,

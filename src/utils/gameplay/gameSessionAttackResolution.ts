@@ -25,7 +25,12 @@ import {
   createAttackResolvedEvent,
   createIndirectFireSpotterLostEvent,
 } from './gameEvents';
-import { resolveWeaponHit } from './gameSessionAttackResolution.hit';
+import {
+  applyWeaponHit,
+  prepareWeaponHit,
+  resolveWeaponHit,
+  type IResolveWeaponHitInput,
+} from './gameSessionAttackResolution.hit';
 import {
   buildWeaponAttackDataMap,
   firingArcToString,
@@ -34,7 +39,7 @@ import {
   appendAttackInvalid,
   invalidateSameHexAttack,
 } from './gameSessionAttackResolutionValidation';
-import { appendEvent } from './gameSessionCore';
+import { appendEvent, canAdvancePhase } from './gameSessionCore';
 import { roll2d6 as rollDice } from './hitLocation';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
 import { sessionCombatState } from './unitRosterTypes';
@@ -52,6 +57,29 @@ export function resolveAttack(
   criticalD6Roller?: D6Roller,
   weaponRosters?: WeaponRostersByUnit,
   grid?: IHexGrid,
+): IGameSession {
+  // A sequenced battle never resolves a single declaration in isolation.
+  if (session.currentState.sequencedTurns) return session;
+  return processDeclaration(
+    session,
+    attackEvent,
+    diceRoller,
+    criticalD6Roller,
+    weaponRosters,
+    grid,
+  );
+}
+
+type CommitShot = (session: IGameSession) => IGameSession;
+
+function processDeclaration(
+  session: IGameSession,
+  attackEvent: IGameEvent,
+  diceRoller: DiceRoller = rollDice,
+  criticalD6Roller?: D6Roller,
+  weaponRosters?: WeaponRostersByUnit,
+  grid?: IHexGrid,
+  volley?: CommitShot[],
 ): IGameSession {
   if (attackEvent.type !== GameEventType.AttackDeclared) {
     return session;
@@ -226,8 +254,7 @@ export function resolveAttack(
     const arcString = firingArcToString(firingArc);
 
     if (hit) {
-      currentSession = resolveWeaponHit({
-        session: currentSession,
+      const shot: Omit<IResolveWeaponHitInput, 'session'> = {
         grid,
         payload,
         attackerId,
@@ -245,7 +272,26 @@ export function resolveAttack(
         turn,
         diceRoller,
         criticalD6Roller,
-      });
+      };
+      const input = { ...shot, session: currentSession };
+      if (volley) {
+        // Reserve the shot, its spotter and interception from the undamaged
+        // board. Only the target's damage ledger advances between impacts.
+        const { session: reserved, prepared } = prepareWeaponHit(input);
+        currentSession = reserved;
+        volley.push((board) =>
+          applyWeaponHit(
+            {
+              ...shot,
+              session: board,
+              targetState: sessionCombatState(board).units[targetId],
+            },
+            prepared,
+          ),
+        );
+      } else {
+        currentSession = resolveWeaponHit(input);
+      }
     } else {
       // Miss — attacker still generates firing heat per canonical rules
       // (TechManual p.68: heat is charged at weapon-firing time, not on
@@ -253,23 +299,28 @@ export function resolveAttack(
       // arcString so UI consumers see where the attack was fired from, and
       // ammoBinIdForResolved so replay / UI can still trace which bin the
       // shot drew from even on a miss.
-      const resolvedEvent = createAttackResolvedEvent(
-        currentSession.id,
-        currentSession.events.length,
-        turn,
-        attackerId,
-        targetId,
-        weaponId,
-        attackRoll.total,
-        weaponToHitNumber,
-        false,
-        undefined,
-        undefined,
-        weaponData.heat,
-        arcString,
-        ammoBinIdForResolved,
-      );
-      currentSession = appendEvent(currentSession, resolvedEvent);
+      const miss: CommitShot = (board) =>
+        appendEvent(
+          board,
+          createAttackResolvedEvent(
+            board.id,
+            board.events.length,
+            turn,
+            attackerId,
+            targetId,
+            weaponId,
+            attackRoll.total,
+            weaponToHitNumber,
+            false,
+            undefined,
+            undefined,
+            weaponData.heat,
+            arcString,
+            ammoBinIdForResolved,
+          ),
+        );
+      if (volley) volley.push(miss);
+      else currentSession = miss(currentSession);
     }
   }
 
@@ -282,18 +333,29 @@ export function resolveAllAttacks(
   weaponRosters?: WeaponRostersByUnit,
   grid?: IHexGrid,
 ): IGameSession {
+  const live = session.currentState.sequencedTurns;
+  if (
+    live &&
+    (session.currentState.phase !== GamePhase.WeaponAttack ||
+      !canAdvancePhase(session))
+  )
+    return session;
+  const volley: CommitShot[] | undefined = live ? [] : undefined;
   let currentSession = session;
   for (const event of session.events) {
     if (event.type !== GameEventType.AttackDeclared) continue;
     if (event.turn !== session.currentState.turn) continue;
-    currentSession = resolveAttack(
+    currentSession = processDeclaration(
       currentSession,
       event,
       diceRoller,
       undefined,
       weaponRosters,
       grid,
+      volley,
     );
   }
-  return currentSession;
+  return volley
+    ? volley.reduce((board, commit) => commit(board), currentSession)
+    : currentSession;
 }

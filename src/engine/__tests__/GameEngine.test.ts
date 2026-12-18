@@ -36,6 +36,10 @@ import {
   DEFAULT_HOUSE_RULES_DRAFT,
 } from '@/types/gameplay/HouseRules';
 import { PSRTrigger } from '@/types/gameplay/PSRTriggerCodes';
+import {
+  LIVE_TURN_RELEASE,
+  RECORDED_BATTLE_RELEASE,
+} from '@/types/gameplay/ReplayFidelityVersion';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { BiomeType, ScenarioObjectiveType } from '@/types/scenario';
 import { Era } from '@/types/temporal/Era';
@@ -316,6 +320,55 @@ describe('GameEngine', () => {
         expect(Object.isFrozen(session.config.houseRules?.values)).toBe(true);
       },
     );
+
+    /**
+     * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
+     * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
+     */
+    it('opens a sequenced interactive battle at v4 while auto-resolve keeps the legacy loop', () => {
+      const engine = new GameEngine({
+        seed: 21,
+        turnLimit: 1,
+        sequencedTurns: true,
+      });
+      const args = () =>
+        [
+          [createTestUnit('a', GameSide.Player)],
+          [createTestUnit('b', GameSide.Opponent, { q: 0, r: 3 })],
+          [
+            createGameUnit('a', GameSide.Player),
+            createGameUnit('b', GameSide.Opponent),
+          ],
+        ] as const;
+
+      const interactive = engine.createInteractiveSession(...args());
+      const opening = interactive.getSession();
+      expect(opening.events[0].payload).toMatchObject({
+        replayFidelityVersion: LIVE_TURN_RELEASE.writer,
+        turnSequence: 'alternating',
+      });
+      expect(LIVE_TURN_RELEASE.writer).toBe(4);
+      expect(opening.currentState.sequencedTurns).toBe(true);
+      interactive.advancePhase();
+      const rolled = interactive.getState();
+      expect(rolled.phase).toBe(GamePhase.Initiative);
+      expect(rolled.initiativeWinner).toBeDefined();
+      expect(rolled.firstMover).toBeUndefined();
+
+      const auto = engine.runToCompletion(...args());
+      const created = auto.events[0].payload as IGameCreatedPayload;
+      expect(created.replayFidelityVersion).toBe(
+        RECORDED_BATTLE_RELEASE.writer,
+      );
+      expect(created.turnSequence).toBeUndefined();
+      expect(auto.currentState.sequencedTurns).toBeFalsy();
+      // Legacy initiative immediately commits the automatic order.
+      const roll = auto.events.findIndex(
+        (event) => event.type === GameEventType.InitiativeRolled,
+      );
+      expect(roll).toBeGreaterThanOrEqual(0);
+      expect(auto.events[roll + 1].type).toBe(GameEventType.InitiativeOrderSet);
+    });
 
     it('passes the same seeded dice to movement checks and physical resolution', () => {
       const movement = jest.mocked(runMovementPhase);

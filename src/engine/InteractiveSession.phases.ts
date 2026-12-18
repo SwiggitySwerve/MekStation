@@ -22,6 +22,7 @@ import type { WeaponRostersByUnit } from '@/utils/gameplay/gameSessionAttackReso
 import { resolveEdge } from '@/simulation/ai/RetreatAI';
 import {
   GamePhase,
+  type GameSide,
   LockState,
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
@@ -40,6 +41,7 @@ import {
   rollInitiative,
   type IPhysicalAttackContext,
 } from '@/utils/gameplay/gameSession';
+import { canAdvancePhase } from '@/utils/gameplay/gameSessionCore';
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
 import {
@@ -47,6 +49,10 @@ import {
   applyMoralePass,
   applyWithdrawalEdgeExits,
 } from '@/utils/gameplay/morale';
+import {
+  chooseFirstMover,
+  pendingInitiativeWinner,
+} from '@/utils/gameplay/turnSequence';
 
 import { missingDiceRoller } from './InteractiveSession.resolvers';
 import { resolveWeaponPhaseAttacks } from './resolveWeaponPhaseAttacks';
@@ -161,16 +167,29 @@ function lockStragglers(
  */
 export function advanceInteractiveSessionPhase(
   context: IInteractiveSessionPhaseContext,
+  firstMover?: GameSide,
 ): void {
   let session = context.getSession();
-  const { phase } = session.currentState;
-
+  const { phase, sequencedTurns } = session.currentState;
+  const winner = pendingInitiativeWinner(session);
+  if (firstMover !== undefined && !winner)
+    throw new Error('No pending initiative choice');
   if (phase === GamePhase.Initiative) {
-    session = rollInitiative(
-      session,
-      undefined,
-      context.d6RollerForResolvers(),
-    );
+    if (winner) {
+      if (firstMover === undefined)
+        throw new Error('Initiative winner must choose first side');
+      session = chooseFirstMover(session, winner, firstMover);
+    } else if (!sequencedTurns || !session.currentState.firstMover) {
+      session = rollInitiative(
+        session,
+        undefined,
+        context.d6RollerForResolvers(),
+      );
+      if (sequencedTurns) {
+        context.setSession(session);
+        return;
+      }
+    }
     session = advancePhase(session);
     session = rollSessionStuckRecovery(
       session,
@@ -181,9 +200,13 @@ export function advanceInteractiveSessionPhase(
     return;
   }
 
+  // Check before spending any dice or applying any pending effects.
+  if (sequencedTurns && !canAdvancePhase(session))
+    throw new Error('Unit activations pending');
+
   if (phase === GamePhase.Movement) {
     // Lock any units that haven't been locked yet
-    session = lockStragglers(session, lockMovement);
+    if (!sequencedTurns) session = lockStragglers(session, lockMovement);
     // Per `add-combat-morale-and-withdrawal`: a withdrawing unit that
     // moved onto its target edge exits here via `UnitRetreated`.
     session = runMoraleAndWithdrawalPass(session);
@@ -194,7 +217,7 @@ export function advanceInteractiveSessionPhase(
 
   if (phase === GamePhase.WeaponAttack) {
     // Lock any units that haven't been locked yet
-    session = lockStragglers(session, lockAttack);
+    if (!sequencedTurns) session = lockStragglers(session, lockAttack);
     session = resolveWeaponPhaseAttacks(
       session,
       context.diceRollerForResolvers(),

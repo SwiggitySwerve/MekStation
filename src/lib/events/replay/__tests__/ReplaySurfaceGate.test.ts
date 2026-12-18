@@ -13,6 +13,7 @@
  * healthy CONTROL match in the same storage keeps recovering.
  *
  * @spec openspec/specs/replay-library/spec.md
+ * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  */
 
 import type { IGameEvent } from '@/types/gameplay';
@@ -22,6 +23,7 @@ import {
   InteractiveSessionRecoveryCorruptError,
 } from '@/engine/InteractiveSession.persistence';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 
 import { loadReplayLibraryNdjson } from '../ReplayLibraryLoadPipeline';
 import { gateReplaySurfaceHistory } from '../ReplaySurfaceGate';
@@ -57,9 +59,14 @@ const HISTORY: readonly IGameEvent[] = [
 ];
 
 describe('replay surface gate', () => {
-  it.each([4, 3, 0])(
+  it.each([
+    [REPLAY_FIDELITY_READER_MAX_VERSION + 1, 'reload-required'],
+    [4, 'invalid-payload'],
+    [3, 'invalid-payload'],
+    [0, 'invalid-payload'],
+  ] as const)(
     'distinguishes unsupported from malformed GameCreated version %s across gate, library and recovery',
-    async (version) => {
+    async (version, reason) => {
       const created = envelope(0, 'game_created', {
         config: {
           mapRadius: 3,
@@ -70,7 +77,6 @@ describe('replay surface gate', () => {
         units: [],
         replayFidelityVersion: version,
       });
-      const reason = version === 4 ? 'reload-required' : 'invalid-payload';
       expect(buildMirrorSessionGated([created])).toMatchObject({
         kind: 'blocked',
         blockedEvents: [expect.objectContaining({ reason })],
@@ -96,7 +102,7 @@ describe('replay surface gate', () => {
       const recovered = hydrateRecoverableSessionWithReport(STREAM_ID, {
         getEventsForMatch: async () => [created],
       });
-      if (version === 4)
+      if (reason === 'reload-required')
         await expect(recovered).rejects.toMatchObject({
           name: 'ReplayFidelityVersionError',
           code: 'reload-required',

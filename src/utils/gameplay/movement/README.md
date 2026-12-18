@@ -81,7 +81,7 @@ level above 5), and ice as reckless movement (`Entity.checkRecklessMove`): one
 roll per non-jump step taken in an ice hex. There is no running-through-rough
 roll. `planDisplacementTerrainPSRs` is the single producer for a unit forced
 into a hex (domino today): building collapse, bog-down and water entry only
-(`TWGameManager.doEntityDisplacement`), with no movement-step stamp.
+(`TWGameManager.java:9694-9971`), with no movement-step stamp.
 
 The runner applies the effects in `queueMovementTerrainPSRs`. Interactive paths
 (the session, its AI, `GameEngine` movement and P2P host translation) apply them
@@ -112,3 +112,11 @@ emission and state changes stay with the caller. The runner rolls it at the
 start of `runMovementPhase`; the interactive session and
 `GameEngine.runToCompletion` roll it through `rollSessionStuckRecovery`
 right after advancing from Initiative into Movement, with the session's dice.
+
+## Alternating movement and forecasts
+
+[Movement consequences](../../../../openspec/changes/show-movement-consequences/specs/movement-system/spec.md) apply the stricter ground landing rule to producer 4. `stacking.ts` owns transit, departure and landing. `occupancy.ts` expands grounded footprints and projects a grid per mover, using live positions for the engine and the viewer's known units for the map. A friendly hex may be open for transit yet closed for arrival. Mixed units in overlapping occupied bands cannot end together. The previous producer retains its own stacking limits. This stricter landing rule is specific to MekStation. Compare pinned MegaMek `48fcb2f64`, `Compute.java:649-659,685-727`, `MoveStep.java:4115-4148` and `Dropship.java:581-589`. The [design notes](../../../../openspec/changes/show-movement-consequences/design.md#reference-and-house-rules) cover hidden blockers and forced displacement.
+
+`acceptedMoveForecast.ts` projects the validated movement payload and state fold. The route's defensive modifier uses the engine's entered-hex count. The map's dark lines use displacement from the starting hex. Turning costs movement points without adding distance.
+
+`interactiveMovementCheckPlan.ts` serves the forecast and the actual declaration. `skidPsr.ts` groups consecutive turns into one skid check in an alternating battle. A qualifying running turn on pavement, a paved road or a bridge counts even at the end of a move. A turn before entering the first hex after standing is exempt. See MegaMek `48fcb2f64`, `Entity.java:9479-9481,9512,9524-9527`, `Hex.java:528-545`, `MoveStep.java:575,1002,1122-1127` and `MovePathHandler.java:3621-3632,5164-5167`. The final-facing check is a MekStation rule. The existing batched checks still resolve as falls at the destination, without a simulated skid slide. Earlier matches and the runner keep their historical trigger counts.

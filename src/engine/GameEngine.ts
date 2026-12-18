@@ -111,7 +111,7 @@ export class GameEngine {
   private readonly optionalRules: readonly string[];
   private readonly opening: Pick<
     IGameEngineConfig,
-    'houseRules' | 'minefields'
+    'houseRules' | 'minefields' | 'sequencedTurns'
   >;
   private readonly environmentalConditions?: IGameConfig['environmentalConditions'];
 
@@ -120,6 +120,7 @@ export class GameEngine {
     this.turnLimit = config.turnLimit ?? 30;
     this.victoryConditions = [...(config.victoryConditions ?? ['elimination'])];
     this.opening = {
+      sequencedTurns: config.sequencedTurns,
       houseRules: config.houseRules,
       minefields: config.minefields,
     };
@@ -288,6 +289,7 @@ export class GameEngine {
     opponentUnits: readonly IAdaptedUnit[],
     gameUnits: readonly IGameUnit[],
     linkage?: IBattleLaunchLinkage,
+    transient?: { readonly id: string },
   ): InteractiveSession {
     const localRandom = new LocalRandomRecorder(
       this.random,
@@ -308,7 +310,13 @@ export class GameEngine {
       this.seed,
       this.environmentalConditions,
       undefined,
-      this.opening,
+      transient
+        ? {
+            ...this.opening,
+            id: transient.id,
+            suppressOutcomePublication: true,
+          }
+        : this.opening,
       localRandom,
     );
   }

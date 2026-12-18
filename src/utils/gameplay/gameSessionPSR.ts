@@ -16,7 +16,7 @@ import {
 import { appendEvent } from './gameSessionCore';
 import { roll2d6 as rollDice } from './hitLocation';
 import { checkPhaseDamagePSR, createStandingUpPSR } from './pilotingSkillRolls';
-import { projectStandUpPsr } from './standUpRules';
+import { projectRosterStandUpPsr } from './standUpRules';
 
 export function checkAndQueueDamagePSRs(session: IGameSession): IGameSession {
   let currentSession = session;
@@ -111,14 +111,13 @@ export function attemptStandUp(
   let currentSession = session;
 
   const psr = createStandingUpPSR(unitId);
-  const standUpPsr = projectStandUpPsr({
+  const standUpPsr = projectRosterStandUpPsr(
     unitState,
-    unitPiloting: unit.piloting,
-    unitType: unit.unitType,
+    unit,
     movementCapability,
     standUpMode,
-    optionalRules: session.config.optionalRules,
-  });
+    session.config.optionalRules,
+  );
 
   if (!standUpPsr.required && !standUpPsr.impossibleReason) {
     const stoodSeq = currentSession.events.length;

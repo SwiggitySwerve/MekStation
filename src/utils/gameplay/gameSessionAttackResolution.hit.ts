@@ -63,7 +63,21 @@ export interface IResolveWeaponHitInput {
   readonly targetRoster?: readonly ILiveWeaponCandidate[];
 }
 
+export interface IPreparedWeaponHit {
+  readonly weaponData: IWeaponAttackData;
+  readonly isMissileRack: boolean;
+  readonly isIndirectFire: boolean;
+}
+
 export function resolveWeaponHit(input: IResolveWeaponHitInput): IGameSession {
+  const { session, prepared } = prepareWeaponHit(input);
+  return applyWeaponHit({ ...input, session }, prepared);
+}
+
+export function prepareWeaponHit(input: IResolveWeaponHitInput): {
+  session: IGameSession;
+  prepared: IPreparedWeaponHit;
+} {
   let currentSession = input.session;
   let resolvedWeaponData = input.weaponData;
   const guidance = input.weaponData.guidance;
@@ -131,6 +145,22 @@ export function resolveWeaponHit(input: IResolveWeaponHitInput): IGameSession {
     }
   }
 
+  return {
+    session: currentSession,
+    prepared: { weaponData: resolvedWeaponData, isMissileRack, isIndirectFire },
+  };
+}
+
+export function applyWeaponHit(
+  input: IResolveWeaponHitInput,
+  prepared: IPreparedWeaponHit,
+): IGameSession {
+  let currentSession = input.session;
+  const {
+    weaponData: resolvedWeaponData,
+    isMissileRack,
+    isIndirectFire,
+  } = prepared;
   const nativeEvents = resolveNativeAttackHitEvents({
     gameId: currentSession.id,
     history: currentSession.events,

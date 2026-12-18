@@ -11,7 +11,7 @@
  * @spec openspec/changes/implement-physical-attack-phase/tasks.md
  */
 
-import { IGameSession, IHexGrid } from '@/types/gameplay';
+import { GamePhase, type IGameSession, type IHexGrid } from '@/types/gameplay';
 
 import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
 
@@ -21,7 +21,11 @@ import {
   createPhysicalAttackResolvedEvent,
 } from './gameEvents';
 import { isActivationComplete } from './gameSessionActivation';
-import { appendEvent } from './gameSessionCore';
+import {
+  appendEvent,
+  canActInPhysicalAttack,
+  canAdvancePhase,
+} from './gameSessionCore';
 import { buildRestrictionEventReason } from './gameSessionPhysicalHelpers';
 import { buildPhysicalAttackInput } from './gameSessionPhysicalInput';
 import {
@@ -44,7 +48,6 @@ import {
   canPush,
   canThrashPhysical,
   canTripPhysical,
-  getAllowedPhysicalAttackCount,
   type IPhysicalAttackInput,
   type IPhysicalAttackRestriction,
   isSupportedPhysicalAttackType,
@@ -53,6 +56,12 @@ import {
   selectPhysicalHitTable,
   type PhysicalAttackType,
 } from './physicalAttacks';
+import {
+  physicalTypeAllowed,
+  physicalAttackLimit,
+  isAdjacentEnemy,
+  physicalResolutionStarted,
+} from './physicalTiming';
 
 type PhysicalAttackRestrictionResolver = (
   input: IPhysicalAttackInput,
@@ -120,6 +129,13 @@ export function declarePhysicalAttack(
     return session;
   }
 
+  if (
+    session.currentState.sequencedTurns &&
+    (!canActInPhysicalAttack(session, attackerId) ||
+      !isAdjacentEnemy(attackerState, targetState) ||
+      !physicalTypeAllowed(session.currentState, attackerState, attackType))
+  )
+    return session;
   const declaredLimb = physicalAttackLimbForDeclaration(attackType, {
     limb: context.limb,
     arm: context.arm,
@@ -129,10 +145,13 @@ export function declarePhysicalAttack(
     session.currentState.turn,
     attackerId,
   );
-  const allowedPhysicalAttacks = getAllowedPhysicalAttackCount(
+  const allowedPhysicalAttacks = physicalAttackLimit(
+    session.currentState,
+    attackerState,
     context.pilotAbilities ?? attackerState.abilities,
   );
   if (priorPhysicalDeclarations.length >= allowedPhysicalAttacks) {
+    if (session.currentState.sequencedTurns) return session;
     return appendEvent(
       session,
       createPhysicalAttackResolvedEvent(
@@ -169,6 +188,7 @@ export function declarePhysicalAttack(
   const restriction = restrictionForPhysicalAttack(input);
 
   if (!restriction.allowed) {
+    if (session.currentState.sequencedTurns) return session;
     // Per spec task 3.8: rejections surface as a
     // `PhysicalAttackResolved { hit:false, roll:0, toHitNumber:Infinity }`
     // event whose `location` field carries the reason code so replay +
@@ -241,7 +261,14 @@ export function resolveAllPhysicalAttacks(
   diceRoller: DiceRoller = rollDice,
   grid?: IHexGrid,
 ): IGameSession {
-  const { turn } = session.currentState;
+  const { turn, phase, sequencedTurns } = session.currentState;
+  if (
+    sequencedTurns &&
+    (phase !== GamePhase.PhysicalAttack ||
+      physicalResolutionStarted(session) ||
+      !canAdvancePhase(session))
+  )
+    return session;
   const declarations = physicalAttackDeclarationsForCurrentTurn(session);
 
   let currentSession = session;

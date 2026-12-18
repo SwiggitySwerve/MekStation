@@ -76,6 +76,9 @@ export function applyTurnStarted(
   return {
     ...state,
     turn: event.turn,
+    ...(state.sequencedTurns
+      ? { firstMover: undefined, initiativeWinner: undefined }
+      : {}),
     phase: GamePhase.Initiative,
     activationIndex: 0,
     units,
@@ -90,7 +93,9 @@ export function applyInitiativeRolled(
   return {
     ...state,
     initiativeWinner: payload.winner,
-    firstMover: payload.movesFirst,
+    // In release 4 the roll records the default order for automation. Only
+    // InitiativeOrderSet commits a side, including when the winner defers.
+    firstMover: state.sequencedTurns ? undefined : payload.movesFirst,
   };
 }
 

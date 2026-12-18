@@ -1,18 +1,22 @@
 /**
  * Immutable producer-rules metadata, independent of schema/projector versions.
+ * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  * Absent/1 and 2 keep their historical descriptions. Producer 3 records
  * the active battle choices and uses bounded deployment placements.
+ * Producer 4 adds the chosen first side, alternating activations, early
+ * melee and simultaneous shooting for new live battles.
  * @spec openspec/changes/activate-replay-fidelity-writer/specs/game-state-management/spec.md
  */
 import { GameEventType } from './GameSessionCoreTypes';
 
-export const CURRENT_REPLAY_FIDELITY_VERSION = 3;
+export const CURRENT_REPLAY_FIDELITY_VERSION = 4;
 export const LEGACY_REPLAY_FIDELITY_VERSION = 1;
-export const REPLAY_FIDELITY_READER_MAX_VERSION = 3;
+export const REPLAY_FIDELITY_READER_MAX_VERSION =
+  CURRENT_REPLAY_FIDELITY_VERSION;
 
 /** The release description is immutable, including its two rule names. */
 export const RECORDED_BATTLE_RELEASE = Object.freeze({
-  writer: CURRENT_REPLAY_FIDELITY_VERSION,
+  writer: 3,
   rules: Object.freeze({
     recordedHouseRules: Object.freeze({
       introducedIn: 3,
@@ -26,10 +30,24 @@ export const RECORDED_BATTLE_RELEASE = Object.freeze({
     }),
   }),
 } as const);
+// Live launchers opt in. Historical continuations, simulations and tools
+// that use the six-phase rules continue to write their original release.
+export const LIVE_TURN_RELEASE = Object.freeze({
+  writer: CURRENT_REPLAY_FIDELITY_VERSION,
+  rules: Object.freeze({
+    ...RECORDED_BATTLE_RELEASE.rules,
+    sequencedTurns: Object.freeze({
+      introducedIn: 4,
+      definition:
+        'Choose first side after initiative, alternate declarations, resolve early physical actions before simultaneous shooting and exclude early attackers from regular melee.',
+    }),
+  }),
+} as const);
 export type ReplayFidelityVersion =
   | 1
   | 2
-  | typeof RECORDED_BATTLE_RELEASE.writer;
+  | typeof RECORDED_BATTLE_RELEASE.writer
+  | typeof LIVE_TURN_RELEASE.writer;
 
 export const REPLAY_FIDELITY_RELOAD_REASON =
   'reload-required: Reload this tab to open this match.';
@@ -165,12 +183,13 @@ export interface IReplayFidelityRelease {
 /** Append named introductions when their semantic PR raises the writer. */
 export const REPLAY_FIDELITY_RULES: Readonly<
   Record<string, IReplayFidelityRule>
-> = RECORDED_BATTLE_RELEASE.rules;
+> = LIVE_TURN_RELEASE.rules;
 export const REPLAY_FIDELITY_RELEASES: readonly IReplayFidelityRelease[] =
   Object.freeze([
     Object.freeze({ writer: 1, rules: Object.freeze({}) }),
     Object.freeze({ writer: 2, rules: Object.freeze({}) }),
     RECORDED_BATTLE_RELEASE,
+    LIVE_TURN_RELEASE,
   ]);
 
 /** Consumers use the named registry entry instead of ad-hoc numeric guards. */

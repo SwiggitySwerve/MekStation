@@ -10,6 +10,20 @@ import { coordToKey, hexEquals } from '../hexMath';
 
 type Mode = MovementType | MovementTravelMode;
 
+/** A turn in place does not create a new arrival. An explicit loop does.
+ * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
+ */
+export function leavesMovementOrigin(
+  from: IHexCoordinate,
+  to: IHexCoordinate,
+  path?: readonly IHexCoordinate[],
+): boolean {
+  return (
+    !hexEquals(from, to) ||
+    (path?.some((hex) => !hexEquals(from, hex)) ?? false)
+  );
+}
+
 /**
  * Live grids distinguish a legal stop, transit and leaving the original
  * position. Legacy grids have only an occupant id, with no side or height.

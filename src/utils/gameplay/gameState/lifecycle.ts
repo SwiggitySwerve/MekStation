@@ -9,6 +9,7 @@ import {
   IUnitGameState,
 } from '@/types/gameplay';
 
+import { battleRuleEnabled } from '../battleOpening';
 import { buildConservativeC3NetworkStateFromUnits } from '../c3Network';
 import { readBattleDeployment } from '../deployPlacement';
 import { createInitialUnitState } from './initialization';
@@ -41,6 +42,9 @@ export function applyGameCreated(
 
   return {
     ...state,
+    ...(battleRuleEnabled(payload, 'sequencedTurns')
+      ? { sequencedTurns: true as const }
+      : {}),
     ...(payload.config?.houseRules
       ? { rangedRules: payload.config.houseRules.values }
       : {}),
@@ -73,7 +77,7 @@ export function applyGameStarted(
     status: GameStatus.Active,
     turn: 1,
     phase: GamePhase.Initiative,
-    firstMover: payload.firstSide,
+    firstMover: state.sequencedTurns ? undefined : payload.firstSide,
     turnEvents: [],
   };
 }

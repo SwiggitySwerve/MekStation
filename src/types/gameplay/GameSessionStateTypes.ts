@@ -782,6 +782,8 @@ export interface IRepresentedMinefieldState {
  * Overall game state derived from events.
  */
 export interface IGameState {
+  /** Derived only from the recorded live turn release. Absent for older battles. */
+  readonly sequencedTurns?: true;
   /** Immutable projection of the opening choices, never an editable encounter option. */
   readonly rangedRules?: RangedRules;
   /** Game ID */

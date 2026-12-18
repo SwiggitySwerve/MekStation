@@ -2,27 +2,22 @@ import type {
   Facing,
   IGameSession,
   IHexCoordinate,
-  MovementType,
-  StandUpMode,
+  IMovementCapability,
 } from '@/types/gameplay';
 
-import { GamePhase } from '@/types/gameplay';
+import { GamePhase, MovementType } from '@/types/gameplay';
 
-import { createMovementDeclaredEvent } from './gameEvents';
+import {
+  createMovementDeclaredEvent,
+  type IMovementDeclaredEventOptions,
+} from './gameEvents';
+import { assertActiveUnit } from './gameSessionActivation';
 import { appendEvent } from './gameSessionEvents';
+import { canDeclareGroundRoute } from './movement/occupancy';
 
-export interface IDeclareMovementOptions {
-  readonly standUpAttempt?: boolean;
-  readonly standUpSucceeded?: boolean;
-  readonly standUpMode?: StandUpMode;
-  readonly hullDownExitAttempt?: boolean;
-  readonly hullDownEntryAttempt?: boolean;
-  readonly goProneAttempt?: boolean;
-  readonly conversionStepCount?: number;
-  readonly conversionMpCost?: number;
-  readonly altitudeControlStepCount?: number;
-  readonly altitudeControlMpCost?: number;
-  readonly hexesMoved?: number;
+export interface IDeclareMovementOptions extends IMovementDeclaredEventOptions {
+  /** Server or local engine input for occupancy. Never copied into an event. */
+  readonly movementByUnit?: ReadonlyMap<string, IMovementCapability>;
 }
 
 export type DeclareMovement = (
@@ -61,6 +56,20 @@ export const declareMovement: DeclareMovement = (...args) => {
     throw new Error(`Unit ${unitId} not found`);
   }
 
+  assertActiveUnit(session, unitId);
+  const { movementByUnit, ...eventOptions } = options ?? {};
+  if (
+    !canDeclareGroundRoute(
+      session.currentState,
+      unit,
+      to,
+      movementType === MovementType.Jump,
+      path,
+      movementByUnit,
+    )
+  ) {
+    throw new Error('Movement route is occupied');
+  }
   const sequence = session.events.length;
   const { turn } = session.currentState;
   const event = createMovementDeclaredEvent(
@@ -75,7 +84,7 @@ export const declareMovement: DeclareMovement = (...args) => {
     mpUsed,
     heatGenerated,
     path,
-    options,
+    eventOptions,
   );
 
   return appendEvent(session, event);

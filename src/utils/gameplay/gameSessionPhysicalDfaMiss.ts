@@ -4,19 +4,15 @@ import type { D6Roller } from './diceTypes';
 
 import {
   PILOT_DEATH_WOUND_THRESHOLD,
-  resolveDamage as resolveDamagePipeline,
   resolvePilotConsciousnessCheck,
 } from './damage';
-import {
-  createDamageAppliedEvent,
-  createPilotHitEvent,
-  createUnitFellEvent,
-} from './gameEvents';
-import {
-  appendUnitDestroyedEvent,
-  buildDamageStateFromUnit,
-} from './gameSessionAttackResolutionHelpers';
+import { createPilotHitEvent, createUnitFellEvent } from './gameEvents';
+import { appendUnitDestroyedEvent } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
+import {
+  appendPhysicalLocationDamage,
+  resolvePhysicalLocationDamage,
+} from './gameSessionPhysicalDamageEvents';
 import {
   resolveDfaMissFallDamage,
   resolveDfaMissFallPilotDamageAvoidance,
@@ -55,29 +51,26 @@ export function appendDfaMissFallDamage(
     const attacker = currentSession.currentState.units[attackerId];
     if (!attacker || attacker.destroyed) break;
 
-    const damageState = buildDamageStateFromUnit(attacker);
-    const damageResult = resolveDamagePipeline(
-      damageState,
-      cluster.location,
-      cluster.damage,
-    );
-    for (const locationDamage of damageResult.result.locationDamages) {
-      const damageSeq = currentSession.events.length;
-      currentSession = appendEvent(
+    currentSession = appendPhysicalLocationDamage({
+      session: currentSession,
+      turn,
+      unitId: attackerId,
+      sourceUnitId: attackerId,
+      d6Roller,
+      damageResult: resolvePhysicalLocationDamage(
         currentSession,
-        createDamageAppliedEvent(
-          currentSession.id,
-          damageSeq,
-          turn,
-          attackerId,
-          locationDamage.location,
-          locationDamage.damage,
-          locationDamage.armorRemaining,
-          locationDamage.structureRemaining,
-          locationDamage.destroyed,
-        ),
-      );
-    }
+        attacker,
+        cluster.location,
+        cluster.damage,
+        d6Roller,
+      ),
+    });
+  }
+  if (
+    currentSession.currentState.sequencedTurns &&
+    currentSession.currentState.units[attackerId].destroyed
+  ) {
+    return currentSession;
   }
 
   const fallSeq = currentSession.events.length;

@@ -1,13 +1,34 @@
 import {
   GameEventType,
   GamePhase,
+  GameStatus,
   GameSide,
   LockState,
   type IGameSession,
   type IUnitGameState,
 } from '@/types/gameplay';
 
+import { alternatingOrder } from './alternatingOrder';
+import {
+  isEarlyPhysical,
+  physicalWindowStart,
+  physicalResolutionStarted,
+  participatesInPhysicalWindow,
+} from './physicalTiming';
 import { isPhaseActivationEligible } from './unitOperability';
+
+export function assertActiveUnit(session: IGameSession, unitId: string): void {
+  if (
+    session.currentState.sequencedTurns &&
+    (session.currentState.status !== GameStatus.Active ||
+      getActivePhaseUnitId(session) !== unitId)
+  ) {
+    throw new Error('Only the active unit can declare or lock an action');
+  }
+}
+
+/** A refused proposal can be corrected or passed. Engine failures propagate. */
+export class GameplayActionRefused extends Error {}
 
 export const COMMITTED_DECLARATION_REASON = 'unit-already-committed';
 
@@ -19,27 +40,43 @@ export function isActivationComplete(unit: IUnitGameState): boolean {
   );
 }
 
-const PHASE_LOCK_EVENTS: Partial<Record<GamePhase, GameEventType>> = {
+export const PHASE_LOCK_EVENTS: Readonly<
+  Partial<Record<GamePhase, GameEventType>>
+> = {
   [GamePhase.Movement]: GameEventType.MovementLocked,
   [GamePhase.WeaponAttack]: GameEventType.AttackLocked,
   [GamePhase.PhysicalAttack]: GameEventType.PhysicalAttackLocked,
 };
 
+/**
+ * Actors with a phase-lock event in the current window: this turn and phase,
+ * and after the entry edge of the current early or ordinary physical window.
+ * An ejection resolves lockState even if the unit never acted, so only an
+ * actual phase-lock event proves its slot was consumed before it left.
+ */
+export function phaseLockedActors(session: IGameSession): Set<string> {
+  const { phase, turn } = session.currentState;
+  const start = physicalWindowStart(session.currentState);
+  const locked = new Set<string>();
+  for (const event of session.events ?? []) {
+    if (
+      event.actorId &&
+      event.turn === turn &&
+      event.phase === phase &&
+      (!start || event.sequence > start) &&
+      event.type === PHASE_LOCK_EVENTS[phase]
+    )
+      locked.add(event.actorId);
+  }
+  return locked;
+}
+
 /** Eligible actors in alternating order, preserving slots already consumed. */
 export function getPhaseActivationOrder(session: IGameSession): string[] {
-  const { phase, turn, units } = session.currentState;
-  // An ejection resolves lockState even if the unit never acted. Only an
-  // actual phase-lock event proves its slot was consumed before it left.
-  const activated = new Set(
-    (session.events ?? [])
-      .filter(
-        (event) =>
-          event.turn === turn &&
-          event.phase === phase &&
-          event.type === PHASE_LOCK_EVENTS[phase],
-      )
-      .map((event) => event.actorId),
-  );
+  const { phase, units } = session.currentState;
+  const early = isEarlyPhysical(session.currentState);
+  const resolving = physicalResolutionStarted(session);
+  const activated = phaseLockedActors(session);
   const firstMover = session.currentState.firstMover ?? GameSide.Player;
   const opposingSide =
     firstMover === GameSide.Player ? GameSide.Opponent : GameSide.Player;
@@ -49,21 +86,28 @@ export function getPhaseActivationOrder(session: IGameSession): string[] {
     const unit = units[gameUnit.id];
     if (!isPhaseActivationEligible(unit) && !activated.has(gameUnit.id))
       continue;
+    if (
+      phase === GamePhase.PhysicalAttack &&
+      !activated.has(gameUnit.id) &&
+      (resolving || !participatesInPhysicalWindow(session, unit, early))
+    )
+      continue;
     const side = unit?.side ?? gameUnit.side ?? null;
     if (side === firstMover) firstMoverUnits.push(gameUnit.id);
     else if (side === opposingSide) opposingUnits.push(gameUnit.id);
   }
-  const order: string[] = [];
-  const count = Math.max(firstMoverUnits.length, opposingUnits.length);
-  for (let index = 0; index < count; index += 1) {
-    if (firstMoverUnits[index]) order.push(firstMoverUnits[index]);
-    if (opposingUnits[index]) order.push(opposingUnits[index]);
-  }
+  const order = alternatingOrder(firstMoverUnits, opposingUnits);
   return order.filter((unitId) => isPhaseActivationEligible(units[unitId]));
 }
 
 /** Lock state identifies unfinished work; a shrinking roster cannot skip it. */
 export function getActivePhaseUnitId(session: IGameSession): string | null {
+  const { sequencedTurns, phase, status } = session.currentState;
+  if (
+    sequencedTurns &&
+    (status !== GameStatus.Active || !PHASE_LOCK_EVENTS[phase])
+  )
+    return null;
   return (
     getPhaseActivationOrder(session).find((unitId) => {
       const lock = session.currentState.units[unitId].lockState;

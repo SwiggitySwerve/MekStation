@@ -258,10 +258,14 @@ export interface IHexGrid {
   readonly config: IHexGridConfig;
   /** Map of coordinate key to hex */
   readonly hexes: Map<string, IHex>;
+  /** Live projected blockers for forced movement. Never stored in a battle log. */
+  readonly displacementOccupants?: ReadonlyMap<string, readonly string[]>;
   /** Derived for one mover. Never stored in terrain, events or saved sessions. */
   readonly movementOccupancy?: {
     readonly unitId: string;
     readonly origin: IHexCoordinate;
+    /** Alternating rules also check a route returning to an occupied start. */
+    readonly sequencedTurns?: true;
     readonly byHex: ReadonlyMap<string, IMovementStackingDecision>;
   };
 }

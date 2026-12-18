@@ -1,0 +1,63 @@
+# Alternating battles
+
+The new playable sequence is a MekStation house rule approved on 2026-12-16. Its contract is in [the orchestration specification](../../../openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md).
+
+## Authority and compatibility
+
+`battleOpening.ts` validates the opening. `ReplayFidelityVersion.ts` owns the producer releases. Release 4 carries `turnSequence: 'alternating'`, the seed, house rules and deployment contract. The state reducer derives `sequencedTurns` only from the recorded opening. Existing sessions keep their recorded rules. The standalone simulator and historical proof producers continue to use the previous release. There is no turn-limit change.
+
+## One turn
+
+1. `turnSequence.ts` records one initiative roll, applies the existing modifiers and preserves the existing player-side tie break. The winner may lead or defer. A recorded roll without a recorded choice remains pending across recovery.
+2. `gameSessionActivation.ts` filters the roster for eligibility, then `alternatingOrder.ts` interleaves the two sides for each window. A unit must commit or pass before the next can act. A surplus side finishes its remaining units.
+3. Keep movement traces until movement locks. Only show a draft to its owner. Use the viewer's allowed event stream and currently visible tokens for committed routes.
+4. `physicalTiming.ts` and `gamePhaseTransitions.ts` open the optional early window after movement. A unit joins it only with an adjacent enemy and either a qualifying move or Street Fighter. A charge needs a forward run and Death From Above needs a jump without mechanical boosters. Street Fighter allows one otherwise legal melee action here. Every attack must satisfy the physical subsystem. Resolve early damage before shooting. Declaring early spends the turn's melee even on a miss. Passing preserves ordinary melee.
+5. `gameSessionAttackResolution.ts` prepares all committed shots before applying damage. Reserve ammunition once, retain return fire, and fold the deterministic results in order. The review controls read the settled results.
+6. Resolve ordinary adjacent melee among eligible survivors, then heat and end of turn. Identify each physical window by the incoming phase change. Only resolve declarations from that window. A completed window cannot take new orders after displacement.
+7. Declarations in one window resolve in event order against the live board. If an earlier strike has moved either unit out of reach, the later declaration resolves as a void `PhysicalAttackResolved` with the restriction code, such as `TargetNotAdjacent` (`gameSessionPhysicalResolution.ts:112-120`). It rolls no dice (`physicalAttacks/resolution.ts:74-90`) and applies no damage, displacement, charge or Death From Above miss effects. The attacker's melee for the window is still spent.
+
+## Reference boundary
+
+The pinned MegaMek reference in `config/reference-policy/derivation.json` is `48fcb2f64a1b3f2d575707ce5653dad64927b587`. `SpaCatalog.java:111` supplies the identifier `street_fighter`. `resources/megamek/common/options/messages.properties:1510-1511` describes a physical attack during shooting. MekStation explicitly resolves this attack before shooting and bars a second melee. The pilot's admitted ability list controls access. Client input cannot grant an ability.
+
+## Rule sources
+
+None of this sequence is upstream parity. Each rule falls into one of three groups. Java citations are at MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`. MekStation citations are at the current worktree unless they name `origin/main` `ca682cc86f`.
+
+Requested variants, approved 2026-12-16:
+
+- The initiative winner chooses to lead or defer (`turnSequence.ts:31-63`). Upstream has no choice. `TurnOrdered.java:580` sorts by initiative so the lowest roll moves first.
+- Sides alternate one activation at a time, and the larger side then finishes its surplus (`alternatingOrder.ts:14-24`). Upstream allocates `num_turns / min` turns to each side per round (`TurnOrdered.java:681-704`, `TWRulesGame.java:90-93`). With front-loaded initiative it uses the ceiling instead. A larger force therefore moves several units in a block.
+- An early physical window opens after movement and before shooting (`physicalTiming.ts:59-71`, `128-136`). Charges and Death From Above resolve only in that window. Upstream resolves all physical attacks in the single physical phase after firing (`TWPhaseEndManager.java:228-233`).
+- Street Fighter allows one other melee attack in the early window. Declaring it spends that unit's melee for the turn (`physicalTiming.ts:138-163`, `165-174`). Upstream marks `street_fighter` `NOT_IMPLEMENTED` (`SpaCatalog.java:111`), so there is no upstream behaviour to match. Its description places the attack during the weapon attack phase (`messages.properties:1511`), not in a separate earlier window.
+
+Existing local simplifications, present on `origin/main` before this change:
+
+- A tied initiative goes to the player side (`alternatingOrder.ts:10`; previously `origin/main:src/utils/gameplay/gameSessionCore.ts:352-359`). Upstream rerolls tied candidates (`TurnOrdered.java:512-547`).
+- A charge needs a run this turn, with no backward movement (`physicalAttacks/restrictionChargeValidationHelpers.ts:111-120`; on `origin/main` the run rule is documented in `physicalAttacks/restrictionChargePush.ts:96-99`). `movementAttack` repeats this test to choose the early option (`physicalTiming.ts:96-98`). Upstream bars jumping, backward steps, ending prone and evading (`ChargeAttackAction.java:436-456`). It does not require running, so a walking unit can charge.
+
+Actual upstream differences in mechanics:
+
+- Upstream rolls initiative per team or player through `TurnOrdered.rollInitAndResolveTies` (`TurnOrdered.java:413-548`). It also allocates even turns and aero, small-craft and other unit-class turns separately (`TurnOrdered.java:706-911`). MekStation rolls once per side and builds one ground roster.
+- Upstream declares a charge as a `CHARGE` step in the movement path and requires the path to reach the target's hex (`ChargeAttackAction.java:432-434`, `466-491`). MekStation declares the charge after movement locks, from an adjacent hex (`physicalTiming.ts:73-83`, `gameSessionPhysical.ts:132-138`).
+- When an earlier attack has moved the target, upstream still moves a charger into the target's original hex (`TWGameManager.java:15438-15445`) and drops a Death From Above attacker into it (`TWGameManager.java:16980-16992`). In an alternating battle MekStation voids the later charge or Death From Above without moving or dropping the attacker (`gameSessionPhysicalResolution.ts:112-120`). Upstream, like MekStation, requires adjacency when the attack is declared (`ChargeAttackAction.java:190-191`, `DfaAttackAction.java:290-292`). Earlier releases keep their recorded outcome.
+
+## Evade
+
+Evade is a movement type (`movement/declaredMovementState.ts:38-51`), so an evading unit never qualifies for a charge or Death From Above. Its activation rules are a local decision that keeps event streams reproducible. Its attack bars match upstream.
+
+- Shooting: an evading unit keeps its activation. Any shot it declares is recorded as `AttackInvalid` with `AttackerEvading` and rolls no dice (`gameSessionAttackResolutionValidation.ts:159-187`, `gameSessionCore.attack.ts:62-87`, `96-99`). Upstream bars fire from an evading unit other than a DropShip or JumpShip (`ComputeToHitIsImpossible.java:328-331`).
+- Early melee: an adjacent evading unit receives an activation only with Street Fighter (`physicalTiming.ts:146`).
+- Ordinary melee: an adjacent evading unit receives an activation unless it declared in the early window (`physicalTiming.ts:147-162`).
+- In either melee window the alternating engine refuses every declaration without recording an event (`gameSessionPhysical.ts:132-138`, `restrictionValidationShared.ts:175-180`). The unit can only pass. Upstream bars physical attacks while evading (`PhysicalAttackAction.java:103-106`, `ChargeAttackAction.java:453-456`, `DfaAttackAction.java:166-168`).
+- The live controls tell the owner to pass (`src/components/gameplay/turnSequence/turnPresentation.ts:25-41`).
+
+The physical subsystem also enforces rules that this file does not list, such as a target already making a displacement attack (`ChargeAttackAction.java:236-239`) and a target that has not finished moving (`ChargeAttackAction.java:241-246`). The early window always opens after movement, so it meets the second rule.
+
+## Commands and visibility
+
+`InteractiveSession.phases.ts` owns the command boundary. Solo automation shares the campaign action resolver. The multiplayer host validates seats and owns dice, adjudication and audience filtering. An opposing order remains private until its applicable lock. Each physical window reveals only its own orders. Historical review may inspect an intermediate event without advancing the game.
+
+## Movement and displacement
+
+[Movement consequences](../../../openspec/changes/show-movement-consequences/specs/movement-system/spec.md) are selected by the same opening. The [movement rules](movement/README.md) explain legal transit, landing, moving footprints and the preview. A forced displacement uses the live board after earlier resolutions. A hosted preview is advisory and consumes no dice. A refusal due to a hidden occupant must not identify the unit.

@@ -12,6 +12,7 @@
  */
 
 import type {
+  IGameState,
   IMovementCapability,
   IMovementStackingDecision,
   IUnitGameState,
@@ -343,6 +344,7 @@ function resolveUnit(entry: IMovementStackingUnit): IResolvedUnit {
 function hasStackingViolation(
   mover: IResolvedUnit,
   others: readonly IResolvedUnit[],
+  rules?: Pick<IGameState, 'sequencedTurns'>,
 ): boolean {
   let totalUnits = 1;
   let friendlyOthers = 0;
@@ -358,6 +360,10 @@ function hasStackingViolation(
     ) {
       continue;
     }
+    // Sequenced matches deliberately disallow the mixed-unit stops permitted
+    // by Compute.java:686-727 (48fcb2f64). Overflight and transit are separate.
+    // @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
+    if (rules?.sequencedTurns) return true;
     if (mover.isStackingMek && other.isStackingMek) {
       const grappledExempt =
         mover.isMek &&
@@ -388,6 +394,7 @@ function hasStackingViolation(
 export function movementStackingDecision(
   mover: IMovementStackingUnit,
   occupants: readonly IMovementStackingUnit[],
+  rules?: Pick<IGameState, 'sequencedTurns'>,
 ): IMovementStackingDecision {
   if (isAirborneAeroOrSpace(mover.unit)) return ALL_ALLOWED;
 
@@ -404,7 +411,7 @@ export function movementStackingDecision(
   }
   if (others.length === 0) return ALL_ALLOWED;
 
-  const stackingViolation = hasStackingViolation(moverResolved, others);
+  const stackingViolation = hasStackingViolation(moverResolved, others, rules);
   let blockedByEnemyMekEntry = false;
   let blockedByEnemyExit = false;
   let blockedByLargeSupportExit = false;

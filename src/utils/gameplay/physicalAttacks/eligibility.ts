@@ -21,13 +21,18 @@
  * @spec openspec/changes/add-physical-attack-phase-ui/specs/physical-attack-system/spec.md
  */
 
-import { type IUnitGameState, MovementType } from '@/types/gameplay';
+import {
+  type IUnitGameState,
+  type IGameState,
+  MovementType,
+} from '@/types/gameplay';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
 import type { IEligibilityContext } from './eligibilityContext';
 import type { IPhysicalAttackOption } from './types';
 
 import { hexDistance } from '../hexMath';
+import { physicalTypeAllowed, isAdjacentEnemy } from '../physicalTiming';
 import { buildEligibilityAttackOptions } from './eligibilityAttackOptions';
 import { buildEligibilityBaseInput } from './eligibilityBaseInput';
 
@@ -43,12 +48,14 @@ export function getEligiblePhysicalAttacks(
   attacker: IUnitGameState | null,
   target: IUnitGameState | null,
   context: IEligibilityContext,
+  state?: IGameState,
 ): readonly IPhysicalAttackOption[] {
   if (!attacker || !target) return [];
   if (attacker.destroyed || !getUnitOperability(target).onField) {
     return [];
   }
 
+  if (state?.sequencedTurns && !isAdjacentEnemy(attacker, target)) return [];
   const targetDistance = hexDistance(attacker.position, target.position);
   if (targetDistance > 1) return [];
 
@@ -59,7 +66,7 @@ export function getEligiblePhysicalAttacks(
     targetDistance,
   });
 
-  return buildEligibilityAttackOptions({
+  const options = buildEligibilityAttackOptions({
     baseInput,
     context,
     targetDistance,
@@ -67,4 +74,9 @@ export function getEligiblePhysicalAttacks(
     chargeAttackerJumpedThisTurn:
       attacker.movementThisTurn === MovementType.Jump,
   });
+  return state?.sequencedTurns
+    ? options.filter((option) =>
+        physicalTypeAllowed(state, attacker, option.attackType),
+      )
+    : options;
 }

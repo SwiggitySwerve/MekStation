@@ -65,20 +65,42 @@ export function createMovementDeclaredEvent(
   input: ICreateMovementDeclaredEventInput | string,
   ...legacy: [] | MovementDeclaredLegacyArgs
 ): IGameEvent {
+  const declaration = movementDeclaredInput(input, legacy);
+  const { gameId, sequence, turn, unitId } = declaration;
+  return {
+    ...createEventBase(
+      gameId,
+      sequence,
+      GameEventType.MovementDeclared,
+      turn,
+      GamePhase.Movement,
+      unitId,
+    ),
+    payload: movementDeclaredPayload(declaration),
+  };
+}
+
+/**
+ * Build exactly the payload Lock In records without creating an event, ID or clock reading.
+ * @spec openspec/changes/show-movement-consequences/specs/tactical-movement-intent/spec.md
+ */
+export function movementDeclaredPayload(
+  input: Omit<
+    ICreateMovementDeclaredEventInput,
+    'gameId' | 'sequence' | 'turn'
+  >,
+): IMovementDeclaredPayload {
   const {
     facing,
     from,
-    gameId,
     heatGenerated,
     movementType,
     mpUsed,
     options,
     path,
-    sequence,
     to,
-    turn,
     unitId,
-  } = movementDeclaredInput(input, legacy);
+  } = input;
   const mode = movementAnimationModeForType(movementType);
   const conversionStepCount = normalizedConversionStepCount(
     options?.conversionStepCount,
@@ -99,7 +121,7 @@ export function createMovementDeclaredEvent(
     conversionStepCount,
     conversionMpCost,
   );
-  const payload: IMovementDeclaredPayload = {
+  return {
     unitId,
     from,
     to,
@@ -163,18 +185,6 @@ export function createMovementDeclaredEvent(
           netDisplacement: 0,
         }
       : {}),
-  };
-
-  return {
-    ...createEventBase(
-      gameId,
-      sequence,
-      GameEventType.MovementDeclared,
-      turn,
-      GamePhase.Movement,
-      unitId,
-    ),
-    payload,
   };
 }
 

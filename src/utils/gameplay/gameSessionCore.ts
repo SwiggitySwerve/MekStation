@@ -25,14 +25,11 @@ import {
   type IBattleContinuation,
 } from './battleOpening';
 import { type IC3NetworkState } from './c3Network';
-import { type D6Roller, defaultD6Roller } from './diceTypes';
 import {
   createAttackLockedEvent,
   createGameCreatedEvent,
   createGameEndedEvent,
   createGameStartedEvent,
-  createInitiativeOrderSetEvent,
-  createInitiativeRolledEvent,
   createMovementLockedEvent,
   createPhaseChangedEvent,
   createPhysicalAttackLockedEvent,
@@ -42,7 +39,10 @@ import {
   isTurnBoundary,
   nextPhase as nextPhaseInOrder,
 } from './gamePhaseTransitions';
-import { getActivePhaseUnitId } from './gameSessionActivation';
+import {
+  assertActiveUnit,
+  getActivePhaseUnitId,
+} from './gameSessionActivation';
 import { appendAttackRevealIfReady } from './gameSessionAttackReveal';
 export {
   getActivePhaseUnitId,
@@ -50,10 +50,6 @@ export {
 } from './gameSessionActivation';
 import { appendEvent } from './gameSessionEvents';
 import { allUnitsLocked, deriveFoldedState } from './gameState';
-import {
-  calculateSideInitiativeModifier,
-  hasSideTacticalGeniusInitiativeReroll,
-} from './initiativeModifiers';
 import { isPhaseActivationEligible } from './unitOperability';
 export { declareAttack } from './gameSessionCore.attack';
 export {
@@ -62,6 +58,8 @@ export {
 } from './gameSessionCore.movement';
 
 export interface ICreateGameSessionOptions {
+  /** Explicit at a live launch. Recovery reads the recorded producer. */
+  readonly sequencedTurns?: boolean;
   readonly id?: string;
   readonly createdAt?: string;
   readonly hostPeerId?: string | null;
@@ -94,6 +92,7 @@ export function createGameSession(
   const stamped = stampReplayBvTotal(
     createGameCreatedEvent({
       gameId: id,
+      sequencedTurns: options.sequencedTurns,
       config,
       units,
       encounterMeta: options.encounterMeta,
@@ -266,7 +265,14 @@ export function getNextPhase(currentPhase: GamePhase): GamePhase {
 
 export function advancePhase(session: IGameSession): IGameSession {
   const { phase, turn } = session.currentState;
-  const nextPhase = getNextPhase(phase);
+  if (session.currentState.sequencedTurns && !canAdvancePhase(session)) {
+    throw new Error(
+      phase === GamePhase.Initiative
+        ? 'Roll initiative and choose the order first'
+        : 'Unit activations pending',
+    );
+  }
+  const nextPhase = nextPhaseInOrder(phase, session);
   const nextTurn = isTurnBoundary(phase, nextPhase) ? turn + 1 : turn;
 
   const sequence = session.events.length;
@@ -288,112 +294,31 @@ export function canAdvancePhase(session: IGameSession): boolean {
     return false;
   }
 
+  if (session.currentState.sequencedTurns && phase === GamePhase.Initiative) {
+    return (
+      !!session.currentState.initiativeWinner &&
+      !!session.currentState.firstMover
+    );
+  }
+
   if (
     phase === GamePhase.Movement ||
     phase === GamePhase.WeaponAttack ||
     phase === GamePhase.PhysicalAttack
   ) {
-    return allUnitsLocked(session.currentState);
+    return session.currentState.sequencedTurns
+      ? getActivePhaseUnitId(session) === null
+      : allUnitsLocked(session.currentState);
   }
 
   return true;
 }
 
-export function roll2d6(diceRoller: D6Roller = defaultD6Roller): number {
-  return diceRoller() + diceRoller();
-}
-
-export interface IInitiativeRollOptions {
-  readonly tacticalGeniusRerollSide?: GameSide;
-}
-
-export function rollInitiative(
-  session: IGameSession,
-  movesFirst?: GameSide,
-  diceRoller: D6Roller = defaultD6Roller,
-  options: IInitiativeRollOptions = {},
-): IGameSession {
-  if (session.currentState.phase !== GamePhase.Initiative) {
-    throw new Error('Not in initiative phase');
-  }
-
-  // Per `add-quick-resolve-monte-carlo`: accept an injectable D6 roller
-  // so the Monte Carlo wrapper can drive initiative deterministically
-  // from a SeededRandom. Default preserves prior behavior (Math.random).
-  const initialPlayerRoll = roll2d6(diceRoller);
-  const initialOpponentRoll = roll2d6(diceRoller);
-  let playerRoll = initialPlayerRoll;
-  let opponentRoll = initialOpponentRoll;
-  const tacticalGeniusRerollSide =
-    options.tacticalGeniusRerollSide &&
-    hasSideTacticalGeniusInitiativeReroll(
-      session.currentState,
-      options.tacticalGeniusRerollSide,
-    )
-      ? options.tacticalGeniusRerollSide
-      : undefined;
-
-  if (tacticalGeniusRerollSide === GameSide.Player) {
-    playerRoll = roll2d6(diceRoller);
-  } else if (tacticalGeniusRerollSide === GameSide.Opponent) {
-    opponentRoll = roll2d6(diceRoller);
-  }
-  const playerModifier = calculateSideInitiativeModifier(
-    session.currentState,
-    GameSide.Player,
-  );
-  const opponentModifier = calculateSideInitiativeModifier(
-    session.currentState,
-    GameSide.Opponent,
-  );
-  const playerTotal = playerRoll + playerModifier;
-  const opponentTotal = opponentRoll + opponentModifier;
-
-  let winner: GameSide;
-  if (playerTotal > opponentTotal) {
-    winner = GameSide.Player;
-  } else if (opponentTotal > playerTotal) {
-    winner = GameSide.Opponent;
-  } else {
-    winner = GameSide.Player;
-  }
-
-  const actualMovesFirst =
-    movesFirst ??
-    (winner === GameSide.Player ? GameSide.Opponent : GameSide.Player);
-
-  const sequence = session.events.length;
-  const { turn } = session.currentState;
-  const initiativeRolledEvent = createInitiativeRolledEvent(
-    session.id,
-    sequence,
-    turn,
-    playerRoll,
-    opponentRoll,
-    winner,
-    actualMovesFirst,
-    { playerModifier, opponentModifier },
-    tacticalGeniusRerollSide
-      ? {
-          side: tacticalGeniusRerollSide,
-          originalPlayerRoll: initialPlayerRoll,
-          originalOpponentRoll: initialOpponentRoll,
-        }
-      : undefined,
-  );
-  const initiativeOrderSetEvent = createInitiativeOrderSetEvent(
-    session.id,
-    sequence + 1,
-    turn,
-    winner,
-    actualMovesFirst,
-  );
-
-  return appendEvent(
-    appendEvent(session, initiativeRolledEvent),
-    initiativeOrderSetEvent,
-  );
-}
+export {
+  roll2d6,
+  rollInitiative,
+  type IInitiativeRollOptions,
+} from './turnSequence';
 
 export function lockMovement(
   session: IGameSession,
@@ -405,6 +330,7 @@ export function lockMovement(
 
   const sequence = session.events.length;
   const { turn } = session.currentState;
+  assertActiveUnit(session, unitId);
   const event = createMovementLockedEvent(session.id, sequence, turn, unitId);
 
   return appendEvent(session, event);
@@ -425,6 +351,7 @@ export function lockAttack(
 
   const sequence = session.events.length;
   const { turn } = session.currentState;
+  assertActiveUnit(session, unitId);
   const event = createAttackLockedEvent(session.id, sequence, turn, unitId);
 
   return appendAttackRevealIfReady(appendEvent(session, event), unitId);
@@ -471,6 +398,23 @@ export function lockPhysicalAttack(
     session,
     createPhysicalAttackLockedEvent(session.id, sequence, turn, unitId),
   );
+}
+
+export function passPhaseActivation(
+  session: IGameSession,
+  unitId: string,
+): IGameSession {
+  assertActiveUnit(session, unitId);
+  switch (session.currentState.phase) {
+    case GamePhase.Movement:
+      return lockMovement(session, unitId);
+    case GamePhase.WeaponAttack:
+      return lockAttack(session, unitId);
+    case GamePhase.PhysicalAttack:
+      return lockPhysicalAttack(session, unitId);
+    default:
+      throw new Error('No activation to pass');
+  }
 }
 
 function assertCanRequestSpot(
@@ -520,6 +464,7 @@ export function requestSpot(
   targetId: string,
 ): IGameSession {
   assertCanRequestSpot(session, unitId, targetId);
+  assertActiveUnit(session, unitId);
 
   const sequence = session.events.length;
   const { turn } = session.currentState;

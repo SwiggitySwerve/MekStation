@@ -7,12 +7,15 @@ import type { IGameCreatedPayload } from '@/types/gameplay/GameSessionInterfaces
 
 import { validateBattleFlags } from '@/types/gameplay/HouseRules';
 import {
-  RECORDED_BATTLE_RELEASE,
+  LIVE_TURN_RELEASE,
   isReplayFidelityRuleEnabled,
   readReplayFidelityVersion,
 } from '@/types/gameplay/ReplayFidelityVersion';
 
-import { recordedGameCreatedSchema } from './CombatLifecycleBaselineSchemaPack';
+import {
+  recordedGameCreatedSchema,
+  liveGameCreatedSchema,
+} from './CombatLifecycleBaselineSchemaPack';
 import { deepFreeze, eventStorageCopy } from './eventValues';
 
 const verifiedOpenings = new WeakSet<IGameCreatedPayload>();
@@ -23,6 +26,7 @@ export function isVerifiedOpening(payload: IGameCreatedPayload): boolean {
 
 function hasPrivateBattleFields(payload: IGameCreatedPayload): boolean {
   return (
+    Object.hasOwn(payload, 'turnSequence') ||
     Object.hasOwn(payload.config ?? {}, 'houseRules') ||
     (payload.units?.some((unit) => Object.hasOwn(unit, 'campaignCondition')) ??
       false)
@@ -31,16 +35,10 @@ function hasPrivateBattleFields(payload: IGameCreatedPayload): boolean {
 
 export function battleRuleEnabled(
   payload: IGameCreatedPayload,
-  name: keyof typeof RECORDED_BATTLE_RELEASE.rules,
+  name: keyof typeof LIVE_TURN_RELEASE.rules,
 ): boolean {
-  const version = readReplayFidelityVersion(
-    payload,
-    RECORDED_BATTLE_RELEASE.writer,
-  );
-  return isReplayFidelityRuleEnabled(
-    version,
-    RECORDED_BATTLE_RELEASE.rules[name],
-  );
+  const version = readReplayFidelityVersion(payload, LIVE_TURN_RELEASE.writer);
+  return isReplayFidelityRuleEnabled(version, LIVE_TURN_RELEASE.rules[name]);
 }
 
 /** Preserve historical payloads by reference. Never upgrade them implicitly. */
@@ -51,14 +49,17 @@ export function readBattleOpening(
   if (!battleRuleEnabled(payload, 'recordedHouseRules')) {
     if (hasPrivateBattleFields(payload))
       throw new Error(
-        'houseRules and campaignCondition require a recorded battle opening',
+        'houseRules, campaignCondition and turnSequence require a recorded battle opening',
       );
     return payload;
   }
   // Validate the exact detached image a new process will read, retaining
   // the producer's key order. A caller's own freeze proves nothing.
   const detached = eventStorageCopy(payload);
-  recordedGameCreatedSchema.parse(detached);
+  const schema = battleRuleEnabled(detached, 'sequencedTurns')
+    ? liveGameCreatedSchema
+    : recordedGameCreatedSchema;
+  schema.parse(detached);
   validateBattleFlags(detached.config.optionalRules);
   deepFreeze(detached);
   verifiedOpenings.add(detached);

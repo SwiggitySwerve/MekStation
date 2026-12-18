@@ -28,6 +28,7 @@ import { ammoCapacityByBin } from '@/types/gameplay/AmmoTypes';
 import { campaignConditionSchema } from '@/types/gameplay/CampaignCondition';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import {
+  LIVE_TURN_RELEASE,
   RECORDED_BATTLE_RELEASE,
   validateReplayFidelityVersion,
 } from '@/types/gameplay/ReplayFidelityVersion';
@@ -214,6 +215,12 @@ export const recordedGameCreatedSchema = COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS[
   replayFidelityVersion: z.literal(RECORDED_BATTLE_RELEASE.writer),
   config: recordedGameConfigSchema,
   units: z.array(recordedGameUnitSchema),
+});
+
+/** Keep the producer 3 schema fixed. Require explicit consent to the new order. */
+export const liveGameCreatedSchema = recordedGameCreatedSchema.extend({
+  replayFidelityVersion: z.literal(LIVE_TURN_RELEASE.writer),
+  turnSequence: z.literal('alternating'),
 });
 
 /** The eight runtime discriminant values this pack registers. */

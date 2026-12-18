@@ -26,6 +26,7 @@ import {
   resolveAllPSRs,
 } from './pilotingSkillRolls';
 import { projectPsrResolutionTarget } from './pilotingSkillRolls/eventTargets';
+import { buildPsrUnitModifierInputs } from './pilotingSkillRolls/unitModifierInputs';
 
 const DEFAULT_FALL_LOCATION = 'center_torso';
 
@@ -180,18 +181,7 @@ function resolveBatchedPsr(
     context.componentDamage,
     context.unitState.pilotWounds,
     context.d6Roller,
-    {
-      unitQuirks: context.unitState.unitQuirks ?? context.unit.unitQuirks ?? [],
-      pilotAbilities:
-        context.unitState.abilities ?? context.unit.abilities ?? [],
-      neuralInterfaceActive: context.unitState.neuralInterfaceActive,
-      neuralInterfaceMode: context.unitState.neuralInterfaceMode,
-      hasDNICockpitMod: context.unitState.hasDNICockpitMod,
-      isQuadMek: context.unitState.isQuad ?? context.unit.isQuad ?? false,
-      isTripodMek: context.unitState.isTripod ?? context.unit.isTripod,
-      destroyedLocations: context.unitState.destroyedLocations,
-      unitType: context.unitState.unitType ?? context.unit.unitType,
-    },
+    buildPsrUnitModifierInputs(context.unitState, context.unit),
   );
 
   let currentSession = appendBatchedPsrResults(session, context, batchResult);

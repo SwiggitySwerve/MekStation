@@ -37,6 +37,8 @@ export type CustomUnitDefinitionReader = (
  * Configuration for the GameEngine.
  */
 export interface IGameEngineConfig {
+  /** Start new interactive sessions on the alternating turn release. */
+  readonly sequencedTurns?: boolean;
   /** Map hex grid radius (default: 7) */
   readonly mapRadius?: number;
   /** Maximum turns before draw (default: 30) */

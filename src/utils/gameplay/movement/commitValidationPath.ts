@@ -22,7 +22,11 @@ import {
 import { calculateGroundPathTurningMpCost } from './eventPath';
 import { lateralShiftMpSurcharge } from './eventPathDecomposition';
 import { movementModeForPath } from './mode';
-import { canPassMovementHex } from './movementAccess';
+import {
+  canEndMovementAt,
+  canPassMovementHex,
+  leavesMovementOrigin,
+} from './movementAccess';
 import { hexHasPavementRoadBonusSurface } from './pathfinding';
 
 export type ISuppliedMovementPathValidation =
@@ -130,6 +134,19 @@ export function validateSuppliedMovementPath(input: {
       reason: 'InvalidPath',
       details:
         'Committed movement path must start at the unit and end at the destination',
+    };
+  }
+
+  if (
+    input.grid.movementOccupancy?.sequencedTurns &&
+    hexEquals(input.from, input.to) &&
+    leavesMovementOrigin(input.from, input.to, input.path) &&
+    !canEndMovementAt(input.grid, input.to, input.movementType)
+  ) {
+    return {
+      valid: false,
+      reason: 'DestinationOccupied',
+      details: 'Destination hex is occupied',
     };
   }
 

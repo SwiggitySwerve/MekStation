@@ -86,6 +86,16 @@ export const PILOTING_SPAS: readonly ISPADefinition[] = [
     pipelines: ['to-hit'],
     category: 'defensive',
   }),
+  // MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 SpaCatalog.java:111.
+  // The earlier timing is a MekStation house rule. See gameplay/RULES.md.
+  piloting({
+    id: 'street_fighter',
+    displayName: 'Street Fighter',
+    description:
+      'In alternating battles, make one adjacent melee attack before shooting instead of after it.',
+    source: 'Unofficial',
+    pipelines: ['special'],
+  }),
   piloting({
     id: 'tm_forest_ranger',
     displayName: 'Terrain Master: Forest Ranger',

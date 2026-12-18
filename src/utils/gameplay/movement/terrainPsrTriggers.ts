@@ -17,7 +17,6 @@ import {
   createEnteringWaterPSR,
   createIcePSR,
   createRubblePSR,
-  createSkiddingPSR,
   createSwampBogDownPSR,
 } from '@/utils/gameplay/pilotingSkillRolls';
 import {
@@ -26,12 +25,12 @@ import {
   normalizedKey,
 } from '@/utils/unit/mekUnitTypeTokens';
 
-import { movementModeForPath } from './mode';
 import {
   isQuadVeeVehicleFallBlocked,
   normalizedConversionMode,
   type IQuadVeeFallBlockOptions,
 } from './runtimeConversionMode';
+import { planSkiddingPSRs } from './skidPsr';
 import {
   hasOverloadedBuildingFeature,
   hasTerrainFeature,
@@ -78,6 +77,34 @@ export type MovementTerrainEffect =
 
 export const JUMPED_INTO_BOG_DOWN_REASON = 'Jumped into bog-down terrain';
 
+/** One planned terrain effect with the movement step that raised it. */
+export interface IPlannedMovementTerrainEffect {
+  readonly effect: MovementTerrainEffect;
+  readonly step: TerrainBearingMovementStep;
+}
+
+/** Inputs to the movement terrain planner. */
+export interface IMovementTerrainPlanOptions {
+  readonly grid: IHexGrid;
+  readonly unitId: string;
+  readonly unit: ITerrainPsrMover | undefined;
+  readonly movementType: MovementType;
+  readonly movementMode?: MovementMotiveMode;
+  readonly unitHeightProfile?: MovementUnitHeightProfile;
+  readonly convertingNow?: boolean;
+  /**
+   * Producer 4 (sequenced-turn battles) skid rules, documented on
+   * `planSkiddingPSRs`: one check per hex turned in, no check for rotations
+   * made right after standing up, and a paved road or bridge counts as
+   * pavement. Producers 1-3 and the standalone runner leave it off and keep
+   * their recorded behavior.
+   */
+  readonly sequencedTurnSkids?: boolean;
+  /** The move began by standing up; read only with `sequencedTurnSkids`. */
+  readonly startsAfterStanding?: boolean;
+  readonly steps: readonly TerrainBearingMovementStep[];
+}
+
 type TerrainPsrContext = {
   readonly grid: IHexGrid;
   readonly movementType: MovementType;
@@ -93,16 +120,9 @@ type TerrainPsrContext = {
   readonly movementMode?: MovementMotiveMode;
   readonly enteredFeatures: readonly ITerrainFeature[];
   readonly fromFeatures: readonly ITerrainFeature[];
+  readonly sequencedTurnSkids?: boolean;
+  readonly startsAfterStanding?: boolean;
 };
-
-const movementBeforeSkidModifiers: readonly (readonly [number, number])[] = [
-  [24, 6],
-  [17, 5],
-  [10, 4],
-  [7, 2],
-  [4, 1],
-  [2, 0],
-];
 
 /**
  * Motive modes that never roll for entering water: MegaMek 48fcb2f64
@@ -125,16 +145,19 @@ const WATER_ENTRY_EXEMPT_MODES: ReadonlySet<MovementMotiveMode> = new Set([
  * The single producer of movement terrain PSRs. Both the standalone runner and
  * the interactive session apply these effects; neither re-derives them.
  */
-export function planMovementTerrainEffects(options: {
-  readonly grid: IHexGrid;
-  readonly unitId: string;
-  readonly unit: ITerrainPsrMover | undefined;
-  readonly movementType: MovementType;
-  readonly movementMode?: MovementMotiveMode;
-  readonly unitHeightProfile?: MovementUnitHeightProfile;
-  readonly convertingNow?: boolean;
-  readonly steps: readonly TerrainBearingMovementStep[];
-}): readonly MovementTerrainEffect[] {
+export function planMovementTerrainEffects(
+  options: IMovementTerrainPlanOptions,
+): readonly MovementTerrainEffect[] {
+  return planMovementTerrainEffectSteps(options).map(({ effect }) => effect);
+}
+
+/**
+ * The same plan as `planMovementTerrainEffects`, with the step that raised
+ * each effect, so a pre-lock forecast can place it on the map.
+ */
+export function planMovementTerrainEffectSteps(
+  options: IMovementTerrainPlanOptions,
+): readonly IPlannedMovementTerrainEffect[] {
   const { grid, movementMode, movementType, steps, unit, unitId } = options;
   const unitCanFall = canFall(unit, {
     movementMode,
@@ -144,7 +167,7 @@ export function planMovementTerrainEffects(options: {
   });
   const unitCanSkid =
     isBattleMechLikeUnitType(unit?.unitType) && unit?.prone !== true;
-  const effects: MovementTerrainEffect[] = [];
+  const effects: IPlannedMovementTerrainEffect[] = [];
   let stuck = unit?.isStuck === true;
 
   for (const step of steps) {
@@ -164,9 +187,12 @@ export function planMovementTerrainEffects(options: {
     ) {
       stuck = true;
       effects.push({
-        kind: 'stuck',
-        reason: JUMPED_INTO_BOG_DOWN_REASON,
-        reasonCode: PSRTrigger.SwampBogDown,
+        effect: {
+          kind: 'stuck',
+          reason: JUMPED_INTO_BOG_DOWN_REASON,
+          reasonCode: PSRTrigger.SwampBogDown,
+        },
+        step,
       });
       continue;
     }
@@ -182,8 +208,10 @@ export function planMovementTerrainEffects(options: {
       canFall: unitCanFall,
       canSkid: unitCanSkid,
       movementMode,
+      sequencedTurnSkids: options.sequencedTurnSkids,
+      startsAfterStanding: options.startsAfterStanding,
     })) {
-      effects.push({ kind: 'psr', psr });
+      effects.push({ effect: { kind: 'psr', psr }, step });
     }
   }
 
@@ -205,7 +233,7 @@ function terrainPSRsForStep(
     ...recklessIcePSRs(context),
     ...swampBogDownPSRs(context),
     ...buildingCollapsePSRs(context),
-    ...skiddingPSRs(context),
+    ...planSkiddingPSRs(context),
   ];
 }
 
@@ -369,36 +397,6 @@ function buildingCollapsePSRs(
   return [createBuildingCollapsePSR(context.unitId, context.stepIndex)];
 }
 
-/**
- * MegaMek 48fcb2f64 `Entity.checkSkid` (Entity.java:9459-9534) and
- * `MovePathHandler.java:3621-3665` do not gate skidding on `canFall()`: a
- * standing QuadVee running and turning on pavement/ice in tracked/wheeled
- * vehicle mode still takes a skid check (without falling on failure per
- * `TWGameManager.java:9369`). Non-Mek vehicle terrain outcomes remain
- * unrepresented (`isBattleMechLikeUnitType`).
- */
-function skiddingPSRs(context: TerrainPsrContext): readonly IPendingPSR[] {
-  if (
-    !context.canSkid ||
-    context.step.kind !== 'turn' ||
-    movementModeForPath(context.movementType) !== 'run' ||
-    !isSkidTerrain(
-      terrainFeaturesFromTag(terrainAt(context.grid, context.step.at)),
-    )
-  ) {
-    return [];
-  }
-  return [
-    createSkiddingPSR(
-      context.unitId,
-      context.step.index,
-      calculateMovementBeforeSkidModifier(
-        countHexesMovedBeforeStep(context.steps, context.step.index),
-      ),
-    ),
-  ];
-}
-
 function isJumpIntoSwampBogDown(
   grid: IHexGrid,
   movementType: MovementType,
@@ -416,23 +414,6 @@ function isJumpIntoSwampBogDown(
     !hasTerrainFeature(fromFeatures, TerrainType.Swamp) &&
     !hasTerrainFeature(enteredFeatures, TerrainType.Pavement)
   );
-}
-
-function countHexesMovedBeforeStep(
-  steps: readonly TerrainBearingMovementStep[],
-  stepIndex: number,
-): number {
-  return steps.filter(
-    (candidate) =>
-      candidate.index < stepIndex &&
-      (candidate.kind === 'forward' ||
-        candidate.kind === 'lateral' ||
-        candidate.kind === 'jump'),
-  ).length;
-}
-
-function calculateMovementBeforeSkidModifier(distance: number): number {
-  return movementBeforeSkidModifiers.find(([min]) => distance > min)?.[1] ?? -1;
 }
 
 /**
@@ -470,10 +451,3 @@ function isLamFighterFallBlocked(
 }
 
 export { isBattleMechLikeUnitType };
-
-function isSkidTerrain(terrainFeatures: readonly ITerrainFeature[]): boolean {
-  return (
-    hasTerrainFeature(terrainFeatures, TerrainType.Pavement) ||
-    hasTerrainFeature(terrainFeatures, TerrainType.Ice)
-  );
-}
