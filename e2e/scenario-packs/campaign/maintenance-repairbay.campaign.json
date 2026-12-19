@@ -16,9 +16,7 @@
           "id": "ff-team-force-1",
           "name": "Fixture Patrol Team 1",
           "subForceIds": [],
-          "unitIds": [
-            "ff-roster-unit-1"
-          ],
+          "unitIds": ["ff-roster-unit-1"],
           "forceType": "Standard",
           "formationLevel": "Lance",
           "createdAt": "3025-06-13T00:00:00.000Z",
@@ -31,9 +29,7 @@
           "id": "ff-team-force-2",
           "name": "Fixture Patrol Team 2",
           "subForceIds": [],
-          "unitIds": [
-            "ff-roster-unit-2"
-          ],
+          "unitIds": ["ff-roster-unit-2"],
           "forceType": "Standard",
           "formationLevel": "Lance",
           "createdAt": "3025-06-13T00:00:00.000Z",
@@ -46,9 +42,7 @@
           "id": "ff-team-force-3",
           "name": "Fixture Patrol Team 3",
           "subForceIds": [],
-          "unitIds": [
-            "ff-roster-unit-3"
-          ],
+          "unitIds": ["ff-roster-unit-3"],
           "forceType": "Standard",
           "formationLevel": "Lance",
           "createdAt": "3025-06-13T00:00:00.000Z",
@@ -61,9 +55,7 @@
           "id": "ff-team-force-4",
           "name": "Fixture Patrol Team 4",
           "subForceIds": [],
-          "unitIds": [
-            "ff-roster-unit-4"
-          ],
+          "unitIds": ["ff-roster-unit-4"],
           "forceType": "Standard",
           "formationLevel": "Lance",
           "createdAt": "3025-06-13T00:00:00.000Z",
@@ -76,9 +68,7 @@
           "id": "ff-team-force-5",
           "name": "Fixture Patrol Team 5",
           "subForceIds": [],
-          "unitIds": [
-            "ff-roster-unit-5"
-          ],
+          "unitIds": ["ff-roster-unit-5"],
           "forceType": "Standard",
           "formationLevel": "Lance",
           "createdAt": "3025-06-13T00:00:00.000Z",
@@ -91,9 +81,7 @@
           "id": "ff-team-force-6",
           "name": "Fixture Patrol Team 6",
           "subForceIds": [],
-          "unitIds": [
-            "ff-roster-unit-6"
-          ],
+          "unitIds": ["ff-roster-unit-6"],
           "forceType": "Standard",
           "formationLevel": "Lance",
           "createdAt": "3025-06-13T00:00:00.000Z",
@@ -106,9 +94,7 @@
           "id": "ff-team-force-7",
           "name": "Fixture Patrol Team 7",
           "subForceIds": [],
-          "unitIds": [
-            "ff-roster-unit-7"
-          ],
+          "unitIds": ["ff-roster-unit-7"],
           "forceType": "Standard",
           "formationLevel": "Lance",
           "createdAt": "3025-06-13T00:00:00.000Z",
@@ -121,9 +107,7 @@
           "id": "ff-team-force-8",
           "name": "Fixture Patrol Team 8",
           "subForceIds": [],
-          "unitIds": [
-            "ff-roster-unit-8"
-          ],
+          "unitIds": ["ff-roster-unit-8"],
           "forceType": "Standard",
           "formationLevel": "Lance",
           "createdAt": "3025-06-13T00:00:00.000Z",
@@ -136,9 +120,7 @@
           "id": "ff-team-force-9",
           "name": "Fixture Patrol Team 9",
           "subForceIds": [],
-          "unitIds": [
-            "ff-roster-unit-9"
-          ],
+          "unitIds": ["ff-roster-unit-9"],
           "forceType": "Standard",
           "formationLevel": "Lance",
           "createdAt": "3025-06-13T00:00:00.000Z",
@@ -151,9 +133,7 @@
           "id": "ff-team-force-10",
           "name": "Fixture Patrol Team 10",
           "subForceIds": [],
-          "unitIds": [
-            "ff-roster-unit-10"
-          ],
+          "unitIds": ["ff-roster-unit-10"],
           "forceType": "Standard",
           "formationLevel": "Lance",
           "createdAt": "3025-06-13T00:00:00.000Z",
@@ -166,9 +146,7 @@
           "id": "ff-team-force-11",
           "name": "Fixture Patrol Team 11",
           "subForceIds": [],
-          "unitIds": [
-            "ff-roster-unit-11"
-          ],
+          "unitIds": ["ff-roster-unit-11"],
           "forceType": "Standard",
           "formationLevel": "Lance",
           "createdAt": "3025-06-13T00:00:00.000Z",
@@ -1454,9 +1432,7 @@
         "pilotsMia": 0,
         "salvageValueSecured": 0,
         "repairTicketsCreated": 12,
-        "contractsClosed": [
-          "fast-forward-fixture-contract"
-        ]
+        "contractsClosed": ["fast-forward-fixture-contract"]
       }
     ],
     "loans": [],

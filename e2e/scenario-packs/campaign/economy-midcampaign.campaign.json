@@ -16,9 +16,7 @@
           "id": "ff-team-force-1",
           "name": "Fixture Patrol Team 1",
           "subForceIds": [],
-          "unitIds": [
-            "ff-roster-unit-1"
-          ],
+          "unitIds": ["ff-roster-unit-1"],
           "forceType": "Standard",
           "formationLevel": "Lance",
           "createdAt": "3025-06-13T00:00:00.000Z",
@@ -347,9 +345,7 @@
       }
     },
     "pendingBattleOutcomes": [],
-    "processedBattleIds": [
-      "3ee4ee43-f657-478d-ae8a-29bdb84169c4"
-    ],
+    "processedBattleIds": ["3ee4ee43-f657-478d-ae8a-29bdb84169c4"],
     "battleUnitManifests": {},
     "dailyBattleAudit": [
       {
@@ -362,9 +358,7 @@
         "pilotsMia": 0,
         "salvageValueSecured": 0,
         "repairTicketsCreated": 0,
-        "contractsClosed": [
-          "fast-forward-fixture-contract"
-        ]
+        "contractsClosed": ["fast-forward-fixture-contract"]
       }
     ],
     "loans": [],
@@ -401,9 +395,7 @@
         "occurredAt": "3025-06-14T00:00:00.000Z"
       }
     ],
-    "moraleCountedMatchIds": [
-      "3ee4ee43-f657-478d-ae8a-29bdb84169c4"
-    ]
+    "moraleCountedMatchIds": ["3ee4ee43-f657-478d-ae8a-29bdb84169c4"]
   },
   "instanceId": "bc38e672-1fb6-413a-b109-0f035f415b91",
   "authority": {
