@@ -218,8 +218,14 @@ test.describe('Quick Play Unit Selection', () => {
       await startQuickGameSetup(page);
       await addDemoUnits(page);
 
-      await expect(page.getByText('Atlas AS7-D')).toHaveCount(2);
-      await expect(page.getByText('Marauder MAD-3R')).toHaveCount(2);
+      // Once in Your Force and once in Available Units. Exact, because each
+      // force row also labels its miniature picker with the unit's name.
+      await expect(page.getByText('Atlas AS7-D', { exact: true })).toHaveCount(
+        2,
+      );
+      await expect(
+        page.getByText('Marauder MAD-3R', { exact: true }),
+      ).toHaveCount(2);
     },
   );
 

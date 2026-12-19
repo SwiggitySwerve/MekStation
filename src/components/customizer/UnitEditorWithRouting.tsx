@@ -50,6 +50,9 @@ import { useEditorBuildSummary } from './tabs/overview/useOverviewBuildSummary';
 import { useUnitEditorLoadout } from './UnitEditorWithRoutingLoadout';
 import { UnitEditorWithRoutingTabContent } from './UnitEditorWithRoutingTabContent';
 
+/** Narrowest viewport whose application header also fits the Model toggle. */
+const NARROW_HEADER_WIDTH = 360;
+
 interface UnitEditorWithRoutingProps {
   activeTabId: CustomizerTabId;
   onTabChange: (tabId: CustomizerTabId) => void;
@@ -89,6 +92,14 @@ export function UnitEditorWithRouting({
   const { isMobile, viewportWidth } = useDeviceType();
   const phonePreview =
     activeTabId === 'preview' && isMobile && viewportWidth < BREAKPOINTS.sm;
+  // The application header holds the unit tab and five 44 px controls; below
+  // this width a sixth would squeeze the tab under its touch target, so the
+  // Model toggle stays in the section bar there.
+  const modelToggleInSectionBar =
+    viewportWidth > 0 && viewportWidth < NARROW_HEADER_WIDTH;
+  const modelToggle = (
+    <MiniatureToggle open={isModelOpen} onToggle={toggleModel} />
+  );
   const build = useEditorBuildSummary();
   const { stats: unitStats, mobileLoadoutStats, validation } = build;
   const validationNav = useValidationNavigation(validation);
@@ -317,8 +328,9 @@ export function UnitEditorWithRouting({
               <ValidationSummary key={unitId} {...validationProps} />
             </div>
           )}
-          <MiniatureToggle open={isModelOpen} onToggle={toggleModel} />
+          {modelToggleInSectionBar && modelToggle}
           <CustomizerWorkspaceControls
+            leading={modelToggleInSectionBar ? undefined : modelToggle}
             wide={isWideWorkspace}
             onOpenLoadout={requestLoadout}
             onToggle={() => {

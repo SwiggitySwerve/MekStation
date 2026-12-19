@@ -339,6 +339,10 @@ test('Quick Game keeps the selected stock design and displays its chosen miniatu
   await page.screenshot({ path: info.outputPath('orbit.png') });
   await leaveOrbit(page);
   await expect(table.locator('image')).toBeVisible();
+  // The turn checks above need motion. From here a selected unit and its
+  // drafted route redraw every frame, and under software WebGL a screenshot
+  // or click can wait more than 10 s for one (Nightly 50474331613).
+  await page.emulateMedia({ reducedMotion: 'reduce' });
 
   // Enter the v4 player movement and act with the Argus whichever player
   // unit the activation order puts first.

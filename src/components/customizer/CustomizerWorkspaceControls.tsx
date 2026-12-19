@@ -6,10 +6,13 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { ToolbarHint } from './shared/ToolbarHint';
 
 export function CustomizerWorkspaceControls({
+  leading,
   wide,
   onToggle,
   onOpenLoadout,
 }: {
+  /** Shown first and at every width; the loadout buttons start at md. */
+  leading?: React.ReactNode;
   wide: boolean;
   onToggle: () => void;
   onOpenLoadout: () => void;
@@ -25,6 +28,7 @@ export function CustomizerWorkspaceControls({
     'group text-text-theme-primary hover:bg-surface-raised focus-visible:outline-text-theme-primary relative ml-0.5 hidden h-11 w-11 shrink-0 items-center justify-center rounded !p-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] md:flex';
   const content = (
     <>
+      {leading}
       {wide && (
         <button
           type="button"

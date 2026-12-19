@@ -107,7 +107,7 @@ const TopBar: React.FC = () => {
         />
         <div
           id="customizer-workspace-controls"
-          className="hidden shrink-0 items-center md:flex"
+          className="flex shrink-0 items-center"
         />
       </header>
     );
