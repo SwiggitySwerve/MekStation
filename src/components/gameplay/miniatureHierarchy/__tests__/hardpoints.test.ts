@@ -2,7 +2,10 @@
  * Tests for hardpoint table validation and omission predicates.
  * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
-import { MechPartGroup } from '@/components/gameplay/tabletop/mechKitParts';
+import {
+  MechPartGroup,
+  MechPartMaterial,
+} from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
@@ -11,6 +14,8 @@ import {
   ChassisSource,
   HardpointAnchorKind,
   HardpointFacing,
+  SeatRole,
+  SectionCutMode,
   hardpointOmitted,
   hardpointTableErrors,
   isChassisHardpointTable,
@@ -278,5 +283,91 @@ describe('hardpoints', () => {
     // Shoulder-hosted LT weapon survives arm loss and drops with LT loss.
     expect(hardpointOmitted(shoulderHp, armLost)).toBe(false);
     expect(hardpointOmitted(shoulderHp, torsoLost)).toBe(true);
+  });
+
+  it('validates optional role, customOnly, emptyCover, and sectionCuts fields', () => {
+    const base = validPreparedTable();
+    const extended: IChassisHardpointTable = {
+      ...base,
+      hardpoints: [
+        {
+          ...base.hardpoints[0],
+          role: SeatRole.ALTERNATE,
+          customOnly: false,
+          emptyCover: {
+            width: 2.0,
+            height: 1.5,
+            depth: 0.4,
+            material: MechPartMaterial.Armor,
+          },
+        },
+        base.hardpoints[1],
+      ],
+      sectionCuts: [
+        {
+          section: SectionId.LEFT_UPPER_ARM,
+          group: MechPartGroup.Upper,
+          mode: SectionCutMode.REMOVE_SHELLS,
+          plane: { point: [-6.5, 0, 0], normal: [-1, 0, 0] },
+        },
+        {
+          section: SectionId.LEFT_TORSO,
+          group: MechPartGroup.Upper,
+          mode: SectionCutMode.CLIP_AND_CAP,
+          plane: { point: [-3.5, 0, 0], normal: [-1, 0, 0] },
+          bounds: { lo: [-10, -8, 28], hi: [0, 8, 46] },
+        },
+      ],
+    };
+    expect(hardpointTableErrors(extended)).toEqual([]);
+    expect(isChassisHardpointTable(extended)).toBe(true);
+
+    expect(
+      hardpointTableErrors({
+        ...base,
+        hardpoints: [{ ...base.hardpoints[0], role: 'bad-role' }],
+      }).length,
+    ).toBeGreaterThan(0);
+
+    expect(
+      hardpointTableErrors({
+        ...base,
+        hardpoints: [
+          {
+            ...base.hardpoints[0],
+            emptyCover: { width: -1, height: 1, depth: 0.5 },
+          },
+        ],
+      }).length,
+    ).toBeGreaterThan(0);
+
+    expect(
+      hardpointTableErrors({
+        ...base,
+        sectionCuts: [
+          {
+            section: SectionId.LEFT_TORSO,
+            group: MechPartGroup.Upper,
+            mode: SectionCutMode.CLIP_AND_CAP,
+            plane: { point: [-3.5, 0, 0], normal: [0, 0, 0] },
+          },
+        ],
+      }).length,
+    ).toBeGreaterThan(0);
+
+    expect(
+      hardpointTableErrors({
+        ...base,
+        sectionCuts: [
+          {
+            section: SectionId.LEFT_TORSO,
+            group: MechPartGroup.Upper,
+            mode: SectionCutMode.CLIP_AND_CAP,
+            plane: { point: [-3.5, 0, 0], normal: [-1, 0, 0] },
+            bounds: { lo: [5, 0, 0], hi: [2, 10, 10] },
+          },
+        ],
+      }).length,
+    ).toBeGreaterThan(0);
   });
 });
