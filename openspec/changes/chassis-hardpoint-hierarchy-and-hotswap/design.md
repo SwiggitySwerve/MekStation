@@ -212,6 +212,7 @@ The tree (parent → children) and each section's owning location:
 
 ```ts
 export type FrameVec3 = readonly [number, number, number];
+export type FrameMatrix = readonly [FrameVec3, FrameVec3, FrameVec3]; // contract.ts `M3`
 export interface IFrame {
   readonly origin: FrameVec3;
   readonly forward: FrameVec3;
@@ -219,7 +220,11 @@ export interface IFrame {
   readonly scale: number;
 }
 export const IDENTITY_FRAME: IFrame;
+export const cross: (a: FrameVec3, b: FrameVec3) => FrameVec3;
+export function rotation(frame: Pick<IFrame, 'forward' | 'up'>): FrameMatrix;
+export function determinant(m: FrameMatrix): number;
 export function frameErrors(frame: IFrame): string[];
+export function frameFromMatrix(columns: FrameMatrix, origin: FrameVec3): IFrame;
 export function applyFrame(frame: IFrame, p: FrameVec3): FrameVec3;
 export function rotateDirection(frame: IFrame, n: FrameVec3): FrameVec3;
 export function composeFrames(outer: IFrame, inner: IFrame): IFrame;
@@ -238,7 +243,13 @@ export interface ISectionJoint {
 export function sectionToBody(joints: readonly ISectionJoint[], section: SectionId): IFrame;
 ```
 
-The bodies are moved verbatim from `scripts/miniatures/mounts/contract.ts`, with their private helpers. Floating-point evaluation order is unchanged. `contract.ts` re-exports these names, so `IFrame` and the frame functions have one owner, and the Node-only module keeps its public exports. `placementDigest` stays in `contract.ts` on `node:crypto`, because only the build uses it.
+What moves, verbatim, from the "Connection math" block of `scripts/miniatures/mounts/contract.ts` (`contract.ts:405-526`, plus `Vec3` and `M3` at `:79-80` and `IFrame` at `:361-366`, at `6d81093c40`):
+
+- `Vec3` (renamed `FrameVec3`), `M3` (renamed `FrameMatrix`) and `IFrame`;
+- `cross`, `rotation`, `determinant`, `frameErrors`, `applyFrame`, `rotateDirection`, `IDENTITY_FRAME`, `composeFrames`, `invertFrame`, `moduleToParent`, `childToBody` and `frameFromMatrix`;
+- the private helpers `EPS`, `dot`, `scaled`, `added`, `finite` and `times`.
+
+After the move, `contract.ts` keeps no copy of any of them. It re-exports every moved public name, keeping `Vec3` as an alias of `FrameVec3`, so its callers (`attachment.ts:41` `rotation`, `trimCap.ts:14` `cross`, and `mountContract.test.ts`) need no change. These stay in `contract.ts` because they depend on zod, recipe types or `orient`, and they call the moved functions through imports: `frameSchema`, `isFrame` (which keeps calling `frameErrors`), `tiltAxes`, `seatTilt` and `childFrame`. Floating-point evaluation order is unchanged. `placementDigest` stays in `contract.ts` on `node:crypto`, because only the build uses it.
 
 ### C. `src/components/gameplay/miniatureHierarchy/hardpoints.ts` and `hardpointRegistry.ts` (workstream 1)
 
@@ -301,6 +312,8 @@ export function createHardpointRegistry(tables: readonly unknown[]): IHardpointR
 export function proceduralHardpointTable(recipeId: string): IChassisHardpointTable;
 ```
 
+`proceduralHardpointTable` emits a FRONT hardpoint for each of the 8 biped locations. It emits a REAR hardpoint exactly for the locations where `hasRearArmor` (`src/types/construction/mechConfigHelpers.ts:237`, the one owner) is true: Center Torso, Left Torso and Right Torso. That makes 11 hardpoints. No location set is copied. Biped membership uses `isBipedLocation` from the same module.
+
 `hardpointTableErrors` rejects a table when any of the following holds:
 
 - the version is not 1, or the configuration is not `BIPED`;
@@ -342,7 +355,8 @@ export function tagSections<T extends IMechPart>(recipeId: string, parts: readon
 
 - **Geometry is unchanged.** Tagging only adds `section`. Geometry fields, order and IDs stay the same.
 - **Coverage.** Every part returned by `buildSculpture(recipe, loadout)` for every biped recipe in the registry SHALL have a `section`. A coverage test lists any untagged part by recipe and ID.
-- **Spanning parts.** A part that spans a joint takes its most proximal section, so it disappears with any location loss that reaches it.
+- **Spanning parts.** A part that spans sections of one location takes the most proximal of them. A part that spans sections of more than one location takes `BIPED_LOCATION_SECTION` of its most distal location, so that location's loss removes it. Examples: shoulder plus arm → `LEFT_UPPER_ARM`; hip plus leg → `LEFT_THIGH`; side torso plus arm → the arm's section. The one exception: a part that includes `PELVIS` or `CENTER_TORSO` geometry takes `CENTER_TORSO`, because a non-fatal loss never removes the core. The coverage test lists every part tagged under that exception, by recipe and ID.
+- **Location-loss control.** For every biped recipe, each of Head, Left Torso, Right Torso, Left Arm, Right Arm, Left Leg and Right Leg SHALL remove at least one body part wherever the recipe has a section of that location. With a loadout that places a weapon in each arm and leg, each arm and leg loss SHALL also remove at least one fitted part, including on armless recipes. A test with a "most proximal across locations" mutant SHALL fail.
 - **Fitted parts.** `buildFittings` looks up `proceduralHardpointTable(recipe.referenceId)` for each (location, side). It stamps `hardpointId` and `section = effectiveSection(host.section, mount.location)` on every fitted part, including supports.
 - **Preserved downstream.** `boardScale` and every spread on the procedural path must preserve both fields.
 
@@ -539,9 +553,9 @@ Each file has exactly one owner. An author edits only its own files. A request f
 
 | Owner | Files (new = N, changed = C) |
 | --- | --- |
-| **hierarchy-dev** (WS1) | N `src/components/gameplay/miniatureHierarchy/{sectionHierarchy,frames,hardpoints,hardpointRegistry}.ts` and their `__tests__/`; N `src/components/gameplay/miniatureAssets/surfaces.ts`, `miniatureAssets/__tests__/surfaces.test.ts`; C `scripts/miniatures/mounts/geometry.ts` (re-export only); C `scripts/miniatures/mounts/contract.ts` (frame math replaced by re-exports only) |
+| **hierarchy-dev** (WS1) | N `src/components/gameplay/miniatureHierarchy/{sectionHierarchy,frames,hardpoints,hardpointRegistry}.ts` and `miniatureHierarchy/__tests__/{sectionHierarchy,frames,hardpoints,hardpointRegistry}.test.ts`; N `src/components/gameplay/miniatureAssets/surfaces.ts`, `miniatureAssets/__tests__/surfaces.test.ts`; C `scripts/miniatures/mounts/geometry.ts` (re-export only); C `scripts/miniatures/mounts/contract.ts` (frame math replaced by re-exports only) |
 | **runtime-dev** (WS2) | C `src/components/gameplay/tabletop/mechKitParts.ts` (optional field); N `src/components/gameplay/miniatureWorkshop/sectionTags.ts`; C `miniatureWorkshop/sculpture/buildSculpture.ts`, `miniatureWorkshop/loadout/equippedModel.ts`, plus any workshop builder file that needs a tag hook; C `battleMiniatures/{requests,BattleMiniatures,loadBattleParts,mapEquipment,boardScale}.ts(x)`; N `battleMiniatures/omittedParts.ts`; C `soloBattle/SoloBattleBoard.tsx`; N `miniatureAssets/{pieceLibrary,assembleMount}.ts`; C `miniatureAssets/{decode,load,pack,catalog}.ts`, `ModelSource.tsx`; all tests under those folders' `__tests__/` except `surfaces.test.ts` and `modelFiles.test-support.ts` |
-| **pipeline-dev** (WS3) | C `scripts/miniatures/mounts/{build,assemble}.ts`; N `scripts/miniatures/mounts/{hardpoints.ts,seatSections.json}`; N `src/components/gameplay/miniatureHierarchy/data/preparedHardpoints.json`, `miniatureHierarchy/preparedHardpointRegistry.ts`; C `scripts/miniatures/fetch/{manifests,bundle,types,cleanup}.ts`, `scripts/miniatures/output.ts`, `scripts/miniatures/verify.ts`; C `src/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support.ts`; N `scripts/miniatures/__tests__/mountParts.test.ts` and fetch/verify test updates; C `package.json` (script only); C `config/jest/test-durations.json` (sole editor) |
+| **pipeline-dev** (WS3) | C `scripts/miniatures/mounts/{build,assemble}.ts`; N `scripts/miniatures/mounts/{hardpoints.ts,seatSections.json}`; N `src/components/gameplay/miniatureHierarchy/data/preparedHardpoints.json`, `miniatureHierarchy/preparedHardpointRegistry.ts`, `miniatureHierarchy/__tests__/preparedHardpointRegistry.test.ts`; C `scripts/miniatures/fetch/{manifests,bundle,types,cleanup}.ts`, `scripts/miniatures/output.ts`, `scripts/miniatures/verify.ts`; C `src/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support.ts`; N `scripts/miniatures/__tests__/mountParts.test.ts` and fetch/verify test updates; C `package.json` (script only); C `config/jest/test-durations.json` (sole editor) |
 
 Never edited by anyone in this change:
 
@@ -588,7 +602,7 @@ Stop and report to the coordinator, without working around the problem, when:
 
 ## Risks / Trade-offs
 
-- **Tag coverage.** Procedural studies use ad hoc part IDs. A part that spans a joint stays with its proximal section, so removing only a hand can leave a fused forearm and hand. Location-level omission is still correct.
+- **Tag coverage.** Procedural studies use ad hoc part IDs. Within one location, a part that spans a joint stays with its proximal section, so removing only a hand can leave a fused forearm and hand. Across locations, the distal rule makes location loss remove the fused part. The core exception keeps a part fused with the center torso, such as a torso cast with its head, which then survives the head's loss. The coverage test lists those parts so they can be split in a later change.
 - **Visual change on loss.** A mounted unit switches to the procedural body after its first disclosed loss. That is intended: the print cannot show the loss truthfully.
 - **Order sensitivity.** A piece list out of placement order changes the digest. The assembler fails closed, and the parity test pins the order.
 - **Cache memory.** Bodies and libraries add memory per base. The bounds are explicit counts.

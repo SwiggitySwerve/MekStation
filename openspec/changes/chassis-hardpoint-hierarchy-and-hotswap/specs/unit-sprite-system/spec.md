@@ -39,7 +39,7 @@ A pure resolver SHALL turn any set of omitted sections into the set of those sec
 
 ### Requirement: Chassis Hardpoint Tables
 
-Every biped miniature chassis SHALL have one hardpoint table. Each hardpoint SHALL record a unique ID, its section, its BattleTech location, its facing, its pose group and an anchor. The anchor is either a reviewed seat with its rest frame or a procedural anchor. Leg hardpoints SHALL be in the lower pose group and all others in the upper. A workshop recipe SHALL receive a generated canonical table with a front hardpoint for each of the eight biped locations and a rear hardpoint for the head and the three torso locations. Each prepared body SHALL receive a table generated from its recipe seats and a reviewed map from seat to section. The generator SHALL have a check mode, and it SHALL change no recipe, approval or digest.
+Every biped miniature chassis SHALL have one hardpoint table. Each hardpoint SHALL record a unique ID, its section, its BattleTech location, its facing, its pose group and an anchor. The anchor is either a reviewed seat with its rest frame or a procedural anchor. Leg hardpoints SHALL be in the lower pose group and all others in the upper. A workshop recipe SHALL receive a generated canonical table with a front hardpoint for each of the eight biped locations and a rear hardpoint for each location that has rear armor, as decided by the existing construction predicate rather than a copied list. Each prepared body SHALL receive a table generated from its recipe seats and a reviewed map from seat to section. The generator SHALL have a check mode, and it SHALL change no recipe, approval or digest.
 
 A hardpoint SHALL count as omitted when its effective section is omitted. The effective section is the hardpoint's own section when that section belongs to the hardpoint's location, and otherwise the section of that location. The registry SHALL validate each table and SHALL drop an invalid or duplicate table with a logged reason instead of throwing.
 
@@ -68,13 +68,25 @@ A hardpoint SHALL count as omitted when its effective section is omitted. The ef
 
 ### Requirement: Section-Tagged Miniature Parts
 
-Every part of a procedural miniature built for a biped recipe SHALL carry its section. A part that spans a joint SHALL take its most proximal section. Every fitted equipment part, including supports, SHALL carry its hardpoint ID and its effective section. Tagging SHALL NOT change any geometry field, part order or part ID. Removing parts by section SHALL return the same list reference when nothing is removed. Converted print and mount parts carry no section.
+Every part of a procedural miniature built for a biped recipe SHALL carry its section. A part that spans sections of one location SHALL take the most proximal of them. A part that spans sections of more than one location SHALL take the section of its most distal location, unless it includes pelvis or center torso geometry, in which case it SHALL take the center torso. For every biped recipe, the loss of each location other than the center torso SHALL remove at least one body part wherever the recipe has a section of that location. Every fitted equipment part, including supports, SHALL carry its hardpoint ID and its effective section. Tagging SHALL NOT change any geometry field, part order or part ID. Removing parts by section SHALL return the same list reference when nothing is removed. Converted print and mount parts carry no section.
 
 #### Scenario: Full coverage
 
 - **WHEN** every biped recipe is built with and without a loadout
 - **THEN** every returned part SHALL have a section
 - **AND** a missing tag SHALL fail and name the recipe and part ID
+
+#### Scenario: Fused limb follows its location
+
+- **GIVEN** a recipe whose upper arm, forearm and shoulder are one part
+- **WHEN** that arm is destroyed
+- **THEN** that part SHALL be removed
+
+#### Scenario: Every location loss is visible
+
+- **WHEN** each of the head, side torsos, arms and legs is destroyed in turn on every biped recipe that has a section of that location
+- **THEN** each loss SHALL remove at least one body part
+- **AND** with a weapon fitted in each arm and leg, each arm or leg loss SHALL remove at least one fitted part, including on armless recipes
 
 #### Scenario: Tagging changes no geometry
 
