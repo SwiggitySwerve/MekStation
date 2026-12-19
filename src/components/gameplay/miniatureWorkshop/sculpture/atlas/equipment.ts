@@ -3,7 +3,11 @@ import type {
   IMountStyle,
 } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
+import { proceduralHardpointTable } from '@/components/gameplay/miniatureHierarchy/hardpointRegistry';
+import { HardpointFacing } from '@/components/gameplay/miniatureHierarchy/hardpoints';
+import { effectiveSection } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { moduleGeometry } from '@/components/gameplay/miniatureWorkshop/loadout/moduleGeometry';
+import { STUDY } from '@/components/gameplay/miniatureWorkshop/recipe';
 
 /**
  * Fitted hardware for each occupied Atlas seat: energy weapons, cannon and
@@ -258,7 +262,9 @@ export function equipment(
   parts: IAuthoredPart[],
   loadout: IMiniatureLoadout,
 ): void {
+  const hardpoints = proceduralHardpointTable(STUDY.atlas).hardpoints;
   for (const { mount, style, site } of atlasFittings(loadout)) {
+    const start = parts.length;
     const f = new Sculpt(parts, loadout.detail, site.group)
       .mount(mount, style)
       .frame(site.id, site.center, { yaw: site.rear ? 180 : 0 });
@@ -293,6 +299,21 @@ export function equipment(
             0.27,
           );
         }
+      }
+    }
+    if (mount.location) {
+      const facing = site.rear ? HardpointFacing.REAR : HardpointFacing.FRONT;
+      const hp =
+        hardpoints.find(
+          (h) => h.location === mount.location && h.facing === facing,
+        ) ?? hardpoints.find((h) => h.location === mount.location);
+      const section = effectiveSection(undefined, mount.location);
+      for (let i = start; i < parts.length; i++) {
+        parts[i] = {
+          ...parts[i]!,
+          ...(hp ? { hardpointId: hp.id } : {}),
+          ...(section !== undefined ? { section } : {}),
+        };
       }
     }
   }

@@ -12,6 +12,7 @@ import { addCockpit } from './cockpit';
 import { addFlank } from './flanks';
 import { addHull, type IBody } from './hull';
 import { addLegs } from './legs';
+import { accentSection } from './sectionTags';
 import { addStrut } from './strut';
 import { studyBuilders } from './voxelStudies/registry';
 
@@ -203,12 +204,23 @@ function addAccents(
         group,
       );
     };
+    const start = list.parts.length;
     mount(center, 'socket-' + i);
     if (mirror === 'pair')
       mount([-center[0], center[1], center[2]], 'socket-l-' + i);
     if (mirror === 'pair')
       list.pair('accent-' + i, color, group, center, size, bevel, tilt);
     else list.add('accent-' + i, color, group, center, size, bevel, tilt);
+    for (let k = start; k < list.parts.length; k++) {
+      const part = list.parts[k]!;
+      const side =
+        mirror === 'pair'
+          ? part.id.endsWith('-l') || part.id.startsWith('socket-l-')
+            ? 'l'
+            : 'r'
+          : undefined;
+      list.parts[k] = { ...part, section: accentSection(anchor, side) };
+    }
   });
 }
 

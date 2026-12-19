@@ -213,6 +213,7 @@ export function plateOn(
     ],
     size,
     bevel: 0,
+    ...(host.section !== undefined ? { section: host.section } : {}),
     ...(host.pitch ? { pitch: host.pitch } : {}),
     ...(host.roll ? { roll: host.roll } : {}),
     ...(host.yaw ? { yaw: host.yaw } : {}),

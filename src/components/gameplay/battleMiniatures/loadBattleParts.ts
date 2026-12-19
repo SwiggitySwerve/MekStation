@@ -150,10 +150,11 @@ export async function loadBattleParts(
         return undefined;
       }
     })());
-  // A print includes its sculptor's fixed armament. Only use it for a
-  // disclosed stock unit. Never add fitted weapons on top of a print or
-  // use its geometry as evidence of a mount, arc or damage state.
+  // A print includes its sculptor's fixed armament. Only use it for an intact
+  // disclosed stock unit. When any section is disclosed as lost, fall back to
+  // the section-aware procedural body so lost limbs and hardpoints are omitted.
   if (
+    !request.sectionLoss &&
     weapons &&
     (weapons.length
       ? weapons.every((row) => row.location && mapMechLocation(row.location))

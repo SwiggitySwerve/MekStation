@@ -581,6 +581,17 @@ function LegacySoloBoard({
           playerAdapted.map((unit) => [unit.id, unit.weapons]),
         ),
         solo: { playerIds, tonnageByUnit },
+        destroyedLocations: Object.fromEntries(
+          [...playerIds]
+            .map(
+              (id) =>
+                [
+                  id,
+                  session.currentState.units[id]?.destroyedLocations ?? [],
+                ] as const,
+            )
+            .filter(([, locs]) => locs.length > 0),
+        ),
       }}
     >
       {surface}

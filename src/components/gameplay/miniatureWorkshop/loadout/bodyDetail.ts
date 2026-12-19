@@ -32,6 +32,7 @@ function studyDetail(
       ) as unknown as IMechPart['center'],
       size: size as unknown as IMechPart['size'],
       bevel: 0,
+      ...(host.section !== undefined ? { section: host.section } : {}),
     });
   }
   return sheet.added;

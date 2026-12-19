@@ -12,6 +12,8 @@ import type {
 } from '@/components/gameplay/sprites/mechMiniatureProfiles';
 import type { ChassisArchetype } from '@/types/gameplay';
 
+import type { SectionId } from '../miniatureHierarchy/sectionHierarchy';
+
 /** Paint slot a part is shaded with. */
 export enum MechPartMaterial {
   Armor = 'armor',
@@ -48,6 +50,8 @@ export interface IMechPart {
   readonly skin?: IPartMesh;
   /** Set only for validated converted surfaces, never gameplay identity. */
   readonly assetId?: string;
+  /** Anatomical section owning this part for disclosed section-loss filtering. */
+  readonly section?: SectionId;
   readonly id: string;
   readonly material: MechPartMaterial;
   readonly group: MechPartGroup;

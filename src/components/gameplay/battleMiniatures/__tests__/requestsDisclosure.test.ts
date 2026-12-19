@@ -20,7 +20,9 @@ import {
 
 import { itWithModels } from '../../miniatureAssets/__tests__/modelFiles.test-support';
 import { loadModel } from '../../miniatureAssets/load';
+import { SectionId } from '../../miniatureHierarchy/sectionHierarchy';
 import { loadBattleParts } from '../loadBattleParts';
+import { mapEquipment } from '../mapEquipment';
 import { displayModels, type IBattleRoster } from '../requests';
 import {
   createBodyResolver,
@@ -249,5 +251,156 @@ describe('a custom design with a stored mount choice', () => {
       expect.stringMatching(/^\/miniature-mounts\//),
       expect.anything(),
     );
+  });
+});
+
+describe('disclosed section loss gating', () => {
+  it('withholds section loss for an enemy under fog of war', () => {
+    const fogRoster: IBattleRoster = {
+      ...board,
+      fogOfWar: true,
+      destroyedLocations: { enemy: ['left_arm'] },
+    };
+    for (const fogStatus of [
+      'visible',
+      'hidden',
+      'lastKnown',
+      undefined,
+    ] as const) {
+      expect(displayModels([{ ...enemy, fogStatus }], fogRoster)).toEqual([]);
+    }
+  });
+
+  it('withholds section loss for a solo opponent while disclosing it for own units', () => {
+    const soloRoster: IBattleRoster = {
+      ...board,
+      solo: {
+        playerIds: new Set(['own']),
+        tonnageByUnit: new Map([['own', stock.tonnage]]),
+      },
+      destroyedLocations: { enemy: ['left_arm'], own: ['left_arm'] },
+    };
+    const [enemyModel] = displayModels([enemy], soloRoster);
+    expect(enemyModel).toBeDefined();
+    expect(enemyModel!.request.sectionLoss).toBeUndefined();
+    expect(enemyModel!.omitted).toEqual([]);
+
+    const [ownModel] = displayModels([own], soloRoster);
+    expect(ownModel).toBeDefined();
+    expect(ownModel!.request.sectionLoss).toBe(true);
+    expect(ownModel!.omitted).toEqual([
+      SectionId.LEFT_UPPER_ARM,
+      SectionId.LEFT_FOREARM,
+      SectionId.LEFT_HAND,
+    ]);
+  });
+
+  it('omits nothing for non-biped tokens (quad or LAM) even with destroyedLocations', () => {
+    const damaged: IBattleRoster = {
+      ...board,
+      destroyedLocations: { own: ['left_arm', 'left_leg'] },
+    };
+    for (const token of [
+      { ...own, isQuad: true },
+      { ...own, isLAM: true },
+    ]) {
+      const [model] = displayModels([token], damaged);
+      expect(model).toBeDefined();
+      expect(model!.request.sectionLoss).toBeUndefined();
+      expect(model!.omitted).toEqual([]);
+    }
+  });
+
+  it('omits nothing when only center_torso is destroyed (wreck handling applies)', () => {
+    const [model] = displayModels([own], {
+      ...board,
+      destroyedLocations: { own: ['center_torso'] },
+    });
+    expect(model).toBeDefined();
+    expect(model!.request.sectionLoss).toBeUndefined();
+    expect(model!.omitted).toEqual([]);
+  });
+
+  it('sets sectionLoss once on first loss and keeps the load key stable across subsequent hits', () => {
+    const [intact] = displayModels([own], board);
+    const [armLost] = displayModels([own], {
+      ...board,
+      destroyedLocations: { own: ['left_arm'] },
+    });
+    const [armAndLegLost] = displayModels([own], {
+      ...board,
+      destroyedLocations: { own: ['left_arm', 'right_leg'] },
+    });
+
+    expect(intact!.request.sectionLoss).toBeUndefined();
+    expect(intact!.omitted).toEqual([]);
+    expect(armLost!.request.sectionLoss).toBe(true);
+    expect(armLost!.key).not.toBe(intact!.key);
+    expect(armLost!.key).not.toContain('left-upper-arm');
+    expect(armAndLegLost!.request.sectionLoss).toBe(true);
+    expect(armAndLegLost!.key).toBe(armLost!.key);
+    expect(armAndLegLost!.omitted).toEqual([
+      SectionId.LEFT_UPPER_ARM,
+      SectionId.LEFT_FOREARM,
+      SectionId.LEFT_HAND,
+      SectionId.RIGHT_THIGH,
+      SectionId.RIGHT_SHIN,
+      SectionId.RIGHT_FOOT,
+    ]);
+  });
+
+  it('mapEquipment populates destroyedLocations from session.currentState and scopes solo mode to playerIds', () => {
+    const session = {
+      config: { fogOfWar: false },
+      units: [
+        {
+          id: 'own',
+          side: GameSide.Player,
+          unitRef: design,
+          tonnage: stock.tonnage,
+        },
+        {
+          id: 'enemy',
+          side: GameSide.Opponent,
+          unitRef: design,
+          tonnage: stock.tonnage,
+        },
+      ],
+      currentState: {
+        units: {
+          own: { side: GameSide.Player, destroyedLocations: ['left_arm'] },
+          enemy: { side: GameSide.Opponent, destroyedLocations: ['right_leg'] },
+        },
+      },
+    } as unknown as Parameters<typeof mapEquipment>[0];
+
+    const unitWeapons = {
+      own: rows,
+      enemy: rows,
+    } as unknown as Parameters<typeof mapEquipment>[2];
+    const standalone = mapEquipment(
+      session,
+      GameSide.Player,
+      unitWeapons,
+      undefined,
+    );
+    expect(standalone.miniatureRoster?.destroyedLocations).toEqual({
+      own: ['left_arm'],
+      enemy: ['right_leg'],
+    });
+
+    const solo = mapEquipment(session, GameSide.Player, unitWeapons, {
+      mode: 'campaign',
+      tonnageByUnit: new Map([['own', stock.tonnage]]),
+    });
+    expect(solo.miniatureRoster?.destroyedLocations).toEqual({
+      own: ['left_arm'],
+    });
+
+    const hosted = mapEquipment(session, GameSide.Player, unitWeapons, {
+      mode: 'hosted',
+      tonnageByUnit: new Map(),
+    });
+    expect(hosted.miniatureRoster).toBeNull();
   });
 });

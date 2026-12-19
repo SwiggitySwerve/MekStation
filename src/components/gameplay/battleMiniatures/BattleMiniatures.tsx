@@ -13,6 +13,7 @@ import { useEffectiveMiniatureChoices } from '../miniatureAssets/preferences';
 import { sculptPalette } from '../tabletop/mechPalette';
 import { tabletopMiniature } from '../tabletop/tabletopMiniature';
 import { BattleMiniatureContext } from './BattleMiniatureContext';
+import { omittedParts } from './omittedParts';
 import { miniaturePose } from './pose';
 import {
   displayModels,
@@ -116,9 +117,11 @@ export function BattleMiniatures({
   // during the commit that revokes access, before the effect cleans up.
   const models = useMemo(() => {
     const out = new Map<string, IBattleMiniature>();
-    for (const { token, key } of disclosed) {
-      const parts = loaded.get(key);
-      if (!parts?.length) continue;
+    for (const { token, key, omitted } of disclosed) {
+      const loadedParts = loaded.get(key);
+      if (!loadedParts?.length) continue;
+      const parts = omittedParts(loadedParts, omitted);
+      if (!parts.length) continue;
       out.set(token.unitId, {
         parts,
         pose: miniaturePose(token, tabletopMiniature(token).posture),
