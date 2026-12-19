@@ -25,7 +25,26 @@ export interface IBattleMapEquipment {
     readonly fogOfWar: boolean;
     readonly weapons: UnitWeapons;
     readonly solo?: ReturnType<typeof campaignRoster>;
+    readonly destroyedLocations?: Readonly<Record<string, readonly string[]>>;
   } | null;
+}
+
+function sessionDestroyedLocations(
+  session: IGameSession,
+  allowedIds?: ReadonlySet<string>,
+): Readonly<Record<string, readonly string[]>> | undefined {
+  const out: Record<string, readonly string[]> = {};
+  const stateUnits = session.currentState?.units;
+  if (!stateUnits) return undefined;
+  let count = 0;
+  for (const [id, state] of Object.entries(stateUnits)) {
+    if (allowedIds && !allowedIds.has(id)) continue;
+    if (state?.destroyedLocations?.length) {
+      out[id] = state.destroyedLocations;
+      count++;
+    }
+  }
+  return count > 0 ? out : undefined;
 }
 
 export function mapEquipment(
@@ -41,6 +60,10 @@ export function mapEquipment(
   // Recheck the seat against the session independently of the incoming
   // weapon rows. Empty loadouts are valid and missing profiles stay missing.
   const solo = source && campaignRoster(session, playerSide, source);
+  const destroyedLocations = sessionDestroyedLocations(
+    session,
+    solo?.playerIds,
+  );
   return {
     unitWeapons,
     miniatureRoster: {
@@ -55,6 +78,7 @@ export function mapEquipment(
           )
         : unitWeapons,
       solo,
+      ...(destroyedLocations ? { destroyedLocations } : {}),
     },
   };
 }

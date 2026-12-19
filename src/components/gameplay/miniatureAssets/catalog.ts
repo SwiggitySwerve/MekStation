@@ -1,12 +1,15 @@
-/** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
+/**
+ * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
+ * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
+ */
 import { logger } from '@/utils/logger';
 
-import type { IMiniatureAsset } from './pack';
+import type { IMiniatureAsset, IMountBodyFiles } from './pack';
 
 import trials from '../../../../public/miniature-mounts/manifest.json';
 import { isDepictedList } from './depicted';
 import { galleryPrintIds, modelBody } from './gallery';
-import { assetFile } from './pack';
+import { assetFile, mountPartsErrors, MountPartsErrorReason } from './pack';
 
 export { modelBody, modelCredit } from './gallery';
 
@@ -30,6 +33,8 @@ export enum MountRejection {
   NameCollision = 'name-collision',
   DuplicateId = 'duplicate-id',
   DuplicateDesign = 'duplicate-design',
+  UnknownBody = 'unknown-body',
+  BodyBaseMismatch = 'body-base-mismatch',
 }
 export interface IRejectedAssembly {
   readonly id: string;
@@ -38,6 +43,7 @@ export interface IRejectedAssembly {
 }
 export interface IMountCatalog {
   readonly byDesign: ReadonlyMap<string, IMiniatureAsset>;
+  readonly bodiesById: ReadonlyMap<string, IMountBodyFiles>;
   readonly rejected: readonly IRejectedAssembly[];
 }
 interface IAcceptedMount {
@@ -68,8 +74,25 @@ function servable(id: string): boolean {
   }
 }
 
-/** Manifest version 1: one complete prepared print per stock design. */
-function readV1Entry(entry: unknown): Checked {
+function partsReasonToRejection(reason: MountPartsErrorReason): MountRejection {
+  switch (reason) {
+    case MountPartsErrorReason.PartsInV1:
+    case MountPartsErrorReason.MalformedParts:
+    case MountPartsErrorReason.MalformedBody:
+    case MountPartsErrorReason.DuplicateBody:
+      return MountRejection.Malformed;
+    case MountPartsErrorReason.UnknownBody:
+      return MountRejection.UnknownBody;
+    case MountPartsErrorReason.BodyBaseMismatch:
+      return MountRejection.BodyBaseMismatch;
+    case MountPartsErrorReason.BodyIdCollision:
+      return MountRejection.NameCollision;
+  }
+}
+
+/** Common per-entry validation for manifest versions 1 and 2. Part/body
+ * cross-references are delegated to the single owner `mountPartsErrors`. */
+function readEntry(entry: unknown): Checked {
   const id = isFields(entry) && typeof entry.id === 'string' ? entry.id : '?';
   const trial = isFields(entry) ? entry.mountTrial : undefined;
   const stockId =
@@ -105,10 +128,33 @@ function readV1Entry(entry: unknown): Checked {
   return { asset, stockId };
 }
 
-function readEntries(manifest: unknown): readonly Checked[] | undefined {
-  if (!isFields(manifest)) return;
-  if (manifest.version === 1 && Array.isArray(manifest.models))
-    return manifest.models.map(readV1Entry);
+function readEntries(manifest: unknown):
+  | {
+      readonly version: 1 | 2;
+      readonly entries: readonly Checked[];
+      readonly rawBodies: readonly unknown[];
+    }
+  | undefined {
+  if (!isFields(manifest) || !Array.isArray(manifest.models)) return;
+  if (manifest.version === 1) {
+    return {
+      version: 1,
+      entries: manifest.models.map(readEntry),
+      rawBodies: [],
+    };
+  }
+  if (manifest.version === 2) {
+    if (
+      manifest.mountBodies !== undefined &&
+      !Array.isArray(manifest.mountBodies)
+    )
+      return;
+    return {
+      version: 2,
+      entries: manifest.models.map(readEntry),
+      rawBodies: (manifest.mountBodies ?? []) as readonly unknown[],
+    };
+  }
   return;
 }
 
@@ -116,19 +162,74 @@ function readEntries(manifest: unknown): readonly Checked[] | undefined {
  * one generated entry is stale. A design or asset id claimed twice is
  * ambiguous, so every claimant is dropped. */
 export function readMountManifest(manifest: unknown): IMountCatalog {
-  const entries = readEntries(manifest);
-  if (!entries)
+  const parsed = readEntries(manifest);
+  if (!parsed)
     return {
       byDesign: new Map(),
+      bodiesById: new Map(),
       rejected: [
         { id: 'manifest', reason: MountRejection.UnsupportedManifest },
       ],
     };
+  const { version, entries, rawBodies } = parsed;
   const rejected: IRejectedAssembly[] = [];
-  const accepted: IAcceptedMount[] = [];
+  const structurallyValid: IAcceptedMount[] = [];
   for (const entry of entries)
-    if ('asset' in entry) accepted.push(entry);
+    if ('asset' in entry) structurallyValid.push(entry);
     else rejected.push(entry.rejected);
+
+  // Exclude mount body IDs that collide with gallery print / fitted IDs
+  // before running the single shared parts validator (`mountPartsErrors`).
+  const allowedRawBodies = rawBodies.filter(
+    (entry) =>
+      !(
+        isFields(entry) &&
+        typeof entry.id === 'string' &&
+        takenIds.has(entry.id)
+      ),
+  );
+  const partsErrors = mountPartsErrors({
+    version,
+    models: structurallyValid.map((item) => item.asset),
+    mountBodies: allowedRawBodies as unknown as readonly IMountBodyFiles[],
+  });
+  const badBodyIds = new Set<string>();
+  const modelPartsErrors = new Map<string, MountPartsErrorReason>();
+  for (const err of partsErrors) {
+    if (
+      err.reason === MountPartsErrorReason.MalformedBody ||
+      err.reason === MountPartsErrorReason.DuplicateBody
+    ) {
+      badBodyIds.add(err.id);
+    } else if (!modelPartsErrors.has(err.id)) {
+      modelPartsErrors.set(err.id, err.reason);
+    }
+  }
+  const bodiesById = new Map<string, IMountBodyFiles>();
+  for (const entry of allowedRawBodies) {
+    if (
+      isFields(entry) &&
+      typeof entry.id === 'string' &&
+      !badBodyIds.has(entry.id)
+    ) {
+      bodiesById.set(entry.id, entry as unknown as IMountBodyFiles);
+    }
+  }
+
+  const accepted: IAcceptedMount[] = [];
+  for (const item of structurallyValid) {
+    const partsErr = modelPartsErrors.get(item.asset.id);
+    if (partsErr) {
+      rejected.push({
+        id: item.asset.id,
+        stockId: item.stockId,
+        reason: partsReasonToRejection(partsErr),
+      });
+    } else {
+      accepted.push(item);
+    }
+  }
+
   const ids = new Map<string, number>();
   const designs = new Map<string, number>();
   for (const { asset, stockId } of accepted) {
@@ -151,7 +252,7 @@ export function readMountManifest(manifest: unknown): IMountCatalog {
       });
     else byDesign.set(stockId, asset);
   }
-  return { byDesign, rejected };
+  return { byDesign, bodiesById, rejected };
 }
 
 // A base print may serve many designs. A mount belongs to just one.
@@ -167,6 +268,11 @@ export function rejectedAssemblies(): readonly IRejectedAssembly[] {
 /** Approved weapon mounts by stock design id. */
 export function weaponMounts(): ReadonlyMap<string, IMiniatureAsset> {
   return mounts.byDesign;
+}
+
+/** Prepared body files by body id (manifest version 2). */
+export function mountBody(bodyId: string): IMountBodyFiles | undefined {
+  return mounts.bodiesById.get(bodyId);
 }
 
 export function armMountTrial(designId: string): IMiniatureAsset | undefined {

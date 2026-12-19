@@ -259,3 +259,163 @@ describe('an inconsistent generated entry', () => {
     );
   });
 });
+
+describe('manifest version 2 assembled mounts and pack helpers', () => {
+  const pantherBody = {
+    id: 'panther-bare',
+    baseId: panther.mountTrial.baseId,
+    board: { sha256: 'a'.repeat(64), bytes: 1000, surfaceHash: 'b'.repeat(64) },
+    studio: {
+      sha256: 'c'.repeat(64),
+      bytes: 2000,
+      surfaceHash: 'd'.repeat(64),
+    },
+    boardPieces: { sha256: 'e'.repeat(64), bytes: 300 },
+    studioPieces: { sha256: 'f'.repeat(64), bytes: 600 },
+  };
+  const assembledPanther = {
+    ...clone(panther),
+    mountTrial: {
+      ...clone(panther.mountTrial),
+      parts: { body: 'panther-bare', pieces: ['right-arm|ppc@1'] },
+    },
+  };
+
+  it('produces exact mountPartFile and mountPartPath names and rejects unsafe body ids', async () => {
+    const { mountPartFile, mountPartPath } = await import('../pack');
+    expect(mountPartFile('panther-bare', 'board')).toBe(
+      'panther-bare.board.glb',
+    );
+    expect(mountPartFile('panther-bare', 'studio')).toBe(
+      'panther-bare.studio.glb',
+    );
+    expect(mountPartFile('panther-bare', 'boardPieces')).toBe(
+      'panther-bare.board.pieces.bin',
+    );
+    expect(mountPartFile('panther-bare', 'studioPieces')).toBe(
+      'panther-bare.studio.pieces.bin',
+    );
+    expect(mountPartPath('panther-bare', 'boardPieces')).toBe(
+      '/miniature-mounts/panther-bare.board.pieces.bin',
+    );
+    expect(() => mountPartFile('../escape', 'board')).toThrow();
+    expect(() => mountPartFile('Bad_Id', 'studioPieces')).toThrow();
+  });
+
+  it('validates v2 manifests via mountPartsErrors and accepts valid assembled mounts in catalog', async () => {
+    const { mountPartsErrors } = await import('../pack');
+    const validManifest = {
+      version: 2,
+      mountBodies: [pantherBody],
+      models: [assembledPanther, clone(wasp3s)],
+    };
+    expect(mountPartsErrors(validManifest)).toEqual([]);
+
+    const { catalog } = loadWith(validManifest);
+    expect(catalog.rejectedAssemblies()).toEqual([]);
+    expect(catalog.armMountTrial('panther-pnt-9r')?.mountTrial?.parts).toEqual({
+      body: 'panther-bare',
+      pieces: ['right-arm|ppc@1'],
+    });
+    expect(catalog.armMountTrial('wasp-wsp-3s')?.id).toBe(wasp3s.id);
+    expect(catalog.mountBody('panther-bare')).toEqual(pantherBody);
+  });
+
+  it('drops assembled mounts with missing body, mismatched baseId, bad body digests, or empty pieces', async () => {
+    const { mountPartsErrors } = await import('../pack');
+    const missingBody = {
+      ...clone(wasp3s),
+      id: 'trial-wasp-missing-body',
+      mountTrial: {
+        ...clone(wasp3s.mountTrial),
+        parts: { body: 'no-such-body', pieces: ['left-arm|ml@1'] },
+      },
+    };
+    const wrongBaseBody = {
+      ...pantherBody,
+      id: 'wrong-base-bare',
+      baseId: 'atlas-r3',
+    };
+    const wrongBaseMount = {
+      ...clone(wasp3s),
+      id: 'trial-wasp-wrong-base',
+      mountTrial: {
+        ...clone(wasp3s.mountTrial),
+        stockId: 'wasp-wsp-1a',
+        parts: { body: 'wrong-base-bare', pieces: ['right-arm|ml@1'] },
+      },
+    };
+    const emptyPieces = {
+      ...clone(panther),
+      id: 'trial-panther-empty',
+      mountTrial: {
+        ...clone(panther.mountTrial),
+        stockId: 'panther-pnt-8z',
+        parts: { body: 'panther-bare', pieces: [] },
+      },
+    };
+    const badDigestBody = {
+      ...pantherBody,
+      id: 'bad-digest-bare',
+      board: { sha256: 'a'.repeat(64), bytes: 1000 }, // missing surfaceHash
+    };
+    const badDigestMount = {
+      ...clone(panther),
+      id: 'trial-panther-bad-digest',
+      mountTrial: {
+        ...clone(panther.mountTrial),
+        stockId: 'panther-pnt-10k',
+        parts: { body: 'bad-digest-bare', pieces: ['right-arm|ppc@1'] },
+      },
+    };
+
+    const manifest = {
+      version: 2,
+      mountBodies: [pantherBody, wrongBaseBody, badDigestBody],
+      models: [
+        assembledPanther,
+        missingBody,
+        wrongBaseMount,
+        emptyPieces,
+        badDigestMount,
+      ],
+    };
+    const errors = mountPartsErrors(manifest as never);
+    expect(errors.map((e) => e.id)).toEqual(
+      expect.arrayContaining([
+        'bad-digest-bare',
+        'trial-wasp-missing-body',
+        'trial-wasp-wrong-base',
+        'trial-panther-empty',
+        'trial-panther-bad-digest',
+      ]),
+    );
+
+    const { catalog, warn } = loadWith(manifest);
+    expect(catalog.armMountTrial('panther-pnt-9r')?.id).toBe(panther.id);
+    expect(catalog.armMountTrial('wasp-wsp-3s')).toBeUndefined();
+    expect(catalog.armMountTrial('wasp-wsp-1a')).toBeUndefined();
+    expect(catalog.armMountTrial('panther-pnt-8z')).toBeUndefined();
+    expect(catalog.armMountTrial('panther-pnt-10k')).toBeUndefined();
+    expect(
+      catalog
+        .rejectedAssemblies()
+        .map((r) => r.id)
+        .sort(),
+    ).toEqual([
+      'trial-panther-bad-digest',
+      'trial-panther-empty',
+      'trial-wasp-missing-body',
+      'trial-wasp-wrong-base',
+    ]);
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it('rejects a version 1 mount that carries parts', () => {
+    const { catalog } = loadWith({ version: 1, models: [assembledPanther] });
+    expect(catalog.armMountTrial('panther-pnt-9r')).toBeUndefined();
+    expect(catalog.rejectedAssemblies()).toEqual([
+      expect.objectContaining({ id: panther.id, reason: 'malformed' }),
+    ]);
+  });
+});

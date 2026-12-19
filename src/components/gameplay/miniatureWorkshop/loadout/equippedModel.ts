@@ -6,7 +6,9 @@
  * @spec openspec/changes/preview-equipped-miniatures/specs/unit-editor/spec.md
  */
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
+import type { IHardpoint } from '../../miniatureHierarchy/hardpoints';
 import type { IMechPart } from '../../tabletop/mechKitParts';
 import type { IMiniatureRecipe } from '../recipe';
 import type {
@@ -16,7 +18,12 @@ import type {
   VoxelDetail,
 } from './types';
 
+import { proceduralHardpointTable } from '../../miniatureHierarchy/hardpointRegistry';
+import { HardpointFacing } from '../../miniatureHierarchy/hardpoints';
+import { effectiveSection } from '../../miniatureHierarchy/sectionHierarchy';
 import { buildWorkshopModel } from '../buildModel';
+import { modelConfiguration } from '../catalog';
+import { tagSections } from '../sectionTags';
 import { studyBuilders } from '../voxelStudies/registry';
 import { detailBody } from './bodyDetail';
 import { moduleGeometry } from './moduleGeometry';
@@ -32,6 +39,7 @@ import { fittingClearance } from './surfaces/frame';
 export interface IEquippedPart extends IMechPart {
   readonly mount?: IMiniatureMount;
   readonly style?: IMountStyle;
+  readonly hardpointId?: string;
 }
 interface IFitting {
   readonly mount: IMiniatureMount;
@@ -95,6 +103,19 @@ function cell(site: IMountSite, count: number, index: number) {
   return { x, z, pitch: fit(columns) };
 }
 
+function resolveHardpoint(
+  hardpoints: readonly IHardpoint[] | undefined,
+  location: MechLocation,
+  side: Side,
+): IHardpoint | undefined {
+  if (!hardpoints) return undefined;
+  const facing = side === 'back' ? HardpointFacing.REAR : HardpointFacing.FRONT;
+  return (
+    hardpoints.find((h) => h.location === location && h.facing === facing) ??
+    hardpoints.find((h) => h.location === location)
+  );
+}
+
 function attach(
   output: IEquippedPart[],
   body: readonly IMechPart[],
@@ -103,6 +124,7 @@ function attach(
   side: Side,
   detail: VoxelDetail,
   orthogonal: boolean,
+  hardpoint: IHardpoint | undefined,
 ): void {
   const dir = side === 'back' ? -1 : 1;
   items.forEach(({ mount, style }, index) => {
@@ -120,6 +142,9 @@ function attach(
       ? site.host.center[1] - length * 2
       : mountingDepth(site, body, x, z, dir) -
         dir * Math.min(length * 0.24, site.host.bevel * 0.5);
+    const section = mount.location
+      ? effectiveSection(site.host.section, mount.location)
+      : undefined;
     const add = (part: IMechPart) =>
       output.push({
         ...part,
@@ -127,6 +152,8 @@ function attach(
         id: 'fit/' + mount.instanceId + '/' + part.id,
         mount,
         style,
+        ...(hardpoint ? { hardpointId: hardpoint.id } : {}),
+        ...(section !== undefined ? { section } : {}),
       });
     site.support?.forEach(add);
     const solids = moduleGeometry(style, detail).map((part): IMechPart => {
@@ -157,11 +184,17 @@ export function buildFittings(
   loadout: IMiniatureLoadout,
   frame: readonly IMechPart[] = buildWorkshopModel(recipe, 'frame'),
 ): readonly IEquippedPart[] {
-  const parts = new Map(frame.map((part) => [part.id, part]));
+  const biped = modelConfiguration(recipe.stance) === MechConfiguration.BIPED;
+  const taggedFrame = biped ? tagSections(recipe.referenceId, frame) : frame;
+  const hardpoints = biped
+    ? proceduralHardpointTable(recipe.referenceId).hardpoints
+    : undefined;
+  const parts = new Map(taggedFrame.map((part) => [part.id, part]));
   const out: IEquippedPart[] = [];
   const orthogonal = studyBuilders.has(recipe.referenceId);
   for (const { location, side, items } of sections(loadout)) {
     items.sort((a, b) => compareMounts(a.mount, b.mount));
+    const hardpoint = resolveHardpoint(hardpoints, location, side);
     // A raised seat carries a single fitting. Prefer the largest matching
     // silhouette, then the earliest occupied slot, with stable identity ties.
     let seat: IMountSite | undefined;
@@ -178,19 +211,30 @@ export function buildFittings(
       if (seat)
         attach(
           out,
-          frame,
+          taggedFrame,
           seat,
           items.splice(chosen, 1),
           side,
           loadout.detail,
           orthogonal,
+          hardpoint,
         );
     }
     if (!items.length) continue;
     const site =
       seat?.remaining ??
       mountSite(recipe.referenceId, parts, location, side === 'back');
-    if (site) attach(out, frame, site, items, side, loadout.detail, orthogonal);
+    if (site)
+      attach(
+        out,
+        taggedFrame,
+        site,
+        items,
+        side,
+        loadout.detail,
+        orthogonal,
+        hardpoint,
+      );
   }
   return out;
 }
@@ -199,7 +243,9 @@ export function buildEquippedModel(
   recipe: IMiniatureRecipe,
   loadout: IMiniatureLoadout,
 ): readonly IEquippedPart[] {
-  const frame = buildWorkshopModel(recipe, 'frame');
+  const biped = modelConfiguration(recipe.stance) === MechConfiguration.BIPED;
+  const rawFrame = buildWorkshopModel(recipe, 'frame');
+  const frame = biped ? tagSections(recipe.referenceId, rawFrame) : rawFrame;
   const out: IEquippedPart[] = [
     ...frame,
     ...buildFittings(recipe, loadout, frame),
@@ -208,5 +254,6 @@ export function buildEquippedModel(
   // layer, so toggling it never displaces a permanent plate or a fitting.
   const external = out.filter((p) => !p.style?.internal);
   const detailed = detailBody(external, recipe.referenceId, loadout.detail);
-  return [...out, ...detailed.slice(external.length)];
+  const combined = [...out, ...detailed.slice(external.length)];
+  return biped ? tagSections(recipe.referenceId, combined) : combined;
 }

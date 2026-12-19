@@ -17,6 +17,10 @@ import {
   viewerKnownTokenPosition,
 } from '@/utils/gameplay/viewerTokenVisibility';
 
+import {
+  omittedSectionsForLocations,
+  type SectionId,
+} from '../miniatureHierarchy/sectionHierarchy';
 import { mechId } from './mechId';
 import { recordedFittings, type IRecordedFitting } from './recordedFittings';
 
@@ -49,6 +53,9 @@ export interface IBattleRoster {
     readonly playerIds: ReadonlySet<string>;
     readonly tonnageByUnit: ReadonlyMap<string, number>;
   };
+  /** CombatLocation strings per unit, from the same session snapshot the
+   * tokens were projected from. Omit when that cannot be guaranteed. */
+  readonly destroyedLocations?: Readonly<Record<string, readonly string[]>>;
 }
 
 export interface IBodyRequest {
@@ -66,18 +73,27 @@ export interface IBodyRequest {
    * Only the latter can match a stock profile with no combat weapons. */
   readonly weapons?: readonly Weapon[];
   readonly fittings?: readonly IRecordedFitting[];
+  /** Present only when at least one section is omitted. */
+  readonly sectionLoss?: true;
 }
 
 export interface IDisplayModel {
   readonly token: IMechToken;
   readonly request: IBodyRequest;
   readonly key: string;
+  /** Resolved omitted sections, canonical order; [] when intact. Not in `key`. */
+  readonly omitted: readonly SectionId[];
+}
+
+interface IResolvedRequest {
+  readonly request: IBodyRequest;
+  readonly omitted: readonly SectionId[];
 }
 
 function requestFor(
   token: IMechToken,
   roster: IBattleRoster,
-): IBodyRequest | undefined {
+): IResolvedRequest | undefined {
   const { unitId, side } = token;
   const own = roster.solo
     ? roster.solo.playerIds.has(unitId)
@@ -111,6 +127,15 @@ function requestFor(
     configuration,
   };
   const snapshot = unit.customUnitDefinition;
+  const disclosedLoss =
+    configuration === undefined &&
+    (!roster.solo || own) &&
+    roster.destroyedLocations &&
+    Object.hasOwn(roster.destroyedLocations, unitId)
+      ? omittedSectionsForLocations(roster.destroyedLocations[unitId] ?? [])
+      : [];
+  const sectionLoss =
+    disclosedLoss.length > 0 ? { sectionLoss: true as const } : {};
   if (snapshot !== undefined) {
     if (
       !own ||
@@ -124,13 +149,17 @@ function requestFor(
       return;
     const { chassis, tonnage, equipment } = snapshot;
     return {
-      ...common,
-      custom: {
-        chassis,
-        tonnage,
-        configuration: snapshot.configuration,
-        equipment,
+      request: {
+        ...common,
+        ...sectionLoss,
+        custom: {
+          chassis,
+          tonnage,
+          configuration: snapshot.configuration,
+          equipment,
+        },
       },
+      omitted: disclosedLoss,
     };
   }
   const rows =
@@ -138,16 +167,20 @@ function requestFor(
       ? roster.weapons[unitId]
       : undefined;
   return {
-    ...common,
-    fittings: rows?.length
-      ? recordedFittings(unit.criticalSlotManifest, rows)
-      : undefined,
-    weapons: rows?.map(({ id, name, location, mountingArc }) => ({
-      id,
-      name,
-      location,
-      mountingArc,
-    })),
+    request: {
+      ...common,
+      ...sectionLoss,
+      fittings: rows?.length
+        ? recordedFittings(unit.criticalSlotManifest, rows)
+        : undefined,
+      weapons: rows?.map(({ id, name, location, mountingArc }) => ({
+        id,
+        name,
+        location,
+        mountingArc,
+      })),
+    },
+    omitted: disclosedLoss,
   };
 }
 
@@ -164,13 +197,14 @@ export function displayModels(
       !viewerKnownTokenPosition(token)
     )
       continue;
-    const facts = requestFor(token, roster);
-    if (!facts) continue;
+    const resolved = requestFor(token, roster);
+    if (!resolved) continue;
+    const { request: facts, omitted } = resolved;
     const id =
       !facts.custom && facts.weapons ? mechId(facts.reference) : undefined;
     const appearance = id ? choices?.get(id) : undefined;
     const request = appearance ? { ...facts, appearance } : facts;
-    out.push({ token, request, key: JSON.stringify(request) });
+    out.push({ token, request, key: JSON.stringify(request), omitted });
   }
   return out;
 }

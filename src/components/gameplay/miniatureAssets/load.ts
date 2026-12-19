@@ -2,66 +2,76 @@
  * Shared on-demand loads for the boards and workshop. An individual
  * subscription may be cancelled without invalidating another visible copy.
  * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
+ * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
 import { sha256 } from 'js-sha256';
 
-import type { MiniatureLevel } from './format';
-import type { IMiniatureAsset } from './pack';
+import type { IMiniatureSurface, MiniatureLevel } from './format';
+import type { IAssetDigest, IMiniatureAsset, IMountBodyFiles } from './pack';
+import type { IPieceLibrary } from './pieceLibrary';
 
-import { decodeMiniature } from './decode';
-import { assetIdentity, assetUrl } from './pack';
+import { assembleMount } from './assembleMount';
+import { mountBody } from './catalog';
+import { decodeMiniature, decodeSurfaces } from './decode';
+import { assetIdentity, assetUrl, mountPartPath } from './pack';
+import { decodePieceLibrary } from './pieceLibrary';
 
 type Model = ReturnType<typeof decodeMiniature>;
 type FetchAsset = (
   path: string,
   init: { signal: AbortSignal; mode: 'same-origin'; redirect: 'error' },
 ) => Promise<Pick<Response, 'ok' | 'arrayBuffer'>>;
-interface ILoad {
+type BodyLookup = (bodyId: string) => IMountBodyFiles | undefined;
+
+interface ILoad<T> {
   readonly controller: AbortController;
-  readonly pending: Promise<Model>;
+  readonly pending: Promise<T>;
   readers: number;
 }
 
-async function readModel(
+async function fetchVerifiedBytes(
   get: FetchAsset,
-  asset: IMiniatureAsset,
-  level: MiniatureLevel,
+  url: string,
+  expected: IAssetDigest,
+  label: string,
   signal: AbortSignal,
-) {
-  const response = await get(assetUrl(asset, level), {
+): Promise<ArrayBuffer> {
+  const response = await get(url, {
     mode: 'same-origin',
     redirect: 'error',
     signal,
   });
-  if (!response.ok) throw Error('Unavailable miniature ' + asset.id);
+  if (!response.ok) throw Error('Unavailable ' + label);
   const bytes = await response.arrayBuffer();
   signal.throwIfAborted();
-  const expected = asset[level];
   if (
     bytes.byteLength !== expected.bytes ||
     sha256(new Uint8Array(bytes)) !== expected.sha256
   ) {
-    throw Error('Miniature integrity mismatch for ' + asset.id);
+    throw Error('Miniature integrity mismatch for ' + label);
   }
-  return decodeMiniature(bytes, assetIdentity(asset, level));
+  return bytes;
 }
 
-export function createModelLoader(get: FetchAsset) {
-  const jobs = new Map<string, ILoad>();
-  const recent = {
-    board: new Map<string, Model>(),
-    studio: new Map<string, Model>(),
+function createSharedCache<T>(
+  limits: Readonly<Record<MiniatureLevel, number>>,
+) {
+  const jobs = new Map<string, ILoad<T>>();
+  const recent: Readonly<Record<MiniatureLevel, Map<string, T>>> = {
+    board: new Map<string, T>(),
+    studio: new Map<string, T>(),
   };
+
   return function load(
-    asset: IMiniatureAsset,
+    key: string,
     level: MiniatureLevel,
+    read: (signal: AbortSignal) => Promise<T>,
     signal?: AbortSignal,
-  ): Promise<Model | undefined> {
+  ): Promise<T | undefined> {
     if (signal?.aborted) return Promise.resolve(undefined);
-    const key = assetUrl(asset, level);
     const cache = recent[level];
     const hit = cache.get(key);
-    if (hit) {
+    if (hit !== undefined) {
       cache.delete(key);
       cache.set(key, hit);
       return Promise.resolve(hit);
@@ -70,14 +80,13 @@ export function createModelLoader(get: FetchAsset) {
     if (!job) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 15000);
-      const pending = readModel(get, asset, level, controller.signal)
-        .then((model) => {
+      const pending = read(controller.signal)
+        .then((value) => {
           if (controller.signal.aborted) throw controller.signal.reason;
-          cache.set(key, model);
-          // Keep common battle pieces. Only the active workshop needs fine meshes.
-          const limit = level === 'board' ? 24 : 3;
-          if (cache.size > limit) cache.delete(cache.keys().next().value!);
-          return model;
+          cache.set(key, value);
+          if (cache.size > limits[level])
+            cache.delete(cache.keys().next().value!);
+          return value;
         })
         .finally(() => {
           clearTimeout(timer);
@@ -103,9 +112,9 @@ export function createModelLoader(get: FetchAsset) {
       signal?.addEventListener('abort', cancel, { once: true });
       const done = () => signal?.removeEventListener('abort', cancel);
       void active.pending.then(
-        (model) => {
+        (value) => {
           done();
-          resolve(model);
+          resolve(value);
         },
         (error) => {
           done();
@@ -115,4 +124,126 @@ export function createModelLoader(get: FetchAsset) {
     });
   };
 }
+
+function mountPartUrl(
+  bodyId: string,
+  kind: MiniatureLevel | 'boardPieces' | 'studioPieces',
+  digest: IAssetDigest,
+): string {
+  return mountPartPath(bodyId, kind) + '?v=' + digest.sha256.slice(0, 16);
+}
+
+export function createModelLoader(
+  get: FetchAsset,
+  bodyFor: BodyLookup = mountBody,
+) {
+  // Keep common battle pieces. Only the active workshop needs fine meshes.
+  const models = createSharedCache<Model>({ board: 24, studio: 3 });
+  // Bounded per-base caches for verified bare bodies and piece libraries.
+  const bodies = createSharedCache<readonly IMiniatureSurface[]>({
+    board: 4,
+    studio: 2,
+  });
+  const libraries = createSharedCache<IPieceLibrary>({ board: 4, studio: 2 });
+
+  async function readCompleteModel(
+    asset: IMiniatureAsset,
+    level: MiniatureLevel,
+    signal: AbortSignal,
+  ): Promise<Model> {
+    const bytes = await fetchVerifiedBytes(
+      get,
+      assetUrl(asset, level),
+      asset[level],
+      'miniature ' + asset.id,
+      signal,
+    );
+    return decodeMiniature(bytes, assetIdentity(asset, level));
+  }
+
+  async function readAssembledModel(
+    asset: IMiniatureAsset,
+    level: MiniatureLevel,
+    signal: AbortSignal,
+  ): Promise<Model> {
+    const trial = asset.mountTrial!;
+    const parts = trial.parts!;
+    const bodyFiles = bodyFor(parts.body);
+    if (!bodyFiles || bodyFiles.baseId !== trial.baseId) {
+      throw Error('Unavailable mount body ' + parts.body);
+    }
+    const bodyDigest = bodyFiles[level];
+    const piecesKind = level === 'board' ? 'boardPieces' : 'studioPieces';
+    const piecesDigest = bodyFiles[piecesKind];
+    const bodyUrl = mountPartUrl(bodyFiles.id, level, bodyDigest);
+    const piecesUrl = mountPartUrl(bodyFiles.id, piecesKind, piecesDigest);
+
+    const [bodySurfaces, library] = await Promise.all([
+      bodies(
+        bodyUrl,
+        level,
+        async (innerSignal) => {
+          const bytes = await fetchVerifiedBytes(
+            get,
+            bodyUrl,
+            bodyDigest,
+            'mount body ' + bodyFiles.id,
+            innerSignal,
+          );
+          return decodeSurfaces(bytes, {
+            id: bodyFiles.id,
+            sourceHash: bodyDigest.surfaceHash,
+            level,
+          });
+        },
+        signal,
+      ),
+      libraries(
+        piecesUrl,
+        level,
+        async (innerSignal) => {
+          const bytes = await fetchVerifiedBytes(
+            get,
+            piecesUrl,
+            piecesDigest,
+            'piece library ' + bodyFiles.id,
+            innerSignal,
+          );
+          return decodePieceLibrary(bytes, {
+            bodyId: bodyFiles.id,
+            level,
+          });
+        },
+        signal,
+      ),
+    ]);
+    signal.throwIfAborted();
+    if (!bodySurfaces || !library) {
+      throw Error('Aborted mount assembly for ' + asset.id);
+    }
+    return assembleMount({
+      mountId: asset.id,
+      level,
+      body: bodySurfaces,
+      library,
+      pieces: parts.pieces,
+      surfaceHash: trial.surfaceHashes[level],
+    });
+  }
+
+  return function load(
+    asset: IMiniatureAsset,
+    level: MiniatureLevel,
+    signal?: AbortSignal,
+  ): Promise<Model | undefined> {
+    const key = assetUrl(asset, level);
+    const read = asset.mountTrial?.parts
+      ? (innerSignal: AbortSignal) =>
+          readAssembledModel(asset, level, innerSignal)
+      : (innerSignal: AbortSignal) =>
+          readCompleteModel(asset, level, innerSignal);
+    return models(key, level, read, signal);
+  };
+}
+
 export const loadModel = createModelLoader((url, init) => fetch(url, init));

@@ -15,6 +15,7 @@ import {
   measureMechModelBounds,
 } from '@/components/gameplay/tabletop/mechMesh';
 
+import { SectionId } from '../../miniatureHierarchy/sectionHierarchy';
 import { boardScale, boardScaleFactor } from '../boardScale';
 
 /** Screen limits over six facings, in map units. The diagonal neighbours sit
@@ -61,6 +62,8 @@ describe('boardScale', () => {
     roll: 3,
     yaw: 7,
     mount: { instanceId: 'm1', equipmentId: 'medium-laser', name: 'ML' },
+    section: SectionId.LEFT_UPPER_ARM,
+    hardpointId: 'left-arm/front',
   };
   const foot: IMechPart = {
     id: 'foot',
@@ -69,13 +72,17 @@ describe('boardScale', () => {
     center: [0, 0, 1.5],
     size: [6, 9, 3],
     bevel: 1,
+    section: SectionId.LEFT_FOOT,
   };
 
-  it('applies the shared kit transform with the tonnage factor', () => {
+  it('applies the shared kit transform with the tonnage factor and preserves section and hardpointId', () => {
+    const input: readonly IEquippedPart[] = [mounted, foot];
     for (const tonnage of [20, 55, 100]) {
-      expect(boardScale([mounted, foot], tonnage)).toEqual(
-        scaleMechParts([mounted, foot], boardScaleFactor(tonnage)),
-      );
+      const scaled = boardScale(input, tonnage);
+      expect(scaled).toEqual(scaleMechParts(input, boardScaleFactor(tonnage)));
+      expect(scaled[0]!.section).toBe(SectionId.LEFT_UPPER_ARM);
+      expect(scaled[0]!.hardpointId).toBe('left-arm/front');
+      expect(scaled[1]!.section).toBe(SectionId.LEFT_FOOT);
     }
   });
 
