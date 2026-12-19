@@ -12,10 +12,15 @@
  * disabled while a commit is in flight and after a committed result so a
  * second press cannot apply the same rewind twice.
  *
+ * The preview arrives after the dialog opens. Follow its state while
+ * preserving deliberate focus changes. Render outside the transformed
+ * details panel so the backdrop covers the entire battlefield.
+ *
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md
  */
 
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindCommit';
 
@@ -57,6 +62,31 @@ export interface GmRewindPreviewDialogProps {
   readonly fallbackFocusRef: React.RefObject<HTMLElement | null>;
 }
 
+type RewindFocusTarget = 'confirm' | 'cancel' | 'refusal' | 'dialog';
+
+/**
+ * True when focus may be moved without overriding a choice the GM made:
+ * it is outside the dialog (or on <body> after its control unmounted), on
+ * a disabled control, on the dialog itself, or still where the dialog put
+ * it last.
+ */
+function focusIsUnclaimed(
+  dialog: HTMLElement,
+  lastPlaced: HTMLElement | null,
+): boolean {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || !dialog.contains(active)) return true;
+  if (active === dialog || active === lastPlaced) return true;
+  return active.hasAttribute('disabled');
+}
+
+/** Keys that activate a focused button. */
+const ACTIVATION_KEYS = new Set(['Enter', ' ']);
+
+const stopAtOverlay = (event: React.SyntheticEvent): void => {
+  event.stopPropagation();
+};
+
 const BUTTON_BASE =
   'min-h-[44px] rounded-lg border px-3 py-1.5 text-sm font-medium focus:ring-2 focus:outline-none';
 
@@ -68,7 +98,16 @@ export function GmRewindPreviewDialog({
   fallbackFocusRef,
 }: GmRewindPreviewDialogProps): React.ReactElement {
   const dialogRef = useRef<HTMLDivElement>(null);
-  const primaryRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const lastPlacedRef = useRef<HTMLElement | null>(null);
+  // Escape reads the latest cancel through a ref so the open/close effect
+  // never has to re-run (and re-capture the opener) when the parent
+  // re-renders with a new callback.
+  const onCancelRef = useRef(onCancel);
+  useEffect(() => {
+    onCancelRef.current = onCancel;
+  }, [onCancel]);
   const refusalRef = useRef<HTMLParagraphElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -92,6 +131,14 @@ export function GmRewindPreviewDialog({
     commitRefused ||
     commitUnavailable;
 
+  const focusTarget: RewindFocusTarget = refused
+    ? 'refusal'
+    : committing
+      ? 'dialog'
+      : confirmEnabled
+        ? 'confirm'
+        : 'cancel';
+
   useEffect(() => {
     // A new preview (or a retry that cleared the last one) is a different
     // question. The previous commit answer must not linger as if it were
@@ -103,14 +150,18 @@ export function GmRewindPreviewDialog({
   }, [outcome]);
 
   useEffect(() => {
+    // Mount/unmount only: the opener is read before any state-driven focus
+    // move below, and re-running this would capture a control inside the
+    // dialog as the place to return to.
     const opener = document.activeElement;
     const fallback = fallbackFocusRef;
     const dialog = dialogRef.current;
-    primaryRef.current?.focus();
     const release = dialog ? trapFocus(dialog) : null;
 
+    // Escape pressed inside the dialog is handled on the overlay; this
+    // catches one pressed while focus has somehow left it.
     const handleKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onCancel();
+      if (event.key === 'Escape') onCancelRef.current();
     };
     document.addEventListener('keydown', handleKey);
 
@@ -123,14 +174,25 @@ export function GmRewindPreviewDialog({
       }
       fallback.current?.focus();
     };
-    // Mount/unmount only: re-running would re-steal focus mid-dialog.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    if (!refused) return;
-    refusalRef.current?.focus();
-  }, [refused]);
+    const dialog = dialogRef.current;
+    if (dialog === null) return;
+    const target =
+      focusTarget === 'refusal'
+        ? refusalRef.current
+        : focusTarget === 'confirm'
+          ? confirmRef.current
+          : focusTarget === 'cancel'
+            ? cancelRef.current
+            : dialog;
+    if (target === null || !focusIsUnclaimed(dialog, lastPlacedRef.current))
+      return;
+    target.focus();
+    lastPlacedRef.current = target;
+  }, [focusTarget]);
 
   const askToConfirm = async (): Promise<void> => {
     if (onConfirmRewind === undefined || inFlightRef.current) return;
@@ -158,8 +220,34 @@ export function GmRewindPreviewDialog({
         disabledReason: confirmArm.disabledReason ?? 'Commit already sent.',
       };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+  const overlay = (
+    // The backdrop covers the viewport and scrolls when the dialog is taller
+    // than it, so every answer stays reachable. `m-auto` centres the dialog
+    // without clipping its top the way `items-center` would on overflow.
+    <div
+      data-testid="gm-rewind-preview-overlay"
+      className="fixed inset-0 z-[100] flex overflow-y-auto overscroll-contain bg-black/60 p-4"
+      onPointerDown={stopAtOverlay}
+      onMouseDown={(event) => {
+        // A backdrop press must not move focus to the page behind the dialog.
+        if (event.target === event.currentTarget) event.preventDefault();
+        event.stopPropagation();
+      }}
+      onTouchStart={stopAtOverlay}
+      onClick={stopAtOverlay}
+      onDoubleClick={stopAtOverlay}
+      onContextMenu={stopAtOverlay}
+      onWheel={stopAtOverlay}
+      onKeyDown={(event) => {
+        // Keys pressed in the dialog belong to it, never to the board
+        // hotkeys listening on window.
+        event.stopPropagation();
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          onCancelRef.current();
+        }
+      }}
+    >
       <div
         ref={dialogRef}
         data-testid="gm-rewind-preview-dialog"
@@ -167,7 +255,8 @@ export function GmRewindPreviewDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
-        className="bg-surface-base border-border-theme w-full max-w-lg rounded-lg border p-4 shadow-xl"
+        tabIndex={-1}
+        className="bg-surface-base border-border-theme m-auto w-full max-w-lg rounded-lg border p-4 shadow-xl focus:outline-none"
       >
         <h4
           id={titleId}
@@ -237,7 +326,7 @@ export function GmRewindPreviewDialog({
           className="mt-4 flex flex-wrap justify-end gap-2"
         >
           <button
-            ref={refused || !confirmEnabled ? primaryRef : null}
+            ref={cancelRef}
             type="button"
             data-testid="gm-rewind-cancel"
             onClick={onCancel}
@@ -259,7 +348,7 @@ export function GmRewindPreviewDialog({
             </button>
           ) : (
             <button
-              ref={confirmEnabled ? primaryRef : null}
+              ref={confirmRef}
               type="button"
               data-testid="gm-rewind-confirm"
               disabled={!confirmEnabled}
@@ -268,6 +357,12 @@ export function GmRewindPreviewDialog({
                   ? confirmReasonId
                   : undefined
               }
+              onKeyDown={(event) => {
+                // A held key that started on the opener auto-repeats onto
+                // Confirm once focus lands here; only a fresh press counts.
+                if (event.repeat && ACTIVATION_KEYS.has(event.key))
+                  event.preventDefault();
+              }}
               onClick={() =>
                 dispatchWhenArmed(armedForClick, () => {
                   void askToConfirm();
@@ -282,6 +377,12 @@ export function GmRewindPreviewDialog({
       </div>
     </div>
   );
+
+  // Server render has no <body> to portal into; the dialog only opens after
+  // a click, so this branch is the SSR guard rather than a live layout.
+  return typeof document === 'undefined'
+    ? overlay
+    : createPortal(overlay, document.body);
 }
 
 export default GmRewindPreviewDialog;

@@ -546,6 +546,95 @@ describe('POST /api/matches/[id]/rewind-preview', () => {
       1, 2,
     ]);
   });
+
+  /**
+   * A completed match can never reopen (`closeMatch` is one-way), so a
+   * rewind preview of it would show the GM a blast radius for a commit
+   * that must refuse. The control is the first row in this suite: the
+   * same host, seats, events and body preview fine while the match is
+   * active.
+   */
+  describe('once the match has completed', () => {
+    /** Full private rows, not counts: a rewritten cell must fail too. */
+    function privateCensus(): Record<string, unknown> {
+      return {
+        records: db
+          .prepare(`SELECT * FROM private_record ORDER BY opaque_ref`)
+          .all(),
+        audit: db
+          .prepare(
+            `SELECT * FROM private_access_audit ORDER BY opaque_ref, purpose, result`,
+          )
+          .all(),
+        branches: db
+          .prepare(`SELECT * FROM event_history_branches ORDER BY branch_id`)
+          .all(),
+        heads: db
+          .prepare(
+            `SELECT * FROM event_history_effective_heads ORDER BY stream_id`,
+          )
+          .all(),
+      };
+    }
+
+    async function completeMatch(): Promise<void> {
+      await store.closeMatch(MATCH_ID);
+      expect((await store.getMatchMeta(MATCH_ID)).status).toBe('completed');
+      mockProbeCalls.length = 0;
+    }
+
+    it('refuses the GM with 409 match-completed, deriving and recording nothing', async () => {
+      await completeMatch();
+      const request = body();
+      const before = privateCensus();
+
+      const { status, json } = await call({
+        bearer: host.wire,
+        body: request,
+      });
+
+      expect(status).toBe(409);
+      expect(json).toMatchObject({
+        kind: 'refused',
+        reason: 'match-completed',
+      });
+      expect(json).not.toHaveProperty('changedViewerIds');
+      expect(json).not.toHaveProperty('entries');
+      expect(json).not.toHaveProperty('privateRefs');
+      expect(mockProbeCalls).toEqual([]);
+      expect(loadGmDrafts()).toHaveLength(0);
+      expect(privateCensus()).toStrictEqual(before);
+    });
+
+    it('still refuses a seated non-host on role, not on completion', async () => {
+      // Role first: a guest must not learn the match's lifecycle state
+      // from a rewind route it may not use at all.
+      await completeMatch();
+      const before = privateCensus();
+
+      const { status, json } = await call({ bearer: guest.wire });
+
+      expect(status).toBe(403);
+      expect(json.kind).toBe('refused');
+      expect(json.reason).toBe('gm-role-required');
+      expect(JSON.stringify(json)).not.toContain('match-completed');
+      expect(privateCensus()).toStrictEqual(before);
+    });
+
+    it('still refuses an authenticated non-member with the id-free 403', async () => {
+      await completeMatch();
+      const stranger = await mintHolder('stranger');
+      const before = privateCensus();
+
+      const { status, json } = await call({ bearer: stranger.wire });
+
+      expect(status).toBe(403);
+      expect(json.reason).toBe('state-not-owned');
+      expect(JSON.stringify(json)).not.toContain(MATCH_ID);
+      expect(JSON.stringify(json)).not.toContain('match-completed');
+      expect(privateCensus()).toStrictEqual(before);
+    });
+  });
 });
 
 interface IPrivateDraftRow {

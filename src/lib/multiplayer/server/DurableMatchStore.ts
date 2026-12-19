@@ -57,7 +57,10 @@ import { readDurableStreamRebuild } from '@/lib/events/journal/EventHistoryDurab
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
-import { rejectPreparedThenable } from '@/lib/events/journal/SQLiteEventJournalWriter';
+import {
+  rejectPreparedThenable,
+  SQLiteEventJournalWriter,
+} from '@/lib/events/journal/SQLiteEventJournalWriter';
 import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
 import {
   isSqliteUniqueConstraintError,
@@ -83,9 +86,12 @@ import type {
 
 import { bindDurableCapabilityPorts } from './durableCapabilityPorts';
 import {
+  COMMAND_RECEIPT_COLUMNS,
+  anotherMatchHoldsCommand,
   readCommandReceipt,
   readLastCommandReceipt,
   readCommandReceipts,
+  readSupersededCommand,
 } from './DurableMatchStore.commandReceipts';
 import {
   insertJournalAuthorityBaselineRow,
@@ -100,6 +106,7 @@ import {
   type IImportedEventSourceRow,
 } from './DurableMatchStore.legacyImport';
 import {
+  COMBAT_OUTCOME_COLUMNS,
   deleteSupersededRowsForMatches,
   migrateMatchStoreSupersession,
   supersedeMatchStoreFrom,
@@ -112,6 +119,10 @@ import {
   selectViewerDeliveryAcknowledgement,
   upsertViewerDeliveryAcknowledgement,
 } from './DurableMatchStore.viewerDelivery';
+import {
+  readActivatedBranchGameEvents,
+  sameStoredEvents,
+} from './history/activatedRewindPath';
 import { matchStreamRef } from './history/GmCombatRewindPreview';
 import { nextMatchSequenceAfter } from './history/matchStoreBranchSegmentReader';
 import {
@@ -125,6 +136,7 @@ import {
   type IMatchProgressionReservation,
   type IMatchStore,
   type IMatchStreamRebuildStore,
+  type JournalBatchRecovery,
   type MatchMetaUpdateResult,
   type MatchPreparedCreateResult,
   type IPublicationOutboxStore,
@@ -140,9 +152,13 @@ import {
 } from './importLegacyMatchEvents';
 import { isLivePathBranchId } from './matchAuthorityBaseline';
 import {
+  CommittedMatchMirrorError,
   firstNonContiguousSequence,
   matchCommandFingerprint,
   matchesCommandFingerprint,
+  commandRequestFields,
+  matchesCommandRequest,
+  reusesSupersededCommand,
 } from './matchCommandBatch';
 import {
   resolveMatchCommitExpectedRevision,
@@ -206,18 +222,12 @@ const SCHEMA_SQL = `
   );
 
   CREATE TABLE IF NOT EXISTS mp_command_receipts (
-    match_id       TEXT NOT NULL,
-    command_id     TEXT NOT NULL,
-    actor_id       TEXT NOT NULL,
-    first_revision INTEGER NOT NULL,
-    last_revision  INTEGER NOT NULL,
-    event_count    INTEGER NOT NULL,
-    fingerprint    TEXT NOT NULL,
-    post_digest    TEXT,
-    committed_at   TEXT NOT NULL,
+    ${COMMAND_RECEIPT_COLUMNS},
     PRIMARY KEY (match_id, command_id),
     FOREIGN KEY (match_id) REFERENCES mp_matches(match_id) ON DELETE CASCADE
   );
+  CREATE INDEX IF NOT EXISTS idx_mp_command_receipts_command
+    ON mp_command_receipts(command_id, match_id);
 
   CREATE TABLE IF NOT EXISTS mp_match_outbox (
     match_id       TEXT NOT NULL,
@@ -232,11 +242,7 @@ const SCHEMA_SQL = `
 
   CREATE TABLE IF NOT EXISTS mp_combat_outcome_outbox (
     match_id       TEXT PRIMARY KEY,
-    outcome_id     TEXT NOT NULL,
-    outcome_version INTEGER NOT NULL,
-    outcome_json   TEXT NOT NULL,
-    created_at     TEXT NOT NULL,
-    published_at   TEXT,
+    ${COMBAT_OUTCOME_COLUMNS},
     FOREIGN KEY (match_id) REFERENCES mp_matches(match_id) ON DELETE CASCADE
   );
 
@@ -666,8 +672,7 @@ export class DurableMatchStore
     this.db.exec(VIEWER_DELIVERY_SCHEMA_SQL);
     this.db.exec(VIEWER_DELIVERY_ACK_SCHEMA_SQL);
     this.db.exec(JOURNAL_AUTHORITY_BASELINE_SCHEMA_SQL);
-    // Sibling superseded tables only. Live PKs stay the original
-    // unique space so the legacy importer FK remains valid.
+    // Preserve the live primary keys referenced by the legacy importer.
     migrateMatchStoreSupersession(this.db);
     // Capability tables are not in this.db — see durableCapabilityPorts.
     bindDurableCapabilityPorts(this, options);
@@ -894,12 +899,43 @@ export class DurableMatchStore
         // fields the journal identity also consumes (full events + digest).
         if (
           matchesCommandFingerprint(receipt.fingerprint, batch) &&
+          matchesCommandRequest(receipt, batch) &&
           sameJournalIdentity
         ) {
           duplicateEvents = storedEvents;
           return { kind: 'duplicate-command', receipt };
         }
         return { kind: 'integrity-conflict', commandId: batch.commandId };
+      }
+
+      // Inside the transaction and before the head check: a rewind
+      // archived this command, and committing it again would write a new
+      // batch on the replacement branch under an id the journal already
+      // holds. Refused before any write, so nothing needs mirroring.
+      if (
+        reusesSupersededCommand(
+          readSupersededCommand(this.db, matchId, batch.commandId),
+          batch,
+        )
+      ) {
+        return {
+          kind: 'integrity-conflict',
+          commandId: batch.commandId,
+          superseded: true,
+        };
+      }
+
+      // A second writer may have reserved the id since admission. A
+      // global journal collision must never commit even the first file.
+      if (
+        batch.journalAuthorityCommand &&
+        this.journalCommandIdTaken(matchId, batch.commandId)
+      ) {
+        return {
+          kind: 'integrity-conflict',
+          commandId: batch.commandId,
+          journalIdTaken: true,
+        };
       }
 
       // Live head only. The superseded tail lives in the sibling
@@ -982,8 +1018,9 @@ export class DurableMatchStore
         .prepare(
           `INSERT INTO mp_command_receipts
              (match_id, command_id, actor_id, first_revision, last_revision,
-              event_count, fingerprint, post_digest, committed_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              event_count, fingerprint, post_digest, committed_at,
+              intent_fingerprint, served_branch_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           matchId,
@@ -995,6 +1032,8 @@ export class DurableMatchStore
           fingerprint,
           batch.expectedPostStateDigest ?? null,
           committedAt,
+          batch.intentFingerprint ?? null,
+          batch.servedBranchId ?? null,
         );
       // Umbrella 3.2's named crash seam: die between the receipt insert
       // and the head update, proving the transaction takes everything
@@ -1078,13 +1117,20 @@ export class DurableMatchStore
           fingerprint,
           expectedPostStateDigest: batch.expectedPostStateDigest ?? null,
           committedAt,
+          ...commandRequestFields(batch),
         },
       };
     });
 
     const result = tx();
     if (result.kind === 'integrity-conflict') {
-      if (getCombatJournalAuthorityMode() !== 'off') {
+      // A superseded reuse wrote nothing and left store and journal in
+      // agreement, so it is a stale request, not a mirror tripwire.
+      if (
+        !result.superseded &&
+        !result.journalIdTaken &&
+        getCombatJournalAuthorityMode() !== 'off'
+      ) {
         this.recordMirrorFailure(batch, 'command-identity-conflict');
       }
       return result;
@@ -1093,6 +1139,21 @@ export class DurableMatchStore
       await this.mirrorCommittedBatch(matchId, batch);
     }
     if (result.kind === 'duplicate-command') {
+      if (
+        result.receipt.servedBranchId !== undefined &&
+        batch.journalAuthorityCommand
+      ) {
+        const recovery = await this.recoverJournalBatches(
+          matchId,
+          result.receipt.servedBranchId,
+        );
+        if (recovery.kind === 'blocked')
+          throw new CommittedMatchMirrorError(
+            recovery.evidence.join(', '),
+            recovery.retryable === true,
+          );
+        return result;
+      }
       await this.mirrorCommittedBatch(
         matchId,
         {
@@ -1140,6 +1201,7 @@ export class DurableMatchStore
     const mode = getCombatJournalAuthorityMode();
     if (mode === 'off') return;
     let reason: string;
+    let retryable = true;
     try {
       // Method presence is not an open database: a process that never
       // initialized SQLiteService has the ports bound and would throw.
@@ -1151,7 +1213,12 @@ export class DurableMatchStore
         // the journal recognises its command identity if the first
         // mirror committed before a post-commit failure.
         const expected = retry
-          ? storeExpectedRevision(batch.expectedRevision)
+          ? batch.servedBranchId === undefined
+            ? storeExpectedRevision(batch.expectedRevision)
+            : {
+                kind: 'journal' as const,
+                expectedRevision: batch.expectedRevision,
+              }
           : resolveMatchCommitExpectedRevision(
               db,
               matchId,
@@ -1162,18 +1229,22 @@ export class DurableMatchStore
           commandId: batch.commandId,
           actorId: batch.actorId,
           expected,
+          ...(batch.servedBranchId === undefined
+            ? {}
+            : { servedBranchId: batch.servedBranchId }),
           events: batch.events,
           expectedPostStateDigest: batch.expectedPostStateDigest,
         });
         if (mirrored.kind === 'mirrored') return;
         reason = mirrored.kind;
+        retryable = false;
       }
     } catch (error) {
       reason = error instanceof Error ? error.message : 'mirror failed';
     }
     const failure = this.recordMirrorFailure(batch, reason);
     if (mode === 'enabled' && batch.journalAuthorityCommand) {
-      throw new Error(failure);
+      throw new CommittedMatchMirrorError(failure, retryable);
     }
   };
 
@@ -1271,19 +1342,22 @@ export class DurableMatchStore
 
   recoverJournalBatches = async (
     matchId: string,
-  ): Promise<
-    | { readonly kind: 'unchanged' | 'recovered' }
-    | {
-        readonly kind: 'blocked';
-        readonly reason: 'partial-history';
-        readonly evidence: readonly string[];
-      }
-  > => {
-    if (
-      getCombatJournalAuthorityMode() !== 'enabled' ||
-      !this.isCapabilityDbAvailable()
-    ) {
+    servedBranchId?: string | null,
+  ): Promise<JournalBatchRecovery> => {
+    if (getCombatJournalAuthorityMode() !== 'enabled') {
       return { kind: 'unchanged' };
+    }
+    if (!this.isCapabilityDbAvailable()) {
+      // A legacy boot may have no journal. An explicit retry must never
+      // tell a player the journal was verified when we could not read it.
+      return servedBranchId === undefined
+        ? { kind: 'unchanged' }
+        : {
+            kind: 'blocked',
+            reason: 'partial-history',
+            evidence: ['capability-db-unavailable'],
+            retryable: true,
+          };
     }
     const events = await this.getEvents(matchId, 0);
     if (events.length === 0) return { kind: 'unchanged' };
@@ -1293,7 +1367,10 @@ export class DurableMatchStore
       new SQLiteEventHistoryBranchStore(db),
       matchStreamRef(matchId),
     );
-    if (!isLivePathBranchId(head.branchId) || head.revision > events.length) {
+    const sameBranch = isLivePathBranchId(head.branchId)
+      ? servedBranchId == null
+      : servedBranchId === head.branchId;
+    if (!sameBranch || head.revision > events.length) {
       return {
         kind: 'blocked',
         reason: 'partial-history',
@@ -1302,11 +1379,29 @@ export class DurableMatchStore
         ],
       };
     }
+    // The log can have the right length but hold an abandoned branch.
+    // Verify all inherited segments before acknowledging or repairing it.
+    if (servedBranchId !== undefined && head.revision > 0) {
+      const prefix = await readActivatedBranchGameEvents(
+        matchId,
+        head.branchId,
+        head.revision,
+        db,
+      );
+      if (!sameStoredEvents(prefix, events.slice(0, head.revision))) {
+        return {
+          kind: 'blocked',
+          reason: 'partial-history',
+          evidence: ['journal and stored events disagree'],
+        };
+      }
+    }
     // A complete journal needs no historical match-store receipts. This
     // preserves pre-U43 streams whose opening batch predates create receipts.
     if (head.revision === events.length) return { kind: 'unchanged' };
 
     const receipts = readCommandReceipts(this.db, matchId, head.revision);
+    const journal = new SQLiteEventJournalWriter(db);
     const batches: IMatchCommandBatch[] = [];
     let nextRevision = head.revision;
     let reconstructed =
@@ -1321,12 +1416,15 @@ export class DurableMatchStore
       const batch: IMatchCommandBatch = {
         commandId: receipt.commandId,
         actorId: receipt.actorId,
+        ...commandRequestFields(receipt),
         expectedRevision: receipt.firstRevision,
         events: batchEvents,
         expectedPostStateDigest: receipt.expectedPostStateDigest,
         journalAuthorityCommand: true,
       };
       const valid =
+        receipt.servedBranchId === (servedBranchId ?? undefined) &&
+        !journal.hasCommandId(receipt.commandId) &&
         receipt.commandId.trim().length > 0 &&
         receipt.actorId.trim().length > 0 &&
         matchesCommandFingerprint(receipt.fingerprint, batch) &&
@@ -1390,6 +1488,9 @@ export class DurableMatchStore
         evidence: [
           error instanceof Error ? error.message : 'journal recovery failed',
         ],
+        ...(error instanceof CommittedMatchMirrorError && error.retryable
+          ? { retryable: true as const }
+          : {}),
       };
     }
     return { kind: 'recovered' };
@@ -1406,6 +1507,25 @@ export class DurableMatchStore
     matchId: string,
   ): Promise<IMatchCommandReceipt | null> => {
     return readLastCommandReceipt(this.db, matchId);
+  };
+
+  hasSupersededCommand = async (
+    matchId: string,
+    commandId: string,
+  ): Promise<boolean> => {
+    if (!this.getMatchRow(matchId)) throw new MatchNotFoundError(matchId);
+    return readSupersededCommand(this.db, matchId, commandId) !== undefined;
+  };
+
+  journalCommandIdTaken = (matchId: string, commandId: string): boolean => {
+    if (getCombatJournalAuthorityMode() !== 'enabled') return false;
+    return (
+      anotherMatchHoldsCommand(this.db, matchId, commandId) ||
+      (this.isCapabilityDbAvailable() &&
+        new SQLiteEventJournalWriter(this.capabilityDatabase()).hasCommandId(
+          commandId,
+        ))
+    );
   };
 
   /**

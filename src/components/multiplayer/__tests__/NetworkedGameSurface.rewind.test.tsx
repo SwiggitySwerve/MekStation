@@ -222,6 +222,29 @@ describe('NetworkedGameSurface — the preview flow', () => {
     expect(onPreviewRewind).toHaveBeenCalledTimes(1);
   });
 
+  it('covers the screen from <body>, puts focus on Confirm and returns it on Escape', async () => {
+    const onPreviewRewind = jest.fn().mockResolvedValue(PREVIEW_ANSWER);
+    const onConfirmRewind = jest.fn().mockResolvedValue(COMMITTED_ANSWER);
+    renderSurface({ onPreviewRewind, onConfirmRewind });
+    const opener = screen.getByTestId('networked-gm-rewind-preview-btn');
+    await userEvent.click(opener);
+    await waitFor(() =>
+      expect(screen.getByTestId('gm-rewind-confirm')).toHaveFocus(),
+    );
+    expect(screen.getByTestId('gm-rewind-preview-blast-radius')).toBeVisible();
+    // The controls sit in a detail panel that may be transformed; an overlay
+    // inside it would cover only that panel and leave the board live.
+    const overlay = screen.getByTestId('gm-rewind-preview-overlay');
+    expect(overlay.parentElement).toBe(document.body);
+    expect(
+      screen.getByTestId('networked-gm-rewind-controls'),
+    ).not.toContainElement(overlay);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+    expect(onConfirmRewind).not.toHaveBeenCalled();
+  });
+
   it('opens no dialog when no producer is wired', async () => {
     renderSurface();
     await userEvent.click(

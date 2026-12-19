@@ -3,8 +3,8 @@ import type { IEventHistoryEffectiveHead } from '@/lib/events/journal/EventHisto
  * Live combat intent admission for immutable-branch / supersession
  * command semantics (umbrella 14.2).
  *
- * The combat wire names no expected head (finding #38). Live intents
- * therefore append to the branch the host actually serves. Null
+ * The host must serve the active branch before the authenticated viewer's
+ * expected head can be checked (see matchIntentIdentity). Null
  * servedBranchId is the original identity (`main` from the baseline,
  * `root` from journal genesis). A host still serving that identity
  * while the store activated a replacement is stale: answering would
@@ -41,7 +41,6 @@ import type { StreamRebuildRefusal } from '@/lib/events/journal/EventHistoryComm
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
-import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 import {
   hasHistoryBranchStore,
   isHistoryBranchStoreReady,
@@ -89,6 +88,8 @@ export interface IBranchAdmissionHost {
   readonly sendRefusal: (message: IServerMessage) => void;
   /** Null = host still serves the root/baseline live-path identity. */
   readonly servedBranchId: string | null;
+  /** A socket receives only a resync instruction, never the authority head. */
+  readonly privateHead?: boolean;
 }
 
 /**
@@ -110,6 +111,7 @@ export async function refuseLiveBranchFromIntent(
     store: host.store,
     sendRefusal: host.sendRefusal,
     servedBranchId: host.servedBranchId,
+    privateHead: host.privateHead,
   };
   const actorId =
     typeof verifiedPrincipalId === 'string'
@@ -212,10 +214,9 @@ export async function refuseLiveBranchAdmission(
  * owner to a player is a disclosure this refusal does not need to make.
  *
  * A store without the rebuild capability answers null: no durable lease
- * table means no correction can be in progress. Consuming ONLY the
- * rebuild arm of the shared admission is likewise deliberate — the
- * combat wire carries no client-claimed expected head, so the staleness
- * arm has nothing here to compare and cannot be honestly answered.
+ * table means no correction can be in progress. The combat wire names a
+ * viewer-specific head. Its generation and cursor are checked separately
+ * by admitMatchIntent after authorization.
  */
 export function refuseDuringHistoryRebuild(
   ctx: IBranchAdmissionHost,
@@ -292,11 +293,8 @@ function refuse(
       LIVE_BRANCH_ADMISSION_PHRASING[code],
       envelope.intentId,
     ),
-    ...(activeHead != null
-      ? {
-          conflictHead: activeHead,
-          recoveryAction: EXPECTED_HEAD_RESYNC_ACTION,
-        }
+    ...(activeHead != null && !ctx.privateHead
+      ? { conflictHead: activeHead }
       : {}),
   };
   ctx.sendRefusal(err);
@@ -307,8 +305,8 @@ function answerAcceptedForGmReview(
   ctx: IBranchAdmissionHost,
   envelope: IIntent,
 ): readonly IServerMessage[] {
-  // The match wire has no Ack envelope. The accept rides as Error.reason
-  // so the player sees a typed answer and no Event is derived.
+  // IntentAck is reserved for verified committed orders. A review request
+  // derives no event and keeps its existing private response.
   // Private-record write is not wired from this host (non-claim).
   const err = errorMessage(
     ctx.matchId,

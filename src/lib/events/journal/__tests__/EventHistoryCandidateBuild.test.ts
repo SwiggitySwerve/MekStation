@@ -1,3 +1,4 @@
+/** @spec openspec/changes/add-authoritative-history-branches/specs/event-store/spec.md */
 import Database from 'better-sqlite3';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -8,6 +9,8 @@ import { SQLiteService } from '@/services/persistence/SQLiteService';
 import type { EventHistoryBranchErrorCode } from '../EventHistoryBranchContract';
 import type { EventHistoryCorrectionLeaseErrorCode } from '../EventHistoryCorrectionLeaseContract';
 
+import { activateCandidateBranch } from '../EventHistoryActivation';
+import { SQLiteEventHistoryArtifactManifestStore } from '../EventHistoryArtifactManifest';
 import { EventHistoryBranchError } from '../EventHistoryBranchContract';
 import {
   createCorrectionCandidateBranch,
@@ -135,7 +138,11 @@ describe('createCorrectionCandidateBranch', () => {
     expect(branches().backfillGenesisBranches()).toBe(0);
   }
 
-  function acquire(owner = 'host-1'): {
+  function acquire(
+    owner = 'host-1',
+    expectedBranchId = 'root',
+    expectedGeneration = 1,
+  ): {
     leaseId: string;
     owner: string;
     fencingEpoch: number;
@@ -146,10 +153,10 @@ describe('createCorrectionCandidateBranch', () => {
       actor: 'gm-1',
       reason: 'authorized rewind to turn 3',
       ttlMs: TTL_MS,
-      expectedBranchId: 'root',
+      expectedBranchId,
       expectedRevision: head.revision,
       expectedDigest: head.digest,
-      expectedGeneration: 1,
+      expectedGeneration,
     });
     return {
       leaseId: lease.leaseId,
@@ -199,6 +206,55 @@ describe('createCorrectionCandidateBranch', () => {
     });
     expect(branches().readSupersessions(STREAM)).toEqual([]);
   });
+
+  // A forward correction can leave the new branch at its inherited base.
+  // Acquire the next lease on that exact effective head.
+  function activateEmptyBranch(held: ReturnType<typeof acquire>) {
+    const candidate = build(held);
+    const manifests = new SQLiteEventHistoryArtifactManifestStore(db);
+    manifests.sealArtifactManifest(STREAM, candidate.branchId, [], CREATED_AT);
+    const next = activateCandidateBranch(db, branches(), leases(), manifests, {
+      stream: STREAM,
+      held,
+      candidateBranchId: candidate.branchId,
+      reason: 'test forward correction',
+      activatedAt: CREATED_AT,
+    });
+    leases().releaseCorrectionLease(STREAM, held);
+    return {
+      candidate,
+      held: acquire(held.owner, next.branchId, next.effectiveGeneration),
+    };
+  }
+
+  it('finds the original event through two empty branches', async () => {
+    await seedStream();
+    const first = activateEmptyBranch(acquire());
+    const second = activateEmptyBranch(first.held);
+    expect(build(second.held)).toMatchObject({
+      parentBranchId: second.candidate.branchId,
+      ancestorDepth: 3,
+      baseRevision: head.revision,
+      baseEventId: 'command-1-event-4',
+      baseDigest: head.digest,
+    });
+  });
+
+  it.each(['base_event_id', 'base_digest'])(
+    'refuses an inconsistent inherited %s even on an intermediate empty branch',
+    async (column) => {
+      await seedStream();
+      const first = activateEmptyBranch(acquire());
+      const second = activateEmptyBranch(first.held);
+      // Simulate a damaged historical file in this disposable database.
+      db.exec('DROP TRIGGER event_history_branches_immutable_lineage');
+      db.prepare(
+        `UPDATE event_history_branches SET ${column} = ? WHERE branch_id = ?`,
+      ).run('f'.repeat(64), first.candidate.branchId);
+      expect(codeOf(() => build(second.held))).toBe('branch-integrity');
+      expect(branches().listBranches(STREAM)).toHaveLength(3);
+    },
+  );
 
   it('keeps production genesis-only - the default branch store still refuses to create', async () => {
     await seedStream();

@@ -14,6 +14,8 @@
  *   caller from the request would let anyone rewind wearing the host.
  * - **A refused caller writes nothing.** The storage census is the
  *   assertion, the same way the commit module test proves it.
+ *
+ * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-combat-interventions/spec.md
  */
 
 import type Database from 'better-sqlite3';
@@ -36,6 +38,7 @@ import {
   _resetDefaultMatchStore,
   _setDefaultMatchStoreForTests,
 } from '@/lib/multiplayer/server/getDefaultMatchStore';
+import { recordCampaignReceipt } from '@/lib/multiplayer/server/history/__tests__/rewindReceipt.test-helpers';
 import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import commitHandler from '@/pages/api/matches/[id]/rewind-commit';
@@ -367,44 +370,42 @@ describe('POST /api/matches/[id]/rewind-commit', () => {
     expect(json.reason).toBe('unknown-match');
   });
 
-  it('refuses a delivered campaign receipt with 409 and writes nothing', async () => {
-    const batched = await store.appendCommandBatch(MATCH_ID, {
-      commandId: 'terminal-outcome',
-      actorId: host.playerId,
-      expectedRevision: 4,
-      events: [gameEvent(4)],
-      combatOutcome: {
-        outcomeId: 'outcome-1',
-        outcomeVersion: 1,
-        outcome: {
-          version: 1,
-          matchId: MATCH_ID,
-          contractId: null,
-          scenarioId: null,
-          endReason: CombatEndReason.Destruction,
-          report: {} as ICombatOutcome['report'],
-          unitDeltas: [],
-          capturedAt: AT,
+  it.each([false, true])(
+    'a delivered campaign receipt takes precedence and writes nothing (completed %s)',
+    async (completed) => {
+      const batched = await store.appendCommandBatch(MATCH_ID, {
+        commandId: 'terminal-outcome',
+        actorId: host.playerId,
+        expectedRevision: 4,
+        events: [gameEvent(4)],
+        combatOutcome: {
+          outcomeId: 'outcome-1',
+          outcomeVersion: 1,
+          outcome: {
+            version: 1,
+            matchId: MATCH_ID,
+            contractId: null,
+            scenarioId: null,
+            endReason: CombatEndReason.Destruction,
+            report: {} as ICombatOutcome['report'],
+            unitDeltas: [],
+            capturedAt: AT,
+          },
         },
-      },
-    });
-    expect(batched.kind).toBe('committed');
-    db.prepare(
-      `INSERT INTO campaign_combat_outcome_inbox
-         (outcome_id, outcome_version, campaign_id, command_id, command_digest,
-          first_stream_revision, last_stream_revision, first_commit_position,
-          last_commit_position, received_at)
-       VALUES ('outcome-1', 1, 'campaign-1', 'cmd-1', ?, 1, 1, 1, 1, ?)`,
-    ).run('a'.repeat(64), AT);
-    const before = census();
+      });
+      expect(batched.kind).toBe('committed');
+      recordCampaignReceipt(db, 'outcome-1', AT);
+      if (completed) await store.closeMatch(MATCH_ID);
+      const before = census();
 
-    const { status, json } = await call({ bearer: host.wire });
+      const { status, json } = await call({ bearer: host.wire });
 
-    expect(status).toBe(409);
-    expect(json.kind).toBe('refused');
-    expect(json.reason).toBe('campaign-receipt-delivered');
-    expect(census()).toStrictEqual(before);
-  });
+      expect(status).toBe(409);
+      expect(json.kind).toBe('refused');
+      expect(json.reason).toBe('campaign-receipt-delivered');
+      expect(census()).toStrictEqual(before);
+    },
+  );
 
   it('refuses an authenticated non-member with 403 and writes nothing', async () => {
     const stranger = await mintHolder('stranger');
@@ -429,5 +430,88 @@ describe('POST /api/matches/[id]/rewind-commit', () => {
 
     expect(status).toBe(405);
     expect(json.kind).toBeUndefined();
+  });
+
+  /**
+   * A completed match can never reopen (`closeMatch` is one-way), so a
+   * rewind that activated a new branch would rewrite a finished match's
+   * history with no host to resume on it. The control is the first row
+   * in this suite: the same host, seats, events and body commit while
+   * the match is active.
+   */
+  describe('once the match has completed', () => {
+    /** The branch census plus the private rows a reason would write. */
+    function fullCensus(): Record<string, unknown> {
+      return {
+        ...census(),
+        privateRecords: db
+          .prepare(`SELECT * FROM private_record ORDER BY opaque_ref`)
+          .all(),
+        privateAudit: db
+          .prepare(
+            `SELECT * FROM private_access_audit ORDER BY opaque_ref, purpose, result`,
+          )
+          .all(),
+      };
+    }
+
+    async function completeMatch(): Promise<void> {
+      await store.closeMatch(MATCH_ID);
+      expect((await store.getMatchMeta(MATCH_ID)).status).toBe('completed');
+      mockProbeCalls.length = 0;
+    }
+
+    it('refuses the GM with 409 match-completed and writes nothing, not even the private reason', async () => {
+      await completeMatch();
+      const request = body({ reason: 'Undo the misplayed charge' });
+      const prior = effectiveGeneration();
+      const before = fullCensus();
+
+      const { status, json } = await call({
+        bearer: host.wire,
+        body: request,
+      });
+
+      expect(status).toBe(409);
+      expect(json).toMatchObject({
+        kind: 'refused',
+        reason: 'match-completed',
+      });
+      expect(json).not.toHaveProperty('effectiveGeneration');
+      expect(json).not.toHaveProperty('activatedBranchId');
+      expect(effectiveGeneration()).toBe(prior);
+      expect(fullCensus()).toStrictEqual(before);
+      expect(mockProbeCalls).toEqual([]);
+    });
+
+    it('still refuses a seated non-host on role, not on completion', async () => {
+      // Role first: a guest must not learn the match's lifecycle state
+      // from a rewind route it may not use at all.
+      await completeMatch();
+      const before = fullCensus();
+
+      const { status, json } = await call({ bearer: guest.wire });
+
+      expect(status).toBe(403);
+      expect(json.kind).toBe('refused');
+      expect(json.reason).toBe('gm-role-required');
+      expect(JSON.stringify(json)).not.toContain('match-completed');
+      expect(fullCensus()).toStrictEqual(before);
+      expect(mockProbeCalls).toEqual([]);
+    });
+
+    it('still refuses an authenticated non-member with the id-free 403', async () => {
+      await completeMatch();
+      const stranger = await mintHolder('stranger');
+      const before = fullCensus();
+
+      const { status, json } = await call({ bearer: stranger.wire });
+
+      expect(status).toBe(403);
+      expect(json.reason).toBe('state-not-owned');
+      expect(JSON.stringify(json)).not.toContain(MATCH_ID);
+      expect(JSON.stringify(json)).not.toContain('match-completed');
+      expect(fullCensus()).toStrictEqual(before);
+    });
   });
 });

@@ -152,6 +152,11 @@ export class SQLiteEventJournalWriter<TPayload = unknown> {
       .immediate();
   }
 
+  /** Indexed presence check without reading or exposing another stream's events. */
+  public hasCommandId(commandId: string): boolean {
+    return this.findReceipt(commandId) !== undefined;
+  }
+
   public async getCommandReceipt(
     commandId: string,
   ): Promise<Journal.ICommandReceipt | null> {

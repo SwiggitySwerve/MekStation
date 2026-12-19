@@ -77,6 +77,8 @@ export type {
  */
 const matchIdSchema = z.string().min(1);
 const tsSchema = z.string().min(1); // ISO-8601 timestamp; we don't validate format strictly here
+// Opaque per viewer and immutable branch. Never an authority revision.
+const streamGenerationSchema = z.string().regex(/^[0-9a-f]{32}$/);
 
 // =============================================================================
 // Client -> Server messages
@@ -97,6 +99,8 @@ export const SessionJoinSchema = z.object({
   ts: tsSchema,
   playerId: z.string().min(1),
   token: z.string().min(1),
+  /** The generation to which this client's delivery cursor belongs. */
+  streamGeneration: streamGenerationSchema.optional(),
   /** Absent old tabs support only historical producer-rules version 1. */
   replayFidelityReaderMaxVersion: z.number().int().positive().optional(),
   lastSeq: z.number().int().nonnegative().optional(),
@@ -152,6 +156,7 @@ export const DeliveryAckSchema = z.object({
   matchId: matchIdSchema,
   ts: tsSchema,
   deliverySequence: z.number().int().nonnegative(),
+  streamGeneration: streamGenerationSchema.optional(),
 });
 export type IDeliveryAck = z.infer<typeof DeliveryAckSchema>;
 
@@ -437,15 +442,10 @@ export function intentHasForbiddenDiceField(payload: unknown): boolean {
 }
 
 /**
- * Per `harden-multiplayer-transport` design D7 (replay-attack
- * protection): every `Intent` envelope carries a unique `intentId`. The
- * authoritative server maintains a per-match bounded set of accepted
- * ids and rejects any inbound intent whose id it has already accepted
- * with `Error {code: 'DUPLICATE_INTENT'}` — a replayed envelope cannot
- * re-trigger a movement or attack. The field is OPTIONAL on the schema
- * for backwards compatibility with pre-M2 clients (an envelope without
- * an `intentId` simply skips the duplicate check); the M2 client always
- * stamps one.
+ * A deliberate order gets a new id. A retry keeps the id and viewer head.
+ * Journal-backed hosts recognize exact retries by their durable receipts.
+ * Legacy hosts retain the D7 duplicate refusal. The schema admits older
+ * clients without these fields only where the host requires no viewer head.
  */
 export const IntentSchema = z.object({
   kind: z.literal('Intent'),
@@ -454,13 +454,20 @@ export const IntentSchema = z.object({
   playerId: z.string().min(1),
   intent: IntentPayloadSchema,
   intentId: z.string().min(1).optional(),
+  /** Captured when issued. Retries always keep the same viewer head. */
+  expectedHead: z
+    .object({
+      streamGeneration: streamGenerationSchema,
+      deliveryCursor: z.number().int().min(-1).max(Number.MAX_SAFE_INTEGER),
+    })
+    .optional(),
 });
 export type IIntent = z.infer<typeof IntentSchema>;
 
 /**
- * Heartbeat — keepalive, sent in BOTH directions. Server emits every
- * 20s; the client also responds to inbound heartbeats so the server can
- * detect a one-way stall (e.g., a TCP black hole on the client uplink).
+ * Client and server send independent keepalives every 20 seconds.
+ * A caught-up client also uses an inbound heartbeat to retry confirmed
+ * orders whose journal publication is pending.
  */
 export const HeartbeatSchema = z.object({
   kind: z.literal('Heartbeat'),
@@ -713,6 +720,8 @@ export const ReplayStartSchema = z.object({
   kind: z.literal('ReplayStart'),
   matchId: matchIdSchema,
   ts: tsSchema,
+  /** Issued only after viewer authorization on a generation-aware host. */
+  streamGeneration: streamGenerationSchema.optional(),
   /**
    * Authority-space start of this replay. Present on GM/authority
    * projections and on old servers. Player projections omit it and
@@ -732,12 +741,10 @@ export const ReplayStartSchema = z.object({
   fromDeliverySequence: z.number().int().nonnegative().optional(),
   totalEvents: z.number().int().nonnegative(),
   /**
-   * Present, and only ever `true`, when this replay REPLACES the stream
-   * the client already holds: a committed GM rewind rebuilt the match
-   * and the server replays the rebuilt head to each connected viewer.
-   * The client drops what it applied and takes this replay as a fresh
-   * stream. Absent on every other replay. The server stamps it after
-   * the publication guard; it names no viewer-specific fact.
+   * Present only for a replacement baseline after a rewind or a lost
+   * delivery map. Drop applied events and numbering before the replay.
+   * Keep pending orders only if both generations are present and equal.
+   * The server stamps this marker after the viewer publication guard.
    */
   replacesStream: z.literal(true).optional(),
 });
@@ -854,9 +861,8 @@ export const ErrorCodeSchema = z.enum([
   // stays open, nothing was appended, and the frame carries where the
   // head actually is plus what to do about it.
   'CAMPAIGN_STALE_HEAD',
-  // Umbrella 14.2 — live combat branch admission. Not a client-claimed
-  // expected-head field (finding #38). The frame carries conflictHead
-  // and recoveryAction from EventHistoryExpectedHead.
+  // An order or command names a history this viewer no longer holds.
+  // Combat socket refusals omit the private authority head.
   'STALE_BRANCH',
   // A rewind-cut payload reached the live intent path from a non-host.
   'GM_ONLY',
@@ -866,6 +872,13 @@ export const ErrorCodeSchema = z.enum([
   'MATCH_QUARANTINED',
 ]);
 export type IErrorCode = z.infer<typeof ErrorCodeSchema>;
+
+/** The command committed. Request its publication using the original envelope. */
+export const RETRY_COMMITTED_ORDER = 'retry-committed-order';
+
+/** Admission was unavailable. This conveys no receipt or membership facts.
+ * Only a previously confirmed commit can continue its publication retry. */
+export const RETRY_PENDING_ADMISSION = 'retry-pending-admission';
 
 /**
  * Error — typed error frame. `intentId` correlates the error back to
@@ -904,7 +917,8 @@ export const ErrorMessageSchema = z.object({
   /**
    * What the client should do next. Carried on the frame rather than
    * inferred from the code, so a client that does not recognise a code
-   * still knows the move.
+   * still knows the move. Only STORE_FAILURE with RETRY_COMMITTED_ORDER
+   * confirms a durable order awaiting publication.
    */
   recoveryAction: z.string().min(1).optional(),
   /**
@@ -1145,11 +1159,21 @@ export type ICampaignRulesChangedMessage = z.infer<
   typeof CampaignRulesChangedMessageSchema
 >;
 
+/** A private receipt. Event ranges and server-side request fingerprints
+ * remain on the host, including when the command's events are concealed. */
+export const IntentAckSchema = z.object({
+  kind: z.literal('IntentAck'),
+  matchId: matchIdSchema,
+  ts: tsSchema,
+  intentId: z.string().min(1),
+});
+
 export const ServerMessageSchema = z.discriminatedUnion('kind', [
   ReplayStartSchema,
   ReplayChunkSchema,
   ReplayEndSchema,
   EventMessageSchema,
+  IntentAckSchema,
   HeartbeatSchema,
   ErrorMessageSchema,
   CloseSchema,

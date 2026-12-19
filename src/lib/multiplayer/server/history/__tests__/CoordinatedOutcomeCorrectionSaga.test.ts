@@ -98,6 +98,29 @@ function matchEvent(
   };
 }
 
+/** Terminal event; ordinary rewind archives the live outcome slot when one is cut. */
+function gameEndedEvent(sequence: number): IGameEvent {
+  return {
+    id: `match-event-${sequence}-ended`,
+    gameId: MATCH_ID,
+    sequence,
+    timestamp: AT,
+    type: GameEventType.GameEnded,
+    turn: 1,
+    phase: GamePhase.End,
+    payload: { winner: 'draw', reason: 'destruction' },
+  };
+}
+
+function supersededEventTypes(
+  store: DurableMatchStore,
+): readonly (readonly [number, string])[] {
+  return readSupersededMatchEvents(matchDatabase(store), MATCH_ID).map(
+    (row) =>
+      [row.sequence, (JSON.parse(row.eventJson) as IGameEvent).type] as const,
+  );
+}
+
 async function seedMatchTail(store: DurableMatchStore): Promise<void> {
   await store.createMatch({
     matchId: MATCH_ID,
@@ -154,7 +177,10 @@ function deliveredOutcome(): ICombatOutcome {
   };
 }
 
-/** Occupies the one-row slot the way DurableMatchStore.appendCommandBatch does. */
+/**
+ * Occupies the one-row slot the way DurableMatchStore.appendCommandBatch
+ * does, with the GameEnded that produced it at sequence 4 (inside the cut).
+ */
 async function seedPublishedDeliveredOutcome(
   store: DurableMatchStore,
 ): Promise<void> {
@@ -162,7 +188,7 @@ async function seedPublishedDeliveredOutcome(
     commandId: 'cmd-delivered-outcome',
     actorId: 'gm-1',
     expectedRevision: 4,
-    events: [matchEvent(4)],
+    events: [gameEndedEvent(4)],
     combatOutcome: {
       outcomeId: OUTCOME,
       outcomeVersion: ACCEPTED.deliveredVersion,
@@ -358,6 +384,13 @@ describe('recordCoordinatedCorrectionSource', () => {
 
     const result = record(store);
     expect(result.kind).toBe('recorded');
+    // The terminal event was cut; the saga's slot update must still land.
+    expect(await liveSequences(store)).toEqual([0, 1]);
+    expect(supersededEventTypes(store)).toEqual([
+      [2, GameEventType.PhaseChanged],
+      [3, GameEventType.PhaseChanged],
+      [4, GameEventType.GameEnded],
+    ]);
     expect(readRecordedOutcomeJson(matchDatabase(store), MATCH_ID)).toBe(
       JSON_A,
     );
@@ -386,20 +419,32 @@ describe('recordCoordinatedCorrectionSource', () => {
     });
   });
 
-  it('a slot already at N+1 with the same json and no saga row is adopted', async () => {
+  it('a slot already at N+1 with the same json and no saga row is adopted, and kept when a GameEnded is cut', async () => {
+    const ended = await store.appendCommandBatch(MATCH_ID, {
+      commandId: 'cmd-ended',
+      actorId: 'gm-1',
+      expectedRevision: 4,
+      events: [gameEndedEvent(4)],
+    });
+    expect(ended.kind).toBe('committed');
     insertOutboxSlot(store, ACCEPTED.outcomeVersion, JSON_A);
     const result = record(store);
     expect(result.kind).toBe('recorded');
     expect(await liveSequences(store)).toEqual([0, 1]);
-    expect(
-      readSupersededMatchEvents(matchDatabase(store), MATCH_ID).map(
-        (row) => row.sequence,
-      ),
-    ).toEqual([2, 3]);
+    expect(supersededEventTypes(store)).toEqual([
+      [2, GameEventType.PhaseChanged],
+      [3, GameEventType.PhaseChanged],
+      [4, GameEventType.GameEnded],
+    ]);
     expect(outboxRowCount(store)).toBe(1);
     expect(readRecordedOutcomeJson(matchDatabase(store), MATCH_ID)).toBe(
       JSON_A,
     );
+    expect(await store.getCombatOutcomeOutbox(MATCH_ID)).toMatchObject({
+      outcomeId: OUTCOME,
+      outcomeVersion: ACCEPTED.outcomeVersion,
+      publishedAt: null,
+    });
     expect(
       readCoordinatedCorrectionSaga(matchDatabase(store), sagaKeyOf(ACCEPTED)),
     ).toMatchObject({ state: 'source-recorded', outcomeVersion: 2 });

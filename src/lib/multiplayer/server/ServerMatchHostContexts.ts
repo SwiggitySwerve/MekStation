@@ -141,7 +141,13 @@ export function buildReplayContext(
     pauseSnapshot: host.pauseSnapshot,
     viewerResolver: host.viewerResolver,
     deliveryCursors: host.deliveryCursors,
-    rewindReplayCeiling: host.rewindReplayCeiling,
+    // The match store can lead the journal while a mirror write is down.
+    // Only applied events may receive viewer delivery numbers.
+    rewindReplayCeiling:
+      host.rewindReplayCeiling ??
+      (host.journalAuthority?.enabled
+        ? (host.session.getSession().events.at(-1)?.sequence ?? -1)
+        : null),
   };
 }
 

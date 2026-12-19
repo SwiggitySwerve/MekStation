@@ -50,6 +50,7 @@ import {
   type IGmCombatRewindCommitDeps,
   type IGmCombatRewindCommitRequest,
 } from '../GmCombatRewindCommit';
+import { recordCampaignReceipt } from './rewindReceipt.test-helpers';
 
 const MATCH_ID = 'stream-1';
 const STREAM = { streamType: 'match', streamId: MATCH_ID } as const;
@@ -263,6 +264,7 @@ describe('commitGmCombatRewind', () => {
       reader: journalBranchSegmentReader<ProbePayload>(journal()),
       probe: probe(),
       readOutcomeId: async () => null,
+      isMatchCompleted: async () => false,
       priorHeadRevision: HEAD_REVISION,
       viewerIds: [...VIEWERS],
       verification: { registry: REGISTRY, projector: projector() },
@@ -361,30 +363,24 @@ describe('commitGmCombatRewind', () => {
     expect(leases().readLiveLease(STREAM)).toBeNull();
   });
 
-  it('R2 refuses a rewind past a delivered campaign receipt and writes nothing', async () => {
-    db.prepare(
-      `INSERT INTO campaign_combat_outcome_inbox
-         (outcome_id, outcome_version, campaign_id, command_id, command_digest,
-          first_stream_revision, last_stream_revision, first_commit_position,
-          last_commit_position, received_at)
-       VALUES ('outcome-1', 1, 'campaign-1', 'cmd-1', ?, 1, 1, 1, 1, ?)`,
-    ).run('a'.repeat(64), AT);
-    const before = census();
+  it.each(['outcome-1', null])(
+    'refuses a delivered result with outbox ID %s before any write',
+    async (outcomeId) => {
+      recordCampaignReceipt(db, outcomeId ?? MATCH_ID, AT);
+      const before = census();
+      const result = await commitGmCombatRewind(
+        deps({ readOutcomeId: async () => outcomeId }),
+        gmAuthority(),
+        request(),
+      );
 
-    const result = await commitGmCombatRewind(
-      deps({ readOutcomeId: async () => 'outcome-1' }),
-      gmAuthority(),
-      request(),
-    );
-
-    expect(result).toEqual(
-      expect.objectContaining({
+      expect(result).toMatchObject({
         kind: 'refused',
         reason: 'campaign-receipt-delivered',
-      }),
-    );
-    expect(census()).toStrictEqual(before);
-  });
+      });
+      expect(census()).toStrictEqual(before);
+    },
+  );
 
   it('R3 holds a live lease the shipped rebuild consult can see', async () => {
     const matchEventsBefore = (await store.getEvents(MATCH_ID)).length;
@@ -458,6 +454,36 @@ describe('commitGmCombatRewind', () => {
         .filter((branch) => branch.branchId !== 'root')
         .map(({ branchId, status }) => ({ branchId, status }));
     }
+
+    it.each(['campaign-receipt-delivered', 'match-completed'] as const)(
+      'blocks the verified candidate if %s becomes true just before activation',
+      async (reason) => {
+        const before = effectiveHead();
+        let observations = 0;
+        const result = await commitGmCombatRewind(
+          deps({
+            readOutcomeId: async () => 'outcome-1',
+            isMatchCompleted: async () =>
+              (await store.getMatchMeta(MATCH_ID)).status === 'completed',
+            onLeaseHeld: async () => {
+              if (++observations !== 2) return;
+              if (reason === 'match-completed')
+                await store.closeMatch(MATCH_ID);
+              else recordCampaignReceipt(db, 'outcome-1', AT);
+            },
+          }),
+          gmAuthority(),
+          request(),
+        );
+
+        expect(observations).toBe(2);
+        expect(result).toMatchObject({ kind: 'refused', reason });
+        expect(effectiveHead()).toEqual(before);
+        expect(candidateStatuses()).toMatchObject([{ status: 'blocked' }]);
+        expect(leases().readLiveLease(STREAM)).toBeNull();
+        expect(census().supersessions).toEqual([]);
+      },
+    );
 
     it('a failed verification leaves its candidate blocked', async () => {
       const result = await commitGmCombatRewind(
@@ -596,13 +622,7 @@ describe('commitGmCombatRewind', () => {
     {
       name: 'campaign-receipt-delivered' as const,
       run: () => {
-        db.prepare(
-          `INSERT INTO campaign_combat_outcome_inbox
-             (outcome_id, outcome_version, campaign_id, command_id, command_digest,
-              first_stream_revision, last_stream_revision, first_commit_position,
-              last_commit_position, received_at)
-           VALUES ('outcome-1', 1, 'campaign-1', 'cmd-1', ?, 1, 1, 1, 1, ?)`,
-        ).run('a'.repeat(64), AT);
+        recordCampaignReceipt(db, 'outcome-1', AT);
         return commitGmCombatRewind(
           deps({ readOutcomeId: async () => 'outcome-1' }),
           gmAuthority(),

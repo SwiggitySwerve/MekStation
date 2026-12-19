@@ -1,0 +1,1248 @@
+{
+  "verifiedUTC": "2026-12-19",
+  "worktreeBase": "e200e8a2aeeab4e6f66e6321a10696f6dc6bbb21",
+  "environment": {
+    "os": "Windows",
+    "node": "24.15.0",
+    "scope": "Local working tree with other work in progress. Selected suites, independent offline models and browser journeys. No CI run or production rollout."
+  },
+  "originalHostedProbe": {
+    "sha256": "e6a780dce53ffae95e86ebf99ce2ea2f4511c0bead7e25acbbe545aa867f67ab",
+    "original": {
+      "failed": [
+        "Concede, offline",
+        "AdvancePhase, offline",
+        "Delivered, offline",
+        "Delivered, no-rewind",
+        "None, offline"
+      ],
+      "passed": 10
+    },
+    "current": {
+      "passed": 15,
+      "cases": [
+        {
+          "command": "Concede",
+          "mode": "offline",
+          "enabled": true,
+          "before": 2,
+          "eventsAfter": 2,
+          "hostAfter": 2,
+          "journalAfter": 2,
+          "resends": 0,
+          "pendingAfter": 0,
+          "blockedBySequenceCollision": false,
+          "appended": [],
+          "retries": []
+        },
+        {
+          "command": "Concede",
+          "mode": "attached",
+          "enabled": true,
+          "before": 2,
+          "eventsAfter": 2,
+          "hostAfter": 2,
+          "journalAfter": 2,
+          "resends": 0,
+          "pendingAfter": 0,
+          "blockedBySequenceCollision": false,
+          "appended": [],
+          "retries": []
+        },
+        {
+          "command": "Concede",
+          "mode": "no-rewind",
+          "enabled": true,
+          "before": 7,
+          "eventsAfter": 8,
+          "hostAfter": 8,
+          "journalAfter": 8,
+          "resends": 1,
+          "pendingAfter": 0,
+          "blockedBySequenceCollision": false,
+          "appended": ["game_ended"],
+          "retries": []
+        },
+        {
+          "command": "Concede",
+          "mode": "issued-after-push",
+          "enabled": true,
+          "before": 2,
+          "eventsAfter": 3,
+          "hostAfter": 3,
+          "journalAfter": 3,
+          "resends": 1,
+          "pendingAfter": 0,
+          "blockedBySequenceCollision": false,
+          "appended": ["game_ended"],
+          "retries": []
+        },
+        {
+          "command": "AdvancePhase",
+          "mode": "offline",
+          "enabled": true,
+          "before": 2,
+          "eventsAfter": 2,
+          "hostAfter": 2,
+          "journalAfter": 2,
+          "resends": 0,
+          "pendingAfter": 0,
+          "blockedBySequenceCollision": false,
+          "appended": [],
+          "retries": []
+        },
+        {
+          "command": "AdvancePhase",
+          "mode": "attached",
+          "enabled": true,
+          "before": 2,
+          "eventsAfter": 2,
+          "hostAfter": 2,
+          "journalAfter": 2,
+          "resends": 0,
+          "pendingAfter": 0,
+          "blockedBySequenceCollision": false,
+          "appended": [],
+          "retries": []
+        },
+        {
+          "command": "AdvancePhase",
+          "mode": "no-rewind",
+          "enabled": true,
+          "before": 7,
+          "eventsAfter": 8,
+          "hostAfter": 8,
+          "journalAfter": 8,
+          "resends": 1,
+          "pendingAfter": 0,
+          "blockedBySequenceCollision": false,
+          "appended": ["phase_changed"],
+          "retries": []
+        },
+        {
+          "command": "AdvancePhase",
+          "mode": "issued-after-push",
+          "enabled": true,
+          "before": 2,
+          "eventsAfter": 3,
+          "hostAfter": 3,
+          "journalAfter": 3,
+          "resends": 1,
+          "pendingAfter": 0,
+          "blockedBySequenceCollision": false,
+          "appended": ["initiative_rolled"],
+          "retries": []
+        },
+        {
+          "command": "Delivered",
+          "mode": "offline",
+          "enabled": true,
+          "before": 2,
+          "eventsAfter": 2,
+          "hostAfter": 2,
+          "journalAfter": 2,
+          "resends": 0,
+          "pendingAfter": 0,
+          "blockedBySequenceCollision": false,
+          "appended": [],
+          "retries": []
+        },
+        {
+          "command": "Delivered",
+          "mode": "no-rewind",
+          "enabled": true,
+          "before": 8,
+          "eventsAfter": 8,
+          "hostAfter": 8,
+          "journalAfter": 8,
+          "resends": 1,
+          "pendingAfter": 0,
+          "blockedBySequenceCollision": false,
+          "appended": [],
+          "retries": [
+            {
+              "resends": 0,
+              "pending": 0,
+              "total": 8
+            },
+            {
+              "resends": 0,
+              "pending": 0,
+              "total": 8
+            }
+          ]
+        },
+        {
+          "command": "None",
+          "mode": "offline",
+          "enabled": true,
+          "before": 2,
+          "eventsAfter": 3,
+          "hostAfter": 3,
+          "journalAfter": 3,
+          "resends": 0,
+          "pendingAfter": 0,
+          "blockedBySequenceCollision": false,
+          "appended": ["initiative_rolled"],
+          "retries": []
+        },
+        {
+          "command": "None",
+          "mode": "attached",
+          "enabled": true,
+          "before": 2,
+          "eventsAfter": 3,
+          "hostAfter": 3,
+          "journalAfter": 3,
+          "resends": 0,
+          "pendingAfter": 0,
+          "blockedBySequenceCollision": false,
+          "appended": ["initiative_rolled"],
+          "retries": []
+        },
+        {
+          "command": "Concede",
+          "mode": "default",
+          "enabled": false,
+          "before": 7,
+          "eventsAfter": 8,
+          "hostAfter": 8,
+          "journalAfter": null,
+          "resends": 1,
+          "pendingAfter": 0,
+          "blockedBySequenceCollision": false,
+          "appended": ["game_ended"],
+          "retries": []
+        },
+        {
+          "command": "AdvancePhase",
+          "mode": "default",
+          "enabled": false,
+          "before": 7,
+          "eventsAfter": 8,
+          "hostAfter": 8,
+          "journalAfter": null,
+          "resends": 1,
+          "pendingAfter": 0,
+          "blockedBySequenceCollision": false,
+          "appended": ["phase_changed"],
+          "retries": []
+        },
+        {
+          "command": "Delivered",
+          "mode": "default",
+          "enabled": false,
+          "before": 8,
+          "eventsAfter": 8,
+          "hostAfter": 8,
+          "journalAfter": null,
+          "resends": 1,
+          "pendingAfter": 0,
+          "blockedBySequenceCollision": false,
+          "appended": [],
+          "retries": [
+            {
+              "resends": 0,
+              "pending": 0,
+              "total": 8
+            },
+            {
+              "resends": 0,
+              "pending": 0,
+              "total": 8
+            }
+          ]
+        }
+      ],
+      "reopened": [
+        {
+          "command": "AdvancePhase",
+          "mode": "offline",
+          "reopenedStore": 2,
+          "reopenedRevision": 2,
+          "recoveredEvents": 2,
+          "recoveredRevision": 2,
+          "failed": 0,
+          "blocked": []
+        },
+        {
+          "command": "AdvancePhase",
+          "mode": "attached",
+          "reopenedStore": 2,
+          "reopenedRevision": 2,
+          "recoveredEvents": 2,
+          "recoveredRevision": 2,
+          "failed": 0,
+          "blocked": []
+        },
+        {
+          "command": "Delivered",
+          "mode": "offline",
+          "reopenedStore": 2,
+          "reopenedRevision": 2,
+          "recoveredEvents": 2,
+          "recoveredRevision": 2,
+          "failed": 0,
+          "blocked": []
+        },
+        {
+          "command": "Delivered",
+          "mode": "no-rewind",
+          "reopenedStore": 8,
+          "reopenedRevision": 8,
+          "recoveredEvents": 8,
+          "recoveredRevision": 8,
+          "failed": 0,
+          "blocked": []
+        }
+      ]
+    }
+  },
+  "jest": {
+    "suites": 236,
+    "passed": 2938,
+    "skipped": 0,
+    "failed": 0,
+    "todo": 0,
+    "runtimeErrors": 0,
+    "selection": "Seven serial batches using npm test -- --runInBand --watchAll=false --json --outputFile=<report> --runTestsByPath <files>. Every listed suite produced a PASS line and at least one assertion result. The historical probe and mutation trials are separate.",
+    "passedByFile": {
+      "scripts/__tests__/gm-two-player-acceptance-gates.test.ts": 6,
+      "scripts/__tests__/gm-two-player-campaign-qc.test.ts": 19,
+      "scripts/__tests__/gm-two-player-response-capture.test.ts": 13,
+      "src/__tests__/api/matches/rewindCommitRoute.reason.test.ts": 21,
+      "src/__tests__/api/matches/rewindCommitRoute.test.ts": 14,
+      "src/__tests__/api/matches/rewindPreviewRoute.test.ts": 19,
+      "src/__tests__/pages/multiplayer/lobby-roomcode.test.tsx": 27,
+      "src/components/customizer/tabs/__tests__/librarySaveOutcomes.characterization.test.tsx": 25,
+      "src/components/customizer/tabs/__tests__/unitLibrarySave.test.ts": 19,
+      "src/components/gameplay/battleMiniatures/__tests__/mapEquipment.test.ts": 75,
+      "src/components/gameplay/serverBattle/__tests__/ServerBattle.mapRoster.test.tsx": 7,
+      "src/components/multiplayer/__tests__/GmRewindPreviewDialog.test.tsx": 30,
+      "src/components/multiplayer/__tests__/MatchHistoryLineage.test.tsx": 2,
+      "src/components/multiplayer/__tests__/NetworkedBattleHistory.test.tsx": 14,
+      "src/components/multiplayer/__tests__/NetworkedGameSurface.commandGate.test.tsx": 14,
+      "src/components/multiplayer/__tests__/NetworkedGameSurface.correction.test.tsx": 5,
+      "src/components/multiplayer/__tests__/NetworkedGameSurface.gmCorrection.test.tsx": 11,
+      "src/components/multiplayer/__tests__/NetworkedGameSurface.miniaturePrivacy.test.tsx": 4,
+      "src/components/multiplayer/__tests__/NetworkedGameSurface.pauseReason.test.tsx": 5,
+      "src/components/multiplayer/__tests__/NetworkedGameSurface.rewind.test.tsx": 15,
+      "src/components/multiplayer/__tests__/NetworkedGameSurface.spectator.test.tsx": 6,
+      "src/components/multiplayer/__tests__/NetworkedGameSurface.test.tsx": 31,
+      "src/components/multiplayer/__tests__/NetworkedGameSurface.turnLock.test.tsx": 58,
+      "src/components/multiplayer/__tests__/NetworkedGameSurface.verifiedSide.test.tsx": 3,
+      "src/components/multiplayer/__tests__/gmRewindPreviewPhrasing.test.ts": 14,
+      "src/engine/__tests__/InteractiveSession.sequencedPhysicalWindows.test.ts": 1,
+      "src/engine/__tests__/interactiveSessionRecoveryDeterminism.test.ts": 1,
+      "src/hooks/__tests__/useMultiplayerSession.helpers.test.ts": 5,
+      "src/hooks/__tests__/useMultiplayerSession.projectionSignal.test.tsx": 6,
+      "src/hooks/__tests__/useMultiplayerSession.test.tsx": 28,
+      "src/lib/campaign/personnel/__tests__/statusTransitions.modelCheck.test.ts": 1,
+      "src/lib/campaign/repair/__tests__/repairTicketLifecycle.modelCheck.test.ts": 1,
+      "src/lib/campaign/replica/__tests__/campaignReplicaSync.modelCheck.test.ts": 2,
+      "src/lib/events/journal/__tests__/EventHistoryActivation.test.ts": 9,
+      "src/lib/events/journal/__tests__/EventHistoryBranchResolver.test.ts": 7,
+      "src/lib/events/journal/__tests__/EventHistoryCandidateBuild.test.ts": 11,
+      "src/lib/events/journal/__tests__/EventHistoryCandidateVerification.test.ts": 8,
+      "src/lib/events/journal/__tests__/EventHistoryCommandAdmission.test.ts": 8,
+      "src/lib/events/journal/__tests__/EventHistoryDurableRebuild.test.ts": 3,
+      "src/lib/events/journal/__tests__/EventHistoryExpectedHead.test.ts": 6,
+      "src/lib/events/journal/__tests__/EventJournalCommandIdentity.test.ts": 5,
+      "src/lib/events/journal/__tests__/SQLiteEventHistoryBranchStore.genesisBackfillIdempotency.test.ts": 1,
+      "src/lib/events/journal/__tests__/SQLiteEventHistoryBranchStore.test.ts": 10,
+      "src/lib/events/journal/__tests__/SQLiteEventHistoryCorrectionLeaseStore.test.ts": 14,
+      "src/lib/events/journal/__tests__/SQLiteEventJournalConformance.test.ts": 3,
+      "src/lib/events/journal/__tests__/SQLiteEventJournalRecovery.test.ts": 18,
+      "src/lib/events/journal/__tests__/SQLiteEventJournalWriter.genesisOnFirstAppend.test.ts": 10,
+      "src/lib/events/journal/__tests__/SQLiteEventJournalWriter.test.ts": 15,
+      "src/lib/multiplayer/__tests__/client.test.ts": 76,
+      "src/lib/multiplayer/__tests__/clientAgainstFogServer.integration.test.ts": 6,
+      "src/lib/multiplayer/__tests__/clientDeliveryGap.test.ts": 23,
+      "src/lib/multiplayer/__tests__/gameIntentMap.test.ts": 31,
+      "src/lib/multiplayer/__tests__/mirrorConvergence.integration.test.ts": 2,
+      "src/lib/multiplayer/__tests__/mirrorMatchSession.aerospaceFog.test.ts": 8,
+      "src/lib/multiplayer/__tests__/mirrorMatchSession.gated.test.ts": 6,
+      "src/lib/multiplayer/__tests__/mirrorMatchSession.test.ts": 14,
+      "src/lib/multiplayer/__tests__/socketCredentialProtocol.test.ts": 4,
+      "src/lib/multiplayer/client/__tests__/commitGmCombatRewind.test.ts": 10,
+      "src/lib/multiplayer/client/__tests__/previewGmCombatRewind.test.ts": 5,
+      "src/lib/multiplayer/client/__tests__/readGmRewindHead.test.ts": 48,
+      "src/lib/multiplayer/server/__tests__/AcceptedIntentTracker.test.ts": 5,
+      "src/lib/multiplayer/server/__tests__/CoopOpponentDriver.test.ts": 253,
+      "src/lib/multiplayer/server/__tests__/DurableMatchStore.schemaReapply.test.ts": 2,
+      "src/lib/multiplayer/server/__tests__/DurableMatchStore.supersede.test.ts": 18,
+      "src/lib/multiplayer/server/__tests__/DurableMatchStore.test.ts": 33,
+      "src/lib/multiplayer/server/__tests__/InMemoryMatchStore.test.ts": 9,
+      "src/lib/multiplayer/server/__tests__/IntentRateLimiter.test.ts": 6,
+      "src/lib/multiplayer/server/__tests__/MatchRecovery.canonicalUnits.test.ts": 4,
+      "src/lib/multiplayer/server/__tests__/MatchRecovery.legacyBranches.test.ts": 7,
+      "src/lib/multiplayer/server/__tests__/MatchRecovery.spectators.test.ts": 4,
+      "src/lib/multiplayer/server/__tests__/MatchSessionProjector.incrementalAppend.test.ts": 5,
+      "src/lib/multiplayer/server/__tests__/ServerMatchBroadcaster.test.ts": 20,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.emptyIntent.test.ts": 2,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.fogOfWarIntegration.test.ts": 5,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.friendlyTransit.test.ts": 2,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.generationRecovery.test.ts": 7,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.gmNoPromotion.test.ts": 1,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.gmSpectatorSeat.test.ts": 6,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.hostBinding.test.ts": 12,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.hostedRecoveryParity.test.ts": 8,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.hullDownMovement.test.ts": 5,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.journalPublicationRecovery.test.ts": 10,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.legacyTurnRejoin.test.ts": 1,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.movementCapabilitiesDelivery.test.ts": 1,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.openingSaveFailClosed.test.ts": 6,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.recoveryRewindF4.test.ts": 5,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.recoveryUnits.test.ts": 10,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.refusalPrivacy.test.ts": 40,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.rewindLiveReplay.test.ts": 22,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.rewindPendingOutcome.test.ts": 6,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.rewindRebuild.test.ts": 13,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.rewoundRestartResume.test.ts": 13,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.sequencedRejoin.test.ts": 5,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.sequencedVolley.test.ts": 1,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.spectator.test.ts": 39,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.test.ts": 10,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.v4FogMovementReveal.test.ts": 3,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.viewerHead.test.ts": 21,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.viewerHeadSealed.test.ts": 4,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHost.warmReconnect.test.ts": 15,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHostBranchAdmission.journalHead.test.ts": 7,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHostBranchAdmission.test.ts": 8,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHostCommandResults.test.ts": 4,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHostEngineDispatch.test.ts": 17,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHostEventsBackpressure.test.ts": 4,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHostEventsMultiSocket.test.ts": 2,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHostEventsSendFault.test.ts": 2,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHostRewindRebuild.serverUnits.test.ts": 6,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHostRollArbitration.test.ts": 4,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHostUnitOwnership.test.ts": 3,
+      "src/lib/multiplayer/server/__tests__/ServerMatchHostViewerBound.test.ts": 3,
+      "src/lib/multiplayer/server/__tests__/ServerMatchSocketLifecycle.test.ts": 7,
+      "src/lib/multiplayer/server/__tests__/b14FogContainment.test.ts": 31,
+      "src/lib/multiplayer/server/__tests__/bindMultiplayerSocketConnection.test.ts": 11,
+      "src/lib/multiplayer/server/__tests__/combatJournalAuthorityEnabled.test.ts": 10,
+      "src/lib/multiplayer/server/__tests__/combatReconnectSocket.test.ts": 3,
+      "src/lib/multiplayer/server/__tests__/commandDigestLock.test.ts": 4,
+      "src/lib/multiplayer/server/__tests__/commandRejectionAudit.sqlite.test.ts": 5,
+      "src/lib/multiplayer/server/__tests__/commitThenPublish.test.ts": 4,
+      "src/lib/multiplayer/server/__tests__/completedMatchGuard.test.ts": 7,
+      "src/lib/multiplayer/server/__tests__/customCombatRecovery.durableAuthority.test.ts": 3,
+      "src/lib/multiplayer/server/__tests__/customCombatRecovery.recoveryDelivery.test.ts": 1,
+      "src/lib/multiplayer/server/__tests__/customConstructionTransport.test.ts": 1,
+      "src/lib/multiplayer/server/__tests__/decideCommandBatch.test.ts": 5,
+      "src/lib/multiplayer/server/__tests__/deliveryAckPersistence.test.ts": 3,
+      "src/lib/multiplayer/server/__tests__/durableViewerDelivery.test.ts": 16,
+      "src/lib/multiplayer/server/__tests__/fogJoinReplayFold.equivalence.test.ts": 3,
+      "src/lib/multiplayer/server/__tests__/fogViewerSequenceSparsity.test.ts": 1,
+      "src/lib/multiplayer/server/__tests__/hardenedTransport.test.ts": 14,
+      "src/lib/multiplayer/server/__tests__/hostCommandResult.guardBoundary.test.ts": 1,
+      "src/lib/multiplayer/server/__tests__/hostEventSerialization.nonFinite.test.ts": 5,
+      "src/lib/multiplayer/server/__tests__/hostRefusalDiagnostics.test.ts": 1,
+      "src/lib/multiplayer/server/__tests__/hostRefusalEntropy.test.ts": 5,
+      "src/lib/multiplayer/server/__tests__/hostStampState.observability.test.ts": 1,
+      "src/lib/multiplayer/server/__tests__/hostStoredPublicationReadability.test.ts": 4,
+      "src/lib/multiplayer/server/__tests__/hostUnreadableIntent.refusal.test.ts": 2,
+      "src/lib/multiplayer/server/__tests__/intentReplayWindow.test.ts": 3,
+      "src/lib/multiplayer/server/__tests__/journalAuthorityAdmission.test.ts": 8,
+      "src/lib/multiplayer/server/__tests__/journalAuthorityPath.test.ts": 12,
+      "src/lib/multiplayer/server/__tests__/journalAuthorityRecovery.test.ts": 18,
+      "src/lib/multiplayer/server/__tests__/journalAuthorityRollbackProof.test.ts": 6,
+      "src/lib/multiplayer/server/__tests__/journalAuthorityShadow.test.ts": 10,
+      "src/lib/multiplayer/server/__tests__/journalAuthorityStarted.sqlite.test.ts": 2,
+      "src/lib/multiplayer/server/__tests__/journalAuthorityStartedDerived.sqlite.test.ts": 8,
+      "src/lib/multiplayer/server/__tests__/journalMirrorFailClosed.sqlite.test.ts": 24,
+      "src/lib/multiplayer/server/__tests__/lobbyIntents.test.ts": 27,
+      "src/lib/multiplayer/server/__tests__/lobbyStateMachine.modelCheck.test.ts": 1,
+      "src/lib/multiplayer/server/__tests__/matchAuthorityBaseline.test.ts": 7,
+      "src/lib/multiplayer/server/__tests__/matchCheckpointEquivalence.test.ts": 5,
+      "src/lib/multiplayer/server/__tests__/matchCommandBatch.test.ts": 13,
+      "src/lib/multiplayer/server/__tests__/matchCommandBatchContract.test.ts": 11,
+      "src/lib/multiplayer/server/__tests__/matchCommitJournalHead.sqlite.test.ts": 7,
+      "src/lib/multiplayer/server/__tests__/matchCompletion.hostedEncounter.test.ts": 13,
+      "src/lib/multiplayer/server/__tests__/matchCreatePathJournalSeed.sqlite.test.ts": 4,
+      "src/lib/multiplayer/server/__tests__/matchIntentKinds.test.ts": 3,
+      "src/lib/multiplayer/server/__tests__/matchJournalBatchRecovery.sqlite.test.ts": 10,
+      "src/lib/multiplayer/server/__tests__/matchMarkerRetirementRecovery.sqlite.test.ts": 5,
+      "src/lib/multiplayer/server/__tests__/matchMarkerWriteRetired.test.ts": 3,
+      "src/lib/multiplayer/server/__tests__/matchPublicationOutbox.test.ts": 17,
+      "src/lib/multiplayer/server/__tests__/matchQuarantineIsolation.test.ts": 1,
+      "src/lib/multiplayer/server/__tests__/matchRecoveryBlockedVerdict.test.ts": 7,
+      "src/lib/multiplayer/server/__tests__/matchRecoveryCheckpointDoor.test.ts": 7,
+      "src/lib/multiplayer/server/__tests__/matchRecoveryJournalArmDoor.sqlite.test.ts": 6,
+      "src/lib/multiplayer/server/__tests__/matchRecoveryJournalHead.sqlite.test.ts": 4,
+      "src/lib/multiplayer/server/__tests__/matchRecoveryStartedFromJournalHead.sqlite.test.ts": 7,
+      "src/lib/multiplayer/server/__tests__/matchRecoveryTailFold.test.ts": 31,
+      "src/lib/multiplayer/server/__tests__/matchRollbackReaderSelection.test.ts": 13,
+      "src/lib/multiplayer/server/__tests__/matchStatusGuard.test.ts": 19,
+      "src/lib/multiplayer/server/__tests__/matchStoreBatchContract.test.ts": 67,
+      "src/lib/multiplayer/server/__tests__/matchStoreSupersededCommand.test.ts": 27,
+      "src/lib/multiplayer/server/__tests__/matchStoreSupersededOutcome.test.ts": 29,
+      "src/lib/multiplayer/server/__tests__/matchStreamJournalMirror.sqlite.test.ts": 10,
+      "src/lib/multiplayer/server/__tests__/matchStreamJournalMirrorLaunch.sqlite.test.ts": 6,
+      "src/lib/multiplayer/server/__tests__/matchStreamRebuildAdmission.test.ts": 5,
+      "src/lib/multiplayer/server/__tests__/matchmaking.integration.test.ts": 2,
+      "src/lib/multiplayer/server/__tests__/outboxPublicationLive.test.ts": 4,
+      "src/lib/multiplayer/server/__tests__/reconnectPersistence.integration.test.ts": 3,
+      "src/lib/multiplayer/server/__tests__/reconnectionFlow.test.ts": 20,
+      "src/lib/multiplayer/server/__tests__/refusalFanoutGuard.test.ts": 12,
+      "src/lib/multiplayer/server/__tests__/replayFidelityReaderCompatibility.test.ts": 24,
+      "src/lib/multiplayer/server/__tests__/replayResumeFromDeliveryCursor.test.ts": 10,
+      "src/lib/multiplayer/server/__tests__/replayStream.test.ts": 7,
+      "src/lib/multiplayer/server/__tests__/resumePendingPublications.test.ts": 8,
+      "src/lib/multiplayer/server/__tests__/revealedAttackRelock.test.ts": 8,
+      "src/lib/multiplayer/server/__tests__/scratchDecisionProjection.test.ts": 2,
+      "src/lib/multiplayer/server/__tests__/sealedChoiceDelivery.test.ts": 37,
+      "src/lib/multiplayer/server/__tests__/serializedIntentExecutor.test.ts": 3,
+      "src/lib/multiplayer/server/__tests__/serverMatchLifecycle.modelCheck.test.ts": 2,
+      "src/lib/multiplayer/server/__tests__/shadowOutcomeSuppression.test.ts": 3,
+      "src/lib/multiplayer/server/__tests__/transportConsolidation.test.ts": 3,
+      "src/lib/multiplayer/server/__tests__/viewerCursorResume.test.ts": 11,
+      "src/lib/multiplayer/server/__tests__/viewerDeliveryBound.test.ts": 7,
+      "src/lib/multiplayer/server/__tests__/viewerDeliverySequence.test.ts": 3,
+      "src/lib/multiplayer/server/__tests__/viewerFrameAuthorityFieldLeak.test.ts": 3,
+      "src/lib/multiplayer/server/__tests__/viewerFrameRawNegativeSweep.test.ts": 13,
+      "src/lib/multiplayer/server/__tests__/viewerSequenceConcealmentLeak.test.ts": 2,
+      "src/lib/multiplayer/server/history/__tests__/CoordinatedOutcomeCorrection.test.ts": 9,
+      "src/lib/multiplayer/server/history/__tests__/CoordinatedOutcomeCorrectionRun.test.ts": 6,
+      "src/lib/multiplayer/server/history/__tests__/CoordinatedOutcomeCorrectionSaga.test.ts": 16,
+      "src/lib/multiplayer/server/history/__tests__/CoordinatedOutcomeCorrectionTarget.test.ts": 15,
+      "src/lib/multiplayer/server/history/__tests__/GmCombatRewindCommit.test.ts": 22,
+      "src/lib/multiplayer/server/history/__tests__/GmCombatRewindPreview.test.ts": 8,
+      "src/lib/multiplayer/server/history/__tests__/ThreeContextPrivacyEvidence.test.ts": 6,
+      "src/lib/multiplayer/server/history/__tests__/ViewerHistoryBoundary.test.ts": 4,
+      "src/lib/multiplayer/server/history/__tests__/ViewerHistoryLineage.test.ts": 6,
+      "src/lib/multiplayer/server/history/__tests__/ViewerHistoryService.test.ts": 14,
+      "src/lib/multiplayer/server/history/__tests__/matchJournalBranchSegmentReader.sqlite.test.ts": 5,
+      "src/lib/multiplayer/server/history/__tests__/matchStoreBranchSegmentReader.test.ts": 14,
+      "src/lib/multiplayer/server/history/__tests__/rejectionAuditViewerSurfaces.test.ts": 10,
+      "src/pages-modules/api/__tests__/matchHeadRoute.test.ts": 19,
+      "src/pages-modules/api/__tests__/matchHistoryExportRoute.test.ts": 5,
+      "src/pages-modules/api/__tests__/matchHistoryFog.test.ts": 14,
+      "src/pages-modules/api/__tests__/matchHistoryTimelineRoute.test.ts": 3,
+      "src/pages-modules/multiplayer/__tests__/useGmRewindProducers.test.tsx": 9,
+      "src/services/encounter/__tests__/EncounterLifecycle.modelCheck.test.ts": 2,
+      "src/services/persistence/cutover/delivery/__tests__/verifyCopiedDelivery.test.ts": 37,
+      "src/services/persistence/cutover/histories/__tests__/hostedContinuations.test.ts": 5,
+      "src/services/persistence/cutover/histories/__tests__/rewindCopyReader.test.ts": 3,
+      "src/services/persistence/cutover/histories/__tests__/rewoundContinuations.test.ts": 25,
+      "src/services/persistence/cutover/histories/__tests__/soloOperationInspection.test.ts": 34,
+      "src/services/persistence/cutover/histories/__tests__/sqliteHistoryInspection.test.ts": 20,
+      "src/services/persistence/cutover/links/__tests__/sqliteLinkInventory.test.ts": 58,
+      "src/services/persistence/cutover/rehearsal/__tests__/recordedBattles.test.ts": 14,
+      "src/stores/__tests__/nonMechSaveState.test.ts": 16,
+      "src/stores/__tests__/unitSaveState.modelCheck.test.ts": 8,
+      "src/stores/__tests__/unitSaveState.test.ts": 68,
+      "src/stores/campaign/__tests__/campaignSaveState.modelCheck.test.ts": 2,
+      "src/stores/unit/__tests__/unitEditHistory.test.ts": 8,
+      "src/test-utils/__tests__/stateMachineModelChecker.test.ts": 9,
+      "src/types/multiplayer/__tests__/Protocol.campaignHostIntent.test.ts": 2,
+      "src/types/multiplayer/__tests__/Protocol.test.ts": 57,
+      "src/utils/gameplay/__tests__/gamePhaseTransitions.modelCheck.test.ts": 1,
+      "src/utils/gameplay/__tests__/sequencedPhysical.test.ts": 14,
+      "src/utils/gameplay/__tests__/sequencedTurnModel.modelCheck.test.ts": 8,
+      "src/utils/gameplay/__tests__/sequencedTurns.test.ts": 5,
+      "src/utils/gameplay/__tests__/sequencedVolley.test.ts": 4
+    }
+  },
+  "selectedInitialFailures": {
+    "note": "Recorded before the corresponding fixes. Batches overlap. All named suites passed in the final run.",
+    "batches": [
+      {
+        "scope": "Warm guest reconnect and the original stale orders",
+        "failed": 5,
+        "total": 98,
+        "failingSuites": [
+          "src/lib/multiplayer/server/__tests__/ServerMatchHost.warmReconnect.test.ts"
+        ]
+      },
+      {
+        "scope": "Generation change and private acknowledgements",
+        "failed": 3,
+        "total": 127,
+        "failingSuites": ["src/lib/multiplayer/__tests__/client.test.ts"]
+      },
+      {
+        "scope": "Command fingerprint and superseded identities",
+        "failed": 18,
+        "total": 24,
+        "failingSuites": [
+          "src/lib/multiplayer/server/__tests__/matchStoreSupersededCommand.test.ts"
+        ]
+      },
+      {
+        "scope": "Replacement history after a restart",
+        "failed": 4,
+        "total": 4,
+        "failingSuites": [
+          "src/lib/multiplayer/server/__tests__/ServerMatchHost.generationRecovery.test.ts"
+        ]
+      },
+      {
+        "scope": "Lost viewer delivery numbering after restart",
+        "failed": 2,
+        "total": 78,
+        "failingSuites": [
+          "src/lib/multiplayer/server/__tests__/ServerMatchHost.generationRecovery.test.ts"
+        ]
+      },
+      {
+        "scope": "Orders that produce no event",
+        "failed": 2,
+        "total": 10,
+        "failingSuites": [
+          "src/lib/multiplayer/server/__tests__/ServerMatchHost.emptyIntent.test.ts"
+        ]
+      },
+      {
+        "scope": "Sealed shots revealed to multiple sockets for the same seat",
+        "failed": 1,
+        "total": 8,
+        "failingSuites": [
+          "src/lib/multiplayer/server/__tests__/ServerMatchHost.viewerHeadSealed.test.ts"
+        ]
+      },
+      {
+        "scope": "Membership lookup failure after a confirmed commit",
+        "failed": 1,
+        "total": 126,
+        "failingSuites": [
+          "src/lib/multiplayer/server/__tests__/ServerMatchHost.journalPublicationRecovery.test.ts"
+        ]
+      },
+      {
+        "scope": "A committed ending pending journal publication across a rewind",
+        "failed": 4,
+        "total": 6,
+        "failingSuites": [
+          "src/lib/multiplayer/server/__tests__/ServerMatchHost.rewindPendingOutcome.test.ts"
+        ]
+      },
+      {
+        "scope": "Completed matches and delivered campaign outcomes",
+        "failed": 7,
+        "total": 84,
+        "failingSuites": [
+          "src/__tests__/api/matches/rewindCommitRoute.test.ts",
+          "src/__tests__/api/matches/rewindPreviewRoute.test.ts",
+          "src/lib/multiplayer/server/__tests__/ServerMatchHost.rewindLiveReplay.test.ts",
+          "src/lib/multiplayer/server/history/__tests__/GmCombatRewindCommit.test.ts",
+          "src/lib/multiplayer/server/history/__tests__/GmCombatRewindPreview.test.ts"
+        ]
+      },
+      {
+        "scope": "Archiving a cut ending and preserving a retained ending",
+        "failed": 24,
+        "total": 34,
+        "failingSuites": [
+          "src/lib/multiplayer/server/__tests__/matchStoreSupersededOutcome.test.ts",
+          "src/lib/multiplayer/server/__tests__/ServerMatchHost.rewindPendingOutcome.test.ts"
+        ]
+      },
+      {
+        "scope": "Publication after a divergent application and an incomplete rebuild",
+        "failed": 5,
+        "total": 23,
+        "failingSuites": [
+          "src/lib/multiplayer/server/__tests__/journalMirrorFailClosed.sqlite.test.ts"
+        ]
+      },
+      {
+        "scope": "A changed order stamp with unchanged event IDs and state digest",
+        "failed": 1,
+        "total": 24,
+        "failingSuites": [
+          "src/lib/multiplayer/server/__tests__/journalMirrorFailClosed.sqlite.test.ts"
+        ]
+      }
+    ]
+  },
+  "mutationChecks": {
+    "method": "One substitution in memory during SWC transformation for each trial. One whole Jest suite per trial with the cache disabled. Each trial reached a failing assertion and had no suite runtime error. No product source file was edited by a trial.",
+    "detected": 21,
+    "trials": [
+      {
+        "id": "save-unit",
+        "file": "src/stores/unit/unitEditSnapshot.ts",
+        "original": "getUnitDraftFingerprint(store.getState()),",
+        "mutation": "getUnitDraftFingerprint(savedState),",
+        "testFile": "src/stores/unit/__tests__/unitEditHistory.test.ts",
+        "firstFailingTest": "keeps saved receipts across undo and reload, and compares against the actual submitted save during a race",
+        "failed": 1,
+        "passed": 7
+      },
+      {
+        "id": "save-vehicle",
+        "file": "src/stores/unitSaveStateAdapters.ts",
+        "original": "getEditorDraftFingerprint(current),",
+        "mutation": "receipt.draftFingerprint ?? getEditorDraftFingerprint(current),",
+        "testFile": "src/stores/__tests__/nonMechSaveState.test.ts",
+        "firstFailingTest": "vehicle save metadata compares content across clones and retains edits arriving during a save",
+        "failed": 5,
+        "passed": 11
+      },
+      {
+        "id": "opponent-profile",
+        "file": "src/components/gameplay/battleMiniatures/mapEquipment.ts",
+        "original": "session.currentState.units[id]?.side !== playerSide",
+        "mutation": "false",
+        "testFile": "src/components/gameplay/battleMiniatures/__tests__/mapEquipment.test.ts",
+        "firstFailingTest": "mapEquipment miniature gate campaign seat player with current sides swapped and both profiles",
+        "failed": 8,
+        "passed": 67
+      },
+      {
+        "id": "physical-limit",
+        "file": "src/utils/gameplay/gameSessionPhysical.ts",
+        "original": "if (priorPhysicalDeclarations.length >= allowedPhysicalAttacks) {",
+        "mutation": "if (false) {",
+        "testFile": "src/utils/gameplay/__tests__/sequencedTurnModel.modelCheck.test.ts",
+        "firstFailingTest": "version 4 turn model (bounded, exhaustive) keeps scheduler, state and rebuilds consistent through shot declarations and both physical windows",
+        "failed": 5,
+        "passed": 3
+      },
+      {
+        "id": "stale-cursor",
+        "file": "src/lib/multiplayer/server/matchIntentIdentity.ts",
+        "original": "head?.deliveryCursor !== expected?.deliveryCursor ||",
+        "mutation": "false ||",
+        "testFile": "src/lib/multiplayer/server/__tests__/ServerMatchHost.viewerHead.test.ts",
+        "firstFailingTest": "ServerMatchHost viewer head: stale heads refused before mutation refuses a delivery cursor other than the last one issued on this generation",
+        "failed": 2,
+        "passed": 19
+      },
+      {
+        "id": "recovered-tail",
+        "file": "src/lib/multiplayer/server/ServerMatchHostRewindRebuild.ts",
+        "original": "last?.servedBranchId === activated.branchId &&",
+        "mutation": "false &&",
+        "testFile": "src/lib/multiplayer/server/__tests__/ServerMatchHost.journalPublicationRecovery.test.ts",
+        "firstFailingTest": "ServerMatchHost stream generation across rewinds protects a committed replacement command before the journal mirrors it on restart",
+        "failed": 2,
+        "passed": 8
+      },
+      {
+        "id": "adopt-mirror",
+        "file": "src/lib/multiplayer/server/ServerMatchHostJournalAuthority.ts",
+        "original": "if (needsAdoption && prior.expectedPostStateDigest != null) {",
+        "mutation": "if (false) {",
+        "testFile": "src/lib/multiplayer/server/__tests__/ServerMatchHost.journalPublicationRecovery.test.ts",
+        "firstFailingTest": "ServerMatchHost stream generation across rewinds retains a committed order on the live client until the journal returns (replacement = false)",
+        "failed": 7,
+        "passed": 3
+      },
+      {
+        "id": "dialog-focus",
+        "file": "src/components/multiplayer/GmRewindPreviewDialog.tsx",
+        "original": "active === dialog || active === lastPlaced",
+        "mutation": "active === dialog",
+        "testFile": "src/components/multiplayer/__tests__/GmRewindPreviewDialog.test.tsx",
+        "firstFailingTest": "GmRewindPreviewDialog — keyboard completeness moves initial focus from Cancel to Confirm when the preview arrives",
+        "failed": 5,
+        "passed": 25
+      },
+      {
+        "id": "heartbeat",
+        "file": "src/lib/multiplayer/client.ts",
+        "original": "resendPending('committed');",
+        "mutation": "void 0;",
+        "testFile": "src/lib/multiplayer/__tests__/client.test.ts",
+        "firstFailingTest": "multiplayer client retries only a confirmed pending commit on the heartbeat until ack",
+        "failed": 3,
+        "passed": 73
+      },
+      {
+        "id": "sealed-multitab",
+        "file": "src/lib/multiplayer/server/ServerMatchHostEvents.ts",
+        "original": "if (deliverySequence === undefined) {",
+        "mutation": "if (onlyUndelivered && deliverySequence !== undefined) continue;\n    if (deliverySequence === undefined) {",
+        "testFile": "src/lib/multiplayer/server/__tests__/ServerMatchHost.viewerHeadSealed.test.ts",
+        "firstFailingTest": "ServerMatchHost viewer head with a sealed order withheld withholds a sealed shot during mirror failure, recovery publication and guest replay",
+        "failed": 1,
+        "passed": 3
+      },
+      {
+        "id": "heal-on-join",
+        "file": "src/lib/multiplayer/server/ServerMatchHost.ts",
+        "original": "await this.retryPendingPublication();",
+        "mutation": "void 0;",
+        "testFile": "src/lib/multiplayer/server/__tests__/ServerMatchHost.journalPublicationRecovery.test.ts",
+        "firstFailingTest": "ServerMatchHost stream generation across rewinds keeps unmirrored events out of replays and heals for another seat after the author leaves (replacement = false)",
+        "failed": 2,
+        "passed": 8
+      },
+      {
+        "id": "terminal-failure",
+        "file": "src/lib/multiplayer/server/ServerMatchHostJournalAuthority.ts",
+        "original": "{ commandId, missingTail: true, retryable: e.retryable }",
+        "mutation": "{ commandId, missingTail: true, retryable: true }",
+        "testFile": "src/lib/multiplayer/server/__tests__/journalMirrorFailClosed.sqlite.test.ts",
+        "firstFailingTest": "enabled journal mirror failures fail commands closed non-mirrored revision conflict returns STORE_FAILURE, an identical retry heals, and the next match is admitted",
+        "failed": 2,
+        "passed": 22
+      },
+      {
+        "id": "cut-outcome",
+        "file": "src/lib/multiplayer/server/DurableMatchStore.supersede.ts",
+        "original": "if (mode === 'rewind') archiveCutOutcome(db, matchId, fromSequence, at);",
+        "mutation": "void 0;",
+        "testFile": "src/lib/multiplayer/server/__tests__/matchStoreSupersededOutcome.test.ts",
+        "firstFailingTest": "DurableMatchStore superseded combat result removes the live result when the cut includes the terminal event",
+        "failed": 12,
+        "passed": 17
+      },
+      {
+        "id": "saga-slot",
+        "file": "src/lib/multiplayer/server/history/CoordinatedOutcomeCorrectionSaga.ts",
+        "original": "        'coordinated-replacement',",
+        "mutation": "        'rewind',",
+        "testFile": "src/lib/multiplayer/server/history/__tests__/CoordinatedOutcomeCorrectionSaga.test.ts",
+        "firstFailingTest": "recordCoordinatedCorrectionSource a delivered published slot is replaced in place at N+1 and listed pending",
+        "failed": 2,
+        "passed": 14
+      },
+      {
+        "id": "legacy-delivery",
+        "file": "src/lib/multiplayer/server/history/CombatRewindBoundary.ts",
+        "original": "(await readers.readOutcomeId(matchId)) ?? matchId;",
+        "mutation": "(await readers.readOutcomeId(matchId)) ?? 'missing';",
+        "testFile": "src/lib/multiplayer/server/history/__tests__/GmCombatRewindPreview.test.ts",
+        "firstFailingTest": "previewGmCombatRewind refuses a delivered result with outbox ID null before any write",
+        "failed": 1,
+        "passed": 7
+      },
+      {
+        "id": "late-activation",
+        "file": "src/lib/multiplayer/server/history/GmCombatRewindCommit.ts",
+        "original": "const refusal = rewindBoundaryRefusal(deps.db, boundary);",
+        "mutation": "const refusal = null;",
+        "testFile": "src/lib/multiplayer/server/history/__tests__/GmCombatRewindCommit.test.ts",
+        "firstFailingTest": "commitGmCombatRewind M-H4 failed and stranded candidates move to blocked blocks the verified candidate if campaign-receipt-delivered becomes true just before activation",
+        "failed": 2,
+        "passed": 20
+      },
+      {
+        "id": "retry-membership",
+        "file": "src/lib/multiplayer/server/ServerMatchHostIntent.ts",
+        "original": "? { recoveryAction: RETRY_PENDING_ADMISSION }",
+        "mutation": "? {}",
+        "testFile": "src/lib/multiplayer/server/__tests__/ServerMatchHost.journalPublicationRecovery.test.ts",
+        "firstFailingTest": "ServerMatchHost stream generation across rewinds keeps a confirmed order through a temporary failure to verify membership",
+        "failed": 1,
+        "passed": 9
+      },
+      {
+        "id": "rebuild-hold",
+        "file": "src/lib/multiplayer/server/ServerMatchHost.ts",
+        "original": "this.pendingJournalCommandId = commandId;",
+        "mutation": "void commandId;",
+        "testFile": "src/lib/multiplayer/server/__tests__/journalMirrorFailClosed.sqlite.test.ts",
+        "firstFailingTest": "enabled journal mirror failures fail commands closed verifies and publishes a rebuilt projection before the next order (prior outage false, explicit retry false)",
+        "failed": 2,
+        "passed": 22
+      },
+      {
+        "id": "rebuild-cursor",
+        "file": "src/lib/multiplayer/server/ServerMatchHostJournalAuthority.ts",
+        "original": "const needsAdoption = missingTail || pending !== undefined;",
+        "mutation": "const needsAdoption = missingTail;",
+        "testFile": "src/lib/multiplayer/server/__tests__/journalMirrorFailClosed.sqlite.test.ts",
+        "firstFailingTest": "enabled journal mirror failures fail commands closed verifies and publishes a rebuilt projection before the next order (prior outage true, explicit retry false)",
+        "failed": 4,
+        "passed": 20
+      },
+      {
+        "id": "rebuild-stamp",
+        "file": "src/lib/multiplayer/server/ServerMatchHostJournalApply.ts",
+        "original": "matchesReceiptEvents(receipt, journalEvents.slice(receipt.firstRevision))",
+        "mutation": "events.every((e) => journalEvents[e.sequence]?.id === e.id)",
+        "testFile": "src/lib/multiplayer/server/__tests__/journalMirrorFailClosed.sqlite.test.ts",
+        "firstFailingTest": "enabled journal mirror failures fail commands closed keeps the previous live head on a bad rebuild (different intent stamp)",
+        "failed": 1,
+        "passed": 23
+      },
+      {
+        "id": "legacy-receipt",
+        "file": "src/lib/multiplayer/server/ServerMatchHostJournalAuthority.ts",
+        "original": "prior.intentFingerprint === undefined",
+        "mutation": "false",
+        "testFile": "src/lib/multiplayer/server/__tests__/ServerMatchHost.viewerHead.test.ts",
+        "firstFailingTest": "ServerMatchHost viewer head: exact retry never confirms a retry from a pre-upgrade receipt without request identity",
+        "failed": 1,
+        "passed": 20
+      }
+    ]
+  },
+  "offlineModels": {
+    "package": "tla@0.0.22",
+    "workers": 1,
+    "command": "node --stack-size=6400 scripts/verification/combat-reconnect/check-models.mjs <local-unpacked-package>",
+    "variants": 23,
+    "mismatches": 0,
+    "satisfied": 6,
+    "expectedSafetyFailures": 10,
+    "expectedLivenessFailures": 7,
+    "cases": [
+      {
+        "model": "generation",
+        "called": 8,
+        "functions": 8,
+        "invariants": ["noStaleRetry", "keepCurrentOrder", "mirrorIsCurrent"],
+        "properties": [],
+        "status": "success",
+        "distinct": 22,
+        "queued": 0,
+        "violation": null
+      },
+      {
+        "model": "generation-never-reset",
+        "called": 8,
+        "functions": 8,
+        "invariants": ["noStaleRetry", "keepCurrentOrder", "mirrorIsCurrent"],
+        "properties": [],
+        "status": "invariant-violation",
+        "distinct": 21,
+        "queued": 6,
+        "violation": "mirrorIsCurrent"
+      },
+      {
+        "model": "generation-keep-stale",
+        "called": 8,
+        "functions": 8,
+        "invariants": ["noStaleRetry", "keepCurrentOrder", "mirrorIsCurrent"],
+        "properties": [],
+        "status": "invariant-violation",
+        "distinct": 22,
+        "queued": 4,
+        "violation": "noStaleRetry"
+      },
+      {
+        "model": "generation-always-reset",
+        "called": 8,
+        "functions": 8,
+        "invariants": ["noStaleRetry", "keepCurrentOrder", "mirrorIsCurrent"],
+        "properties": [],
+        "status": "invariant-violation",
+        "distinct": 22,
+        "queued": 1,
+        "violation": "keepCurrentOrder"
+      },
+      {
+        "model": "settlement-unpublished",
+        "called": 7,
+        "functions": 7,
+        "invariants": ["once", "noEarlyClear"],
+        "properties": ["settles"],
+        "status": "liveness-violation",
+        "distinct": 20,
+        "queued": 0,
+        "violation": "settles"
+      },
+      {
+        "model": "settlement-unpublished-visible",
+        "called": 7,
+        "functions": 7,
+        "invariants": ["once", "noEarlyClear"],
+        "properties": ["settles"],
+        "status": "liveness-violation",
+        "distinct": 14,
+        "queued": 0,
+        "violation": "settles"
+      },
+      {
+        "model": "settlement-stamp",
+        "called": 7,
+        "functions": 7,
+        "invariants": ["once", "noEarlyClear"],
+        "properties": ["settles"],
+        "status": "liveness-violation",
+        "distinct": 18,
+        "queued": 0,
+        "violation": "settles"
+      },
+      {
+        "model": "settlement-stamp-visible",
+        "called": 7,
+        "functions": 7,
+        "invariants": ["once", "noEarlyClear"],
+        "properties": ["settles"],
+        "status": "success",
+        "distinct": 12,
+        "queued": 0,
+        "violation": null
+      },
+      {
+        "model": "settlement-answer",
+        "called": 7,
+        "functions": 7,
+        "invariants": ["once", "noEarlyClear"],
+        "properties": ["settles"],
+        "status": "success",
+        "distinct": 20,
+        "queued": 0,
+        "violation": null
+      },
+      {
+        "model": "settlement-recommit",
+        "called": 7,
+        "functions": 7,
+        "invariants": ["once", "noEarlyClear"],
+        "properties": ["settles"],
+        "status": "invariant-violation",
+        "distinct": 14,
+        "queued": 5,
+        "violation": "once"
+      },
+      {
+        "model": "settlement-premature",
+        "called": 7,
+        "functions": 7,
+        "invariants": ["once", "noEarlyClear"],
+        "properties": ["settles"],
+        "status": "invariant-violation",
+        "distinct": 2,
+        "queued": 0,
+        "violation": "noEarlyClear"
+      },
+      {
+        "model": "settlement-answer-unfair",
+        "called": 7,
+        "functions": 7,
+        "invariants": ["once", "noEarlyClear"],
+        "properties": ["settles"],
+        "status": "liveness-violation",
+        "distinct": 20,
+        "queued": 0,
+        "violation": "settles"
+      },
+      {
+        "model": "committed-retry",
+        "called": 10,
+        "functions": 10,
+        "invariants": ["once", "noUnmirroredTail", "ackMeansMirrored"],
+        "properties": ["clientIdle", "hostCatchesUp"],
+        "status": "success",
+        "distinct": 36,
+        "queued": 0,
+        "violation": null
+      },
+      {
+        "model": "committed-retry-drop",
+        "called": 10,
+        "functions": 10,
+        "invariants": ["once", "noUnmirroredTail", "ackMeansMirrored"],
+        "properties": ["clientIdle", "hostCatchesUp"],
+        "status": "liveness-violation",
+        "distinct": 24,
+        "queued": 0,
+        "violation": "hostCatchesUp"
+      },
+      {
+        "model": "committed-retry-drop-idle-only",
+        "called": 9,
+        "functions": 9,
+        "invariants": ["once", "noUnmirroredTail", "ackMeansMirrored"],
+        "properties": ["clientIdle"],
+        "status": "success",
+        "distinct": 24,
+        "queued": 0,
+        "violation": null
+      },
+      {
+        "model": "committed-retry-redecide",
+        "called": 10,
+        "functions": 10,
+        "invariants": ["once", "noUnmirroredTail", "ackMeansMirrored"],
+        "properties": ["clientIdle", "hostCatchesUp"],
+        "status": "invariant-violation",
+        "distinct": 16,
+        "queued": 8,
+        "violation": "once"
+      },
+      {
+        "model": "committed-retry-store-replay",
+        "called": 10,
+        "functions": 10,
+        "invariants": ["once", "noUnmirroredTail", "ackMeansMirrored"],
+        "properties": ["clientIdle", "hostCatchesUp"],
+        "status": "invariant-violation",
+        "distinct": 8,
+        "queued": 5,
+        "violation": "noUnmirroredTail"
+      },
+      {
+        "model": "rebuilt-publication",
+        "called": 9,
+        "functions": 9,
+        "invariants": ["once", "noOvertake", "publishVerified"],
+        "properties": ["advances"],
+        "status": "success",
+        "distinct": 42,
+        "queued": 0,
+        "violation": null
+      },
+      {
+        "model": "rebuilt-stuck",
+        "called": 9,
+        "functions": 9,
+        "invariants": ["once", "noOvertake", "publishVerified"],
+        "properties": ["advances"],
+        "status": "liveness-violation",
+        "distinct": 36,
+        "queued": 0,
+        "violation": "advances"
+      },
+      {
+        "model": "rebuilt-early",
+        "called": 9,
+        "functions": 9,
+        "invariants": ["once", "noOvertake", "publishVerified"],
+        "properties": ["advances"],
+        "status": "invariant-violation",
+        "distinct": 17,
+        "queued": 7,
+        "violation": "noOvertake"
+      },
+      {
+        "model": "rebuilt-twice",
+        "called": 9,
+        "functions": 9,
+        "invariants": ["once", "noOvertake", "publishVerified"],
+        "properties": ["advances"],
+        "status": "invariant-violation",
+        "distinct": 14,
+        "queued": 6,
+        "violation": "once"
+      },
+      {
+        "model": "rebuilt-unverified",
+        "called": 9,
+        "functions": 9,
+        "invariants": ["once", "noOvertake", "publishVerified"],
+        "properties": ["advances"],
+        "status": "invariant-violation",
+        "distinct": 14,
+        "queued": 6,
+        "violation": "publishVerified"
+      },
+      {
+        "model": "rebuilt-unfair",
+        "called": 9,
+        "functions": 9,
+        "invariants": ["once", "noOvertake", "publishVerified"],
+        "properties": ["advances"],
+        "status": "liveness-violation",
+        "distinct": 42,
+        "queued": 0,
+        "violation": "advances"
+      }
+    ]
+  },
+  "chromium": {
+    "browser": "Chromium",
+    "workers": 1,
+    "server": "Next.js with webpack, local Windows junction path normalization",
+    "default": {
+      "passed": [
+        "E2E-04",
+        "E2E-07",
+        "E2E-09",
+        "E2E-10",
+        "E2E-11",
+        "E2E-12",
+        "E2E-20",
+        "E2E-21",
+        "E2E-22",
+        "E2E-26",
+        "E2E-27",
+        "E2E-28"
+      ],
+      "expectedFailures": [
+        "E2E-40",
+        "E2E-41",
+        "E2E-42",
+        "E2E-43",
+        "E2E-44",
+        "E2E-76"
+      ],
+      "reason": "The default host has no journal head. The tests check for exactly HTTP 404 and {error: \"no head\"} before marking the missing journal as expected."
+    },
+    "shadow": {
+      "passed": ["E2E-40", "E2E-41", "E2E-42", "E2E-43", "E2E-44", "E2E-76"]
+    },
+    "enabled": {
+      "passed": [
+        "E2E-09",
+        "E2E-10",
+        "E2E-11",
+        "E2E-12",
+        "E2E-19",
+        "E2E-20",
+        "E2E-21",
+        "E2E-22",
+        "E2E-25",
+        "E2E-26",
+        "E2E-27",
+        "E2E-28",
+        "E2E-40",
+        "E2E-41",
+        "E2E-42",
+        "E2E-43",
+        "E2E-44",
+        "E2E-76"
+      ]
+    },
+    "unexpected": 0,
+    "retries": 0,
+    "skipped": 0,
+    "typeOnlyRecheck": {
+      "passed": ["E2E-20", "E2E-44"],
+      "mode": "enabled",
+      "note": "Repeat of two counted cases after removing app type imports from test helpers. TypeScript emitted identical ESNext and CommonJS output for both helpers."
+    }
+  },
+  "repositoryChecks": {
+    "projectTypecheck": "passed",
+    "typecheckWithChangedTestsAndBrowserFiles": {
+      "filesSelected": 103,
+      "result": "passed"
+    },
+    "agentInvariants": {
+      "files": 11673,
+      "violations": 0
+    },
+    "openSpec": {
+      "tool": "1.5.0",
+      "strict": true,
+      "validated": [
+        "openspec/specs/multiplayer-server/spec.md",
+        "openspec/changes/add-authoritative-history-branches/specs/gm-combat-interventions/spec.md",
+        "openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/specs/gm-combat-interventions/spec.md",
+        "openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-combat-interventions/spec.md"
+      ]
+    },
+    "lint": {
+      "normal": {
+        "files": 43,
+        "errors": 0,
+        "preexistingMaxLinesWarnings": [
+          "src/lib/events/journal/SQLiteEventJournalWriter.ts",
+          "src/lib/multiplayer/client.ts",
+          "src/lib/multiplayer/server/bindMultiplayerSocketConnection.ts",
+          "src/lib/multiplayer/server/DurableMatchStore.ts",
+          "src/lib/multiplayer/server/InMemoryMatchStore.ts",
+          "src/lib/multiplayer/server/ServerMatchHost.ts",
+          "src/lib/multiplayer/server/ServerMatchHostIntent.ts",
+          "src/lib/multiplayer/server/ServerMatchHostReplay.ts",
+          "src/types/multiplayer/Protocol.ts"
+        ]
+      },
+      "expanded": {
+        "files": 105,
+        "errors": 0,
+        "warnings": 0,
+        "scope": "Supplementary local configuration removing ignore patterns. Root file-specific overrides differ."
+      }
+    }
+  }
+}

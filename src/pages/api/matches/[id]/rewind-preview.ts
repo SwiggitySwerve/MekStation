@@ -82,13 +82,13 @@ import {
 } from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
 import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
+import { rewindMatchReaders } from '@/lib/multiplayer/server/history/CombatRewindBoundary';
 import {
   matchStreamRef,
   previewGmCombatRewind,
 } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
 import { GmPrivatePreviewRecordWriter } from '@/lib/multiplayer/server/history/GmPrivatePreviewRecordWriter';
 import { matchJournalBranchSegmentReader } from '@/lib/multiplayer/server/history/matchJournalBranchSegmentReader';
-import { hasCombatOutcomeOutbox } from '@/lib/multiplayer/server/IMatchStore';
 import { combatViewerProbe } from '@/lib/multiplayer/server/projection/combatViewerProbe';
 import { HostAsGmMembershipSource } from '@/pages-modules/api/hostAsGmMembershipSource';
 import {
@@ -233,10 +233,7 @@ export default async function handler(
             sideAssignments: meta.sideAssignments,
           },
         }),
-        readOutcomeId: async (id) =>
-          hasCombatOutcomeOutbox(store)
-            ? ((await store.getCombatOutcomeOutbox(id))?.outcomeId ?? null)
-            : null,
+        ...rewindMatchReaders(store),
       },
       authority,
       { matchId, ...body },

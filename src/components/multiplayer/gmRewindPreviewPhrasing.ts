@@ -15,7 +15,7 @@
  * `reason` is the closed set, so the reason is what gets phrased.
  *
  * THE SWEEP IS DERIVED, NOT LISTED. `GM_REWIND_REFUSAL_PHRASING` is a total
- * `Record` over the union, so a twelfth refusal member stops this file
+ * `Record` over the union, so a new refusal member stops this file
  * compiling until someone writes its sentence, and the reason list every
  * test iterates comes off that record rather than being retyped beside it.
  *
@@ -75,6 +75,8 @@ export const GM_REWIND_REFUSAL_PHRASING: Readonly<
     'Another correction is rebuilding this match history. Ask again once it settles.',
   'campaign-receipt-delivered':
     'A campaign has already taken delivery of this combat outcome, so a combat-only rewind cannot unmake what was spent on it.',
+  'match-completed':
+    'This match has ended. Its history can no longer be rewound.',
   STALE_BRANCH:
     'Your view names a different branch than the one this match is on. Catch up before rewinding.',
   STALE_REVISION:

@@ -106,8 +106,8 @@ all client-server communication.
 
 - **GIVEN** the protocol is inspected
 - **WHEN** listing envelope kinds
-- **THEN** the enumeration SHALL include `SessionJoin`, `Intent`,
-  `Event`, `ReplayStart`, `ReplayChunk`, `ReplayEnd`, `Heartbeat`,
+- **THEN** the enumeration SHALL include `SessionJoin`, `Intent`, `IntentAck`,
+  `Event`, `ReplayStart`, `ReplayChunk`, `ReplayEnd`, `DeliveryAck`, `Heartbeat`,
   `Error`, `Close`
 
 #### Scenario: Malformed envelope rejected
@@ -230,14 +230,12 @@ typed shape so clients can react appropriately without string parsing.
 - **THEN** the WebSocket connection SHALL remain open
 - **AND** the client SHALL be able to send a corrected intent
 
-#### Scenario: Fatal errors close connection
+#### Scenario: A failed legacy append closes the match
 
-- **GIVEN** the match store fails during an append
-- **WHEN** the server emits `Error {code: 'STORE_FAILURE'}`
-- **THEN** the server SHALL subsequently send `Close` and disconnect
-  all clients on that match
-- **AND** the match SHALL be marked `'completed'` with cause
-  `'server-error'`
+- **GIVEN** the legacy dispatch path has already changed the live engine
+- **WHEN** the match store cannot append the command
+- **THEN** the server SHALL send the submitting connection `STORE_FAILURE`, disconnect all clients on that match and close the stored match
+- **AND** a journal-authoritative host SHALL follow the separate commit and recovery requirements below
 
 ### Requirement: Authenticated Multiplayer Endpoints
 
@@ -866,11 +864,11 @@ The authoritative server SHALL apply a per-connection token-bucket rate limit to
 
 ### Requirement: Replay-Attack Protection
 
-Every `Intent` envelope SHALL carry a unique id, and the server SHALL maintain a per-match bounded set of accepted intent ids. An inbound intent whose id has already been accepted SHALL be rejected with `Error {code: 'DUPLICATE_INTENT'}` and SHALL append no event. The accepted-id set SHALL be reconstructed on match recovery so a restart does not reopen the replay window.
+Clients SHALL assign a unique id to each new `Intent` and preserve it across retries. The server SHALL maintain a bounded accepted-id set per match and reconstruct it on recovery. A previously accepted id SHALL never append a second command. Hosts using legacy combat dispatch SHALL answer an identical retry with `DUPLICATE_INTENT`. Journal-authoritative hosts SHALL follow the verified retry rules below.
 
 #### Scenario: Re-sent intent is rejected
 
-- **GIVEN** an intent envelope the server has already accepted for a match
+- **GIVEN** an intent envelope already accepted through legacy combat dispatch
 - **WHEN** the same envelope is received again
 - **THEN** the server SHALL reply `Error {code: 'DUPLICATE_INTENT'}`
 - **AND** no event SHALL be appended
@@ -879,7 +877,7 @@ Every `Intent` envelope SHALL carry a unique id, and the server SHALL maintain a
 
 - **GIVEN** a match recovered from the durable store on server restart
 - **WHEN** an intent previously accepted before the restart is re-sent
-- **THEN** the server SHALL reject it as a duplicate
+- **THEN** the server SHALL recognize the duplicate without executing it again
 
 ### Requirement: Spectator Seat Kind
 
@@ -1044,19 +1042,89 @@ The authoritative combat server SHALL decide the complete event batch and expect
 - **WHEN** the expected revision conflicts or the transaction fails
 - **THEN** the server SHALL not advance the authoritative engine or publish a success frame
 - **AND** it SHALL return a typed conflict or blocked recovery action
+- **AND** a failure before commit SHALL retire the pending request without an automatic retry
+
+#### Scenario: A command commits while journal publication is unavailable
+- **GIVEN** the match transaction saved the events, receipt and publication records
+- **WHEN** the journal is temporarily unavailable before the host applies the batch
+- **THEN** the submitting socket SHALL receive `STORE_FAILURE` with `retry-committed-order` and the original intent id
+- **AND** the host SHALL withhold the pending batch from live delivery and replay and SHALL make no further decision against the old projection
+- **AND** the client SHALL keep that envelope pending, retry it on the next server heartbeat while caught up or after replay on the same generation, and discard it on history replacement
+- **AND** a temporary rate limit, pause or rebuild SHALL preserve that confirmed pending order
+- **AND** an explicit journal integrity or revision conflict SHALL block further decisions without inviting automatic retries
+
+#### Scenario: Admission is temporarily unavailable during a retry
+- **WHEN** the server cannot check seat membership for a journal-authoritative order
+- **THEN** it SHALL return a private `INTERNAL_ERROR` with `retry-pending-admission` without revealing membership or receipt status
+- **AND** only a client already awaiting publication of a confirmed commit SHALL keep that order for automatic retry
+
+#### Scenario: Another seat arrives while publication is pending
+- **WHEN** a new join or a different command reaches the serial match queue
+- **THEN** the host SHALL attempt recovery independently of the original sender
+- **AND** it SHALL verify the served branch, committed prefix, batch identity, contiguous range and post-state digest before applying a missing tail
+- **AND** it SHALL publish the recovered events through each viewer's normal disclosure rules and evaluate the arriving order against the updated view
+- **AND** when a withheld event becomes visible, each connected socket for that player SHALL receive it once using the same viewer delivery index
+- **AND** the host SHALL continue any automated activation due after recovery even when the arriving order is stale
+- **AND** it SHALL never route the author's private acknowledgement or error to the arriving socket
+- **AND** a corrupt receipt SHALL block recovery without a success acknowledgement or an automatic retry instruction
 
 #### Scenario: Committed batch produces an unexpected live state
 - **WHEN** the applied state digest differs from the expected digest retained by the commit receipt
 - **THEN** the server SHALL publish no success frame and SHALL quarantine the process-local projection
 - **AND** it SHALL rebuild from the durable journal without deleting or compensating the committed batch
+- **AND** if the rebuild cannot reproduce the committed range and digest, the previous verified head SHALL remain in place
+- **AND** the next retry, join or different order SHALL recheck the pending receipt and resume the withheld publication without applying an already rebuilt batch twice
 
 ### Requirement: Combat Command Retry Is Idempotent
-The server SHALL bind actor, match, branch, command kind, and payload digest to a stable command identity for the match lifetime.
+For a human combat order the server SHALL bind actor, match, served branch, command id, kind and payload to the stored request identity. Delivery position, connection and transmission time SHALL be excluded. This identity SHALL stay in server receipt metadata and follow the receipt into the superseded archive.
 
 #### Scenario: Client retries after uncertain response
-- **WHEN** the same command is retried after reconnect or restart
-- **THEN** the server SHALL return the original receipt and committed event range
-- **AND** it SHALL not apply or publish the command a second time
+- **GIVEN** an authorized player retries a committed order on the same journal-authoritative history
+- **WHEN** the server verifies the request identity, original receipt, committed range and any retained state digest
+- **THEN** it SHALL recognize the retry before checking the current cursor, phase or active unit
+- **AND** it SHALL resume any outstanding publication without repeating the decision or a completed publication
+- **AND** it SHALL send only the submitting socket an `IntentAck` containing the match id, timestamp and intent id, even if no events remain to publish
+- **AND** the client SHALL retire that pending order without resending it on the next reconnect
+
+#### Scenario: An id cannot establish an exact retry
+- **WHEN** the actor or stored request identity differs
+- **THEN** the server SHALL refuse the order with `INVALID_INTENT` and SHALL neither append events nor acknowledge success
+- **AND** a receipt predating request identity SHALL never serve as proof of a matching payload
+
+#### Scenario: A journal command id is already in use
+- **WHEN** a new human command claims a reserved server id or an id held by a different match or journal stream
+- **THEN** a journal-authoritative host SHALL refuse the command before writing a second batch
+- **AND** the store SHALL check for conflicting ownership inside the match transaction, including committed commands still awaiting the journal
+
+#### Scenario: A server restarts with a replacement journal behind the match store
+- **WHEN** the activated branch matches the committed prefix and the entire extension has matching branch receipts and verified state digests
+- **THEN** recovery SHALL restore that extension to the same branch before serving the match
+- **AND** if it cannot verify or mirror that extension it SHALL preserve the evidence and refuse to serve the incomplete history
+
+#### Scenario: A new combat order produces no events
+- **WHEN** the engine returns without changing the event log, including a second withdrawal for an already withdrawing unit
+- **THEN** the host SHALL privately refuse the order with `INVALID_INTENT` and its intent id, restore any staged changes and record no receipt
+
+### Requirement: Combat Orders Name the Viewer's Current History
+A journal-authoritative or rewound host SHALL supply each authorized viewer an opaque, match- and seat-scoped `streamGeneration` in `ReplayStart`. It SHALL stay stable on restart of the same branch and change on each replacement. A fresh socket order SHALL include its id and `expectedHead` with this generation and the last contiguous delivery index applied by that viewer, or -1 before any delivery. The client SHALL retain the original envelope for retries. An unrewound host using legacy dispatch SHALL continue to support unmarked clients.
+
+#### Scenario: Fresh order is behind or ahead of the current view
+- **WHEN** the expected generation is wrong or missing, a fresh cursor differs from the last issued viewer delivery, or the id belongs to a superseded command
+- **THEN** the server SHALL refuse with `STALE_BRANCH` and `resync-to-active-head` before dispatch or append
+- **AND** the client SHALL retire the refused order and coalesce outstanding resync requests until the next replay
+- **AND** the refusal SHALL contain no branch id, authority revision, private event count or receipt
+- **AND** a successful resync SHALL release the stale-order block even when its tail is empty
+
+#### Scenario: A disconnected player missed a rewind
+- **WHEN** the player rejoins with the previous generation
+- **THEN** the server SHALL send a replacement baseline from the active history, including any new committed tail
+- **AND** the client SHALL discard the previous mirror, delivery state and unanswered orders before applying that baseline
+- **AND** the server SHALL ignore acknowledgements for the wrong generation or a delivery it has never issued
+
+#### Scenario: Same history needs a new delivery baseline
+- **WHEN** the returning cursor exceeds the restored delivery map on the same generation
+- **THEN** the server SHALL mark the full replay as replacing the applied stream
+- **AND** the client SHALL reset the mirror and numbering, retain unanswered orders on that known generation and retry them after replay
 
 ### Requirement: Roster membership with observer seats
 
@@ -1108,6 +1176,21 @@ refuse. The SQLite `status` column SHALL always equal `meta_json.status`.
 - **GIVEN** a match that has completed
 - **WHEN** any writer patches its status to `active` or `lobby`
 - **THEN** the store SHALL reject the write and the stored metadata SHALL be unchanged
+
+#### Scenario: Rewind cannot reopen a completed match
+
+- **WHEN** an authorized GM previews or commits a combat-only rewind on a completed match
+- **THEN** the server SHALL refuse before creating a private record, acquiring a lease or changing the effective history
+- **AND** the response SHALL be HTTP 409 with `match-completed` unless a campaign receipt already requires coordinated correction
+
+#### Scenario: A rewind cuts an undelivered ending from an active match
+
+- **GIVEN** the match store recorded the terminal command but the match is still active and no campaign accepted the result
+- **WHEN** a combat-only rewind removes the committed `GameEnded`
+- **THEN** the match store SHALL archive the original outcome with its publication metadata, cut sequence and time in the same transaction as the removed events and receipts
+- **AND** only the replacement outcome SHALL be eligible for publication or recovery
+- **AND** a cut retaining the ending SHALL preserve its live outcome
+- **AND** a coordinated correction SHALL retain control of its own delivered outcome slot
 
 #### Scenario: A match cannot be created finished
 

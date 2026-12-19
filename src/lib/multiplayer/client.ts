@@ -42,6 +42,9 @@ import {
   RECONNECT_INITIAL_MS,
   RECONNECT_MAX_MS,
   RECONNECT_MULTIPLIER,
+  RETRY_COMMITTED_ORDER,
+  RETRY_PENDING_ADMISSION,
+  type IClientMessage,
   type IServerMessage,
   type IIntentPayload,
   type IReplayEnd,
@@ -151,7 +154,15 @@ interface IClientState {
    * would let authority apply the same command twice when the first
    * attempt landed before the socket died.
    */
-  pendingIntents: Map<string, unknown>;
+  pendingIntents: Map<
+    string,
+    {
+      readonly envelope: IClientMessage;
+      awaitingPublication: boolean;
+    }
+  >;
+  /** Which server history the applied delivery numbers and orders name. */
+  streamGeneration?: string;
   replayBuffer: IQueuedInboundEvent[];
   /**
    * Identity and projection digest of recently applied DELIVERY
@@ -245,8 +256,8 @@ type ServerMessageHandlerContext = {
   readonly requestResync: () => void;
   /** Acknowledge the contiguous delivery cursor after projection succeeds. */
   readonly acknowledgeDelivery: () => void;
-  /** Re-send every command still waiting for an answer. */
-  readonly resendPending: () => void;
+  /** Replay retries all lost writes. Heartbeats service confirmed commits only. */
+  readonly resendPending: (scope?: 'committed') => void;
 };
 type ServerMessageHandler = (context: ServerMessageHandlerContext) => void;
 
@@ -256,16 +267,27 @@ const SERVER_MESSAGE_HANDLERS: Record<
 > = {
   ReplayStart: ({ message, state, emit }) => {
     const start = message as Extract<IServerMessage, { kind: 'ReplayStart' }>;
-    // A replay that replaces the stream (a committed GM rewind) makes
-    // everything applied so far void: forget it before the first
-    // replayed item is admitted, and tell listeners to drop their copy.
-    // Unanswered commands were issued against the voided stream, so they
-    // are dropped too rather than resent into the rebuilt timeline; the
-    // count lets the surface tell the player their orders were cleared.
-    if (start.replacesStream === true) {
+    // A rewind invalidates the mirror and unanswered orders, including
+    // when its push was missed. Rebuilding delivery numbering on the
+    // same known branch invalidates only the mirror.
+    const sameGeneration =
+      state.streamGeneration !== undefined &&
+      state.streamGeneration === start.streamGeneration;
+    // The first marked replay can also replace a projection received
+    // from a legacy host. A brand-new client has nothing to discard.
+    const changedGeneration =
+      state.streamGeneration !== start.streamGeneration &&
+      (state.streamGeneration !== undefined ||
+        state.lastAppliedDelivery >= 0 ||
+        state.appliedIdentities.size > 0 ||
+        state.pendingIntents.size > 0);
+    state.streamGeneration = start.streamGeneration;
+    if (start.replacesStream === true || changedGeneration) {
       forgetAppliedStream(state);
-      const clearedPendingIntentCount = state.pendingIntents.size;
-      state.pendingIntents.clear();
+      const clearedPendingIntentCount = sameGeneration
+        ? 0
+        : state.pendingIntents.size;
+      if (!sameGeneration) state.pendingIntents.clear();
       emit('streamReplaced', {
         matchId: start.matchId,
         clearedPendingIntentCount,
@@ -437,18 +459,49 @@ const SERVER_MESSAGE_HANDLERS: Record<
       emitSequenceCollision(emit);
     }
   },
-  Heartbeat: () => {
-    // Server liveness ping; clients do not need to echo.
+  IntentAck: ({ message, state }) => {
+    if (message.kind === 'IntentAck')
+      settlePendingIntent(state, message.intentId);
   },
-  Error: ({ message, state, emit }) => {
+  Heartbeat: ({ state, resendPending }) => {
+    if (
+      state.ready &&
+      !state.recoveringFromGap &&
+      !state.blockedBySequenceCollision &&
+      !state.closedByCaller &&
+      state.pendingIntents.size > 0
+    ) {
+      resendPending('committed');
+    }
+  },
+  Error: ({ message, state, emit, requestResync }) => {
     const error = message as Extract<IServerMessage, { kind: 'Error' }>;
     if (isReplayFidelityReloadRequired(error)) {
       terminateForReplayReload(state, emit);
       return;
     }
-    // A refusal is an answer. Rejected, vetoed, duplicate, refused for
-    // scope - the command is settled either way, and retrying it on the
-    // next reconnect would just be refused again forever.
+    // A receipt awaiting publication is still pending. Keep the original
+    // envelope through a temporary admission refusal. A late notice cannot
+    // re-create a settled order, even after a rewind.
+    const pending = error.intentId && state.pendingIntents.get(error.intentId);
+    if (
+      error.code === 'STORE_FAILURE' &&
+      error.recoveryAction === RETRY_COMMITTED_ORDER
+    ) {
+      if (pending) pending.awaitingPublication = true;
+      return;
+    }
+    if (
+      pending &&
+      pending.awaitingPublication &&
+      (error.code === 'RATE_LIMITED' ||
+        error.code === 'PROJECTION_REBUILDING' ||
+        error.code === 'MATCH_PAUSED' ||
+        (error.code === 'INTERNAL_ERROR' &&
+          error.recoveryAction === RETRY_PENDING_ADMISSION))
+    )
+      return;
+    // Other refusals are final, including a failure before commit.
     settlePendingIntent(state, error.intentId);
     emit('error', {
       code: error.code,
@@ -456,6 +509,12 @@ const SERVER_MESSAGE_HANDLERS: Record<
       conflictHead: error.conflictHead,
       recoveryAction: error.recoveryAction,
     });
+    // A late refusal can arrive after a replacement already cleared the
+    // order. Refresh the projection in either case, once per replay.
+    if (error.code === 'STALE_BRANCH' && error.intentId && state.ready) {
+      state.ready = false;
+      requestResync();
+    }
   },
   Close: ({ message, state, emit }) => {
     const close = message as Extract<IServerMessage, { kind: 'Close' }>;
@@ -895,6 +954,7 @@ function sendSessionJoin(
     ts: nowIso(),
     playerId: runtime.auth.playerId,
     token: runtime.wireToken,
+    streamGeneration: runtime.state.streamGeneration,
     replayFidelityReaderMaxVersion: REPLAY_FIDELITY_READER_MAX_VERSION,
     // Slice B resumes only from the viewer's own delivery numbering.
     // Older clients that omit this field still use the server's legacy
@@ -929,6 +989,7 @@ function sendDeliveryAck(runtime: IClientRuntime): void {
     matchId: runtime.matchId,
     ts: nowIso(),
     deliverySequence,
+    streamGeneration: runtime.state.streamGeneration,
   };
   const parsed = ClientMessageSchema.safeParse(ack);
   if (!parsed.success) return;
@@ -952,6 +1013,7 @@ function handleSocketMessage(
     return;
   }
   if (!parsed.success) return;
+  if (parsed.data.matchId !== runtime.matchId) return;
   // Re-armed HERE rather than on raw receipt, because the spec asks
   // liveness to reset only on valid protocol traffic: a peer emitting
   // garbage is not a peer that is still speaking the protocol.
@@ -1017,7 +1079,7 @@ function handleServerMessage(
     state: runtime.state,
     emit: (name, payload) => emitClientEvent(runtime, name, payload),
     updateLastSeq: (event) => updateLastSeq(runtime.state, event),
-    resendPending: () => resendPendingIntents(runtime),
+    resendPending: (scope) => resendPendingIntents(runtime, scope),
     requestResync: () => {
       const socket = runtime.state.socket;
       if (socket === null) return;
@@ -1172,8 +1234,8 @@ const APPLIED_IDENTITY_WINDOW = 256;
  * applied so far. Live frames queued before the marker belong to the
  * superseded stream and are dropped with it. The socket, its timers and
  * an in-flight gap recovery (the replay's own ReplayEnd answers it) are
- * kept. Commands still awaiting an answer are cleared separately by the
- * ReplayStart handler, which reports how many it dropped.
+ * kept. ReplayStart decides whether the pending orders still belong to
+ * this generation.
  */
 function forgetAppliedStream(state: IClientState): void {
   state.pendingLiveEvents = [];
@@ -1555,6 +1617,14 @@ function sendClientIntent(
     playerId: runtime.auth.playerId,
     intent,
     intentId: mintIntentId(),
+    ...(runtime.state.streamGeneration === undefined
+      ? {}
+      : {
+          expectedHead: {
+            streamGeneration: runtime.state.streamGeneration,
+            deliveryCursor: runtime.state.deliveryResumeCursor ?? -1,
+          },
+        }),
   };
   const parsed = ClientMessageSchema.safeParse(envelope);
   if (!parsed.success) {
@@ -1568,7 +1638,10 @@ function sendClientIntent(
   // Remembered BEFORE the write, because a send that throws is exactly
   // the case this exists for: the command is pending either way, and
   // only a receipt says otherwise.
-  runtime.state.pendingIntents.set(envelope.intentId, parsed.data);
+  runtime.state.pendingIntents.set(envelope.intentId, {
+    envelope: parsed.data,
+    awaitingPublication: false,
+  });
   emitLifecycle(runtime);
   try {
     runtime.state.socket.send(JSON.stringify(parsed.data));
@@ -1580,15 +1653,21 @@ function sendClientIntent(
 /**
  * Re-send everything still waiting for an answer, oldest first.
  *
- * Fired once the replay window closes, not on socket open: until then
+ * Retry all writes once the replay window closes. Until then
  * the client is still being caught up, and a command sent into that
  * window races the very replay meant to tell it whether the command
  * already landed.
  */
-function resendPendingIntents(runtime: IClientRuntime): void {
+function resendPendingIntents(
+  runtime: IClientRuntime,
+  scope?: 'committed',
+): void {
   const socket = runtime.state.socket;
   if (socket === null) return;
-  for (const envelope of Array.from(runtime.state.pendingIntents.values())) {
+  for (const { envelope, awaitingPublication } of Array.from(
+    runtime.state.pendingIntents.values(),
+  )) {
+    if (scope === 'committed' && !awaitingPublication) continue;
     try {
       socket.send(JSON.stringify(envelope));
     } catch (e) {
@@ -1610,8 +1689,7 @@ function resendPendingIntents(runtime: IClientRuntime): void {
  * point of keying on the id rather than clearing on any traffic.
  */
 function settlePendingIntent(state: IClientState, intentId: unknown): void {
-  if (typeof intentId !== 'string') return;
-  state.pendingIntents.delete(intentId);
+  if (typeof intentId === 'string') state.pendingIntents.delete(intentId);
 }
 
 function addClientListener(

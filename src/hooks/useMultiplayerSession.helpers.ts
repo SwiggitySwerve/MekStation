@@ -16,7 +16,10 @@ import type {
 
 import { connect } from '@/lib/multiplayer/client';
 import { MATCH_PAUSE_MESSAGES } from '@/lib/multiplayer/matchPauseCopy';
-import { projectionSignalFromServerError } from '@/lib/multiplayer/tacticalLifecycleState';
+import {
+  isTacticalBranchRefusal,
+  projectionSignalFromServerError,
+} from '@/lib/multiplayer/tacticalLifecycleState';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { isReplayFidelityReloadRequired } from '@/types/gameplay/ReplayFidelityVersion';
 import { RECONNECT_GRACE_MS } from '@/types/multiplayer/Protocol';
@@ -123,6 +126,11 @@ export function connectMultiplayerSession(
   const unsubReady = client.on('ready', () => {
     handleMatchResumed(params);
     params.setLastSeq(client.lastSeq());
+    // The rejected command can already be behind our applied cursor.
+    // A successful empty resync also releases the stale-branch posture.
+    params.setProjectionSignal((signal) =>
+      isTacticalBranchRefusal(signal) ? null : signal,
+    );
     // A replace-stream replay that carried no game event still voids
     // the mirror it replaced.
     if (mirrorReplacement.pending) {

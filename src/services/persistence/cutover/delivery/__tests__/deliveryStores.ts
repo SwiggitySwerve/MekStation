@@ -175,7 +175,8 @@ async function buildMatches(
     );
     await store.markCombatOutcomePublished(MARKED, MARKED);
     await store.createMatch(meta(LEGACY, false), sessionEvents(LEGACY));
-    await playCommands(store, REWOUND);
+    await playCommands(store, REWOUND, { coop: true, withOutcome: true });
+    await store.markCombatOutcomePublished(REWOUND, REWOUND);
     supersedeMatchStoreFrom(store.getDatabase(), REWOUND, 2, AT);
   } finally {
     store.getDatabase().close();

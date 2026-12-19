@@ -51,6 +51,10 @@ import type {
 import type { SQLiteEventHistoryCorrectionLeaseStore } from './SQLiteEventHistoryCorrectionLeaseStore';
 
 import { EventHistoryBranchError } from './EventHistoryBranchContract';
+import {
+  assertSegmentAnchor,
+  resolveBranchPath,
+} from './EventHistoryBranchResolver';
 import { SQLiteEventHistoryBranchStore } from './SQLiteEventHistoryBranchStore';
 
 /**
@@ -171,9 +175,13 @@ export function createCorrectionCandidateBranch(
     });
     leases.assertExpectedHeadIsCurrent(stream, lease);
 
-    const parent = requireParentBranch(db, stream, lease);
+    const authorized = new SQLiteEventHistoryBranchStore(
+      db,
+      CORRECTION_BRANCH_CREATION_SEAM,
+    );
+    const parent = authorized.requireBranch(stream, lease.expectedBranchId);
     const baseRevision = resolveCandidateBaseRevision(lease, request);
-    const base = requireBaseEvent(db, stream, lease, baseRevision);
+    const base = requireBaseEvent(db, authorized, stream, parent, baseRevision);
     const candidate: IEventHistoryBranch = {
       ...stream,
       branchId: mintCandidateBranchId(),
@@ -188,10 +196,6 @@ export function createCorrectionCandidateBranch(
       reason: formatCandidateReason(lease),
       createdAt: request.createdAt,
     };
-    const authorized = new SQLiteEventHistoryBranchStore(
-      db,
-      CORRECTION_BRANCH_CREATION_SEAM,
-    );
     authorized.createBranch(candidate);
     seedCandidateJournalHead(db, candidate);
     return authorized.requireBranch(stream, candidate.branchId);
@@ -279,18 +283,6 @@ function seedCandidateJournalHead(
   });
 }
 
-/** The branch the candidate descends from - by definition the lease's. */
-function requireParentBranch(
-  db: Database.Database,
-  stream: IEventHistoryStreamRef,
-  lease: IEventHistoryCorrectionLease,
-): IEventHistoryBranch {
-  return new SQLiteEventHistoryBranchStore(db).requireBranch(
-    stream,
-    lease.expectedBranchId,
-  );
-}
-
 /**
  * The event the candidate anchors to.
  *
@@ -303,10 +295,33 @@ function requireParentBranch(
  */
 function requireBaseEvent(
   db: Database.Database,
+  branches: SQLiteEventHistoryBranchStore,
   stream: IEventHistoryStreamRef,
-  lease: IEventHistoryCorrectionLease,
+  parent: IEventHistoryBranch,
   baseRevision: number,
 ): IBaseEvent {
+  // A branch owns only events *after* its base. Rewinding to that base
+  // again must find the original event, even across empty parent segments.
+  // Resolve the owning ancestor and verify its row against the inherited
+  // anchor instead of taking a same-numbered event from an arbitrary fork.
+  const { segments } = resolveBranchPath(
+    branches,
+    stream,
+    parent.branchId,
+    baseRevision,
+  );
+  const ownerIndex = segments.findIndex(
+    (segment) =>
+      segment.fromRevision < baseRevision &&
+      segment.throughRevision === baseRevision,
+  );
+  if (ownerIndex < 0) {
+    throw new EventHistoryBranchError(
+      'branch-integrity',
+      `No branch in the history of '${parent.branchId}' owns revision ${baseRevision}`,
+    );
+  }
+  const owner = segments[ownerIndex].branchId;
   const row = db
     .prepare(
       `SELECT event_id AS eventId, event_digest AS eventDigest
@@ -314,22 +329,20 @@ function requireBaseEvent(
        WHERE stream_type = ? AND stream_id = ? AND branch_id = ?
          AND stream_revision = ?`,
     )
-    .get(
-      stream.streamType,
-      stream.streamId,
-      // The PARENT's event, named explicitly. A revision is only unique
-      // WITHIN a branch, so once a stream holds more than one branch this
-      // query without a branch answers with whichever row it happens to
-      // reach - and anchoring a candidate to a sibling's event would build
-      // a replacement on history its own parent never held.
-      lease.expectedBranchId,
-      baseRevision,
-    ) as IBaseEvent | undefined;
+    .get(stream.streamType, stream.streamId, owner, baseRevision) as
+    | IBaseEvent
+    | undefined;
   if (row === undefined) {
     throw new EventHistoryBranchError(
       'branch-integrity',
-      `Stream ${stream.streamType}/${stream.streamId} has no event at revision ${baseRevision} on branch '${lease.expectedBranchId}' to anchor a candidate to`,
+      `Stream ${stream.streamType}/${stream.streamId} has no event at revision ${baseRevision} on branch '${owner}' to anchor a candidate to`,
     );
+  }
+  for (const child of segments.slice(ownerIndex + 1)) {
+    assertSegmentAnchor(child, {
+      eventId: row.eventId,
+      digest: row.eventDigest,
+    });
   }
   return row;
 }
