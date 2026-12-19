@@ -96,6 +96,11 @@ function assertJestStepsModeled(workflows, scripts, readFile) {
     'pr-checks.yml › unit-test-shards › Validate Combat Suite': [
       JOB_ENVS.combatSuite,
     ],
+    // The model tests are ordinary unit files, run again with the model
+    // pack present, so they keep the unit shard's env.
+    'pr-checks.yml › unit-test-shards › Miniature model tests': [
+      JOB_ENVS.unitShard,
+    ],
     'nightly-validation.yml › coverage › Run unit tests with coverage thresholds':
       [JOB_ENVS.coverage],
     'pr-checks.yml › simulation-checks › Generate combat/simulation coverage summary':
@@ -586,6 +591,10 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
         'Run unit test shard',
         { VIRTUALIZED_RENDER_BUDGET_MS: '5' },
       ),
+      'Miniature model tests drops the unit shard env': (workflows) => {
+        delete stepOf(workflows, 'unit-test-shards', 'Miniature model tests')
+          .env;
+      },
       'Validate Combat Suite runs another script': (workflows) => {
         stepOf(workflows, 'unit-test-shards', 'Validate Combat Suite').run =
           'npm run validate:combat:gaps && npm run validate:combat';

@@ -935,6 +935,11 @@ jobs:
         run: >-
           node scripts/ci/miniature-model-tests.mjs
           -- --ci --cacheDirectory=.jest-cache --maxWorkers=4
+        # The same env as "Run unit test shard": these are unit files run a
+        # second time with the model pack present.
+        env:
+          JEST_EXCLUDE_PERF_SENSITIVE: 'true'
+          JEST_SPLIT_CORPUS: 'true'
 
       - name: Upload actual Jest timing and cache observations
         if: ${{ always() }}
