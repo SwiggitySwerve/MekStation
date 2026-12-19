@@ -1,20 +1,62 @@
 /**
- * Reference-stable WeakMap memo over `omitSectionParts`, keeping Tabletop SVG
- * raster caches and Orbit 3D WeakMap geometry caches stable across re-renders.
- * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/tactical-map-interface/spec.md
+ * Reference-stable WeakMap memo over disclosed section omission and real artist
+ * surface segmentation, keeping Tabletop SVG raster caches and Orbit 3D
+ * WeakMap geometry caches stable across re-renders with zero refetch on
+ * subsequent limb losses.
+ * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/tactical-map-interface/spec.md
  */
+import type { IMiniatureSurface } from '../miniatureAssets/format';
+import type {
+  IChassisHardpointTable,
+  ISectionCut,
+} from '../miniatureHierarchy/hardpoints';
 import type { SectionId } from '../miniatureHierarchy/sectionHierarchy';
+import type { IMiniatureMount } from '../miniatureWorkshop/loadout/types';
 import type { IMechPart } from '../tabletop/mechKitParts';
 
+import { assembleCustomMount } from '../miniatureAssets/assembleCustomMount';
+import { partsFromSurfaces } from '../miniatureAssets/decode';
+import { segmentBodySurfaces } from '../miniatureHierarchy/bodySegmentation';
 import { omitSectionParts } from '../miniatureHierarchy/sectionHierarchy';
+import { boardScale } from './boardScale';
+
+export type ArtistSurfaceSource =
+  | {
+      readonly kind: 'surfaces';
+      readonly assetId: string;
+      readonly surfaces: readonly IMiniatureSurface[];
+      readonly sectionCuts?: readonly ISectionCut[];
+      readonly tonnage: number;
+    }
+  | {
+      readonly kind: 'custom';
+      readonly assetId: string;
+      readonly bodySurfaces: readonly IMiniatureSurface[];
+      readonly table: IChassisHardpointTable;
+      readonly loadout: readonly IMiniatureMount[];
+      readonly tonnage: number;
+    };
 
 const cache = new WeakMap<
   readonly IMechPart[],
   Map<string, readonly IMechPart[]>
 >();
 
+const artistSources = new WeakMap<readonly IMechPart[], ArtistSurfaceSource>();
+
+/** Associates raw artist surface metadata with an intact loaded parts array so
+ * `omittedParts` can segment or re-assemble the real artist mesh on disclosed
+ * section loss without refetching. Returns `parts` unchanged. */
+export function registerArtistSurfaces<T extends IMechPart>(
+  parts: readonly T[],
+  source: ArtistSurfaceSource,
+): readonly T[] {
+  artistSources.set(parts, source);
+  return parts;
+}
+
 /** Returns `parts` itself when `omitted` is empty, otherwise returns a cached
- * filtered array keyed by `(parts, omitted.join(','))`. */
+ * segmented/filtered array keyed by `(parts, omitted.join(','))`. */
 export function omittedParts<T extends IMechPart>(
   parts: readonly T[],
   omitted: readonly SectionId[],
@@ -28,7 +70,33 @@ export function omittedParts<T extends IMechPart>(
   }
   const hit = byKey.get(key);
   if (hit) return hit as readonly T[];
-  const filtered = omitSectionParts(parts, omitted);
-  byKey.set(key, filtered);
-  return filtered;
+
+  const source = artistSources.get(parts);
+  let next: readonly IMechPart[];
+  if (source?.kind === 'surfaces') {
+    const segmented = segmentBodySurfaces(
+      source.surfaces,
+      omitted,
+      source.sectionCuts,
+    );
+    next = boardScale(
+      partsFromSurfaces(source.assetId, segmented.surfaces),
+      source.tonnage,
+    );
+  } else if (source?.kind === 'custom') {
+    const assembled = assembleCustomMount({
+      assetId: source.assetId,
+      level: 'board',
+      bodySurfaces: source.bodySurfaces,
+      table: source.table,
+      loadout: source.loadout,
+      omittedSections: omitted,
+    });
+    next = boardScale(assembled.parts, source.tonnage);
+  } else {
+    next = omitSectionParts(parts, omitted);
+  }
+
+  byKey.set(key, next);
+  return next as readonly T[];
 }

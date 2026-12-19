@@ -67,7 +67,6 @@ export function AppearanceSelect({
                 : m.name + ' · ' + modelCredit(m).author}
             </option>
           ))}
-          <option value="fitted">Fitted equipment</option>
         </select>
       </label>
     </div>

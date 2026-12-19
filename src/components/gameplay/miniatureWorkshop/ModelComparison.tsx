@@ -157,8 +157,17 @@ export function ModelComparison({
       ? compareOriginal && active
         ? active.name
         : 'Studio'
-      : 'Workshop',
-    model: <Sculpt {...dims} loadout={loadout} fixed={fixed} />,
+      : 'No 3D model',
+    model: fixed ? (
+      <Sculpt {...dims} loadout={loadout} fixed={fixed} />
+    ) : (
+      <div
+        role="status"
+        className="text-tactical-text-secondary flex size-full items-center justify-center p-4 text-center text-xs"
+      >
+        {active ? 'Loading 3D model…' : 'No 3D artist model for this chassis'}
+      </div>
+    ),
   };
   const reference = compareOriginal
     ? {
@@ -172,14 +181,16 @@ export function ModelComparison({
       }
     : {
         id: 'map',
-        label: board.parts ? 'Battle map' : 'Base piece',
-        model: (
-          <Sculpt
-            {...dims}
-            current
-            fixed={board.parts}
-            tabletop={!!board.parts || tabletop}
-          />
+        label: 'Battle map',
+        model: board.parts ? (
+          <Sculpt {...dims} current fixed={board.parts} tabletop />
+        ) : (
+          <div
+            role="status"
+            className="text-tactical-text-secondary flex size-full items-center justify-center p-4 text-center text-xs"
+          >
+            Tactical base marker on map
+          </div>
         ),
       };
   return (
@@ -361,7 +372,7 @@ export function ModelComparison({
             <span>
               {original.failed
                 ? 'Original model unavailable.'
-                : '3D model unavailable. Showing the fallback miniature.'}
+                : '3D model unavailable.'}
             </span>
             <button
               type="button"

@@ -24,7 +24,6 @@ import {
 } from '@/components/gameplay/miniatureWorkshop/catalog';
 import { ModelComparison } from '@/components/gameplay/miniatureWorkshop/ModelComparison';
 import { MountUse } from '@/components/gameplay/miniatureWorkshop/MountUse';
-import { Sculpt } from '@/components/gameplay/miniatureWorkshop/Sculpt';
 import {
   matchesWorkshopQuery,
   matchingVariant,
@@ -367,7 +366,12 @@ export default function MiniatureWorkshopPage({
                         onUnavailable={checkThumbnail}
                       />
                     ) : (
-                      <Sculpt item={item} />
+                      <span
+                        data-tactical-placeholder="true"
+                        className="border-tactical-border/60 bg-tactical-surface-raised/40 text-tactical-text-secondary flex size-full items-center justify-center rounded-lg border text-xs"
+                      >
+                        No 3D model
+                      </span>
                     )}
                   </span>
                   <span className="text-tactical-text-strong w-full text-sm leading-snug font-semibold break-words">

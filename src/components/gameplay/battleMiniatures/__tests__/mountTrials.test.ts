@@ -529,11 +529,10 @@ itWithModels(
         assetIds(await automatic({ ...source, weapons })),
       );
     }
-    // Without the print's disclosure Automatic keeps the procedural body.
+    // Without the print's disclosure Automatic returns undefined (tactical token).
     for (const weapons of [undefined, []]) {
       const parts = await loadBattleParts({ ...source, weapons }, signal);
-      expect(parts?.length).toBeGreaterThan(0);
-      expect(parts?.some((p) => !!p.assetId)).toBe(false);
+      expect(parts).toBeUndefined();
     }
     expect(mountFetches()).toEqual([]);
     expect(mountLoads()).toEqual([]);

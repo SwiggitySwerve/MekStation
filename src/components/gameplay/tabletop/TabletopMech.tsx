@@ -36,8 +36,6 @@ import { GameSide } from '@/types/gameplay';
 
 import { useBattleMiniatures } from '../battleMiniatures/BattleMiniatures';
 import { miniaturePose } from '../battleMiniatures/pose';
-import { buildMechModel } from './mechKit';
-import { projectMechModel } from './mechMesh';
 import { mechMaterialPalette, sculptPalette } from './mechPalette';
 import {
   MiniatureImage,
@@ -112,6 +110,28 @@ export const TabletopMech = React.memo(function TabletopMech({
   );
 });
 
+/** Crisp non-miniature tactical chevron projected onto the plinth when no
+ * artist model is loaded. Never draws a blocky procedural robot. */
+function tacticalMarkerPath(radius: number, headingSteps: number): string {
+  const tip = projectTabletopVertex(0, radius * 0.62, 4, headingSteps);
+  const left = projectTabletopVertex(
+    -radius * 0.44,
+    -radius * 0.34,
+    4,
+    headingSteps,
+  );
+  const notch = projectTabletopVertex(0, -radius * 0.12, 4, headingSteps);
+  const right = projectTabletopVertex(
+    radius * 0.44,
+    -radius * 0.34,
+    4,
+    headingSteps,
+  );
+  const pt = (p: { x: number; y: number }) =>
+    `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
+  return `M${pt(tip)} L${pt(right)} L${pt(notch)} L${pt(left)} Z`;
+}
+
 function VisibleMiniature({
   token,
   projection,
@@ -128,10 +148,7 @@ function VisibleMiniature({
   const paintedHits = yields ? 'none' : undefined;
 
   const shift = useTabletopSpacing().get(token.unitId) ?? 0;
-  const { profile, kit, archetype, scale, posture, radius } = tabletopMiniature(
-    token,
-    destroyed,
-  );
+  const { profile, kit, posture, radius } = tabletopMiniature(token, destroyed);
   const { headingSteps: facing, twistSteps: twist } = miniaturePose(
     token,
     posture,
@@ -153,27 +170,9 @@ function VisibleMiniature({
     projectTabletopVertex,
     zoom > 2.5 ? 5 : zoom > 1.15 ? 3 : 2,
   );
-  const mesh = React.useMemo(
-    () =>
-      image
-        ? { outline: image.outline, faces: [] }
-        : projectMechModel(
-            buildMechModel({ profile, kit, archetype, scale }),
-            { headingSteps, twistSteps: twist, posture },
-            palette,
-            projectTabletopVertex,
-          ),
-    [
-      image,
-      profile,
-      kit,
-      archetype,
-      scale,
-      headingSteps,
-      twist,
-      posture,
-      palette,
-    ],
+  const outline = React.useMemo(
+    () => (image ? image.outline : tacticalMarkerPath(radius, headingSteps)),
+    [image, radius, headingSteps],
   );
 
   return (
@@ -203,27 +202,17 @@ function VisibleMiniature({
       <g
         data-testid="tabletop-mech-model"
         data-miniature-asset={image ? fitted?.parts[0]?.assetId : undefined}
+        data-tactical-marker={image ? undefined : 'true'}
       >
         <path
-          d={mesh.outline}
-          fill={team.keyline}
+          d={outline}
+          fill={image ? team.keyline : team.accent}
           stroke={team.keyline}
-          strokeWidth={MINIATURE_KEYLINE}
+          strokeWidth={image ? MINIATURE_KEYLINE : 1.6}
           strokeLinejoin="round"
           pointerEvents={paintedHits}
         />
         {image && <MiniatureImage image={image} />}
-        {mesh.faces.map((face, i) => (
-          <path
-            key={`${face.partId}-${i}`}
-            d={face.d}
-            fill={face.fill}
-            stroke={face.fill}
-            strokeWidth={0.35}
-            strokeLinejoin="round"
-            pointerEvents={paintedHits}
-          />
-        ))}
         {yields && (
           <>
             <clipPath id={`${clipId}-yield`} clipPathUnits="userSpaceOnUse">
@@ -231,7 +220,7 @@ function VisibleMiniature({
             </clipPath>
             <path
               data-testid={RAISED_ART_HIT_PROXY_TEST_ID}
-              d={mesh.outline}
+              d={outline}
               fill="transparent"
               pointerEvents="fill"
               clipPath={`url(#${clipId}-yield)`}

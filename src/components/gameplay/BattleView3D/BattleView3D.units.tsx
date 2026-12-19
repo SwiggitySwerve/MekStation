@@ -1,14 +1,16 @@
 /**
  * Units in the 3D battle view (lazy scene chunk only). A visible mech with a
  * fitted battle miniature draws as its sculpt (`BattleView3D.sculpts`);
- * every other token, including withheld contacts and dimmed fog markers,
- * keeps its instanced procedural shape. Every part of every procedural token
- * shares one box geometry; one instanced mesh per tone, so draw calls do not
- * grow with units. Pointer events go to an invisible pick cylinder per unit,
- * wider than the model, so a click near a unit selects it as on the SVG
- * board. Rings live in `BattleView3D.rings`.
+ * every other token, including BattleMechs without an artist model, withheld
+ * contacts, and dimmed fog markers, renders as its clean instanced tactical
+ * marker (`BattleView3D.parts`). Every part of every marker token shares one
+ * box geometry; one instanced mesh per tone, so draw calls do not grow with
+ * units. Pointer events go to an invisible pick cylinder per unit, wider than
+ * the model, so a click near a unit selects it as on the SVG board. Rings live
+ * in `BattleView3D.rings`.
  *
  * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
+ * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
 
 import type { ThreeEvent } from '@react-three/fiber';

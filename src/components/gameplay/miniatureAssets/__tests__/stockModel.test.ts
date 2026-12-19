@@ -1,7 +1,7 @@
 /** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
 import { readFileSync } from 'node:fs';
 
-import { stockModel, modelBody } from '../catalog';
+import { stockModel, modelBody, mountBodyForBase } from '../catalog';
 import { createModelLoader } from '../load';
 import { assetFile, assetUrl } from '../pack';
 import { itWithModels } from './modelFiles.test-support';
@@ -14,7 +14,8 @@ it('binds exact variant files first and then the chosen model of this one body',
   expect(stockModel('marauder-mad-3d', 'marauder-leaning')?.id).toBe(
     'marauder-leaning',
   );
-  expect(stockModel(atlas, 'fitted')).toBeUndefined();
+  expect(stockModel(atlas, 'fitted')?.id).toBe('atlas-r3');
+  expect(mountBodyForBase('nonexistent-base')).toBeUndefined();
   expect(stockModel(atlas, 'marauder-leaning')?.id).toBe('atlas-r3');
   expect(stockModel(atlas, '../../x')?.id).toBe('atlas-r3');
   expect(modelBody('rifleman-rfl-1n')?.tonnage).toBe(50);

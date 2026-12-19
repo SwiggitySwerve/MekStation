@@ -1,6 +1,7 @@
 /**
- * Exercise a real conversion through both client renderers using local bytes.
- * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
+ * Exercise real artist miniature loads through both client renderers and verify
+ * zero blocky procedural fallback when models or disclosures are absent.
+ * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/tactical-map-interface/spec.md
  */
 import { readFileSync } from 'node:fs';
 
@@ -26,15 +27,8 @@ import { sculptPalette } from '../../tabletop/mechPalette';
 import { paintMiniature } from '../../tabletop/miniatureRendering/paintMiniature';
 import { roundedSurfaces } from '../../tabletop/miniatureRendering/roundedSurface';
 import { loadBattleParts } from '../loadBattleParts';
-import { recordedMounts } from '../recordedFittings';
 import { resolveBody, resolveCustomBody } from '../resolveBody';
 
-jest.mock('../recordedFittings', () => {
-  const actual = jest.requireActual<typeof import('../recordedFittings')>(
-    '../recordedFittings',
-  );
-  return { ...actual, recordedMounts: jest.fn(actual.recordedMounts) };
-});
 jest.mock('../resolveBody', () => ({
   resolveBody: jest.fn(),
   resolveCustomBody: jest.fn(),
@@ -48,9 +42,6 @@ const weapon = {
   location: 'CT',
   mountingArc: FiringArc.Front,
 };
-const disclosedFitting = expect.objectContaining({
-  mount: expect.objectContaining({ instanceId: weapon.id }),
-});
 const signal = new AbortController().signal;
 const id = 'atlas-as7-d';
 const recipe = workshopRoster.find((r) => r.referenceId === id)!;
@@ -77,7 +68,7 @@ afterEach(() => {
   global.fetch = oldFetch;
 });
 
-it('keeps missing, empty, unmappable and revoked equipment authorizations off the fixed model path', async () => {
+it('returns undefined (tactical token) for missing, empty, unmappable or revoked equipment authorizations', async () => {
   for (const weapons of [
     undefined,
     [],
@@ -85,8 +76,7 @@ it('keeps missing, empty, unmappable and revoked equipment authorizations off th
     [{ ...weapon, location: 'unknown' }],
   ]) {
     const parts = await loadBattleParts({ ...request, weapons }, signal);
-    expect(parts?.length).toBeGreaterThan(0);
-    expect(parts?.some((p) => p.id.startsWith('model/'))).toBe(false);
+    expect(parts).toBeUndefined();
   }
   expect(
     await loadBattleParts({ ...request, weight: WeightClass.LIGHT }, signal),
@@ -99,6 +89,7 @@ it('keeps missing, empty, unmappable and revoked equipment authorizations off th
   expect(get).not.toHaveBeenCalled();
   expect(loadStockMounts).not.toHaveBeenCalled();
 });
+
 itWithModels(
   'accepts a disclosed empty roster only when the stock combat profile is itself unarmed',
   async () => {
@@ -116,7 +107,7 @@ itWithModels(
       .mocked(resolveBody)
       .mockResolvedValue({ id: design, recipe: ref, tonnage: 35 });
     const visible = { reference: design, tonnage: 35 };
-    await loadBattleParts(visible, signal);
+    expect(await loadBattleParts(visible, signal)).toBeUndefined();
     expect(get).not.toHaveBeenCalled();
     const parts = await loadBattleParts({ ...visible, weapons: [] }, signal);
     expect(parts?.[0]?.assetId).toBe(asset.id);
@@ -124,114 +115,53 @@ itWithModels(
     expect(loadStockMounts).not.toHaveBeenCalled();
   },
 );
-it('keeps custom snapshots and the explicit fitted preference in the equipment renderer', async () => {
+
+it('never falls back to procedural sculpture for custom snapshots or retired fitted preferences when artist files cannot be fetched', async () => {
   jest.mocked(resolveCustomBody).mockResolvedValue(recipe);
+  get.mockResolvedValue({ ok: false });
   const custom = {
     chassis: 'Atlas',
     tonnage: 100,
     configuration: 'Biped' as const,
     equipment: [],
   };
-  const bare = await loadBattleParts({ ...request, custom }, signal);
-  const fitted = await loadBattleParts(
-    { ...request, appearance: 'fitted' },
-    signal,
-  );
-  expect(bare?.some((p) => p.id.startsWith('model/'))).toBe(false);
-  expect(fitted).toContainEqual(disclosedFitting);
-  expect(get).not.toHaveBeenCalled();
-});
-it('uses the same placement rule for recorded jets in both board views and drops an incomplete pair', async () => {
-  const fittings = [2, 3, 4, 5].map((slotIndex) => ({
-    location: MechLocation.RIGHT_TORSO,
-    slotIndex,
-    name: 'Improved Jump Jet',
-  }));
-  const fitted = { ...request, appearance: 'fitted', fittings };
-  const parts = await loadBattleParts(fitted, signal);
-  const jets = new Set(
-    parts?.flatMap((part) =>
-      'mount' in part && part.id.startsWith('fit/source:') ? [part.mount] : [],
-    ),
-  );
-  expect(jets.size).toBe(2);
-  expect([...jets]).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({ slots: [2, 3] }),
-      expect.objectContaining({ slots: [4, 5] }),
-    ]),
-  );
-  const odd = await loadBattleParts(
-    { ...fitted, fittings: fittings.slice(1) },
-    signal,
-  );
-  expect(odd?.some((part) => part.id.startsWith('fit/source:'))).toBe(false);
-  expect(loadStockMounts).not.toHaveBeenCalled();
-});
-it('keeps the disclosed weapon model and offers retry when an optional fitting cannot load', async () => {
-  jest.mocked(recordedMounts).mockRejectedValueOnce(new Error('offline'));
   const unavailable = jest.fn();
-  const parts = await loadBattleParts(
-    { ...request, appearance: 'fitted', fittings: hardware },
+  const bare = await loadBattleParts(
+    { ...request, custom },
     signal,
     unavailable,
   );
-  expect(parts).toContainEqual(disclosedFitting);
+  expect(bare).toBeUndefined();
   expect(unavailable).toHaveBeenCalledTimes(1);
-  expect(get).not.toHaveBeenCalled();
-});
-it('adds a single recorded hatchet to the fitted model and no other stock equipment', async () => {
-  const parts = await loadBattleParts(
-    {
-      ...request,
-      appearance: 'fitted',
-      fittings: [
-        ...hardware,
-        { location: MechLocation.HEAD, slotIndex: 0, name: 'CASE' },
-        { location: MechLocation.RIGHT_ARM, slotIndex: 7, name: 'AC/20' },
-      ],
-    },
+  // Retired 'fitted' preference resolves Automatic artist asset, never procedural.
+  const fitted = await loadBattleParts(
+    { ...request, appearance: 'fitted' },
     signal,
+    unavailable,
   );
-  const mounts =
-    parts?.flatMap((part) => ('mount' in part ? [part.mount] : [])) ?? [];
-  expect(mounts).toContainEqual(
-    expect.objectContaining({
-      name: 'Hatchet',
-      location: MechLocation.RIGHT_ARM,
-      slots: [4, 5, 6],
-    }),
-  );
-  expect(new Set(mounts).size).toBe(2);
-  expect(loadStockMounts).not.toHaveBeenCalled();
-  expect(get).not.toHaveBeenCalled();
-  const hidden = await loadBattleParts(
-    { reference: id, fittings: hardware },
-    signal,
-  );
-  expect(hidden?.some((part) => 'mount' in part)).toBe(false);
+  expect(fitted).toBeUndefined();
+  expect(unavailable).toHaveBeenCalledTimes(2);
+  expect(get).toHaveBeenCalledTimes(2);
 });
-// Needs no model files: this is the state of a checkout or an install where
-// the model pack has not been downloaded.
-it('draws the built-in model with the disclosed fittings when the model file cannot be fetched', async () => {
+
+it('returns undefined and signals retry when the artist model file cannot be fetched', async () => {
   get.mockResolvedValueOnce({ ok: false });
   const unavailable = jest.fn();
   const fallback = await loadBattleParts(request, signal, unavailable);
   expect(unavailable).toHaveBeenCalledTimes(1);
   expect(get).toHaveBeenCalledTimes(1);
-  expect(fallback?.length).toBeGreaterThan(0);
-  expect(fallback?.some((part) => part.id.startsWith('model/'))).toBe(false);
-  expect(fallback).toContainEqual(disclosedFitting);
+  expect(fallback).toBeUndefined();
 });
+
 itWithModels(
-  'falls back to disclosed fittings for unavailable assets and never draws additional procedural weapons',
+  'returns undefined for unavailable assets and renders the real artist model once available',
   async () => {
     get.mockResolvedValueOnce({ ok: false });
     const unavailable = jest.fn();
     const fallback = await loadBattleParts(request, signal, unavailable);
     expect(unavailable).toHaveBeenCalledTimes(1);
     expect(get).toHaveBeenCalledTimes(1);
-    expect(fallback).toContainEqual(disclosedFitting);
+    expect(fallback).toBeUndefined();
     const model = stockModel(id)!;
     const data = readFileSync(
       'public/miniatures/' + assetFile(model.id, 'board'),

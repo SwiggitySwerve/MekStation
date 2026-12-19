@@ -275,6 +275,14 @@ export function mountBody(bodyId: string): IMountBodyFiles | undefined {
   return mounts.bodiesById.get(bodyId);
 }
 
+/** Prepared body files by base gallery asset id (manifest version 2). */
+export function mountBodyForBase(baseId: string): IMountBodyFiles | undefined {
+  for (const body of mounts.bodiesById.values()) {
+    if (body.baseId === baseId) return body;
+  }
+  return undefined;
+}
+
 export function armMountTrial(designId: string): IMiniatureAsset | undefined {
   return mounts.byDesign.get(designId);
 }
@@ -296,7 +304,6 @@ export function stockModel(
   tonnage?: number,
   referenceId?: string,
 ): IMiniatureAsset | undefined {
-  if (choice === fittedChoice) return;
   const body = modelBody(designId, tonnage, referenceId);
   if (!body) return;
   const trial = armMountTrial(designId);

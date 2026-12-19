@@ -20,13 +20,11 @@ import {
   DEFAULT_LABEL_MODEL_BOUNDS,
   type ILabelModelBounds,
 } from './labelLayout';
-import { buildMechModel } from './mechKit';
 import { MechPosture, measureMechModelBounds } from './mechMesh';
 import { tabletopWedge } from './TabletopMech.base';
 import { MINIATURE_KEYLINE, tabletopMiniature } from './tabletopMiniature';
 
 const KEYLINE_HALF = MINIATURE_KEYLINE / 2;
-const cache = new Map<string, ILabelModelBounds>();
 const equippedBounds = new WeakMap<
   readonly IMechPart[],
   Map<MechPosture, ILabelModelBounds>
@@ -60,29 +58,34 @@ function measure(
   };
 }
 
-/** Silhouette box for a visible token; non-mechs use the tallest-kit box. */
+/** Silhouette box for a visible token; without an artist miniature, uses
+ * the clean tactical-base headroom box instead of a blocky procedural robot. */
 export function tabletopLabelModelBounds(
   token: IUnitToken,
   rotationStep: number,
   fitted?: readonly IMechPart[],
 ): ILabelModelBounds {
   if (token.unitType !== TokenUnitType.Mech) return DEFAULT_LABEL_MODEL_BOUNDS;
-  const { profile, kit, archetype, scale, posture, radius } =
-    tabletopMiniature(token);
-  const key = [profile, kit, archetype, scale, posture].join('|');
-  let byPosture = fitted && equippedBounds.get(fitted);
-  if (fitted && !byPosture) {
-    byPosture = new Map();
-    equippedBounds.set(fitted, byPosture);
-  }
-  let bounds = byPosture ? byPosture.get(posture) : cache.get(key);
-  if (!bounds) {
-    bounds = measure(
-      fitted ?? buildMechModel({ profile, kit, archetype, scale }),
-      posture,
-    );
-    if (byPosture) byPosture.set(posture, bounds);
-    else cache.set(key, bounds);
+  const { posture, radius } = tabletopMiniature(token);
+  let bounds: ILabelModelBounds | undefined;
+  if (fitted) {
+    let byPosture = equippedBounds.get(fitted);
+    if (!byPosture) {
+      byPosture = new Map();
+      equippedBounds.set(fitted, byPosture);
+    }
+    bounds = byPosture.get(posture);
+    if (!bounds) {
+      bounds = measure(fitted, posture);
+      byPosture.set(posture, bounds);
+    }
+  } else {
+    const projectedBack = projectTabletopVertex(0, -radius, 4, 0).y;
+    bounds = {
+      top: Math.min(projectedBack - KEYLINE_HALF, -radius * 0.72),
+      bottom: projectTabletopVertex(0, radius, 0, 0).y + 4,
+      halfWidth: radius + 1.2,
+    };
   }
   // Reserve the plinth and the actual heading dart too. Neither should
   // disappear underneath its own plate or a neighbour's offset chip.

@@ -80,8 +80,8 @@ test('workshop loads the selected STL conversion and can recover a missing file 
   ).toHaveCount(2);
   await viewer.getByRole('button', { name: 'Internals' }).click();
   await expect(
-    viewer.locator('svg[data-sculpt=candidate]'),
-  ).not.toHaveAttribute('data-miniature-asset');
+    viewer.locator('[data-sculpt=candidate][data-miniature-asset]'),
+  ).toHaveCount(0);
   await viewer.getByRole('button', { name: 'Reset view' }).click();
   await expect(painted).toHaveCount(1);
   await page.setViewportSize({ width: 360, height: 800 });

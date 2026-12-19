@@ -64,10 +64,7 @@ const automatic = () => '';
 
 function permitted(id: string, value: unknown): value is string {
   const models = availableModels(id);
-  return (
-    models.length > 0 &&
-    (value === 'fitted' || models.some((m) => m.id === value))
-  );
+  return models.length > 0 && models.some((m) => m.id === value);
 }
 function parse(raw: string) {
   const choices = new Map<string, string>();

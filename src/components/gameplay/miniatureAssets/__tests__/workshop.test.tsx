@@ -472,7 +472,7 @@ itWithModels(
   },
 );
 itWithModels(
-  'never repaints an old selection after replacement, permits retry, and respects the fitted option',
+  'never repaints an old selection after replacement, permits retry, and does not offer the retired fitted option',
   async () => {
     const [item] = workshopItems(
       entries.filter((e) => e.chassis === 'Marauder' && e.tonnage === 75),
@@ -501,12 +501,9 @@ itWithModels(
     await waitFor(() => expect(current()).toBe('marauder-leaning'));
     await act(async () => finish(await loadModel(pending[0], 'studio')));
     expect(current()).toBe('marauder-leaning');
-    fireEvent.change(appearance(), { target: { value: 'fitted' } });
-    expect(current()).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Board GLB' })).toBeNull();
     expect(
-      screen.getByRole('radiogroup', { name: 'Voxel detail' }),
-    ).toBeVisible();
+      Array.from(appearance().querySelectorAll('option')).map((o) => o.value),
+    ).not.toContain('fitted');
   },
 );
 

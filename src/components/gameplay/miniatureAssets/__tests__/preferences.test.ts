@@ -7,6 +7,7 @@ import {
   setMiniatureChoice,
   setMountSwitch,
   useEffectiveMiniatureChoices,
+  useMiniatureChoices,
   useMountSwitch,
 } from '../preferences';
 
@@ -133,13 +134,21 @@ describe('effective choices', () => {
       expect(out.get(designId)).toBe(asset.id);
   });
 
-  it.each([base, 'fitted'])(
-    'never overrides an explicit choice of %s',
-    (choice) => {
-      const out = effectiveChoices(new Map([[wasp, choice]]), true);
-      expect(out.get(wasp)).toBe(choice);
-    },
-  );
+  it('ignores and drops legacy fitted choices from storage (falling back to Automatic)', () => {
+    localStorage.setItem(
+      'mekstation.miniatures.v1',
+      JSON.stringify({ [wasp]: 'fitted' }),
+    );
+    const { result } = renderHook(() => useMiniatureChoices());
+    expect(result.current.get(wasp)).toBeUndefined();
+    act(() => setMiniatureChoice(wasp, 'fitted'));
+    expect(result.current.get(wasp)).toBeUndefined();
+  });
+
+  it('never overrides an explicit gallery print choice', () => {
+    const out = effectiveChoices(new Map([[wasp, base]]), true);
+    expect(out.get(wasp)).toBe(base);
+  });
 
   it('keeps an explicit mount choice with the switch off', () => {
     expect(effectiveChoices(new Map([[wasp, mount]]), false).get(wasp)).toBe(

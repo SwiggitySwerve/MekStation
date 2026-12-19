@@ -201,15 +201,21 @@ it('applies a local appearance to an already visible unit and drops it on sight 
   );
   expect(unit).not.toHaveProperty('appearance');
   expect(select).toHaveValue('marauder-leaning');
+  expect(
+    Array.from(select.querySelectorAll('option')).map((o) => o.value),
+  ).not.toContain('fitted');
   rerender(ui(false));
+  // Legacy/retired 'fitted' choice is ignored; switching back to Automatic works cleanly.
   await act(async () => setMiniatureChoice(id, 'fitted'));
+  expect(select).toHaveValue('marauder-leaning');
+  await act(async () => setMiniatureChoice(id, ''));
   expect(loadBattleParts).toHaveBeenCalledTimes(2);
-  expect(select).toHaveValue('fitted');
+  expect(select).toHaveValue('');
   rerender(ui(true));
   await waitFor(() => expect(loadBattleParts).toHaveBeenCalledTimes(3));
-  expect(jest.mocked(loadBattleParts).mock.calls[2][0].appearance).toBe(
-    'fitted',
-  );
+  expect(
+    jest.mocked(loadBattleParts).mock.calls[2][0].appearance,
+  ).toBeUndefined();
 });
 it('rejects a file outside the chosen body and follows storage updates between windows', () => {
   window.localStorage.setItem(

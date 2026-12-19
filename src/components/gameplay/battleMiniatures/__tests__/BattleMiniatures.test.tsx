@@ -384,16 +384,17 @@ describe('the device mount switch', () => {
     expect(JSON.stringify({ tokens, roster })).toBe(session);
   });
 
-  it.each([base, 'fitted'])(
-    'lets an explicit choice of %s beat the switch',
-    async (choice) => {
-      act(() => setMiniatureChoice(wasp, choice));
-      act(() => setMountSwitch(true));
-      render(board([token], roster));
-      await loads(1);
-      expect(requested()[0].appearance).toBe(choice);
-    },
-  );
+  it('lets an explicit gallery choice beat the switch while ignoring the retired fitted mode', async () => {
+    act(() => setMiniatureChoice(wasp, base));
+    act(() => setMountSwitch(true));
+    render(board([token], roster));
+    await loads(1);
+    expect(requested()[0].appearance).toBe(base);
+
+    // Legacy 'fitted' preference is dropped, so the switch still applies.
+    act(() => setMiniatureChoice(wasp, 'fitted'));
+    expect(requested()[0].appearance).toBe(base);
+  });
 
   it('keeps an explicit mount choice with the switch off', async () => {
     act(() => setMiniatureChoice(wasp, mount));

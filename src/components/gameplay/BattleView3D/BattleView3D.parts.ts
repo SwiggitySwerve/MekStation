@@ -1,7 +1,8 @@
 /**
- * Procedural low-poly token parts for the 3D battle view. Generic shapes only
- * (IP rule: no named-'Mech models, no mm-data art). Every part is a unit box
- * scaled and offset; forward is -z.
+ * Clean low-poly tactical markers for the 3D battle view when a unit has no
+ * artist miniature sculpt. Never renders a blocky multi-box BattleMech robot.
+ * Every part is a unit box scaled and offset; forward is -z.
+ * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/tactical-map-interface/spec.md
  */
 
 import type { TokenShape3D } from './battleView3d.model';
@@ -14,21 +15,12 @@ export interface IPartSpec {
   readonly tone: PartTone;
 }
 
-/** Generic biped: legs, hips, torso, arms, cockpit glass. */
-const BIPED: readonly IPartSpec[] = [
-  { position: [-0.17, 0.3, 0], size: [0.18, 0.6, 0.24], tone: 'dark' },
-  { position: [0.17, 0.3, 0], size: [0.18, 0.6, 0.24], tone: 'dark' },
-  { position: [0, 0.64, 0], size: [0.46, 0.14, 0.3], tone: 'dark' },
-  { position: [0, 0.9, 0], size: [0.62, 0.42, 0.42], tone: 'body' },
-  { position: [-0.41, 0.82, 0], size: [0.15, 0.5, 0.2], tone: 'body' },
-  { position: [0.41, 0.82, 0], size: [0.15, 0.5, 0.2], tone: 'body' },
-  { position: [0, 1.06, -0.2], size: [0.24, 0.13, 0.08], tone: 'glass' },
-];
-
-/** Shoulder pods for heavier 'Mechs. */
-const SHOULDER_PODS: readonly IPartSpec[] = [
-  { position: [-0.25, 1.17, 0.04], size: [0.18, 0.14, 0.26], tone: 'dark' },
-  { position: [0.25, 1.17, 0.04], size: [0.18, 0.14, 0.26], tone: 'dark' },
+/** Clean low-profile tactical BattleMech marker: plinth, center beacon, and
+ * forward directional fin (-z). Used only when no artist miniature is loaded. */
+const TACTICAL_MECH: readonly IPartSpec[] = [
+  { position: [0, 0.05, 0], size: [0.64, 0.1, 0.64], tone: 'dark' },
+  { position: [0, 0.24, 0.04], size: [0.36, 0.28, 0.36], tone: 'body' },
+  { position: [0, 0.2, -0.22], size: [0.16, 0.18, 0.2], tone: 'body' },
 ];
 
 /** Generic tracked hull with a turret. */
@@ -55,10 +47,10 @@ const CONTACT: readonly IPartSpec[] = [
 
 export function partsFor(
   shape: TokenShape3D,
-  hasShoulderPods: boolean,
+  _hasShoulderPods = false,
 ): readonly IPartSpec[] {
   if (shape === 'vehicle') return VEHICLE;
   if (shape === 'small') return SMALL;
   if (shape === 'contact') return CONTACT;
-  return hasShoulderPods ? [...BIPED, ...SHOULDER_PODS] : BIPED;
+  return TACTICAL_MECH;
 }

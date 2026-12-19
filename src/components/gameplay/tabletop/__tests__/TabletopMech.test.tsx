@@ -55,15 +55,17 @@ function q(container: HTMLElement, id: string): Element | null {
 }
 
 describe('TabletopMech', () => {
-  it('draws an upright model, base and ground wedge with no text', () => {
+  it('draws a clean tactical marker on a base and ground wedge with no blocky robot and no text when no artist miniature is loaded', () => {
     const { container } = draw(token());
     const root = q(container, 'tabletop-mech');
     expect(root?.getAttribute('transform')).toBe(FLAT.upright);
     expect(root?.getAttribute('data-profile')).toBe('scout');
     expect(root?.getAttribute('data-kit')).toBe('fins');
-    expect(
-      q(container, 'tabletop-mech-model')?.querySelectorAll('path').length,
-    ).toBeGreaterThan(20);
+    const model = q(container, 'tabletop-mech-model');
+    expect(model?.getAttribute('data-tactical-marker')).toBe('true');
+    const paths = model?.querySelectorAll('path').length ?? 0;
+    expect(paths).toBeGreaterThanOrEqual(1);
+    expect(paths).toBeLessThanOrEqual(4);
     expect(q(container, 'tabletop-mech-base')).not.toBeNull();
     expect(q(container, 'tabletop-mech-wedge')).not.toBeNull();
     expect(container.querySelector('text')).toBeNull();

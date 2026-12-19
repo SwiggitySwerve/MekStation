@@ -1,5 +1,9 @@
 /** Visual fitting from an already authorized roster. Imported on demand.
+ * Loads real artist models (or live v2 bare-body hot-swap assemblies) and
+ * returns `undefined` when no artist model is available so battle views render
+ * clean non-miniature tactical tokens instead of blocky procedural robots.
  * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
+ * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/tactical-map-interface/spec.md
  */
 import { mapMechLocation } from '@/services/units/unitLoaderService/componentMappers';
 import { getWeightClass } from '@/types/enums/WeightClass';
@@ -9,16 +13,27 @@ import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { normalizeWeaponKey } from '@/utils/effects/weaponEffectMap';
 import { logger } from '@/utils/logger';
 
-import type { IMiniatureAsset } from '../miniatureAssets/pack';
+import type { IMiniatureAsset, IMountBodyFiles } from '../miniatureAssets/pack';
+import type { IChassisHardpointTable } from '../miniatureHierarchy/hardpoints';
 import type { IMiniatureMount } from '../miniatureWorkshop/loadout/types';
 import type { IBodyRequest } from './requests';
 import type { IResolvedBody } from './resolveBody';
 import type { IBattleMiniature } from './types';
 
-import { modelBody, stockModel } from '../miniatureAssets/catalog';
-import { loadModel } from '../miniatureAssets/load';
+import { assembleCustomMount } from '../miniatureAssets/assembleCustomMount';
+import {
+  modelBody,
+  mountBodyForBase,
+  stockModel,
+} from '../miniatureAssets/catalog';
+import { partsFromSurfaces } from '../miniatureAssets/decode';
+import {
+  loadAssetSurfaces,
+  loadBodySurfaces,
+  loadModel,
+} from '../miniatureAssets/load';
+import { PREPARED_HARDPOINTS } from '../miniatureHierarchy/preparedHardpointRegistry';
 import { modelConfiguration } from '../miniatureWorkshop/catalog';
-import { buildSculpture } from '../miniatureWorkshop/sculpture/buildSculpture';
 import { loadStockMounts } from '../miniatureWorkshop/stockLoadout';
 import { boardScale } from './boardScale';
 import {
@@ -27,6 +42,7 @@ import {
   stockWeaponMatches,
   visualKey,
 } from './mountTrialRoster';
+import { registerArtistSurfaces } from './omittedParts';
 import { recordedMounts } from './recordedFittings';
 import { resolveBody, resolveCustomBody } from './resolveBody';
 
@@ -110,116 +126,82 @@ async function mountAccepted(
   );
 }
 
-export async function loadBattleParts(
-  request: IBodyRequest,
+async function loadBareBodyAssembly(
+  bareBody: IMountBodyFiles,
+  table: IChassisHardpointTable,
+  loadout: readonly IMiniatureMount[],
+  tonnage: number,
   signal: AbortSignal,
   onModelUnavailable?: () => void,
 ): Promise<IBattleMiniature['parts'] | undefined> {
-  if (signal.aborted) return;
-  const { custom, weight, weapons } = request;
-  if (custom) {
-    if (weight && weight !== getWeightClass(custom.tonnage)) return;
-    const recipe = await resolveCustomBody(
-      custom.chassis,
-      custom.tonnage,
-      custom.configuration,
-    );
-    if (!recipe || signal.aborted) return;
-    return boardScale(
-      buildSculpture(recipe, { detail: 1, equipment: snapshotMounts(custom) }),
-      custom.tonnage,
-    );
-  }
-  const match = await resolveBody(
-    request.reference,
-    request.tonnage,
-    request.configuration,
-  );
-  if (
-    !match ||
-    signal.aborted ||
-    (weight && weight !== getWeightClass(match.tonnage))
-  )
-    return;
-  let stockLoad: ReturnType<StockMounts> | undefined;
-  const stockMounts: StockMounts = () =>
-    (stockLoad ??= (async () => {
-      try {
-        return await loadStockMounts(match.id);
-      } catch {
-        return undefined;
-      }
-    })());
-  // A print includes its sculptor's fixed armament. Only use it for an intact
-  // disclosed stock unit. When any section is disclosed as lost, fall back to
-  // the section-aware procedural body so lost limbs and hardpoints are omitted.
-  if (
-    !request.sectionLoss &&
-    weapons &&
-    (weapons.length
-      ? weapons.every((row) => row.location && mapMechLocation(row.location))
-      : modelBody(
-          match.id,
-          match.tonnage,
-          match.recipe.referenceId,
-        )?.emptyRosterIds?.includes(match.id))
-  ) {
-    const { tonnage, recipe } = match;
-    const chosen = stockModel(
-      match.id,
-      request.appearance,
+  try {
+    const bodySurfaces = await loadBodySurfaces(bareBody, 'board', signal);
+    if (signal.aborted || !bodySurfaces) return;
+    const assembled = assembleCustomMount({
+      assetId: bareBody.id,
+      level: 'board',
+      bodySurfaces,
+      table,
+      loadout,
+    });
+    return registerArtistSurfaces(boardScale(assembled.parts, tonnage), {
+      kind: 'custom',
+      assetId: bareBody.id,
+      bodySurfaces,
+      table,
+      loadout,
       tonnage,
-      recipe.referenceId,
+    });
+  } catch {
+    if (signal.aborted) return;
+    onModelUnavailable?.();
+    logger.warn(
+      'Could not load the bare artist body. Using the tactical token.',
     );
-    // A mount is a specific loadout. A partial or changed disclosure must
-    // never fetch it or reuse a cached copy from a more informed view. A
-    // rejected or unavailable mount shows what Automatic shows instead, and
-    // so does a check that fails on a malformed record. One log line per
-    // request: the board caches each request's parts until its key changes.
-    if (chosen?.mountTrial) {
-      const accepted = await mountAccepted(
-        chosen,
-        request,
-        match,
-        weapons,
-        stockMounts,
-      ).catch(() => false);
-      if (signal.aborted) return;
-      if (accepted) {
-        try {
-          const model = await loadModel(chosen, 'board', signal);
-          if (signal.aborted) return;
-          if (model) return boardScale(model, tonnage);
-        } catch {
-          if (signal.aborted) return;
-          onModelUnavailable?.();
-          logger.warn(
-            'Could not load the weapon mount. Using the automatic miniature.',
-          );
-        }
-      } else {
-        logger.debug('Weapon mount rejected for this disclosure', chosen.id);
-      }
-    }
-    const asset = chosen?.mountTrial
-      ? stockModel(match.id, undefined, tonnage, recipe.referenceId)
-      : chosen;
-    if (asset && !asset.mountTrial) {
-      try {
-        const model = await loadModel(asset, 'board', signal);
-        if (signal.aborted) return;
-        if (model) return boardScale(model, tonnage);
-      } catch {
-        if (signal.aborted) return;
-        onModelUnavailable?.();
-        logger.warn(
-          'Could not load the stock miniature. Using disclosed fittings.',
-        );
-      }
-    }
+    return;
   }
+}
+
+async function loadSegmentedAsset(
+  asset: IMiniatureAsset,
+  tonnage: number,
+  table: IChassisHardpointTable | undefined,
+  signal: AbortSignal,
+  onModelUnavailable?: () => void,
+  warning?: string,
+): Promise<IBattleMiniature['parts'] | undefined> {
+  try {
+    const rawSurfaces = await loadAssetSurfaces(asset, 'board', signal);
+    if (signal.aborted || !rawSurfaces) return;
+    const parts = boardScale(partsFromSurfaces(asset.id, rawSurfaces), tonnage);
+    return registerArtistSurfaces(parts, {
+      kind: 'surfaces',
+      assetId: asset.id,
+      surfaces: rawSurfaces,
+      sectionCuts: table?.sectionCuts,
+      tonnage,
+    });
+  } catch {
+    if (signal.aborted) return;
+    onModelUnavailable?.();
+    logger.warn(
+      warning ??
+        'Could not load the artist miniature. Using the tactical token.',
+    );
+    return;
+  }
+}
+
+async function disclosedStockLoadout(
+  request: IBodyRequest,
+  match: IResolvedBody,
+  weapons: Weapons,
+  stockMounts: StockMounts,
+  signal: AbortSignal,
+  onModelUnavailable?: () => void,
+): Promise<readonly IMiniatureMount[] | undefined> {
   let stock: readonly IMiniatureMount[] = [];
-  if (weapons?.some((w) => w.location && w.mountingArc === undefined)) {
+  if (weapons.some((w) => w.location && w.mountingArc === undefined)) {
     const loaded = await stockMounts();
     if (loaded) stock = loaded;
     else
@@ -228,9 +210,9 @@ export async function loadBattleParts(
       );
   }
   if (signal.aborted) return;
-  const equipment = weapons ? rosterMounts(weapons, stock, match.id) : [];
+  const equipment = rosterMounts(weapons, stock, match.id);
   let fittings: readonly IMiniatureMount[] = [];
-  if (weapons?.length && request.fittings?.length) {
+  if (weapons.length && request.fittings?.length) {
     try {
       fittings = await recordedMounts(
         request.fittings,
@@ -247,11 +229,209 @@ export async function loadBattleParts(
     }
   }
   if (signal.aborted) return;
-  return boardScale(
-    buildSculpture(match.recipe, {
-      detail: 1,
-      equipment: [...equipment, ...fittings],
-    }),
-    match.tonnage,
+  return [...equipment, ...fittings];
+}
+
+async function loadCustomBattleParts(
+  custom: NonNullable<IBodyRequest['custom']>,
+  weight: IBodyRequest['weight'],
+  signal: AbortSignal,
+  onModelUnavailable?: () => void,
+): Promise<IBattleMiniature['parts'] | undefined> {
+  if (weight && weight !== getWeightClass(custom.tonnage)) return;
+  const recipe = await resolveCustomBody(
+    custom.chassis,
+    custom.tonnage,
+    custom.configuration,
   );
+  if (!recipe || signal.aborted) return;
+
+  const body = modelBody(
+    recipe.referenceId,
+    custom.tonnage,
+    recipe.referenceId,
+  );
+  const defaultAsset = stockModel(
+    recipe.referenceId,
+    undefined,
+    custom.tonnage,
+    recipe.referenceId,
+  );
+  const baseId = body?.defaultModel ?? defaultAsset?.id;
+  const bareBody = baseId ? mountBodyForBase(baseId) : undefined;
+  const table = baseId ? PREPARED_HARDPOINTS.table(baseId) : undefined;
+
+  if (bareBody && table) {
+    return loadBareBodyAssembly(
+      bareBody,
+      table,
+      snapshotMounts(custom),
+      custom.tonnage,
+      signal,
+      onModelUnavailable,
+    );
+  }
+  if (defaultAsset && !defaultAsset.mountTrial) {
+    return loadSegmentedAsset(
+      defaultAsset,
+      custom.tonnage,
+      table,
+      signal,
+      onModelUnavailable,
+    );
+  }
+  return;
+}
+
+export async function loadBattleParts(
+  request: IBodyRequest,
+  signal: AbortSignal,
+  onModelUnavailable?: () => void,
+): Promise<IBattleMiniature['parts'] | undefined> {
+  if (signal.aborted) return;
+  const { custom, weight, weapons } = request;
+  if (custom) {
+    return loadCustomBattleParts(custom, weight, signal, onModelUnavailable);
+  }
+  const match = await resolveBody(
+    request.reference,
+    request.tonnage,
+    request.configuration,
+  );
+  if (
+    !match ||
+    signal.aborted ||
+    (weight && weight !== getWeightClass(match.tonnage))
+  )
+    return;
+
+  const disclosed =
+    weapons &&
+    (weapons.length
+      ? weapons.every((row) => row.location && mapMechLocation(row.location))
+      : modelBody(
+          match.id,
+          match.tonnage,
+          match.recipe.referenceId,
+        )?.emptyRosterIds?.includes(match.id));
+  if (!disclosed) return;
+
+  let stockLoad: ReturnType<StockMounts> | undefined;
+  const stockMounts: StockMounts = () =>
+    (stockLoad ??= (async () => {
+      try {
+        return await loadStockMounts(match.id);
+      } catch {
+        return undefined;
+      }
+    })());
+
+  const { tonnage, recipe } = match;
+  const chosen = stockModel(
+    match.id,
+    request.appearance,
+    tonnage,
+    recipe.referenceId,
+  );
+  let acceptedMount: IMiniatureAsset | undefined;
+  if (chosen?.mountTrial) {
+    const accepted = await mountAccepted(
+      chosen,
+      request,
+      match,
+      weapons,
+      stockMounts,
+    ).catch(() => false);
+    if (signal.aborted) return;
+    if (accepted) acceptedMount = chosen;
+    else logger.debug('Weapon mount rejected for this disclosure', chosen.id);
+  }
+  const automaticAsset = chosen?.mountTrial
+    ? stockModel(match.id, undefined, tonnage, recipe.referenceId)
+    : chosen;
+  const galleryAsset =
+    automaticAsset && !automaticAsset.mountTrial ? automaticAsset : undefined;
+
+  // Intact stock units preserve the exact approved mount / gallery print path.
+  if (!request.sectionLoss) {
+    if (acceptedMount) {
+      try {
+        const model = await loadModel(acceptedMount, 'board', signal);
+        if (signal.aborted) return;
+        if (model) return boardScale(model, tonnage);
+      } catch {
+        if (signal.aborted) return;
+        onModelUnavailable?.();
+        logger.warn(
+          'Could not load the weapon mount. Using the automatic miniature.',
+        );
+      }
+    }
+    if (galleryAsset) {
+      try {
+        const model = await loadModel(galleryAsset, 'board', signal);
+        if (signal.aborted) return;
+        if (model) return boardScale(model, tonnage);
+      } catch {
+        if (signal.aborted) return;
+        onModelUnavailable?.();
+        logger.warn(
+          'Could not load the stock miniature. Using the tactical token.',
+        );
+      }
+    }
+    return;
+  }
+
+  // Disclosed section loss: segment real artist surfaces (or assemble on v2
+  // bare body) and register WeakMap metadata so subsequent limb losses never
+  // refetch.
+  const target = acceptedMount ?? galleryAsset;
+  if (!target) return;
+  const baseId = target.mountTrial?.baseId ?? target.id;
+  const table = PREPARED_HARDPOINTS.table(baseId);
+  const bareBody = mountBodyForBase(baseId);
+
+  if (bareBody && table) {
+    const loadout = await disclosedStockLoadout(
+      request,
+      match,
+      weapons,
+      stockMounts,
+      signal,
+      onModelUnavailable,
+    );
+    if (signal.aborted || !loadout) return;
+    return loadBareBodyAssembly(
+      bareBody,
+      table,
+      loadout,
+      tonnage,
+      signal,
+      onModelUnavailable,
+    );
+  }
+
+  if (acceptedMount) {
+    const mountParts = await loadSegmentedAsset(
+      acceptedMount,
+      tonnage,
+      table,
+      signal,
+      onModelUnavailable,
+      'Could not load the weapon mount. Using the automatic miniature.',
+    );
+    if (signal.aborted || mountParts) return mountParts;
+  }
+  if (galleryAsset) {
+    return loadSegmentedAsset(
+      galleryAsset,
+      tonnage,
+      table,
+      signal,
+      onModelUnavailable,
+      'Could not load the stock miniature. Using the tactical token.',
+    );
+  }
+  return;
 }
