@@ -236,7 +236,7 @@ describe('ServerMatchHost rewind reaches connected players', () => {
 
     it('clears the old durable ack so the new stream accepts a lower receipt', async () => {
       const fixture = await standUpCommittedRewind(PLAIN);
-      await joinedViewer(fixture.host, GUEST);
+      const guest = await joinedViewer(fixture.host, GUEST);
       const previous = fixture.host.viewerIssued(GUEST) - 1;
       expect(previous).toBeGreaterThan(0);
       await fixture.host.handleDeliveryAck(GUEST, previous);
@@ -246,7 +246,22 @@ describe('ServerMatchHost rewind reaches connected players', () => {
       expect(
         await store.getViewerDeliveryAcknowledgement(PLAIN.matchId, GUEST),
       ).toBeNull();
+      // A delayed unmarked receipt from the original stream is unusable,
+      // even if its sequence is valid in the replacement.
       await fixture.host.handleDeliveryAck(GUEST, 0);
+      expect(
+        await store.getViewerDeliveryAcknowledgement(PLAIN.matchId, GUEST),
+      ).toBeNull();
+      const replacement = guest.sent.find(
+        (frame) => frame.kind === 'ReplayStart' && frame.replacesStream,
+      );
+      if (replacement?.kind !== 'ReplayStart' || !replacement.streamGeneration)
+        throw new Error('Missing replacement generation');
+      await fixture.host.handleDeliveryAck(
+        GUEST,
+        0,
+        replacement.streamGeneration,
+      );
       expect(
         await store.getViewerDeliveryAcknowledgement(PLAIN.matchId, GUEST),
       ).toMatchObject({ deliverySequence: 0 });
@@ -684,22 +699,35 @@ describe('ServerMatchHost rewind reaches connected players', () => {
       logged.mockRestore();
     });
 
-    it('D-2b a rewind on a match whose host already closed leaves the dead host alone and answers committed', async () => {
+    it('D-2b a completed match refuses rewind and preserves its head and private records', async () => {
       await getMatchHostRegistry().recoverActiveMatches();
       const live = getMatchHostRegistry().get(MATCH_ID);
       expect(live).not.toBeNull();
       // Completion closes the host without dropping it from the registry.
       await live!.closeMatch();
       expect(getMatchHostRegistry().get(MATCH_ID)).toBe(live);
+      expect((await store.getMatchMeta(MATCH_ID)).status).toBe('completed');
+      const branches = new SQLiteEventHistoryBranchStore(db);
+      const stream = matchStreamRef(MATCH_ID);
+      const head = branches.requireEffectiveHead(stream);
       const phaseBefore = live!.getSessionForTests().currentState.phase;
       const rebuild = jest.spyOn(live!, 'rebuildFromActivatedBranch');
 
       const res = await postRewindCommit(PRIVATE_REASON);
 
-      expect(res._getStatusCode()).toBe(200);
-      const body = res._getJSONData() as Record<string, unknown>;
-      expect(body).toMatchObject({ kind: 'committed' });
-      expect(body).not.toHaveProperty('rebuildPending');
+      expect(res._getStatusCode()).toBe(409);
+      expect(res._getJSONData()).toMatchObject({
+        kind: 'refused',
+        reason: 'match-completed',
+      });
+      expect(branches.requireEffectiveHead(stream)).toEqual(head);
+      expect(
+        db
+          .prepare(
+            'SELECT COUNT(*) AS n FROM private_record WHERE campaign_session_id = ? AND record_kind = ?',
+          )
+          .get(MATCH_ID, 'gm-reason'),
+      ).toEqual({ n: 0 });
       expect(rebuild).not.toHaveBeenCalled();
       expect(live!.servedBranchId()).toBeNull();
       expect(live!.getSessionForTests().currentState.phase).toBe(phaseBefore);

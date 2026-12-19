@@ -2,6 +2,7 @@
  * Journal-authority recovery contract (adopt-combat-event-journal-authority
  * task 2.4). 2.3's path suite and the digest lock stay in their own
  * files; this file owns the typed recovery result and the three faults.
+ * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';

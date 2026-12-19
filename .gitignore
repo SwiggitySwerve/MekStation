@@ -119,6 +119,9 @@ scripts/**
 !scripts/playwright/**
 !scripts/qc/
 !scripts/qc/**
+!scripts/verification/
+!scripts/verification/combat-reconnect/
+!scripts/verification/combat-reconnect/**
 !scripts/release/
 !scripts/ci/
 !scripts/ci/**

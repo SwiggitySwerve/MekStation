@@ -1,3 +1,4 @@
+/** @spec openspec/specs/multiplayer-server/spec.md */
 import Database from 'better-sqlite3';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -8,8 +9,10 @@ import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameEventType, GamePhase, type IGameEvent } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { logger } from '@/utils/logger';
 
+import { viewerHeadFromFrames } from '../../../../../e2e/helpers/gmTwoPlayerViewerHead';
 import { DurableMatchStore } from '../DurableMatchStore';
 import { matchCommandFingerprint } from '../matchCommandBatch';
 import { _setCombatJournalAuthorityModeForTests } from '../matchJournalAuthority';
@@ -18,6 +21,9 @@ import { recoverActiveMatches } from '../MatchRecovery';
 import { AcceptedIntentTracker } from '../reconnection/AcceptedIntentTracker';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 import { createPersistedHost } from './matchHostPersistence.test-helpers';
+import { installWarmReconnectEnvironment } from './warmReconnectEnvironment.test-helpers';
+
+installWarmReconnectEnvironment();
 
 const AT = '2026-11-11T00:00:00.000Z';
 const ID = 'stored-publication';
@@ -255,6 +261,16 @@ describe('pre-upgrade publication rows', () => {
       const peer = new Socket();
       await retryHost.admitSocket(sender, 'p1', 'sender');
       await retryHost.admitSocket(peer, 'p2', 'peer');
+      await retryHost.handleSessionJoin(
+        sender,
+        'p1',
+        undefined,
+        matchId,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
+      const expectedHead = viewerHeadFromFrames(sender.frames);
+      expect(expectedHead).toBeDefined();
       sender.frames.length = peer.frames.length = 0;
       const initial = retryHost.getSessionForTests();
       const event = { ...oldPsr(initial.events.length), gameId: matchId };
@@ -300,6 +316,7 @@ describe('pre-upgrade publication rows', () => {
           playerId: 'p1',
           ts: AT,
           intentId: batch.commandId,
+          expectedHead,
           intent: { kind: 'AdvancePhase' },
         },
         'sender',

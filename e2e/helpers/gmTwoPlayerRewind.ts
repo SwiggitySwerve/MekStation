@@ -8,12 +8,16 @@
 
 import {
   expect,
+  test,
   type APIRequestContext,
   type APIResponse,
   type Browser,
   type Page,
 } from '@playwright/test';
 import path from 'node:path';
+
+import type { IMatchToken } from './gmTwoPlayerMatchFlow';
+import type { IViewerHead } from './gmTwoPlayerViewerHead';
 
 import { openSqliteEvidenceReader } from '../fixtures/sqliteEvidenceReader';
 import {
@@ -28,14 +32,18 @@ import { holdPosition } from './gmTwoPlayerTurns';
 
 export const REWIND_HOST_PASSWORD = 'RewindPackHost123!';
 export const REWIND_GUEST_PASSWORD = 'RewindPackGuest123!';
-export const ROOT_BRANCH_ID = 'root';
 export const RESYNC_ACTION = 'resync-to-active-head';
 
 export type ISocketTap = ReturnType<typeof tapErrorFrames>;
 
-export interface IMatchToken {
-  readonly token: string;
-  readonly playerId: string;
+export type { IMatchToken } from './gmTwoPlayerMatchFlow';
+
+/** The response fields asserted by requireRewindHead. */
+interface IRewindHead {
+  readonly branchId: string;
+  readonly revision: number;
+  readonly digest: string;
+  readonly effectiveGeneration: number;
 }
 
 export interface IRewindCas {
@@ -47,10 +55,7 @@ export interface IRewindCas {
 }
 
 export interface ILineage {
-  readonly effectiveHead: {
-    readonly branchId: string;
-    readonly revision: number;
-  } | null;
+  readonly effectiveHead: Pick<IRewindHead, 'branchId' | 'revision'> | null;
   readonly transitions: readonly {
     readonly fromBranchId: string;
     readonly toBranchId: string;
@@ -100,24 +105,57 @@ export function storeCensus(matchId: string): {
   }
 }
 
-/** WHAT: five-field rewind CAS. WHY: both routes require targetRevision plus the four expected* fields. */
-export function rewindCas(
+/** Only the known missing journal is an expected failure. A failed setup,
+ * authorization error or unexpected response must still fail the test. */
+export async function requireRewindHead(
+  response: Pick<APIResponse, 'status' | 'json'>,
+): Promise<IRewindHead> {
+  const body = await response.json();
+  const mode = process.env.MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE;
+  if (mode !== 'enabled' && mode !== 'shadow') {
+    expect(response.status()).toBe(404);
+    expect(body).toEqual({ error: 'no head' });
+    test.fail(
+      true,
+      'Default matches have no combat journal @until-journal-cutover',
+    );
+  }
+  expect(response.status(), 'Rewind needs a journal head').toBe(200);
+  expect(body).toMatchObject({
+    branchId: expect.any(String),
+    revision: expect.any(Number),
+    digest: expect.stringMatching(/^[0-9a-f]{64}$/),
+    effectiveGeneration: expect.any(Number),
+  });
+  return body as IRewindHead;
+}
+
+/** Capture the GM's real journal head once for both preview and commit. */
+export async function rewindCas(
+  request: APIRequestContext,
   matchId: string,
-  expectedBranchId = ROOT_BRANCH_ID,
-): IRewindCas {
-  const expectedRevision = storeCensus(matchId).headRevision;
+  token: string,
+  targetRevision: number,
+): Promise<IRewindCas> {
+  const head = await requireRewindHead(
+    await request.get(`/api/matches/${matchId}/head`, {
+      headers: { Authorization: `Bearer ${token}` },
+      timeout: 60_000,
+    }),
+  );
+  expect(head.revision).toBe(storeCensus(matchId).headRevision);
   return {
-    targetRevision: Math.max(0, expectedRevision - 1),
-    expectedBranchId,
-    expectedRevision,
-    expectedDigest: '',
-    expectedGeneration: 1,
+    targetRevision,
+    expectedBranchId: head.branchId,
+    expectedRevision: head.revision,
+    expectedDigest: head.digest,
+    expectedGeneration: head.effectiveGeneration,
   };
 }
 
 /**
  * WHAT: record the launch head with the host active in Movement, commit one
- * real host Hold Position, and return a CAS that targets the recorded head.
+ * real host Hold Position, and return the recorded checkpoint.
  * WHY: launch's latest receipt spans both the order and Movement phases, so
  * head−1 slices a batch; the pre-Hold head is a valid command boundary, and
  * rewinding to it must hand the Movement activation back to the host.
@@ -126,7 +164,7 @@ export async function holdAfterMovementCheckpoint(
   hostPage: Page,
   guestPage: Page,
   matchId: string,
-): Promise<IRewindCas> {
+): Promise<number> {
   await expect(pass(hostPage)).toBeEnabled({ timeout: 20_000 });
   await expect(pass(guestPage)).toHaveCount(0);
   await expect(hostPage.getByTestId('phase-name')).toHaveText('Movement');
@@ -144,7 +182,7 @@ export async function holdAfterMovementCheckpoint(
   // The locked activation passes to the guest; the head is now settled.
   await expect(pass(guestPage)).toBeEnabled({ timeout: 30_000 });
   await expect(pass(hostPage)).toHaveCount(0);
-  return { ...rewindCas(matchId), targetRevision: checkpoint };
+  return checkpoint;
 }
 
 /** WHAT: host-authenticated rewind POST. WHY: GM rewind is the HTTP door, not the combat socket. */
@@ -161,6 +199,7 @@ export function postRewind(
       'Content-Type': 'application/json',
     },
     data: body,
+    timeout: 60_000,
   });
 }
 
@@ -172,6 +211,7 @@ export async function readLineage(
 ): Promise<ILineage> {
   const response = await request.get(`/api/matches/${matchId}/timeline`, {
     headers: { Authorization: `Bearer ${token}` },
+    timeout: 60_000,
   });
   expect(response.status(), await response.text()).toBe(200);
   const body = (await response.json()) as { readonly lineage?: ILineage };
@@ -186,11 +226,12 @@ export async function previewThenCommit(
   request: APIRequestContext,
   matchId: string,
   token: string,
-  cas: IRewindCas,
+  targetRevision: number,
 ): Promise<{
   readonly activatedBranchId: string;
   readonly priorBranchId: string;
 }> {
+  const cas = await rewindCas(request, matchId, token, targetRevision);
   const preview = await postRewind(
     request,
     matchId,
@@ -263,13 +304,17 @@ export async function tokenProjection(
   };
 }
 
-/** WHAT: Intent envelope plus optional expected* head. WHY: inject must share the product socket. */
+/**
+ * WHAT: Intent envelope plus the viewer head it was issued against.
+ * WHY: inject must share the product socket, and the wire's only
+ * precondition is `expectedHead`; the rewind CAS fields belong to HTTP.
+ */
 export function intentFrame(
   matchId: string,
   playerId: string,
   intentId: string,
   intent: Record<string, unknown>,
-  expected?: IRewindCas,
+  expectedHead?: IViewerHead,
 ): Record<string, unknown> {
   return {
     kind: 'Intent',
@@ -278,18 +323,11 @@ export function intentFrame(
     playerId,
     intentId,
     intent,
-    ...(expected
-      ? {
-          expectedBranchId: expected.expectedBranchId,
-          expectedRevision: expected.expectedRevision,
-          expectedDigest: expected.expectedDigest,
-          expectedGeneration: expected.expectedGeneration,
-        }
-      : {}),
+    ...(expectedHead ? { expectedHead } : {}),
   };
 }
 
-/** WHAT: Error code, head, and resync from a tap. WHY: STALE_BRANCH carries conflictHead and recoveryAction. */
+/** WHAT: Error code, any head, and resync from a tap. WHY: a socket STALE_BRANCH carries recoveryAction and no conflictHead. */
 export function parseError(raw: string): {
   readonly code?: string;
   readonly intentId?: string;

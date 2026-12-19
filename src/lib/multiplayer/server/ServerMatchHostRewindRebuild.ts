@@ -22,33 +22,28 @@
  * @spec openspec/specs/multiplayer-server/spec.md
  */
 
-import type Database from 'better-sqlite3';
-
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
-import type { IMatchJournalEnvelope } from '@/lib/multiplayer/server/MatchStreamJournalMirror';
 import type {
   IGameEvent,
   IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
 
-import {
-  materializeBranchPath,
-  resolveBranchPath,
-} from '@/lib/events/journal/EventHistoryBranchResolver';
+import { AuthorityRecoveryBlockedError } from '@/lib/events/checkpoints/AuthorityRecoveryPort';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
-import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { readRecordedCatalogDesigns } from '@/lib/multiplayer/server/coopMissionAssignedDesign';
 import { matchStreamRef } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
-import { matchJournalBranchSegmentReader } from '@/lib/multiplayer/server/history/matchJournalBranchSegmentReader';
-import { isLivePathBranchId } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
 import { recoverServerInteractiveSession } from '@/lib/multiplayer/server/matchUnitBootstrap';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
-import { isGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import { nowIso } from '@/types/multiplayer/Protocol';
+
+import {
+  readActivatedBranchGameEvents,
+  readActivatedRewindPath,
+} from './history/activatedRewindPath';
 
 export interface IRewindRebuildRequest {
   readonly branchId: string;
@@ -86,82 +81,11 @@ export interface IRewindRebuildHost {
 
 const REBUILD_LEASE_OWNER = (): string => `rewind-rebuild:${process.pid}`;
 
-/**
- * Game events on the activated branch path through `throughRevision`,
- * in revision order, read from the journal: the parent prefix the
- * candidate inherited, then the candidate's own events. Each segment is
- * verified by the resolver. Asking the match store's getEvents(0) here
- * would fold the superseded tail. `db` is the campaign handle to read;
- * the default is the global service's. Only statements are prepared.
- */
-export async function readActivatedBranchGameEvents(
-  matchId: string,
-  branchId: string,
-  throughRevision: number,
-  db: Database.Database = getSQLiteService().getDatabase(),
-): Promise<readonly IGameEvent[]> {
-  const branches = new SQLiteEventHistoryBranchStore(db);
-  const path = resolveBranchPath(
-    branches,
-    matchStreamRef(matchId),
-    branchId,
-    throughRevision,
-  );
-  const materialized = await materializeBranchPath(
-    matchJournalBranchSegmentReader(
-      new SQLiteEventJournal<IMatchJournalEnvelope>(db),
-    ),
-    path,
-  );
-  const events: IGameEvent[] = [];
-  for (const event of materialized) {
-    if (!isGameEvent(event.payload)) {
-      throw new Error(
-        `Activated branch event '${event.eventId}' is not an IGameEvent`,
-      );
-    }
-    events.push(event.payload);
-  }
-  return events;
-}
-
-/** The effective rewind path a restart folds, as read from one handle. */
-export interface IActivatedRewindPath {
-  readonly branchId: string;
-  readonly effectiveGeneration: number;
-  /** The effective branch's head revision; the store is cut here. */
-  readonly throughRevision: number;
-  readonly events: readonly IGameEvent[];
-}
-
-/**
- * The activated path on `db` when the effective head is off the live
- * path, else null. Reads only. The live-path test is the one below.
- */
-export async function readActivatedRewindPath(
-  db: Database.Database,
-  matchId: string,
-): Promise<IActivatedRewindPath | null> {
-  const branches = new SQLiteEventHistoryBranchStore(db);
-  const stream = matchStreamRef(matchId);
-  const head = branches.readEffectiveHead(stream);
-  if (head === null || isLivePathBranchId(head.branchId)) {
-    return null;
-  }
-  const streamHead = readEffectiveStreamHead(db, branches, stream);
-  const events = await readActivatedBranchGameEvents(
-    matchId,
-    head.branchId,
-    streamHead.revision,
-    db,
-  );
-  return {
-    branchId: head.branchId,
-    effectiveGeneration: head.effectiveGeneration,
-    throughRevision: streamHead.revision,
-    events,
-  };
-}
+export {
+  readActivatedBranchGameEvents,
+  readActivatedRewindPath,
+  type IActivatedRewindPath,
+} from './history/activatedRewindPath';
 
 /** Boot fold result: the truncated session and the branch it serves. */
 export interface IFoldedActivatedRewind {
@@ -173,7 +97,8 @@ export interface IFoldedActivatedRewind {
  * Fold the live effective candidate when a rewind has left the live
  * path. Null means "no rewind" — boot keeps the checkpoint door.
  * branchId is the folded head so recovery can mark the host as
- * serving that path (live intents name no branch).
+ * serving that path. Socket intents identify the branch through the
+ * viewer's opaque generation.
  *
  * THE LIVE-PATH TEST IS THE SET, NOT `root` ALONE. S1's mirror installs
  * a mirrored stream's genesis head on the BASELINE branch (`main`), so
@@ -189,11 +114,38 @@ export async function tryFoldActivatedRewindBranch(
 ): Promise<IFoldedActivatedRewind | null> {
   const sqlite = getSQLiteService();
   if (!sqlite.isInitialized()) return null;
-  const activated = await readActivatedRewindPath(
-    sqlite.getDatabase(),
-    matchId,
-  );
+  const db = sqlite.getDatabase();
+  let activated = await readActivatedRewindPath(db, matchId);
   if (activated === null) return null;
+  // A crash after the store commit can leave a *new* command past the
+  // journal head. Only a receipt naming this exact replacement can prove
+  // that it is not part of the old tail waiting to be archived.
+  const last = await store.getLastCommandReceipt?.(matchId);
+  if (
+    last?.servedBranchId === activated.branchId &&
+    last.lastRevision >= activated.throughRevision
+  ) {
+    const recovery = await store.recoverJournalBatches?.(
+      matchId,
+      activated.branchId,
+    );
+    if (recovery?.kind === 'blocked')
+      throw new AuthorityRecoveryBlockedError(recovery);
+    const repaired = await readActivatedRewindPath(db, matchId);
+    if (
+      repaired === null ||
+      repaired.branchId !== activated.branchId ||
+      repaired.effectiveGeneration !== activated.effectiveGeneration ||
+      repaired.throughRevision !== last.lastRevision + 1
+    ) {
+      throw new AuthorityRecoveryBlockedError({
+        kind: 'blocked',
+        reason: 'partial-history',
+        evidence: ['committed replacement command is missing from the journal'],
+      });
+    }
+    activated = repaired;
+  }
   const session = foldMatchSession(matchId, activated.events);
   const { coopMission } = await store.getMatchMeta(matchId);
   if (coopMission?.assignedCatalogUnits !== undefined) {

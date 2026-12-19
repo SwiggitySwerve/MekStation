@@ -33,12 +33,9 @@
  * is not "which revisions are safe" but "has the campaign taken
  * delivery", and the answer is the presence of a receipt.
  *
- * That consult reads TWO DATABASES. `mp_combat_outcome_outbox` (match
- * id -> outcome id) lives in the match store's file; the inbox row that
- * says a campaign accepted it lives in `SQLiteService`'s. There is no
- * SQL join available, and `campaign_combat_outcome_inbox` carries no
- * match id of its own - the outbox is the only bridge between them.
- *
+ * The match store records completion and the current outcome id. The
+ * campaign inbox lives in the journal database. CombatRewindBoundary
+ * resolves both sources, including legacy deliveries by match id.
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-combat-interventions/spec.md
  */
 
@@ -69,6 +66,13 @@ import {
 } from '@/lib/events/journal/EventHistoryImpactDerivation';
 import { evaluateGmInterventionAuthority } from '@/lib/interventions/GmInterventionAuthority';
 
+import {
+  type IRewindBoundaryRefusal,
+  type IRewindMatchReaders,
+  readRewindBoundary,
+  rewindBoundaryRefusal,
+} from './CombatRewindBoundary';
+
 /** The stream a match's authoritative history lives on. */
 export function matchStreamRef(matchId: string): IEventHistoryStreamRef {
   return { streamType: 'match', streamId: matchId };
@@ -87,8 +91,7 @@ export type GmCombatRewindPreviewRefusal =
   | 'replacement-events-unsupported'
   /** Another correction holds the lease; the history is moving. */
   | 'PROJECTION_REBUILDING'
-  /** A campaign has taken delivery of this combat's outcome (13.4). */
-  | 'campaign-receipt-delivered'
+  | IRewindBoundaryRefusal['reason']
   /** The branch machinery has no effective head for this match at all. */
   | 'no-authoritative-history'
   /**
@@ -132,7 +135,7 @@ export type GmCombatRewindPreviewResult =
       readonly detail: string;
     };
 
-export interface IGmCombatRewindPreviewDeps {
+export interface IGmCombatRewindPreviewDeps extends IRewindMatchReaders {
   /** `SQLiteService`'s database: branches, leases, checkpoints, inbox. */
   readonly db: Database.Database;
   readonly branches: SQLiteEventHistoryBranchStore;
@@ -141,11 +144,6 @@ export interface IGmCombatRewindPreviewDeps {
   readonly priorHeadRevision: number;
   readonly viewerIds: readonly string[];
   readonly probe: IViewerProjectionProbe;
-  /**
-   * This match's combat-outcome outbox row. A separate port because it
-   * lives in the MATCH store's database, which `db` is not.
-   */
-  readonly readOutcomeId: (matchId: string) => Promise<string | null>;
   /** Seam for the rebuild consult; absent means the durable reader. */
   readonly readRebuild?: (
     stream: IEventHistoryStreamRef,
@@ -157,24 +155,6 @@ function refuse(
   detail: string,
 ): GmCombatRewindPreviewResult {
   return Object.freeze({ kind: 'refused', reason, detail });
-}
-
-/**
- * True when a campaign has accepted this outcome. Presence is the whole
- * answer - the row's revisions are CAMPAIGN stream revisions and mean
- * nothing on this side.
- */
-function campaignHasTakenDelivery(
-  db: Database.Database,
-  outcomeId: string,
-): boolean {
-  const row = db
-    .prepare(
-      `SELECT 1 AS present FROM campaign_combat_outcome_inbox
-        WHERE outcome_id = ? LIMIT 1`,
-    )
-    .get(outcomeId) as { readonly present: number } | undefined;
-  return row !== undefined;
 }
 
 /**
@@ -231,13 +211,11 @@ export async function previewGmCombatRewind(
     );
   }
 
-  const outcomeId = await deps.readOutcomeId(request.matchId);
-  if (outcomeId !== null && campaignHasTakenDelivery(deps.db, outcomeId)) {
-    return refuse(
-      'campaign-receipt-delivered',
-      `A campaign has taken delivery of outcome '${outcomeId}'; a combat-only rewind cannot unmake what it was spent on`,
-    );
-  }
+  const refusal = rewindBoundaryRefusal(
+    deps.db,
+    await readRewindBoundary(deps, request.matchId),
+  );
+  if (refusal) return refusal;
 
   // A stream without an effective head has no authoritative history to
   // preview, regardless of the process mode. The first journal append

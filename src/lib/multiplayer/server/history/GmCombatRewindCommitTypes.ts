@@ -25,6 +25,7 @@ import { EventHistoryArtifactManifestError } from '@/lib/events/journal/EventHis
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
 import { EventHistoryCorrectionLeaseError } from '@/lib/events/journal/EventHistoryCorrectionLeaseContract';
 
+import type { IRewindMatchReaders } from './CombatRewindBoundary';
 import type {
   GmCombatRewindPreviewRefusal,
   IGmCombatRewindPreviewRequest,
@@ -37,6 +38,7 @@ export const GM_COMBAT_REWIND_COMMIT_REFUSALS = [
   'replacement-events-unsupported',
   'PROJECTION_REBUILDING',
   'campaign-receipt-delivered',
+  'match-completed',
   'no-authoritative-history',
   'fog-preview-unsupported',
   'STALE_BRANCH',
@@ -83,14 +85,15 @@ export type GmCombatRewindCommitResult =
       readonly detail: string;
     };
 
-export interface IGmCombatRewindCommitDeps<TState = unknown> {
+export interface IGmCombatRewindCommitDeps<
+  TState = unknown,
+> extends IRewindMatchReaders {
   readonly db: Database.Database;
   readonly branches: SQLiteEventHistoryBranchStore;
   readonly leases: SQLiteEventHistoryCorrectionLeaseStore;
   readonly manifests: SQLiteEventHistoryArtifactManifestStore;
   readonly reader: IBranchSegmentReader<IProjectableBranchEvent>;
   readonly probe: IViewerProjectionProbe;
-  readonly readOutcomeId: (matchId: string) => Promise<string | null>;
   readonly priorHeadRevision: number;
   readonly viewerIds: readonly string[];
   readonly verification: ICandidateVerificationOptions<TState>;
@@ -115,23 +118,7 @@ export function refuseCommit(
   return Object.freeze({ kind: 'refused', reason, detail });
 }
 
-/**
- * True when a campaign has accepted this outcome. Presence is the whole
- * answer - copied from the preview so the two halves cannot disagree
- * about which row closes the 13.4 boundary.
- */
-export function campaignHasTakenDelivery(
-  db: Database.Database,
-  outcomeId: string,
-): boolean {
-  const row = db
-    .prepare(
-      `SELECT 1 AS present FROM campaign_combat_outcome_inbox
-        WHERE outcome_id = ? LIMIT 1`,
-    )
-    .get(outcomeId) as { readonly present: number } | undefined;
-  return row !== undefined;
-}
+export { campaignHasTakenDelivery } from './CombatOutcomeDelivery';
 
 function isCommitRefusal(value: string): value is GmCombatRewindCommitRefusal {
   return (GM_COMBAT_REWIND_COMMIT_REFUSALS as readonly string[]).includes(

@@ -26,6 +26,11 @@ export interface IMatchRecord {
    */
   receipts: Map<string, IMatchCommandReceipt>;
   /**
+   * Receipts `supersedeFrom` archived, in archive order. A generated id
+   * can be archived more than once, so this is a list, not a map.
+   */
+  supersededReceipts: IMatchCommandReceipt[];
+  /**
    * Publication outbox rows by authority sequence (umbrella task 7.1);
    * `publishedAt` null means "still owed to recipients". Written inside
    * `appendCommandBatch` beside the events, so a refused batch leaves
@@ -36,6 +41,12 @@ export interface IMatchRecord {
     { readonly record: IMatchPublication; publishedAt: string | null }
   >;
   combatOutcome: IMatchCombatOutcomeOutbox | null;
+  supersededOutcomes: Array<
+    IMatchCombatOutcomeOutbox & {
+      readonly supersededAt: string;
+      readonly supersededFromSequence: number;
+    }
+  >;
   started: IMatchJournalAuthorityStarted | null;
   baseline: IMatchJournalAuthorityBaseline | null;
   importedLegacy: boolean;

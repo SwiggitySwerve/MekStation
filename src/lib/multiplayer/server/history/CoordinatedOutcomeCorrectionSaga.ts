@@ -266,6 +266,7 @@ export function recordCoordinatedCorrectionSource(
         accepted.matchId,
         fromSequence,
         input.at,
+        'coordinated-replacement',
       );
 
       if (replacement === 'write') {

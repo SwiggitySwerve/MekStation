@@ -306,15 +306,6 @@ async function publishEvent(
       audienceContext,
     );
     if (guarded.kind !== 'send') continue;
-    if (
-      onlyUndelivered &&
-      ctx.deliveryCursors.deliverySequenceOf(
-        recipient.playerId,
-        sourceEvent.sequence,
-      ) !== null
-    ) {
-      continue;
-    }
     // Numbered HERE and nowhere earlier: every frame withheld by fog or
     // omitted by the guard has already `continue`d, so it never consumes
     // one of this viewer's numbers. That is what makes their sequence
@@ -323,6 +314,16 @@ async function publishEvent(
     // assigned for this frame; they do not call `assign` again.
     let deliverySequence = deliveryByPlayer.get(recipient.playerId);
     if (deliverySequence === undefined) {
+      // Skip an earlier publication, but let every socket for this player
+      // share the number assigned during the current broadcast.
+      if (
+        onlyUndelivered &&
+        ctx.deliveryCursors.deliverySequenceOf(
+          recipient.playerId,
+          sourceEvent.sequence,
+        ) !== null
+      )
+        continue;
       const authority = authoritySequenceOf(sourceEvent);
       // Unacked-frame bound (E2E-14). bufferedAmount stays 0 on match
       // traffic, so it is not this bound. Asked HERE, before assign,

@@ -43,7 +43,10 @@ import { deriveAndSealCandidateImpact } from '@/lib/events/journal/EventHistoryI
 import { evaluateGmInterventionAuthority } from '@/lib/interventions/GmInterventionAuthority';
 
 import {
-  campaignHasTakenDelivery,
+  readRewindBoundary,
+  rewindBoundaryRefusal,
+} from './CombatRewindBoundary';
+import {
   mapCommitCaught,
   refuseCommit,
   type IGmCombatRewindCommitDeps,
@@ -91,13 +94,11 @@ export async function commitGmCombatRewind<TState>(
   }
 
   const stream = matchStreamRef(request.matchId);
-  const outcomeId = await deps.readOutcomeId(request.matchId);
-  if (outcomeId !== null && campaignHasTakenDelivery(deps.db, outcomeId)) {
-    return refuseCommit(
-      'campaign-receipt-delivered',
-      `A campaign has taken delivery of outcome '${outcomeId}'; a combat-only rewind cannot unmake what it was spent on`,
-    );
-  }
+  const refusal = rewindBoundaryRefusal(
+    deps.db,
+    await readRewindBoundary(deps, request.matchId),
+  );
+  if (refusal) return refusal;
 
   if (deps.branches.readEffectiveHead(stream) === null) {
     return refuseCommit(
@@ -203,19 +204,34 @@ async function runCorrection<TState>(
     });
 
     await deps.onLeaseHeld?.(lease);
-    const activated = activateCandidateBranch(
-      deps.db,
-      deps.branches,
-      deps.leases,
-      deps.manifests,
-      {
-        stream,
-        candidateBranchId: candidate.branchId,
-        held,
-        reason: request.reason,
-        activatedAt: now,
-      },
-    );
+    // Verification and impact analysis can yield to a terminal command
+    // or a campaign delivery. Refresh the match facts, then hold the
+    // journal write lock from the final inbox check through activation.
+    const boundary = await readRewindBoundary(deps, request.matchId);
+    const fence = held;
+    const activated = deps.db
+      .transaction(() => {
+        const refusal = rewindBoundaryRefusal(deps.db, boundary);
+        if (refusal) return refusal;
+        return activateCandidateBranch(
+          deps.db,
+          deps.branches,
+          deps.leases,
+          deps.manifests,
+          {
+            stream,
+            candidateBranchId: candidate.branchId,
+            held: fence,
+            reason: request.reason,
+            activatedAt: now,
+          },
+        );
+      })
+      .immediate();
+    if ('kind' in activated) {
+      blockFailedCandidate(deps, stream, candidate.branchId);
+      return activated;
+    }
 
     return Object.freeze({
       kind: 'committed',

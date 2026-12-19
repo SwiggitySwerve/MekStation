@@ -494,6 +494,16 @@ export class MatchNotFoundError extends Error {
 // Interface
 // =============================================================================
 
+export type JournalBatchRecovery =
+  | { readonly kind: 'unchanged' | 'recovered' }
+  | {
+      readonly kind: 'blocked';
+      readonly reason: 'partial-history';
+      readonly evidence: readonly string[];
+      /** An unavailable mirror can be retried. Corrupt history cannot. */
+      readonly retryable?: true;
+    };
+
 /**
  * `IMatchStore` — the persistence boundary for the multiplayer server.
  *
@@ -647,25 +657,40 @@ export interface IMatchStore
   getLastCommandReceipt?(matchId: string): Promise<IMatchCommandReceipt | null>;
 
   /**
-   * Restore missing live-path journal batches from durable command receipts.
+   * True when a rewind archived a receipt with this command id. The host
+   * rejects client reuse even for older rows lacking a request fingerprint.
+   * Inside the write transaction, `reusesSupersededCommand` fences races
+   * when either side identifies a client request. Generated ids with no
+   * fingerprint on either side can be reused by a rebuild. An unknown
+   * match throws `MatchNotFoundError`.
+   * Optional, like `supersedeFrom`: a store that cannot supersede has no
+   * archived receipts.
+   */
+  hasSupersededCommand?(matchId: string, commandId: string): Promise<boolean>;
+  /** Only for a fresh order after the local receipt lookup. A shared
+   * journal gives command ids global scope across matches and streams. */
+  journalCommandIdTaken?(matchId: string, commandId: string): boolean;
+
+  /**
+   * Restore missing journal batches from durable command receipts. An
+   * explicit branch (null for the live path) requires a verified prefix.
+   * Omitting it retains the live-path boot reader for legacy matches.
    * A refusal is typed and must be returned before mutating the journal when
    * the stored receipt history itself is incomplete or corrupt.
    */
-  recoverJournalBatches?(matchId: string): Promise<
-    | { readonly kind: 'unchanged' | 'recovered' }
-    | {
-        readonly kind: 'blocked';
-        readonly reason: 'partial-history';
-        readonly evidence: readonly string[];
-      }
-  >;
+  recoverJournalBatches?(
+    matchId: string,
+    servedBranchId?: string | null,
+  ): Promise<JournalBatchRecovery>;
 
   /**
    * Move the live match-log tail from `fromSequence` inclusive into
    * superseded sibling storage. A rewind activation uses this so the
-   * next append can reuse the cut sequence. Durable viewer delivery
-   * records and acknowledgements are discarded for the entire match
-   * in the same transaction, because rebuilt replay renumbers from zero.
+   * next append can reuse the cut sequence. Cutting a committed ending
+   * also archives its outcome, freeing the live slot for a new ending.
+   * Durable viewer delivery records and acknowledgements are discarded
+   * for the entire match in the same transaction, because rebuilt
+   * replay renumbers from zero.
    * Optional: a store without it still has the old full-log unique space.
    */
   supersedeFrom?(

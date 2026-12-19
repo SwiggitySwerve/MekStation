@@ -145,6 +145,8 @@ export async function launchOneVersusOne(input: {
    * passes 50 because a 5-turn match ends before unacked can reach 64.
    */
   readonly turnLimit?: string;
+  /** The privacy suite also exercises movement beyond the default radius. */
+  readonly mapRadius?: number;
   /**
    * The seat the initiative winner puts first. Default `host`, which every
    * existing caller relies on; `guest` lets a pack have the guest act while
@@ -160,59 +162,74 @@ export async function launchOneVersusOne(input: {
   const { request, hostPage, guestPage } = input;
   const identityIds: string[] = [];
 
-  const host = await seedIdentity(request, input.hostName, input.hostPassword);
-  identityIds.push(host.id);
-  await hostPage.goto('/multiplayer');
-  await hostPage.getByPlaceholder('Vault password').fill(input.hostPassword);
-  await hostPage.getByLabel('Display name').fill(input.hostName);
-  await hostPage.getByLabel('Map radius').fill('4');
-  await hostPage.getByLabel('Turn limit').fill(input.turnLimit ?? '5');
-  const { hostToken, match } = await captureMatchCreation(hostPage, () =>
-    hostPage.getByRole('button', { name: 'Create match' }).click(),
-  );
-  await hostPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
-    timeout: 30_000,
-  });
-  await connectLobby(hostPage, input.hostPassword);
-
-  const guest = await seedIdentity(
-    request,
-    input.guestName,
-    input.guestPassword,
-  );
-  identityIds.push(guest.id);
-  await guestPage.goto('/multiplayer');
-  await guestPage.getByPlaceholder('Vault password').fill(input.guestPassword);
-  await guestPage.getByLabel('Room code').fill(match.roomCode);
-  await Promise.all([
-    guestPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
+  try {
+    const host = await seedIdentity(
+      request,
+      input.hostName,
+      input.hostPassword,
+    );
+    identityIds.push(host.id);
+    await hostPage.goto('/multiplayer', {
+      waitUntil: 'domcontentloaded',
+      timeout: 60_000,
+    });
+    await hostPage.getByPlaceholder('Vault password').fill(input.hostPassword);
+    await hostPage.getByLabel('Display name').fill(input.hostName);
+    await hostPage.getByLabel('Map radius').fill(String(input.mapRadius ?? 4));
+    await hostPage.getByLabel('Turn limit').fill(input.turnLimit ?? '5');
+    const { hostToken, match } = await captureMatchCreation(hostPage, () =>
+      hostPage.getByRole('button', { name: 'Create match' }).click(),
+    );
+    await hostPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
       timeout: 30_000,
-    }),
-    guestPage.getByRole('button', { name: 'Join match' }).click(),
-  ]);
-  const guestToken = await connectLobby(guestPage, input.guestPassword);
-  await markReady(hostPage, 'alpha-1');
-  await markReady(guestPage, 'bravo-1');
-  await hostPage.getByRole('button', { name: 'Launch match' }).click();
-  await expect(hostPage.getByTestId('networked-game-surface')).toBeVisible({
-    timeout: 30_000,
-  });
-  await expect(guestPage.getByTestId('networked-game-surface')).toBeVisible({
-    timeout: 30_000,
-  });
-  // `advanceToMovement` puts its FIRST page first and waits on its Pass.
-  if (input.first === 'guest') await advanceToMovement(guestPage, hostPage);
-  else await advanceToMovement(hostPage, guestPage);
+    });
+    await connectLobby(hostPage, input.hostPassword);
 
-  return { match, hostToken, guestToken, identityIds };
+    const guest = await seedIdentity(
+      request,
+      input.guestName,
+      input.guestPassword,
+    );
+    identityIds.push(guest.id);
+    await guestPage.goto('/multiplayer', {
+      waitUntil: 'domcontentloaded',
+      timeout: 60_000,
+    });
+    await guestPage
+      .getByPlaceholder('Vault password')
+      .fill(input.guestPassword);
+    await guestPage.getByLabel('Room code').fill(match.roomCode);
+    await Promise.all([
+      guestPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
+        timeout: 30_000,
+      }),
+      guestPage.getByRole('button', { name: 'Join match' }).click(),
+    ]);
+    const guestToken = await connectLobby(guestPage, input.guestPassword);
+    await markReady(hostPage, 'alpha-1');
+    await markReady(guestPage, 'bravo-1');
+    await hostPage.getByRole('button', { name: 'Launch match' }).click();
+    await expect(hostPage.getByTestId('networked-game-surface')).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(guestPage.getByTestId('networked-game-surface')).toBeVisible({
+      timeout: 60_000,
+    });
+    // `advanceToMovement` puts its FIRST page first and waits on its Pass.
+    if (input.first === 'guest') await advanceToMovement(guestPage, hostPage);
+    else await advanceToMovement(hostPage, guestPage);
+
+    return { match, hostToken, guestToken, identityIds };
+  } catch (error) {
+    // A failed launch has no return value for the caller to clean up.
+    await deleteIdentities(request, identityIds).catch(() => undefined);
+    throw error;
+  }
 }
 
 /**
- * Observer-only wire tap recording typed Error frames from the server.
- *
- * Every frame is forwarded untouched in both directions - the tap must
- * not become a participant, or a "the server never sent it" assertion
- * would be proving something about the tap.
+ * Record frames in both directions without rewriting them. Tests can
+ * explicitly inject a frame or disconnect the transport between actions.
  */
 export function tapErrorFrames(page: Page): {
   readonly frames: readonly {
@@ -235,6 +252,8 @@ export function tapErrorFrames(page: Page): {
     timeout?: number,
   ) => Promise<void>;
   readonly install: () => Promise<void>;
+  /** Drop the socket and hold the client's next handshake until work finishes. */
+  readonly withReconnectHeld: <T>(work: () => Promise<T>) => Promise<T>;
   /**
    * Send one raw client->server frame on the page's own socket.
    *
@@ -250,11 +269,31 @@ export function tapErrorFrames(page: Page): {
   const sent: string[] = [];
   const received: string[] = [];
   let matchClosed = false;
+  let reconnectGate: { waiting: boolean; released: Promise<void> } | undefined;
+  let dropSocket: (() => void) | undefined;
   let serverHandle: { send: (message: string) => void } | null = null;
   return {
     frames,
     sent,
     received,
+    async withReconnectHeld(work) {
+      if (dropSocket === undefined)
+        throw new Error('No match socket to disconnect');
+      if (reconnectGate) throw new Error('Reconnect already held');
+      // Closing each new route would exhaust the lobby's two retries while
+      // the GM is working. Hold one real connection in CONNECTING instead.
+      const release = Promise.withResolvers<void>();
+      const gate = { waiting: false, released: release.promise };
+      reconnectGate = gate;
+      try {
+        dropSocket();
+        await expect.poll(() => gate.waiting, { timeout: 30_000 }).toBe(true);
+        return await work();
+      } finally {
+        reconnectGate = undefined;
+        release.resolve();
+      }
+    },
     get matchClosed() {
       return matchClosed;
     },
@@ -278,9 +317,16 @@ export function tapErrorFrames(page: Page): {
     install: () =>
       page.routeWebSocket(
         (url) => url.pathname === '/api/multiplayer/socket',
-        (route) => {
+        async (route) => {
+          if (reconnectGate) {
+            reconnectGate.waiting = true;
+            await reconnectGate.released;
+          }
           const server = route.connectToServer();
           serverHandle = server;
+          dropSocket = () => {
+            void server.close();
+          };
           route.onMessage((message) => {
             // Client->server frames are recorded verbatim so a replay
             // row can resend exactly what the product sent, rather than

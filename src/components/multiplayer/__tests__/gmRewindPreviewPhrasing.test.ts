@@ -3,7 +3,7 @@
  *
  * Two things are pinned here that no component row can pin honestly. The
  * refusal sweep is DERIVED from the closed union rather than listed by
- * hand, so a twelfth refusal member cannot ship without a sentence of its
+ * hand, so a new refusal member cannot ship without a sentence of its
  * own; and the confirm arm is a predicate the rows call directly, because
  * a row whose only actuation is a disabled DOM control cannot fail.
  *
@@ -12,6 +12,8 @@
 
 import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactManifest';
 import type { GmCombatRewindPreviewResult } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
+
+import { GM_COMBAT_REWIND_COMMIT_REFUSALS } from '@/lib/multiplayer/server/history/GmCombatRewindCommitTypes';
 
 import {
   CONFIRM_NEEDS_PREVIEW_REASON,
@@ -52,11 +54,11 @@ function preview(overrides: Partial<PreviewOk> = {}): PreviewOk {
 
 describe('rewind refusal phrasing', () => {
   it('sweeps every member of the closed refusal union', () => {
-    // Deliberately a tripwire. The union is closed at sixteen today
-    // (preview members plus the three commit-only refusals); when a
-    // seventeenth lands, the phrasing record stops compiling AND this
-    // count goes red, so the member cannot reach a GM unphrased.
-    expect(GM_REWIND_REFUSAL_REASONS).toHaveLength(16);
+    // Pin the vocabulary and verify the phrasing covers exactly those reasons.
+    expect(GM_REWIND_REFUSAL_REASONS).toHaveLength(17);
+    expect([...GM_REWIND_REFUSAL_REASONS].sort()).toEqual(
+      [...GM_COMBAT_REWIND_COMMIT_REFUSALS].sort(),
+    );
     for (const reason of GM_REWIND_REFUSAL_REASONS) {
       const phrasing = describeRewindRefusal({
         kind: 'refused',

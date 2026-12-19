@@ -130,6 +130,8 @@ export interface IMirrorMatchBatchInput {
    * a writer holds is older than the head its append re-reads.
    */
   readonly expected: MatchCommitExpectedRevision;
+  /** A receipt for a replacement may only extend that same branch. */
+  readonly servedBranchId?: string;
   readonly events: readonly IGameEvent[];
   readonly expectedPostStateDigest?: string | null;
 }
@@ -228,6 +230,15 @@ export async function mirrorMatchBatchToJournal(
       // move the effective branch between the read and the append.
       const effective = branches.readEffectiveHead(stream);
       const branchId = effective?.branchId ?? MATCH_BASELINE_BRANCH_ID;
+      if (
+        input.servedBranchId !== undefined &&
+        input.servedBranchId !== branchId
+      ) {
+        return {
+          kind: 'refused',
+          result: { kind: 'rewound-stream', branchId },
+        };
+      }
       if (input.expected.kind === 'store' && !isLivePathBranchId(branchId)) {
         // Refused INSIDE the transaction and before the append, so
         // nothing lands and nothing is skipped in silence: the caller

@@ -1,10 +1,8 @@
 /**
  * Rewind pack (E2E-40 / 41 / 42 / 43 / 44 / 76).
  *
- * Strict expected failures until adopt-combat-journal-cutover-and-gm-rewind:
- * the combat stream is never journaled (finding #48), so preview/commit
- * answer 404 no-authoritative-history and STALE_BRANCH is unreachable.
- * Bare group name `rewind` stays free.
+ * Default matches stop at the known absent journal head. With fixture
+ * journal authority enabled, every rewind assertion must pass.
  *
  * Turn sequence v4: launch leaves the host's unit active in Movement, so
  * host commands are legal own commands and a refusal is attributable to
@@ -24,6 +22,7 @@ import { expect, test } from '@playwright/test';
 
 import { openGmRewindControls } from './helpers/gmRewindControls';
 import {
+  captureAuthToken,
   deleteIdentities,
   launchOneVersusOne,
   openContextPage,
@@ -40,29 +39,41 @@ import {
   postRewind,
   previewThenCommit,
   readLineage,
+  requireRewindHead,
   rewindCas,
   storeCensus,
   tokenProjection,
   unitIdOnSide,
   withRewindMatch,
-  type IMatchToken,
 } from './helpers/gmTwoPlayerRewind';
+import { viewerHeadFromFrames } from './helpers/gmTwoPlayerViewerHead';
 import { plotHostedWalk } from './helpers/hostedMovementBudget';
-import { openBattleDetails } from './helpers/sharedBattle';
+import { battleAdvance, openBattleDetails } from './helpers/sharedBattle';
 
 const SPECTATOR_PASSWORD = 'RewindPackSpec123!';
+
+/** Shadow mode mirrors the journal while dispatch stays on the legacy
+ * wire until a rewind. An enabled host marks the opening replay too. */
+function expectOpeningViewerHead(
+  head: ReturnType<typeof viewerHeadFromFrames>,
+) {
+  if (process.env.MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE === 'shadow') {
+    expect(head).toBeUndefined();
+    return;
+  }
+  expect(head).toEqual({
+    streamGeneration: expect.stringMatching(/^[0-9a-f]{32}$/),
+    deliveryCursor: expect.any(Number),
+  });
+}
 
 test('E2E-40 combat rewind creates replacement branch @rewind-pack @E2E-40', async ({
   browser,
   request,
 }) => {
-  test.fail(
-    true,
-    'E2E-40 combat rewind creates replacement branch @until-journal-cutover',
-  );
   test.setTimeout(240_000);
   await withRewindMatch(browser, request, async (match) => {
-    const cas = await holdAfterMovementCheckpoint(
+    const checkpoint = await holdAfterMovementCheckpoint(
       match.hostPage,
       match.guestPage,
       match.matchId,
@@ -71,7 +82,7 @@ test('E2E-40 combat rewind creates replacement branch @rewind-pack @E2E-40', asy
       request,
       match.matchId,
       match.hostToken.token,
-      cas,
+      checkpoint,
     );
     const lineage = await readLineage(
       request,
@@ -101,26 +112,43 @@ test('E2E-41 stale branch command rejects @rewind-pack @E2E-41', async ({
   browser,
   request,
 }) => {
-  test.fail(true, 'E2E-41 stale branch command rejects @until-journal-cutover');
   test.setTimeout(240_000);
   await withRewindMatch(browser, request, async (match) => {
-    const cas = await holdAfterMovementCheckpoint(
+    const checkpoint = await holdAfterMovementCheckpoint(
       match.hostPage,
       match.guestPage,
       match.matchId,
     );
+    // The head the host's own client would have named before the rewind,
+    // read from what the server actually sent this socket.
+    const priorHead = viewerHeadFromFrames(match.hostTap.received);
     const committed = await previewThenCommit(
       request,
       match.matchId,
       match.hostToken.token,
-      cas,
+      checkpoint,
     );
+    expectOpeningViewerHead(priorHead);
+    // The host seat is replayed onto the replacement generation.
+    await expect
+      .poll(
+        () => {
+          const now = viewerHeadFromFrames(match.hostTap.received);
+          return (
+            now !== undefined &&
+            now.streamGeneration !== priorHead?.streamGeneration
+          );
+        },
+        { timeout: 30_000, message: 'host seat rejoined the replacement' },
+      )
+      .toBe(true);
     const unitId = await unitIdOnSide(match.hostPage, 'player');
     // Rewinding past the Hold restores the host's activation, so GoProne is
-    // a legal own command and only the stale expected branch can refuse it.
+    // a legal own command and only the stale viewer head can refuse it.
     await expect(pass(match.hostPage)).toBeEnabled({ timeout: 20_000 });
     await expect(pass(match.guestPage)).toHaveCount(0);
     const eventsBefore = storeCensus(match.matchId).events;
+    const guestReceived = match.guestTap.received.length;
     const intentId = `rewind-e2e41-${crypto.randomUUID()}`;
     match.hostTap.inject(
       intentFrame(
@@ -128,22 +156,43 @@ test('E2E-41 stale branch command rejects @rewind-pack @E2E-41', async ({
         match.hostToken.playerId,
         intentId,
         { kind: 'GoProne', unitId },
-        { ...cas, expectedBranchId: committed.priorBranchId },
+        priorHead,
       ),
     );
-    // WHAT: the refusal frame for this intent id. WHY: found after the
+    // WHAT: the raw refusal frame for this intent id. WHY: found after the
     // poll rather than assigned inside it, so the type stays narrow.
-    const findRefusal = (): ReturnType<typeof parseError> =>
-      match.hostTap.received
-        .map((raw) => parseError(raw))
-        .find((frame) => frame?.intentId === intentId) ?? null;
+    const findRefusal = (): string | undefined =>
+      match.hostTap.received.find(
+        (raw) => parseError(raw)?.intentId === intentId,
+      );
     await expect
-      .poll(() => findRefusal() !== null, { timeout: 20_000 })
+      .poll(() => findRefusal() !== undefined, { timeout: 20_000 })
       .toBe(true);
-    const refusal = findRefusal();
+    const raw = findRefusal() ?? '';
+    const refusal = parseError(raw);
     expect(refusal?.code).toBe('STALE_BRANCH');
-    expect(refusal?.branchId).toBe(committed.activatedBranchId);
     expect(refusal?.recoveryAction).toBe(RESYNC_ACTION);
+    // Private: a socket refusal names no head, branch or authority count.
+    expect(Object.keys(JSON.parse(raw) as object).sort()).toEqual([
+      'code',
+      'intentId',
+      'kind',
+      'matchId',
+      'reason',
+      'recoveryAction',
+      'ts',
+    ]);
+    for (const branchId of [
+      committed.activatedBranchId,
+      committed.priorBranchId,
+    ]) {
+      expect(raw.includes(branchId)).toBe(false);
+    }
+    expect(
+      match.guestTap.received
+        .slice(guestReceived)
+        .some((frame) => frame.includes(intentId)),
+    ).toBe(false);
     expect(storeCensus(match.matchId).events).toBe(eventsBefore);
   });
 });
@@ -152,21 +201,10 @@ test('E2E-42 all contexts converge on new head @rewind-pack @E2E-42', async ({
   browser,
   request,
 }) => {
-  test.fail(
-    true,
-    'E2E-42 all contexts converge on new head @until-journal-cutover',
-  );
   test.setTimeout(240_000);
   const hostPage = await openContextPage(browser);
   const guestPage = await openContextPage(browser);
   const spectatorPage = await openContextPage(browser);
-  const guestTokenWait = guestPage.waitForResponse(
-    (response) =>
-      response.url().includes('/api/multiplayer/auth/token') &&
-      response.request().method() === 'POST' &&
-      response.status() === 200,
-    { timeout: 30_000 },
-  );
   let identityIds: string[] = [];
   try {
     const launched = await launchOneVersusOne({
@@ -180,31 +218,30 @@ test('E2E-42 all contexts converge on new head @rewind-pack @E2E-42', async ({
       guestPassword: REWIND_GUEST_PASSWORD,
     });
     identityIds = [...launched.identityIds];
-    const guestToken = (await (await guestTokenWait).json()) as IMatchToken;
+    const { guestToken } = launched;
     const spectator = await seedIdentity(
       request,
       'Rewind Pack Spectator',
       SPECTATOR_PASSWORD,
     );
     identityIds.push(spectator.id);
-    const spectatorTokenWait = spectatorPage.waitForResponse(
-      (response) =>
-        response.url().includes('/api/multiplayer/auth/token') &&
-        response.request().method() === 'POST' &&
-        response.status() === 200,
-      { timeout: 30_000 },
+    await spectatorPage.goto(
+      `/multiplayer/spectate/${launched.match.matchId}`,
+      {
+        timeout: 60_000,
+        waitUntil: 'domcontentloaded',
+      },
     );
-    await spectatorPage.goto(`/multiplayer/spectate/${launched.match.matchId}`);
     await spectatorPage
       .getByPlaceholder('Vault password')
       .fill(SPECTATOR_PASSWORD);
-    await spectatorPage.getByRole('button', { name: 'Watch match' }).click();
+    const { token: spectatorToken } = await captureAuthToken(
+      spectatorPage,
+      () => spectatorPage.getByRole('button', { name: 'Watch match' }).click(),
+    );
     await expect(
       spectatorPage.getByTestId('networked-game-surface'),
     ).toBeVisible({ timeout: 30_000 });
-    const spectatorToken = (await (
-      await spectatorTokenWait
-    ).json()) as IMatchToken;
     const committed = await previewThenCommit(
       request,
       launched.match.matchId,
@@ -238,7 +275,6 @@ test('E2E-43 fog restores after rewind @rewind-pack @E2E-43', async ({
   browser,
   request,
 }) => {
-  test.fail(true, 'E2E-43 fog restores after rewind @until-journal-cutover');
   test.setTimeout(240_000);
   await withRewindMatch(browser, request, async (match) => {
     const hostUnitId = await unitIdOnSide(match.hostPage, 'player');
@@ -264,10 +300,12 @@ test('E2E-43 fog restores after rewind @rewind-pack @E2E-43', async ({
       checkpointRevision,
     );
     // Rewind to the pre-move checkpoint, not merely the last event.
-    await previewThenCommit(request, match.matchId, match.hostToken.token, {
-      ...rewindCas(match.matchId),
-      targetRevision: checkpointRevision,
-    });
+    await previewThenCommit(
+      request,
+      match.matchId,
+      match.hostToken.token,
+      checkpointRevision,
+    );
     await expect
       .poll(
         async () =>
@@ -297,16 +335,18 @@ test('E2E-44 offline player catches up after rewind @rewind-pack @E2E-44', async
   browser,
   request,
 }) => {
-  test.fail(
-    true,
-    'E2E-44 offline player catches up after rewind @until-journal-cutover',
-  );
   test.setTimeout(240_000);
   await withRewindMatch(browser, request, async (match) => {
-    const cas = await holdAfterMovementCheckpoint(
+    const checkpoint = await holdAfterMovementCheckpoint(
       match.hostPage,
       match.guestPage,
       match.matchId,
+    );
+    const cas = await rewindCas(
+      request,
+      match.matchId,
+      match.hostToken.token,
+      checkpoint,
     );
     const preview = await postRewind(
       request,
@@ -316,15 +356,26 @@ test('E2E-44 offline player catches up after rewind @rewind-pack @E2E-44', async
       cas,
     );
     expect(preview.status(), await preview.text()).toBe(200);
-    const commitStarted = postRewind(
-      request,
-      match.matchId,
-      match.hostToken.token,
-      'rewind-commit',
-      cas,
+    const previous = viewerHeadFromFrames(match.guestTap.received);
+    expectOpeningViewerHead(previous);
+    const { commit, reconnectOffset } = await match.guestTap.withReconnectHeld(
+      async () => {
+        await expect(
+          match.hostPage.getByTestId('match-pause-overlay'),
+        ).toBeVisible({ timeout: 30_000 });
+        const receivedBeforeCommit = match.guestTap.received.length;
+        const response = await postRewind(
+          request,
+          match.matchId,
+          match.hostToken.token,
+          'rewind-commit',
+          cas,
+        );
+        // The disconnected guest cannot have received the live rewind push.
+        expect(match.guestTap.received).toHaveLength(receivedBeforeCommit);
+        return { commit: response, reconnectOffset: receivedBeforeCommit };
+      },
     );
-    await match.guestPage.reload({ waitUntil: 'domcontentloaded' });
-    const commit = await commitStarted;
     expect(commit.status(), await commit.text()).toBe(200);
     const body = (await commit.json()) as {
       readonly kind?: string;
@@ -337,17 +388,26 @@ test('E2E-44 offline player catches up after rewind @rewind-pack @E2E-44', async
     ).toBeVisible({ timeout: 60_000 });
     await expect
       .poll(
-        () =>
-          match.guestTap.received.some((raw) => {
-            try {
-              const parsed: unknown = JSON.parse(raw);
-              if (typeof parsed !== 'object' || parsed === null) return false;
-              const kind = (parsed as { kind?: unknown }).kind;
-              return kind === 'ReplayEnd' || kind === 'MatchResumed';
-            } catch {
-              return false;
-            }
-          }),
+        () => {
+          const received = match.guestTap.received.slice(reconnectOffset);
+          const replacement = viewerHeadFromFrames(received);
+          if (
+            !replacement ||
+            replacement.streamGeneration === previous?.streamGeneration
+          )
+            return false;
+          const frames = received.map(
+            (raw) =>
+              JSON.parse(raw) as { kind: string; replacesStream?: boolean },
+          );
+          const start = frames.findIndex(
+            (frame) => frame.kind === 'ReplayStart' && frame.replacesStream,
+          );
+          return (
+            start >= 0 &&
+            frames.slice(start + 1).some((frame) => frame.kind === 'ReplayEnd')
+          );
+        },
         { timeout: 60_000 },
       )
       .toBe(true);
@@ -358,11 +418,16 @@ test('E2E-44 offline player catches up after rewind @rewind-pack @E2E-44', async
     );
     expect(lineage.effectiveHead?.branchId).toBe(body.activatedBranchId);
     expect(lineage.effectiveHead?.branchId).not.toBe(body.priorBranchId);
-    // The reconnected guest renders the live head: Movement, host acting.
+    // Movement stays the same, but the guest has gone from acting to
+    // waiting. Check the restored board as well as the replay on the wire.
     await expect(match.guestPage.getByTestId('phase-name')).toHaveText(
       'Movement',
       { timeout: 30_000 },
     );
+    const waiting = battleAdvance(match.guestPage);
+    await expect(waiting).toBeVisible({ timeout: 30_000 });
+    await expect(waiting).toHaveAccessibleName('Waiting for opponent');
+    await expect(waiting).toBeDisabled();
     await expect(pass(match.hostPage)).toBeEnabled({ timeout: 20_000 });
     await expect(pass(match.guestPage)).toHaveCount(0);
   });
@@ -392,6 +457,7 @@ test('E2E-76 rewind confirmation prevents accidental invalidation @rewind-pack @
         (response) =>
           response.request().method() === 'GET' &&
           new URL(response.url()).pathname === headPath,
+        { timeout: 60_000 },
       ),
       previewBtn.click(),
     ]);
@@ -406,11 +472,7 @@ test('E2E-76 rewind confirmation prevents accidental invalidation @rewind-pack @
       await expect(dialog.getByTestId('gm-rewind-confirm')).toHaveCount(0);
       expect(storeCensus(match.matchId).events).toBe(eventsBefore);
     }
-    test.fail(
-      true,
-      'E2E-76 rewind confirmation prevents accidental invalidation @until-journal-cutover',
-    );
-    expect(head.status(), 'Rewind needs a journal head').toBe(200);
+    await requireRewindHead(head);
     const assertChrome = async (): Promise<void> => {
       await expect(
         match.hostPage.getByTestId('gm-rewind-preview-blast-radius'),
@@ -420,6 +482,17 @@ test('E2E-76 rewind confirmation prevents accidental invalidation @rewind-pack @
       ).toBeVisible();
       const confirm = match.hostPage.getByTestId('gm-rewind-confirm');
       const cancel = match.hostPage.getByTestId('gm-rewind-cancel');
+      const overlay = match.hostPage.getByTestId('gm-rewind-preview-overlay');
+      await expect(overlay).toBeVisible();
+      expect(await overlay.boundingBox()).toEqual({
+        x: 0,
+        y: 0,
+        ...match.hostPage.viewportSize(),
+      });
+      await expect(confirm).toBeFocused();
+      // A click outside the dialog cannot reach the map or cancel a preview.
+      await overlay.click({ position: { x: 4, y: 4 } });
+      await expect(dialog).toBeVisible();
       await expect(confirm).toBeVisible();
       await expect(cancel).toBeVisible();
       await expect(confirm).toBeFocused();
@@ -436,5 +509,6 @@ test('E2E-76 rewind confirmation prevents accidental invalidation @rewind-pack @
     expect(storeCensus(match.matchId).events).toBe(eventsBefore);
     await expect(previewBtn).toBeVisible();
     await expect(previewBtn).toBeEnabled();
+    await expect(previewBtn).toBeFocused();
   });
 });

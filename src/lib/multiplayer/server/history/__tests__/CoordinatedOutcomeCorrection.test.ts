@@ -332,6 +332,7 @@ describe('admitCoordinatedOutcomeCorrection', () => {
         reader: { read: async () => [] },
         probe: { digest: () => '' },
         readOutcomeId: async () => OUTCOME,
+        isMatchCompleted: async () => false,
         priorHeadRevision: HEAD,
         viewerIds: ['gm-1'],
         verification: {

@@ -1,0 +1,840 @@
+{
+  "date": "2026-12-18",
+  "repository": "MekStation",
+  "worktreeBase": "e200e8a2aeeab4e6f66e6321a10696f6dc6bbb21",
+  "scope": "Shared worktree including local changes. All observations are local. The hosted tests simulate sockets and a clock. No deployment or prevalence estimate.",
+  "sourceSha256": {
+    "src/stores/unitSaveState.ts": "935c3420cd625929f146478bc775f4189dc6f476c3582c4b553597d0d78abf61",
+    "src/components/gameplay/battleMiniatures/mapEquipment.ts": "e062a5b91fb52323a56e32bcb0246634de9a4d7205c238675bcbae9ce3a50688"
+  },
+  "package": {
+    "name": "tla",
+    "version": "0.0.22",
+    "integrity": "sha512-uQfnqeSJRuQrx47RytYnSRiyPpDk0AaV0y92c1+YB8H1eFX+PufhAMy5bCsnuogHrEtKE10LThpQFSq4l+pRKg==",
+    "source": "https://registry.npmjs.org/tla/0.0.22",
+    "compilerWrapper": "@typescript/typescript6@6.0.2",
+    "typescript": "6.0.3"
+  },
+  "checks": {
+    "existingJest": {
+      "suites": 20,
+      "passed": 247,
+      "failed": 0,
+      "nonfatalWarnings": "IndexedDB unavailable in jsdom",
+      "paths": [
+        "src/engine/__tests__/InteractiveSession.sequencedPhysicalWindows.test.ts",
+        "src/lib/campaign/personnel/__tests__/statusTransitions.modelCheck.test.ts",
+        "src/lib/campaign/repair/__tests__/repairTicketLifecycle.modelCheck.test.ts",
+        "src/lib/campaign/replica/__tests__/campaignReplicaSync.modelCheck.test.ts",
+        "src/lib/multiplayer/__tests__/client.test.ts",
+        "src/lib/multiplayer/server/__tests__/ServerMatchHost.sequencedRejoin.test.ts",
+        "src/lib/multiplayer/server/__tests__/intentReplayWindow.test.ts",
+        "src/lib/multiplayer/server/__tests__/lobbyStateMachine.modelCheck.test.ts",
+        "src/lib/multiplayer/server/__tests__/serverMatchLifecycle.modelCheck.test.ts",
+        "src/services/encounter/__tests__/EncounterLifecycle.modelCheck.test.ts",
+        "src/stores/__tests__/unitSaveState.test.ts",
+        "src/stores/campaign/__tests__/campaignSaveState.modelCheck.test.ts",
+        "src/test-utils/__tests__/stateMachineModelChecker.test.ts",
+        "src/utils/gameplay/__tests__/gamePhaseTransitions.modelCheck.test.ts",
+        "src/utils/gameplay/__tests__/sequencedPhysical.test.ts",
+        "src/components/gameplay/serverBattle/__tests__/ServerBattle.mapRoster.test.tsx",
+        "src/lib/multiplayer/server/__tests__/ServerMatchHost.rewindLiveReplay.test.ts",
+        "src/lib/multiplayer/server/__tests__/ServerMatchHost.rewoundRestartResume.test.ts",
+        "src/lib/multiplayer/server/__tests__/journalAuthorityRecovery.test.ts",
+        "src/lib/multiplayer/server/__tests__/ServerMatchHostBranchAdmission.test.ts"
+      ]
+    },
+    "removeClientRetryMutant": {
+      "passed": 65,
+      "failed": 2
+    },
+    "scopedTypecheck": "passed",
+    "architecture": {
+      "files": 11634,
+      "violations": 0
+    }
+  },
+  "hosted": {
+    "passed": 10,
+    "failed": 5,
+    "repeats": "Four captures of these 15 cases had identical PROBE data. Two captures of all four reopen diagnostics matched. Repeats are not additional cases.",
+    "key": {
+      "Concede": "First outgoing Concede lost",
+      "AdvancePhase": "First outgoing AdvancePhase lost",
+      "Delivered": "AdvancePhase committed, first reply lost",
+      "None": "No outstanding order. Other player advances after rewind.",
+      "offline": "Guest disconnected at rewind, same client reconnects",
+      "attached": "Guest connected during rewind",
+      "issued-after-push": "Guest issues after seeing a replacement, then reconnects",
+      "no-rewind": "Reconnect on unchanged history with journal enabled",
+      "default": "Reconnect on unchanged history with default settings"
+    },
+    "cases": [
+      {
+        "command": "Concede",
+        "scenario": "offline",
+        "outcome": "fail",
+        "journalEnabled": true,
+        "lastReplay": {
+          "from": 0,
+          "count": 2,
+          "replaced": false
+        },
+        "beforeHostEvents": 2,
+        "beforeClientEvents": 7,
+        "retriesAtFirstReconnect": 1,
+        "retryUsedOriginalId": true,
+        "replyFrames": ["Event"],
+        "appended": ["game_ended"],
+        "pendingAfter": 1,
+        "collision": true,
+        "after": {
+          "store": 3,
+          "host": 3,
+          "journalRevision": 3,
+          "client": 7
+        }
+      },
+      {
+        "command": "Concede",
+        "scenario": "attached",
+        "outcome": "pass",
+        "journalEnabled": true,
+        "lastReplay": {
+          "from": 0,
+          "count": 2,
+          "replaced": true
+        },
+        "beforeHostEvents": 2,
+        "beforeClientEvents": 2,
+        "retriesAtFirstReconnect": 0,
+        "retryUsedOriginalId": null,
+        "replyFrames": [],
+        "appended": [],
+        "pendingAfter": 0,
+        "collision": false,
+        "after": {
+          "store": 2,
+          "host": 2,
+          "journalRevision": 2,
+          "client": 2
+        }
+      },
+      {
+        "command": "Concede",
+        "scenario": "no-rewind",
+        "outcome": "pass",
+        "journalEnabled": true,
+        "lastReplay": {
+          "count": 0,
+          "replaced": false
+        },
+        "beforeHostEvents": 7,
+        "beforeClientEvents": 7,
+        "retriesAtFirstReconnect": 1,
+        "retryUsedOriginalId": true,
+        "replyFrames": ["Event"],
+        "appended": ["game_ended"],
+        "pendingAfter": 0,
+        "collision": false,
+        "after": {
+          "store": 8,
+          "host": 8,
+          "journalRevision": 8,
+          "client": 8
+        }
+      },
+      {
+        "command": "Concede",
+        "scenario": "issued-after-push",
+        "outcome": "pass",
+        "journalEnabled": true,
+        "lastReplay": {
+          "from": 0,
+          "count": 2,
+          "replaced": false
+        },
+        "beforeHostEvents": 2,
+        "beforeClientEvents": 2,
+        "retriesAtFirstReconnect": 1,
+        "retryUsedOriginalId": true,
+        "replyFrames": ["Event"],
+        "appended": ["game_ended"],
+        "pendingAfter": 0,
+        "collision": false,
+        "after": {
+          "store": 3,
+          "host": 3,
+          "journalRevision": 3,
+          "client": 3
+        }
+      },
+      {
+        "command": "AdvancePhase",
+        "scenario": "offline",
+        "outcome": "fail",
+        "journalEnabled": true,
+        "lastReplay": {
+          "from": 0,
+          "count": 2,
+          "replaced": false
+        },
+        "beforeHostEvents": 2,
+        "beforeClientEvents": 7,
+        "retriesAtFirstReconnect": 1,
+        "retryUsedOriginalId": true,
+        "replyFrames": ["Event"],
+        "appended": ["initiative_rolled"],
+        "pendingAfter": 1,
+        "collision": true,
+        "after": {
+          "store": 3,
+          "host": 3,
+          "journalRevision": 3,
+          "client": 7
+        }
+      },
+      {
+        "command": "AdvancePhase",
+        "scenario": "attached",
+        "outcome": "pass",
+        "journalEnabled": true,
+        "lastReplay": {
+          "from": 0,
+          "count": 2,
+          "replaced": true
+        },
+        "beforeHostEvents": 2,
+        "beforeClientEvents": 2,
+        "retriesAtFirstReconnect": 0,
+        "retryUsedOriginalId": null,
+        "replyFrames": [],
+        "appended": [],
+        "pendingAfter": 0,
+        "collision": false,
+        "after": {
+          "store": 2,
+          "host": 2,
+          "journalRevision": 2,
+          "client": 2
+        }
+      },
+      {
+        "command": "AdvancePhase",
+        "scenario": "no-rewind",
+        "outcome": "pass",
+        "journalEnabled": true,
+        "lastReplay": {
+          "count": 0,
+          "replaced": false
+        },
+        "beforeHostEvents": 7,
+        "beforeClientEvents": 7,
+        "retriesAtFirstReconnect": 1,
+        "retryUsedOriginalId": true,
+        "replyFrames": ["Event"],
+        "appended": ["phase_changed"],
+        "pendingAfter": 0,
+        "collision": false,
+        "after": {
+          "store": 8,
+          "host": 8,
+          "journalRevision": 8,
+          "client": 8
+        }
+      },
+      {
+        "command": "AdvancePhase",
+        "scenario": "issued-after-push",
+        "outcome": "pass",
+        "journalEnabled": true,
+        "lastReplay": {
+          "from": 0,
+          "count": 2,
+          "replaced": false
+        },
+        "beforeHostEvents": 2,
+        "beforeClientEvents": 2,
+        "retriesAtFirstReconnect": 1,
+        "retryUsedOriginalId": true,
+        "replyFrames": ["Event"],
+        "appended": ["initiative_rolled"],
+        "pendingAfter": 0,
+        "collision": false,
+        "after": {
+          "store": 3,
+          "host": 3,
+          "journalRevision": 3,
+          "client": 3
+        }
+      },
+      {
+        "command": "Delivered",
+        "scenario": "offline",
+        "outcome": "fail",
+        "journalEnabled": true,
+        "lastReplay": {
+          "from": 0,
+          "count": 2,
+          "replaced": false
+        },
+        "beforeHostEvents": 2,
+        "beforeClientEvents": 7,
+        "retriesAtFirstReconnect": 1,
+        "retryUsedOriginalId": true,
+        "replyFrames": ["STORE_FAILURE"],
+        "appended": ["initiative_rolled"],
+        "pendingAfter": 0,
+        "collision": false,
+        "after": {
+          "store": 3,
+          "host": 2,
+          "journalRevision": 2,
+          "client": 7
+        },
+        "stampInReplay": false,
+        "furtherReconnects": []
+      },
+      {
+        "command": "Delivered",
+        "scenario": "no-rewind",
+        "outcome": "fail",
+        "journalEnabled": true,
+        "lastReplay": {
+          "from": 7,
+          "count": 1,
+          "replaced": false
+        },
+        "beforeHostEvents": 8,
+        "beforeClientEvents": 8,
+        "retriesAtFirstReconnect": 1,
+        "retryUsedOriginalId": true,
+        "replyFrames": [],
+        "appended": [],
+        "pendingAfter": 1,
+        "collision": false,
+        "after": {
+          "store": 8,
+          "host": 8,
+          "journalRevision": 8,
+          "client": 8
+        },
+        "stampInReplay": true,
+        "furtherReconnects": [
+          {
+            "resends": 1,
+            "pending": 1,
+            "total": 8
+          },
+          {
+            "resends": 1,
+            "pending": 1,
+            "total": 8
+          }
+        ]
+      },
+      {
+        "command": "None",
+        "scenario": "offline",
+        "outcome": "fail",
+        "journalEnabled": true,
+        "lastReplay": {
+          "from": 0,
+          "count": 2,
+          "replaced": false
+        },
+        "beforeHostEvents": 2,
+        "beforeClientEvents": 7,
+        "retriesAtFirstReconnect": 0,
+        "retryUsedOriginalId": null,
+        "replyFrames": ["Event"],
+        "appended": ["initiative_rolled"],
+        "pendingAfter": 0,
+        "collision": true,
+        "after": {
+          "store": 3,
+          "host": 3,
+          "journalRevision": 3,
+          "client": 7
+        }
+      },
+      {
+        "command": "None",
+        "scenario": "attached",
+        "outcome": "pass",
+        "journalEnabled": true,
+        "lastReplay": {
+          "from": 0,
+          "count": 2,
+          "replaced": true
+        },
+        "beforeHostEvents": 2,
+        "beforeClientEvents": 2,
+        "retriesAtFirstReconnect": 0,
+        "retryUsedOriginalId": null,
+        "replyFrames": ["Event"],
+        "appended": ["initiative_rolled"],
+        "pendingAfter": 0,
+        "collision": false,
+        "after": {
+          "store": 3,
+          "host": 3,
+          "journalRevision": 3,
+          "client": 3
+        }
+      },
+      {
+        "command": "Concede",
+        "scenario": "default",
+        "outcome": "pass",
+        "journalEnabled": false,
+        "lastReplay": {
+          "count": 0,
+          "replaced": false
+        },
+        "beforeHostEvents": 7,
+        "beforeClientEvents": 7,
+        "retriesAtFirstReconnect": 1,
+        "retryUsedOriginalId": true,
+        "replyFrames": ["Event"],
+        "appended": ["game_ended"],
+        "pendingAfter": 0,
+        "collision": false,
+        "after": {
+          "store": 8,
+          "host": 8,
+          "journalRevision": null,
+          "client": 8
+        }
+      },
+      {
+        "command": "AdvancePhase",
+        "scenario": "default",
+        "outcome": "pass",
+        "journalEnabled": false,
+        "lastReplay": {
+          "count": 0,
+          "replaced": false
+        },
+        "beforeHostEvents": 7,
+        "beforeClientEvents": 7,
+        "retriesAtFirstReconnect": 1,
+        "retryUsedOriginalId": true,
+        "replyFrames": ["Event"],
+        "appended": ["phase_changed"],
+        "pendingAfter": 0,
+        "collision": false,
+        "after": {
+          "store": 8,
+          "host": 8,
+          "journalRevision": null,
+          "client": 8
+        }
+      },
+      {
+        "command": "Delivered",
+        "scenario": "default",
+        "outcome": "pass",
+        "journalEnabled": false,
+        "lastReplay": {
+          "from": 7,
+          "count": 1,
+          "replaced": false
+        },
+        "beforeHostEvents": 8,
+        "beforeClientEvents": 8,
+        "retriesAtFirstReconnect": 1,
+        "retryUsedOriginalId": true,
+        "replyFrames": ["DUPLICATE_INTENT"],
+        "appended": [],
+        "pendingAfter": 0,
+        "collision": false,
+        "after": {
+          "store": 8,
+          "host": 8,
+          "journalRevision": null,
+          "client": 8
+        },
+        "stampInReplay": true,
+        "furtherReconnects": [
+          {
+            "resends": 0,
+            "pending": 0,
+            "total": 8
+          },
+          {
+            "resends": 0,
+            "pending": 0,
+            "total": 8
+          }
+        ]
+      }
+    ],
+    "recoveryDiagnostics": [
+      {
+        "command": "AdvancePhase",
+        "mode": "offline",
+        "lastRecovery": null,
+        "beforeStore": 3,
+        "beforeHost": 3,
+        "beforeRevision": 3,
+        "reopenedStore": 3,
+        "reopenedRevision": 3,
+        "afterSweepStore": 3,
+        "recoveredEvents": 3,
+        "recoveredAuthority": true,
+        "recoveredRevision": 3,
+        "failed": 0,
+        "blocked": []
+      },
+      {
+        "command": "AdvancePhase",
+        "mode": "attached",
+        "lastRecovery": null,
+        "beforeStore": 2,
+        "beforeHost": 2,
+        "beforeRevision": 2,
+        "reopenedStore": 2,
+        "reopenedRevision": 2,
+        "afterSweepStore": 2,
+        "recoveredEvents": 2,
+        "recoveredAuthority": true,
+        "recoveredRevision": 2,
+        "failed": 0,
+        "blocked": []
+      },
+      {
+        "command": "Delivered",
+        "mode": "offline",
+        "lastRecovery": {
+          "kind": "persistence-failure",
+          "reason": "journal-mirror:duplicate-command"
+        },
+        "beforeStore": 3,
+        "beforeHost": 2,
+        "beforeRevision": 2,
+        "reopenedStore": 3,
+        "reopenedRevision": 2,
+        "afterSweepStore": 2,
+        "recoveredEvents": 2,
+        "recoveredAuthority": true,
+        "recoveredRevision": 2,
+        "failed": 0,
+        "blocked": []
+      },
+      {
+        "command": "Delivered",
+        "mode": "no-rewind",
+        "lastRecovery": null,
+        "beforeStore": 8,
+        "beforeHost": 8,
+        "beforeRevision": 8,
+        "reopenedStore": 8,
+        "reopenedRevision": 8,
+        "afterSweepStore": 8,
+        "recoveredEvents": 8,
+        "recoveredAuthority": true,
+        "recoveredRevision": 8,
+        "failed": 0,
+        "blocked": []
+      }
+    ]
+  },
+  "turns": {
+    "configurations": 16,
+    "roundTrips": 264,
+    "paths": {
+      "movement > weapon_attack > physical_attack > heat": 4,
+      "movement > early_melee > weapon_attack > physical_attack > heat": 12
+    },
+    "scope": "Two units. Pass all attacks. Round trips at setup and command boundaries through entry to Heat."
+  },
+  "coverageControls": {
+    "directFile": {
+      "name": "unitSaveState.ts",
+      "exit": 0,
+      "called": 4,
+      "exports": 5,
+      "distinct": 0,
+      "skipped": "transitionUnitSaveState",
+      "argumentLists": 2606433984,
+      "limit": 1000000
+    },
+    "async": {
+      "exit": 0,
+      "called": 2,
+      "exports": 3,
+      "skipped": "finishSave"
+    },
+    "platforms": {
+      "Windows Node 22.22.0 and 24.15.0": "CLI file read failed, exit 255. In-memory API worked on sampled models. Full set on 24.15.0.",
+      "WSL2 Ubuntu 24.04 Node 22.23.2": "CLI worked for save, map and turn and detected their planted faults."
+    }
+  },
+  "readingModels": "Distinct counts on failures are counts at detection. Safety and progress are different properties. A missing nativeSafety section means no paired run. Expected violations include deliberate mutations and design alternatives. The skips case is a negative control.",
+  "models": [
+    {
+      "model": "save-mutant",
+      "status": "invariant-violation",
+      "distinct": 7,
+      "called": 4,
+      "functions": 4,
+      "violation": "cleanMeansSaved",
+      "actions": ["beginSave", "edit", "finishSave"],
+      "nativeSafety": {
+        "states": 7,
+        "properties": ["cleanMeansSaved"],
+        "violation": "cleanMeansSaved"
+      }
+    },
+    {
+      "model": "save",
+      "status": "success",
+      "distinct": 22,
+      "called": 4,
+      "functions": 4,
+      "nativeSafety": {
+        "states": 22,
+        "properties": ["cleanMeansSaved"],
+        "violation": null
+      }
+    },
+    {
+      "model": "save-transition-mutant",
+      "status": "invariant-violation",
+      "distinct": 2,
+      "called": 4,
+      "functions": 4,
+      "violation": "consistentOutcome",
+      "actions": ["toggleEdit"],
+      "nativeSafety": {
+        "states": 2,
+        "properties": ["consistentOutcome"],
+        "violation": "consistentOutcome"
+      }
+    },
+    {
+      "model": "save-transition",
+      "status": "success",
+      "distinct": 8,
+      "called": 4,
+      "functions": 4,
+      "nativeSafety": {
+        "states": 8,
+        "properties": ["consistentOutcome"],
+        "violation": null
+      }
+    },
+    {
+      "model": "map-mutant",
+      "status": "invariant-violation",
+      "distinct": 7,
+      "called": 5,
+      "functions": 5,
+      "violation": "onlyAuthorizedModels",
+      "actions": ["changeMode", "flipCurrentSides"],
+      "nativeSafety": {
+        "states": 7,
+        "properties": ["onlyAuthorizedModels"],
+        "violation": "onlyAuthorizedModels"
+      }
+    },
+    {
+      "model": "map",
+      "status": "success",
+      "distinct": 16,
+      "called": 5,
+      "functions": 5,
+      "nativeSafety": {
+        "states": 16,
+        "properties": ["onlyAuthorizedModels"],
+        "violation": null
+      }
+    },
+    {
+      "model": "turn-mutant",
+      "status": "liveness-violation",
+      "distinct": 4,
+      "called": 2,
+      "functions": 2,
+      "violation": "reachesHeat",
+      "loopStart": 1,
+      "actions": ["advance", "advance"]
+    },
+    {
+      "model": "turn",
+      "status": "success",
+      "distinct": 5,
+      "called": 2,
+      "functions": 2
+    },
+    {
+      "model": "rewind",
+      "status": "invariant-violation",
+      "distinct": 10,
+      "called": 6,
+      "functions": 6,
+      "violation": "noOldOrderAfterReplacement",
+      "actions": ["disconnect", "rewind", "rejoin", "replayEnd"],
+      "nativeSafety": {
+        "states": 10,
+        "properties": ["noOldOrderAfterReplacement", "retriesSameStream"],
+        "violation": "noOldOrderAfterReplacement"
+      }
+    },
+    {
+      "model": "branch-existing",
+      "status": "invariant-violation",
+      "distinct": 21,
+      "called": 8,
+      "functions": 8,
+      "violation": "mirrorIsCurrent",
+      "actions": ["disconnect", "rewind", "rejoin", "replayEnd"],
+      "nativeSafety": {
+        "states": 21,
+        "properties": ["noStaleRetry", "keepCurrentOrder", "mirrorIsCurrent"],
+        "violation": "mirrorIsCurrent"
+      }
+    },
+    {
+      "model": "branch-always",
+      "status": "invariant-violation",
+      "distinct": 22,
+      "called": 8,
+      "functions": 8,
+      "violation": "keepCurrentOrder",
+      "actions": ["rewind", "issue", "disconnect", "rejoin", "replayEnd"],
+      "nativeSafety": {
+        "states": 22,
+        "properties": ["noStaleRetry", "keepCurrentOrder", "mirrorIsCurrent"],
+        "violation": "keepCurrentOrder"
+      }
+    },
+    {
+      "model": "branch-identity",
+      "status": "success",
+      "distinct": 22,
+      "called": 8,
+      "functions": 8,
+      "nativeSafety": {
+        "states": 22,
+        "properties": ["noStaleRetry", "keepCurrentOrder", "mirrorIsCurrent"],
+        "violation": null
+      }
+    },
+    {
+      "model": "receipt-existing",
+      "status": "liveness-violation",
+      "distinct": 8,
+      "called": 6,
+      "functions": 6,
+      "violation": "settles",
+      "loopStart": 3,
+      "actions": ["applyStampedEvent", "endReplay", "serveRetry", "heartbeat"],
+      "nativeSafety": {
+        "states": 8,
+        "properties": ["receiptIsRequired"],
+        "violation": null
+      }
+    },
+    {
+      "model": "receipt-ack",
+      "status": "success",
+      "distinct": 6,
+      "called": 6,
+      "functions": 6,
+      "nativeSafety": {
+        "states": 6,
+        "properties": ["receiptIsRequired"],
+        "violation": null
+      }
+    },
+    {
+      "model": "settlement",
+      "status": "liveness-violation",
+      "distinct": 20,
+      "called": 7,
+      "functions": 7,
+      "violation": "settles",
+      "loopStart": 4,
+      "actions": ["heartbeat", "replay", "finishReplay", "serve", "heartbeat"],
+      "nativeSafety": {
+        "states": 20,
+        "properties": ["once", "noEarlyClear"],
+        "violation": null
+      }
+    },
+    {
+      "model": "settlement-visible",
+      "status": "liveness-violation",
+      "distinct": 14,
+      "called": 7,
+      "functions": 7,
+      "violation": "settles",
+      "loopStart": 4,
+      "actions": ["heartbeat", "replay", "finishReplay", "serve", "heartbeat"],
+      "nativeSafety": {
+        "states": 14,
+        "properties": ["once", "noEarlyClear"],
+        "violation": null
+      }
+    },
+    {
+      "model": "settlement-stamp",
+      "status": "liveness-violation",
+      "distinct": 18,
+      "called": 7,
+      "functions": 7,
+      "violation": "settles",
+      "loopStart": 4,
+      "actions": ["replay", "heartbeat", "finishReplay", "serve", "heartbeat"],
+      "nativeSafety": {
+        "states": 18,
+        "properties": ["once", "noEarlyClear"],
+        "violation": null
+      }
+    },
+    {
+      "model": "settlement-stamp-visible",
+      "status": "success",
+      "distinct": 12,
+      "called": 7,
+      "functions": 7,
+      "nativeSafety": {
+        "states": 12,
+        "properties": ["once", "noEarlyClear"],
+        "violation": null
+      }
+    },
+    {
+      "model": "settlement-unfair",
+      "status": "liveness-violation",
+      "distinct": 20,
+      "called": 7,
+      "functions": 7,
+      "violation": "settles",
+      "loopStart": 3,
+      "actions": ["heartbeat", "replay", "finishReplay", "heartbeat"]
+    },
+    {
+      "model": "settlement-answer",
+      "status": "success",
+      "distinct": 20,
+      "called": 7,
+      "functions": 7,
+      "nativeSafety": {
+        "states": 20,
+        "properties": ["once", "noEarlyClear"],
+        "violation": null
+      }
+    },
+    {
+      "model": "skips",
+      "status": "success",
+      "distinct": 2,
+      "called": 2,
+      "functions": 3,
+      "note": "tla-ts calls no finishSave: it is async"
+    }
+  ]
+}

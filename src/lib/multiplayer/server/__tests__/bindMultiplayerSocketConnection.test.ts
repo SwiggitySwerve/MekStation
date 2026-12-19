@@ -267,6 +267,8 @@ describe('bindMultiplayerSocketConnection', () => {
       undefined,
       // Legacy clients omit their reader capability (effective maximum 1).
       undefined,
+      // No held generation on a legacy join.
+      undefined,
     );
     expect(socket.closes).toEqual([]);
   });
@@ -300,6 +302,7 @@ describe('bindMultiplayerSocketConnection', () => {
       intent,
       'conn-host',
       'pid_host',
+      'socket',
     );
     expect(socket.closes).toEqual([]);
   });
