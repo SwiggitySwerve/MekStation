@@ -122,6 +122,10 @@ scripts/**
 !scripts/qc/
 !scripts/qc/**
 !scripts/verification/
+!scripts/verification/*.mjs
+!scripts/verification/README.md
+!scripts/verification/models/
+!scripts/verification/models/*.tla.ts.txt
 !scripts/verification/combat-reconnect/
 !scripts/verification/combat-reconnect/**
 !scripts/release/

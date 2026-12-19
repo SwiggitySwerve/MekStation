@@ -54,13 +54,13 @@ export interface ITurnModelState {
   readonly checkpoints: readonly IGameSession[];
 }
 
-const ACTION_PHASES: ReadonlySet<Phase> = new Set([
+export const ACTION_PHASES: ReadonlySet<Phase> = new Set([
   Phase.Movement,
   Phase.WeaponAttack,
   Phase.PhysicalAttack,
 ]);
 /** Event types that consume a unit's slot, as recorded in the log. */
-const SLOT_EVENTS: ReadonlySet<Event> = new Set([
+export const SLOT_EVENTS: ReadonlySet<Event> = new Set([
   Event.MovementLocked,
   Event.AttackLocked,
   Event.PhysicalAttackLocked,
@@ -188,7 +188,7 @@ function alternatesFrom(sides: readonly Side[], first: Side): boolean {
 
 // ---------------------------------------------------------------- rebuild
 
-function rebuild(session: IGameSession, events = session.events) {
+export function rebuild(session: IGameSession, events = session.events) {
   return hydrateGameSessionFromEvents(
     session.id,
     JSON.parse(JSON.stringify(events)) as IGameEvent[],
@@ -259,6 +259,25 @@ function orderAlternates(s: IGameSession): string | null {
   const first = s.currentState.firstMover;
   if (!first) return 'action window without a chosen first mover';
   const order = getPhaseActivationOrder(s);
+  const window = currentWindow(s.events);
+  // Damage can remove the first mover from the displayed order after all
+  // slots have been taken. The slot log still has to alternate. The units
+  // left in the resolved window must retain that relative order.
+  if (
+    window.some(
+      (e) =>
+        e.type === Event.AttackResolved ||
+        e.type === Event.PhysicalAttackResolved,
+    )
+  ) {
+    const remaining = window
+      .filter((event) => SLOT_EVENTS.has(event.type))
+      .map((event) => event.actorId)
+      .filter((id) => id !== undefined && order.includes(id));
+    return isDeepStrictEqual(remaining, order)
+      ? null
+      : `resolved order ${order.join(',')} differs from slots ${remaining.join(',')}`;
+  }
   return alternatesFrom(
     order.map((id) => sideOf(s, id)),
     first,
@@ -380,12 +399,14 @@ function unitEventsByActive(
 function everyEventPrefix(
   from: ITurnModelState,
   to: ITurnModelState,
+  extra?: (session: IGameSession) => string | null,
 ): string | null {
   const { events } = to.session;
   const checkpoints = new Map(to.checkpoints.map((c) => [c.events.length, c]));
   for (let n = from.session.events.length + 1; n < events.length; n += 1) {
     const prefix = rebuild(to.session, events.slice(0, n));
     const failure =
+      extra?.(prefix) ??
       turnShape(prefix) ??
       schedulerConsistent(prefix) ??
       orderAlternates(prefix) ??
@@ -437,7 +458,7 @@ function nextTurnReset(
 function transition(
   name: string,
   find: (from: ITurnModelState, to: ITurnModelState) => string | null,
-): ITransitionInvariant<ITurnModelState, TurnAction> {
+): ITransitionInvariant<ITurnModelState, unknown> {
   return {
     name,
     check: (from, _action, to) => find(from, to) === null,
@@ -445,12 +466,18 @@ function transition(
   };
 }
 
-export const TRANSITION_INVARIANTS: readonly ITransitionInvariant<
-  ITurnModelState,
-  TurnAction
->[] = [
-  transition('events-append-only', appendOnly),
-  transition('unit-commands-by-active-unit', unitEventsByActive),
-  transition('next-turn-reset', nextTurnReset),
-  transition('every-event-prefix-rebuilds', everyEventPrefix),
-];
+/** The two turn models share one event walk, with optional extra checks. */
+export function turnTransitions(
+  extra?: (session: IGameSession) => string | null,
+) {
+  return [
+    transition('events-append-only', appendOnly),
+    transition('unit-commands-by-active-unit', unitEventsByActive),
+    transition('next-turn-reset', nextTurnReset),
+    transition('every-event-prefix-rebuilds', (from, to) =>
+      everyEventPrefix(from, to, extra),
+    ),
+  ] as const;
+}
+
+export const TRANSITION_INVARIANTS = turnTransitions();

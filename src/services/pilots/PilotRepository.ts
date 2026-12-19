@@ -43,6 +43,20 @@ import {
   PILOT_REVIVAL_ERROR,
 } from './pilotStatus';
 
+function databaseErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'message' in error &&
+    typeof (error as { message: unknown }).message === 'string' &&
+    (error as { message: string }).message.length > 0
+  ) {
+    return (error as { message: string }).message;
+  }
+  return 'Unknown error';
+}
+
 // =============================================================================
 // Result Types
 // =============================================================================
@@ -154,7 +168,7 @@ export class PilotRepository implements IPilotRepository {
 
       return { success: true, id };
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
+      const message = databaseErrorMessage(error);
       return {
         success: false,
         error: `Failed to create pilot: ${message}`,
@@ -210,7 +224,7 @@ export class PilotRepository implements IPilotRepository {
 
       return { success: true, id };
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
+      const message = databaseErrorMessage(error);
       return {
         success: false,
         error: `Failed to update pilot: ${message}`,
@@ -237,7 +251,7 @@ export class PilotRepository implements IPilotRepository {
       db.prepare('DELETE FROM pilots WHERE id = ?').run(id);
       return { success: true, id };
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
+      const message = databaseErrorMessage(error);
       return {
         success: false,
         error: `Failed to delete pilot: ${message}`,
@@ -330,7 +344,7 @@ export class PilotRepository implements IPilotRepository {
 
       return { success: true, id: pilotId };
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
+      const message = databaseErrorMessage(error);
       return {
         success: false,
         error: `Failed to add ability: ${message}`,
@@ -362,7 +376,7 @@ export class PilotRepository implements IPilotRepository {
       ).run(amount, now, pilotId);
       return { success: true, id: pilotId };
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
+      const message = databaseErrorMessage(error);
       return {
         success: false,
         error: `Failed to refund XP: ${message}`,
@@ -386,7 +400,7 @@ export class PilotRepository implements IPilotRepository {
       ).run(pilotId, abilityId);
       return { success: true, id: pilotId };
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
+      const message = databaseErrorMessage(error);
       return {
         success: false,
         error: `Failed to remove ability: ${message}`,

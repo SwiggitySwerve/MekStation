@@ -4,14 +4,11 @@
  * Two responsibilities:
  *   1. Expire contracts whose `endDate` has passed (legacy behaviour
  *      from Phase 2; preserved via `processContracts`).
- *   2. Per `wire-encounter-to-campaign-round-trip` Wave 5 §9: close
- *      contracts the post-battle processor flagged as fulfilled. This
- *      means applying final payment, recording the closure as a day
- *      event, and clearing the fulfilled queue so the close is
- *      idempotent across re-runs.
+ *   2. Pay readable, unposted entries in the legacy fulfillment queue.
+ *      Current battle outcomes already post their payments at apply time.
  *
  * The processor reads two campaign-extension fields:
- *   - `pendingFulfilledContractIds`: queue maintained by post-battle.
+ *   - `pendingFulfilledContractIds`: legacy queue, possibly with repeats.
  *   - `processedFulfilledContractIds`: ledger of contracts already
  *     closed, so re-emitted bus events don't double-pay.
  *
@@ -20,7 +17,7 @@
  * present (we emit a `contract_closed` event with the success modifier)
  * so the standing processor can pick it up downstream.
  *
- * @spec openspec/changes/wire-encounter-to-campaign-round-trip/specs/contract-types/spec.md
+ * @spec openspec/specs/contract-types/spec.md
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -108,15 +105,16 @@ export const contractProcessor: IDayProcessor = {
       balance = closure.balance;
       transactions = closure.transactions;
       events.push(closure.event);
+      // A legacy queue can repeat an ID within this same day. Only a
+      // successful closure consumes it, so inert contracts stay pending.
+      alreadyClosed.add(contractId);
       closedThisRun.push(contractId);
     }
 
     // -----------------------------------------------------------------
     // Build the updated campaign object.
     // -----------------------------------------------------------------
-    const remainingPending = pending.filter(
-      (id) => !alreadyClosed.has(id) && !closedThisRun.includes(id),
-    );
+    const remainingPending = pending.filter((id) => !alreadyClosed.has(id));
     const nextProcessedFulfilled = [
       ...(extended.processedFulfilledContractIds ?? []),
       ...closedThisRun,

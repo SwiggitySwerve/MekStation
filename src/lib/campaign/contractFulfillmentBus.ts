@@ -1,13 +1,9 @@
 /**
  * Contract Fulfillment Bus
  *
- * Per `wire-encounter-to-campaign-round-trip` Wave 5 §9: an in-process
- * pub/sub channel that lets `postBattleProcessor` notify
- * `contractProcessor` (and any other listeners — e.g., the audit-feed
- * builder, multiplayer-broadcast layer) when a contract has been
- * fulfilled. Fulfillment here means the post-battle processor flipped
- * the contract's `MissionStatus` to a terminal value (SUCCESS, FAILED,
- * PARTIAL).
+ * An in-process pub/sub channel that lets `postBattleProcessor` notify
+ * observers when a contract reaches a terminal `MissionStatus` (SUCCESS,
+ * FAILED or PARTIAL).
  *
  * Like {@link import('@/engine/combatOutcomeBus').ICombatOutcomeReadyEvent},
  * the bus is intentionally narrow:
@@ -16,8 +12,9 @@
  *   - dedupe is the SUBSCRIBER's responsibility — the publisher emits
  *     once per fulfillment and re-emits on retry.
  *
- * The contractProcessor maintains a `pendingFulfilledContractIds` set
- * on the campaign extension and treats consumption as idempotent.
+ * The outcome plan already includes the payment. The day processor
+ * accepts a separate legacy queue and ignores previously paid IDs.
+ * @spec openspec/specs/contract-types/spec.md
  *
  * @module lib/campaign/contractFulfillmentBus
  */
