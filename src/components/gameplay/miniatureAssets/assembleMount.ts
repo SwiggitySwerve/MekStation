@@ -7,10 +7,10 @@
  */
 import type { IAuthoredPart } from '../miniatureWorkshop/sculpture/surface';
 import type { IMiniatureSurface, MiniatureLevel } from './format';
-import type { IPieceLibrary } from './pieceLibrary';
 
 import { MechPartMaterial as M } from '../tabletop/mechKitParts';
 import { partsFromSurfaces } from './decode';
+import { isForbiddenPieceMaterial, type IPieceLibrary } from './pieceLibrary';
 import { merge, surfaceDigest } from './surfaces';
 
 export enum AssemblyCheck {
@@ -19,6 +19,7 @@ export enum AssemblyCheck {
   UNKNOWN_PIECE = 'unknown-piece',
   MISSING_GROUP = 'missing-group',
   GLINT = 'glint',
+  HELMET = 'helmet',
   DIGEST = 'digest',
 }
 
@@ -103,7 +104,8 @@ export function assembleMountSurfaces(
     }
   }
 
-  // 4. Reject pose groups absent from the body and cockpit glass (Glint)
+  // 4. Reject pose groups absent from the body and forbidden piece materials
+  // (Helmet at all levels, Glint at board level; studio Glint optics permitted).
   const bodyGroups = new Set(orderedBody.map((s) => s.group));
   for (const surface of resolvedPieceSurfaces) {
     if (!bodyGroups.has(surface.group)) {
@@ -112,10 +114,12 @@ export function assembleMountSurfaces(
         `piece surface uses group "${surface.group}" absent from body ${library.bodyId}`,
       );
     }
-    if (surface.material === M.Glint) {
+    if (isForbiddenPieceMaterial(surface.material, level)) {
       fail(
-        AssemblyCheck.GLINT,
-        `piece surface in library ${library.bodyId} uses forbidden Glint material`,
+        surface.material === M.Helmet
+          ? AssemblyCheck.HELMET
+          : AssemblyCheck.GLINT,
+        `piece surface in library ${library.bodyId} uses forbidden ${surface.material} material at ${level} level`,
       );
     }
   }

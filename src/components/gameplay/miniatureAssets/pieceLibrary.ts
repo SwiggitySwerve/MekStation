@@ -50,6 +50,17 @@ export interface IPieceLibrary {
 const VALID_GROUPS: ReadonlySet<string> = new Set(Object.values(G));
 const VALID_MATERIALS: ReadonlySet<string> = new Set(Object.values(M));
 
+/** Materials forbidden in weapon-mount piece surfaces: `Helmet` (head/cockpit
+ * shell) at both levels, and `Glint` at `board` level (`guns.ts:118-121`
+ * legitimately sculpts weapon-optic specular highlights with `Glint` at
+ * `studio` detail). */
+export function isForbiddenPieceMaterial(
+  material: M,
+  level: MiniatureLevel,
+): boolean {
+  return material === M.Helmet || (material === M.Glint && level === 'board');
+}
+
 const surfaceEntrySchema = z.strictObject({
   group: z.enum(G),
   material: z.enum(M),
@@ -125,8 +136,10 @@ export function encodePieceLibrary(input: {
         throw Error(
           'Unknown piece library material: ' + String(surface.material),
         );
-      if (surface.material === M.Glint)
-        throw Error('Piece library forbids Glint material');
+      if (isForbiddenPieceMaterial(surface.material, input.level))
+        throw Error(
+          `Piece library forbids ${surface.material} material at ${input.level} level`,
+        );
       if (
         surface.positions.length !== surface.normals.length ||
         surface.positions.length % 3 !== 0 ||
@@ -240,8 +253,10 @@ export function decodePieceLibrary(
       throw Error('Duplicate piece library key: ' + piece.key);
     const decodedSurfaces: IMiniatureSurface[] = [];
     for (const entry of piece.surfaces) {
-      if (entry.material === M.Glint)
-        throw Error('Piece library forbids Glint material');
+      if (isForbiddenPieceMaterial(entry.material, header.level))
+        throw Error(
+          `Piece library forbids ${entry.material} material at ${header.level} level`,
+        );
       if (entry.indexCount % 3 !== 0)
         throw Error('Incomplete piece library triangles');
       if (entry.byteOffset % 4 !== 0)

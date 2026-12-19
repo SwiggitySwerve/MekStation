@@ -246,6 +246,59 @@ describe('MKPL piece library codec', () => {
       }),
     ).toThrow(/glint/i);
 
+    const helmetPiece = patchHeaderJson(encoded, (h) => {
+      (
+        h.pieces as { surfaces: { material: string }[] }[]
+      )[0].surfaces[0].material = M.Helmet;
+    });
+    expect(() =>
+      decodePieceLibrary(helmetPiece, {
+        bodyId: 'panther-bare',
+        level: 'board',
+      }),
+    ).toThrow(/helmet/i);
+
+    const studioHelmet = encodePieceLibrary({
+      ...baseInput,
+      level: 'studio',
+    });
+    const patchedStudioHelmet = patchHeaderJson(studioHelmet, (h) => {
+      (
+        h.pieces as { surfaces: { material: string }[] }[]
+      )[0].surfaces[0].material = M.Helmet;
+    });
+    expect(() =>
+      decodePieceLibrary(patchedStudioHelmet, {
+        bodyId: 'panther-bare',
+        level: 'studio',
+      }),
+    ).toThrow(/helmet/i);
+
+    expect(() =>
+      encodePieceLibrary({
+        ...baseInput,
+        level: 'board',
+        pieces: [
+          {
+            key: 'right-arm|glint@1',
+            surfaces: [makeSurface(G.Upper, M.Glint, 1)],
+          },
+        ],
+      }),
+    ).toThrow(/glint/i);
+    expect(() =>
+      encodePieceLibrary({
+        ...baseInput,
+        level: 'studio',
+        pieces: [
+          {
+            key: 'head|helmet@1',
+            surfaces: [makeSurface(G.Upper, M.Helmet, 1)],
+          },
+        ],
+      }),
+    ).toThrow(/helmet/i);
+
     const badOrder = patchHeaderJson(encoded, (h) => {
       h.bodyOrder = ['lower/frame', 'middle/armor'];
     });
@@ -260,6 +313,29 @@ describe('MKPL piece library codec', () => {
     expect(() =>
       decodePieceLibrary(dupKey, { bodyId: 'panther-bare', level: 'board' }),
     ).toThrow(/duplicate/i);
+  });
+
+  it('permits Glint weapon-optic highlights at studio level while rejecting Helmet', () => {
+    const studioEncoded = encodePieceLibrary({
+      bodyId: 'panther-bare',
+      level: 'studio',
+      bodyOrder: ['lower/frame', 'upper/armor'],
+      pieces: [
+        {
+          key: 'right-arm|ppc@1',
+          surfaces: [
+            makeSurface(G.Upper, M.Weapon, 0.25),
+            makeSurface(G.Upper, M.Glint, 0.5),
+          ],
+        },
+      ],
+    });
+    const decoded = decodePieceLibrary(studioEncoded, {
+      bodyId: 'panther-bare',
+      level: 'studio',
+    });
+    const surfaces = decoded.pieces.get('right-arm|ppc@1')!;
+    expect(surfaces.map((s) => s.material)).toEqual([M.Weapon, M.Glint]);
   });
 
   it('rejects out-of-bounds index, misaligned byteOffset, and range past end', () => {

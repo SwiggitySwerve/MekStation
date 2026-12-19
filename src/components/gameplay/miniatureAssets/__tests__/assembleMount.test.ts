@@ -203,7 +203,7 @@ describe('assembleMount and assembleMountSurfaces', () => {
     );
   });
 
-  it('rejects a piece surface with Glint material with AssemblyCheck.GLINT', () => {
+  it('rejects Glint at board level, rejects Helmet at both levels, and accepts Glint weapon optics at studio level', () => {
     const glintLib: IPieceLibrary = {
       ...library,
       pieces: new Map([['bad-glint|visor@1', [tri(G.Upper, M.Glint, 10)]]]),
@@ -220,6 +220,73 @@ describe('assembleMount and assembleMountSurfaces', () => {
         }),
       AssemblyCheck.GLINT,
     );
+
+    const helmetLibBoard: IPieceLibrary = {
+      ...library,
+      pieces: new Map([['bad-helmet|head@1', [tri(G.Upper, M.Helmet, 10)]]]),
+    };
+    expectCheck(
+      () =>
+        assembleMountSurfaces({
+          mountId: 'trial-panther-9r',
+          level: 'board',
+          body: bodySurfaces,
+          library: helmetLibBoard,
+          pieces: ['bad-helmet|head@1'],
+          surfaceHash: expectedHash,
+        }),
+      AssemblyCheck.HELMET,
+    );
+
+    const helmetLibStudio: IPieceLibrary = {
+      ...library,
+      level: 'studio',
+      pieces: new Map([['bad-helmet|head@1', [tri(G.Upper, M.Helmet, 10)]]]),
+    };
+    expectCheck(
+      () =>
+        assembleMountSurfaces({
+          mountId: 'trial-panther-9r',
+          level: 'studio',
+          body: bodySurfaces,
+          library: helmetLibStudio,
+          pieces: ['bad-helmet|head@1'],
+          surfaceHash: expectedHash,
+        }),
+      AssemblyCheck.HELMET,
+      'trial-panther-9r',
+      'studio',
+    );
+
+    // Studio level legitimately permits Glint weapon-optic specular highlights.
+    const studioOptic = tri(G.Upper, M.Glint, 12);
+    const studioLibBytes = encodePieceLibrary({
+      bodyId: 'panther-bare',
+      level: 'studio',
+      bodyOrder,
+      pieces: [{ key: 'right-arm|ppc@1', surfaces: [ppcSurface, studioOptic] }],
+    });
+    const studioLib = decodePieceLibrary(studioLibBytes, {
+      bodyId: 'panther-bare',
+      level: 'studio',
+    });
+    const studioMerged = merge([
+      bodySurfaces[1],
+      bodySurfaces[0],
+      bodySurfaces[2],
+      ppcSurface,
+      studioOptic,
+    ]);
+    const studioHash = surfaceDigest(studioMerged);
+    const assembled = assembleMountSurfaces({
+      mountId: 'trial-panther-9r',
+      level: 'studio',
+      body: bodySurfaces,
+      library: studioLib,
+      pieces: ['right-arm|ppc@1'],
+      surfaceHash: studioHash,
+    });
+    expect(surfaceDigest(assembled)).toBe(studioHash);
   });
 
   it('rejects a digest mismatch (including swapped piece order or 1-bit change) with AssemblyCheck.DIGEST', () => {
