@@ -4,9 +4,10 @@
 //
 // - code, desktop, e2e, packaging: path globs (packaging also reads the
 //   committed list of files server.js imports outside src/ and public/).
-// - equipment, combat, storybook: a changed file triggers the gate when it is
-//   in the import closure of that check's entry files, or matches one of the
-//   check's data rules (files the check reads at runtime, not by import).
+// - equipment, combat, corpus, roadmap, miniatures, storybook: a changed file
+//   triggers the gate when it is in the import closure of that check's entry
+//   files, or matches one of the check's data rules (files the check reads at
+//   runtime, not by import).
 //
 // It fails open. Every gate is 'true' when the event is not a pull request
 // (pushes to main, the nightly schedule and manual runs check everything),
@@ -37,6 +38,7 @@ import {
   changedUnitFiles,
   refsForFiles,
 } from '../playwright/unit-spec-refs.mjs';
+import { modelTestFiles } from './miniature-model-tests.mjs';
 
 export const GATES = [
   'code',
@@ -45,6 +47,7 @@ export const GATES = [
   'desktop',
   'e2e',
   'equipment',
+  'miniatures',
   'packaging',
   'roadmap',
   'storybook',
@@ -199,6 +202,25 @@ export const CLOSURE_GATES = {
       /^scripts\/qc\/(?:roadmap-|review-identity\/)/,
       /^openspec\/planning\//,
       /^config\/jest\//,
+    ],
+  },
+  // Miniature model tests: the Jest files that read model bytes (they import
+  // modelFiles.test-support). Git holds only the two pack manifests, so unit
+  // shard 4 fetches the pack and runs them with the pack required
+  // (scripts/ci/miniature-model-tests.mjs).
+  miniatures: {
+    entries(root) {
+      return modelTestFiles(root);
+    },
+    data: [
+      // The manifests name every model file; the pin names the pack to fetch.
+      /^public\/(miniatures|miniature-mounts)\//,
+      /^config\/miniature-packs\.json$/,
+      // Builders, recipes and the fetch command.
+      /^scripts\/miniatures\//,
+      // Mount and disclosure tests load stock unit records by id and resolve
+      // their weapons from the equipment catalog files.
+      /^public\/data\/(equipment|units)\//,
     ],
   },
   // Build Storybook: every story, the .storybook config, and the CSS and

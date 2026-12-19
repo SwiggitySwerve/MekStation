@@ -179,6 +179,13 @@ jobs:
       - name: Validate record-sheet assets
         run: npm run validate:assets:strict
 
+      # The miniature specs (flow `battle-miniatures`) load real model files.
+      # Git holds only the pack manifests, and the build copies public/ into
+      # the standalone image, so the pack is downloaded before the build.
+      # Every shard fetches it: the planner may place those specs on any one.
+      - name: Fetch the miniature model pack
+        run: npm run miniatures:fetch
+
       - name: Build production app
         env:
           NEXT_PUBLIC_E2E_MODE: 'true'

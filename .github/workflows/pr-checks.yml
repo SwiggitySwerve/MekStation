@@ -59,10 +59,10 @@ jobs:
   # and Linux Pack, Web Build and Build Test wait for it, so drafts take few
   # of the 20 hosted runners. Lint and Test accepts those skips by the same
   # gate proof.
-  # `equipment`, `combat`, `corpus`, `roadmap` and `storybook` run their check
-  # only when a changed file is in the check's import closure or is a
-  # data file it reads. Detection fails open, and every gate is on outside
-  # pull requests, so main and the nightly schedule run every check.
+  # `equipment`, `combat`, `corpus`, `roadmap`, `miniatures` and `storybook`
+  # run their check only when a changed file is in the check's import closure
+  # or is a data file it reads. Detection fails open, and every gate is on
+  # outside pull requests, so main and the nightly schedule run every check.
   # ---------------------------------------------------------------
   detect-changes:
     name: Detect Changes
@@ -77,6 +77,7 @@ jobs:
       e2e: ${{ steps.filter.outputs.e2e }}
       data-specs: ${{ steps.filter.outputs.data-specs }}
       equipment: ${{ steps.filter.outputs.equipment }}
+      miniatures: ${{ steps.filter.outputs.miniatures }}
       packaging: ${{ steps.filter.outputs.packaging }}
       corpus: ${{ steps.filter.outputs.corpus }}
       roadmap: ${{ steps.filter.outputs.roadmap }}
@@ -916,6 +917,24 @@ jobs:
         run: npx jest --selectProjects roadmap --ci
         env:
           JEST_SPLIT_CORPUS: 'true'
+
+      # Shard 4: the Jest files that read miniature model bytes. Git holds
+      # only the two pack manifests, so the unit step above runs without the
+      # model files and skips those tests. Here the pack is downloaded from
+      # the release pinned in config/miniature-packs.json (every file checked
+      # against the manifests) and the tests run with the pack required:
+      # scripts/ci/miniature-model-tests.mjs fails if a file did not run or a
+      # test was skipped. No Actions cache: the pack is 1.7 GB and the cache
+      # holds 10 GB for the whole repository.
+      - name: Fetch the miniature model pack
+        if: ${{ !cancelled() && matrix.shard == 4 && needs.detect-changes.outputs.miniatures == 'true' }}
+        run: npm run miniatures:fetch
+
+      - name: Miniature model tests
+        if: ${{ !cancelled() && matrix.shard == 4 && needs.detect-changes.outputs.miniatures == 'true' }}
+        run: >-
+          node scripts/ci/miniature-model-tests.mjs
+          -- --ci --cacheDirectory=.jest-cache --maxWorkers=4
 
       - name: Upload actual Jest timing and cache observations
         if: ${{ always() }}

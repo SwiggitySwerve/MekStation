@@ -207,3 +207,109 @@ test('the roadmap project holds exactly the roadmap suites, none of them in the 
     [],
   );
 });
+
+// Git holds only the miniature pack manifests. The unit step runs without the
+// model files (the tests that read them are skipped there); shard 4 then
+// fetches the pack and runs those tests with the pack required.
+const MINIATURES_IF =
+  "${{ !cancelled() && matrix.shard == 4 && needs.detect-changes.outputs.miniatures == 'true' }}";
+
+/** Throws unless the pack is fetched and its tests run once, on shard 4, after the unit step. */
+function assertModelTestPlacement(jobs) {
+  assert.equal(
+    jobs['detect-changes'].outputs.miniatures,
+    '${{ steps.filter.outputs.miniatures }}',
+    'Detect Changes passes the gate on',
+  );
+  const stepsRunning = (pattern) =>
+    Object.entries(jobs).flatMap(([id, job]) =>
+      (job.steps ?? [])
+        .filter((s) => pattern.test(s.run ?? ''))
+        .map((step) => ({ id, step })),
+    );
+  const runners = stepsRunning(/scripts\/ci\/miniature-model-tests\.mjs\b/);
+  assert.equal(runners.length, 1, 'one step runs the model tests');
+  const fetchers = stepsRunning(/\bminiatures:fetch\b/);
+  assert.equal(fetchers.length, 1, 'one step fetches the pack');
+  const [{ id, step }] = runners;
+  const [{ id: fetchId, step: fetch }] = fetchers;
+  assert.equal(id, 'unit-test-shards', 'the tests run in the unit job');
+  assert.equal(fetchId, 'unit-test-shards', 'the fetch runs in the unit job');
+  assert.equal(step.name, 'Miniature model tests');
+  assert.equal(fetch.name, 'Fetch the miniature model pack');
+  assert.equal(fetch.run, 'npm run miniatures:fetch');
+  assert.equal(step.if, MINIATURES_IF);
+  assert.equal(fetch.if, MINIATURES_IF);
+  const { job, legs } = shardLayout(jobs);
+  assert.deepEqual(
+    legs.filter((leg) => leg === 4),
+    [4],
+    'exactly one matrix leg, shard 4',
+  );
+  const at = (name) => job.steps.findIndex((s) => s.name === name);
+  assert.ok(
+    at(fetch.name) > at('Run unit test shard'),
+    'the unit step runs before the pack is fetched',
+  );
+  assert.ok(at(step.name) > at(fetch.name), 'the pack is fetched first');
+}
+
+test('the miniature model tests run once, on unit shard 4, after the pack is fetched there', () => {
+  assertModelTestPlacement(workflow.jobs);
+  const edit = (change) => {
+    const jobs = structuredClone(workflow.jobs);
+    const steps = jobs['unit-test-shards'].steps;
+    change(jobs, steps, (name) => steps.findIndex((s) => s.name === name));
+    return jobs;
+  };
+  // Mutants: no fetch, the fetch on every shard, the pack present while the
+  // unit step runs, the tests before the fetch, and the gate not passed on.
+  assert.throws(
+    () =>
+      assertModelTestPlacement(
+        edit((_, steps, at) =>
+          steps.splice(at('Fetch the miniature model pack'), 1),
+        ),
+      ),
+    /one step fetches/,
+  );
+  assert.throws(() =>
+    assertModelTestPlacement(
+      edit((_, steps, at) => {
+        steps[at('Fetch the miniature model pack')].if = MINIATURES_IF.replace(
+          ' matrix.shard == 4 &&',
+          '',
+        );
+      }),
+    ),
+  );
+  assert.throws(
+    () =>
+      assertModelTestPlacement(
+        edit((_, steps, at) => {
+          const [fetch] = steps.splice(at('Fetch the miniature model pack'), 1);
+          steps.splice(at('Run unit test shard'), 0, fetch);
+        }),
+      ),
+    /unit step runs before/,
+  );
+  assert.throws(
+    () =>
+      assertModelTestPlacement(
+        edit((_, steps, at) => {
+          const [tests] = steps.splice(at('Miniature model tests'), 1);
+          steps.splice(at('Fetch the miniature model pack'), 0, tests);
+        }),
+      ),
+    /pack is fetched first/,
+  );
+  assert.throws(
+    () =>
+      assertModelTestPlacement(
+        edit((jobs) => {
+          delete jobs['detect-changes'].outputs.miniatures;
+        }),
+      ),
+    /passes the gate on/,
+  );
+});
