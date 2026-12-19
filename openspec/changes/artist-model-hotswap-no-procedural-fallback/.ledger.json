@@ -1,0 +1,6 @@
+{
+  "name": "artist-model-hotswap-no-procedural-fallback",
+  "status": "in progress",
+  "reason": "Retire all blocky procedural BattleMech fallbacks, perform runtime custom weapon hot-swap and anatomical section-loss segmentation directly on real artist models, and fall back to clean non-miniature tactical tokens when no artist model is available.",
+  "lastReviewed": "2026-12-19"
+}
