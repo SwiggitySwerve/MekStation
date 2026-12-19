@@ -1,18 +1,21 @@
 /**
  * Prepared hardpoint generator checks: `checkPreparedHardpoints` agrees with
- * the committed JSON, missing seat sections fail naming body and seat, and
- * unknown seats or sections are refused.
+ * the committed JSON, missing seat sections or approved-body `bodyCuts.json`
+ * entries fail naming body and seat, and unknown seats/sections are refused.
  * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
+ * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
 import { readBodyRecipes } from '../mounts/bodies';
 import {
   buildPreparedHardpointTables,
   checkPreparedHardpoints,
+  readBodyCuts,
   readSeatSections,
+  type IBodyCutConfig,
 } from '../mounts/hardpoints';
 
 describe('prepared hardpoint generator', () => {
-  it('committed preparedHardpoints.json is up to date with recipes and seatSections.json', () => {
+  it('committed preparedHardpoints.json is up to date with recipes, seatSections.json and bodyCuts.json', () => {
     const result = checkPreparedHardpoints();
     expect(result.upToDate).toBe(true);
     expect(result.tables).toHaveLength(5);
@@ -48,5 +51,51 @@ describe('prepared hardpoint generator', () => {
     expect(() => buildPreparedHardpointTables(recipes, badSection)).toThrow(
       /not-a-section.*wasp-wsp-1l.*right-elbow|wasp-wsp-1l.*right-elbow/,
     );
+  });
+
+  it('fails when an approved body lacks calibrated sectionCuts in bodyCuts.json', () => {
+    const recipes = readBodyRecipes();
+    const sections = readSeatSections();
+    const cuts = JSON.parse(JSON.stringify(readBodyCuts())) as Record<
+      string,
+      IBodyCutConfig
+    >;
+    delete cuts['panther-alley-cat-1'];
+    expect(() => buildPreparedHardpointTables(recipes, sections, cuts)).toThrow(
+      /sectionCuts.*panther-alley-cat-1|panther-alley-cat-1.*sectionCuts/i,
+    );
+  });
+
+  it('fails when bodyCuts.json names a non-physical section or unknown seat role', () => {
+    const recipes = readBodyRecipes();
+    const sections = readSeatSections();
+    const badCut = JSON.parse(JSON.stringify(readBodyCuts())) as Record<
+      string,
+      { sectionCuts: { section: string }[] }
+    >;
+    badCut['catapult-cplt-c1'].sectionCuts.push({
+      ...badCut['catapult-cplt-c1'].sectionCuts[0],
+      section: 'left-hand',
+    });
+    expect(() =>
+      buildPreparedHardpointTables(
+        recipes,
+        sections,
+        badCut as unknown as Record<string, IBodyCutConfig>,
+      ),
+    ).toThrow(/left-hand.*catapult-cplt-c1/);
+
+    const badRole = JSON.parse(JSON.stringify(readBodyCuts())) as Record<
+      string,
+      { seatRoles?: Record<string, string> }
+    >;
+    badRole['wasp-wsp-1l'].seatRoles = { 'nonexistent-seat': 'alternate' };
+    expect(() =>
+      buildPreparedHardpointTables(
+        recipes,
+        sections,
+        badRole as unknown as Record<string, IBodyCutConfig>,
+      ),
+    ).toThrow(/nonexistent-seat.*wasp-wsp-1l/);
   });
 });
