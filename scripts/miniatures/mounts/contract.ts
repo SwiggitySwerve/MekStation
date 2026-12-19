@@ -20,6 +20,22 @@ import { z } from 'zod';
 
 import { isDepictedList } from '@/components/gameplay/miniatureAssets/depicted';
 import {
+  applyFrame,
+  childToBody,
+  composeFrames,
+  cross,
+  determinant,
+  frameErrors,
+  frameFromMatrix,
+  IDENTITY_FRAME,
+  invertFrame,
+  moduleToParent,
+  rotateDirection,
+  rotation,
+  type FrameVec3,
+  type IFrame,
+} from '@/components/gameplay/miniatureHierarchy/frames';
+import {
   MechPartGroup,
   MechPartMaterial,
   type IPartTilt,
@@ -76,8 +92,22 @@ export enum PivotRule {
   SourceBounds = 'source-bounds',
 }
 
-export type Vec3 = readonly [number, number, number];
-type M3 = readonly [Vec3, Vec3, Vec3];
+export type Vec3 = FrameVec3;
+export {
+  applyFrame,
+  childToBody,
+  composeFrames,
+  cross,
+  determinant,
+  frameErrors,
+  frameFromMatrix,
+  IDENTITY_FRAME,
+  invertFrame,
+  moduleToParent,
+  rotateDirection,
+  rotation,
+  type IFrame,
+};
 
 // ---------------------------------------------------------------------------
 // Record schemas
@@ -356,14 +386,6 @@ const profileSchema = z.array(
   z.strictObject({ id: slug, revision, description: text }),
 );
 
-/** A placement: `point = origin + scale × R × p` with `R = [forward × up,
- * forward, up]`. Parsed records are assignable to it. */
-export interface IFrame {
-  readonly origin: Vec3;
-  readonly forward: Vec3;
-  readonly up: Vec3;
-  readonly scale: number;
-}
 export type IProfileRef = z.infer<typeof profileRef>;
 export type IPrimitive = z.infer<typeof primitiveSchema>;
 export type IChildSeat = z.infer<typeof childSeatSchema>;
@@ -402,128 +424,7 @@ export function parseProfiles(value: unknown): readonly IMatingProfile[] {
 }
 
 // ---------------------------------------------------------------------------
-// Connection math
-
-const EPS = 1e-9;
-const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-export const cross = (a: Vec3, b: Vec3): Vec3 => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-];
-const scaled = (a: Vec3, s: number): Vec3 => [a[0] * s, a[1] * s, a[2] * s];
-const added = (a: Vec3, b: Vec3): Vec3 => [
-  a[0] + b[0],
-  a[1] + b[1],
-  a[2] + b[2],
-];
-const finite = (v: readonly number[]) => v.every(Number.isFinite);
-
-/** Columns `[right, forward, up]` with `right = forward × up`. */
-export function rotation(frame: Pick<IFrame, 'forward' | 'up'>): M3 {
-  return [cross(frame.forward, frame.up), frame.forward, frame.up];
-}
-export function determinant([a, b, c]: M3): number {
-  return dot(a, cross(b, c));
-}
-const times = (m: M3, p: Vec3): Vec3 =>
-  added(added(scaled(m[0], p[0]), scaled(m[1], p[1])), scaled(m[2], p[2]));
-
-export function frameErrors(frame: IFrame): string[] {
-  const errors: string[] = [];
-  const { origin, forward, up, scale } = frame;
-  if (![origin, forward, up].every(finite) || !Number.isFinite(scale))
-    return ['Non-finite frame value'];
-  if (!(scale > 0)) errors.push('Scale must be positive');
-  if (Math.abs(Math.hypot(...forward) - 1) > EPS)
-    errors.push('Forward is not a unit vector');
-  if (Math.abs(Math.hypot(...up) - 1) > EPS)
-    errors.push('Up is not a unit vector');
-  if (Math.abs(dot(forward, up)) > EPS)
-    errors.push('Forward and up are not perpendicular');
-  if (!errors.length && Math.abs(determinant(rotation(frame)) - 1) > EPS)
-    errors.push('Frame is not a proper rotation');
-  return errors;
-}
-
-/** `origin + scale × R × p`. */
-export function applyFrame(frame: IFrame, p: Vec3): Vec3 {
-  return added(frame.origin, scaled(times(rotation(frame), p), frame.scale));
-}
-/** Rotate a direction, without translation or scale. */
-export function rotateDirection(frame: IFrame, n: Vec3): Vec3 {
-  return times(rotation(frame), n);
-}
-
-export const IDENTITY_FRAME: IFrame = {
-  origin: [0, 0, 0],
-  forward: [0, 1, 0],
-  up: [0, 0, 1],
-  scale: 1,
-};
-
-/** `outer × inner`: apply `inner`, then `outer`. */
-export function composeFrames(outer: IFrame, inner: IFrame): IFrame {
-  const R = rotation(outer);
-  return {
-    origin: applyFrame(outer, inner.origin),
-    forward: times(R, inner.forward),
-    up: times(R, inner.up),
-    scale: outer.scale * inner.scale,
-  };
-}
-
-export function invertFrame(frame: IFrame): IFrame {
-  const [r, f, u] = rotation(frame);
-  // The inverse rotation is the transpose.
-  const t = (v: Vec3): Vec3 => [dot(r, v), dot(f, v), dot(u, v)];
-  const s = 1 / frame.scale;
-  return {
-    origin: scaled(t(frame.origin), -s),
-    forward: t([0, 1, 0]),
-    up: t([0, 0, 1]),
-    scale: s,
-  };
-}
-
-/** `module_to_parent = seat × inverse(plug)`. */
-export const moduleToParent = (seat: IFrame, plug: IFrame): IFrame =>
-  composeFrames(seat, invertFrame(plug));
-
-/** `child_to_body = parent_to_body × module_to_parent × child_to_module`. */
-export const childToBody = (
-  parentToBody: IFrame,
-  module: IFrame,
-  childToModule: IFrame,
-): IFrame => composeFrames(composeFrames(parentToBody, module), childToModule);
-
-/** Accept a linear map only as a uniform scale times a proper rotation.
- * Columns are the images of +X, +Y and +Z. */
-export function frameFromMatrix(columns: M3, origin: Vec3): IFrame {
-  if (!columns.every(finite) || !finite(origin))
-    throw Error('Non-finite transform');
-  const [x, y, z] = columns;
-  const scale = Math.hypot(...y);
-  if (!(scale > 0)) throw Error('Degenerate transform');
-  if ([x, z].some((c) => Math.abs(Math.hypot(...c) - scale) > EPS * scale))
-    throw Error('Non-uniform scale');
-  if (
-    [dot(x, y), dot(y, z), dot(z, x)].some(
-      (d) => Math.abs(d) > EPS * scale * scale,
-    )
-  )
-    throw Error('Skewed transform');
-  if (determinant(columns) < 0) throw Error('Reflection');
-  const frame = {
-    origin,
-    forward: scaled(y, 1 / scale),
-    up: scaled(z, 1 / scale),
-    scale,
-  };
-  const errors = frameErrors(frame);
-  if (errors.length) throw Error(errors.join('; '));
-  return frame;
-}
+// Seat tilt & child frame helpers (frame math lives in miniatureHierarchy/frames.ts)
 
 /** The seat axes for a measured tilt, evaluated by the shared `orient`. */
 export function tiltAxes(tilt: IPartTilt): Pick<IFrame, 'forward' | 'up'> {
@@ -864,7 +765,7 @@ export function recipeErrors(
       checkEmpty(s.empty, s.profile, where);
       for (const id of s.allowed)
         if (!isOccupant(id)) errors.push(where + ': unknown occupant ' + id);
-      if (!finite(s.offset) || !(s.factor > 0))
+      if (!s.offset.every(Number.isFinite) || !(s.factor > 0))
         errors.push(where + ': invalid placement');
     }
     if (
