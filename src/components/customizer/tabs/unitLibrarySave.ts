@@ -58,6 +58,12 @@ export type LibrarySaveOutcome =
   | LibrarySaveRefusal
   /** API error, a response without id/version, or an unserializable draft. */
   | { readonly kind: 'failed'; readonly message: string }
+  /** The library unit moved past this tab's receipt; nothing was written. */
+  | {
+      readonly kind: 'conflict';
+      readonly message: string;
+      readonly currentVersion: number;
+    }
   | {
       readonly kind: 'saved';
       readonly unitName: string;
@@ -233,14 +239,45 @@ export async function saveUnitToLibrary(request: {
     // The legacy API type names persisted data as IFullUnit even though
     // this path writes the canonical ISerializedUnit contract.
     let result;
+    // Overwriting the library unit this tab last loaded or saved is a
+    // compare-and-swap on that receipt's version. Any other overwrite target
+    // was chosen explicitly in the dialog, so it keeps last-writer-wins.
+    const baseVersion =
+      overwriteId !== undefined && state.librarySave?.id === overwriteId
+        ? state.librarySave.version
+        : undefined;
     if (overwriteId) {
-      result = await customUnitApiService.save(overwriteId, unitData as never);
+      result =
+        baseVersion === undefined
+          ? await customUnitApiService.save(overwriteId, unitData as never)
+          : await customUnitApiService.save(
+              overwriteId,
+              unitData as never,
+              undefined,
+              baseVersion,
+            );
     } else {
       result = await customUnitApiService.create(
         unitData as never,
         chassis,
         variant,
       );
+    }
+
+    if (!result.success && result.conflict !== undefined) {
+      const { currentVersion } = result.conflict;
+      const versionNote =
+        baseVersion === undefined
+          ? 'while saving'
+          : `after this tab's v${baseVersion}`;
+      logger.warn(
+        `Library overwrite refused: ${overwriteId} is at v${currentVersion} (${versionNote})`,
+      );
+      return {
+        kind: 'conflict',
+        currentVersion,
+        message: `Unit "${unitName}" was saved as v${currentVersion} from another tab or device ${versionNote}. Nothing was overwritten and your draft is unchanged. Save under a new name to keep both, or open v${currentVersion} from the library to review it first.`,
+      };
     }
 
     if (!result.success) {

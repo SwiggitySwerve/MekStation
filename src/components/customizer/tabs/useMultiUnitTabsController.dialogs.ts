@@ -154,6 +154,8 @@ export function useDialogHandlers(
             showToast({ message: outcome.reason, variant: 'error' });
             return;
           case 'failed':
+          case 'conflict':
+            // The dialog stays open so a conflict can be saved under a new name.
             showToast({ message: outcome.message, variant: 'error' });
             return;
           case 'saved-with-warning':

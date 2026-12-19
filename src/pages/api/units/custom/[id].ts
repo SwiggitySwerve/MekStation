@@ -2,7 +2,8 @@
  * Custom Unit API - Single Unit Operations
  *
  * GET /api/units/custom/:id - Get a custom unit by ID
- * PUT /api/units/custom/:id - Update a custom unit
+ * PUT /api/units/custom/:id - Update a custom unit; an optional `baseVersion`
+ *   makes it a compare-and-swap that answers 409 when the unit moved on
  * DELETE /api/units/custom/:id - Delete a custom unit
  *
  * @spec openspec/specs/unit-services/spec.md
@@ -21,6 +22,7 @@ import {
   ICustomUnitRecord,
   IUpdateUnitRequest,
   IUnitOperationResult,
+  UnitErrorCode,
 } from '@/types/persistence/UnitPersistence';
 
 /**
@@ -29,6 +31,12 @@ import {
 type GetResponse = ICustomUnitRecord & { parsedData: Record<string, unknown> };
 
 type UpdateResponse = IUnitOperationResult;
+
+/** 409 body: the operation result plus the campaign-style conflict fields. */
+type UpdateConflictResponse = IUnitOperationResult & {
+  readonly kind: 'conflict';
+  readonly currentVersion: number;
+};
 
 type DeleteResponse = IUnitOperationResult;
 
@@ -87,6 +95,19 @@ function handleGet(
   }
 }
 
+function updateFailureStatus(errorCode: UnitErrorCode | undefined): number {
+  switch (errorCode) {
+    case UnitErrorCode.READ_ONLY:
+      return 403;
+    case UnitErrorCode.NOT_FOUND:
+      return 404;
+    case UnitErrorCode.VERSION_CONFLICT:
+      return 409;
+    default:
+      return 400;
+  }
+}
+
 /**
  * PUT /api/units/custom/:id - Update a custom unit (saves new version)
  */
@@ -94,7 +115,9 @@ function handlePut(
   unitRepository: ReturnType<typeof getUnitRepository>,
   id: string,
   req: NextApiRequest,
-  res: NextApiResponse<UpdateResponse | ApiErrorResponse>,
+  res: NextApiResponse<
+    UpdateResponse | UpdateConflictResponse | ApiErrorResponse
+  >,
 ) {
   try {
     const body = req.body as IUpdateUnitRequest;
@@ -110,15 +133,17 @@ function handlePut(
 
     if (result.success) {
       return res.status(200).json(result);
-    } else {
-      const statusCode =
-        result.error.errorCode === 'READ_ONLY'
-          ? 403
-          : result.error.errorCode === 'NOT_FOUND'
-            ? 404
-            : 400;
-      return res.status(statusCode).json(result);
     }
+    const { currentVersion } = result.error;
+    if (
+      result.error.errorCode === UnitErrorCode.VERSION_CONFLICT &&
+      currentVersion !== undefined
+    ) {
+      return res
+        .status(409)
+        .json({ ...result, kind: 'conflict', currentVersion });
+    }
+    return res.status(updateFailureStatus(result.error.errorCode)).json(result);
   } catch (error) {
     sendCustomUnitError(res, error, 'Failed to update unit');
     return;

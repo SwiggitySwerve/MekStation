@@ -34,6 +34,11 @@ interface IUnitCreateResponse {
   readonly error?: { message: string; errorCode?: string };
 }
 
+interface IUnitUpdateResponse extends IUnitCreateResponse {
+  readonly kind?: string;
+  readonly currentVersion?: unknown;
+}
+
 /**
  * Save result
  */
@@ -46,6 +51,8 @@ export interface ISaveResult {
   readonly suggestedName?: ICloneNameSuggestion;
   readonly validationErrors?: readonly string[];
   readonly warnings?: readonly string[];
+  /** Set when a `baseVersion` save was refused because the unit moved on. */
+  readonly conflict?: { readonly currentVersion: number };
 }
 
 /**
@@ -72,7 +79,12 @@ export interface ICustomUnitApiService {
     variant: string,
     notes?: string,
   ): Promise<ISaveResult>;
-  save(id: string, unit: IFullUnit, notes?: string): Promise<ISaveResult>;
+  save(
+    id: string,
+    unit: IFullUnit,
+    notes?: string,
+    baseVersion?: number,
+  ): Promise<ISaveResult>;
   delete(id: string): Promise<IUnitOperationResult>;
 
   // Canonical protection
@@ -202,12 +214,15 @@ export class CustomUnitApiService implements ICustomUnitApiService {
   };
 
   /**
-   * Save (update) an existing custom unit
+   * Save (update) an existing custom unit. With `baseVersion` the server
+   * writes only if the unit is still at that version; otherwise the result
+   * carries `conflict` and nothing was written.
    */
   save = async (
     id: string,
     unit: IFullUnit,
     notes?: string,
+    baseVersion?: number,
   ): Promise<ISaveResult> => {
     const response = await fetch(
       `${API_BASE}/custom/${encodeURIComponent(id)}`,
@@ -217,17 +232,25 @@ export class CustomUnitApiService implements ICustomUnitApiService {
         body: JSON.stringify({
           data: unit,
           notes,
+          ...(baseVersion === undefined ? {} : { baseVersion }),
         }),
       },
     );
 
-    const result = (await response.json()) as IUnitCreateResponse;
+    const result = (await response.json()) as IUnitUpdateResponse;
 
     if (!response.ok) {
-      return {
-        success: false,
-        error: result.error?.message || 'Failed to save unit',
-      };
+      const error = result.error?.message || 'Failed to save unit';
+      const { currentVersion } = result;
+      if (
+        response.status === 409 &&
+        result.kind === 'conflict' &&
+        typeof currentVersion === 'number' &&
+        Number.isSafeInteger(currentVersion)
+      ) {
+        return { success: false, error, conflict: { currentVersion } };
+      }
+      return { success: false, error };
     }
 
     return {

@@ -108,6 +108,12 @@ export interface IUpdateUnitRequest {
   /** Serialized unit data (ISerializedUnit) - validated at runtime */
   readonly data: Record<string, unknown>;
   readonly notes?: string;
+  /**
+   * Compare-and-swap token: the version the writer last read or saved. When
+   * present and not equal to the stored version, the update is refused with
+   * `VERSION_CONFLICT` and nothing is written. Absent keeps last-writer-wins.
+   */
+  readonly baseVersion?: number;
 }
 
 /**
@@ -132,6 +138,8 @@ export interface IUnitOperationData {
 export interface IUnitOperationError {
   readonly message: string;
   readonly errorCode?: UnitErrorCode;
+  /** The stored version, set on `VERSION_CONFLICT`. */
+  readonly currentVersion?: number;
 }
 
 /**
@@ -153,6 +161,7 @@ export enum UnitErrorCode {
   DATABASE_ERROR = 'DATABASE_ERROR',
   CANONICAL_PROTECTED = 'CANONICAL_PROTECTED',
   READ_ONLY = 'READ_ONLY',
+  VERSION_CONFLICT = 'VERSION_CONFLICT',
 }
 
 /**

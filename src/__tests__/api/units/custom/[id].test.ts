@@ -247,6 +247,39 @@ describe('/api/units/custom/[id]', () => {
       expect(res._getStatusCode()).toBe(404);
     });
 
+    it('should return 409 with conflict fields for VERSION_CONFLICT errors', async () => {
+      mockUnitRepository.update.mockReturnValue({
+        success: false,
+        error: {
+          message: 'Unit "custom-1" is at version 4, not version 2',
+          errorCode: 'VERSION_CONFLICT',
+          currentVersion: 4,
+        },
+      });
+
+      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+        method: 'PUT',
+        query: { id: 'custom-1' },
+        body: {
+          data: {},
+          baseVersion: 2,
+        },
+      });
+
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(409);
+      const data = parseApiResponse<
+        UpdateResponse & { kind?: string; currentVersion?: number }
+      >(res);
+      expect(data).toMatchObject({
+        success: false,
+        kind: 'conflict',
+        currentVersion: 4,
+        error: { errorCode: 'VERSION_CONFLICT', currentVersion: 4 },
+      });
+    });
+
     it('should handle update errors', async () => {
       mockUnitRepository.update.mockImplementation(() => {
         throw new Error('Database error');
