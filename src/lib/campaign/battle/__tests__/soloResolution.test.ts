@@ -10,24 +10,19 @@ import {
   GameSide,
   GameStatus,
 } from '@/types/gameplay';
-import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { campaignActivation, CampaignActionRefused } from '../campaignAction';
 import { playCampaignBattle } from '../campaignAutomation';
 import {
-  createCampaignBattle,
   recoverCampaignBattle,
   resolveCampaignAction,
   saveCampaignBattle,
-  type ICampaignBattleInput,
 } from '../campaignBattle';
 import {
-  commitSoloAction,
   launchSoloEncounter,
   loadSoloBattle,
   previewSoloEncounter,
   simulateSoloBattle,
-  stepSoloOpponent,
 } from '../soloEncounter';
 import {
   launchSoloOperation,
@@ -42,11 +37,12 @@ import {
   freshAccess,
   operationSettings,
 } from './soloOperationsFixture';
+import { advanceSoloStep, legacySoloOpening } from './soloPlayFixture';
 
 withSoloDatabase();
 
-it('completes, recovers and settles a v4 turn when a locked choice becomes impossible during resolution', async () => {
-  // Under v4 simultaneous weapons fire (TW p.109), an opponent's damage applies
+it('completes, recovers and settles a turn when a locked choice becomes impossible during resolution', async () => {
+  // With simultaneous weapons fire, an opponent's damage applies
   // after all declarations reserve ammo, so a mid-batch OutOfAmmo happens when
   // two locked weapons exhaust one remaining round in a shared ammo bin.
   const definition = getNodeCanonicalUnitService().getByIdSync(
@@ -69,60 +65,29 @@ it('completes, recovers and settles a v4 turn when a locked choice becomes impos
     launchId: 'resolution-v4',
   });
   const { id } = battle.session;
-  const player = battle.session.units.find(
-    (unit) => unit.side === GameSide.Player,
-  )!;
+  expect(battle.session.currentState.sequencedTurns).toBe(true);
   const opponent = battle.session.units.find(
     (unit) => unit.side === GameSide.Opponent,
   )!;
   while (battle.session.currentState.phase !== GamePhase.WeaponAttack) {
-    const winner = pendingInitiativeWinner(battle.session);
-    const active = campaignActivation(battle.session);
-    if (
-      winner === GameSide.Opponent ||
-      (active &&
-        battle.session.currentState.units[active].side === GameSide.Opponent)
-    ) {
-      battle = stepSoloOpponent(access, id, battle.session.events.length);
-    } else if (winner === GameSide.Player) {
-      battle = commitSoloAction(access, id, battle.session.events.length, {
-        kind: 'AdvancePhase',
-        firstMover: GameSide.Opponent,
-      });
-    } else if (active === player.id) {
-      battle = commitSoloAction(access, id, battle.session.events.length, {
-        kind: 'Pass',
-        unitId: player.id,
-      });
-    } else {
-      battle = commitSoloAction(access, id, battle.session.events.length, {
-        kind: 'AdvancePhase',
-      });
-    }
+    expect(battle.commands.length).toBeLessThan(8);
+    battle = advanceSoloStep(access, battle, (unitId) => ({
+      kind: 'Pass',
+      unitId,
+    }));
   }
   const lrms = battle.deployment.playerAdapted[0].weapons
     .filter((weapon) => weapon.id.includes('lrm-15'))
     .map((weapon) => weapon.id);
   expect(lrms).toHaveLength(2);
   while (battle.session.currentState.phase === GamePhase.WeaponAttack) {
-    const active = campaignActivation(battle.session);
-    if (
-      active &&
-      battle.session.currentState.units[active].side === GameSide.Opponent
-    ) {
-      battle = stepSoloOpponent(access, id, battle.session.events.length);
-    } else if (active === player.id) {
-      battle = commitSoloAction(access, id, battle.session.events.length, {
-        kind: 'Attack',
-        attackerId: player.id,
-        targetId: opponent.id,
-        weaponIds: lrms,
-      });
-    } else {
-      battle = commitSoloAction(access, id, battle.session.events.length, {
-        kind: 'AdvancePhase',
-      });
-    }
+    expect(battle.commands.length).toBeLessThan(10);
+    battle = advanceSoloStep(access, battle, (attackerId) => ({
+      kind: 'Attack',
+      attackerId,
+      targetId: opponent.id,
+      weaponIds: lrms,
+    }));
   }
   const ended = simulateSoloBattle(access, id, battle.session.events.length);
   expect(ended.session.currentState.status).toBe(GameStatus.Completed);
@@ -171,23 +136,7 @@ it('still completes and recovers a legacy v3 turn when an ammo explosion invalid
   });
   const opened = await launchSoloOperation(access, review);
   expect(opened.session.config.seed).toBe(2063360052);
-  const openingPayload = opened.session.events[0].payload as Pick<
-    ICampaignBattleInput,
-    'encounterMeta' | 'hexTerrain'
-  >;
-  const legacy = createCampaignBattle({
-    sequencedTurns: false,
-    matchId: opened.session.id,
-    startedAt: opened.session.createdAt,
-    config: opened.session.config,
-    deployment: {
-      ...opened.deployment,
-      gameUnits: opened.session.units,
-    },
-    encounterMeta: openingPayload.encounterMeta,
-    hexTerrain: openingPayload.hexTerrain,
-  });
-  const ended = playCampaignBattle(legacy);
+  const ended = playCampaignBattle(legacySoloOpening(opened));
   expect(ended.session.currentState.status).toBe(GameStatus.Completed);
   const events = ended.session.events;
   const rejected = events.find((e) => e.type === GameEventType.AttackInvalid);

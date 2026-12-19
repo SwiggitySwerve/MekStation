@@ -21,11 +21,7 @@ import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
 import { GameEventType, GameSide } from '@/types/gameplay';
 
 import { playCampaignBattle } from '../campaignAutomation';
-import {
-  campaignOutcome,
-  createCampaignBattle,
-  type ICampaignBattleInput,
-} from '../campaignBattle';
+import { campaignOutcome } from '../campaignBattle';
 import { loadSoloBattle, simulateSoloBattle } from '../soloEncounter';
 import {
   launchSoloOperation,
@@ -41,6 +37,7 @@ import {
   freshAccess,
   operationSettings,
 } from './soloOperationsFixture';
+import { legacySoloOpening } from './soloPlayFixture';
 
 const settings = {
   ...operationSettings,
@@ -265,23 +262,7 @@ it('still reproduces the original v3 head-destruction KIA casualty on sequencedT
     );
     const opened = await launchSoloOperation(access, review);
     expect(opened.session.config.seed).toBe(1372688392);
-    const openingPayload = opened.session.events[0].payload as Pick<
-      ICampaignBattleInput,
-      'encounterMeta' | 'hexTerrain'
-    >;
-    const legacy = createCampaignBattle({
-      sequencedTurns: false,
-      matchId: opened.session.id,
-      startedAt: opened.session.createdAt,
-      config: opened.session.config,
-      deployment: {
-        ...opened.deployment,
-        gameUnits: opened.session.units,
-      },
-      encounterMeta: openingPayload.encounterMeta,
-      hexTerrain: openingPayload.hexTerrain,
-    });
-    const final = playCampaignBattle(legacy);
+    const final = playCampaignBattle(legacySoloOpening(opened));
     const outcome = campaignOutcome(final);
     const atlas = outcome.roster.find((row) => row.rosterUnitId === 'bravo')!;
     const locust = outcome.roster.find((row) => row.rosterUnitId === 'alpha')!;

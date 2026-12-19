@@ -6,11 +6,9 @@
 import { decideCommandBatch } from '@/lib/multiplayer/server/ServerMatchHostDecision';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { EncounterStatus } from '@/types/encounter';
-import { GameSide, GameStatus } from '@/types/gameplay';
+import { GameStatus } from '@/types/gameplay';
 import { hashState } from '@/utils/events/hashUtils';
-import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
-import { campaignActivation } from '../campaignAction';
 import { chooseCampaignAction } from '../campaignAutomation';
 import {
   CampaignActionRefused,
@@ -23,13 +21,13 @@ import {
   launchSoloEncounter,
   loadSoloBattle,
   previewSoloEncounter,
-  stepSoloOpponent,
 } from '../soloEncounter';
 import {
   createSoloVerifiedHistoryCache,
   SOLO_VERIFIED_HISTORY_LIMIT,
 } from '../soloHistoryCache';
 import { restart, setupSolo, withSoloDatabase } from './soloFixture';
+import { advanceSoloStep } from './soloPlayFixture';
 
 jest.mock('@/lib/multiplayer/server/ServerMatchHostDecision', () => {
   const actual = jest.requireActual<
@@ -101,26 +99,6 @@ it('reuses the opening made by this launch, with byte checks on first load and a
   expect(loadSoloBattle(access, id)).toEqual(opened);
   expect(fullProofs).toHaveBeenCalledTimes(1);
 });
-
-function advanceSoloStep(
-  access: ReturnType<typeof setupSolo>['access'],
-  battle: ICampaignBattle,
-): ICampaignBattle {
-  const winner = pendingInitiativeWinner(battle.session);
-  const active = campaignActivation(battle.session);
-  const opponentOwns =
-    winner === GameSide.Opponent ||
-    (active !== null &&
-      battle.session.currentState.units[active]?.side === GameSide.Opponent);
-  return opponentOwns
-    ? stepSoloOpponent(access, battle.session.id, battle.session.events.length)
-    : commitSoloAction(
-        access,
-        battle.session.id,
-        battle.session.events.length,
-        chooseCampaignAction(battle),
-      );
-}
 
 async function launchAndComplete(
   fixture: ReturnType<typeof setupSolo>,
