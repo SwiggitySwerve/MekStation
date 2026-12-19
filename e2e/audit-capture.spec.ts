@@ -1,5 +1,7 @@
 import { test, expect, Page } from '@playwright/test';
 
+import { CompendiumPage } from './pages';
+
 /**
  * UX Audit Capture Suite
  *
@@ -167,12 +169,14 @@ test.describe('UX Audit Capture Suite @audit', () => {
     });
 
     test('Compendium hub - search active', async ({ page }) => {
+      const compendiumPage = new CompendiumPage(page);
       await page.goto('/compendium');
       await waitForPageReady(page);
       // Trigger search
-      await page.click('input[placeholder*="Search"]');
-      await page.fill('input[placeholder*="Search"]', 'engine');
-      await page.waitForTimeout(300);
+      await compendiumPage.searchInput.click();
+      await compendiumPage.search('engine');
+      await expect(page.getByTestId('rule-category-engine')).toBeVisible();
+      await expect(compendiumPage.ruleCategoryCards).toHaveCount(1);
       await expect(page).toHaveScreenshot('compendium-hub_search.png', {
         fullPage: true,
         animations: 'disabled',

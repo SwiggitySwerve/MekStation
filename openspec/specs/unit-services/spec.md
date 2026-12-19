@@ -123,6 +123,28 @@ The system SHALL provide create, read, update, and delete operations for custom 
 - **AND** increment version to 4
 - **AND** store previous version in history
 
+#### Scenario: Overwrite with a current base version
+
+- **GIVEN** a custom unit exists with ID "custom-123" at version 3
+- **WHEN** CustomUnitApiService.save("custom-123", modifiedUnit, undefined, 3) is called
+- **THEN** PUT to /api/units/custom/custom-123 with `baseVersion: 3`
+- **AND** the unit is written at version 4
+
+#### Scenario: Overwrite with a stale base version
+
+- **GIVEN** a custom unit "custom-123" that another tab or device moved from version 3 to version 4
+- **WHEN** a PUT to /api/units/custom/custom-123 carries `baseVersion: 3`
+- **THEN** the server answers 409 with `kind: "conflict"`, `currentVersion: 4` and error code `VERSION_CONFLICT`
+- **AND** the stored unit and its version history are unchanged
+- **AND** a library save from the customizer reports the conflict without a receipt, keeping the draft and its last receipt
+
+#### Scenario: Overwrite without a base version
+
+- **GIVEN** a custom unit exists with ID "custom-123" at version 3
+- **WHEN** a PUT to /api/units/custom/custom-123 omits `baseVersion`
+- **THEN** the unit is written at version 4 (last writer wins)
+- **AND** a present `baseVersion` that is not a positive integer is refused with 400 and nothing is written
+
 #### Scenario: Delete custom unit
 
 - **GIVEN** a custom unit exists with ID "custom-123"

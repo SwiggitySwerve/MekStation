@@ -34,7 +34,7 @@ jest.mock('@/stores/vehicleStoreRegistry', () => ({
 }));
 
 jest.mock('@/utils/logger', () => ({
-  logger: { error: jest.fn() },
+  logger: { error: jest.fn(), warn: jest.fn() },
 }));
 
 const UNIT_ID = '44444444-4444-4444-8444-444444444444';
@@ -593,6 +593,53 @@ describe('useDialogHandlers library save', () => {
     expect(store.getState().librarySave).toMatchObject({
       id: 'existing-library',
       version: 4,
+    });
+  });
+
+  it('keeps the dialog open and draft intact on a version conflict', async () => {
+    const receipt = {
+      id: 'existing-library',
+      version: 3,
+      fingerprint: 'lib-fp',
+      draftFingerprint: 'draft-fp',
+      writerVersion: 7,
+    };
+    const store = makeStore();
+    store.setState({ librarySave: receipt, isModified: true });
+    mockGetUnitStore.mockReturnValue(store);
+    mockSave.mockResolvedValue({
+      success: false,
+      error: 'Unit changed',
+      conflict: { currentVersion: 5 },
+    });
+    const getTabById = jest.fn(() => tab(UnitType.BATTLEMECH));
+    const { result } = renderHook(() =>
+      useDialogHandlers(performCloseTab, renameTab, getTabById),
+    );
+
+    act(() => result.current.openSaveDialog(UNIT_ID));
+    await act(async () => {
+      await result.current.handleSaveDialogSave(
+        'New Chassis',
+        'NEW-2',
+        'existing-library',
+      );
+    });
+
+    expect(mockSave).toHaveBeenCalledWith(
+      'existing-library',
+      expect.objectContaining({ id: 'existing-library' }),
+      undefined,
+      3,
+    );
+    expect(result.current.saveDialog.isOpen).toBe(true);
+    expect(performCloseTab).not.toHaveBeenCalled();
+    expect(renameTab).not.toHaveBeenCalled();
+    expect(store.getState().librarySave).toBe(receipt);
+    expect(store.getState().isModified).toBe(true);
+    expect(showToastMock).toHaveBeenCalledWith({
+      message: expect.stringContaining('v5'),
+      variant: 'error',
     });
   });
 });

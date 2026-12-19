@@ -27,6 +27,11 @@ import {
 } from '../core/createSingleton';
 import { getSQLiteService } from '../persistence/SQLiteService';
 import {
+  customUnitNotFound,
+  customUnitVersionConflict,
+  validateCustomUnitBaseVersion,
+} from './customUnitCas';
+import {
   type CustomUnitRow,
   DEFAULT_CUSTOM_UNIT_METADATA,
   mapCustomUnitRowToIndexEntry,
@@ -190,76 +195,85 @@ export class UnitRepository implements IUnitRepository {
    * Update an existing custom unit (increments version)
    */
   update = (id: string, request: IUpdateUnitRequest): IUnitOperationResult => {
+    const invalidBase = validateCustomUnitBaseVersion(request.baseVersion);
+    if (invalidBase) return invalidBase;
+
     const db = getSQLiteService().getDatabase();
     const now = new Date().toISOString();
-
-    // Get current unit
-    const currentUnit = this.getById(id);
-    if (!currentUnit) {
-      return {
-        success: false,
-        error: {
-          message: `Unit "${id}" not found`,
-          errorCode: UnitErrorCode.NOT_FOUND,
-        },
-      };
-    }
-
-    const access = this.checkUpdateAllowed(currentUnit, request.data);
-    if (!access.success) return access;
-
-    const newVersion = currentUnit.currentVersion + 1;
-    const unitData = request.data;
-    const projected = projectCustomUnitMetadata(unitData, currentUnit);
-    if (!projected.success) {
-      return projected;
-    }
-    const { tonnage, techBase, era, rulesLevel, unitType } = projected.data;
+    const { baseVersion } = request;
 
     try {
-      // Update unit record
-      const updateUnit = db.prepare(`
-        UPDATE custom_units
-        SET data = ?, tonnage = ?, tech_base = ?, era = ?, rules_level = ?, unit_type = ?,
-            current_version = ?, updated_at = ?
-        WHERE id = ?
-      `);
+      // Run read, CAS check, row update, history insert and pruning in one
+      // IMMEDIATE transaction so concurrent writers serialize cleanly and a
+      // stale baseVersion can never overwrite a newer version.
+      const writeTransaction = db.transaction((): IUnitOperationResult => {
+        const currentUnit = this.getById(id);
+        if (!currentUnit) return customUnitNotFound(id);
 
-      updateUnit.run(
-        JSON.stringify(unitData),
-        tonnage,
-        techBase,
-        era,
-        rulesLevel,
-        unitType,
-        newVersion,
-        now,
-        id,
-      );
+        const access = this.checkUpdateAllowed(currentUnit, request.data);
+        if (!access.success) return access;
 
-      // Create new version entry
-      const versionId = uuidv4();
-      const insertVersion = db.prepare(`
-        INSERT INTO unit_versions (id, unit_id, version, data, saved_at, notes)
-        VALUES (?, ?, ?, ?, ?, ?)
-      `);
+        const readVersion = currentUnit.currentVersion;
+        if (baseVersion !== undefined && baseVersion !== readVersion) {
+          return customUnitVersionConflict(id, baseVersion, readVersion);
+        }
 
-      insertVersion.run(
-        versionId,
-        id,
-        newVersion,
-        JSON.stringify(unitData),
-        now,
-        request.notes || null,
-      );
+        const newVersion = readVersion + 1;
+        const projected = projectCustomUnitMetadata(request.data, currentUnit);
+        if (!projected.success) return projected;
+        const { tonnage, techBase, era, rulesLevel, unitType } = projected.data;
+        const serializedData = JSON.stringify(request.data);
 
-      // Prune old versions if needed
-      this.pruneVersions(id);
+        const updated = db
+          .prepare(
+            `UPDATE custom_units
+             SET data = ?, tonnage = ?, tech_base = ?, era = ?, rules_level = ?,
+                 unit_type = ?, current_version = ?, updated_at = ?
+             WHERE id = ? AND current_version = ?`,
+          )
+          .run(
+            serializedData,
+            tonnage,
+            techBase,
+            era,
+            rulesLevel,
+            unitType,
+            newVersion,
+            now,
+            id,
+            readVersion,
+          );
 
-      return {
-        success: true,
-        data: { id, version: newVersion },
-      };
+        if (updated.changes !== 1) {
+          const row = db
+            .prepare('SELECT current_version FROM custom_units WHERE id = ?')
+            .get(id) as { current_version: number } | undefined;
+          return row
+            ? customUnitVersionConflict(
+                id,
+                baseVersion ?? readVersion,
+                row.current_version,
+              )
+            : customUnitNotFound(id);
+        }
+
+        db.prepare(
+          `INSERT INTO unit_versions (id, unit_id, version, data, saved_at, notes)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        ).run(
+          uuidv4(),
+          id,
+          newVersion,
+          serializedData,
+          now,
+          request.notes || null,
+        );
+
+        this.pruneVersions(id);
+        return { success: true, data: { id, version: newVersion } };
+      });
+
+      return writeTransaction.immediate();
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
       return {

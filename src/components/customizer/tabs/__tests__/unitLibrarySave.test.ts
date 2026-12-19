@@ -281,6 +281,79 @@ describe('saveUnitToLibrary', () => {
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
+  describe('overwrite base version', () => {
+    const receipt = {
+      id: 'lib-9',
+      version: 3,
+      fingerprint: 'library-fingerprint',
+      draftFingerprint: 'draft-fingerprint',
+      writerVersion: 7,
+    };
+
+    it('sends the receipt version when overwriting the library unit this tab saved', async () => {
+      const store = mechStore();
+      store.setState({ librarySave: receipt });
+      mockGetUnitStore.mockReturnValue(store);
+      mockSave.mockResolvedValue({ success: true, id: 'lib-9', version: 4 });
+      await expect(save('lib-9')).resolves.toMatchObject({
+        kind: 'saved',
+        version: 4,
+      });
+      expect(mockSave).toHaveBeenCalledWith(
+        'lib-9',
+        expect.objectContaining({ id: 'lib-9' }),
+        undefined,
+        3,
+      );
+      expect(store.getState().librarySave).toMatchObject({
+        id: 'lib-9',
+        version: 4,
+      });
+    });
+
+    it('sends no base version when overwriting a different library unit', async () => {
+      const store = mechStore();
+      store.setState({ librarySave: receipt });
+      mockGetUnitStore.mockReturnValue(store);
+      mockSave.mockResolvedValue({ success: true, id: 'lib-2', version: 8 });
+      await save('lib-2');
+      expect(mockSave).toHaveBeenCalledWith(
+        'lib-2',
+        expect.objectContaining({ id: 'lib-2' }),
+      );
+    });
+
+    it('reports a stale overwrite as a conflict and keeps the draft and receipt', async () => {
+      const store = mechStore();
+      store.setState({ librarySave: receipt });
+      const before = store.getState();
+      mockGetUnitStore.mockReturnValue(store);
+      mockSave.mockResolvedValue({
+        success: false,
+        error: 'Unit changed',
+        conflict: { currentVersion: 5 },
+      });
+      const outcome = await save('lib-9');
+      expect(outcome).toEqual({
+        kind: 'conflict',
+        currentVersion: 5,
+        message: expect.stringContaining(`"${NAME}"`),
+      });
+      if (outcome.kind !== 'conflict') throw new Error(outcome.kind);
+      expect(outcome.message).toContain('v5');
+      expect(outcome.message).toContain('v3');
+      expect(outcome.message).toContain('Nothing was overwritten');
+      expect(store.getState().librarySave).toBe(receipt);
+      expect(store.getState()).toMatchObject({
+        chassis: before.chassis,
+        model: before.model,
+        name: before.name,
+        isModified: true,
+      });
+      expect(renameTab).not.toHaveBeenCalled();
+    });
+  });
+
   it('warns when the tab closed during the request', async () => {
     const store = mechStore();
     mockGetUnitStore.mockReturnValue(store);
