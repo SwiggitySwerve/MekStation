@@ -3,13 +3,21 @@
  * predicate unifying procedural recipes and prepared mount bodies.
  * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
-import { MechPartGroup } from '@/components/gameplay/tabletop/mechKitParts';
+import {
+  MechPartGroup,
+  MechPartMaterial,
+} from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { isBipedLocation } from '@/types/construction/MechConfigTypes';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { isUntwistedLegWeaponLocation } from '@/utils/gameplay/weaponMountFiringArc';
 
-import { frameErrors, type IFrame, type ISectionJoint } from './frames';
+import {
+  frameErrors,
+  type FrameVec3,
+  type IFrame,
+  type ISectionJoint,
+} from './frames';
 import { SectionId, effectiveSection, sectionParent } from './sectionHierarchy';
 
 export enum ChassisSource {
@@ -25,6 +33,43 @@ export enum HardpointFacing {
 export enum HardpointAnchorKind {
   SEAT = 'seat',
   PROCEDURAL = 'procedural',
+}
+
+export enum SeatRole {
+  PRIMARY = 'primary',
+  ALTERNATE = 'alternate',
+  CLEAR_ONLY = 'clear-only',
+}
+
+export enum SectionCutMode {
+  REMOVE_SHELLS = 'remove-shells',
+  CLIP_AND_CAP = 'clip-and-cap',
+}
+
+export interface ISectionCutPlane {
+  readonly point: FrameVec3;
+  /** Points toward the geometry to remove (unit length in canonical data). */
+  readonly normal: FrameVec3;
+}
+
+export interface ISectionCutBounds {
+  readonly lo: FrameVec3;
+  readonly hi: FrameVec3;
+}
+
+export interface ISectionCut {
+  readonly section: SectionId;
+  readonly group: MechPartGroup;
+  readonly mode: SectionCutMode;
+  readonly plane: ISectionCutPlane;
+  readonly bounds?: ISectionCutBounds;
+}
+
+export interface IEmptyCoverSpec {
+  readonly width: number;
+  readonly height: number;
+  readonly depth: number;
+  readonly material?: MechPartMaterial;
 }
 
 export interface ISeatAnchor {
@@ -50,6 +95,12 @@ export interface IHardpoint {
   readonly anchor: HardpointAnchor;
   /** Seat `allowed` weapon keys (prepared bodies). */
   readonly allowed?: readonly string[];
+  /** Defaults to `SeatRole.PRIMARY` when omitted. */
+  readonly role?: SeatRole;
+  /** True for reviewed seats authored in `bodyCuts.json` for custom hot-swap. */
+  readonly customOnly?: boolean;
+  /** Flush cover plate rendered when a stripped required seat is empty. */
+  readonly emptyCover?: IEmptyCoverSpec;
 }
 
 export interface IChassisHardpointTable {
@@ -63,6 +114,8 @@ export interface IChassisHardpointTable {
   /** Per-section rest joints; empty array when joints are not authored. */
   readonly joints: readonly ISectionJoint[];
   readonly hardpoints: readonly IHardpoint[];
+  /** Calibrated per-chassis anatomical section cuts on the real artist mesh. */
+  readonly sectionCuts?: readonly ISectionCut[];
 }
 
 const SECTION_VALUES: ReadonlySet<string> = new Set(Object.values(SectionId));
@@ -73,6 +126,13 @@ const FACING_VALUES: ReadonlySet<string> = new Set(
   Object.values(HardpointFacing),
 );
 const GROUP_VALUES: ReadonlySet<string> = new Set(Object.values(MechPartGroup));
+const MATERIAL_VALUES: ReadonlySet<string> = new Set(
+  Object.values(MechPartMaterial),
+);
+const SEAT_ROLE_VALUES: ReadonlySet<string> = new Set(Object.values(SeatRole));
+const CUT_MODE_VALUES: ReadonlySet<string> = new Set(
+  Object.values(SectionCutMode),
+);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -92,6 +152,74 @@ function isVec3Shape(value: unknown): boolean {
     value.length === 3 &&
     value.every((n) => typeof n === 'number')
   );
+}
+
+function isFiniteVec3(value: unknown): value is FrameVec3 {
+  return (
+    Array.isArray(value) &&
+    value.length === 3 &&
+    value.every((n) => typeof n === 'number' && Number.isFinite(n))
+  );
+}
+
+function isPositiveFinite(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+function validateSectionCuts(cuts: unknown, errors: string[]): void {
+  if (!Array.isArray(cuts)) {
+    errors.push('sectionCuts must be an array');
+    return;
+  }
+  for (let i = 0; i < cuts.length; i++) {
+    const cut = cuts[i];
+    const where = `SectionCut[${i}]`;
+    if (!isRecord(cut)) {
+      errors.push(`${where}: must be an object`);
+      continue;
+    }
+    if (!isSectionId(cut.section)) {
+      errors.push(`${where}: unknown section ${String(cut.section)}`);
+    }
+    if (typeof cut.group !== 'string' || !GROUP_VALUES.has(cut.group)) {
+      errors.push(`${where}: invalid group ${String(cut.group)}`);
+    }
+    if (typeof cut.mode !== 'string' || !CUT_MODE_VALUES.has(cut.mode)) {
+      errors.push(`${where}: invalid mode ${String(cut.mode)}`);
+    }
+    if (!isRecord(cut.plane)) {
+      errors.push(`${where}: plane must be an object`);
+    } else {
+      if (!isFiniteVec3(cut.plane.point)) {
+        errors.push(`${where}: plane.point must be a finite Vec3`);
+      }
+      if (!isFiniteVec3(cut.plane.normal)) {
+        errors.push(`${where}: plane.normal must be a finite Vec3`);
+      } else {
+        const len = Math.hypot(
+          cut.plane.normal[0],
+          cut.plane.normal[1],
+          cut.plane.normal[2],
+        );
+        if (!(len > 0)) {
+          errors.push(`${where}: plane.normal must be non-zero`);
+        }
+      }
+    }
+    if (cut.bounds !== undefined) {
+      if (!isRecord(cut.bounds)) {
+        errors.push(`${where}: bounds must be an object`);
+      } else if (!isFiniteVec3(cut.bounds.lo) || !isFiniteVec3(cut.bounds.hi)) {
+        errors.push(`${where}: bounds.lo and bounds.hi must be finite Vec3`);
+      } else {
+        for (let k = 0; k < 3; k++) {
+          if (cut.bounds.lo[k] > cut.bounds.hi[k]) {
+            errors.push(`${where}: bounds.lo[${k}] exceeds bounds.hi[${k}]`);
+          }
+        }
+      }
+    }
+  }
 }
 
 function validateFrame(value: unknown, where: string, errors: string[]): void {
@@ -246,7 +374,44 @@ export function hardpointTableErrors(value: unknown): string[] {
           );
         }
       }
+      if (
+        hp.role !== undefined &&
+        (typeof hp.role !== 'string' || !SEAT_ROLE_VALUES.has(hp.role))
+      ) {
+        errors.push(`${where}: invalid role ${String(hp.role)}`);
+      }
+      if (hp.customOnly !== undefined && typeof hp.customOnly !== 'boolean') {
+        errors.push(`${where}: customOnly must be a boolean`);
+      }
+      if (hp.emptyCover !== undefined) {
+        if (!isRecord(hp.emptyCover)) {
+          errors.push(`${where}: emptyCover must be an object`);
+        } else {
+          if (
+            !isPositiveFinite(hp.emptyCover.width) ||
+            !isPositiveFinite(hp.emptyCover.height) ||
+            !isPositiveFinite(hp.emptyCover.depth)
+          ) {
+            errors.push(
+              `${where}: emptyCover width, height, and depth must be positive finite numbers`,
+            );
+          }
+          if (
+            hp.emptyCover.material !== undefined &&
+            (typeof hp.emptyCover.material !== 'string' ||
+              !MATERIAL_VALUES.has(hp.emptyCover.material))
+          ) {
+            errors.push(
+              `${where}: invalid emptyCover material ${String(hp.emptyCover.material)}`,
+            );
+          }
+        }
+      }
     }
+  }
+
+  if (value.sectionCuts !== undefined) {
+    validateSectionCuts(value.sectionCuts, errors);
   }
 
   return errors;
