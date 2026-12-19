@@ -3,6 +3,7 @@
  * subscription may be cancelled without invalidating another visible copy.
  * @spec openspec/changes/render-battle-miniatures/specs/tactical-map-interface/spec.md
  * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
+ * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
 import { sha256 } from 'js-sha256';
 
@@ -10,7 +11,7 @@ import type { IMiniatureSurface, MiniatureLevel } from './format';
 import type { IAssetDigest, IMiniatureAsset, IMountBodyFiles } from './pack';
 import type { IPieceLibrary } from './pieceLibrary';
 
-import { assembleMount } from './assembleMount';
+import { assembleMount, assembleMountSurfaces } from './assembleMount';
 import { mountBody } from './catalog';
 import { decodeMiniature, decodeSurfaces } from './decode';
 import { assetIdentity, assetUrl, mountPartPath } from './pack';
@@ -22,6 +23,24 @@ type FetchAsset = (
   init: { signal: AbortSignal; mode: 'same-origin'; redirect: 'error' },
 ) => Promise<Pick<Response, 'ok' | 'arrayBuffer'>>;
 type BodyLookup = (bodyId: string) => IMountBodyFiles | undefined;
+
+export interface IModelLoader {
+  (
+    asset: IMiniatureAsset,
+    level: MiniatureLevel,
+    signal?: AbortSignal,
+  ): Promise<Model | undefined>;
+  readonly loadAssetSurfaces: (
+    asset: IMiniatureAsset,
+    level: MiniatureLevel,
+    signal?: AbortSignal,
+  ) => Promise<readonly IMiniatureSurface[] | undefined>;
+  readonly loadBodySurfaces: (
+    body: IMountBodyFiles,
+    level: MiniatureLevel,
+    signal?: AbortSignal,
+  ) => Promise<readonly IMiniatureSurface[] | undefined>;
+}
 
 interface ILoad<T> {
   readonly controller: AbortController;
@@ -136,15 +155,101 @@ function mountPartUrl(
 export function createModelLoader(
   get: FetchAsset,
   bodyFor: BodyLookup = mountBody,
-) {
+): IModelLoader {
   // Keep common battle pieces. Only the active workshop needs fine meshes.
   const models = createSharedCache<Model>({ board: 24, studio: 3 });
+  // Bounded raw-surface cache for real-artist segmentation & custom assembly.
+  const assetSurfaceCache = createSharedCache<readonly IMiniatureSurface[]>({
+    board: 12,
+    studio: 3,
+  });
   // Bounded per-base caches for verified bare bodies and piece libraries.
   const bodies = createSharedCache<readonly IMiniatureSurface[]>({
     board: 4,
     studio: 2,
   });
   const libraries = createSharedCache<IPieceLibrary>({ board: 4, studio: 2 });
+
+  function loadBodySurfacesImpl(
+    bodyFiles: IMountBodyFiles,
+    level: MiniatureLevel,
+    signal?: AbortSignal,
+  ): Promise<readonly IMiniatureSurface[] | undefined> {
+    const bodyDigest = bodyFiles[level];
+    const bodyUrl = mountPartUrl(bodyFiles.id, level, bodyDigest);
+    return bodies(
+      bodyUrl,
+      level,
+      async (innerSignal) => {
+        const bytes = await fetchVerifiedBytes(
+          get,
+          bodyUrl,
+          bodyDigest,
+          'mount body ' + bodyFiles.id,
+          innerSignal,
+        );
+        return decodeSurfaces(bytes, {
+          id: bodyFiles.id,
+          sourceHash: bodyDigest.surfaceHash,
+          level,
+        });
+      },
+      signal,
+    );
+  }
+
+  function loadLibrary(
+    bodyFiles: IMountBodyFiles,
+    level: MiniatureLevel,
+    signal?: AbortSignal,
+  ): Promise<IPieceLibrary | undefined> {
+    const piecesKind = level === 'board' ? 'boardPieces' : 'studioPieces';
+    const piecesDigest = bodyFiles[piecesKind];
+    const piecesUrl = mountPartUrl(bodyFiles.id, piecesKind, piecesDigest);
+    return libraries(
+      piecesUrl,
+      level,
+      async (innerSignal) => {
+        const bytes = await fetchVerifiedBytes(
+          get,
+          piecesUrl,
+          piecesDigest,
+          'piece library ' + bodyFiles.id,
+          innerSignal,
+        );
+        return decodePieceLibrary(bytes, {
+          bodyId: bodyFiles.id,
+          level,
+        });
+      },
+      signal,
+    );
+  }
+
+  async function resolveAssembledPartsInputs(
+    asset: IMiniatureAsset,
+    level: MiniatureLevel,
+    signal: AbortSignal,
+  ): Promise<{
+    readonly bodySurfaces: readonly IMiniatureSurface[];
+    readonly library: IPieceLibrary;
+  }> {
+    const trial = asset.mountTrial!;
+    const parts = trial.parts!;
+    const bodyFiles = bodyFor(parts.body);
+    if (!bodyFiles || bodyFiles.baseId !== trial.baseId) {
+      throw Error('Unavailable mount body ' + parts.body);
+    }
+    const [bodySurfaces, library] = await Promise.all([
+      loadBodySurfacesImpl(bodyFiles, level, signal),
+      loadLibrary(bodyFiles, level, signal),
+    ]);
+    signal.throwIfAborted();
+    if (!bodySurfaces || !library) {
+      throw Error('Aborted mount assembly for ' + asset.id);
+    }
+    return { bodySurfaces, library };
+  }
 
   async function readCompleteModel(
     asset: IMiniatureAsset,
@@ -168,59 +273,11 @@ export function createModelLoader(
   ): Promise<Model> {
     const trial = asset.mountTrial!;
     const parts = trial.parts!;
-    const bodyFiles = bodyFor(parts.body);
-    if (!bodyFiles || bodyFiles.baseId !== trial.baseId) {
-      throw Error('Unavailable mount body ' + parts.body);
-    }
-    const bodyDigest = bodyFiles[level];
-    const piecesKind = level === 'board' ? 'boardPieces' : 'studioPieces';
-    const piecesDigest = bodyFiles[piecesKind];
-    const bodyUrl = mountPartUrl(bodyFiles.id, level, bodyDigest);
-    const piecesUrl = mountPartUrl(bodyFiles.id, piecesKind, piecesDigest);
-
-    const [bodySurfaces, library] = await Promise.all([
-      bodies(
-        bodyUrl,
-        level,
-        async (innerSignal) => {
-          const bytes = await fetchVerifiedBytes(
-            get,
-            bodyUrl,
-            bodyDigest,
-            'mount body ' + bodyFiles.id,
-            innerSignal,
-          );
-          return decodeSurfaces(bytes, {
-            id: bodyFiles.id,
-            sourceHash: bodyDigest.surfaceHash,
-            level,
-          });
-        },
-        signal,
-      ),
-      libraries(
-        piecesUrl,
-        level,
-        async (innerSignal) => {
-          const bytes = await fetchVerifiedBytes(
-            get,
-            piecesUrl,
-            piecesDigest,
-            'piece library ' + bodyFiles.id,
-            innerSignal,
-          );
-          return decodePieceLibrary(bytes, {
-            bodyId: bodyFiles.id,
-            level,
-          });
-        },
-        signal,
-      ),
-    ]);
-    signal.throwIfAborted();
-    if (!bodySurfaces || !library) {
-      throw Error('Aborted mount assembly for ' + asset.id);
-    }
+    const { bodySurfaces, library } = await resolveAssembledPartsInputs(
+      asset,
+      level,
+      signal,
+    );
     return assembleMount({
       mountId: asset.id,
       level,
@@ -231,7 +288,43 @@ export function createModelLoader(
     });
   }
 
-  return function load(
+  function loadAssetSurfacesImpl(
+    asset: IMiniatureAsset,
+    level: MiniatureLevel,
+    signal?: AbortSignal,
+  ): Promise<readonly IMiniatureSurface[] | undefined> {
+    const key = assetUrl(asset, level);
+    const read = asset.mountTrial?.parts
+      ? async (innerSignal: AbortSignal) => {
+          const trial = asset.mountTrial!;
+          const { bodySurfaces, library } = await resolveAssembledPartsInputs(
+            asset,
+            level,
+            innerSignal,
+          );
+          return assembleMountSurfaces({
+            mountId: asset.id,
+            level,
+            body: bodySurfaces,
+            library,
+            pieces: trial.parts!.pieces,
+            surfaceHash: trial.surfaceHashes[level],
+          });
+        }
+      : async (innerSignal: AbortSignal) => {
+          const bytes = await fetchVerifiedBytes(
+            get,
+            key,
+            asset[level],
+            'miniature ' + asset.id,
+            innerSignal,
+          );
+          return decodeSurfaces(bytes, assetIdentity(asset, level));
+        };
+    return assetSurfaceCache(key, level, read, signal);
+  }
+
+  const load = function load(
     asset: IMiniatureAsset,
     level: MiniatureLevel,
     signal?: AbortSignal,
@@ -243,7 +336,34 @@ export function createModelLoader(
       : (innerSignal: AbortSignal) =>
           readCompleteModel(asset, level, innerSignal);
     return models(key, level, read, signal);
-  };
+  } as IModelLoader;
+
+  Object.defineProperties(load, {
+    loadAssetSurfaces: { value: loadAssetSurfacesImpl, enumerable: true },
+    loadBodySurfaces: { value: loadBodySurfacesImpl, enumerable: true },
+  });
+
+  return load;
 }
 
 export const loadModel = createModelLoader((url, init) => fetch(url, init));
+
+/** Fetches, SHA-256 verifies, and decodes raw unnormalized surfaces for a
+ * gallery print, complete mount, or v2 assembled mount using the bounded cache. */
+export function loadAssetSurfaces(
+  asset: IMiniatureAsset,
+  level: MiniatureLevel,
+  signal?: AbortSignal,
+): Promise<readonly IMiniatureSurface[] | undefined> {
+  return loadModel.loadAssetSurfaces(asset, level, signal);
+}
+
+/** Fetches, SHA-256 verifies, and decodes raw unnormalized surfaces for a
+ * manifest v2 prepared bare body (`IMountBodyFiles`), using the bounded cache. */
+export function loadBodySurfaces(
+  body: IMountBodyFiles,
+  level: MiniatureLevel,
+  signal?: AbortSignal,
+): Promise<readonly IMiniatureSurface[] | undefined> {
+  return loadModel.loadBodySurfaces(body, level, signal);
+}
