@@ -8,8 +8,38 @@ import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 
 import type { IMiniatureLoadout, IMiniatureMount } from '../loadout/types';
 
+import {
+  MechPartGroup,
+  MechPartMaterial,
+  type IMechPart,
+} from '../../tabletop/mechKitParts';
 import { workshopItems } from '../catalog';
 import { ModelComparison } from '../ModelComparison';
+
+const MOCK_ARTIST_PARTS: readonly IMechPart[] = [
+  {
+    id: 'artist-hull',
+    assetId: 'marauder-mad-3r',
+    material: MechPartMaterial.Armor,
+    group: MechPartGroup.Upper,
+    center: [0, 0, 20],
+    size: [14, 14, 40],
+    bevel: 1,
+  },
+];
+
+jest.mock('../../miniatureAssets/useSelectedModel', () => ({
+  useSelectedModel: (asset?: { readonly id: string }) => ({
+    parts: asset ? MOCK_ARTIST_PARTS : undefined,
+    failed: false,
+    retry: () => undefined,
+  }),
+}));
+
+jest.mock('../../tabletop/miniatureRendering/miniatureImage', () => ({
+  ...jest.requireActual('../../tabletop/miniatureRendering/miniatureImage'),
+  useMiniatureCanvas: () => true,
+}));
 
 jest.mock('../Sculpt', () => ({
   Sculpt: (props: {
@@ -116,6 +146,9 @@ describe('workshop stock controls', () => {
       mounts['marauder-mad-3r'].map((m) => m.instanceId),
     );
     expect(workshop?.detail).toBe(4);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Compare current map' }),
+    );
     expect(
       document.querySelector('svg[data-sculpt="current"]'),
     ).toHaveAttribute('data-loadout', '');
@@ -123,13 +156,8 @@ describe('workshop stock controls', () => {
     const samples = loadouts('map');
     expect(samples).toHaveLength(2);
     samples.forEach((sample) => expect(sample).toEqual(loadouts()[0]));
-    fireEvent.click(screen.getByRole('radio', { name: '2× voxel detail' }));
-    expect(
-      screen.getByRole('radio', { name: '2× voxel detail' }),
-    ).toBeChecked();
-    expect([...loadouts(), ...loadouts('map')].map((l) => l?.detail)).toEqual([
-      2, 2, 2,
-    ]);
+    // Artist models do not expose procedural voxel-detail radios.
+    expect(screen.queryByRole('radio', { name: '2× voxel detail' })).toBeNull();
   });
 
   it('names each item with its location and highlights the chosen one', async () => {

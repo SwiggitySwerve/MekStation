@@ -39,6 +39,8 @@ import {
   type IMechPart,
 } from '../../tabletop/mechKitParts';
 import { MechPosture } from '../../tabletop/mechMesh';
+import { sculptPalette } from '../../tabletop/mechPalette';
+import { withMiniatureCanvas } from '../../tabletop/miniatureRendering/miniatureImage.test-helpers';
 import { HexMapDisplay } from '../HexMapDisplay';
 import {
   RAISED_ART_HIT_PROXY_TEST_ID,
@@ -94,23 +96,57 @@ function move(hex: IHexCoordinate, reachable = true): IMovementRangeHex {
 
 const neighbours = hexNeighbors(atlas.position);
 
+const ARTIST_MECH_PARTS: readonly IMechPart[] = [
+  {
+    id: 'artist-atlas-hull',
+    assetId: 'atlas-r3',
+    material: MechPartMaterial.Armor,
+    group: MechPartGroup.Upper,
+    center: [0, 0, 34],
+    size: [18, 16, 68],
+    bevel: 1,
+  },
+];
+
+const ARTIST_MODELS: ReadonlyMap<string, IBattleMiniature> = new Map([
+  [
+    'atlas',
+    {
+      parts: ARTIST_MECH_PARTS,
+      pose: { headingSteps: 0, twistSteps: 0, posture: MechPosture.Standing },
+      palette: sculptPalette(GameSide.Player, false),
+    },
+  ],
+  [
+    'enemy',
+    {
+      parts: ARTIST_MECH_PARTS,
+      pose: { headingSteps: 0, twistSteps: 0, posture: MechPosture.Standing },
+      palette: sculptPalette(GameSide.Opponent, false),
+    },
+  ],
+]);
+
 function mount(
   movementRange: readonly IMovementRangeHex[],
   tokens: readonly IMechToken[] = [atlas, enemy],
+  models: ReadonlyMap<string, IBattleMiniature> = ARTIST_MODELS,
 ) {
   const onHexClick = jest.fn(),
     onTokenClick = jest.fn();
   render(
-    <HexMapDisplay
-      projectionMode="tabletop"
-      radius={3}
-      selectedHex={atlas.position}
-      tokens={[...tokens]}
-      hexTerrain={terrain}
-      movementRange={[...movementRange]}
-      onHexClick={onHexClick}
-      onTokenClick={onTokenClick}
-    />,
+    <BattleMiniatureContext.Provider value={models}>
+      <HexMapDisplay
+        projectionMode="tabletop"
+        radius={3}
+        selectedHex={atlas.position}
+        tokens={[...tokens]}
+        hexTerrain={terrain}
+        movementRange={[...movementRange]}
+        onHexClick={onHexClick}
+        onTokenClick={onTokenClick}
+      />
+    </BattleMiniatureContext.Provider>,
   );
   return { onHexClick, onTokenClick };
 }
@@ -122,7 +158,13 @@ function camera() {
 describe('raised miniature artwork over legal destinations', () => {
   it('covers exactly the legal centre up the screen from an elevated unit', () => {
     const keys = neighbours.map(coordToKey);
-    const covered = raisedArtCoveredDestinations(atlas, camera(), 0, keys);
+    const covered = raisedArtCoveredDestinations(
+      atlas,
+      camera(),
+      0,
+      keys,
+      ARTIST_MODELS,
+    );
     expect(covered.length).toBeGreaterThan(0);
     const up = camera();
     const anchor = up.screen(atlas.position);
@@ -136,81 +178,99 @@ describe('raised miniature artwork over legal destinations', () => {
       expect(y).toBeCloseTo(up.screen(hex).y - anchor.y);
     }
     // A sideways stagger moves the model, so local centres move against it.
-    const shifted = raisedArtCoveredDestinations(atlas, up, 4, keys);
+    const shifted = raisedArtCoveredDestinations(
+      atlas,
+      up,
+      4,
+      keys,
+      ARTIST_MODELS,
+    );
     expect(shifted.map((c) => c.key)).toEqual(covered.map((c) => c.key));
     shifted.forEach((c, i) => expect(c.x).toBeCloseTo(covered[i].x - 4));
     // Shifting the box far sideways leaves no centre under it.
-    expect(raisedArtCoveredDestinations(atlas, up, 500, keys)).toEqual([]);
+    expect(
+      raisedArtCoveredDestinations(atlas, up, 500, keys, ARTIST_MODELS),
+    ).toEqual([]);
     // Outside the tabletop camera nothing is raised.
-    expect(raisedArtCoveredDestinations(atlas, null, 0, keys)).toEqual([]);
+    expect(
+      raisedArtCoveredDestinations(atlas, null, 0, keys, ARTIST_MODELS),
+    ).toEqual([]);
   });
 
   it('keeps all art visible and holes only a proxy over covered legal centres', () => {
-    const keys = neighbours.map(coordToKey);
-    const covered = raisedArtCoveredDestinations(atlas, camera(), 0, keys);
-    const { onTokenClick } = mount(neighbours.map((hex) => move(hex)));
+    withMiniatureCanvas(() => {
+      const keys = neighbours.map(coordToKey);
+      const covered = raisedArtCoveredDestinations(
+        atlas,
+        camera(),
+        0,
+        keys,
+        ARTIST_MODELS,
+      );
+      const { onTokenClick } = mount(neighbours.map((hex) => move(hex)));
 
-    const token = screen.getByTestId('unit-token-atlas');
-    const yielding = token.closest('[data-raised-art-yields]');
-    expect(yielding!.getAttribute('data-raised-art-yields')).toBe(
-      covered.map((c) => c.key).join('|'),
-    );
-    const model = within(token).getByTestId(RAISED_ART_TEST_ID);
-    // The model group itself keeps pointer events; only painted art yields.
-    expect(model.getAttribute('pointer-events')).toBeNull();
-    expect(yielding!.getAttribute('class') ?? '').not.toContain(
-      'pointer-events-none',
-    );
-    const proxy = within(model).getByTestId(RAISED_ART_HIT_PROXY_TEST_ID);
-    const painted = [...model.children].filter(
-      (c) => c !== proxy && c.tagName.toLowerCase() !== 'clippath',
-    );
-    expect(painted.length).toBeGreaterThan(0);
-    for (const part of painted) {
-      expect(part.getAttribute('pointer-events')).toBe('none');
-      // Painted art is drawn, never hidden.
-      expect(part.getAttribute('visibility')).toBeNull();
-      expect(part.getAttribute('opacity')).toBeNull();
-    }
-    // The proxy traces the silhouette with no stroke to widen it.
-    const outline = painted[0].getAttribute('d');
-    expect(outline).toBeTruthy();
-    expect(proxy.getAttribute('d')).toBe(outline);
-    expect(proxy.getAttribute('fill')).toBe('transparent');
-    expect(proxy.getAttribute('stroke')).toBeNull();
-    expect(proxy.getAttribute('pointer-events')).toBe('fill');
-    // Clipped to a rect minus one small disc per covered legal centre.
-    const ref = /^url\(#(.+)\)$/.exec(proxy.getAttribute('clip-path') ?? '');
-    expect(ref).not.toBeNull();
-    const clip = document.getElementById(ref![1])!;
-    expect(clip.tagName.toLowerCase()).toBe('clippath');
-    expect(clip.getAttribute('clipPathUnits')).toBe('userSpaceOnUse');
-    const hole = clip.querySelector('path')!;
-    expect(hole.getAttribute('clip-rule')).toBe('evenodd');
-    const d = hole.getAttribute('d')!;
-    const discs = [...d.matchAll(/M(-?[\d.]+) (-?[\d.]+)a/g)].map((m) => ({
-      x: Number(m[1]) + RAISED_ART_YIELD_DISC_RADIUS,
-      y: Number(m[2]),
-    }));
-    expect(discs).toHaveLength(covered.length);
-    discs.forEach((disc, i) => {
-      expect(disc.x).toBeCloseTo(covered[i].x, 2);
-      expect(disc.y).toBeCloseTo(covered[i].y, 2);
+      const token = screen.getByTestId('unit-token-atlas');
+      const yielding = token.closest('[data-raised-art-yields]');
+      expect(yielding!.getAttribute('data-raised-art-yields')).toBe(
+        covered.map((c) => c.key).join('|'),
+      );
+      const model = within(token).getByTestId(RAISED_ART_TEST_ID);
+      // The model group itself keeps pointer events; only painted art yields.
+      expect(model.getAttribute('pointer-events')).toBeNull();
+      expect(yielding!.getAttribute('class') ?? '').not.toContain(
+        'pointer-events-none',
+      );
+      const proxy = within(model).getByTestId(RAISED_ART_HIT_PROXY_TEST_ID);
+      const painted = [...model.children].filter(
+        (c) => c !== proxy && c.tagName.toLowerCase() !== 'clippath',
+      );
+      expect(painted.length).toBeGreaterThan(0);
+      for (const part of painted) {
+        expect(part.getAttribute('pointer-events')).toBe('none');
+        // Painted art is drawn, never hidden.
+        expect(part.getAttribute('visibility')).toBeNull();
+        expect(part.getAttribute('opacity')).toBeNull();
+      }
+      // The proxy traces the silhouette with no stroke to widen it.
+      const outline = painted[0].getAttribute('d');
+      expect(outline).toBeTruthy();
+      expect(proxy.getAttribute('d')).toBe(outline);
+      expect(proxy.getAttribute('fill')).toBe('transparent');
+      expect(proxy.getAttribute('stroke')).toBeNull();
+      expect(proxy.getAttribute('pointer-events')).toBe('fill');
+      // Clipped to a rect minus one small disc per covered legal centre.
+      const ref = /^url\(#(.+)\)$/.exec(proxy.getAttribute('clip-path') ?? '');
+      expect(ref).not.toBeNull();
+      const clip = document.getElementById(ref![1])!;
+      expect(clip.tagName.toLowerCase()).toBe('clippath');
+      expect(clip.getAttribute('clipPathUnits')).toBe('userSpaceOnUse');
+      const hole = clip.querySelector('path')!;
+      expect(hole.getAttribute('clip-rule')).toBe('evenodd');
+      const d = hole.getAttribute('d')!;
+      const discs = [...d.matchAll(/M(-?[\d.]+) (-?[\d.]+)a/g)].map((m) => ({
+        x: Number(m[1]) + RAISED_ART_YIELD_DISC_RADIUS,
+        y: Number(m[2]),
+      }));
+      expect(discs).toHaveLength(covered.length);
+      discs.forEach((disc, i) => {
+        expect(disc.x).toBeCloseTo(covered[i].x, 2);
+        expect(disc.y).toBeCloseTo(covered[i].y, 2);
+      });
+      expect(d).toContain(`a${RAISED_ART_YIELD_DISC_RADIUS} `);
+      // Outside the discs the proxy is still the unit's click target.
+      fireEvent.click(proxy);
+      expect(onTokenClick).toHaveBeenCalledWith('atlas');
+      // A distant enemy covers no legal centre: no proxy, outline keeps its hits.
+      const enemyModel = within(
+        screen.getByTestId('unit-token-enemy'),
+      ).getByTestId(RAISED_ART_TEST_ID);
+      expect(
+        within(enemyModel).queryByTestId(RAISED_ART_HIT_PROXY_TEST_ID),
+      ).toBeNull();
+      expect(
+        enemyModel.querySelector('path')!.getAttribute('pointer-events'),
+      ).toBeNull();
     });
-    expect(d).toContain(`a${RAISED_ART_YIELD_DISC_RADIUS} `);
-    // Outside the discs the proxy is still the unit's click target.
-    fireEvent.click(proxy);
-    expect(onTokenClick).toHaveBeenCalledWith('atlas');
-    // A distant enemy covers no legal centre: no proxy, art keeps its hits.
-    const enemyModel = within(
-      screen.getByTestId('unit-token-enemy'),
-    ).getByTestId(RAISED_ART_TEST_ID);
-    expect(
-      within(enemyModel).queryByTestId(RAISED_ART_HIT_PROXY_TEST_ID),
-    ).toBeNull();
-    for (const part of enemyModel.children) {
-      expect(part.getAttribute('pointer-events')).toBeNull();
-    }
   });
 
   it('keeps full unit hit priority when the covered cell is not a legal move', () => {
@@ -303,28 +363,26 @@ describe('raised miniature artwork over legal destinations', () => {
       return result.current(token).map((c) => c.key);
     }
 
-    it('measures the fitted silhouette, not the procedural kit', () => {
-      const procedural = coverage(new Map(), atlas);
-      expect(procedural.length).toBeGreaterThan(0);
-      // A low fitted body no longer rises over the next centre up.
+    it('measures the artist silhouette and keeps bare tactical markers non-occluding', () => {
+      // Without an artist miniature, the low-profile tactical marker never rises over neighboring hexes.
+      expect(coverage(new Map(), atlas)).toEqual([]);
+      // A low artist body also stays below the next centre up.
       expect(coverage(new Map([['atlas', fitted([plate])]]), atlas)).toEqual(
         [],
       );
-      // A tall fitted barrel rises over a farther centre too.
+      // A tall artist barrel rises over neighboring centres up the screen.
       const tall = coverage(
         new Map([['atlas', fitted([plate, barrel])]]),
         atlas,
         wideKeys,
       );
-      const proceduralWide = coverage(new Map(), atlas, wideKeys);
-      expect(tall.length).toBeGreaterThan(proceduralWide.length);
-      expect(tall).toEqual(expect.arrayContaining(proceduralWide));
+      expect(tall.length).toBeGreaterThan(0);
     });
 
-    it('falls back to the procedural kit without fitted parts or for another unit', () => {
-      const procedural = coverage(new Map(), atlas);
+    it('keeps tactical-base bounds without artist parts or when only another unit has parts', () => {
+      expect(coverage(new Map(), atlas)).toEqual([]);
       expect(coverage(new Map([['enemy', fitted([plate])]]), atlas)).toEqual(
-        procedural,
+        [],
       );
       expect(
         raisedArtCoveredDestinations(atlas, camera(), 0, keys, new Map()),

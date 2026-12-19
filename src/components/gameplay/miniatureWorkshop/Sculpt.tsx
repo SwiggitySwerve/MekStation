@@ -4,37 +4,29 @@
  */
 import React, { memo, useEffect, useMemo, useState } from 'react';
 
-import { getWeightClass } from '@/types/enums/WeightClass';
-import { GameSide, TokenUnitType, Facing } from '@/types/gameplay';
-import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { GameSide } from '@/types/gameplay';
 
 import type { IWorkshopItem } from './catalog';
+import type { IEquippedPart } from './loadout/equippedModel';
 import type { IMiniatureLoadout } from './loadout/types';
 
 import { boardScale } from '../battleMiniatures/boardScale';
 import { projectTabletopVertex } from '../HexMapDisplay/tabletopProjection';
 import { miniaturePalette } from '../sprites/mechMiniatureProfiles';
-import { buildMechModel } from '../tabletop/mechKit';
 import {
   MechPosture,
   projectMechModel,
   type IMechMeshBounds,
 } from '../tabletop/mechMesh';
-import { mechMaterialPalette, sculptPalette } from '../tabletop/mechPalette';
+import { sculptPalette } from '../tabletop/mechPalette';
 import {
   useMiniatureCanvas,
   useMiniatureImage,
   MiniatureImage,
 } from '../tabletop/miniatureRendering/miniatureImage';
 import { studioCamera } from '../tabletop/miniatureRendering/studioCamera';
-import { BASE_RADIUS, tabletopMiniature } from '../tabletop/tabletopMiniature';
-import { buildWorkshopModel } from './buildModel';
-import {
-  buildEquippedModel,
-  type IEquippedPart,
-} from './loadout/equippedModel';
+import { BASE_RADIUS } from '../tabletop/tabletopMiniature';
 import { DEFAULT_MINIATURE_ANGLE } from './loadout/view';
-import { buildSculpture } from './sculpture/buildSculpture';
 
 /** Keep the base and the studio scale stable. Only enlarge the frame when
  * the actual projection would clip a newly placed part or its keyline. */
@@ -58,24 +50,12 @@ function frame(bounds: IMechMeshBounds, down: boolean, tabletop: boolean) {
   };
 }
 
-function original(item: IWorkshopItem) {
-  const current = tabletopMiniature({
-    name: item.chassis,
-    weightClass: getWeightClass(item.tonnage),
-    unitId: item.id,
-    isQuad: item.configuration === MechConfiguration.QUAD,
-    isLAM: item.configuration === MechConfiguration.LAM,
-    unitType: TokenUnitType.Mech,
-    side: GameSide.Player,
-    designation: item.variant,
-    position: { q: 0, r: 0 },
-    isSelected: false,
-    isDestroyed: false,
-    isValidTarget: false,
-    facing: Facing.North,
-  });
-  return buildMechModel({ ...current, scale: 1 });
-}
+const EMPTY_BOUNDS: IMechMeshBounds = {
+  minX: -BASE_RADIUS,
+  maxX: BASE_RADIUS,
+  minY: -BASE_RADIUS,
+  maxY: BASE_RADIUS,
+};
 
 /** Use the same curved profiles while dragging. Refine the lighting and
  * sampling when rotation settles, without queuing the intervening views. */
@@ -116,30 +96,15 @@ export const Sculpt = memo(function Sculpt({
   silhouette = false,
   mapScale,
 }: ISculptProps) {
-  const { equipment, detail, showInternals, selectedInstanceId } = current
+  const { detail, showInternals, selectedInstanceId } = current
     ? {}
     : (loadout ?? {});
   const paintAvailable = useMiniatureCanvas();
-  const imported =
-    paintAvailable && !showInternals && !selectedInstanceId ? fixed : undefined;
-  const body = useMemo<readonly IEquippedPart[]>(() => {
-    if (imported) return imported;
-    if (current) return original(item);
-    const fit =
-      equipment && detail ? { equipment, detail, showInternals } : undefined;
-    if (paintAvailable) return buildSculpture(item.model, fit);
-    return fit
-      ? buildEquippedModel(item.model, fit)
-      : buildWorkshopModel(item.model);
-  }, [
-    current,
-    item,
-    equipment,
-    detail,
-    showInternals,
-    paintAvailable,
-    imported,
-  ]);
+  const imported = paintAvailable && fixed?.length ? fixed : undefined;
+  const body = useMemo<readonly IEquippedPart[]>(
+    () => imported ?? [],
+    [imported],
+  );
   const scaleForMap = (!!mapScale && !current) || (current && !!imported);
   const parts = useMemo(
     () => (scaleForMap ? boardScale(body, item.tonnage) : body),
@@ -163,11 +128,8 @@ export const Sculpt = memo(function Sculpt({
     hasTintOverride: false,
   });
   const paints = useMemo(
-    () =>
-      current && !imported
-        ? mechMaterialPalette(palette)
-        : sculptPalette(side, posture === MechPosture.Wrecked),
-    [current, imported, palette, side, posture],
+    () => sculptPalette(side, posture === MechPosture.Wrecked),
+    [side, posture],
   );
   const pose = useMemo(
     () => ({ headingSteps: angle / 60, posture, twistSteps: 0 }),
@@ -175,24 +137,18 @@ export const Sculpt = memo(function Sculpt({
   );
   const density = useStudioDensity(angle, !!mapScale || !loadout || current);
   const image = useMiniatureImage(
-    current && !imported ? undefined : exterior,
+    exterior.length ? exterior : undefined,
     pose,
     paints,
     camera,
     density,
   );
   const mesh = useMemo(() => {
-    // Imported skin bounds describe paint regions. They are never fallback solids.
-    if (!image)
-      return projectMechModel(
-        imported ? original(item) : parts,
-        pose,
-        paints,
-        camera,
-      );
+    // Never substitute a blocky procedural robot when no artist model is loaded.
+    if (!image) {
+      return { bounds: EMPTY_BOUNDS, outline: '', faces: [] };
+    }
     const { x, y, width, height, outline } = image;
-    // Only inspection overlays need vector geometry. The shaded image and
-    // silhouette both follow the visible surface, including gaps between legs.
     const faces =
       mounted.size && !silhouette
         ? projectMechModel(parts, pose, paints, camera, (part) =>
@@ -204,7 +160,7 @@ export const Sculpt = memo(function Sculpt({
       outline,
       faces,
     };
-  }, [image, parts, pose, paints, camera, mounted, silhouette, imported, item]);
+  }, [image, parts, pose, paints, camera, mounted, silhouette]);
   const radius = BASE_RADIUS;
   const depth = camera(0, radius, 0, 0).y;
   const down = posture !== MechPosture.Standing;
@@ -215,6 +171,7 @@ export const Sculpt = memo(function Sculpt({
     'data-posture': posture,
     'data-model-id': current ? undefined : item.model.referenceId,
     'data-miniature-asset': image ? imported?.[0]?.assetId : undefined,
+    'data-tactical-placeholder': image ? undefined : 'true',
     'data-detail': imported ? undefined : detail,
     'data-parts': parts.length,
     'data-triangles':

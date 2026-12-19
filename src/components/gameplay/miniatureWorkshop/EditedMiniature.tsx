@@ -1,73 +1,70 @@
-/** @spec openspec/changes/preview-equipped-miniatures/specs/unit-editor/spec.md */
+/**
+ * Customizer 3D miniature preview backed by real artist models (with live
+ * custom hot-swap when a prepared bare body is available) and a clean
+ * unavailable placeholder when no artist model exists.
+ * @spec openspec/changes/preview-equipped-miniatures/specs/unit-editor/spec.md
+ * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
+ */
 import React, { useEffect, useMemo, useState } from 'react';
 
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
-import { getWeightClass, WeightClass } from '@/types/enums/WeightClass';
-import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { logger } from '@/utils/logger';
 
+import type { IMiniatureSurface } from '../miniatureAssets/format';
+import type { IMountBodyFiles } from '../miniatureAssets/pack';
 import type { IEditedMiniatureProps } from './loadout/types';
 
+import { assembleCustomMount } from '../miniatureAssets/assembleCustomMount';
+import {
+  modelBody,
+  mountBodyForBase,
+  stockModel,
+} from '../miniatureAssets/catalog';
+import { loadBodySurfaces } from '../miniatureAssets/load';
+import { useSelectedModel } from '../miniatureAssets/useSelectedModel';
+import { PREPARED_HARDPOINTS } from '../miniatureHierarchy/preparedHardpointRegistry';
 import {
   indexWorkshop,
   modelConfiguration,
   type IWorkshopItem,
 } from './catalog';
-import { model, type Stance } from './recipe';
 import { Sculpt } from './Sculpt';
 
 type Bodies = ReturnType<typeof indexWorkshop>;
-type FrameKey = Pick<
-  IEditedMiniatureProps,
-  'chassis' | 'tonnage' | 'configuration'
->;
 
-/** Personal designs have no stock silhouette until all three keys agree. */
-function customFrame({ tonnage, configuration }: FrameKey) {
-  const weight = getWeightClass(tonnage);
-  const light =
-    weight === WeightClass.ULTRALIGHT || weight === WeightClass.LIGHT;
-  const heavy =
-    weight === WeightClass.ASSAULT || weight === WeightClass.SUPERHEAVY;
-  const stance: Record<MechConfiguration, Stance> = {
-    [MechConfiguration.QUAD]: heavy ? 'carrier' : 'prowler',
-    [MechConfiguration.QUADVEE]: 'treads',
-    [MechConfiguration.TRIPOD]: 'tripod',
-    [MechConfiguration.LAM]: 'winged',
-    [MechConfiguration.BIPED]: light ? 'runner' : heavy ? 'pillar' : 'stride',
-  };
-  const fourLegs =
-    configuration === MechConfiguration.QUAD ||
-    configuration === MechConfiguration.QUADVEE;
-  return model(
-    'custom-' + configuration + '-' + weight,
-    stance[configuration],
-    light ? 'wedge' : heavy ? 'castle' : 'block',
-    fourLegs ? 'beak' : heavy ? 'hood' : 'visor',
-    fourLegs
-      ? ['none', 'none']
-      : heavy
-        ? ['gauntlet', 'gauntlet']
-        : ['hand', 'hand'],
-    ['slope', 'slope'],
-    'vent',
-    'brow',
-  );
-}
+function useBareBodySurfaces(body: IMountBodyFiles | undefined) {
+  const [state, setState] = useState<{
+    readonly bodyId?: string;
+    readonly surfaces?: readonly IMiniatureSurface[];
+    readonly failed: boolean;
+  }>({ failed: false });
 
-function editorBody(key: FrameKey, index: Bodies | null) {
-  const found = index?.get(key.chassis.trim())?.get(key.tonnage);
-  const matched =
-    !!found && modelConfiguration(found.stance) === key.configuration;
-  const recipe = matched ? found : customFrame(key);
-  const item: IWorkshopItem = {
-    ...key,
-    model: recipe,
-    id: recipe.referenceId,
-    variant: '',
-    variants: [],
-  };
-  return { item, matched };
+  useEffect(() => {
+    if (!body) return;
+    const controller = new AbortController();
+    void loadBodySurfaces(body, 'studio', controller.signal)
+      .then((loaded) => {
+        if (!controller.signal.aborted) {
+          setState({
+            bodyId: body.id,
+            surfaces: loaded,
+            failed: !loaded?.length,
+          });
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setState({ bodyId: body.id, surfaces: undefined, failed: true });
+        }
+      });
+    return () => controller.abort();
+  }, [body]);
+
+  if (!body) return { surfaces: undefined, loading: false, failed: false };
+  if (state.bodyId !== body.id) {
+    return { surfaces: undefined, loading: true, failed: false };
+  }
+  return { surfaces: state.surfaces, loading: false, failed: state.failed };
 }
 
 /** Only an index is needed. Never read the saved design over an unsaved edit. */
@@ -96,33 +93,98 @@ export function EditedMiniature({
       live = false;
     };
   }, []);
-  const frame = useMemo(
-    () =>
-      index === undefined
-        ? undefined
-        : editorBody({ chassis, tonnage, configuration }, index),
-    [chassis, tonnage, configuration, index],
+
+  const matched = useMemo(() => {
+    if (!index) return undefined;
+    const found = index.get(chassis.trim())?.get(tonnage);
+    if (!found || modelConfiguration(found.stance) !== configuration) {
+      return undefined;
+    }
+    const item: IWorkshopItem = {
+      chassis,
+      tonnage,
+      configuration,
+      model: found,
+      id: found.referenceId,
+      variant: '',
+      variants: [],
+    };
+    const body = modelBody(found.referenceId, tonnage, found.referenceId);
+    const defaultAsset = stockModel(
+      found.referenceId,
+      undefined,
+      tonnage,
+      found.referenceId,
+    );
+    const baseId = body?.defaultModel ?? defaultAsset?.id;
+    const bareBody = baseId ? mountBodyForBase(baseId) : undefined;
+    const table = baseId ? PREPARED_HARDPOINTS.table(baseId) : undefined;
+    return { item, defaultAsset, bareBody, table };
+  }, [index, chassis, tonnage, configuration]);
+
+  const useBare = Boolean(matched?.bareBody && matched?.table);
+  const bare = useBareBodySurfaces(useBare ? matched?.bareBody : undefined);
+  const studio = useSelectedModel(
+    useBare ? undefined : matched?.defaultAsset,
+    'studio',
   );
-  if (!frame)
+
+  const assembledParts = useMemo(() => {
+    if (
+      !useBare ||
+      !matched?.bareBody ||
+      !matched?.table ||
+      !bare.surfaces?.length
+    ) {
+      return undefined;
+    }
+    return assembleCustomMount({
+      assetId: matched.bareBody.id,
+      level: 'studio',
+      bodySurfaces: bare.surfaces,
+      table: matched.table,
+      loadout: loadout.equipment,
+    }).parts;
+  }, [useBare, matched, bare.surfaces, loadout.equipment]);
+
+  if (index === undefined) {
     return (
       <span role="status" className="text-text-theme-secondary text-xs">
-        Loading frame…
+        Loading 3D model…
       </span>
     );
+  }
+
+  const fixed = useBare ? assembledParts : studio.parts;
+  const loading = useBare ? bare.loading : studio.loading;
+
   return (
     <figure
       className="flex size-full min-h-0 flex-col"
       aria-label={`${chassis || 'Custom'} · ${configuration} · ${tonnage} t`}
     >
       <div className="min-h-0 flex-1">
-        <Sculpt item={frame.item} angle={angle} loadout={loadout} />
+        {matched && fixed?.length ? (
+          <Sculpt
+            item={matched.item}
+            angle={angle}
+            loadout={loadout}
+            fixed={fixed}
+          />
+        ) : (
+          <div
+            role="status"
+            data-tactical-placeholder="true"
+            className="text-text-theme-secondary flex size-full items-center justify-center p-4 text-center text-xs"
+          >
+            {loading
+              ? 'Loading 3D model…'
+              : index === null
+                ? 'Miniature catalog unavailable.'
+                : 'No 3D artist model available for this chassis.'}
+          </div>
+        )}
       </div>
-      {!frame.matched && (
-        <figcaption className="text-text-theme-secondary pb-1 text-center text-xs">
-          {index === null ? 'Catalog unavailable · ' : ''}Custom frame ·{' '}
-          {configuration}
-        </figcaption>
-      )}
     </figure>
   );
 }

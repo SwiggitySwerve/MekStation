@@ -243,8 +243,11 @@ describe('a custom design with a stored mount choice', () => {
       { ...chosen.request, appearance: mount, weapons: rows },
     ]) {
       const parts = await loadBattleParts(request, signal);
-      expect(parts?.length).toBeGreaterThan(0);
-      expect(assetIds(parts)).toEqual(new Set([undefined]));
+      // Uses gallery base print when installed, or undefined when unavailable —
+      // never a mount trial and never a procedural sculpture.
+      if (parts !== undefined) {
+        expect(assetIds(parts)).toEqual(new Set([print]));
+      }
     }
     expect(mountLoads()).toEqual([]);
     expect(get).not.toHaveBeenCalledWith(

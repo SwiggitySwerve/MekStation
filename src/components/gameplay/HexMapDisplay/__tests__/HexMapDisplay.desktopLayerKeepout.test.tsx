@@ -14,14 +14,23 @@ import type { IUnitToken } from '@/types/gameplay';
 
 import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 
+import type { IBattleMiniature } from '../../battleMiniatures/types';
 import type { MapInteractionState } from '../useMapInteraction';
 import type { ViewportFrame } from '../useMapInteraction.fitInsets';
 
+import { BattleMiniatureContext } from '../../battleMiniatures/BattleMiniatureContext';
 import {
   BattleSurface,
   type IBattleSurface,
 } from '../../compactBattle/BattleSurface';
 import { rectsOverlap, type ILabelRect } from '../../tabletop/labelLayout';
+import {
+  MechPartGroup,
+  MechPartMaterial,
+  type IMechPart,
+} from '../../tabletop/mechKitParts';
+import { MechPosture } from '../../tabletop/mechMesh';
+import { sculptPalette } from '../../tabletop/mechPalette';
 import { TabletopLabels } from '../../tabletop/TabletopLabels';
 import { HexMapDisplay } from '../HexMapDisplay';
 import { tabletopVisibleRect } from '../TabletopContext';
@@ -133,10 +142,33 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+const ATLAS_ARTIST_PARTS: readonly IMechPart[] = [
+  {
+    id: 'artist-atlas-hull',
+    assetId: 'atlas-r3',
+    material: MechPartMaterial.Armor,
+    group: MechPartGroup.Upper,
+    center: [0, 0, 32],
+    size: [28, 16, 64],
+    bevel: 1,
+  },
+];
+
+const ATLAS_MODELS: ReadonlyMap<string, IBattleMiniature> = new Map([
+  [
+    UNIT.unitId,
+    {
+      parts: ATLAS_ARTIST_PARTS,
+      pose: { headingSteps: 0, twistSteps: 0, posture: MechPosture.Standing },
+      palette: sculptPalette(GameSide.Player, false),
+    },
+  ],
+]);
+
 function renderDesktopMap() {
   let interaction: MapInteractionState | null = null;
   render(
-    <>
+    <BattleMiniatureContext.Provider value={ATLAS_MODELS}>
       <HexMapDisplay
         edgeControls
         mapId="desktop-layer-keepout-map"
@@ -149,7 +181,7 @@ function renderDesktopMap() {
           interaction = next;
         }}
       />
-    </>,
+    </BattleMiniatureContext.Provider>,
   );
   return () => {
     if (!interaction) throw new Error('no interaction');
@@ -211,16 +243,18 @@ function tagRect(root: ParentNode, i: MapInteractionState): ILabelRect {
 /** The same frame's tag with no control keep-outs: where it would sit. */
 function unreservedTagRect(i: MapInteractionState): ILabelRect {
   const view = render(
-    <BattleSurface.Provider value={SURFACE}>
-      <svg>
-        <TabletopLabels
-          tokens={[UNIT]}
-          projection={i.tabletop!}
-          scale={scaleOf(i)}
-          visibleRect={tabletopVisibleRect(i)}
-        />
-      </svg>
-    </BattleSurface.Provider>,
+    <BattleMiniatureContext.Provider value={ATLAS_MODELS}>
+      <BattleSurface.Provider value={SURFACE}>
+        <svg>
+          <TabletopLabels
+            tokens={[UNIT]}
+            projection={i.tabletop!}
+            scale={scaleOf(i)}
+            visibleRect={tabletopVisibleRect(i)}
+          />
+        </svg>
+      </BattleSurface.Provider>
+    </BattleMiniatureContext.Provider>,
   );
   try {
     return tagRect(view.container, i);

@@ -26,8 +26,6 @@ function battleStatus(
 ): string {
   if (choice === mount.id)
     return 'In battle: this weapon mount, chosen for this design.';
-  if (choice === 'fitted')
-    return 'In battle: fitted equipment, chosen for this design.';
   const asset = stockModel(designId, shown);
   if (choice)
     return (

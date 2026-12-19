@@ -7,8 +7,10 @@
 import { render } from '@testing-library/react';
 import React from 'react';
 
+import type { IBattleMiniature } from '@/components/gameplay/battleMiniatures/types';
 import type { IMechToken, IUnitToken } from '@/types/gameplay';
 
+import { BattleMiniatureContext } from '@/components/gameplay/battleMiniatures/BattleMiniatureContext';
 import { MapHeadingPlates } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.tabletop';
 import {
   TabletopProjectionContext,
@@ -24,8 +26,46 @@ import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
 import type { ILabelRect } from '../labelLayout';
 
 import { LabelDetail, LabelSlot } from '../labelLayout';
+import {
+  MechPartGroup,
+  MechPartMaterial,
+  type IMechPart,
+} from '../mechKitParts';
+import { MechPosture } from '../mechMesh';
+import { sculptPalette } from '../mechPalette';
 import { TabletopLabels } from '../TabletopLabels';
 import { tabletopLabelModelBounds } from '../TabletopLabels.modelBounds';
+
+const LIGHT_ARTIST_PARTS: readonly IMechPart[] = [
+  {
+    id: 'artist-light-hull',
+    assetId: 'stinger-stg-3r',
+    material: MechPartMaterial.Armor,
+    group: MechPartGroup.Upper,
+    center: [0, 0, 26],
+    size: [14, 12, 52],
+    bevel: 1,
+  },
+];
+
+const LIGHT_MINIATURES: ReadonlyMap<string, IBattleMiniature> = new Map([
+  [
+    'stinger',
+    {
+      parts: LIGHT_ARTIST_PARTS,
+      pose: { headingSteps: 0, twistSteps: 0, posture: MechPosture.Standing },
+      palette: sculptPalette(GameSide.Opponent, false),
+    },
+  ],
+  [
+    'wasp',
+    {
+      parts: LIGHT_ARTIST_PARTS,
+      pose: { headingSteps: 0, twistSteps: 0, posture: MechPosture.Standing },
+      palette: sculptPalette(GameSide.Opponent, false),
+    },
+  ],
+]);
 
 const hexes = [
   { q: 0, r: 0 },
@@ -157,7 +197,7 @@ describe('TabletopLabels at the viewport edge', () => {
       );
       const head =
         anchors.get('stinger')!.y +
-        tabletopLabelModelBounds(stinger, step).top * scale;
+        tabletopLabelModelBounds(stinger, step, LIGHT_ARTIST_PARTS).top * scale;
       // Visible rect: top edge 4 CSS px over the Stinger's head, 800 x 500
       // CSS px around it; the far unit lies wholly outside at every turn.
       const sx = anchors.get('stinger')!.x;
@@ -184,13 +224,15 @@ describe('TabletopLabels at the viewport edge', () => {
       // Without the visible rect (pre-fix): the head plate is cut by the edge.
       const before = drawnTags(
         render(
-          <svg>
-            <TabletopLabels
-              tokens={[stinger]}
-              projection={projection}
-              scale={scale}
-            />
-          </svg>,
+          <BattleMiniatureContext.Provider value={LIGHT_MINIATURES}>
+            <svg>
+              <TabletopLabels
+                tokens={[stinger]}
+                projection={projection}
+                scale={scale}
+              />
+            </svg>
+          </BattleMiniatureContext.Provider>,
         ).container,
         anchors,
       );
@@ -200,14 +242,16 @@ describe('TabletopLabels at the viewport edge', () => {
 
       const tags = drawnTags(
         render(
-          <svg>
-            <TabletopLabels
-              tokens={[stinger, wasp, far]}
-              projection={projection}
-              scale={scale}
-              visibleRect={visibleRect}
-            />
-          </svg>,
+          <BattleMiniatureContext.Provider value={LIGHT_MINIATURES}>
+            <svg>
+              <TabletopLabels
+                tokens={[stinger, wasp, far]}
+                projection={projection}
+                scale={scale}
+                visibleRect={visibleRect}
+              />
+            </svg>
+          </BattleMiniatureContext.Provider>,
         ).container,
         anchors,
       );

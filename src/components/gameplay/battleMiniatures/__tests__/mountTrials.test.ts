@@ -473,7 +473,7 @@ itWithModels.each(examples)(
   async (id, choice, base) => {
     const automaticModel = stockModel(id)!;
     expect(automaticModel.id).toBe(base);
-    expect(stockModel(id, 'fitted')).toBeUndefined();
+    expect(stockModel(id, 'fitted')).toBe(automaticModel);
     const selected = stockModel(id, choice)!;
     expect(selected.id).toBe(choice);
     expect(selected.designId).toBeUndefined();
@@ -529,11 +529,10 @@ itWithModels(
         assetIds(await automatic({ ...source, weapons })),
       );
     }
-    // Without the print's disclosure Automatic keeps the procedural body.
+    // Without the print's disclosure Automatic returns undefined (tactical token).
     for (const weapons of [undefined, []]) {
       const parts = await loadBattleParts({ ...source, weapons }, signal);
-      expect(parts?.length).toBeGreaterThan(0);
-      expect(parts?.some((p) => !!p.assetId)).toBe(false);
+      expect(parts).toBeUndefined();
     }
     expect(mountFetches()).toEqual([]);
     expect(mountLoads()).toEqual([]);

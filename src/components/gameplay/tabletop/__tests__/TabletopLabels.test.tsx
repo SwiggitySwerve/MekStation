@@ -402,12 +402,12 @@ describe('TabletopLabels', () => {
       return { x, y, height };
     }
 
-    it('reserves the entire outline through all six headings and independent torso turns', () => {
+    it('reserves the entire outline of a fitted miniature through all six headings and independent torso turns', () => {
       for (const [name, weightClass] of MINIS) {
         const token = mech({ name, weightClass }) as IMechToken;
         const descriptor = tabletopMiniature(token);
         const parts = buildMechModel(descriptor);
-        const box = tabletopLabelModelBounds(token, 0);
+        const box = tabletopLabelModelBounds(token, 0, parts);
         for (let headingSteps = 0; headingSteps < 6; headingSteps++) {
           for (let twistSteps = -2; twistSteps <= 3; twistSteps++) {
             const bounds = measureMechModelBounds(
@@ -425,7 +425,7 @@ describe('TabletopLabels', () => {
       }
     });
 
-    it('distinguishes a light scout, a medium and an assault by height across turns', () => {
+    it('uses compact tactical-base headroom when no artist miniature is loaded', () => {
       const tallest = (name: string, weight: WeightClass) =>
         Math.max(
           ...Array.from(
@@ -434,21 +434,19 @@ describe('TabletopLabels', () => {
           ),
         );
       const light = tallest('Wasp WSP-1A', WeightClass.LIGHT);
-      const medium = tallest('Wolverine WVR-6R', WeightClass.MEDIUM);
       const assault = tallest('Atlas AS7-D', WeightClass.ASSAULT);
-      expect(medium / light).toBeGreaterThanOrEqual(1.2);
-      expect(assault / light).toBeGreaterThanOrEqual(1.5);
-      expect(assault).toBeLessThan(67.5);
+      expect(assault).toBeGreaterThan(light);
+      expect(assault).toBeLessThan(30);
     });
 
     it.each(MINIS)(
-      '%s: the plate clears the head by 4-6px at the tallest heading',
+      '%s: the plate clears the tactical marker cleanly at every heading',
       (name, weightClass) => {
         for (const scale of [1, 2]) {
           let tightest = Infinity;
           for (let step = 0; step < 6; step += 1) {
             for (const facing of [Facing.North, Facing.Southeast]) {
-              const head = silhouette(name, weightClass, step, facing);
+              const marker = silhouette(name, weightClass, step, facing);
               const { container, unmount } = renderLabels(
                 [mech({ unitId: 'm', name, weightClass, facing })],
                 step,
@@ -456,12 +454,12 @@ describe('TabletopLabels', () => {
               );
               const rect = tagRect(container);
               unmount();
-              const gap = head.top * scale - (rect.y + rect.height);
+              const gap = marker.top * scale - (rect.y + rect.height);
               expect(gap).toBeGreaterThanOrEqual(4);
               tightest = Math.min(tightest, gap);
             }
           }
-          expect(tightest).toBeLessThanOrEqual(6.5);
+          expect(tightest).toBeLessThanOrEqual(24);
         }
       },
     );
