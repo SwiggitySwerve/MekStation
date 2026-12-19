@@ -127,6 +127,37 @@ export const standalonePrimaryEntries: readonly SweptScreenEntry[] = [
     quarantine: [],
   },
   {
+    // A delegated route (its own proof is e2e/miniature-workshop.spec.ts),
+    // swept here for layout like any literal route.
+    id: 'gameplay-miniatures',
+    class: 'standalone',
+    label: 'miniature workshop',
+    manifestPaths: ['/gameplay/miniatures'],
+    goto: '/gameplay/miniatures',
+    // The comparison leads the page at every width; the catalog sits below
+    // it on phones.
+    primaryAffordances: [
+      affordance({
+        label: 'compare current map',
+        role: 'button',
+        name: 'Compare current map',
+      }),
+    ],
+    overlapTargets: [
+      affordance({
+        label: 'compare current map',
+        role: 'button',
+        name: 'Compare current map',
+      }),
+      affordance({
+        label: 'rotate right',
+        role: 'button',
+        name: 'Rotate right',
+      }),
+    ],
+    quarantine: [],
+  },
+  {
     id: 'gameplay-pilots',
     class: 'standalone',
     label: 'pilot roster',
