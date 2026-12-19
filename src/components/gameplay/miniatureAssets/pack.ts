@@ -201,11 +201,26 @@ export function isValidMountParts(value: unknown): value is IMountParts {
   );
 }
 
+export enum MountPartsErrorReason {
+  MalformedBody = 'malformed-body',
+  DuplicateBody = 'duplicate-body',
+  PartsInV1 = 'parts-in-v1',
+  MalformedParts = 'malformed-parts',
+  UnknownBody = 'unknown-body',
+  BodyBaseMismatch = 'body-base-mismatch',
+  BodyIdCollision = 'body-id-collision',
+}
+
+export interface IMountPartsError {
+  readonly id: string;
+  readonly reason: MountPartsErrorReason;
+}
+
 /** Shared by the catalog (drop) and fetch (refuse). Returns [] when valid. */
 export function mountPartsErrors(
   pack: MountPartsSource,
-): readonly { readonly id: string; readonly reason: string }[] {
-  const errors: { readonly id: string; readonly reason: string }[] = [];
+): readonly IMountPartsError[] {
+  const errors: IMountPartsError[] = [];
   const rawBodies: readonly unknown[] = Array.isArray(pack.mountBodies)
     ? pack.mountBodies
     : [];
@@ -219,11 +234,14 @@ export function mountPartsErrors(
   for (const entry of rawBodies) {
     const id = isRecord(entry) && isNonEmptyString(entry.id) ? entry.id : '?';
     if (!isValidMountBodyFiles(entry)) {
-      errors.push({ id, reason: 'malformed-body' });
+      errors.push({ id, reason: MountPartsErrorReason.MalformedBody });
       continue;
     }
     if ((bodyCounts.get(entry.id) ?? 0) > 1) {
-      errors.push({ id: entry.id, reason: 'duplicate-body' });
+      errors.push({
+        id: entry.id,
+        reason: MountPartsErrorReason.DuplicateBody,
+      });
       continue;
     }
     validBodies.set(entry.id, entry);
@@ -235,29 +253,41 @@ export function mountPartsErrors(
     const trial = model.mountTrial;
     if (!trial || trial.parts === undefined) {
       if (validBodies.has(model.id)) {
-        errors.push({ id: model.id, reason: 'body-id-collision' });
+        errors.push({
+          id: model.id,
+          reason: MountPartsErrorReason.BodyIdCollision,
+        });
       }
       continue;
     }
     if (pack.version === 1) {
-      errors.push({ id: model.id, reason: 'parts-in-v1' });
+      errors.push({ id: model.id, reason: MountPartsErrorReason.PartsInV1 });
       continue;
     }
     if (!isValidMountParts(trial.parts)) {
-      errors.push({ id: model.id, reason: 'malformed-parts' });
+      errors.push({
+        id: model.id,
+        reason: MountPartsErrorReason.MalformedParts,
+      });
       continue;
     }
     const body = validBodies.get(trial.parts.body);
     if (!body) {
-      errors.push({ id: model.id, reason: 'unknown-body' });
+      errors.push({ id: model.id, reason: MountPartsErrorReason.UnknownBody });
       continue;
     }
     if (body.baseId !== trial.baseId) {
-      errors.push({ id: model.id, reason: 'body-base-mismatch' });
+      errors.push({
+        id: model.id,
+        reason: MountPartsErrorReason.BodyBaseMismatch,
+      });
       continue;
     }
     if (validBodies.has(model.id)) {
-      errors.push({ id: model.id, reason: 'body-id-collision' });
+      errors.push({
+        id: model.id,
+        reason: MountPartsErrorReason.BodyIdCollision,
+      });
     }
   }
   return errors;

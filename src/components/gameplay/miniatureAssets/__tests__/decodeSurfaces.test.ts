@@ -1,14 +1,22 @@
 /**
  * @spec openspec/changes/chassis-hardpoint-hierarchy-and-hotswap/specs/unit-sprite-system/spec.md
  */
-import type { IMiniatureIdentity, IMiniatureSurface } from '../format';
+import { readFileSync } from 'node:fs';
 
+import type { IMiniatureIdentity, IMiniatureSurface } from '../format';
+import type { IMiniatureAsset, IMountManifest } from '../pack';
+
+import installedMounts from '../../../../../public/miniature-mounts/manifest.json';
 import { encodeMiniature } from '../../../../../scripts/miniatures/encode';
 import {
   MechPartGroup as G,
   MechPartMaterial as M,
 } from '../../tabletop/mechKitParts';
+import { stockModel } from '../catalog';
 import { decodeMiniature, decodeSurfaces, partsFromSurfaces } from '../decode';
+import { assetIdentity, assetPath, mountPartPath } from '../pack';
+import { surfaceDigest } from '../surfaces';
+import { itWithModels } from './modelFiles.test-support';
 
 function sampleSurfaces(): IMiniatureSurface[] {
   return [
@@ -99,4 +107,40 @@ describe('decodeSurfaces and partsFromSurfaces', () => {
     );
     expect(viaDecode).toEqual(viaSplit);
   });
+
+  itWithModels(
+    'matches decodeMiniature across installed gallery and mount GLBs and any manifest mountBodies bare hashes',
+    () => {
+      const manifest = installedMounts as unknown as IMountManifest;
+      const sampleAssets: readonly IMiniatureAsset[] = [
+        stockModel('atlas-as7-d')!,
+        ...manifest.models.filter((m) => !m.mountTrial?.parts).slice(0, 3),
+      ];
+      for (const asset of sampleAssets) {
+        for (const level of ['board', 'studio'] as const) {
+          const data = readFileSync('public' + assetPath(asset, level));
+          const bytes = new Uint8Array(
+            data.buffer,
+            data.byteOffset,
+            data.byteLength,
+          );
+          const expected = assetIdentity(asset, level);
+          expect(decodeMiniature(bytes, expected)).toEqual(
+            partsFromSurfaces(expected.id, decodeSurfaces(bytes, expected)),
+          );
+        }
+      }
+      for (const body of manifest.mountBodies ?? []) {
+        for (const level of ['board', 'studio'] as const) {
+          const data = readFileSync('public' + mountPartPath(body.id, level));
+          const surfaces = decodeSurfaces(data, {
+            id: body.id,
+            sourceHash: body[level].surfaceHash,
+            level,
+          });
+          expect(surfaceDigest(surfaces)).toBe(body[level].surfaceHash);
+        }
+      }
+    },
+  );
 });

@@ -9,7 +9,7 @@ import type { IMiniatureAsset, IMountBodyFiles } from './pack';
 import trials from '../../../../public/miniature-mounts/manifest.json';
 import { isDepictedList } from './depicted';
 import { galleryPrintIds, modelBody } from './gallery';
-import { assetFile, isValidMountBodyFiles, isValidMountParts } from './pack';
+import { assetFile, mountPartsErrors, MountPartsErrorReason } from './pack';
 
 export { modelBody, modelCredit } from './gallery';
 
@@ -74,12 +74,25 @@ function servable(id: string): boolean {
   }
 }
 
-/** Manifest version 1 or 2 entry validation. */
-function readEntry(
-  entry: unknown,
-  version: 1 | 2,
-  bodiesById: ReadonlyMap<string, IMountBodyFiles>,
-): Checked {
+function partsReasonToRejection(reason: MountPartsErrorReason): MountRejection {
+  switch (reason) {
+    case MountPartsErrorReason.PartsInV1:
+    case MountPartsErrorReason.MalformedParts:
+    case MountPartsErrorReason.MalformedBody:
+    case MountPartsErrorReason.DuplicateBody:
+      return MountRejection.Malformed;
+    case MountPartsErrorReason.UnknownBody:
+      return MountRejection.UnknownBody;
+    case MountPartsErrorReason.BodyBaseMismatch:
+      return MountRejection.BodyBaseMismatch;
+    case MountPartsErrorReason.BodyIdCollision:
+      return MountRejection.NameCollision;
+  }
+}
+
+/** Common per-entry validation for manifest versions 1 and 2. Part/body
+ * cross-references are delegated to the single owner `mountPartsErrors`. */
+function readEntry(entry: unknown): Checked {
   const id = isFields(entry) && typeof entry.id === 'string' ? entry.id : '?';
   const trial = isFields(entry) ? entry.mountTrial : undefined;
   const stockId =
@@ -103,10 +116,6 @@ function readEntry(
     !servable(id)
   )
     return reject(MountRejection.Malformed);
-  if (trial.parts !== undefined) {
-    if (version === 1 || !isValidMountParts(trial.parts))
-      return reject(MountRejection.Malformed);
-  }
   // The shape is checked field by field above.
   const asset = entry as unknown as IMiniatureAsset;
   const body = stockId === undefined ? undefined : modelBody(stockId);
@@ -115,58 +124,35 @@ function readEntry(
   if (!base) return reject(MountRejection.UnknownBase);
   if (base.sourceHash !== asset.sourceHash || base.source !== asset.source)
     return reject(MountRejection.SourceMismatch);
-  if (takenIds.has(asset.id) || bodiesById.has(asset.id))
-    return reject(MountRejection.NameCollision);
-  if (asset.mountTrial?.parts) {
-    const bodyFiles = bodiesById.get(asset.mountTrial.parts.body);
-    if (!bodyFiles) return reject(MountRejection.UnknownBody);
-    if (bodyFiles.baseId !== asset.mountTrial.baseId)
-      return reject(MountRejection.BodyBaseMismatch);
-  }
+  if (takenIds.has(asset.id)) return reject(MountRejection.NameCollision);
   return { asset, stockId };
-}
-
-function readMountBodies(
-  raw: unknown,
-): ReadonlyMap<string, IMountBodyFiles> | undefined {
-  if (raw === undefined) return new Map();
-  if (!Array.isArray(raw)) return undefined;
-  const counts = new Map<string, number>();
-  for (const entry of raw) {
-    if (isFields(entry) && typeof entry.id === 'string') {
-      counts.set(entry.id, (counts.get(entry.id) ?? 0) + 1);
-    }
-  }
-  const bodiesById = new Map<string, IMountBodyFiles>();
-  for (const entry of raw) {
-    if (!isValidMountBodyFiles(entry)) continue;
-    if ((counts.get(entry.id) ?? 0) > 1) continue;
-    if (takenIds.has(entry.id)) continue;
-    bodiesById.set(entry.id, entry);
-  }
-  return bodiesById;
 }
 
 function readEntries(manifest: unknown):
   | {
+      readonly version: 1 | 2;
       readonly entries: readonly Checked[];
-      readonly bodiesById: ReadonlyMap<string, IMountBodyFiles>;
+      readonly rawBodies: readonly unknown[];
     }
   | undefined {
   if (!isFields(manifest) || !Array.isArray(manifest.models)) return;
   if (manifest.version === 1) {
-    const bodiesById = new Map<string, IMountBodyFiles>();
     return {
-      entries: manifest.models.map((entry) => readEntry(entry, 1, bodiesById)),
-      bodiesById,
+      version: 1,
+      entries: manifest.models.map(readEntry),
+      rawBodies: [],
     };
   }
   if (manifest.version === 2) {
-    const bodiesById = readMountBodies(manifest.mountBodies);
-    if (!bodiesById) return;
+    if (
+      manifest.mountBodies !== undefined &&
+      !Array.isArray(manifest.mountBodies)
+    )
+      return;
     return {
-      entries: manifest.models.map((entry) => readEntry(entry, 2, bodiesById)),
-      bodiesById,
+      version: 2,
+      entries: manifest.models.map(readEntry),
+      rawBodies: (manifest.mountBodies ?? []) as readonly unknown[],
     };
   }
   return;
@@ -185,12 +171,65 @@ export function readMountManifest(manifest: unknown): IMountCatalog {
         { id: 'manifest', reason: MountRejection.UnsupportedManifest },
       ],
     };
-  const { entries, bodiesById } = parsed;
+  const { version, entries, rawBodies } = parsed;
   const rejected: IRejectedAssembly[] = [];
-  const accepted: IAcceptedMount[] = [];
+  const structurallyValid: IAcceptedMount[] = [];
   for (const entry of entries)
-    if ('asset' in entry) accepted.push(entry);
+    if ('asset' in entry) structurallyValid.push(entry);
     else rejected.push(entry.rejected);
+
+  // Exclude mount body IDs that collide with gallery print / fitted IDs
+  // before running the single shared parts validator (`mountPartsErrors`).
+  const allowedRawBodies = rawBodies.filter(
+    (entry) =>
+      !(
+        isFields(entry) &&
+        typeof entry.id === 'string' &&
+        takenIds.has(entry.id)
+      ),
+  );
+  const partsErrors = mountPartsErrors({
+    version,
+    models: structurallyValid.map((item) => item.asset),
+    mountBodies: allowedRawBodies as unknown as readonly IMountBodyFiles[],
+  });
+  const badBodyIds = new Set<string>();
+  const modelPartsErrors = new Map<string, MountPartsErrorReason>();
+  for (const err of partsErrors) {
+    if (
+      err.reason === MountPartsErrorReason.MalformedBody ||
+      err.reason === MountPartsErrorReason.DuplicateBody
+    ) {
+      badBodyIds.add(err.id);
+    } else if (!modelPartsErrors.has(err.id)) {
+      modelPartsErrors.set(err.id, err.reason);
+    }
+  }
+  const bodiesById = new Map<string, IMountBodyFiles>();
+  for (const entry of allowedRawBodies) {
+    if (
+      isFields(entry) &&
+      typeof entry.id === 'string' &&
+      !badBodyIds.has(entry.id)
+    ) {
+      bodiesById.set(entry.id, entry as unknown as IMountBodyFiles);
+    }
+  }
+
+  const accepted: IAcceptedMount[] = [];
+  for (const item of structurallyValid) {
+    const partsErr = modelPartsErrors.get(item.asset.id);
+    if (partsErr) {
+      rejected.push({
+        id: item.asset.id,
+        stockId: item.stockId,
+        reason: partsReasonToRejection(partsErr),
+      });
+    } else {
+      accepted.push(item);
+    }
+  }
+
   const ids = new Map<string, number>();
   const designs = new Map<string, number>();
   for (const { asset, stockId } of accepted) {
