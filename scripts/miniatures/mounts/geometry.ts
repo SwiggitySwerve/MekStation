@@ -4,12 +4,14 @@
  * reproducible.
  * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
-import { createHash } from 'node:crypto';
-
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IAuthoredPart } from '@/components/gameplay/miniatureWorkshop/sculpture/surface';
 import type { IPartTilt } from '@/components/gameplay/tabletop/mechKitParts';
 
+import {
+  merge,
+  surfaceDigest,
+} from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   G,
   Sculpt,
@@ -42,36 +44,7 @@ export function sculpt(
   return parts;
 }
 
-/** Concatenate surfaces that share a group and material, in first-seen order. */
-export function merge(
-  input: readonly IMiniatureSurface[],
-): IMiniatureSurface[] {
-  const buckets = new Map<string, IMiniatureSurface[]>();
-  for (const s of input) {
-    const key = s.group + '/' + s.material;
-    if (!buckets.has(key)) buckets.set(key, []);
-    buckets.get(key)!.push(s);
-  }
-  return [...buckets.values()].map((items) => {
-    const { group, material } = items[0];
-    const indices = new Uint32Array(
-      items.reduce((n, x) => n + x.indices.length, 0),
-    );
-    const positions = new Float32Array(
-        items.reduce((n, x) => n + x.positions.length, 0),
-      ),
-      normals = new Float32Array(positions.length);
-    let a = 0,
-      b = 0;
-    for (const item of items) {
-      positions.set(item.positions, a);
-      normals.set(item.normals, a);
-      for (const i of item.indices) indices[b++] = i + a / 3;
-      a += item.positions.length;
-    }
-    return { group, material, positions, normals, indices };
-  });
-}
+export { merge, surfaceDigest };
 
 /** Expand authored parts to surfaces in module coordinates. Model space
  * reverses winding relative to the sculpture, as in the gallery. */
@@ -103,16 +76,6 @@ export function surfaces(
     });
   }
   return merge([...buckets.values()].flat());
-}
-
-/** The assembled surface digest: positions, indices and normals of each
- * surface in order, as raw bytes. It identifies geometry before encoding. */
-export function surfaceDigest(input: readonly IMiniatureSurface[]): string {
-  const hash = createHash('sha256');
-  for (const s of input)
-    for (const t of [s.positions, s.indices, s.normals])
-      hash.update(new Uint8Array(t.buffer, t.byteOffset, t.byteLength));
-  return hash.digest('hex');
 }
 
 /** Place surfaces with `origin + scale × R × p`, where `orient` evaluates
