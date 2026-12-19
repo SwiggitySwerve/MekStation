@@ -141,7 +141,8 @@ On 19 December the owner decided that the model files leave git. The design, spe
 
 - **Git keeps the two manifests.** They are the authority: each names every model file with its SHA-256 and size. The GLB and WebP files are git-ignored (the rules are at the end of `.gitignore`).
 - **The files are delivered as release `pack-1` of the public repository `SwiggitySwerve/MekStation-miniatures`.** The release was published on 19 December and holds 177 bundles, one per gallery body (173), one per mount base body (3) and one for all thumbnails, plus an `index.json` listing each bundle and each file in it with size and hash.
-- **[`config/miniature-packs.json`](../../config/miniature-packs.json) pins** the repository, the tag, the download address and the hash and size of `index.json`. It is the one place those facts live. The pin records the published index: 411,901 bytes, SHA-256 `cc01abf81ed89d66fbc2dae39951f2d7974007e0a0a8893129c12c9a7dc2fb53`.
+- **[`config/miniature-packs.json`](../../config/miniature-packs.json) pins** the repository, the tag, the download address and the hash and size of `index.json`. It is the one place those facts live. The pin recorded the published index: 411,901 bytes, SHA-256 `cc01abf81ed89d66fbc2dae39951f2d7974007e0a0a8893129c12c9a7dc2fb53`.
+- **Since #3658 the pin names release `pack-2`**, which holds the same 1,956 files in Brotli-compressed bundles: 803,690,448 bytes to download instead of 1,727,713,082. Its index is 417,840 bytes, SHA-256 `beffd414195a9c6b65d90e2673602036a36ac546bf720e46204e11ea2a511e10`. `decodeBundle` in [`fetch/encoding.ts`](../../scripts/miniatures/fetch/encoding.ts) is the one place the encoding is undone. pack-1 stays published.
 - **`npm run miniatures:fetch`** ([script](../../scripts/miniatures/fetch.ts)) downloads `index.json`, checks it against the pin, downloads the bundles it needs, checks every file against both the index and the manifests, and writes only files that pass. `--bodies` fetches named bodies and their mounts; `--thumbnails` adds the thumbnails; a second run downloads nothing.
 - **Without the files the app still works.** The Workshop lists everything from the manifests and draws a placeholder for a thumbnail that cannot load. Once the server confirms that a thumbnail does not exist (a 404), it says that some model files are missing: a development build names the fetch command, any other build says the files are not included in it. A thumbnail that fails for another reason, such as a dropped connection, does not produce that statement. A battle draws the built-in pieces, as it already does for any model that fails to load.
 - **Tests that read model bytes** are skipped unless `MEKSTATION_REQUIRE_MODELS=1`, which turns a missing file into an error ([helper](../../src/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support.ts)). One CI job fetches the pack and runs them ([runner](../../scripts/ci/miniature-model-tests.mjs)).
@@ -239,6 +240,19 @@ On the merged tree `aed793074f`, on a local production build with the Nightly fl
 
 Recorded in the working notes during the install, not rerun for this audit: after the 42-mount install the builder's check rebuilt all 84 GLBs, 42 previews and the manifest byte for byte; the pack verifier passed with 42 mounts; and 77 test files that read the recipes, the pack or the catalog passed (1,436 tests). No mount has been viewed in the running game.
 
+### After merge
+
+- **#3654 and this pull request (#3657)** merged on 19 December: #3654 at 17:23 UTC as `8cbb31346a`, #3657 at 18:09 UTC as `0d8b51b97c`. The merged tree equals the tested head, and only the two manifests are tracked under `public/`. Main's PR Checks passed on both commits.
+- **Nightly 50474331613** on `54fd1b0877`, the head before merge, failed in five places this work caused. **#3659** fixed them and merged as `c70fa71ff0`:
+  - The screen inventory guard had no entry for `/gameplay/miniatures`.
+  - `quick-play.spec.ts` matched a third "Atlas AS7-D" text, from the miniature picker's label.
+  - In `customizer-layout-workbench.spec.ts`, the Model toggle in the section bar pushed edit history off the rail and narrowed the phone selector. It now leads the header controls, and stays in the section bar below 360 px, where the header has no room for another 44 px control.
+  - `miniature-assets.spec.ts` hit a screenshot timeout with Orbit redrawing every frame. The test now turns on reduced motion after its turn checks.
+
+  On a local production build with the Nightly flags, these specs and the related customizer specs passed (50 of 51, then 21 of 21 after the 360 px rule), and so did the viewport sweep of the workshop. The hosted run of #3659 passed with no retries. The other failures in that Nightly are outside this work and are with the Phase 6 coordinator: application palettes, the Search placeholder, Scenario Pack Recapture, a parity reopen, and the Coverage and E2E shard 2 times.
+
+- **#3658 (pack-2 reader)** merged at `28c3b555be`. On its hosted run, unit shard 4 fetched the whole release in 16 seconds, then the model tests ran: 102 passed, 0 skipped.
+
 ## The owner's decisions
 
 The owner's words, with the date and approximate UTC time recorded in the working notes.
@@ -258,6 +272,7 @@ The owner's words, with the date and approximate UTC time recorded in the workin
 - **19 December, shortly before 04:08:** "side, go ahead and reinstall the three panthers".
 - **19 December, shortly before 05:08:** "install the rest of the approved panther and wasp drafts".
 - **19 December, between 05:35 and 07:23:** "get this wrapped up and passing PR'd and committed into the project", "either ship & merge, or cleanup everything from this point forward until done", "Yeah we need to package the models elsewhere and then get a manifest and pull all the resources down to keep the install light enough to go fast", and "Alright, time to make, move and figure out structure on an entirely separate repo".
+- **19 December, about 17:20:** "Keep merging", given after the report that this pull request could merge only after #3654.
 
 ## What is not done
 
@@ -270,6 +285,8 @@ The owner's words, with the date and approximate UTC time recorded in the workin
 - **Quick Game's model picker** has no Show Fitted Weapon Mounts switch; only the Workshop does.
 - **Browser checks:** no mount has been viewed in Tabletop or Orbit in the running game by a person. The Playwright specs for this flow have run on a local production build and pass (see [After the second hosted run](#after-the-second-hosted-run)).
 - **Orbit's frame rate with miniatures** has not been measured on a real graphics card. Under software WebGL a flowing route in Orbit leaves a click waiting more than 10 seconds.
+- **A Nightly run after #3659** has not run yet. The next scheduled Nightly will show whether its five fixes hold on hosted runners.
+- **pack-3** (another lossless encoding) is being measured in the pack repository. Nothing changes without the owner's decision.
 - **The Jest weights table** still lacks about 950 files of one to 20 seconds. A full refresh from complete main runs is due.
 - **The two catalog sweeps** in `stockMounts.test.ts` and `bodyDetail.test.ts` run in the unit shards on every code pull request. They fit the `corpus` project, which runs only when its inputs change; moving them is not done.
 - **The new lying pose** changes every fallen model and has not been viewed in the game.
