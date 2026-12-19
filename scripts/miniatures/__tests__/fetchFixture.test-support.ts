@@ -1,11 +1,13 @@
 /** @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md */
-// A small made-up pack for the fetch tests: two gallery bodies, two mounts and
-// their thumbnails. The bundles are built here from the contract directly, not
-// from the code under test, so a planning bug cannot agree with itself.
+// A small made-up pack-2 for the fetch tests: two gallery bodies, three mounts
+// on two bases and their thumbnails, each bundle Brotli-compressed. The bundles
+// and index are built here from the contract directly, not from the code under
+// test, so a planning bug cannot agree with itself.
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { brotliCompressSync } from 'node:zlib';
 
 export interface IFixtureFile {
   readonly path: string;
@@ -14,6 +16,8 @@ export interface IFixtureFile {
 
 export interface IFixtureBundle {
   readonly name: string;
+  /** The index key: a gallery body, a mount base, or neither for thumbnails. */
+  readonly key: { readonly referenceId?: string; readonly baseId?: string };
   readonly files: IFixtureFile[];
 }
 
@@ -123,7 +127,8 @@ function contractBundles(files: Map<string, Buffer>): IFixtureBundle[] {
   const pick = (paths: string[]) =>
     paths.map((path) => ({ path, data: files.get(path)! }));
   const bundles: IFixtureBundle[] = GALLERY.map((body) => ({
-    name: `gallery-${body.referenceId}.bin`,
+    name: `gallery.${body.referenceId}.bin.br`,
+    key: { referenceId: body.referenceId },
     files: pick(
       body.models.flatMap((id) => [
         `miniatures/${id}.board.glb`,
@@ -133,7 +138,8 @@ function contractBundles(files: Map<string, Buffer>): IFixtureBundle[] {
   }));
   for (const baseId of ['alpha-a1-pose', 'bravo-b2'])
     bundles.push({
-      name: `mounts-${baseId}.bin`,
+      name: `mounts.${baseId}.bin.br`,
+      key: { baseId },
       files: pick(
         MOUNTS.filter((m) => m.baseId === baseId).flatMap((m) => [
           `miniature-mounts/${m.id}.board.glb`,
@@ -142,7 +148,8 @@ function contractBundles(files: Map<string, Buffer>): IFixtureBundle[] {
       ),
     });
   bundles.push({
-    name: 'thumbnails.bin',
+    name: 'thumbnails.bin.br',
+    key: {},
     files: pick([
       ...GALLERY.flatMap((b) => b.models.map((id) => `miniatures/${id}.webp`)),
       ...MOUNTS.map((m) => `miniature-mounts/${m.id}.webp`),
@@ -152,10 +159,12 @@ function contractBundles(files: Map<string, Buffer>): IFixtureBundle[] {
 }
 
 export interface IPackEdits {
-  /** Change a bundle's bytes after its index entry is computed. */
+  /** Change a bundle's published (Brotli) bytes after its index entry is computed. */
   readonly tamper?: (name: string, data: Buffer) => Buffer;
-  /** Change a bundle's bytes before its index entry is computed. */
+  /** Change a bundle's raw bytes before it is compressed and indexed. */
   readonly rewrite?: (name: string, data: Buffer) => Buffer;
+  /** Change a bundle's published bytes before its index entry is computed. */
+  readonly encoded?: (name: string, data: Buffer) => Buffer;
   /** Change the index object before it is written. */
   readonly index?: (index: IIndexShape) => IIndexShape;
 }
@@ -166,15 +175,23 @@ export interface IIndexMemberShape {
   sha256: string;
 }
 
+/** One bundle entry: `bytes` and `sha256` describe the `.br` asset. */
+export interface IIndexEntryShape {
+  name: string;
+  bytes: number;
+  sha256: string;
+  rawBytes: number;
+  files: IIndexMemberShape[];
+}
+
+/** The pack-2 `index.json` shape. */
 export interface IIndexShape {
   version: number;
   tag: string;
-  bundles: {
-    name: string;
-    bytes: number;
-    sha256: string;
-    files: IIndexMemberShape[];
-  }[];
+  encoding: string;
+  thumbnails: IIndexEntryShape;
+  gallery: ({ referenceId: string } & IIndexEntryShape)[];
+  mounts: ({ baseId: string } & IIndexEntryShape)[];
 }
 
 /** Write `index.json` and every bundle; returns the index file's digest. */
@@ -183,18 +200,36 @@ export function writePack(
   edits: IPackEdits = {},
 ): { sha256: string; bytes: number } {
   mkdirSync(fixture.pack, { recursive: true });
-  let index: IIndexShape = { version: 1, tag: 'pack-1', bundles: [] };
+  const gallery: IIndexShape['gallery'] = [];
+  const mounts: IIndexShape['mounts'] = [];
+  let thumbnails: IIndexEntryShape | null = null;
   for (const bundle of fixture.bundles) {
-    let data = Buffer.concat(bundle.files.map((f) => f.data));
-    if (edits.rewrite) data = edits.rewrite(bundle.name, data);
-    index.bundles.push({
+    let raw = Buffer.concat(bundle.files.map((f) => f.data));
+    if (edits.rewrite) raw = edits.rewrite(bundle.name, raw);
+    let data = brotliCompressSync(raw);
+    if (edits.encoded) data = edits.encoded(bundle.name, data);
+    const entry: IIndexEntryShape = {
       name: bundle.name,
       ...digest(data),
+      rawBytes: raw.length,
       files: bundle.files.map((f) => ({ path: f.path, ...digest(f.data) })),
-    });
+    };
+    if (bundle.key.referenceId !== undefined)
+      gallery.push({ referenceId: bundle.key.referenceId, ...entry });
+    else if (bundle.key.baseId !== undefined)
+      mounts.push({ baseId: bundle.key.baseId, ...entry });
+    else thumbnails = entry;
     if (edits.tamper) data = edits.tamper(bundle.name, data);
     writeFileSync(join(fixture.pack, bundle.name), data);
   }
+  let index: IIndexShape = {
+    version: 2,
+    tag: 'pack-2',
+    encoding: 'br',
+    thumbnails: thumbnails!,
+    gallery,
+    mounts,
+  };
   if (edits.index) index = edits.index(index);
   const bytes = Buffer.from(JSON.stringify(index, null, 2) + '\n');
   writeFileSync(join(fixture.pack, 'index.json'), bytes);

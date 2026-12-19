@@ -6,6 +6,12 @@
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 
+import { PACK_ENCODING } from './encoding';
+import {
+  galleryBundleName,
+  mountsBundleName,
+  THUMBNAILS_BUNDLE,
+} from './names';
 import {
   PackCheckError,
   type IFileDigest,
@@ -55,9 +61,11 @@ export function list(fields: Fields, key: string, where: string): unknown[] {
   return value;
 }
 
-function byteCount(value: unknown, where: string): number {
+function byteCount(value: unknown, where: string, field = 'bytes'): number {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)
-    throw new PackCheckError(`${where}.bytes is not a whole number of bytes`);
+    throw new PackCheckError(
+      `${where}.${field} is not a whole number of bytes`,
+    );
   return value;
 }
 
@@ -139,37 +147,85 @@ function parseMember(value: unknown, where: string): IPackMember {
   return { path: text(member, 'path', where), ...digestOf(member, where) };
 }
 
-function parseBundle(value: unknown, where: string): IIndexBundle {
+const BUNDLE_FIELDS = ['name', 'bytes', 'sha256', 'rawBytes', 'files'];
+
+/**
+ * One index entry. `key` is the field that identifies a gallery body or a
+ * mount base, and the entry's name must be exactly the name that key implies.
+ */
+function parseBundle(
+  value: unknown,
+  where: string,
+  expectedName: (fields: Fields) => string,
+  key?: string,
+): IIndexBundle {
   const bundle = exactObject(
     value,
-    ['name', 'bytes', 'sha256', 'files'],
+    key ? [key, ...BUNDLE_FIELDS] : BUNDLE_FIELDS,
     where,
   );
   const name = text(bundle, 'name', where);
+  const expected = expectedName(bundle);
+  if (name !== expected)
+    throw new PackCheckError(`${where} is named ${name}; expected ${expected}`);
   return {
     name,
     ...digestOf(bundle, `${where} ${name}`),
+    rawBytes: byteCount(bundle.rawBytes, `${where} ${name}`, 'rawBytes'),
     files: list(bundle, 'files', name).map((file, i) =>
       parseMember(file, `${name} file ${i}`),
     ),
   };
 }
 
+/**
+ * The pack-2 index: `{ version: 2, tag, encoding: "br", thumbnails, gallery,
+ * mounts }`. Returned as one list in contract order (gallery, mounts,
+ * thumbnails) so planning does not depend on the index layout.
+ */
 export function parseIndex(value: unknown): IPackIndex {
   const where = 'index.json';
-  const index = exactObject(value, ['version', 'tag', 'bundles'], where);
-  if (index.version !== 1)
-    throw new PackCheckError(
-      `${where} version ${String(index.version)} is not 1`,
-    );
-  const bundles = list(index, 'bundles', where).map((bundle, i) =>
-    parseBundle(bundle, `${where} bundle ${i}`),
+  const index = exactObject(
+    value,
+    ['version', 'tag', 'encoding', 'thumbnails', 'gallery', 'mounts'],
+    where,
   );
+  if (index.version !== 2)
+    throw new PackCheckError(
+      `${where} version ${String(index.version)} is not 2`,
+    );
+  if (index.encoding !== PACK_ENCODING)
+    throw new PackCheckError(
+      `${where} encoding ${JSON.stringify(index.encoding)} is not "${PACK_ENCODING}"`,
+    );
+  const keyed = (
+    field: 'gallery' | 'mounts',
+    key: string,
+    nameOf: (id: string) => string,
+  ) =>
+    list(index, field, where).map((entry, i) => {
+      const at = `${where} ${field} ${i}`;
+      return parseBundle(entry, at, (b) => nameOf(text(b, key, at)), key);
+    });
+  const bundles = [
+    ...keyed('gallery', 'referenceId', galleryBundleName),
+    ...keyed('mounts', 'baseId', mountsBundleName),
+    parseBundle(
+      index.thumbnails,
+      `${where} thumbnails`,
+      () => THUMBNAILS_BUNDLE,
+    ),
+  ];
   const seen = new Set<string>();
   for (const bundle of bundles) {
     if (seen.has(bundle.name))
       throw new PackCheckError(`${where} lists ${bundle.name} twice`);
     seen.add(bundle.name);
   }
-  return { version: 1, tag: text(index, 'tag', where), bundles };
+  return {
+    version: 2,
+    tag: text(index, 'tag', where),
+    encoding: PACK_ENCODING,
+    bundles,
+  };
 }

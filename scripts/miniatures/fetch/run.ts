@@ -1,7 +1,8 @@
 /**
  * Orchestrates `npm run miniatures:fetch`: remove leftover temporary files,
  * read and check the index, skip bundles whose files are already right,
- * download, check and write the rest (at most four bundles at once), then
+ * download, check, decode and write the rest (thumbnails first, at most four
+ * bundles at once), then
  * report (and with `--prune` delete) files no manifest names.
  * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
  */
@@ -18,6 +19,7 @@ import { namedPaths } from './manifests';
 import { checkIndex, planFetch } from './plan';
 import { inPool } from './pool';
 import {
+  BundleKind,
   PackCheckError,
   type IExpectedBundle,
   type IFetchRequest,
@@ -122,7 +124,12 @@ async function download(
   failures: string[],
 ) {
   const tally = { bundles: 0, files: 0, bytes: 0 };
-  await inPool(needed, MAX_PARALLEL_BUNDLES, async (job) => {
+  // Thumbnails start first: pickers can show every body before its models land.
+  const ordered = [
+    ...needed.filter((j) => j.bundle.kind === BundleKind.Thumbnails),
+    ...needed.filter((j) => j.bundle.kind !== BundleKind.Thumbnails),
+  ];
+  await inPool(ordered, MAX_PARALLEL_BUNDLES, async (job) => {
     try {
       const data = await options.source.read(job.bundle.name);
       tally.bytes += data.length;
