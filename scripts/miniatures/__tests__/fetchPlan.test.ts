@@ -3,6 +3,7 @@
 // bundles the manifests imply, request selection, bundle cutting and paths.
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { brotliCompressSync } from 'node:zlib';
 
 import {
   assetPath,
@@ -18,6 +19,7 @@ import {
   parsePin,
   resolvePackLocation,
 } from '../fetch/contract';
+import { decodeBundle } from '../fetch/encoding';
 import {
   expectedBundles,
   GALLERY_FOLDER,
@@ -44,17 +46,22 @@ const manifestsAt = (root: string): IPackManifests =>
 
 const PIN = {
   repository: 'SwiggitySwerve/MekStation-miniatures',
-  tag: 'pack-1',
+  tag: 'pack-2',
   baseUrl:
-    'https://github.com/SwiggitySwerve/MekStation-miniatures/releases/download/pack-1',
+    'https://github.com/SwiggitySwerve/MekStation-miniatures/releases/download/pack-2',
   index: { sha256: '', bytes: 0 },
 };
 
 describe('pin and index contract', () => {
   it('reads the committed pin', () => {
     const pin = parsePin(readJson('config/miniature-packs.json'));
-    expect(pin.tag).toBe('pack-1');
-    expect(pin.baseUrl.endsWith('/releases/download/pack-1')).toBe(true);
+    expect(pin.tag).toBe('pack-2');
+    expect(pin.baseUrl.endsWith('/releases/download/pack-2')).toBe(true);
+    expect(pin.index).toEqual({
+      sha256:
+        'beffd414195a9c6b65d90e2673602036a36ac546bf720e46204e11ea2a511e10',
+      bytes: 417840,
+    });
   });
 
   it('rejects a pin with a missing, extra or mistyped field', () => {
@@ -101,34 +108,95 @@ describe('pin and index contract', () => {
     expect(() => checkIndexDigest(bytes, short)).toThrow(/index\.json/);
   });
 
-  it('accepts only the exact index shape', () => {
-    const member = {
-      path: 'miniatures/a.board.glb',
+  it('accepts only the exact pack-2 index shape', () => {
+    const member = (path: string) => ({
+      path,
       bytes: 1,
       sha256: 'c'.repeat(64),
-    };
-    const bundle = {
-      name: 'gallery-a.bin',
+    });
+    const entry = (name: string, path: string) => ({
+      name,
       bytes: 1,
       sha256: 'c'.repeat(64),
-      files: [member],
+      rawBytes: 1,
+      files: [member(path)],
+    });
+    const gallery = {
+      referenceId: 'a',
+      ...entry('gallery.a.bin.br', 'miniatures/a.board.glb'),
     };
-    const index = { version: 1, tag: 'pack-1', bundles: [bundle] };
-    expect(parseIndex(index).bundles[0].files[0].path).toBe(member.path);
-    expect(() => parseIndex({ ...index, version: 2 })).toThrow(/version/);
+    const mount = {
+      baseId: 'a',
+      ...entry('mounts.a.bin.br', 'miniature-mounts/m.board.glb'),
+    };
+    const thumbnails = entry('thumbnails.bin.br', 'miniatures/a.webp');
+    const index = {
+      version: 2,
+      tag: 'pack-2',
+      encoding: 'br',
+      thumbnails,
+      gallery: [gallery],
+      mounts: [mount],
+    };
+    const parsed = parseIndex(index);
+    expect(parsed.bundles.map((b) => [b.name, b.rawBytes])).toEqual([
+      ['gallery.a.bin.br', 1],
+      ['mounts.a.bin.br', 1],
+      ['thumbnails.bin.br', 1],
+    ]);
+    expect(parsed.bundles[0].files[0].path).toBe('miniatures/a.board.glb');
+    expect(() => parseIndex({ ...index, version: 1 })).toThrow(/version/);
+    expect(() => parseIndex({ ...index, encoding: 'zstd' })).toThrow(
+      /encoding/,
+    );
     expect(() => parseIndex({ ...index, note: 'x' })).toThrow(/note/);
+    const { thumbnails: _drop, ...noThumbnails } = index;
+    expect(() => parseIndex(noThumbnails)).toThrow(/thumbnails/);
     expect(() =>
       parseIndex({
         ...index,
-        bundles: [{ ...bundle, files: [{ ...member, bytes: -1 }] }],
+        gallery: [{ ...gallery, files: [{ ...member('x'), bytes: -1 }] }],
       }),
     ).toThrow(/bytes/);
     expect(() =>
-      parseIndex({ ...index, bundles: [{ ...bundle, compression: 'gzip' }] }),
+      parseIndex({ ...index, gallery: [{ ...gallery, rawBytes: 1.5 }] }),
+    ).toThrow(/rawBytes/);
+    expect(() =>
+      parseIndex({ ...index, gallery: [{ ...gallery, compression: 'gzip' }] }),
     ).toThrow(/compression/);
-    expect(() => parseIndex({ ...index, bundles: [bundle, bundle] })).toThrow(
+    expect(() =>
+      parseIndex({
+        ...index,
+        gallery: [{ ...gallery, name: 'gallery-a.bin' }],
+      }),
+    ).toThrow(/gallery-a\.bin/);
+    expect(() =>
+      parseIndex({ ...index, mounts: [{ ...mount, baseId: 'b' }] }),
+    ).toThrow(/mounts\.a\.bin\.br/);
+    expect(() =>
+      parseIndex({
+        ...index,
+        thumbnails: { ...thumbnails, name: 'thumbs.bin.br' },
+      }),
+    ).toThrow(/thumbs\.bin\.br/);
+    expect(() => parseIndex({ ...index, gallery: [gallery, gallery] })).toThrow(
       /twice/,
     );
+  });
+
+  it('decodes a bundle to exactly its recorded raw size, and no further', () => {
+    const raw = Buffer.from('raw member bytes '.repeat(40));
+    const data = brotliCompressSync(raw);
+    expect(decodeBundle('b.bin.br', data, raw.length).equals(raw)).toBe(true);
+    expect(() => decodeBundle('b.bin.br', data, raw.length + 1)).toThrow(
+      /b\.bin\.br.*decodes to/,
+    );
+    expect(() => decodeBundle('b.bin.br', data, raw.length - 1)).toThrow(
+      /b\.bin\.br/,
+    );
+    expect(() =>
+      decodeBundle('b.bin.br', Buffer.from('not brotli'), raw.length),
+    ).toThrow(/b\.bin\.br/);
   });
 });
 
@@ -160,15 +228,15 @@ describe('bundles implied by the manifests', () => {
       planFetch(manifests, { bodies: null, thumbnails: false }).everything,
     ).toBe(true);
     expect(names(['alpha-a1'], false)).toEqual([
-      'gallery-alpha-a1.bin',
-      'mounts-alpha-a1-pose.bin',
+      'gallery.alpha-a1.bin.br',
+      'mounts.alpha-a1-pose.bin.br',
     ]);
     expect(names(['bravo-b2'], true)).toEqual([
-      'gallery-bravo-b2.bin',
-      'mounts-bravo-b2.bin',
-      'thumbnails.bin',
+      'gallery.bravo-b2.bin.br',
+      'mounts.bravo-b2.bin.br',
+      'thumbnails.bin.br',
     ]);
-    expect(names(null, true)).toEqual(['thumbnails.bin']);
+    expect(names(null, true)).toEqual(['thumbnails.bin.br']);
     expect(
       planFetch(manifests, { bodies: null, thumbnails: true }).everything,
     ).toBe(false);
@@ -192,21 +260,21 @@ describe('bundles implied by the manifests', () => {
   it('rejects an index member that is not exactly a manifest file', () => {
     writePack(fixture, {
       index: (index) => {
-        index.bundles[0].files[1].sha256 = 'd'.repeat(64);
+        index.gallery[0].files[1].sha256 = 'd'.repeat(64);
         return index;
       },
     });
     const index = parseIndex(readJson(join(fixture.pack, 'index.json')));
     const plan = planFetch(manifests, { bodies: null, thumbnails: false });
     expect(() => checkIndex(index, manifests, plan)).toThrow(
-      /gallery-alpha-a1\.bin.*miniatures\/alpha-a1\.studio\.glb/,
+      /gallery\.alpha-a1\.bin\.br.*miniatures\/alpha-a1\.studio\.glb/,
     );
   });
 
   it('rejects an index member whose path tries to leave the pack folders', () => {
     writePack(fixture, {
       index: (index) => {
-        index.bundles[1].files[0].path = 'miniatures/../../evil.board.glb';
+        index.gallery[1].files[0].path = 'miniatures/../../evil.board.glb';
         return index;
       },
     });
@@ -227,9 +295,7 @@ describe('bundles implied by the manifests', () => {
   it('rejects a manifest file that no bundle supplies when everything is asked for', () => {
     writePack(fixture, {
       index: (index) => {
-        index.bundles = index.bundles.filter(
-          (b) => b.name !== 'mounts-bravo-b2.bin',
-        );
+        index.mounts = index.mounts.filter((b) => b.baseId !== 'bravo-b2');
         return index;
       },
     });
@@ -243,6 +309,20 @@ describe('bundles implied by the manifests', () => {
       thumbnails: false,
     });
     expect(() => checkIndex(index, manifests, alpha)).not.toThrow();
+  });
+
+  it('rejects an index whose raw size disagrees with its members', () => {
+    writePack(fixture, {
+      index: (index) => {
+        index.mounts[0].rawBytes += 1;
+        return index;
+      },
+    });
+    const index = parseIndex(readJson(join(fixture.pack, 'index.json')));
+    const plan = planFetch(manifests, { bodies: null, thumbnails: false });
+    expect(() => checkIndex(index, manifests, plan)).toThrow(
+      /mounts\.alpha-a1-pose\.bin\.br records \d+ raw bytes/,
+    );
   });
 
   it('cuts a bundle into members and checks each against the manifest', () => {
@@ -264,20 +344,20 @@ describe('bundles implied by the manifests', () => {
     flipped[5] ^= 1;
     expect(() =>
       openBundle(bundle, entries.get(bundle.name)!, flipped),
-    ).toThrow(/gallery-alpha-a1\.bin/);
+    ).toThrow(/gallery\.alpha-a1\.bin\.br/);
     expect(() =>
       openBundle(
         bundle,
         entries.get(bundle.name)!,
         data.subarray(0, data.length - 1),
       ),
-    ).toThrow(/gallery-alpha-a1\.bin/);
+    ).toThrow(/gallery\.alpha-a1\.bin\.br/);
   });
 
   it('checks every member even when the bundle hash agrees with tampered bytes', () => {
     writePack(fixture, {
       rewrite: (name, data) => {
-        if (name !== 'thumbnails.bin') return data;
+        if (name !== 'thumbnails.bin.br') return data;
         const out = Buffer.from(data);
         out[out.length - 1] ^= 1;
         return out;
@@ -286,9 +366,9 @@ describe('bundles implied by the manifests', () => {
     const index = parseIndex(readJson(join(fixture.pack, 'index.json')));
     const plan = planFetch(manifests, { bodies: null, thumbnails: true });
     const entries = checkIndex(index, manifests, plan);
-    const data = readFileSync(join(fixture.pack, 'thumbnails.bin'));
+    const data = readFileSync(join(fixture.pack, 'thumbnails.bin.br'));
     expect(() =>
-      openBundle(plan.bundles[0], entries.get('thumbnails.bin')!, data),
+      openBundle(plan.bundles[0], entries.get('thumbnails.bin.br')!, data),
     ).toThrow(/miniature-mounts\/trial-bravo-z\.webp/);
   });
 });
@@ -342,13 +422,13 @@ describe('committed manifests', () => {
     const manifests = manifestsAt('public');
     const plan = planFetch(manifests, { bodies: null, thumbnails: false });
     const names = plan.bundles.map((b) => b.name);
-    expect(names.filter((n) => n.startsWith('gallery-'))).toHaveLength(173);
-    expect(names.filter((n) => n.startsWith('mounts-'))).toEqual([
-      'mounts-panther-alley-cat-1.bin',
-      'mounts-wasp-wsp-1l.bin',
-      'mounts-catapult-cplt-c1.bin',
+    expect(names.filter((n) => n.startsWith('gallery.'))).toHaveLength(173);
+    expect(names.filter((n) => n.startsWith('mounts.'))).toEqual([
+      'mounts.panther-alley-cat-1.bin.br',
+      'mounts.wasp-wsp-1l.bin.br',
+      'mounts.catapult-cplt-c1.bin.br',
     ]);
-    expect(names[names.length - 1]).toBe('thumbnails.bin');
+    expect(names[names.length - 1]).toBe('thumbnails.bin.br');
     expect(names).toHaveLength(177);
 
     const gallery = readJson('public/miniatures/manifest.json') as {

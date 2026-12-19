@@ -22,6 +22,7 @@ import {
   makeFixture,
   writePack,
   type IFixture,
+  type IIndexShape,
   type IPackEdits,
 } from './fetchFixture.test-support';
 
@@ -29,8 +30,8 @@ const EVERYTHING: IFetchRequest = { bodies: null, thumbnails: false };
 
 const pinFor = (index: { sha256: string; bytes: number }): IPackPin => ({
   repository: 'example/pack',
-  tag: 'pack-1',
-  baseUrl: 'https://example.invalid/pack-1',
+  tag: 'pack-2',
+  baseUrl: 'https://example.invalid/pack-2',
   index,
 });
 const UNPINNED = pinFor({ sha256: '', bytes: 0 });
@@ -99,6 +100,17 @@ function freshPack(edits?: IPackEdits): IFixture {
 
 const allPaths = (fixture: IFixture) => fixture.files.map((f) => f.path).sort();
 
+/** Bytes of every published (compressed) bundle, as the index records them. */
+function publishedBytes(fixture: IFixture): number {
+  const index = JSON.parse(
+    readFileSync(join(fixture.pack, 'index.json'), 'utf8'),
+  ) as IIndexShape;
+  return [index.thumbnails, ...index.gallery, ...index.mounts].reduce(
+    (n, b) => n + b.bytes,
+    0,
+  );
+}
+
 it('fetches every file byte for byte and reports one summary line', async () => {
   const fixture = freshPack();
   const { summary, lines } = await run(fixture);
@@ -142,9 +154,9 @@ it('resumes: refetches only the bundles with a missing or wrong file', async () 
   const { summary, reads } = await run(fixture);
   expect(summary.ok).toBe(true);
   expect(reads.sort()).toEqual([
-    'gallery-bravo-b2.bin',
+    'gallery.bravo-b2.bin.br',
     'index.json',
-    'thumbnails.bin',
+    'thumbnails.bin.br',
   ]);
   expect(summary.bundlesFetched).toBe(2);
   expect(summary.filesWritten).toBe(2);
@@ -158,15 +170,15 @@ it('resumes: refetches only the bundles with a missing or wrong file', async () 
 it('writes nothing from a bundle with one flipped byte and names it', async () => {
   const fixture = freshPack({
     tamper: (name, data) => {
-      if (name !== 'gallery-alpha-a1.bin') return data;
+      if (name !== 'gallery.alpha-a1.bin.br') return data;
       const out = Buffer.from(data);
-      out[100] ^= 0x10;
+      out[out.length >> 1] ^= 0x10;
       return out;
     },
   });
   const { summary } = await run(fixture);
   expect(summary.ok).toBe(false);
-  expect(summary.failures.join('\n')).toMatch(/gallery-alpha-a1\.bin/);
+  expect(summary.failures.join('\n')).toMatch(/gallery\.alpha-a1\.bin\.br/);
   const files = written(fixture);
   expect(
     files.filter(
@@ -179,11 +191,11 @@ it('writes nothing from a bundle with one flipped byte and names it', async () =
 it('writes nothing from a short bundle and names it', async () => {
   const fixture = freshPack({
     tamper: (name, data) =>
-      name === 'mounts-alpha-a1-pose.bin' ? data.subarray(0, -3) : data,
+      name === 'mounts.alpha-a1-pose.bin.br' ? data.subarray(0, -3) : data,
   });
   const { summary } = await run(fixture);
   expect(summary.ok).toBe(false);
-  expect(summary.failures.join('\n')).toMatch(/mounts-alpha-a1-pose\.bin/);
+  expect(summary.failures.join('\n')).toMatch(/mounts\.alpha-a1-pose\.bin\.br/);
   expect(
     written(fixture).filter(
       (p) => p.startsWith('miniature-mounts/trial-alpha') && p.endsWith('.glb'),
@@ -194,7 +206,7 @@ it('writes nothing from a short bundle and names it', async () => {
 it('writes nothing from a bundle whose member differs from the manifest', async () => {
   const fixture = freshPack({
     rewrite: (name, data) => {
-      if (name !== 'gallery-bravo-b2.bin') return data;
+      if (name !== 'gallery.bravo-b2.bin.br') return data;
       const out = Buffer.from(data);
       out[0] ^= 1;
       return out;
@@ -212,12 +224,28 @@ it('writes nothing from a bundle whose member differs from the manifest', async 
   ).toEqual([]);
 });
 
+it('writes nothing from a bundle that is not the encoding its index names', async () => {
+  const fixture = freshPack({
+    encoded: (name, data) =>
+      name === 'gallery.bravo-b2.bin.br' ? Buffer.from('not brotli') : data,
+  });
+  const { summary } = await run(fixture);
+  expect(summary.ok).toBe(false);
+  expect(summary.failures.join('\n')).toMatch(/gallery\.bravo-b2\.bin\.br/);
+  expect(
+    written(fixture).filter(
+      (p) => p.startsWith('miniatures/bravo-b2') && p.endsWith('.glb'),
+    ),
+  ).toEqual([]);
+  expect(written(fixture)).toContain('miniatures/alpha-a1.board.glb');
+});
+
 it.each<[string, IPackEdits, RegExp]>([
   [
     'an index member that is not in the manifest',
     {
       index: (index) => {
-        index.bundles[0].files.push({
+        index.gallery[0].files.push({
           path: 'miniatures/extra.webp',
           bytes: 1,
           sha256: 'e'.repeat(64),
@@ -231,19 +259,19 @@ it.each<[string, IPackEdits, RegExp]>([
     'a manifest file that no bundle supplies',
     {
       index: (index) => {
-        index.bundles = index.bundles.filter(
-          (b) => b.name !== 'thumbnails.bin',
+        index.gallery = index.gallery.filter(
+          (b) => b.referenceId !== 'bravo-b2',
         );
         return index;
       },
     },
-    /thumbnails\.bin/,
+    /bravo-b2\.board\.glb.*gallery\.bravo-b2\.bin\.br/,
   ],
   [
     'a member path that tries to leave the two folders',
     {
       index: (index) => {
-        index.bundles[0].files[0].path = 'miniatures/../../../outside.glb';
+        index.gallery[0].files[0].path = 'miniatures/../../../outside.glb';
         return index;
       },
     },
@@ -280,9 +308,9 @@ it('fetches only the named body, its mounts and, when asked, the thumbnails', as
   });
   expect(summary.ok).toBe(true);
   expect(reads.sort()).toEqual([
-    'gallery-alpha-a1.bin',
+    'gallery.alpha-a1.bin.br',
     'index.json',
-    'mounts-alpha-a1-pose.bin',
+    'mounts.alpha-a1-pose.bin.br',
   ]);
   expect(written(fixture)).toEqual([
     'miniature-mounts/trial-alpha-x.board.glb',
@@ -297,7 +325,7 @@ it('fetches only the named body, its mounts and, when asked, the thumbnails', as
   const thumbs = await run(fixture, {
     request: { bodies: null, thumbnails: true },
   });
-  expect(thumbs.reads.sort()).toEqual(['index.json', 'thumbnails.bin']);
+  expect(thumbs.reads.sort()).toEqual(['index.json', 'thumbnails.bin.br']);
   expect(thumbs.summary.filesWritten).toBe(6);
 });
 
@@ -307,11 +335,22 @@ it('a dry run reports bundles and bytes and writes nothing', async () => {
   expect(summary.ok).toBe(true);
   expect(reads).toEqual(['index.json']);
   expect(written(fixture)).toEqual([]);
-  const total = fixture.files.reduce((n, f) => n + f.data.length, 0);
-  expect(lines.join('\n')).toMatch(/gallery-alpha-a1\.bin/);
+  const total = publishedBytes(fixture);
+  expect(total).toBeLessThan(
+    fixture.files.reduce((n, f) => n + f.data.length, 0),
+  );
+  expect(lines.join('\n')).toMatch(/gallery\.alpha-a1\.bin\.br/);
   expect(lines[lines.length - 1]).toMatch(
     new RegExp(`would fetch 5 bundles.*${total} bytes`),
   );
+});
+
+it('downloads the thumbnails first so pickers fill before the models land', async () => {
+  const fixture = freshPack();
+  const { summary, reads } = await run(fixture);
+  expect(summary.ok).toBe(true);
+  expect(reads.slice(0, 2)).toEqual(['index.json', 'thumbnails.bin.br']);
+  expect(summary.bytes).toBe(publishedBytes(fixture));
 });
 
 describe('remote source', () => {
