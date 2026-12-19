@@ -15,6 +15,7 @@ import {
   CANONICAL_GOLDEN_GOOSE_SOURCE_REFS,
   CANONICAL_HUMAN_TRO_SOURCE_REFS,
   CANONICAL_OBLIQUE_ARTILLERY_SOURCE_REFS,
+  CANONICAL_STREET_FIGHTER_SOURCE_REFS,
   CANONICAL_ZWEIHANDER_SOURCE_REFS,
 } from './CombatCanonicalSpaSupport.sourceRefs.general';
 import {
@@ -34,6 +35,11 @@ import { MEGAMEK_NIGHTWALKER_SOURCE_REFS } from './CombatLegacyPilotAbilitySourc
 export const CANONICAL_ONLY_SPA_SUPPORT: Readonly<
   Record<string, ICombatFeatureSupportEntry>
 > = {
+  street_fighter: integrated(
+    'street_fighter',
+    'In alternating BattleMech battles, the Street Fighter house rule permits one otherwise legal early melee attack. Declaring it spends the ordinary melee opportunity. Passing preserves it.',
+    CANONICAL_STREET_FIGHTER_SOURCE_REFS,
+  ),
   eagle_eyes: integrated(
     'eagle_eyes',
     'Canonical eagle_eyes is represented for MegaMek BattleMech combat effects: hydrated active-probe ECM-counter range gains one hex, and represented minefield entry rolls apply the Eagle Eyes +2 detonation target-number relief before BattleMech leg damage. Non-conventional type semantics remain tracked by an exact ruleSupport.terrainEnvironment minefield branch row rather than by this canonical SPA row',

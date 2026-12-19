@@ -6,6 +6,7 @@ import {
   type ICombatFeatureSupportEntry,
 } from './CombatFeatureSupport';
 import { COMBAT_INTEGRATION_SCENARIO_SUPPORT } from './CombatIntegrationSupport';
+import { interactivePsrResolutionRef } from './CombatLifecycleSupport.sourceRefs';
 
 function sourceRefsFrom(
   entry: ICombatFeatureSupportEntry,
@@ -210,10 +211,8 @@ const PSR_PARITY_SOURCE_REFS = [
     'src/simulation/runner/phases/postCombatPsr.ts',
     'L279-L331',
   ),
-  mekstationDeviationSourceRef(
+  interactivePsrResolutionRef(
     'MekStation event-sourced End phase resolves pending PSRs with per-unit piloting, component damage, wounds, quirks, abilities, and unit type.',
-    'src/utils/gameplay/gameSessionPSRResolution.ts',
-    'L53-L412',
   ),
   mekstationDeviationSourceRef(
     'MekStation resolveAllPSRs applies the shared first-failure batch contract for queued piloting skill rolls.',
