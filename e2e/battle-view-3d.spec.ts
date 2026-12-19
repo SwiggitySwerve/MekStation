@@ -13,10 +13,10 @@
  * (1.4.2) recommends. They are set for this file only, so no other spec's
  * browser changes. Screenshots of the SVG and 3D boards (and the 3D board
  * with a locked target) are written when BATTLE_VIEW_3D_SHOT_DIR is set
- * (evidence runs only). A third test plays a real move in an interactive
- * skirmish from an Orbit hex click. A fourth checks every map control,
- * Orbit included, can be
- * clicked in a 1280x720 Movement phase, the shortest common laptop map
+ * (evidence runs only). An interactive skirmish starts a move from an Orbit
+ * hex click and checks the route total on phones and desktop before Lock In.
+ * Another checks every map control, Orbit included, can be clicked in a
+ * 1280x720 Movement phase, the shortest common laptop map
  * panel, in Tabletop, top-down and isometric, and that Back to Tabletop
  * leaves Orbit for the Tabletop play view. Those two interactive skirmishes
  * run on the shared desktop battle surface (`desktop-battle`): Orbit and the
@@ -388,10 +388,11 @@ async function coveredMapControls(
   );
 }
 
-/** Map controls whose box intersects the given element's box. */
+/** Controls whose box intersects the given element's box. */
 async function mapControlsOverlapping(
   page: Page,
   testId: string,
+  controls = MAP_CONTROL_BUTTONS,
 ): Promise<readonly string[]> {
   return page.evaluate(
     ({ id, selector }) => {
@@ -412,8 +413,59 @@ async function mapControlsOverlapping(
         })
         .map((button) => button.dataset.testid ?? button.title);
     },
-    { id: testId, selector: MAP_CONTROL_BUTTONS },
+    { id: testId, selector: controls },
   );
+}
+
+/** @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md */
+async function checkOrbitRoute(page: Page, unitId: string) {
+  const id = 'battle-view-3d-route-total';
+  const total = page.getByTestId(id);
+  const label =
+    (await page
+      .getByTestId('waypoint-route-total')
+      .getAttribute('aria-label')) ?? '';
+  expect(label).toMatch(/\d+ MP, facing \w+$/);
+  const controls = [
+    '[data-testid="battle-view-3d-heading-controls"]',
+    '[data-testid="compact-controls"] button',
+    '[data-testid="focused-movement-effects"]',
+  ].join(', ');
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 390, height: 844 },
+    { width: 568, height: 320 },
+    { width: 720, height: 320 },
+    { width: 1600, height: 1000 },
+    { width: 1280, height: 720 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await settle(page);
+    await expect(total).toBeVisible();
+    await expect(total).toHaveText(label);
+    if (SHOT_DIR) {
+      await page.screenshot({
+        path: path.join(SHOT_DIR, `route-${viewport.width}.png`),
+      });
+    }
+    const size = `Orbit route at ${viewport.width}x${viewport.height}`;
+    await expect(total, size).toBeInViewport({ ratio: 1 });
+    expect(await mapControlsOverlapping(page, id, controls), size).toEqual([]);
+    // In the opening camera view the mover sits just above the short
+    // landscape control row. Lifting the label too far hides its token.
+    const coversMover = await total.evaluate((element, mover) => {
+      const point = window.__MEKSTATION_BATTLE_VIEW_3D__?.projectUnit(mover);
+      if (!point) throw new Error('Orbit lost the active mover');
+      const box = element.getBoundingClientRect();
+      return (
+        point.x >= box.left &&
+        point.x <= box.right &&
+        point.y >= box.top &&
+        point.y <= box.bottom
+      );
+    }, unitId);
+    expect(coversMover, `${size} covers the active mover`).toBe(false);
+  }
 }
 
 /**
@@ -863,10 +915,8 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
   test('completes a move started by a 3D hex click; every control it needs stays reachable', async ({
     page,
   }) => {
-    // Movement overlays (waypoints, path preview) draw only on the hidden SVG
-    // board, so prove a move started from the canvas can still be finished:
-    // the waypoint composes, the facing picker is on top of the canvas, and
-    // the composer's budget and Lock In controls commit it.
+    // The Orbit route and the hidden SVG board must describe the same move.
+    // Compose it from the canvas, choose a gait and commit from the edge.
     await page.setViewportSize({ width: 1280, height: 720 });
     await startPlayerMovementSkirmish(page);
     await expect(page.getByTestId('phase-name')).toContainText(/Movement/i);
@@ -933,6 +983,7 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     await closeBattlePanel(page);
     const lockIn = page.getByTestId('movement-lock-in-btn');
     await expect(lockIn).toBeEnabled();
+    await checkOrbitRoute(page, unitId);
     await lockIn.click();
 
     await expect

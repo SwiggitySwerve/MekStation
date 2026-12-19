@@ -21,12 +21,12 @@ During a local activation the map SHALL show the mover's legal walk and run dest
 
 #### Scenario: Route total and forecast rolls on the board
 
-- **WHEN** a local player drafts a route and a movement mode is selected
-- **THEN** one upright total badge past the route tip shows that mode's canonical total, including posture and the final facing turn, and per-leg chips read as leg costs rather than totals
-- **EXCEPT** when a phone or short screen shows the identical selected mode and cost beside a directly available Lock In, the destination retains its final heading arrow and the price appears by Lock In alone
-- **AND** a hidden or different summary, missing final facing or single affordable mode that the player has yet to select keeps the price at the destination
+- **WHEN** a local player drafts a route and selects a movement mode or previews the only affordable one
+- **THEN** one upright Tabletop badge past the route tip shows that mode's canonical total, including posture and the final facing turn, and per-leg chips identify individual leg costs
+- **EXCEPT** when Lock In is directly available and the focused mover's readout shows the same selected mode and cost against capacity, Tabletop keeps the final heading arrow and accessible route description at the destination and omits the duplicate price
+- **AND** a different focus, missing or mismatched readout, missing final facing or single affordable mode that the player has yet to select keeps the price at the destination
 - **AND** when there is room on the tabletop, the total avoids neighboring movement costs while staying on screen
-- **AND** without a selected mode the map shows no route total
+- **AND** if the player has made no selection and there is no single affordable mode to preview, the map shows no route total
 - **AND** each route hex where the selected mode forecasts a piloting roll shows one non-interactive warning marker beside the unit, named by the composer's own warning text and counting multiple checks
 - **AND** a forecast check without a known hex or off the drafted route stays in the composer's list only
 
@@ -82,6 +82,12 @@ The tactical command shell SHALL offer Orbit as an opt-in free-camera WebGL insp
 - **WHEN** the map controls render
 - **THEN** the Orbit toolbar SHALL offer the Orbit toggle, explain that Tabletop adds attack overlays and provide a Back to Tabletop button
 - **AND** the minimap SHALL NOT render
+
+#### Scenario: Orbit shows the drafted route total
+
+- **WHEN** a player selects a movement mode for a drafted route in Orbit
+- **THEN** the route status SHALL show the same movement mode, total cost and available final facing as the Tabletop route description
+- **AND** with panels closed, the entire status SHALL remain on screen clear of the camera buttons, movement readouts and edge controls on desktop and in both phone orientations
 
 #### Scenario: Back to Tabletop leaves Orbit
 

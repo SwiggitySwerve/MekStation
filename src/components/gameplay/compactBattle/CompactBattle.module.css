@@ -111,6 +111,33 @@
   border-radius: 50%;
   background: var(--tool-glass);
 }
+/* The shared board moves the camera controls to the bottom. Keep the
+   route above them and leave room for the readouts on either side. */
+.field [data-testid='battle-view-3d-route-total'] {
+  top: auto;
+  bottom: 100%;
+  right: 50%;
+  transform: translateX(50%);
+  margin: 0 0 0.375rem;
+  text-align: center;
+}
+@container battle (orientation: portrait) {
+  /* Clear the unit name and wrap between the two columns of controls. */
+  .field [data-testid='battle-view-3d-route-total'] {
+    bottom: calc(100% + var(--tool-step));
+    max-width: min(16rem, 100cqw - 2 * (var(--edge) + var(--tool-step) + 1rem));
+  }
+}
+@container battle (orientation: landscape) and (width < 820px) {
+  /* Use the space opposite the readouts, above the commitment buttons.
+     A second row here would cover the mover on short boards. */
+  .field [data-testid='battle-view-3d-route-total'] {
+    --route-edge: max(var(--edge), env(safe-area-inset-right));
+    right: calc(50% - 50cqw + var(--route-edge));
+    transform: none;
+    max-width: min(16rem, 50cqw - var(--route-edge));
+  }
+}
 .field [data-testid='phase-change-announcer-region'] {
   overflow: hidden;
   width: 1px;
